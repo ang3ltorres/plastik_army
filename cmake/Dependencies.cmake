@@ -1,0 +1,16 @@
+set(SIMPLEGL_SOURCE_DIR "${PROJECT_SOURCE_DIR}/../simplegl" CACHE PATH
+    "Path to the simplegl source tree")
+
+if(NOT EXISTS "${SIMPLEGL_SOURCE_DIR}/CMakeLists.txt")
+    message(FATAL_ERROR "Set SIMPLEGL_SOURCE_DIR to the simplegl source tree")
+endif()
+
+# simplegl manages SDL3 and its other dependencies through its own CMake build.
+set(SIMPLEGL_BUILD_EXAMPLES OFF)
+set(SIMPLEGL_BUILD_TESTS OFF)
+set(SIMPLEGL_BUILD_AUDIO OFF)
+set(SIMPLEGL_BUILD_TEXT OFF)
+set(SIMPLEGL_BUILD_3D OFF)
+set(SIMPLEGL_OPTIMIZE_SIZE ON)
+
+add_subdirectory("${SIMPLEGL_SOURCE_DIR}" "${PROJECT_BINARY_DIR}/simplegl" EXCLUDE_FROM_ALL)
