@@ -87,36 +87,130 @@ Level load_level(simplegl::Renderer3D& scene)
 		create_box(scene, course.lift_half_extent), simplegl::PhysicsWorld(data, course, spawn)};
 }
 
-int main()
+constexpr double physics_step = 1.0 / simplegl::PhysicsWorld::ticks_per_second;
+constexpr float half_block = 0.30f;
+constexpr simplegl::Vec3 block_extent{half_block, half_block, half_block};
+constexpr std::size_t block_count = 5;
+
+struct Game
 {
-	simplegl::Renderer renderer({
-		.title = "Plastik Army",
-		.size = {960, 640},
-		.batch_capacity = 1,
-		.depth_buffer = true
-	});
-	simplegl::Renderer3D scene(renderer);
-	auto level = load_level(scene);
-	constexpr float half_block = 0.30f;
-	constexpr simplegl::Vec3 block_extent{half_block, half_block, half_block};
-	constexpr std::array<simplegl::Color, 5> block_colors{{
-		{172, 102, 67}, {210, 168, 86}, {113, 151, 153}, {210, 168, 86}, {172, 102, 67}
-	}};
-	const auto block_mesh = create_box(scene, block_extent);
-	std::array<std::size_t, block_colors.size()> blocks{};
-	const auto spawn = level.physics.pose(1).feet;
-	for (std::size_t i = 0; i < blocks.size(); ++i)
+	simplegl::Renderer renderer;
+	simplegl::Renderer3D scene;
+	Level level;
+	simplegl::Mesh3D block_mesh;
+	SDL_Window* window;
+	std::array<std::size_t, block_count> blocks{};
+
+	float yaw{};
+	float pitch = -0.055f;
+	simplegl::Vec3 forward{};
+	Uint64 frame_start{};
+	double accumulated{};
+	bool jump_requested = false;
+	bool minimized = false;
+
+	Game() :
+		renderer({.title = "Plastik Army", .size = {960, 640}, .batch_capacity = 1, .depth_buffer = true}),
+		scene(renderer),
+		level(load_level(scene)),
+		block_mesh(create_box(scene, block_extent)),
+		window(SDL_GetWindowFromID(renderer.window_id()))
 	{
-		const float center_y = spawn.y + half_block + 2 * half_block * static_cast<float>(i);
-		blocks[i] = level.physics.add_dynamic_box({0, center_y, 0}, block_extent, 3.0f);
+		SDL_SetWindowRelativeMouseMode(window, true);
+
+		const auto spawn = level.physics.pose(1).feet;
+		for (std::size_t i = 0; i < blocks.size(); ++i)
+		{
+			const float center_y = spawn.y + half_block + 2 * half_block * static_cast<float>(i);
+			blocks[i] = level.physics.add_dynamic_box({0, center_y, 0}, block_extent, 3.0f);
+		}
+
+		// Face the tower at the center of the room so W walks straight into it.
+		yaw = std::atan2(-spawn.x, spawn.z);
+	}
+};
+
+bool update(Game& game)
+{
+	// Pace the next frame when the previous frame was presented without vsync.
+	if (game.frame_start && !game.minimized && !game.renderer.vsync_enabled())
+	{
+		constexpr Uint64 frame_budget = 1'000'000'000 / 60;
+		const auto spent = SDL_GetTicksNS() - game.frame_start;
+		if (spent < frame_budget) SDL_DelayNS(frame_budget - spent);
 	}
 
-	SDL_Window* window = SDL_GetWindowFromID(renderer.window_id());
-	SDL_SetWindowRelativeMouseMode(window, true);
+	const auto now = SDL_GetTicksNS();
+	if (game.frame_start)
+	{
+		// Bound the number of simulation steps after a stall.
+		game.accumulated += std::min(static_cast<double>(now - game.frame_start) * 1e-9, 0.1);
+	}
+	game.frame_start = now;
 
-	// Face the tower at the center of the room so W walks straight into it.
-	float yaw = std::atan2(-spawn.x, spawn.z);
-	float pitch = -0.055f;
+	SDL_Event event;
+	while (game.renderer.poll_event(event))
+	{
+		if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED ||
+			(event.type == SDL_EVENT_KEY_DOWN && event.key.scancode == SDL_SCANCODE_ESCAPE))
+		{
+			return false;
+		}
+		if (event.type == SDL_EVENT_KEY_DOWN && event.key.scancode == SDL_SCANCODE_SPACE && !event.key.repeat)
+		{
+			game.jump_requested = true;
+		}
+		if (event.type == SDL_EVENT_MOUSE_MOTION && SDL_GetWindowRelativeMouseMode(game.window))
+		{
+			game.yaw = std::remainder(game.yaw + event.motion.xrel * mouse_sensitivity,
+				2.0f * std::numbers::pi_v<float>);
+			game.pitch = std::clamp(game.pitch - event.motion.yrel * mouse_sensitivity, -pitch_limit, pitch_limit);
+		}
+	}
+
+	const auto flags = SDL_GetWindowFlags(game.window);
+	game.minimized = (flags & SDL_WINDOW_MINIMIZED) != 0;
+	if (game.minimized)
+	{
+		game.accumulated = 0.0;
+		game.jump_requested = false;
+		SDL_Delay(16);
+		return true;
+	}
+
+	game.forward = {std::sin(game.yaw), 0, -std::cos(game.yaw)};
+	simplegl::Vec3 walk_velocity{};
+	if (flags & SDL_WINDOW_INPUT_FOCUS)
+	{
+		const bool* keys = SDL_GetKeyboardState(nullptr);
+		const float advance = static_cast<float>(keys[SDL_SCANCODE_W]) - static_cast<float>(keys[SDL_SCANCODE_S]);
+		const float strafe = static_cast<float>(keys[SDL_SCANCODE_D]) - static_cast<float>(keys[SDL_SCANCODE_A]);
+		const simplegl::Vec3 right{-game.forward.z, 0, game.forward.x};
+		const simplegl::Vec3 direction = game.forward * advance + right * strafe;
+		const float length_squared = simplegl::dot(direction, direction);
+		if (length_squared > 0)
+		{
+			walk_velocity = direction * (walk_speed / std::sqrt(length_squared));
+		}
+	}
+	else
+	{
+		game.jump_requested = false;
+	}
+
+	while (game.accumulated >= physics_step)
+	{
+		game.level.physics.step(walk_velocity, game.jump_requested);
+		game.jump_requested = false;
+		game.accumulated -= physics_step;
+	}
+	return true;
+}
+
+void draw(Game& game)
+{
+	if (game.minimized) return;
+
 	constexpr simplegl::PhongLighting plastic{
 		.toward_light = {-0.65f, 0.80f, -0.55f},
 		.light_color = {255, 244, 219},
@@ -125,98 +219,38 @@ int main()
 		.specular = 0.72f,
 		.shininess = 12.0f
 	};
+	constexpr std::array<simplegl::Color, block_count> block_colors{{
+		{172, 102, 67}, {210, 168, 86}, {113, 151, 153}, {210, 168, 86}, {172, 102, 67}
+	}};
 
-	constexpr double physics_step = 1.0 / simplegl::PhysicsWorld::ticks_per_second;
-	double accumulated = 0.0;
-	bool jump_requested = false;
-	auto previous = SDL_GetTicksNS();
-	for (;;)
+	const auto& level = game.level;
+	// Sample the player, lift, and blocks at the same point between physics ticks.
+	const float interpolation = static_cast<float>(game.accumulated / physics_step);
+	const auto [feet, lift_center] = level.physics.pose(interpolation);
+	const simplegl::Vec3 eye = feet + simplegl::Vec3{0, eye_height, 0};
+	const simplegl::Vec3 look = game.forward * std::cos(game.pitch) + simplegl::Vec3{0, std::sin(game.pitch), 0};
+
+	game.renderer.begin({73, 89, 113});
+	const auto size = game.renderer.framebuffer_size();
+	const float aspect = static_cast<float>(size.width) / static_cast<float>(size.height);
+	const auto view_projection = simplegl::perspective(1.13f, aspect, 0.05f, 100.0f)
+		* simplegl::look_at(eye, eye + look);
+	game.scene.draw_lit(level.map, {}, view_projection, eye, plastic);
+	game.scene.draw_lit(level.ramp, {}, view_projection, eye, plastic, {166, 151, 94}, true);
+	game.scene.draw_lit(level.lift, simplegl::translation(lift_center), view_projection, eye, plastic, {181, 103, 61}, true);
+	for (std::size_t i = 0; i < game.blocks.size(); ++i)
 	{
-		const auto frame_start = SDL_GetTicksNS();
-		// Bound the number of simulation steps after a stall.
-		accumulated += std::min(static_cast<double>(frame_start - previous) * 1e-9, 0.1);
-		previous = frame_start;
+		const auto model = level.physics.box_transform(game.blocks[i], interpolation);
+		game.scene.draw_lit(game.block_mesh, model, view_projection, eye, plastic, block_colors[i], true);
+	}
+	game.renderer.end();
+}
 
-		SDL_Event event;
-		while (renderer.poll_event(event))
-		{
-			if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED ||
-				(event.type == SDL_EVENT_KEY_DOWN && event.key.scancode == SDL_SCANCODE_ESCAPE))
-			{
-				return 0;
-			}
-			if (event.type == SDL_EVENT_KEY_DOWN && event.key.scancode == SDL_SCANCODE_SPACE && !event.key.repeat)
-			{
-				jump_requested = true;
-			}
-			if (event.type == SDL_EVENT_MOUSE_MOTION && SDL_GetWindowRelativeMouseMode(window))
-			{
-				yaw = std::remainder(yaw + event.motion.xrel * mouse_sensitivity,
-					2.0f * std::numbers::pi_v<float>);
-				pitch = std::clamp(pitch - event.motion.yrel * mouse_sensitivity, -pitch_limit, pitch_limit);
-			}
-		}
-
-		const auto flags = SDL_GetWindowFlags(window);
-		if (flags & SDL_WINDOW_MINIMIZED)
-		{
-			accumulated = 0.0;
-			jump_requested = false;
-			SDL_Delay(16);
-			continue;
-		}
-
-		const simplegl::Vec3 forward{std::sin(yaw), 0, -std::cos(yaw)};
-		simplegl::Vec3 walk_velocity{};
-		if (flags & SDL_WINDOW_INPUT_FOCUS)
-		{
-			const bool* keys = SDL_GetKeyboardState(nullptr);
-			const float advance = static_cast<float>(keys[SDL_SCANCODE_W]) - static_cast<float>(keys[SDL_SCANCODE_S]);
-			const float strafe = static_cast<float>(keys[SDL_SCANCODE_D]) - static_cast<float>(keys[SDL_SCANCODE_A]);
-			const simplegl::Vec3 right{-forward.z, 0, forward.x};
-			const simplegl::Vec3 direction = forward * advance + right * strafe;
-			const float length_squared = simplegl::dot(direction, direction);
-			if (length_squared > 0)
-			{
-				walk_velocity = direction * (walk_speed / std::sqrt(length_squared));
-			}
-		}
-		else
-		{
-			jump_requested = false;
-		}
-
-		while (accumulated >= physics_step)
-		{
-			level.physics.step(walk_velocity, jump_requested);
-			jump_requested = false;
-			accumulated -= physics_step;
-		}
-		// Interpolate both objects at the same point in the simulation.
-		const float interpolation = static_cast<float>(accumulated / physics_step);
-		const auto [feet, lift_center] = level.physics.pose(interpolation);
-		const simplegl::Vec3 eye = feet + simplegl::Vec3{0, eye_height, 0};
-		const simplegl::Vec3 look = forward * std::cos(pitch) + simplegl::Vec3{0, std::sin(pitch), 0};
-		renderer.begin({73, 89, 113});
-		const auto size = renderer.framebuffer_size();
-		const float aspect = static_cast<float>(size.width) / static_cast<float>(size.height);
-		const auto view_projection = simplegl::perspective(1.13f, aspect, 0.05f, 100.0f)
-			* simplegl::look_at(eye, eye + look);
-		scene.draw_lit(level.map, {}, view_projection, eye, plastic);
-		scene.draw_lit(level.ramp, {}, view_projection, eye, plastic, {166, 151, 94}, true);
-		scene.draw_lit(level.lift, simplegl::translation(lift_center), view_projection, eye, plastic, {181, 103, 61}, true);
-		for (std::size_t i = 0; i < blocks.size(); ++i)
-		{
-			const auto model = level.physics.box_transform(blocks[i], interpolation);
-			scene.draw_lit(block_mesh, model, view_projection, eye, plastic, block_colors[i], true);
-		}
-		renderer.end();
-
-		if (!renderer.vsync_enabled())
-		{
-			constexpr Uint64 frame_budget = 1'000'000'000 / 60;
-			const auto spent = SDL_GetTicksNS() - frame_start;
-			if (spent < frame_budget) SDL_DelayNS(frame_budget - spent);
-		}
+int main()
+{
+	Game game;
+	while (update(game))
+	{
+		draw(game);
 	}
 }
