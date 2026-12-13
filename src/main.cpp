@@ -14,6 +14,8 @@
 #include <span>
 #include <string>
 
+using namespace simplegl;
+
 constexpr float eye_height = 1.65f;
 constexpr float walk_speed = 4.0f;
 constexpr float mouse_sensitivity = 0.0028f;
@@ -21,20 +23,22 @@ constexpr float pitch_limit = 85.0f * std::numbers::pi_v<float> / 180.0f;
 
 using Face = std::array<std::size_t, 3>;
 
-simplegl::Mesh3D create_flat_mesh(simplegl::Renderer3D& scene,
-	std::span<const simplegl::Vec3> points, std::span<const Face> faces)
+Mesh3D create_flat_mesh(
+	Renderer3D& scene,
+	std::span<const Vec3> points, std::span<const Face> faces
+)
 {
-	simplegl::MeshData data;
+	MeshData data;
 	data.vertices.reserve(3 * faces.size());
 	data.indices.reserve(3 * faces.size());
 	data.normals.reserve(3 * faces.size());
 	for (const auto& [i, j, k] : faces)
 	{
-		const simplegl::Vec3 a = points[i];
-		const simplegl::Vec3 b = points[j];
-		const simplegl::Vec3 c = points[k];
-		const simplegl::Vec3 normal = simplegl::cross(b - a, c - a);
-		for (const simplegl::Vec3 point : {a, b, c})
+		const Vec3 a = points[i];
+		const Vec3 b = points[j];
+		const Vec3 c = points[k];
+		const Vec3 normal = cross(b - a, c - a);
+		for (const Vec3 point : {a, b, c})
 		{
 			data.indices.push_back(static_cast<std::uint32_t>(data.vertices.size()));
 			data.vertices.push_back({point});
@@ -44,12 +48,12 @@ simplegl::Mesh3D create_flat_mesh(simplegl::Renderer3D& scene,
 	return scene.create_mesh(data);
 }
 
-simplegl::Mesh3D create_box(simplegl::Renderer3D& scene, simplegl::Vec3 half_extent)
+Mesh3D create_box(Renderer3D& scene, Vec3 half_extent)
 {
 	const auto [x, y, z] = half_extent;
-	const std::array<simplegl::Vec3, 8> points{{
+	const std::array<Vec3, 8> points{{
 		{-x, -y, -z}, {x, -y, -z}, {-x, -y, z}, {x, -y, z},
-		{-x, y, -z}, {x, y, -z}, {-x, y, z}, {x, y, z}
+		{-x,  y, -z}, {x,  y, -z}, {-x,  y, z}, {x,  y, z}
 	}};
 	constexpr std::array<Face, 12> faces{{
 		{0, 1, 3}, {0, 3, 2}, {4, 6, 7}, {4, 7, 5},
@@ -61,49 +65,49 @@ simplegl::Mesh3D create_box(simplegl::Renderer3D& scene, simplegl::Vec3 half_ext
 
 struct Level
 {
-	simplegl::Mesh3D map;
-	simplegl::Mesh3D ramp;
-	simplegl::Mesh3D lift;
-	simplegl::PhysicsWorld physics;
+	Mesh3D map;
+	Mesh3D ramp;
+	Mesh3D lift;
+	PhysicsWorld physics;
 };
 
-Level load_level(simplegl::Renderer3D& scene)
+Level load_level(Renderer3D& scene)
 {
 	const std::string path = std::string(SDL_GetBasePath()) + "assets/map_001.glb";
-	auto data = simplegl::load_gltf(path.c_str(), {.load_normals = true});
+	auto data = load_gltf(path.c_str(), {.load_normals = true});
 
 	// Give the untextured floor and walls different shades of molded plastic.
 	for (std::size_t i = 0; i < data.vertices.size(); ++i)
 		data.vertices[i].color = data.normals[i].y > 0.8f
-			? simplegl::Color{122, 133, 104} : simplegl::Color{174, 183, 137};
+			? Color{122, 133, 104} : Color{174, 183, 137};
 
-	const simplegl::TrainingCourse course(data.bounds.min.y);
+	const TrainingCourse course(data.bounds.min.y);
 	constexpr std::array<Face, 8> ramp_faces{{
 		{0, 4, 1}, {1, 4, 5}, {0, 1, 2}, {1, 3, 2},
 		{0, 2, 4}, {1, 5, 3}, {2, 3, 4}, {3, 5, 4}
 	}};
-	const simplegl::Vec3 spawn{2.5f, data.bounds.min.y, -3.0f};
+	const Vec3 spawn{2.5f, data.bounds.min.y, -3.0f};
 	return {scene.create_mesh(data), create_flat_mesh(scene, course.ramp, ramp_faces),
-		create_box(scene, course.lift_half_extent), simplegl::PhysicsWorld(data, course, spawn)};
+		create_box(scene, course.lift_half_extent), PhysicsWorld(data, course, spawn)};
 }
 
-constexpr double physics_step = 1.0 / simplegl::PhysicsWorld::ticks_per_second;
-constexpr float half_block = 0.30f;
-constexpr simplegl::Vec3 block_extent{half_block, half_block, half_block};
+constexpr double physics_step = 1.0 / PhysicsWorld::ticks_per_second;
+constexpr float half_block = 0.5f;
+constexpr Vec3 block_extent{half_block, half_block, half_block};
 constexpr std::size_t block_count = 5;
 
 struct Game
 {
-	simplegl::Renderer renderer;
-	simplegl::Renderer3D scene;
+	Renderer renderer;
+	Renderer3D scene;
 	Level level;
-	simplegl::Mesh3D block_mesh;
+	Mesh3D block_mesh;
 	SDL_Window* window;
 	std::array<std::size_t, block_count> blocks{};
 
 	float yaw{};
 	float pitch = -0.055f;
-	simplegl::Vec3 forward{};
+	Vec3 forward{};
 	Uint64 frame_start{};
 	double accumulated{};
 	bool jump_requested = false;
@@ -179,15 +183,15 @@ bool update(Game& game)
 	}
 
 	game.forward = {std::sin(game.yaw), 0, -std::cos(game.yaw)};
-	simplegl::Vec3 walk_velocity{};
+	Vec3 walk_velocity{};
 	if (flags & SDL_WINDOW_INPUT_FOCUS)
 	{
 		const bool* keys = SDL_GetKeyboardState(nullptr);
 		const float advance = static_cast<float>(keys[SDL_SCANCODE_W]) - static_cast<float>(keys[SDL_SCANCODE_S]);
 		const float strafe = static_cast<float>(keys[SDL_SCANCODE_D]) - static_cast<float>(keys[SDL_SCANCODE_A]);
-		const simplegl::Vec3 right{-game.forward.z, 0, game.forward.x};
-		const simplegl::Vec3 direction = game.forward * advance + right * strafe;
-		const float length_squared = simplegl::dot(direction, direction);
+		const Vec3 right{-game.forward.z, 0, game.forward.x};
+		const Vec3 direction = game.forward * advance + right * strafe;
+		const float length_squared = dot(direction, direction);
 		if (length_squared > 0)
 		{
 			walk_velocity = direction * (walk_speed / std::sqrt(length_squared));
@@ -211,7 +215,7 @@ void draw(Game& game)
 {
 	if (game.minimized) return;
 
-	constexpr simplegl::PhongLighting plastic{
+	constexpr PhongLighting plastic{
 		.toward_light = {-0.65f, 0.80f, -0.55f},
 		.light_color = {255, 244, 219},
 		.ambient = 0.46f,
@@ -219,7 +223,7 @@ void draw(Game& game)
 		.specular = 0.72f,
 		.shininess = 12.0f
 	};
-	constexpr std::array<simplegl::Color, block_count> block_colors{{
+	constexpr std::array<Color, block_count> block_colors{{
 		{172, 102, 67}, {210, 168, 86}, {113, 151, 153}, {210, 168, 86}, {172, 102, 67}
 	}};
 
@@ -227,17 +231,17 @@ void draw(Game& game)
 	// Sample the player, lift, and blocks at the same point between physics ticks.
 	const float interpolation = static_cast<float>(game.accumulated / physics_step);
 	const auto [feet, lift_center] = level.physics.pose(interpolation);
-	const simplegl::Vec3 eye = feet + simplegl::Vec3{0, eye_height, 0};
-	const simplegl::Vec3 look = game.forward * std::cos(game.pitch) + simplegl::Vec3{0, std::sin(game.pitch), 0};
+	const Vec3 eye = feet + Vec3{0, eye_height, 0};
+	const Vec3 look = game.forward * std::cos(game.pitch) + Vec3{0, std::sin(game.pitch), 0};
 
 	game.renderer.begin({73, 89, 113});
 	const auto size = game.renderer.framebuffer_size();
 	const float aspect = static_cast<float>(size.width) / static_cast<float>(size.height);
-	const auto view_projection = simplegl::perspective(1.13f, aspect, 0.05f, 100.0f)
-		* simplegl::look_at(eye, eye + look);
+	const auto view_projection = perspective(1.13f, aspect, 0.05f, 100.0f)
+		* look_at(eye, eye + look);
 	game.scene.draw_lit(level.map, {}, view_projection, eye, plastic);
 	game.scene.draw_lit(level.ramp, {}, view_projection, eye, plastic, {166, 151, 94}, true);
-	game.scene.draw_lit(level.lift, simplegl::translation(lift_center), view_projection, eye, plastic, {181, 103, 61}, true);
+	game.scene.draw_lit(level.lift, translation(lift_center), view_projection, eye, plastic, {181, 103, 61}, true);
 	for (std::size_t i = 0; i < game.blocks.size(); ++i)
 	{
 		const auto model = level.physics.box_transform(game.blocks[i], interpolation);
