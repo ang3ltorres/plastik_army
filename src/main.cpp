@@ -1,3 +1,4 @@
+#include <simplegl/audio.hpp>
 #include <simplegl/mesh3d.hpp>
 #include <simplegl/physics.hpp>
 
@@ -103,6 +104,7 @@ struct Game
 	Level level;
 	Mesh3D block_mesh;
 	SDL_Window* window;
+	Sound music;
 	std::array<std::size_t, block_count> blocks{};
 
 	float yaw{};
@@ -131,6 +133,12 @@ struct Game
 
 		// Face the tower at the center of the room so W walks straight into it.
 		yaw = std::atan2(-spawn.x, spawn.z);
+
+		AudioEngine audio;
+		const std::string music_path = std::string(SDL_GetBasePath()) + "assets/attack.mp3";
+		music = audio.load_sound(music_path.c_str(), {.streaming = true, .looping = true});
+		music.set_volume(0.35f);
+		music.play();
 	}
 };
 

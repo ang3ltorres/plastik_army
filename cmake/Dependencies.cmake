@@ -8,7 +8,7 @@ endif()
 # simplegl manages SDL3 and its other dependencies through its own CMake build.
 set(SIMPLEGL_BUILD_EXAMPLES OFF)
 set(SIMPLEGL_BUILD_TESTS OFF)
-set(SIMPLEGL_BUILD_AUDIO OFF)
+set(SIMPLEGL_BUILD_AUDIO ON)
 set(SIMPLEGL_BUILD_TEXT OFF)
 set(SIMPLEGL_BUILD_3D ON)
 set(SIMPLEGL_BUILD_PHYSICS ON)

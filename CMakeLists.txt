@@ -14,15 +14,16 @@ function(plastik_army_configure target)
 endfunction()
 
 add_executable(plastik_army src/main.cpp)
-target_link_libraries(plastik_army PRIVATE simplegl::three_d)
+target_link_libraries(plastik_army PRIVATE simplegl::three_d simplegl::audio)
 plastik_army_configure(plastik_army)
 
 set(map_asset "${CMAKE_CURRENT_SOURCE_DIR}/assets/map_001.glb")
+set(game_assets "${map_asset}" "${CMAKE_CURRENT_SOURCE_DIR}/assets/attack.mp3")
 add_custom_target(plastik_army_assets
     COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:plastik_army>/assets"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${map_asset}"
-        "$<TARGET_FILE_DIR:plastik_army>/assets/map_001.glb"
-    DEPENDS "${map_asset}"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${game_assets}
+        "$<TARGET_FILE_DIR:plastik_army>/assets"
+    DEPENDS ${game_assets}
     VERBATIM
 )
 add_dependencies(plastik_army plastik_army_assets)
