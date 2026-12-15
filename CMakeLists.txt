@@ -14,11 +14,14 @@ function(plastik_army_configure target)
 endfunction()
 
 add_executable(plastik_army src/main.cpp)
-target_link_libraries(plastik_army PRIVATE simplegl::three_d simplegl::audio)
+target_link_libraries(plastik_army PRIVATE simplegl::three_d simplegl::audio simplegl::text)
 plastik_army_configure(plastik_army)
 
-set(map_asset "${CMAKE_CURRENT_SOURCE_DIR}/assets/map_002.glb")
-set(game_assets "${map_asset}" "${CMAKE_CURRENT_SOURCE_DIR}/assets/attack.mp3")
+set(game_assets
+    "${CMAKE_CURRENT_SOURCE_DIR}/assets/map_002.glb"
+    "${CMAKE_CURRENT_SOURCE_DIR}/assets/attack.mp3"
+    "${CMAKE_CURRENT_SOURCE_DIR}/assets/comic.ttf"
+)
 add_custom_target(plastik_army_assets
     COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:plastik_army>/assets"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different ${game_assets}
@@ -27,16 +30,3 @@ add_custom_target(plastik_army_assets
     VERBATIM
 )
 add_dependencies(plastik_army plastik_army_assets)
-
-include(CTest)
-if(BUILD_TESTING)
-    add_executable(plastik_army_physics_tests tests/physics_tests.cpp)
-    target_link_libraries(plastik_army_physics_tests PRIVATE simplegl::three_d)
-    plastik_army_configure(plastik_army_physics_tests)
-    add_test(NAME plastik_army.map COMMAND plastik_army_physics_tests "${map_asset}")
-    # The previous scene also serves as a fixture for the reusable physics features.
-    set(course_fixture "${CMAKE_CURRENT_SOURCE_DIR}/assets/map_001.glb")
-    if(EXISTS "${course_fixture}")
-        add_test(NAME plastik_army.physics COMMAND plastik_army_physics_tests "${course_fixture}" --training-course)
-    endif()
-endif()

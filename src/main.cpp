@@ -1,4 +1,5 @@
 #include <simplegl/audio.hpp>
+#include <simplegl/font.hpp>
 #include <simplegl/mesh3d.hpp>
 #include <simplegl/physics.hpp>
 
@@ -10,6 +11,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <numbers>
 #include <string>
 
@@ -32,7 +34,7 @@ Level load_level(Renderer3D& scene)
 	const std::string path = std::string(SDL_GetBasePath()) + "assets/map_002.glb";
 	const auto map = load_gltf(path.c_str(), {.load_normals = true, .load_textures = true});
 	// Start on the main road, facing down it.
-	constexpr Vec3 spawn{0, -1.83332f, -45};
+	constexpr Vec3 spawn{0.0f, -1.0f, 10.0f};
 	return {scene.create_mesh(map), PhysicsWorld(map, spawn)};
 }
 
@@ -43,6 +45,7 @@ struct Game
 	Renderer renderer;
 	Renderer3D scene;
 	Level level;
+	Font hud_font;
 	SDL_Window* window;
 	Sound music;
 
@@ -50,14 +53,19 @@ struct Game
 	float pitch = -0.055f;
 	Vec3 forward{};
 	Uint64 frame_start{};
+	Uint64 fps_elapsed_ns{};
+	unsigned fps_frames{};
+	double fps{};
 	double accumulated{};
 	bool jump_requested = false;
 	bool minimized = false;
 
 	Game() :
-		renderer({.title = "Plastik Army", .size = {960, 640}, .batch_capacity = 1, .depth_buffer = true}),
+		renderer({.title = "Plastik Army", .size = {960, 640}, .batch_capacity = 64, .depth_buffer = true}),
 		scene(renderer),
 		level(load_level(scene)),
+		hud_font(renderer, (std::string(SDL_GetBasePath()) + "assets/comic.ttf").c_str(),
+			{.pixel_size = 42, .characters = U"XYZFPS:0123456789.-", .atlas_width = 128}),
 		window(SDL_GetWindowFromID(renderer.window_id()))
 	{
 		SDL_SetWindowRelativeMouseMode(window, true);
@@ -81,10 +89,11 @@ bool update(Game& game)
 	}
 
 	const auto now = SDL_GetTicksNS();
+	const Uint64 frame_elapsed_ns = game.frame_start ? now - game.frame_start : 0;
 	if (game.frame_start)
 	{
 		// Bound the number of simulation steps after a stall.
-		game.accumulated += std::min(static_cast<double>(now - game.frame_start) * 1e-9, 0.1);
+		game.accumulated += std::min(static_cast<double>(frame_elapsed_ns) * 1e-9, 0.1);
 	}
 	game.frame_start = now;
 
@@ -100,6 +109,11 @@ bool update(Game& game)
 		{
 			game.jump_requested = true;
 		}
+		if (event.type == SDL_EVENT_KEY_DOWN && event.key.scancode == SDL_SCANCODE_F11 && !event.key.repeat)
+		{
+			const bool fullscreen = (SDL_GetWindowFlags(game.window) & SDL_WINDOW_FULLSCREEN) != 0;
+			SDL_SetWindowFullscreen(game.window, !fullscreen);
+		}
 		if (event.type == SDL_EVENT_MOUSE_MOTION && SDL_GetWindowRelativeMouseMode(game.window))
 		{
 			game.yaw = std::remainder(game.yaw + event.motion.xrel * mouse_sensitivity,
@@ -109,13 +123,28 @@ bool update(Game& game)
 	}
 
 	const auto flags = SDL_GetWindowFlags(game.window);
+	const bool was_minimized = game.minimized;
 	game.minimized = (flags & SDL_WINDOW_MINIMIZED) != 0;
 	if (game.minimized)
 	{
 		game.accumulated = 0.0;
 		game.jump_requested = false;
+		game.fps_elapsed_ns = 0;
+		game.fps_frames = 0;
 		SDL_Delay(16);
 		return true;
+	}
+	if (!was_minimized && frame_elapsed_ns > 0)
+	{
+		// Average completed frames over half a second to keep the readout steady.
+		game.fps_elapsed_ns += frame_elapsed_ns;
+		++game.fps_frames;
+		if (game.fps_elapsed_ns >= 500'000'000)
+		{
+			game.fps = game.fps_frames * 1e9 / static_cast<double>(game.fps_elapsed_ns);
+			game.fps_elapsed_ns = 0;
+			game.fps_frames = 0;
+		}
 	}
 
 	game.forward = {std::sin(game.yaw), 0, -std::cos(game.yaw)};
@@ -171,7 +200,14 @@ void draw(Game& game)
 	const float aspect = static_cast<float>(size.width) / static_cast<float>(size.height);
 	const auto view_projection = perspective(1.13f, aspect, 0.1f, 900.0f)
 		* look_at(eye, eye + look);
-	game.scene.draw_lit(game.level.map, {}, view_projection, eye, plastic);
+	game.scene.draw_lit(game.level.map, {}, view_projection, eye, plastic, {}, true);
+
+	char hud[160];
+	std::snprintf(hud, sizeof(hud), "X: %.2f  Y: %.2f  Z: %.2f\nFPS: %.0f",
+		static_cast<double>(feet.x), static_cast<double>(feet.y), static_cast<double>(feet.z), game.fps);
+	game.renderer.set_blend(Blend::alpha);
+	game.hud_font.draw(game.renderer, hud, {17, 17}, {0, 0, 0, 255});
+	game.hud_font.draw(game.renderer, hud, {16, 16});
 	game.renderer.end();
 }
 
