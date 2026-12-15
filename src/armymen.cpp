@@ -1,0 +1,88 @@
+#include "armymen.hpp"
+
+#include <simplegl/physics.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+
+Player::Player(simplegl::PhysicsWorld& world) : ArmyMen(Team::Ally), physics(world)
+{
+}
+
+void Player::Look(float mouse_x, float mouse_y)
+{
+	constexpr float mouse_sensitivity = 0.0028f;
+	constexpr float pitch_limit = 85.0f * std::numbers::pi_v<float> / 180.0f;
+	yaw = std::remainder(yaw + mouse_x * mouse_sensitivity, 2.0f * std::numbers::pi_v<float>);
+	pitch = std::clamp(pitch - mouse_y * mouse_sensitivity, -pitch_limit, pitch_limit);
+}
+
+simplegl::Vec3 Player::Forward() const
+{
+	return {std::sin(yaw), 0, -std::cos(yaw)};
+}
+
+void Player::Move(float advance, float strafe, bool running)
+{
+	constexpr float walk_speed = 4.0f;
+	constexpr float run_speed = walk_speed * 5.0f;
+
+	// Keep movement horizontal and normalize diagonal input.
+	const auto forward = Forward();
+	const simplegl::Vec3 right{-forward.z, 0, forward.x};
+	const auto direction = forward * advance + right * strafe;
+	const float length_squared = simplegl::dot(direction, direction);
+	const float speed = running ? run_speed : walk_speed;
+	walk_velocity = length_squared > 0 ? direction * (speed / std::sqrt(length_squared)) : simplegl::Vec3{};
+}
+
+void Player::RequestJump() noexcept
+{
+	jump_requested = true;
+}
+
+void Player::ClearInput() noexcept
+{
+	walk_velocity = {};
+	jump_requested = false;
+}
+
+void Player::Update(float, std::minstd_rand&)
+{
+	// Consume the queued jump once, even when a frame needs several physics ticks.
+	physics.step(walk_velocity, jump_requested);
+	jump_requested = false;
+}
+
+PlayerView Player::View(float interpolation) const
+{
+	constexpr float eye_height = 1.65f;
+	const auto feet = physics.pose(interpolation).feet;
+	return {
+		feet,
+		feet + simplegl::Vec3{0, eye_height, 0},
+		Forward() * std::cos(pitch) + simplegl::Vec3{0, std::sin(pitch), 0}
+	};
+}
+
+void Player::Draw(const DrawContext&) const
+{
+	// The first-person player is represented by the camera.
+}
+
+Marksman::Marksman(const simplegl::Mesh3D& model, Team assigned_team, simplegl::Vec3 position, PatrolArea area) :
+	ArmyMen(assigned_team), mesh(model), patrol(position, area, 2.0f)
+{
+}
+
+void Marksman::Update(float seconds, std::minstd_rand& random)
+{
+	patrol.Update(seconds, random);
+}
+
+void Marksman::Draw(const DrawContext& context) const
+{
+	const auto color = team == Team::Ally ? simplegl::Color{100, 185, 77} : simplegl::Color{217, 140, 79};
+	context.DrawMesh(mesh, patrol.Transform(context.interpolation, {1.05f, 1.65f, 1.05f}), color);
+}

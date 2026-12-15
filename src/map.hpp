@@ -1,0 +1,32 @@
+#pragma once
+
+#include "object.hpp"
+
+#include <simplegl/physics.hpp>
+
+#include <memory>
+#include <span>
+#include <string>
+#include <vector>
+
+class Map
+{
+public:
+	Map(simplegl::Renderer3D& renderer, const std::string& asset_directory);
+
+	[[nodiscard]] simplegl::PhysicsWorld& Physics() noexcept { return physics; }
+	[[nodiscard]] std::span<const std::unique_ptr<WorldEntity>> Entities() const noexcept { return entities; }
+	void Draw(const DrawContext& context) const;
+
+	Map(simplegl::Renderer3D& renderer, const std::string& asset_directory, const simplegl::MeshData& terrain_data);
+	void Populate();
+
+	simplegl::Mesh3D terrain;
+	simplegl::PhysicsWorld physics;
+
+	// Entities borrow these meshes. Declare their owning container last so it is destroyed first.
+	simplegl::Mesh3D cube;
+	simplegl::Mesh3D intact_barrel;
+	simplegl::Mesh3D destroyed_barrel;
+	std::vector<std::unique_ptr<WorldEntity>> entities;
+};
