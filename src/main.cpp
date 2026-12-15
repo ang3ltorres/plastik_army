@@ -9,103 +9,42 @@
 #include <SDL3/SDL_video.h>
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <numbers>
-#include <span>
 #include <string>
 
 using namespace simplegl;
 
 constexpr float eye_height = 1.65f;
 constexpr float walk_speed = 4.0f;
+constexpr float run_speed = walk_speed * 5.0f;
 constexpr float mouse_sensitivity = 0.0028f;
 constexpr float pitch_limit = 85.0f * std::numbers::pi_v<float> / 180.0f;
-
-using Face = std::array<std::size_t, 3>;
-
-Mesh3D create_flat_mesh(
-	Renderer3D& scene,
-	std::span<const Vec3> points, std::span<const Face> faces
-)
-{
-	MeshData data;
-	data.vertices.reserve(3 * faces.size());
-	data.indices.reserve(3 * faces.size());
-	data.normals.reserve(3 * faces.size());
-	for (const auto& [i, j, k] : faces)
-	{
-		const Vec3 a = points[i];
-		const Vec3 b = points[j];
-		const Vec3 c = points[k];
-		const Vec3 normal = cross(b - a, c - a);
-		for (const Vec3 point : {a, b, c})
-		{
-			data.indices.push_back(static_cast<std::uint32_t>(data.vertices.size()));
-			data.vertices.push_back({point});
-			data.normals.push_back(normal);
-		}
-	}
-	return scene.create_mesh(data);
-}
-
-Mesh3D create_box(Renderer3D& scene, Vec3 half_extent)
-{
-	const auto [x, y, z] = half_extent;
-	const std::array<Vec3, 8> points{{
-		{-x, -y, -z}, {x, -y, -z}, {-x, -y, z}, {x, -y, z},
-		{-x,  y, -z}, {x,  y, -z}, {-x,  y, z}, {x,  y, z}
-	}};
-	constexpr std::array<Face, 12> faces{{
-		{0, 1, 3}, {0, 3, 2}, {4, 6, 7}, {4, 7, 5},
-		{0, 4, 5}, {0, 5, 1}, {2, 3, 7}, {2, 7, 6},
-		{0, 2, 6}, {0, 6, 4}, {1, 5, 7}, {1, 7, 3}
-	}};
-	return create_flat_mesh(scene, points, faces);
-}
 
 struct Level
 {
 	Mesh3D map;
-	Mesh3D ramp;
-	Mesh3D lift;
 	PhysicsWorld physics;
 };
 
 Level load_level(Renderer3D& scene)
 {
-	const std::string path = std::string(SDL_GetBasePath()) + "assets/map_001.glb";
-	auto data = load_gltf(path.c_str(), {.load_normals = true});
-
-	// Give the untextured floor and walls different shades of molded plastic.
-	for (std::size_t i = 0; i < data.vertices.size(); ++i)
-		data.vertices[i].color = data.normals[i].y > 0.8f
-			? Color{122, 133, 104} : Color{174, 183, 137};
-
-	const TrainingCourse course(data.bounds.min.y);
-	constexpr std::array<Face, 8> ramp_faces{{
-		{0, 4, 1}, {1, 4, 5}, {0, 1, 2}, {1, 3, 2},
-		{0, 2, 4}, {1, 5, 3}, {2, 3, 4}, {3, 5, 4}
-	}};
-	const Vec3 spawn{2.5f, data.bounds.min.y, -3.0f};
-	return {scene.create_mesh(data), create_flat_mesh(scene, course.ramp, ramp_faces),
-		create_box(scene, course.lift_half_extent), PhysicsWorld(data, course, spawn)};
+	const std::string path = std::string(SDL_GetBasePath()) + "assets/map_002.glb";
+	const auto map = load_gltf(path.c_str(), {.load_normals = true, .load_textures = true});
+	// Start on the main road, facing down it.
+	constexpr Vec3 spawn{0, -1.83332f, -45};
+	return {scene.create_mesh(map), PhysicsWorld(map, spawn)};
 }
 
 constexpr double physics_step = 1.0 / PhysicsWorld::ticks_per_second;
-constexpr float half_block = 0.5f;
-constexpr Vec3 block_extent{half_block, half_block, half_block};
-constexpr std::size_t block_count = 5;
 
 struct Game
 {
 	Renderer renderer;
 	Renderer3D scene;
 	Level level;
-	Mesh3D block_mesh;
 	SDL_Window* window;
 	Sound music;
-	std::array<std::size_t, block_count> blocks{};
 
 	float yaw{};
 	float pitch = -0.055f;
@@ -119,20 +58,9 @@ struct Game
 		renderer({.title = "Plastik Army", .size = {960, 640}, .batch_capacity = 1, .depth_buffer = true}),
 		scene(renderer),
 		level(load_level(scene)),
-		block_mesh(create_box(scene, block_extent)),
 		window(SDL_GetWindowFromID(renderer.window_id()))
 	{
 		SDL_SetWindowRelativeMouseMode(window, true);
-
-		const auto spawn = level.physics.pose(1).feet;
-		for (std::size_t i = 0; i < blocks.size(); ++i)
-		{
-			const float center_y = spawn.y + half_block + 2 * half_block * static_cast<float>(i);
-			blocks[i] = level.physics.add_dynamic_box({0, center_y, 0}, block_extent, 3.0f);
-		}
-
-		// Face the tower at the center of the room so W walks straight into it.
-		yaw = std::atan2(-spawn.x, spawn.z);
 
 		AudioEngine audio;
 		const std::string music_path = std::string(SDL_GetBasePath()) + "assets/attack.mp3";
@@ -202,7 +130,9 @@ bool update(Game& game)
 		const float length_squared = dot(direction, direction);
 		if (length_squared > 0)
 		{
-			walk_velocity = direction * (walk_speed / std::sqrt(length_squared));
+			const bool running = keys[SDL_SCANCODE_LSHIFT] || keys[SDL_SCANCODE_RSHIFT];
+			const float speed = running ? run_speed : walk_speed;
+			walk_velocity = direction * (speed / std::sqrt(length_squared));
 		}
 	}
 	else
@@ -231,30 +161,17 @@ void draw(Game& game)
 		.specular = 0.72f,
 		.shininess = 12.0f
 	};
-	constexpr std::array<Color, block_count> block_colors{{
-		{172, 102, 67}, {210, 168, 86}, {113, 151, 153}, {210, 168, 86}, {172, 102, 67}
-	}};
-
-	const auto& level = game.level;
-	// Sample the player, lift, and blocks at the same point between physics ticks.
 	const float interpolation = static_cast<float>(game.accumulated / physics_step);
-	const auto [feet, lift_center] = level.physics.pose(interpolation);
+	const Vec3 feet = game.level.physics.pose(interpolation).feet;
 	const Vec3 eye = feet + Vec3{0, eye_height, 0};
 	const Vec3 look = game.forward * std::cos(game.pitch) + Vec3{0, std::sin(game.pitch), 0};
 
 	game.renderer.begin({73, 89, 113});
 	const auto size = game.renderer.framebuffer_size();
 	const float aspect = static_cast<float>(size.width) / static_cast<float>(size.height);
-	const auto view_projection = perspective(1.13f, aspect, 0.05f, 100.0f)
+	const auto view_projection = perspective(1.13f, aspect, 0.1f, 900.0f)
 		* look_at(eye, eye + look);
-	game.scene.draw_lit(level.map, {}, view_projection, eye, plastic);
-	game.scene.draw_lit(level.ramp, {}, view_projection, eye, plastic, {166, 151, 94}, true);
-	game.scene.draw_lit(level.lift, translation(lift_center), view_projection, eye, plastic, {181, 103, 61}, true);
-	for (std::size_t i = 0; i < game.blocks.size(); ++i)
-	{
-		const auto model = level.physics.box_transform(game.blocks[i], interpolation);
-		game.scene.draw_lit(game.block_mesh, model, view_projection, eye, plastic, block_colors[i], true);
-	}
+	game.scene.draw_lit(game.level.map, {}, view_projection, eye, plastic);
 	game.renderer.end();
 }
 
