@@ -1,6 +1,7 @@
 #include "map.hpp"
 
 #include "armymen.hpp"
+#include "object.hpp"
 #include "vehicle.hpp"
 
 #include <array>

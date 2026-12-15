@@ -1,6 +1,6 @@
 #pragma once
 
-#include "object.hpp"
+#include "world.hpp"
 
 class Vehicle : public WorldEntity
 {
