@@ -13,12 +13,12 @@
 using namespace std::chrono_literals;
 
 // The connection tag identifies the game and protocol version before assigning a slot.
-static constexpr std::uint32_t protocol = 0x50414e03;
+static constexpr std::uint32_t protocol = 0x50414e05;
 static constexpr std::uint32_t full_reason = 1;
 static constexpr std::uint32_t incompatible_reason = 2;
 static constexpr auto snapshot_interval = 50ms;
 static constexpr auto pose_heartbeat = 100ms;
-enum class Message : std::uint32_t { Welcome = 1, Pose, Snapshot, Players };
+enum class Message : std::uint32_t { Welcome = 1, Pose, Snapshot, Players, Shot };
 
 static_assert(std::numeric_limits<float>::is_iec559 && sizeof(float) == sizeof(std::uint32_t));
 static_assert((2 + Multiplayer::capacity * 7 + Multiplayer::actor_capacity * 6) * sizeof(std::uint32_t)
@@ -27,10 +27,15 @@ static_assert((2 + Multiplayer::capacity * 7 + Multiplayer::actor_capacity * 6) 
 struct PacketWriter
 {
 	void Word(std::uint32_t value) { words[count++] = htonl(value); }
+	void Point(simplegl::Vec3 point)
+	{
+		for (float value : {point.x, point.y, point.z}) Word(std::bit_cast<std::uint32_t>(value));
+	}
 	void Pose(const ActorPose& pose)
 	{
-		for (float value : {pose.position.x, pose.position.y, pose.position.z, pose.heading, pose.phase})
-			Word(std::bit_cast<std::uint32_t>(value));
+		Point(pose.position);
+		Word(std::bit_cast<std::uint32_t>(pose.heading));
+		Word(std::bit_cast<std::uint32_t>(pose.phase));
 		Word(static_cast<std::uint32_t>(pose.equipped));
 	}
 	[[nodiscard]] std::span<const std::byte> Bytes() const { return std::as_bytes(std::span(words).first(count)); }
@@ -60,11 +65,19 @@ struct PacketReader
 	}
 	ActorPose Pose()
 	{
-		ActorPose pose{{Float(4096.0f), Float(4096.0f), Float(4096.0f)}, Float(6.3f), Float(6.3f)};
+		ActorPose pose{Point(), Float(6.3f), Float(6.3f)};
 		const auto equipped = Word();
 		if (equipped > static_cast<std::uint32_t>(Weapon::Rifle)) valid = false;
 		else pose.equipped = static_cast<Weapon>(equipped);
 		return pose;
+	}
+	simplegl::Vec3 Point() { return {Float(4096.0f), Float(4096.0f), Float(4096.0f)}; }
+	Shot ReadShot()
+	{
+		Shot shot{Point(), Point()};
+		const auto length_squared = simplegl::dot(shot.direction, shot.direction);
+		valid = valid && std::abs(length_squared - 1.0f) <= 0.002f;
+		return shot;
 	}
 	[[nodiscard]] bool Done() const { return valid && bytes.empty(); }
 	std::span<const std::byte> bytes;
@@ -171,6 +184,24 @@ void Multiplayer::Update(const ActorPose& local, std::span<const ActorPose> acto
 	transport->flush();
 }
 
+void Multiplayer::SendShot(const Shot& shot, std::optional<std::size_t> exclude)
+{
+	if (!transport || (status != Status::Hosting && status != Status::Connected)) return;
+	PacketWriter packet;
+	packet.Word(static_cast<std::uint32_t>(Message::Shot));
+	packet.Point(shot.origin);
+	packet.Point(shot.direction);
+	if (status == Status::Connected) transport->send(0, packet.Bytes());
+	else
+	{
+		for (std::size_t peer = 0; peer < connections.size(); ++peer)
+		{
+			if (connections[peer].slot && exclude != peer) transport->send(peer, packet.Bytes());
+		}
+	}
+	transport->flush();
+}
+
 void Multiplayer::Process(const simplegl::NetworkEvent& event, Clock::time_point now)
 {
 	using Kind = simplegl::NetworkEvent::Kind;
@@ -213,9 +244,24 @@ void Multiplayer::Process(const simplegl::NetworkEvent& event, Clock::time_point
 			connection = {};
 			return;
 		}
-		if (connection.slot == 0 || packet.Word() != static_cast<std::uint32_t>(Message::Pose)) return;
-		const auto pose = packet.Pose();
+		if (connection.slot == 0) return;
+		const auto message = static_cast<Message>(packet.Word());
 		auto& player = current.players[connection.slot];
+		if (message == Message::Shot)
+		{
+			const auto shot = packet.ReadShot();
+			const auto offset = shot.origin - player.pose.position;
+			if (packet.Done() && player.pose.equipped == Weapon::Rifle && simplegl::dot(offset, offset) <= 25.0f &&
+				now - connection.last_shot >= 75ms)
+			{
+				connection.last_shot = now;
+				if (received_shot_count < received_shots.size()) received_shots[received_shot_count++] = shot;
+				SendShot(shot, event.peer);
+			}
+			return;
+		}
+		if (message != Message::Pose) return;
+		const auto pose = packet.Pose();
 		if (packet.Done() && (player.generation != connection.generation || player.pose != pose))
 		{
 			player = {connection.generation, pose};
@@ -255,6 +301,11 @@ void Multiplayer::Process(const simplegl::NetworkEvent& event, Clock::time_point
 		decltype(current.players) players{};
 		read_players(packet, players);
 		if (packet.Done() && players[0].generation == 1) current.players = players;
+	}
+	else if (message == Message::Shot && status == Status::Connected)
+	{
+		const auto shot = packet.ReadShot();
+		if (packet.Done() && received_shot_count < received_shots.size()) received_shots[received_shot_count++] = shot;
 	}
 }
 

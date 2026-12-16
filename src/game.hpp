@@ -21,6 +21,7 @@ public:
 	void Draw();
 	void DrawHud(simplegl::Vec3 feet);
 	void UpdateMultiplayer();
+	void Fire();
 
 	Multiplayer multiplayer;
 	Multiplayer::Snapshot network_view;
@@ -31,6 +32,7 @@ public:
 	simplegl::Font hud_font;
 	SDL_Window* window;
 	simplegl::Sound music;
+	ShotEffects shot_effects;
 	std::minstd_rand random{std::random_device{}()};
 
 	Uint64 frame_start{};
@@ -39,6 +41,8 @@ public:
 	double fps{};
 	double accumulated{};
 	bool minimized{};
+	bool shot_requested{};
+	Uint64 next_shot{};
 
 	std::optional<simplegl::Vec3> hud_feet;
 	double hud_fps{};

@@ -43,6 +43,7 @@ public:
 
 	explicit Multiplayer(const MultiplayerOptions& options);
 	void Update(const ActorPose& local, std::span<const ActorPose> actors = {});
+	void SendShot(const Shot& shot, std::optional<std::size_t> exclude = std::nullopt);
 	[[nodiscard]] Snapshot Sample() const;
 	[[nodiscard]] std::size_t PlayerCount() const;
 	[[nodiscard]] bool IsClient() const;
@@ -52,6 +53,7 @@ public:
 	{
 		std::size_t slot{};
 		std::uint32_t generation{};
+		Clock::time_point last_shot{};
 	};
 
 	void Process(const simplegl::NetworkEvent& event, Clock::time_point now);
@@ -72,4 +74,6 @@ public:
 	Clock::time_point connect_deadline{};
 	std::optional<ActorPose> last_sent;
 	bool players_dirty{};
+	std::array<Shot, 32> received_shots{};
+	std::size_t received_shot_count{};
 };

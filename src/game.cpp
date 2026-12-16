@@ -7,6 +7,7 @@
 #include <SDL3/SDL_video.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <stdexcept>
 #include <string>
@@ -75,6 +76,10 @@ bool Game::PollEvents()
 		case SDL_EVENT_MOUSE_MOTION:
 			if (SDL_GetWindowRelativeMouseMode(window)) player.Look(event.motion.xrel, event.motion.yrel);
 			break;
+		case SDL_EVENT_MOUSE_BUTTON_DOWN:
+			if (event.button.button == SDL_BUTTON_LEFT && SDL_GetWindowRelativeMouseMode(window))
+				shot_requested = true;
+			break;
 		default: break;
 		}
 	}
@@ -107,6 +112,7 @@ bool Game::Update()
 		fps_elapsed_ns = 0;
 		fps_frames = 0;
 		player.ClearInput();
+		shot_requested = false;
 		UpdateMultiplayer();
 		SDL_Delay(16);
 		return true;
@@ -141,6 +147,7 @@ bool Game::Update()
 	{
 		constexpr float seconds = static_cast<float>(physics_step);
 		player.Update(seconds, random);
+		shot_effects.Update(map.Physics(), seconds);
 		if (!multiplayer.IsClient() || !multiplayer.transport)
 		{
 			for (const auto& entity : map.Entities()) entity->Update(seconds, random);
@@ -148,7 +155,23 @@ bool Game::Update()
 		accumulated -= physics_step;
 	}
 	UpdateMultiplayer();
+	if (shot_requested && (flags & SDL_WINDOW_INPUT_FOCUS)) Fire();
+	shot_requested = false;
 	return true;
+}
+
+void Game::Fire()
+{
+	if (player.equipped_weapon != Weapon::Rifle || frame_start < next_shot) return;
+	next_shot = frame_start + 100'000'000;
+	const auto view = player.View(static_cast<float>(accumulated / physics_step));
+	const auto forward = player.Forward();
+	const simplegl::Vec3 right{-forward.z, 0, forward.x};
+	const auto origin = view.eye + forward * 0.12f + right * 0.23f - simplegl::Vec3{0, 0.25f, 0};
+	const auto aim = view.eye + view.direction * 20.0f - origin;
+	const Shot shot{origin, aim * (1.0f / std::sqrt(simplegl::dot(aim, aim)))};
+	shot_effects.Add(shot);
+	multiplayer.SendShot(shot);
 }
 
 void Game::UpdateMultiplayer()
@@ -165,6 +188,9 @@ void Game::UpdateMultiplayer()
 	}
 	multiplayer.Update({.position = map.Physics().pose(1.0f).feet, .heading = player.yaw,
 		.equipped = player.equipped_weapon}, std::span(actors).first(actor_count));
+	for (const auto& shot : std::span(multiplayer.received_shots).first(multiplayer.received_shot_count))
+		shot_effects.Add(shot);
+	multiplayer.received_shot_count = 0;
 	if (multiplayer.IsClient() && multiplayer.local_slot && multiplayer.local_slot != old_slot)
 	{
 		const auto slot = *multiplayer.local_slot;
@@ -211,8 +237,13 @@ void Game::Draw()
 		const auto body = simplegl::translation(remote.pose.position) * simplegl::rotation_y(-remote.pose.heading);
 		ArmyMen::DrawAvatar(context, map.cube, body, {0.65f, 1.65f, 0.42f}, {92, 161, 222}, remote.pose.equipped);
 	}
+	shot_effects.Draw(context, map.cube);
 	player.DrawFirstPerson(renderer, scene, aspect);
 	DrawHud(view.feet);
+	const float x = static_cast<float>(size.width) * 0.5f;
+	const float y = static_cast<float>(size.height) * 0.5f;
+	renderer.fill_rect({x - 2.5f, y - 2.5f, 5, 5}, {0, 0, 0, 180});
+	renderer.fill_rect({x - 1.5f, y - 1.5f, 3, 3}, {255, 255, 255});
 	renderer.end();
 }
 
