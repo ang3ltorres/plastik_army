@@ -7,15 +7,33 @@ class Vehicle : public WorldEntity
 public:
 	void Update(float seconds, std::minstd_rand& random) override;
 
-	Vehicle(const simplegl::Mesh3D& model, simplegl::Vec3 position, PatrolArea area, float speed);
+	Vehicle(const simplegl::Mesh3D& model, simplegl::Vec3 position, PatrolArea area, float speed, float turn_speed);
 
 	const simplegl::Mesh3D& mesh;
 	Patrol patrol;
 };
 
+struct TankModel
+{
+	TankModel(simplegl::Renderer3D& renderer, const char* path);
+
+	simplegl::Mesh3D base;
+	simplegl::Mesh3D turret;
+	simplegl::Mesh3D cannon;
+	simplegl::Mat4 turret_rest;
+	simplegl::Mat4 cannon_rest;
+	simplegl::Vec3 turret_pivot;
+	simplegl::Vec3 cannon_pivot;
+};
+
 class Tank final : public Vehicle
 {
 public:
-	Tank(const simplegl::Mesh3D& model, simplegl::Vec3 position, PatrolArea area);
+	Tank(const TankModel& parts, simplegl::Vec3 position, PatrolArea area);
+	void Update(float seconds, std::minstd_rand& random) override;
 	void Draw(const DrawContext& context) const override;
+
+	const TankModel& parts;
+	float previous_sweep_phase;
+	float sweep_phase;
 };

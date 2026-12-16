@@ -34,7 +34,7 @@ struct PatrolArea
 class Patrol
 {
 public:
-	Patrol(simplegl::Vec3 start, PatrolArea bounds, float move_speed);
+	Patrol(simplegl::Vec3 start, PatrolArea bounds, float move_speed, float turn_speed = 0.0f);
 	void Update(float seconds, std::minstd_rand& random);
 	[[nodiscard]] simplegl::Mat4 Transform(float interpolation, simplegl::Vec3 size) const;
 
@@ -43,5 +43,7 @@ public:
 	simplegl::Vec3 target;
 	PatrolArea area;
 	float speed;
+	float turn_speed;
+	float previous_heading{};
 	float heading{};
 };

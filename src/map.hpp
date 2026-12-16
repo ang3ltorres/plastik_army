@@ -1,5 +1,6 @@
 #pragma once
 
+#include "vehicle.hpp"
 #include "world.hpp"
 
 #include <simplegl/physics.hpp>
@@ -26,6 +27,7 @@ public:
 
 	// Entities borrow these meshes. Declare their owning container last so it is destroyed first.
 	simplegl::Mesh3D cube;
+	TankModel tank;
 	simplegl::Mesh3D intact_barrel;
 	simplegl::Mesh3D destroyed_barrel;
 	std::vector<std::unique_ptr<WorldEntity>> entities;

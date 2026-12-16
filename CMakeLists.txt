@@ -30,6 +30,7 @@ set(game_assets
     "${CMAKE_CURRENT_SOURCE_DIR}/assets/attack.mp3"
     "${CMAKE_CURRENT_SOURCE_DIR}/assets/comic.ttf"
     "${CMAKE_CURRENT_SOURCE_DIR}/assets/petrol_barrel.glb"
+    "${CMAKE_CURRENT_SOURCE_DIR}/assets/tank.glb"
 )
 add_custom_target(plastik_army_assets
     COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:plastik_army>/assets"
