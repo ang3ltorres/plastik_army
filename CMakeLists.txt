@@ -21,6 +21,7 @@ add_executable(plastik_army
     src/armymen.cpp
     src/object.cpp
     src/vehicle.cpp
+    src/weapon.cpp
 )
 target_link_libraries(plastik_army PRIVATE simplegl::three_d simplegl::audio simplegl::text)
 plastik_army_configure(plastik_army)
@@ -31,6 +32,7 @@ set(game_assets
     "${CMAKE_CURRENT_SOURCE_DIR}/assets/comic.ttf"
     "${CMAKE_CURRENT_SOURCE_DIR}/assets/petrol_barrel.glb"
     "${CMAKE_CURRENT_SOURCE_DIR}/assets/tank.glb"
+    "${CMAKE_CURRENT_SOURCE_DIR}/assets/rifle.glb"
 )
 add_custom_target(plastik_army_assets
     COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:plastik_army>/assets"

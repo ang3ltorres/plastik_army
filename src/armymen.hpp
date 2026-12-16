@@ -1,5 +1,6 @@
 #pragma once
 
+#include "weapon.hpp"
 #include "world.hpp"
 
 namespace simplegl { class PhysicsWorld; }
@@ -24,13 +25,14 @@ struct PlayerView
 class Player final : public ArmyMen
 {
 public:
-	explicit Player(simplegl::PhysicsWorld& world);
+	Player(simplegl::PhysicsWorld& world, simplegl::Renderer3D& scene, const char* rifle_path);
 
 	void Look(float mouse_x, float mouse_y);
 	void Move(float advance, float strafe, bool running);
 	void RequestJump() noexcept;
 	void ClearInput() noexcept;
 	[[nodiscard]] PlayerView View(float interpolation) const;
+	void DrawFirstPerson(simplegl::Renderer& renderer, simplegl::Renderer3D& scene, float aspect) const;
 
 	void Update(float seconds, std::minstd_rand& random) override;
 	void Draw(const DrawContext& context) const override;
@@ -38,6 +40,8 @@ public:
 	[[nodiscard]] simplegl::Vec3 Forward() const;
 
 	simplegl::PhysicsWorld& physics;
+	WeaponView weapon_view;
+	Weapon equipped_weapon = Weapon::Rifle;
 	simplegl::Vec3 walk_velocity{};
 	float yaw{};
 	float pitch = -0.055f;

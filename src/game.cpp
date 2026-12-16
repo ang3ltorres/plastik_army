@@ -21,7 +21,7 @@ Game::Game() :
 	renderer({.title = "Plastik Army", .size = {960, 640}, .batch_capacity = 64, .depth_buffer = true}),
 	scene(renderer),
 	map(scene, asset_directory()),
-	player(map.Physics()),
+	player(map.Physics(), scene, (asset_directory() + "rifle.glb").c_str()),
 	hud_font(renderer, (asset_directory() + "comic.ttf").c_str(),
 		{.pixel_size = 42, .characters = U"XYZFPS:0123456789.-", .atlas_width = 128}),
 	window(SDL_GetWindowFromID(renderer.window_id()))
@@ -70,6 +70,8 @@ bool Game::Update()
 		if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat)
 		{
 			if (event.key.scancode == SDL_SCANCODE_SPACE) player.RequestJump();
+			if (event.key.scancode == SDL_SCANCODE_0) player.equipped_weapon = Weapon::None;
+			if (event.key.scancode == SDL_SCANCODE_1) player.equipped_weapon = Weapon::Rifle;
 			if (event.key.scancode == SDL_SCANCODE_F11)
 			{
 				const bool fullscreen = (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;
@@ -154,6 +156,7 @@ void Game::Draw()
 	map.Draw(context);
 	player.Draw(context);
 	for (const auto& entity : map.Entities()) entity->Draw(context);
+	player.DrawFirstPerson(renderer, scene, aspect);
 
 	char hud[160];
 	std::snprintf(hud, sizeof(hud), "X: %.2f  Y: %.2f  Z: %.2f\nFPS: %.0f",

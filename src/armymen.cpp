@@ -6,7 +6,8 @@
 #include <cmath>
 #include <numbers>
 
-Player::Player(simplegl::PhysicsWorld& world) : ArmyMen(Team::Ally), physics(world)
+Player::Player(simplegl::PhysicsWorld& world, simplegl::Renderer3D& scene, const char* rifle_path) :
+	ArmyMen(Team::Ally), physics(world), weapon_view(scene, rifle_path)
 {
 }
 
@@ -69,6 +70,11 @@ PlayerView Player::View(float interpolation) const
 void Player::Draw(const DrawContext&) const
 {
 	// The first-person player is represented by the camera.
+}
+
+void Player::DrawFirstPerson(simplegl::Renderer& renderer, simplegl::Renderer3D& scene, float aspect) const
+{
+	weapon_view.Draw(renderer, scene, equipped_weapon, aspect);
 }
 
 Marksman::Marksman(const simplegl::Mesh3D& model, Team assigned_team, simplegl::Vec3 position, PatrolArea area) :
