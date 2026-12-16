@@ -46,6 +46,13 @@ void Game::Run()
 	}
 }
 
+bool Game::IsAiming() const
+{
+	return player.equipped_weapon == Weapon::Rifle &&
+		(SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0 &&
+		(SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_RMASK) != 0;
+}
+
 bool Game::PollEvents()
 {
 	SDL_Event event;
@@ -74,7 +81,7 @@ bool Game::PollEvents()
 			}
 			break;
 		case SDL_EVENT_MOUSE_MOTION:
-			if (SDL_GetWindowRelativeMouseMode(window)) player.Look(event.motion.xrel, event.motion.yrel);
+			if (SDL_GetWindowRelativeMouseMode(window)) player.Look(event.motion.xrel, event.motion.yrel, IsAiming());
 			break;
 		case SDL_EVENT_MOUSE_BUTTON_DOWN:
 			if (event.button.button == SDL_BUTTON_LEFT && SDL_GetWindowRelativeMouseMode(window))
@@ -220,11 +227,12 @@ void Game::Draw()
 	};
 	const float interpolation = static_cast<float>(accumulated / physics_step);
 	const auto view = player.View(interpolation);
+	const bool aiming = IsAiming();
 
 	renderer.begin(sky);
 	const auto size = renderer.framebuffer_size();
 	const float aspect = static_cast<float>(size.width) / static_cast<float>(size.height);
-	const auto view_projection = simplegl::perspective(1.13f, aspect, 0.1f, fog.end_distance)
+	const auto view_projection = simplegl::perspective(aiming ? 0.86f : 1.13f, aspect, 0.1f, fog.end_distance)
 		* simplegl::look_at(view.eye, view.eye + view.direction);
 	const DrawContext context{scene, view_projection, view.eye, plastic, interpolation, fog, player.weapon_view};
 	map.Draw(context);
@@ -238,7 +246,7 @@ void Game::Draw()
 		ArmyMen::DrawAvatar(context, map.cube, body, {0.65f, 1.65f, 0.42f}, {92, 161, 222}, remote.pose.equipped);
 	}
 	shot_effects.Draw(context, map.cube);
-	player.DrawFirstPerson(renderer, scene, aspect);
+	player.DrawFirstPerson(renderer, scene, aspect, aiming);
 	DrawHud(view.feet);
 	const float x = static_cast<float>(size.width) * 0.5f;
 	const float y = static_cast<float>(size.height) * 0.5f;

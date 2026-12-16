@@ -18,6 +18,7 @@ public:
 
 	[[nodiscard]] bool Update();
 	[[nodiscard]] bool PollEvents();
+	[[nodiscard]] bool IsAiming() const;
 	void Draw();
 	void DrawHud(simplegl::Vec3 feet);
 	void UpdateMultiplayer();

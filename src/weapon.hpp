@@ -11,7 +11,7 @@ enum class Weapon { None = 0, Rifle = 1 };
 struct Shot
 {
 	static constexpr float range = 80.0f;
-	static constexpr float speed = 42.0f;
+	static constexpr float speed = 80.0f;
 	simplegl::Vec3 origin{};
 	simplegl::Vec3 direction{};
 };
@@ -37,7 +37,7 @@ struct ShotEffects
 struct WeaponView
 {
 	WeaponView(simplegl::Renderer3D& scene, const char* rifle_path);
-	void Draw(simplegl::Renderer& renderer, simplegl::Renderer3D& scene, Weapon equipped, float aspect) const;
+	void Draw(simplegl::Renderer& renderer, simplegl::Renderer3D& scene, Weapon equipped, float aspect, bool aiming) const;
 	void DrawHeld(const DrawContext& context, Weapon equipped, const simplegl::Mat4& body, float width) const;
 
 	simplegl::Mesh3D rifle;

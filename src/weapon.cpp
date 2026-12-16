@@ -78,14 +78,15 @@ WeaponView::WeaponView(simplegl::Renderer3D& scene, const char* rifle_path) :
 {
 }
 
-void WeaponView::Draw(simplegl::Renderer& renderer, simplegl::Renderer3D& scene, Weapon equipped, float aspect) const
+void WeaponView::Draw(simplegl::Renderer& renderer, simplegl::Renderer3D& scene, Weapon equipped, float aspect, bool aiming) const
 {
 	if (equipped == Weapon::None) return;
 
 	// Use camera space and a fresh depth buffer so walls cannot hide the held model.
 	renderer.clear_depth();
-	const auto projection = simplegl::perspective(1.06f, aspect, 0.03f, 4.0f);
-	const auto model = simplegl::translation({0.25f, -0.255f, -0.62f}) * simplegl::rotation_y(0.22f);
+	const auto projection = simplegl::perspective(aiming ? 0.86f : 1.06f, aspect, 0.03f, 4.0f);
+	const auto model = aiming ? simplegl::translation({0.0f, -0.04f, -0.57f})
+		: simplegl::translation({0.25f, -0.255f, -0.62f}) * simplegl::rotation_y(0.22f);
 	constexpr simplegl::PhongLighting light{
 		.toward_light = {-0.5f, 0.8f, 0.6f},
 		.ambient = 0.62f,

@@ -29,12 +29,12 @@ class Player final : public ArmyMen
 public:
 	Player(simplegl::PhysicsWorld& world, simplegl::Renderer3D& scene, const char* rifle_path);
 
-	void Look(float mouse_x, float mouse_y);
+	void Look(float mouse_x, float mouse_y, bool aiming);
 	void Move(float advance, float strafe, bool running);
 	void RequestJump() noexcept;
 	void ClearInput() noexcept;
 	[[nodiscard]] PlayerView View(float interpolation) const;
-	void DrawFirstPerson(simplegl::Renderer& renderer, simplegl::Renderer3D& scene, float aspect) const;
+	void DrawFirstPerson(simplegl::Renderer& renderer, simplegl::Renderer3D& scene, float aspect, bool aiming) const;
 
 	void Update(float seconds, std::minstd_rand& random) override;
 	void Draw(const DrawContext& context) const override;

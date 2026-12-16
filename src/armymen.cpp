@@ -18,9 +18,9 @@ Player::Player(simplegl::PhysicsWorld& world, simplegl::Renderer3D& scene, const
 {
 }
 
-void Player::Look(float mouse_x, float mouse_y)
+void Player::Look(float mouse_x, float mouse_y, bool aiming)
 {
-	constexpr float mouse_sensitivity = 0.0028f;
+	const float mouse_sensitivity = 0.0028f * (aiming ? 0.7f : 1.0f);
 	constexpr float pitch_limit = 85.0f * std::numbers::pi_v<float> / 180.0f;
 	yaw = std::remainder(yaw + mouse_x * mouse_sensitivity, 2.0f * std::numbers::pi_v<float>);
 	pitch = std::clamp(pitch - mouse_y * mouse_sensitivity, -pitch_limit, pitch_limit);
@@ -85,9 +85,9 @@ void Player::Draw(const DrawContext&) const
 	// The first-person player is represented by the camera.
 }
 
-void Player::DrawFirstPerson(simplegl::Renderer& renderer, simplegl::Renderer3D& scene, float aspect) const
+void Player::DrawFirstPerson(simplegl::Renderer& renderer, simplegl::Renderer3D& scene, float aspect, bool aiming) const
 {
-	weapon_view.Draw(renderer, scene, equipped_weapon, aspect);
+	weapon_view.Draw(renderer, scene, equipped_weapon, aspect, aiming);
 }
 
 Marksman::Marksman(const simplegl::Mesh3D& model, Team assigned_team, simplegl::Vec3 position, PatrolArea area) :
