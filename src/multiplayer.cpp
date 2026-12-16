@@ -13,7 +13,7 @@
 using namespace std::chrono_literals;
 
 // The connection tag identifies the game and protocol version before assigning a slot.
-static constexpr std::uint32_t protocol = 0x50414e02;
+static constexpr std::uint32_t protocol = 0x50414e03;
 static constexpr std::uint32_t full_reason = 1;
 static constexpr std::uint32_t incompatible_reason = 2;
 static constexpr auto snapshot_interval = 50ms;
@@ -21,7 +21,7 @@ static constexpr auto pose_heartbeat = 100ms;
 enum class Message : std::uint32_t { Welcome = 1, Pose, Snapshot, Players };
 
 static_assert(std::numeric_limits<float>::is_iec559 && sizeof(float) == sizeof(std::uint32_t));
-static_assert((2 + Multiplayer::capacity * 6 + Multiplayer::actor_capacity * 5) * sizeof(std::uint32_t)
+static_assert((2 + Multiplayer::capacity * 7 + Multiplayer::actor_capacity * 6) * sizeof(std::uint32_t)
 	<= simplegl::NetworkHost::max_payload);
 
 struct PacketWriter
@@ -31,6 +31,7 @@ struct PacketWriter
 	{
 		for (float value : {pose.position.x, pose.position.y, pose.position.z, pose.heading, pose.phase})
 			Word(std::bit_cast<std::uint32_t>(value));
+		Word(static_cast<std::uint32_t>(pose.equipped));
 	}
 	[[nodiscard]] std::span<const std::byte> Bytes() const { return std::as_bytes(std::span(words).first(count)); }
 	std::array<std::uint32_t, simplegl::NetworkHost::max_payload / sizeof(std::uint32_t)> words;
@@ -59,7 +60,11 @@ struct PacketReader
 	}
 	ActorPose Pose()
 	{
-		return {{Float(4096.0f), Float(4096.0f), Float(4096.0f)}, Float(6.3f), Float(6.3f)};
+		ActorPose pose{{Float(4096.0f), Float(4096.0f), Float(4096.0f)}, Float(6.3f), Float(6.3f)};
+		const auto equipped = Word();
+		if (equipped > static_cast<std::uint32_t>(Weapon::Rifle)) valid = false;
+		else pose.equipped = static_cast<Weapon>(equipped);
+		return pose;
 	}
 	[[nodiscard]] bool Done() const { return valid && bytes.empty(); }
 	std::span<const std::byte> bytes;
@@ -92,7 +97,7 @@ static ActorPose interpolate(const ActorPose& from, const ActorPose& to, float a
 	constexpr float turn = 2.0f * std::numbers::pi_v<float>;
 	return {from.position + delta * alpha,
 		from.heading + std::remainder(to.heading - from.heading, turn) * alpha,
-		from.phase + std::remainder(to.phase - from.phase, turn) * alpha};
+		from.phase + std::remainder(to.phase - from.phase, turn) * alpha, to.equipped};
 }
 
 Multiplayer::Multiplayer(const MultiplayerOptions& options) : mode(options.mode)

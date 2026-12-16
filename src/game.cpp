@@ -163,7 +163,8 @@ void Game::UpdateMultiplayer()
 		if (entities.size() > actors.size()) throw std::logic_error("too many replicated map actors");
 		for (const auto& entity : entities) actors[actor_count++] = entity->NetworkPose();
 	}
-	multiplayer.Update({map.Physics().pose(1.0f).feet, player.yaw}, std::span(actors).first(actor_count));
+	multiplayer.Update({.position = map.Physics().pose(1.0f).feet, .heading = player.yaw,
+		.equipped = player.equipped_weapon}, std::span(actors).first(actor_count));
 	if (multiplayer.IsClient() && multiplayer.local_slot && multiplayer.local_slot != old_slot)
 	{
 		const auto slot = *multiplayer.local_slot;
@@ -199,7 +200,7 @@ void Game::Draw()
 	const float aspect = static_cast<float>(size.width) / static_cast<float>(size.height);
 	const auto view_projection = simplegl::perspective(1.13f, aspect, 0.1f, fog.end_distance)
 		* simplegl::look_at(view.eye, view.eye + view.direction);
-	const DrawContext context{scene, view_projection, view.eye, plastic, interpolation, fog};
+	const DrawContext context{scene, view_projection, view.eye, plastic, interpolation, fog, player.weapon_view};
 	map.Draw(context);
 	player.Draw(context);
 	for (const auto& entity : map.Entities()) entity->Draw(context);
@@ -207,9 +208,8 @@ void Game::Draw()
 	{
 		const auto& remote = network_view.players[slot];
 		if (remote.generation == 0 || multiplayer.local_slot == slot) continue;
-		const auto model = simplegl::translation(remote.pose.position) * simplegl::rotation_y(-remote.pose.heading)
-			* simplegl::scaling({0.65f, 1.65f, 0.42f});
-		context.DrawMesh(map.cube, model, {92, 161, 222});
+		const auto body = simplegl::translation(remote.pose.position) * simplegl::rotation_y(-remote.pose.heading);
+		ArmyMen::DrawAvatar(context, map.cube, body, {0.65f, 1.65f, 0.42f}, {92, 161, 222}, remote.pose.equipped);
 	}
 	player.DrawFirstPerson(renderer, scene, aspect);
 	DrawHud(view.feet);

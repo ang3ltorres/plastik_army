@@ -1,6 +1,5 @@
 #pragma once
 
-#include "weapon.hpp"
 #include "world.hpp"
 
 namespace simplegl { class PhysicsWorld; }
@@ -11,8 +10,11 @@ public:
 	enum class Team { Ally, Enemy };
 
 	explicit ArmyMen(Team assigned_team) : team(assigned_team) {}
+	static void DrawAvatar(const DrawContext& context, const simplegl::Mesh3D& mesh, const simplegl::Mat4& body,
+		simplegl::Vec3 size, simplegl::Color tint, Weapon equipped);
 
 	Team team;
+	Weapon equipped_weapon = Weapon::Rifle;
 };
 
 struct PlayerView
@@ -41,7 +43,6 @@ public:
 
 	simplegl::PhysicsWorld& physics;
 	WeaponView weapon_view;
-	Weapon equipped_weapon = Weapon::Rifle;
 	simplegl::Vec3 walk_velocity{};
 	float yaw{};
 	float pitch = -0.055f;
@@ -55,8 +56,8 @@ public:
 
 	void Update(float seconds, std::minstd_rand& random) override;
 	void Draw(const DrawContext& context) const override;
-	[[nodiscard]] ActorPose NetworkPose() const override { return patrol.NetworkPose(); }
-	void SetNetworkPose(const ActorPose& pose) override { patrol.SetNetworkPose(pose); }
+	[[nodiscard]] ActorPose NetworkPose() const override;
+	void SetNetworkPose(const ActorPose& pose) override;
 
 	const simplegl::Mesh3D& mesh;
 	Patrol patrol;

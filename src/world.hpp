@@ -1,5 +1,7 @@
 #pragma once
 
+#include "weapon.hpp"
+
 #include <simplegl/mesh3d.hpp>
 
 #include <optional>
@@ -13,6 +15,7 @@ struct DrawContext
 	const simplegl::PhongLighting& light;
 	float interpolation;
 	std::optional<simplegl::DistanceFog> fog;
+	const WeaponView& weapon_view;
 
 	void DrawMesh(const simplegl::Mesh3D& mesh, const simplegl::Mat4& transform,
 		simplegl::Color tint = {}, bool cull_back_faces = true) const;
@@ -23,6 +26,7 @@ struct ActorPose
 	simplegl::Vec3 position{};
 	float heading{};
 	float phase{};
+	Weapon equipped = Weapon::None;
 	friend bool operator==(const ActorPose&, const ActorPose&) = default;
 };
 
