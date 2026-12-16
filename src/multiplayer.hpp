@@ -52,11 +52,11 @@ public:
 	{
 		std::size_t slot{};
 		std::uint32_t generation{};
-		Participant participant;
 	};
 
 	void Process(const simplegl::NetworkEvent& event, Clock::time_point now);
-	void Publish(const ActorPose& local, std::span<const ActorPose> actors, Clock::time_point now);
+	void Publish(std::span<const ActorPose> actors, Clock::time_point now);
+	void PublishPlayers();
 	void Apply(const Snapshot& snapshot, Clock::time_point now);
 
 	MultiplayerOptions::Mode mode;
@@ -70,4 +70,6 @@ public:
 	Clock::time_point last_snapshot{};
 	Clock::time_point next_send{};
 	Clock::time_point connect_deadline{};
+	std::optional<ActorPose> last_sent;
+	bool players_dirty{};
 };

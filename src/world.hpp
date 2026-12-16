@@ -23,6 +23,7 @@ struct ActorPose
 	simplegl::Vec3 position{};
 	float heading{};
 	float phase{};
+	friend bool operator==(const ActorPose&, const ActorPose&) = default;
 };
 
 class WorldEntity

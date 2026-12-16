@@ -13,11 +13,12 @@
 using namespace std::chrono_literals;
 
 // The connection tag identifies the game and protocol version before assigning a slot.
-static constexpr std::uint32_t protocol = 0x50414e01;
+static constexpr std::uint32_t protocol = 0x50414e02;
 static constexpr std::uint32_t full_reason = 1;
 static constexpr std::uint32_t incompatible_reason = 2;
 static constexpr auto snapshot_interval = 50ms;
-enum class Message : std::uint32_t { Welcome = 1, Pose, Snapshot };
+static constexpr auto pose_heartbeat = 100ms;
+enum class Message : std::uint32_t { Welcome = 1, Pose, Snapshot, Players };
 
 static_assert(std::numeric_limits<float>::is_iec559 && sizeof(float) == sizeof(std::uint32_t));
 static_assert((2 + Multiplayer::capacity * 6 + Multiplayer::actor_capacity * 5) * sizeof(std::uint32_t)
@@ -65,6 +66,24 @@ struct PacketReader
 	bool valid = true;
 };
 
+static void write_players(PacketWriter& packet, std::span<const Multiplayer::Participant> players)
+{
+	for (const auto& player : players)
+	{
+		packet.Word(player.generation);
+		if (player.generation) packet.Pose(player.pose);
+	}
+}
+
+static void read_players(PacketReader& packet, std::span<Multiplayer::Participant> players)
+{
+	for (auto& player : players)
+	{
+		player.generation = packet.Word();
+		if (player.generation) player.pose = packet.Pose();
+	}
+}
+
 static ActorPose interpolate(const ActorPose& from, const ActorPose& to, float alpha)
 {
 	const auto delta = to.position - from.position;
@@ -98,6 +117,7 @@ void Multiplayer::Update(const ActorPose& local, std::span<const ActorPose> acto
 {
 	if (!transport) return;
 	const auto now = Clock::now();
+	const bool was_connected = status == Status::Connected;
 	if (connect_deadline == Clock::time_point{} && status == Status::Connecting)
 		connect_deadline = now + 5s;
 
@@ -115,16 +135,32 @@ void Multiplayer::Update(const ActorPose& local, std::span<const ActorPose> acto
 		status = Status::Disconnected;
 		return;
 	}
-	if (now >= next_send)
+	if (status == Status::Hosting)
 	{
-		next_send = now + snapshot_interval;
-		if (status == Status::Hosting) Publish(local, actors, now);
-		else if (status == Status::Connected)
+		auto& host = current.players[0];
+		if (host.generation == 0 || host.pose != local)
 		{
-			PacketWriter packet;
-			packet.Word(static_cast<std::uint32_t>(Message::Pose));
-			packet.Pose(local);
-			transport->send(0, packet.Bytes());
+			host = {1, local};
+			players_dirty = true;
+		}
+		// Batch incoming movements once per host frame. The slower world snapshots
+		// also carry the roster, so a lost movement or departure corrects itself.
+		if (now >= next_send)
+		{
+			next_send = now + snapshot_interval;
+			Publish(actors, now);
+		}
+		else if (players_dirty) PublishPlayers();
+	}
+	else if (was_connected && status == Status::Connected && (last_sent != local || now >= next_send))
+	{
+		PacketWriter packet;
+		packet.Word(static_cast<std::uint32_t>(Message::Pose));
+		packet.Pose(local);
+		if (transport->send(0, packet.Bytes()))
+		{
+			last_sent = local;
+			next_send = now + pose_heartbeat;
 		}
 	}
 	transport->flush();
@@ -164,13 +200,22 @@ void Multiplayer::Process(const simplegl::NetworkEvent& event, Clock::time_point
 		}
 		if (event.kind == Kind::disconnected)
 		{
-			if (connection.slot != 0) current.players[connection.slot] = {};
+			if (connection.slot != 0)
+			{
+				current.players[connection.slot] = {};
+				players_dirty = true;
+			}
 			connection = {};
 			return;
 		}
 		if (connection.slot == 0 || packet.Word() != static_cast<std::uint32_t>(Message::Pose)) return;
 		const auto pose = packet.Pose();
-		if (packet.Done()) connection.participant = {connection.generation, pose};
+		auto& player = current.players[connection.slot];
+		if (packet.Done() && (player.generation != connection.generation || player.pose != pose))
+		{
+			player = {connection.generation, pose};
+			players_dirty = true;
+		}
 		return;
 	}
 
@@ -189,49 +234,55 @@ void Multiplayer::Process(const simplegl::NetworkEvent& event, Clock::time_point
 		if (!packet.Done() || slot == 0 || slot >= capacity) return;
 		local_slot = slot;
 		status = Status::Connected;
-		next_send = now + snapshot_interval;
+		// Wait until the next update, after the game has placed the player at their spawn.
 	}
 	else if (message == Message::Snapshot && status == Status::Connected)
 	{
 		Snapshot snapshot;
 		snapshot.actor_count = packet.Word();
 		if (snapshot.actor_count > snapshot.actors.size()) return;
-		for (auto& player : snapshot.players)
-		{
-			player.generation = packet.Word();
-			if (player.generation) player.pose = packet.Pose();
-		}
+		read_players(packet, snapshot.players);
 		for (auto& actor : std::span(snapshot.actors).first(snapshot.actor_count)) actor = packet.Pose();
 		if (packet.Done() && snapshot.players[0].generation == 1) Apply(snapshot, now);
 	}
+	else if (message == Message::Players && status == Status::Connected)
+	{
+		decltype(current.players) players{};
+		read_players(packet, players);
+		if (packet.Done() && players[0].generation == 1) current.players = players;
+	}
 }
 
-void Multiplayer::Publish(const ActorPose& local, std::span<const ActorPose> actors, Clock::time_point now)
+void Multiplayer::Publish(std::span<const ActorPose> actors, Clock::time_point now)
 {
 	if (actors.size() > actor_capacity) throw std::logic_error("too many replicated map actors");
-	Snapshot snapshot;
-	snapshot.players[0] = {1, local};
-	for (const auto& peer : connections)
-	{
-		if (peer.slot != 0) snapshot.players[peer.slot] = peer.participant;
-	}
+	Snapshot snapshot = current;
 	snapshot.actor_count = actors.size();
 	std::ranges::copy(actors, snapshot.actors.begin());
 
 	PacketWriter packet;
 	packet.Word(static_cast<std::uint32_t>(Message::Snapshot));
 	packet.Word(static_cast<std::uint32_t>(snapshot.actor_count));
-	for (const auto& player : snapshot.players)
-	{
-		packet.Word(player.generation);
-		if (player.generation) packet.Pose(player.pose);
-	}
+	write_players(packet, snapshot.players);
 	for (const auto& actor : actors) packet.Pose(actor);
 	for (std::size_t peer = 0; peer < connections.size(); ++peer)
 	{
 		if (connections[peer].slot) transport->send(peer, packet.Bytes());
 	}
+	players_dirty = false;
 	Apply(snapshot, now);
+}
+
+void Multiplayer::PublishPlayers()
+{
+	PacketWriter packet;
+	packet.Word(static_cast<std::uint32_t>(Message::Players));
+	write_players(packet, current.players);
+	for (std::size_t peer = 0; peer < connections.size(); ++peer)
+	{
+		if (connections[peer].slot) transport->send(peer, packet.Bytes());
+	}
+	players_dirty = false;
 }
 
 void Multiplayer::Apply(const Snapshot& snapshot, Clock::time_point now)
@@ -247,13 +298,7 @@ Multiplayer::Snapshot Multiplayer::Sample() const
 	if (last_snapshot == Clock::time_point{}) return sample;
 	const float alpha = std::clamp(std::chrono::duration<float>(Clock::now() - last_snapshot) /
 		std::chrono::duration<float>(snapshot_interval), 0.0f, 1.0f);
-	for (std::size_t i = 0; i < sample.players.size(); ++i)
-	{
-		const auto& old = previous.players[i];
-		auto& player = sample.players[i];
-		if (old.generation == player.generation && player.generation != 0)
-			player.pose = interpolate(old.pose, player.pose, alpha);
-	}
+	// Player avatars use the latest pose immediately. Only AI patrols interpolate.
 	if (previous.actor_count == sample.actor_count)
 	{
 		for (std::size_t i = 0; i < sample.actor_count; ++i)
