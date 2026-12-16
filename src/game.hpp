@@ -2,6 +2,7 @@
 
 #include "armymen.hpp"
 #include "map.hpp"
+#include "multiplayer.hpp"
 
 #include <simplegl/audio.hpp>
 #include <simplegl/font.hpp>
@@ -12,14 +13,17 @@
 class Game
 {
 public:
-	Game();
+	explicit Game(const MultiplayerOptions& options = {});
 	void Run();
 
 	[[nodiscard]] bool Update();
 	[[nodiscard]] bool PollEvents();
 	void Draw();
 	void DrawHud(simplegl::Vec3 feet);
+	void UpdateMultiplayer();
 
+	Multiplayer multiplayer;
+	Multiplayer::Snapshot network_view;
 	simplegl::Renderer renderer;
 	simplegl::Renderer3D scene;
 	Map map;

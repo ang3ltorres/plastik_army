@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <stdexcept>
 #include <string>
 
 static constexpr double physics_step = 1.0 / simplegl::PhysicsWorld::ticks_per_second;
@@ -17,13 +18,14 @@ static std::string asset_directory()
 	return std::string(SDL_GetBasePath()) + "assets/";
 }
 
-Game::Game() :
+Game::Game(const MultiplayerOptions& options) :
+	multiplayer(options),
 	renderer({.title = "Plastik Army", .size = {960, 640}, .batch_capacity = 64, .depth_buffer = true}),
 	scene(renderer),
 	map(scene, asset_directory()),
 	player(map.Physics(), scene, (asset_directory() + "rifle.glb").c_str()),
 	hud_font(renderer, (asset_directory() + "comic.ttf").c_str(),
-		{.pixel_size = 42, .characters = U"XYZFPS:0123456789.-", .atlas_width = 128}),
+		{.pixel_size = 42, .characters = U"ABCDEFGHIJKLMNOPQRSTUVWXYZ:0123456789./-", .atlas_width = 256}),
 	window(SDL_GetWindowFromID(renderer.window_id()))
 {
 	SDL_SetWindowRelativeMouseMode(window, true);
@@ -105,6 +107,7 @@ bool Game::Update()
 		fps_elapsed_ns = 0;
 		fps_frames = 0;
 		player.ClearInput();
+		UpdateMultiplayer();
 		SDL_Delay(16);
 		return true;
 	}
@@ -138,10 +141,40 @@ bool Game::Update()
 	{
 		constexpr float seconds = static_cast<float>(physics_step);
 		player.Update(seconds, random);
-		for (const auto& entity : map.Entities()) entity->Update(seconds, random);
+		if (!multiplayer.IsClient() || !multiplayer.transport)
+		{
+			for (const auto& entity : map.Entities()) entity->Update(seconds, random);
+		}
 		accumulated -= physics_step;
 	}
+	UpdateMultiplayer();
 	return true;
+}
+
+void Game::UpdateMultiplayer()
+{
+	if (!multiplayer.transport) return;
+	const auto old_slot = multiplayer.local_slot;
+	const auto entities = map.Entities();
+	std::array<ActorPose, Multiplayer::actor_capacity> actors;
+	std::size_t actor_count = 0;
+	if (!multiplayer.IsClient())
+	{
+		if (entities.size() > actors.size()) throw std::logic_error("too many replicated map actors");
+		for (const auto& entity : entities) actors[actor_count++] = entity->NetworkPose();
+	}
+	multiplayer.Update({map.Physics().pose(1.0f).feet, player.yaw}, std::span(actors).first(actor_count));
+	if (multiplayer.IsClient() && multiplayer.local_slot && multiplayer.local_slot != old_slot)
+	{
+		const auto slot = *multiplayer.local_slot;
+		// Give each joining player a start along the barracks aisle.
+		map.Physics().respawn({slot % 2 == 0 ? -0.55f : 0.55f, -1.0f, 10.0f - 1.65f * static_cast<float>(slot)});
+	}
+	network_view = multiplayer.Sample();
+	if (multiplayer.IsClient() && network_view.actor_count == entities.size())
+	{
+		for (std::size_t i = 0; i < entities.size(); ++i) entities[i]->SetNetworkPose(network_view.actors[i]);
+	}
 }
 
 void Game::Draw()
@@ -170,6 +203,14 @@ void Game::Draw()
 	map.Draw(context);
 	player.Draw(context);
 	for (const auto& entity : map.Entities()) entity->Draw(context);
+	for (std::size_t slot = 0; slot < network_view.players.size(); ++slot)
+	{
+		const auto& remote = network_view.players[slot];
+		if (remote.generation == 0 || multiplayer.local_slot == slot) continue;
+		const auto model = simplegl::translation(remote.pose.position) * simplegl::rotation_y(-remote.pose.heading)
+			* simplegl::scaling({0.65f, 1.65f, 0.42f});
+		context.DrawMesh(map.cube, model, {92, 161, 222});
+	}
 	player.DrawFirstPerson(renderer, scene, aspect);
 	DrawHud(view.feet);
 	renderer.end();
@@ -187,4 +228,13 @@ void Game::DrawHud(simplegl::Vec3 feet)
 	renderer.set_blend(simplegl::Blend::alpha);
 	hud_font.draw(renderer, hud_text.data(), {17, 17}, {0, 0, 0, 255});
 	hud_font.draw(renderer, hud_text.data(), {16, 16});
+	if (multiplayer.status != Multiplayer::Status::Offline)
+	{
+		char label[64];
+		std::snprintf(label, sizeof(label), "%s %zu/%zu", multiplayer.StatusText(),
+			multiplayer.PlayerCount(), Multiplayer::capacity);
+		const float y = 16.0f + hud_font.line_height() * 2.0f;
+		hud_font.draw(renderer, label, {17, y + 1}, {0, 0, 0, 255});
+		hud_font.draw(renderer, label, {16, y});
+	}
 }

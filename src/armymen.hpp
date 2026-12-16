@@ -55,6 +55,8 @@ public:
 
 	void Update(float seconds, std::minstd_rand& random) override;
 	void Draw(const DrawContext& context) const override;
+	[[nodiscard]] ActorPose NetworkPose() const override { return patrol.NetworkPose(); }
+	void SetNetworkPose(const ActorPose& pose) override { patrol.SetNetworkPose(pose); }
 
 	const simplegl::Mesh3D& mesh;
 	Patrol patrol;

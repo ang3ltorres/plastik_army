@@ -22,8 +22,9 @@ add_executable(plastik_army
     src/object.cpp
     src/vehicle.cpp
     src/weapon.cpp
+    src/multiplayer.cpp
 )
-target_link_libraries(plastik_army PRIVATE simplegl::three_d simplegl::audio simplegl::text)
+target_link_libraries(plastik_army PRIVATE simplegl::three_d simplegl::audio simplegl::text simplegl::network)
 plastik_army_configure(plastik_army)
 
 get_target_property(game_runtime_dir plastik_army RUNTIME_OUTPUT_DIRECTORY)

@@ -32,6 +32,8 @@ public:
 	Tank(const TankModel& parts, simplegl::Vec3 position, PatrolArea area);
 	void Update(float seconds, std::minstd_rand& random) override;
 	void Draw(const DrawContext& context) const override;
+	[[nodiscard]] ActorPose NetworkPose() const override;
+	void SetNetworkPose(const ActorPose& pose) override;
 
 	const TankModel& parts;
 	float previous_sweep_phase;

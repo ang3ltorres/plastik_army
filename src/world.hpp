@@ -18,12 +18,21 @@ struct DrawContext
 		simplegl::Color tint = {}, bool cull_back_faces = true) const;
 };
 
+struct ActorPose
+{
+	simplegl::Vec3 position{};
+	float heading{};
+	float phase{};
+};
+
 class WorldEntity
 {
 public:
 	virtual ~WorldEntity() = default;
 	virtual void Update(float seconds, std::minstd_rand& random) = 0;
 	virtual void Draw(const DrawContext& context) const = 0;
+	[[nodiscard]] virtual ActorPose NetworkPose() const { return {}; }
+	virtual void SetNetworkPose(const ActorPose&) {}
 };
 
 struct PatrolArea
@@ -39,6 +48,12 @@ public:
 	Patrol(simplegl::Vec3 start, PatrolArea bounds, float move_speed, float turn_speed = 0.0f);
 	void Update(float seconds, std::minstd_rand& random);
 	[[nodiscard]] simplegl::Mat4 Transform(float interpolation, simplegl::Vec3 size) const;
+	[[nodiscard]] ActorPose NetworkPose() const { return {position, heading}; }
+	void SetNetworkPose(const ActorPose& pose)
+	{
+		previous = position = pose.position;
+		previous_heading = heading = pose.heading;
+	}
 
 	simplegl::Vec3 previous;
 	simplegl::Vec3 position;

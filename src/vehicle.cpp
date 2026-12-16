@@ -64,6 +64,19 @@ void Tank::Update(float seconds, std::minstd_rand& random)
 	sweep_phase = std::remainder(sweep_phase + 1.25f * seconds, full_turn);
 }
 
+ActorPose Tank::NetworkPose() const
+{
+	auto pose = patrol.NetworkPose();
+	pose.phase = sweep_phase;
+	return pose;
+}
+
+void Tank::SetNetworkPose(const ActorPose& pose)
+{
+	patrol.SetNetworkPose(pose);
+	previous_sweep_phase = sweep_phase = pose.phase;
+}
+
 void Tank::Draw(const DrawContext& context) const
 {
 	// The model faces -Z, and Patrol uses +Z as its forward axis.
