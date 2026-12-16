@@ -6,6 +6,9 @@
 #include <simplegl/audio.hpp>
 #include <simplegl/font.hpp>
 
+#include <array>
+#include <optional>
+
 class Game
 {
 public:
@@ -13,7 +16,9 @@ public:
 	void Run();
 
 	[[nodiscard]] bool Update();
+	[[nodiscard]] bool PollEvents();
 	void Draw();
+	void DrawHud(simplegl::Vec3 feet);
 
 	simplegl::Renderer renderer;
 	simplegl::Renderer3D scene;
@@ -30,4 +35,8 @@ public:
 	double fps{};
 	double accumulated{};
 	bool minimized{};
+
+	std::optional<simplegl::Vec3> hud_feet;
+	double hud_fps{};
+	std::array<char, 160> hud_text{};
 };

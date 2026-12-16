@@ -29,6 +29,12 @@ void Player::Move(float advance, float strafe, bool running)
 	constexpr float walk_speed = 4.0f;
 	constexpr float run_speed = walk_speed * 5.0f;
 
+	if (advance == 0.0f && strafe == 0.0f)
+	{
+		walk_velocity = {};
+		return;
+	}
+
 	// Keep movement horizontal and normalize diagonal input.
 	const auto forward = Forward();
 	const simplegl::Vec3 right{-forward.z, 0, forward.x};

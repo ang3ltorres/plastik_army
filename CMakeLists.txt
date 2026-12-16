@@ -26,19 +26,37 @@ add_executable(plastik_army
 target_link_libraries(plastik_army PRIVATE simplegl::three_d simplegl::audio simplegl::text)
 plastik_army_configure(plastik_army)
 
-set(game_assets
-    "${CMAKE_CURRENT_SOURCE_DIR}/assets/map_002.glb"
-    "${CMAKE_CURRENT_SOURCE_DIR}/assets/attack.mp3"
-    "${CMAKE_CURRENT_SOURCE_DIR}/assets/comic.ttf"
-    "${CMAKE_CURRENT_SOURCE_DIR}/assets/petrol_barrel.glb"
-    "${CMAKE_CURRENT_SOURCE_DIR}/assets/tank.glb"
-    "${CMAKE_CURRENT_SOURCE_DIR}/assets/rifle.glb"
-)
-add_custom_target(plastik_army_assets
-    COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:plastik_army>/assets"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${game_assets}
-        "$<TARGET_FILE_DIR:plastik_army>/assets"
-    DEPENDS ${game_assets}
-    VERBATIM
-)
+get_target_property(game_runtime_dir plastik_army RUNTIME_OUTPUT_DIRECTORY)
+if(NOT game_runtime_dir)
+    set(game_runtime_dir "${CMAKE_CURRENT_BINARY_DIR}")
+endif()
+get_property(multi_config GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
+if(multi_config AND NOT game_runtime_dir MATCHES "[$]<")
+    string(APPEND game_runtime_dir "/$<CONFIG>")
+endif()
+# Match any per-configuration executable directory override as well.
+foreach(config IN LISTS CMAKE_CONFIGURATION_TYPES CMAKE_BUILD_TYPE)
+    string(TOUPPER "${config}" config_upper)
+    get_target_property(config_dir plastik_army "RUNTIME_OUTPUT_DIRECTORY_${config_upper}")
+    if(config_dir)
+        set(game_runtime_dir "$<IF:$<CONFIG:${config}>,${config_dir},${game_runtime_dir}>")
+    endif()
+endforeach()
+
+set(game_assets map_002.glb attack.mp3 comic.ttf petrol_barrel.glb tank.glb rifle.glb)
+set(staged_assets)
+foreach(asset IN LISTS game_assets)
+    set(source "${CMAKE_CURRENT_SOURCE_DIR}/assets/${asset}")
+    set(destination "${game_runtime_dir}/assets/${asset}")
+    add_custom_command(
+        OUTPUT "${destination}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${game_runtime_dir}/assets"
+        COMMAND ${CMAKE_COMMAND} -E copy "${source}" "${destination}"
+        DEPENDS "${source}"
+        COMMENT "Staging ${asset}"
+        VERBATIM
+    )
+    list(APPEND staged_assets "${destination}")
+endforeach()
+add_custom_target(plastik_army_assets DEPENDS ${staged_assets})
 add_dependencies(plastik_army plastik_army_assets)

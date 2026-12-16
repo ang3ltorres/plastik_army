@@ -43,6 +43,42 @@ void Game::Run()
 	}
 }
 
+bool Game::PollEvents()
+{
+	SDL_Event event;
+	while (renderer.poll_event(event))
+	{
+		switch (event.type)
+		{
+		case SDL_EVENT_QUIT:
+		case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
+			return false;
+		case SDL_EVENT_KEY_DOWN:
+			if (event.key.scancode == SDL_SCANCODE_ESCAPE) return false;
+			if (event.key.repeat) break;
+			switch (event.key.scancode)
+			{
+			case SDL_SCANCODE_SPACE: player.RequestJump(); break;
+			case SDL_SCANCODE_0: player.equipped_weapon = Weapon::None; break;
+			case SDL_SCANCODE_1: player.equipped_weapon = Weapon::Rifle; break;
+			case SDL_SCANCODE_F11:
+			{
+				const bool fullscreen = (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;
+				SDL_SetWindowFullscreen(window, !fullscreen);
+				break;
+			}
+			default: break;
+			}
+			break;
+		case SDL_EVENT_MOUSE_MOTION:
+			if (SDL_GetWindowRelativeMouseMode(window)) player.Look(event.motion.xrel, event.motion.yrel);
+			break;
+		default: break;
+		}
+	}
+	return true;
+}
+
 bool Game::Update()
 {
 	// Pace the next frame when the previous frame was presented without vsync.
@@ -58,31 +94,7 @@ bool Game::Update()
 	frame_start = now;
 	// Bound physics catch-up after a stall. FPS uses actual elapsed time.
 	accumulated += std::min(static_cast<double>(frame_elapsed_ns) * 1e-9, 0.1);
-
-	SDL_Event event;
-	while (renderer.poll_event(event))
-	{
-		if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED ||
-			(event.type == SDL_EVENT_KEY_DOWN && event.key.scancode == SDL_SCANCODE_ESCAPE))
-		{
-			return false;
-		}
-		if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat)
-		{
-			if (event.key.scancode == SDL_SCANCODE_SPACE) player.RequestJump();
-			if (event.key.scancode == SDL_SCANCODE_0) player.equipped_weapon = Weapon::None;
-			if (event.key.scancode == SDL_SCANCODE_1) player.equipped_weapon = Weapon::Rifle;
-			if (event.key.scancode == SDL_SCANCODE_F11)
-			{
-				const bool fullscreen = (SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN) != 0;
-				SDL_SetWindowFullscreen(window, !fullscreen);
-			}
-		}
-		if (event.type == SDL_EVENT_MOUSE_MOTION && SDL_GetWindowRelativeMouseMode(window))
-		{
-			player.Look(event.motion.xrel, event.motion.yrel);
-		}
-	}
+	if (!PollEvents()) return false;
 
 	const auto flags = SDL_GetWindowFlags(window);
 	const bool was_minimized = minimized;
@@ -159,13 +171,20 @@ void Game::Draw()
 	player.Draw(context);
 	for (const auto& entity : map.Entities()) entity->Draw(context);
 	player.DrawFirstPerson(renderer, scene, aspect);
-
-	char hud[160];
-	std::snprintf(hud, sizeof(hud), "X: %.2f  Y: %.2f  Z: %.2f\nFPS: %.0f",
-		static_cast<double>(view.feet.x), static_cast<double>(view.feet.y),
-		static_cast<double>(view.feet.z), fps);
-	renderer.set_blend(simplegl::Blend::alpha);
-	hud_font.draw(renderer, hud, {17, 17}, {0, 0, 0, 255});
-	hud_font.draw(renderer, hud, {16, 16});
+	DrawHud(view.feet);
 	renderer.end();
+}
+
+void Game::DrawHud(simplegl::Vec3 feet)
+{
+	if (hud_feet != feet || hud_fps != fps)
+	{
+		hud_feet = feet;
+		hud_fps = fps;
+		std::snprintf(hud_text.data(), hud_text.size(), "X: %.2f  Y: %.2f  Z: %.2f\nFPS: %.0f",
+			static_cast<double>(feet.x), static_cast<double>(feet.y), static_cast<double>(feet.z), fps);
+	}
+	renderer.set_blend(simplegl::Blend::alpha);
+	hud_font.draw(renderer, hud_text.data(), {17, 17}, {0, 0, 0, 255});
+	hud_font.draw(renderer, hud_text.data(), {16, 16});
 }
