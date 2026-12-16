@@ -7,7 +7,7 @@
 void DrawContext::DrawMesh(const simplegl::Mesh3D& mesh, const simplegl::Mat4& transform,
 	simplegl::Color tint, bool cull_back_faces) const
 {
-	renderer.draw_lit(mesh, transform, view_projection, eye, light, tint, cull_back_faces);
+	renderer.draw_lit(mesh, transform, view_projection, eye, light, tint, cull_back_faces, fog);
 }
 
 Patrol::Patrol(simplegl::Vec3 start, PatrolArea bounds, float move_speed, float radians_per_second) :

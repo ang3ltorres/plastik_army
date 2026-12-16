@@ -136,6 +136,8 @@ void Game::Draw()
 {
 	if (minimized) return;
 
+	constexpr simplegl::Color sky{73, 89, 113};
+	constexpr simplegl::DistanceFog fog{.color = sky, .start_distance = 125.0f, .end_distance = 150.0f};
 	constexpr simplegl::PhongLighting plastic{
 		.toward_light = {-0.65f, 0.80f, -0.55f},
 		.light_color = {255, 244, 219},
@@ -147,12 +149,12 @@ void Game::Draw()
 	const float interpolation = static_cast<float>(accumulated / physics_step);
 	const auto view = player.View(interpolation);
 
-	renderer.begin({73, 89, 113});
+	renderer.begin(sky);
 	const auto size = renderer.framebuffer_size();
 	const float aspect = static_cast<float>(size.width) / static_cast<float>(size.height);
-	const auto view_projection = simplegl::perspective(1.13f, aspect, 0.1f, 900.0f)
+	const auto view_projection = simplegl::perspective(1.13f, aspect, 0.1f, fog.end_distance)
 		* simplegl::look_at(view.eye, view.eye + view.direction);
-	const DrawContext context{scene, view_projection, view.eye, plastic, interpolation};
+	const DrawContext context{scene, view_projection, view.eye, plastic, interpolation, fog};
 	map.Draw(context);
 	player.Draw(context);
 	for (const auto& entity : map.Entities()) entity->Draw(context);

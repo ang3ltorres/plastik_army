@@ -2,6 +2,7 @@
 
 #include <simplegl/mesh3d.hpp>
 
+#include <optional>
 #include <random>
 
 struct DrawContext
@@ -11,6 +12,7 @@ struct DrawContext
 	simplegl::Vec3 eye;
 	const simplegl::PhongLighting& light;
 	float interpolation;
+	std::optional<simplegl::DistanceFog> fog;
 
 	void DrawMesh(const simplegl::Mesh3D& mesh, const simplegl::Mat4& transform,
 		simplegl::Color tint = {}, bool cull_back_faces = true) const;
