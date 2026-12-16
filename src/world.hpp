@@ -34,6 +34,8 @@ class WorldEntity
 {
 public:
 	virtual ~WorldEntity() = default;
+	[[nodiscard]] virtual std::optional<float> ShotIntersection(simplegl::Vec3, simplegl::Vec3) const { return {}; }
+	virtual void Hit() {}
 	virtual void Update(float seconds, std::minstd_rand& random) = 0;
 	virtual void Draw(const DrawContext& context) const = 0;
 	[[nodiscard]] virtual ActorPose NetworkPose() const { return {}; }
@@ -44,9 +46,11 @@ struct PatrolArea
 {
 	float min_x, max_x;
 	float min_z, max_z;
+
+	[[nodiscard]] simplegl::Vec3 RandomPoint(float y, std::minstd_rand& random) const;
 };
 
-// Shared by actors that roam between random points in an authored area.
+// Scripted vehicle movement between waypoints.
 class Patrol
 {
 public:

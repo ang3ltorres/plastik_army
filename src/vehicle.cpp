@@ -26,10 +26,16 @@ void Vehicle::Update(float seconds, std::minstd_rand& random)
 	patrol.Update(seconds, random);
 }
 
-TankModel::TankModel(simplegl::Renderer3D& renderer, const char* path) :
-	base(renderer.create_mesh(simplegl::load_gltf(path, {.load_normals = true, .load_textures = true,
-		.root_node = "base"})))
+TankModel::TankModel(simplegl::Renderer3D& renderer, const char* path)
 {
+	const auto data = simplegl::load_gltf(path, {.load_normals = true, .load_textures = true, .root_node = "base"});
+	base = renderer.create_mesh(data);
+	half_extent = (data.bounds.max - data.bounds.min) * (scale * 0.5f);
+	hull_center = (data.bounds.min + data.bounds.max) * (scale * 0.5f);
+	// The rendered hull turns 180 degrees to face patrol forward.
+	hull_center.x = -hull_center.x;
+	hull_center.z = -hull_center.z;
+
 	const auto turret_data = simplegl::load_gltf_root(path, {.load_normals = true, .load_textures = true,
 		.root_node = "turret"});
 	const auto cannon_data = simplegl::load_gltf_root(path, {.load_normals = true, .load_textures = true,
@@ -44,6 +50,10 @@ TankModel::TankModel(simplegl::Renderer3D& renderer, const char* path) :
 	const auto& ring = turret_data.mesh.bounds;
 	turret_pivot = transform_point(turret_rest,
 		{std::midpoint(ring.min.x, ring.max.x), ring.min.y, std::midpoint(ring.min.z, ring.max.z)});
+	// The exported pivot is directly under the center of the turret box.
+	turret_half_extent = (transform_point(turret_rest, ring.max) - transform_point(turret_rest, ring.min))
+		* (scale * 0.5f);
+	turret_center = {-turret_pivot.x * scale, turret_pivot.y * scale + turret_half_extent.y, -turret_pivot.z * scale};
 	const auto& barrel = cannon_data.mesh.bounds;
 	cannon_pivot = {std::midpoint(barrel.min.x, barrel.max.x), std::midpoint(barrel.min.y, barrel.max.y),
 		barrel.max.z};
@@ -77,15 +87,20 @@ void Tank::SetNetworkPose(const ActorPose& pose)
 	previous_sweep_phase = sweep_phase = pose.phase;
 }
 
+float Tank::TurretYaw(float phase)
+{
+	return 0.68f * std::sin(phase);
+}
+
 void Tank::Draw(const DrawContext& context) const
 {
 	// The model faces -Z, and Patrol uses +Z as its forward axis.
-	constexpr float scale = 1.0f / 3.0f;
+	constexpr float scale = TankModel::scale;
 	const auto hull = patrol.Transform(context.interpolation, {scale, scale, scale})
 		* simplegl::rotation_y(std::numbers::pi_v<float>);
 	const float phase = previous_sweep_phase
 		+ std::remainder(sweep_phase - previous_sweep_phase, full_turn) * context.interpolation;
-	const float turret_yaw = 0.68f * std::sin(phase);
+	const float turret_yaw = TurretYaw(phase);
 	const float cannon_pitch = 0.06f + 0.12f * std::sin(2.0f * phase + 0.7f);
 
 	// Transform down the hierarchy so the cannon follows the turret as it sweeps.

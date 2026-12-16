@@ -10,6 +10,8 @@
 #include <string>
 #include <vector>
 
+class PetrolBarrel;
+
 class Map
 {
 public:
@@ -21,6 +23,7 @@ public:
 
 	Map(simplegl::Renderer3D& renderer, const std::string& asset_directory, const simplegl::MeshData& terrain_data);
 	void Populate();
+	void UpdateCollisions(bool simulate_world);
 
 	simplegl::Mesh3D terrain;
 	simplegl::PhysicsWorld physics;
@@ -31,4 +34,10 @@ public:
 	simplegl::Mesh3D intact_barrel;
 	simplegl::Mesh3D destroyed_barrel;
 	std::vector<std::unique_ptr<WorldEntity>> entities;
+
+	// Non-owning views into entities, grouped once when the map is populated.
+	struct TankBody { Tank* actor; std::size_t hull, turret; };
+	struct BarrelBody { PetrolBarrel* actor; std::size_t body; };
+	std::vector<TankBody> tanks;
+	std::vector<BarrelBody> barrels;
 };

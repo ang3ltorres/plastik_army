@@ -153,12 +153,15 @@ bool Game::Update()
 	while (accumulated >= physics_step)
 	{
 		constexpr float seconds = static_cast<float>(physics_step);
-		player.Update(seconds, random);
-		shot_effects.Update(map.Physics(), seconds);
-		if (!multiplayer.IsClient() || !multiplayer.transport)
+		const bool simulate_world = !multiplayer.IsClient() || !multiplayer.transport;
+		shot_effects.Update(map, seconds, simulate_world);
+		if (simulate_world)
 		{
 			for (const auto& entity : map.Entities()) entity->Update(seconds, random);
 		}
+		map.UpdateCollisions(simulate_world);
+		player.Update(seconds, random);
+		map.Physics().step();
 		accumulated -= physics_step;
 	}
 	UpdateMultiplayer();
@@ -193,7 +196,7 @@ void Game::UpdateMultiplayer()
 		if (entities.size() > actors.size()) throw std::logic_error("too many replicated map actors");
 		for (const auto& entity : entities) actors[actor_count++] = entity->NetworkPose();
 	}
-	multiplayer.Update({.position = map.Physics().pose(1.0f).feet, .heading = player.yaw,
+	multiplayer.Update({.position = player.character.feet(), .heading = player.yaw,
 		.equipped = player.equipped_weapon}, std::span(actors).first(actor_count));
 	for (const auto& shot : std::span(multiplayer.received_shots).first(multiplayer.received_shot_count))
 		shot_effects.Add(shot);
@@ -202,9 +205,22 @@ void Game::UpdateMultiplayer()
 	{
 		const auto slot = *multiplayer.local_slot;
 		// Give each joining player a start along the barracks aisle.
-		map.Physics().respawn({slot % 2 == 0 ? -0.55f : 0.55f, -1.0f, 10.0f - 1.65f * static_cast<float>(slot)});
+		player.character.respawn({slot % 2 == 0 ? -0.55f : 0.55f, -1.0f, 10.0f - 1.65f * static_cast<float>(slot)});
 	}
 	network_view = multiplayer.Sample();
+	// Remote players participate in local capsule sweeps at their latest LAN pose.
+	for (std::size_t slot = 0; slot < network_view.players.size(); ++slot)
+	{
+		const auto& remote = network_view.players[slot];
+		auto& character = remote_characters[slot];
+		if (!multiplayer.transport || !remote.generation || multiplayer.local_slot == slot)
+		{
+			character.reset();
+			continue;
+		}
+		if (!character) character.emplace(map.Physics(), remote.pose.position);
+		character->set_external_position(remote.pose.position);
+	}
 	if (multiplayer.IsClient() && network_view.actor_count == entities.size())
 	{
 		for (std::size_t i = 0; i < entities.size(); ++i) entities[i]->SetNetworkPose(network_view.actors[i]);
@@ -241,7 +257,7 @@ void Game::Draw()
 	for (std::size_t slot = 0; slot < network_view.players.size(); ++slot)
 	{
 		const auto& remote = network_view.players[slot];
-		if (remote.generation == 0 || multiplayer.local_slot == slot) continue;
+		if (!remote_characters[slot]) continue;
 		const auto body = simplegl::translation(remote.pose.position) * simplegl::rotation_y(-remote.pose.heading);
 		ArmyMen::DrawAvatar(context, map.cube, body, {0.65f, 1.65f, 0.42f}, {92, 161, 222}, remote.pose.equipped);
 	}

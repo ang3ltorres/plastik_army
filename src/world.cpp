@@ -10,6 +10,12 @@ void DrawContext::DrawMesh(const simplegl::Mesh3D& mesh, const simplegl::Mat4& t
 	renderer.draw_lit(mesh, transform, view_projection, eye, light, tint, cull_back_faces, fog);
 }
 
+simplegl::Vec3 PatrolArea::RandomPoint(float y, std::minstd_rand& random) const
+{
+	return {std::uniform_real_distribution<float>(min_x, max_x)(random), y,
+		std::uniform_real_distribution<float>(min_z, max_z)(random)};
+}
+
 Patrol::Patrol(simplegl::Vec3 start, PatrolArea bounds, float move_speed, float radians_per_second) :
 	previous(start), position(start), target(start), area(bounds), speed(move_speed), turn_speed(radians_per_second)
 {
@@ -19,11 +25,7 @@ void Patrol::Update(float seconds, std::minstd_rand& random)
 {
 	previous = position;
 	previous_heading = heading;
-	if (position == target)
-	{
-		target.x = std::uniform_real_distribution<float>(area.min_x, area.max_x)(random);
-		target.z = std::uniform_real_distribution<float>(area.min_z, area.max_z)(random);
-	}
+	if (position == target) target = area.RandomPoint(position.y, random);
 
 	const auto offset = target - position;
 	const float distance = std::sqrt(simplegl::dot(offset, offset));

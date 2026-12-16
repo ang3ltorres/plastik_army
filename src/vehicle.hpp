@@ -17,6 +17,11 @@ struct TankModel
 {
 	TankModel(simplegl::Renderer3D& renderer, const char* path);
 
+	static constexpr float scale = 1.0f;
+	simplegl::Vec3 hull_center;
+	simplegl::Vec3 half_extent;
+	simplegl::Vec3 turret_center;
+	simplegl::Vec3 turret_half_extent;
 	simplegl::Mesh3D base;
 	simplegl::Mesh3D turret;
 	simplegl::Mesh3D cannon;
@@ -34,6 +39,8 @@ public:
 	void Draw(const DrawContext& context) const override;
 	[[nodiscard]] ActorPose NetworkPose() const override;
 	void SetNetworkPose(const ActorPose& pose) override;
+
+	[[nodiscard]] static float TurretYaw(float phase);
 
 	const TankModel& parts;
 	float previous_sweep_phase;

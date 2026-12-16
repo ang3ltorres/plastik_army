@@ -191,7 +191,7 @@ void Multiplayer::SendShot(const Shot& shot, std::optional<std::size_t> exclude)
 	packet.Word(static_cast<std::uint32_t>(Message::Shot));
 	packet.Point(shot.origin);
 	packet.Point(shot.direction);
-	if (status == Status::Connected) transport->send(0, packet.Bytes());
+	if (status == Status::Connected) transport->send(0, packet.Bytes(), true);
 	else
 	{
 		for (std::size_t peer = 0; peer < connections.size(); ++peer)

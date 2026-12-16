@@ -1,8 +1,6 @@
 #include "weapon.hpp"
 
-#include "world.hpp"
-
-#include <simplegl/physics.hpp>
+#include "map.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -13,7 +11,7 @@ void ShotEffects::Add(const Shot& shot)
 	next = (next + 1) % projectiles.size();
 }
 
-void ShotEffects::Update(const simplegl::PhysicsWorld& physics, float seconds)
+void ShotEffects::Update(Map& map, float seconds, bool apply_damage)
 {
 	for (auto& projectile : projectiles)
 	{
@@ -27,8 +25,20 @@ void ShotEffects::Update(const simplegl::PhysicsWorld& physics, float seconds)
 		const float distance = std::min(Shot::speed * seconds, projectile.remaining);
 		const auto step = projectile.direction * distance;
 		// Sweep only this tick's travel so thin walls still stop the projectile.
-		if (const auto hit = physics.cast_ray(projectile.position, step))
+		auto hit = map.Physics().cast_ray(projectile.position, step);
+		WorldEntity* target = nullptr;
+		for (const auto& entity : map.Entities())
 		{
+			const auto fraction = entity->ShotIntersection(projectile.position, step);
+			if (fraction && (!hit || *fraction < *hit))
+			{
+				hit = fraction;
+				target = entity.get();
+			}
+		}
+		if (hit)
+		{
+			if (target && apply_damage) target->Hit();
 			projectile.position = projectile.position + step * *hit;
 			projectile.remaining = 0.0f;
 			projectile.impact_time = 0.12f;

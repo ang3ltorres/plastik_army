@@ -4,7 +4,9 @@
 #include "object.hpp"
 #include "vehicle.hpp"
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <utility>
 
@@ -46,7 +48,7 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets) :
 
 Map::Map(simplegl::Renderer3D& renderer, const std::string& assets, const simplegl::MeshData& terrain_data) :
 	terrain(renderer.create_mesh(terrain_data)),
-	physics(terrain_data, {0.0f, -1.0f, 10.0f}),
+	physics(terrain_data),
 	cube(renderer.create_mesh(make_unit_cube())),
 	tank(renderer, (assets + "tank.glb").c_str()),
 	// The two scene roots in this GLB are the intact barrel and its wreck.
@@ -64,30 +66,82 @@ void Map::Populate()
 	constexpr float building_floor_y = -1.50f;
 	constexpr float road_y = -1.83332f;
 	entities.reserve(9);
-	entities.push_back(std::make_unique<Marksman>(cube, ArmyMen::Team::Ally,
+	entities.push_back(std::make_unique<Marksman>(physics, cube, ArmyMen::Team::Ally,
 		simplegl::Vec3{-2.5f, road_y, -13.5f}, PatrolArea{-4.0f, -1.5f, -19.0f, -12.0f}));
-	entities.push_back(std::make_unique<Marksman>(cube, ArmyMen::Team::Enemy,
+	entities.push_back(std::make_unique<Marksman>(physics, cube, ArmyMen::Team::Enemy,
 		simplegl::Vec3{2.5f, road_y, -17.0f}, PatrolArea{1.5f, 4.0f, -23.0f, -15.0f}));
-	entities.push_back(std::make_unique<Marksman>(cube, ArmyMen::Team::Ally,
+	entities.push_back(std::make_unique<Marksman>(physics, cube, ArmyMen::Team::Ally,
 		simplegl::Vec3{-1.0f, road_y, -28.5f}, PatrolArea{-2.0f, 2.0f, -33.0f, -27.0f}));
 	entities.push_back(std::make_unique<Tank>(tank,
-		simplegl::Vec3{-5.5f, road_y, -22.0f}, PatrolArea{-7.5f, -4.5f, -30.0f, -21.0f}));
+		simplegl::Vec3{-5.5f, road_y, -22.0f}, PatrolArea{-7.5f, -4.5f, -30.0f, -12.0f}));
 	entities.push_back(std::make_unique<Tank>(tank,
 		simplegl::Vec3{5.5f, road_y, -26.5f}, PatrolArea{4.5f, 7.5f, -33.0f, -25.0f}));
 
 	entities.push_back(std::make_unique<PetrolBarrel>(simplegl::Vec3{1.5f, building_floor_y, 4.0f},
-		intact_barrel, destroyed_barrel));
+		intact_barrel, destroyed_barrel, cube));
 	entities.push_back(std::make_unique<PetrolBarrel>(simplegl::Vec3{-4.5f, road_y, -12.0f},
-		intact_barrel, destroyed_barrel));
+		intact_barrel, destroyed_barrel, cube));
 	entities.push_back(std::make_unique<PetrolBarrel>(simplegl::Vec3{4.5f, road_y, -13.0f},
-		intact_barrel, destroyed_barrel));
+		intact_barrel, destroyed_barrel, cube));
 	auto wreck = std::make_unique<PetrolBarrel>(simplegl::Vec3{-1.3f, building_floor_y, 3.0f},
-		intact_barrel, destroyed_barrel);
+		intact_barrel, destroyed_barrel, cube);
 	wreck->Destroy();
 	entities.push_back(std::move(wreck));
+
+	for (const auto& entity : entities)
+	{
+		if (auto* vehicle = dynamic_cast<Tank*>(entity.get()))
+		{
+			const auto origin = vehicle->patrol.position;
+			const auto hull = physics.add_kinematic_box(origin + tank.hull_center, tank.half_extent);
+			const auto turret = physics.add_kinematic_box(origin + tank.turret_center, tank.turret_half_extent);
+			physics.set_kinematic_pose(turret, origin + tank.turret_center, Tank::TurretYaw(vehicle->sweep_phase));
+			tanks.push_back({vehicle, hull, turret});
+		}
+		if (auto* barrel = dynamic_cast<PetrolBarrel*>(entity.get()); barrel && barrel->phase == 0)
+		{
+			const auto center = barrel->position + simplegl::Vec3{0.05f, 0.6f, 0};
+			barrels.push_back({barrel, physics.add_kinematic_box(center, {0.35f, 0.6f, 0.4f}, false)});
+		}
+	}
 }
 
 void Map::Draw(const DrawContext& context) const
 {
 	context.DrawMesh(terrain, {});
+}
+
+void Map::UpdateCollisions(bool simulate_world)
+{
+	for (const auto& [vehicle, hull_body, turret_body] : tanks)
+	{
+		const auto& patrol = vehicle->patrol;
+		const float c = std::cos(patrol.heading), s = std::sin(patrol.heading);
+		const simplegl::Vec3 right{c, 0, -s}, forward{s, 0, c};
+		const auto center = [&](simplegl::Vec3 offset) {
+			return patrol.position + right * offset.x + forward * offset.z + simplegl::Vec3{0, offset.y, 0};
+		};
+		const auto hull = center(tank.hull_center);
+		physics.move_kinematic_box(hull_body, hull, patrol.heading);
+		physics.move_kinematic_box(turret_body, center(tank.turret_center),
+			patrol.heading + Tank::TurretYaw(vehicle->sweep_phase));
+		if (!simulate_world) continue;
+
+		// Only the host resolves vehicle impacts against explosive props.
+		for (const auto& barrel : barrels)
+		{
+			const auto offset = barrel.actor->position + simplegl::Vec3{0.05f, 0.6f, 0} - hull;
+			if (std::abs(offset.y) < tank.half_extent.y + 0.6f &&
+				std::abs(simplegl::dot(offset, right)) < tank.half_extent.x + 0.38f &&
+				std::abs(simplegl::dot(offset, forward)) < tank.half_extent.z + 0.38f)
+				barrel.actor->Explode();
+		}
+	}
+
+	// A shot, vehicle impact or LAN snapshot can turn a barrel into a wreck.
+	std::erase_if(barrels, [&](const BarrelBody& barrel) {
+		if (barrel.actor->phase == 0) return false;
+		physics.remove_kinematic_box(barrel.body);
+		return true;
+	});
 }
