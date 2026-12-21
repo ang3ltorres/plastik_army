@@ -4,15 +4,45 @@
 
 #include <simplegl/physics.hpp>
 
+#include <array>
+
+struct SoldierModel
+{
+	SoldierModel(simplegl::Renderer3D& renderer, const char* path);
+	simplegl::AnimatedMesh asset;
+	std::array<std::size_t, 5> clips;
+	std::size_t grip;
+};
+
+struct SoldierAnimation
+{
+	void Draw(const DrawContext& context, const SoldierModel& model, const simplegl::Mat4& body,
+		simplegl::Color tint, Weapon equipped, Motion motion);
+	Motion current = Motion::Standing;
+	Motion previous = Motion::Standing;
+	double changed = -1;
+	double phase_offset{};
+};
+
 class ArmyMen : public WorldEntity
 {
 public:
 	enum class Team { Ally, Enemy };
 
+	struct Stance
+	{
+		simplegl::CharacterCapsule capsule;
+		float eye_height;
+		float move_speed;
+		bool upright;
+	};
+
 	ArmyMen(simplegl::PhysicsWorld& world, simplegl::Vec3 spawn, Team assigned_team) :
-		character(world, spawn), team(assigned_team) {}
-	static void DrawAvatar(const DrawContext& context, const simplegl::Mesh3D& mesh, const simplegl::Mat4& body,
-		simplegl::Color tint, Weapon equipped);
+		character(world, spawn, StanceFor(Motion::Standing).capsule), team(assigned_team) {}
+	[[nodiscard]] static Stance StanceFor(Motion motion) noexcept;
+	[[nodiscard]] bool TrySetMotion(Motion next);
+
+	Motion motion = Motion::Standing;
 
 	simplegl::Character character;
 	Team team;
@@ -33,6 +63,7 @@ public:
 
 	void Look(float mouse_x, float mouse_y, bool aiming);
 	void Move(float advance, float strafe, bool running);
+	void ToggleStance(Motion stance);
 	void RequestJump() noexcept;
 	void ClearInput() noexcept;
 	[[nodiscard]] PlayerView View(float interpolation) const;
@@ -53,7 +84,7 @@ public:
 class Marksman final : public ArmyMen
 {
 public:
-	Marksman(simplegl::PhysicsWorld& world, const simplegl::Mesh3D& model, Team assigned_team,
+	Marksman(simplegl::PhysicsWorld& world, const SoldierModel& model, Team assigned_team,
 		simplegl::Vec3 position, PatrolArea bounds);
 
 	void Update(float seconds, std::minstd_rand& random) override;
@@ -61,7 +92,10 @@ public:
 	[[nodiscard]] ActorPose NetworkPose() const override;
 	void SetNetworkPose(const ActorPose& pose) override;
 
-	const simplegl::Mesh3D& mesh;
+	const SoldierModel& model;
+	mutable SoldierAnimation animation;
+	float pause{};
+	float speed = 2.0f;
 	PatrolArea area;
 	simplegl::Vec3 target;
 	simplegl::Vec3 last_position;

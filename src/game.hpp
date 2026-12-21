@@ -31,6 +31,7 @@ public:
 	Map map;
 	Player player;
 	std::array<std::optional<simplegl::Character>, Multiplayer::capacity> remote_characters;
+	std::array<SoldierAnimation, Multiplayer::capacity> remote_animations;
 	simplegl::Font hud_font;
 	SDL_Window* window;
 	simplegl::Sound music;

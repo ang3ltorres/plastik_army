@@ -1,5 +1,6 @@
 #pragma once
 
+#include "armymen.hpp"
 #include "vehicle.hpp"
 #include "world.hpp"
 
@@ -30,7 +31,7 @@ public:
 
 	// Entities borrow these meshes. Declare their owning container last so it is destroyed first.
 	simplegl::Mesh3D cube;
-	simplegl::Mesh3D soldier;
+	SoldierModel soldier;
 	TankModel tank;
 	simplegl::Mesh3D intact_barrel;
 	simplegl::Mesh3D destroyed_barrel;

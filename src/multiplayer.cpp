@@ -13,7 +13,7 @@
 using namespace std::chrono_literals;
 
 // The connection tag identifies the game and protocol version before assigning a slot.
-static constexpr std::uint32_t protocol = 0x50414e05;
+static constexpr std::uint32_t protocol = 0x50414e06;
 static constexpr std::uint32_t full_reason = 1;
 static constexpr std::uint32_t incompatible_reason = 2;
 static constexpr auto snapshot_interval = 50ms;
@@ -36,7 +36,8 @@ struct PacketWriter
 		Point(pose.position);
 		Word(std::bit_cast<std::uint32_t>(pose.heading));
 		Word(std::bit_cast<std::uint32_t>(pose.phase));
-		Word(static_cast<std::uint32_t>(pose.equipped));
+		// Pack both enums into the existing word so snapshots stay the same size.
+		Word(static_cast<std::uint32_t>(pose.equipped) | (static_cast<std::uint32_t>(pose.motion) << 8));
 	}
 	[[nodiscard]] std::span<const std::byte> Bytes() const { return std::as_bytes(std::span(words).first(count)); }
 	std::array<std::uint32_t, simplegl::NetworkHost::max_payload / sizeof(std::uint32_t)> words;
@@ -66,7 +67,11 @@ struct PacketReader
 	ActorPose Pose()
 	{
 		ActorPose pose{Point(), Float(6.3f), Float(6.3f)};
-		const auto equipped = Word();
+		const auto flags = Word();
+		const auto equipped = flags & 0xffu;
+		const auto motion = flags >> 8;
+		if (motion > static_cast<std::uint32_t>(Motion::Prone)) valid = false;
+		else pose.motion = static_cast<Motion>(motion);
 		if (equipped > static_cast<std::uint32_t>(Weapon::Rifle)) valid = false;
 		else pose.equipped = static_cast<Weapon>(equipped);
 		return pose;
@@ -110,7 +115,7 @@ static ActorPose interpolate(const ActorPose& from, const ActorPose& to, float a
 	constexpr float turn = 2.0f * std::numbers::pi_v<float>;
 	return {from.position + delta * alpha,
 		from.heading + std::remainder(to.heading - from.heading, turn) * alpha,
-		from.phase + std::remainder(to.phase - from.phase, turn) * alpha, to.equipped};
+		from.phase + std::remainder(to.phase - from.phase, turn) * alpha, to.equipped, to.motion};
 }
 
 Multiplayer::Multiplayer(const MultiplayerOptions& options) : mode(options.mode)

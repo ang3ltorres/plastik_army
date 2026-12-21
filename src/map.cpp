@@ -50,7 +50,7 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets, const simple
 	terrain(renderer.create_mesh(terrain_data)),
 	physics(terrain_data),
 	cube(renderer.create_mesh(make_unit_cube())),
-	soldier(renderer.create_mesh(simplegl::load_gltf((assets + "sarge.glb").c_str(), {.load_normals = true}))),
+	soldier(renderer, (assets + "sarge.glb").c_str()),
 	tank(renderer, (assets + "tank.glb").c_str()),
 	// The two scene roots in this GLB are the intact barrel and its wreck.
 	intact_barrel(renderer.create_mesh(simplegl::load_gltf((assets + "petrol_barrel.glb").c_str(),

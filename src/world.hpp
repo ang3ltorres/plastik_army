@@ -16,10 +16,13 @@ struct DrawContext
 	float interpolation;
 	std::optional<simplegl::DistanceFog> fog;
 	const WeaponView& weapon_view;
+	double seconds{};
 
 	void DrawMesh(const simplegl::Mesh3D& mesh, const simplegl::Mat4& transform,
 		simplegl::Color tint = {}, bool cull_back_faces = true) const;
 };
+
+enum class Motion { Standing, Walking, Running, Crouch, Prone };
 
 struct ActorPose
 {
@@ -27,6 +30,7 @@ struct ActorPose
 	float heading{};
 	float phase{};
 	Weapon equipped = Weapon::None;
+	Motion motion = Motion::Standing;
 	friend bool operator==(const ActorPose&, const ActorPose&) = default;
 };
 

@@ -68,6 +68,8 @@ bool Game::PollEvents()
 			if (event.key.repeat) break;
 			switch (event.key.scancode)
 			{
+			case SDL_SCANCODE_C: player.ToggleStance(Motion::Crouch); break;
+			case SDL_SCANCODE_Z: player.ToggleStance(Motion::Prone); break;
 			case SDL_SCANCODE_SPACE: player.RequestJump(); break;
 			case SDL_SCANCODE_0: player.equipped_weapon = Weapon::None; break;
 			case SDL_SCANCODE_1: player.equipped_weapon = Weapon::Rifle; break;
@@ -197,7 +199,7 @@ void Game::UpdateMultiplayer()
 		for (const auto& entity : entities) actors[actor_count++] = entity->NetworkPose();
 	}
 	multiplayer.Update({.position = player.character.feet(), .heading = player.yaw,
-		.equipped = player.equipped_weapon}, std::span(actors).first(actor_count));
+		.equipped = player.equipped_weapon, .motion = player.motion}, std::span(actors).first(actor_count));
 	for (const auto& shot : std::span(multiplayer.received_shots).first(multiplayer.received_shot_count))
 		shot_effects.Add(shot);
 	multiplayer.received_shot_count = 0;
@@ -216,10 +218,16 @@ void Game::UpdateMultiplayer()
 		if (!multiplayer.transport || !remote.generation || multiplayer.local_slot == slot)
 		{
 			character.reset();
+			remote_animations[slot] = {};
 			continue;
 		}
-		if (!character) character.emplace(map.Physics(), remote.pose.position);
-		character->set_external_position(remote.pose.position);
+		const auto capsule = ArmyMen::StanceFor(remote.pose.motion).capsule;
+		if (!character)
+		{
+			character.emplace(map.Physics(), remote.pose.position, capsule);
+			remote_animations[slot].phase_offset = static_cast<double>(slot) * 0.37;
+		}
+		character->set_external_position(remote.pose.position, capsule);
 	}
 	if (multiplayer.IsClient() && network_view.actor_count == entities.size())
 	{
@@ -250,7 +258,8 @@ void Game::Draw()
 	const float aspect = static_cast<float>(size.width) / static_cast<float>(size.height);
 	const auto view_projection = simplegl::perspective(aiming ? 0.86f : 1.13f, aspect, 0.1f, fog.end_distance)
 		* simplegl::look_at(view.eye, view.eye + view.direction);
-	const DrawContext context{scene, view_projection, view.eye, plastic, interpolation, fog, player.weapon_view};
+	const DrawContext context{scene, view_projection, view.eye, plastic, interpolation, fog, player.weapon_view,
+		static_cast<double>(frame_start) * 1e-9};
 	map.Draw(context);
 	player.Draw(context);
 	for (const auto& entity : map.Entities()) entity->Draw(context);
@@ -259,7 +268,7 @@ void Game::Draw()
 		const auto& remote = network_view.players[slot];
 		if (!remote_characters[slot]) continue;
 		const auto body = simplegl::translation(remote.pose.position) * simplegl::rotation_y(-remote.pose.heading);
-		ArmyMen::DrawAvatar(context, map.soldier, body, {6, 100, 206}, remote.pose.equipped);
+		remote_animations[slot].Draw(context, map.soldier, body, {6, 100, 206}, remote.pose.equipped, remote.pose.motion);
 	}
 	shot_effects.Draw(context, map.cube);
 	player.DrawFirstPerson(renderer, scene, aspect, aiming);
