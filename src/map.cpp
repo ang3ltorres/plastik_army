@@ -50,6 +50,7 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets, const simple
 	terrain(renderer.create_mesh(terrain_data)),
 	physics(terrain_data),
 	cube(renderer.create_mesh(make_unit_cube())),
+	soldier(renderer.create_mesh(simplegl::load_gltf((assets + "sarge.glb").c_str(), {.load_normals = true}))),
 	tank(renderer, (assets + "tank.glb").c_str()),
 	// The two scene roots in this GLB are the intact barrel and its wreck.
 	intact_barrel(renderer.create_mesh(simplegl::load_gltf((assets + "petrol_barrel.glb").c_str(),
@@ -66,11 +67,11 @@ void Map::Populate()
 	constexpr float building_floor_y = -1.50f;
 	constexpr float road_y = -1.83332f;
 	entities.reserve(9);
-	entities.push_back(std::make_unique<Marksman>(physics, cube, ArmyMen::Team::Ally,
+	entities.push_back(std::make_unique<Marksman>(physics, soldier, ArmyMen::Team::Ally,
 		simplegl::Vec3{-2.5f, road_y, -13.5f}, PatrolArea{-4.0f, -1.5f, -19.0f, -12.0f}));
-	entities.push_back(std::make_unique<Marksman>(physics, cube, ArmyMen::Team::Enemy,
+	entities.push_back(std::make_unique<Marksman>(physics, soldier, ArmyMen::Team::Enemy,
 		simplegl::Vec3{2.5f, road_y, -17.0f}, PatrolArea{1.5f, 4.0f, -23.0f, -15.0f}));
-	entities.push_back(std::make_unique<Marksman>(physics, cube, ArmyMen::Team::Ally,
+	entities.push_back(std::make_unique<Marksman>(physics, soldier, ArmyMen::Team::Ally,
 		simplegl::Vec3{-1.0f, road_y, -28.5f}, PatrolArea{-2.0f, 2.0f, -33.0f, -27.0f}));
 	entities.push_back(std::make_unique<Tank>(tank,
 		simplegl::Vec3{-5.5f, road_y, -22.0f}, PatrolArea{-7.5f, -4.5f, -30.0f, -12.0f}));

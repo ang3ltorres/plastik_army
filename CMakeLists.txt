@@ -44,7 +44,7 @@ foreach(config IN LISTS CMAKE_CONFIGURATION_TYPES CMAKE_BUILD_TYPE)
     endif()
 endforeach()
 
-set(game_assets map_002.glb attack.mp3 comic.ttf petrol_barrel.glb tank.glb rifle.glb)
+set(game_assets map_002.glb attack.mp3 comic.ttf petrol_barrel.glb tank.glb rifle.glb sarge.glb)
 set(staged_assets)
 foreach(asset IN LISTS game_assets)
     set(source "${CMAKE_CURRENT_SOURCE_DIR}/assets/${asset}")

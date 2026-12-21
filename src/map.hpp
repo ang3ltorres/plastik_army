@@ -30,6 +30,7 @@ public:
 
 	// Entities borrow these meshes. Declare their owning container last so it is destroyed first.
 	simplegl::Mesh3D cube;
+	simplegl::Mesh3D soldier;
 	TankModel tank;
 	simplegl::Mesh3D intact_barrel;
 	simplegl::Mesh3D destroyed_barrel;

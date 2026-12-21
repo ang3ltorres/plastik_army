@@ -107,11 +107,12 @@ void WeaponView::Draw(simplegl::Renderer& renderer, simplegl::Renderer3D& scene,
 	scene.draw_lit(rifle, model, projection, {}, light, {}, true);
 }
 
-void WeaponView::DrawHeld(const DrawContext& context, Weapon equipped, const simplegl::Mat4& body, float width) const
+void WeaponView::DrawHeld(const DrawContext& context, Weapon equipped, const simplegl::Mat4& body) const
 {
 	if (equipped != Weapon::Rifle) return;
 
-	// Mount the rifle alongside the right shoulder with its muzzle facing forward (-Z).
-	const auto mount = simplegl::translation({width * 0.5f + 0.12f, 1.17f, -0.25f});
-	context.DrawMesh(rifle, body * mount * simplegl::scaling({0.85f, 0.85f, 0.85f}));
+	// Match the grip and forearm of the soldier's baked pose.
+	static const auto mount = simplegl::translation({0.043f, 1.28f, -0.37f})
+		* simplegl::rotation_y(0.41f) * simplegl::scaling({0.85f, 0.85f, 0.85f});
+	context.DrawMesh(rifle, body * mount);
 }

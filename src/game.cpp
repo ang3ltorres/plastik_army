@@ -259,7 +259,7 @@ void Game::Draw()
 		const auto& remote = network_view.players[slot];
 		if (!remote_characters[slot]) continue;
 		const auto body = simplegl::translation(remote.pose.position) * simplegl::rotation_y(-remote.pose.heading);
-		ArmyMen::DrawAvatar(context, map.cube, body, {0.65f, 1.65f, 0.42f}, {92, 161, 222}, remote.pose.equipped);
+		ArmyMen::DrawAvatar(context, map.soldier, body, {6, 100, 206}, remote.pose.equipped);
 	}
 	shot_effects.Draw(context, map.cube);
 	player.DrawFirstPerson(renderer, scene, aspect, aiming);

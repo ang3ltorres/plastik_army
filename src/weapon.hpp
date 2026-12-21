@@ -38,7 +38,7 @@ struct WeaponView
 {
 	WeaponView(simplegl::Renderer3D& scene, const char* rifle_path);
 	void Draw(simplegl::Renderer& renderer, simplegl::Renderer3D& scene, Weapon equipped, float aspect, bool aiming) const;
-	void DrawHeld(const DrawContext& context, Weapon equipped, const simplegl::Mat4& body, float width) const;
+	void DrawHeld(const DrawContext& context, Weapon equipped, const simplegl::Mat4& body) const;
 
 	simplegl::Mesh3D rifle;
 };

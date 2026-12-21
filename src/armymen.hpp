@@ -12,7 +12,7 @@ public:
 	ArmyMen(simplegl::PhysicsWorld& world, simplegl::Vec3 spawn, Team assigned_team) :
 		character(world, spawn), team(assigned_team) {}
 	static void DrawAvatar(const DrawContext& context, const simplegl::Mesh3D& mesh, const simplegl::Mat4& body,
-		simplegl::Vec3 size, simplegl::Color tint, Weapon equipped);
+		simplegl::Color tint, Weapon equipped);
 
 	simplegl::Character character;
 	Team team;

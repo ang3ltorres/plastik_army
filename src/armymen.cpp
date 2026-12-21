@@ -5,10 +5,10 @@
 #include <numbers>
 
 void ArmyMen::DrawAvatar(const DrawContext& context, const simplegl::Mesh3D& mesh, const simplegl::Mat4& body,
-	simplegl::Vec3 size, simplegl::Color tint, Weapon equipped)
+	simplegl::Color tint, Weapon equipped)
 {
-	context.DrawMesh(mesh, body * simplegl::scaling(size), tint);
-	context.weapon_view.DrawHeld(context, equipped, body, size.x);
+	context.DrawMesh(mesh, body, tint);
+	context.weapon_view.DrawHeld(context, equipped, body);
 }
 
 Player::Player(simplegl::PhysicsWorld& world, simplegl::Renderer3D& scene, const char* rifle_path) :
@@ -132,11 +132,11 @@ void Marksman::Update(float seconds, std::minstd_rand& random)
 
 void Marksman::Draw(const DrawContext& context) const
 {
-	const auto color = team == Team::Ally ? simplegl::Color{100, 185, 77} : simplegl::Color{217, 140, 79};
+	const auto color = team == Team::Ally ? simplegl::Color{8, 156, 14} : simplegl::Color{198, 73, 4};
 	// Patrol points along +Z. The avatar and rifle use -Z as their forward axis.
 	const auto body = simplegl::translation(character.feet(context.interpolation))
 		* simplegl::rotation_y(heading + std::numbers::pi_v<float>);
-	DrawAvatar(context, mesh, body, {1.05f, 1.65f, 1.05f}, color, equipped_weapon);
+	DrawAvatar(context, mesh, body, color, equipped_weapon);
 }
 
 ActorPose Marksman::NetworkPose() const
