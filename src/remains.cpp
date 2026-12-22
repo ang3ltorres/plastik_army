@@ -106,6 +106,29 @@ void Map::Wreck(const Tank& vehicle)
 	remains.push_back(std::move(effect));
 }
 
+void Map::Shatter(Vec3 point, Team team, float radius, float height)
+{
+	Remains effect;
+	effect.origin = point;
+	effect.tint = TeamColor(team);
+	effect.building = true;
+	std::array<DebrisPart,10> parts;
+	for (unsigned i=0;i<parts.size();++i)
+	{
+		const float angle = float(i)*2.39996f;
+		const Vec3 out{std::cos(angle),0,std::sin(angle)};
+		auto& part = parts[i];
+		const auto center = point+out*(radius*.66f)+Vec3{0,height*(i%2 ? .8f : .35f),0};
+		part.pose = translation(center)*rotation_y(-angle);
+		part.half_extent = {radius*Roll(debrisRandom,.12f,.3f),height*.22f,radius*.28f};
+		part.velocity = out*Roll(debrisRandom,3.f,9.f)+Vec3{0,Roll(debrisRandom,5.f,15.f),0};
+		part.spin = Scatter(debrisRandom,7.f);
+		effect.transforms[i] = scaling(part.half_extent*2)*translation({0,-.5f,0});
+	}
+	effect.bodies = std::make_unique<Debris>(physics,parts);
+	remains.push_back(std::move(effect));
+}
+
 Mat4 Remains::Pose(unsigned i, float interpolation) const
 {
 	return bodies ? bodies->transform(i,interpolation)*transforms[i] : transforms[i];
@@ -141,7 +164,7 @@ void Map::Step(Player& player)
 
 void Remains::Draw(const Map& map, const DrawContext& context) const
 {
-	if (!vehicle)
+	if (!vehicle && !building)
 	{
 		if (!bodies)
 		{
@@ -156,11 +179,12 @@ void Remains::Draw(const Map& map, const DrawContext& context) const
 		return;
 	}
 
-	const Mesh3D* parts[]{&vehicle->base,&vehicle->turret,&vehicle->cannon};
+	const Mesh3D* parts[3]{};
+	if (vehicle) { parts[0]=&vehicle->base; parts[1]=&vehicle->turret; parts[2]=&vehicle->cannon; }
 	const Color scorched{std::uint8_t(32+tint.r/4),std::uint8_t(30+tint.g/4),std::uint8_t(30+tint.b/4)};
-	for (unsigned i=0; i<3; ++i)
-		context.renderer.draw_lit(*parts[i],Pose(i,context.interpolation),context.view_projection,context.eye,
-			context.light,scorched,false,context.fog,{},Dissolve());
+	for (unsigned i=0; i<(building ? 10u : 3u); ++i)
+		context.renderer.draw_lit(building ? map.cube : *parts[i],Pose(i,context.interpolation),context.view_projection,context.eye,
+			context.light,building && i%3 ? tint : scorched,false,context.fog,{},Dissolve());
 
 	// Short incandescent burst and a loose spiral of smoke above the hull.
 	const float seconds = float(age)/rate;

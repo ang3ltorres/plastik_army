@@ -64,13 +64,6 @@ void Map::Deploy()
 		auto flag = std::make_unique<Flag>(team,home,cube);
 		flags[index] = flag.get();
 		entities.push_back(std::move(flag));
-		const auto base = Barracks(team);
-		(void)physics.add_kinematic_box(base+Vec3{0,2,0},{5.5f,2,5.5f});
-		for (int cell=0; cell<navigation.width*navigation.height; ++cell)
-		{
-			const auto offset = navigation.Position(cell)-base;
-			if (std::abs(offset.x)<=6 && std::abs(offset.z)<=6) navigation.blocked[unsigned(cell)]=1;
-		}
 		for (int i = 0; i < teamSize; ++i)
 		{
 			// Distinct exits prevent simultaneous replacements sharing a capsule.

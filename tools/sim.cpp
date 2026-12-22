@@ -16,7 +16,7 @@ static void checks(Game& game)
 		const auto& field = game.map.navigation.Distances(game.map.navigation.Index(flag->home));
 		for (auto& u : m.roster) assert(field[unsigned(game.map.navigation.Index(u.soldier->spawn))]<300);
 	}
-	assert(game.map.tanks.empty() && m.buildings.size()==4);
+	assert(game.map.tanks.empty() && m.buildings.size()==8);
 	for (unsigned i=0;i<m.roster.size();++i)
 	{
 		const auto& member = m.roster[i];
@@ -80,7 +80,7 @@ static void checks(Game& game)
 	assert(!m.Build(0,{140,0,100}) && !m.Build(0,{-121,0,100}));
 	assert(!m.Buy(0,{0,0,0}) && !m.Buy(0,{-150,0,100}));
 	assert(m.Buy(0,{-150,0,60}) && !m.Buy(1,{-150,0,60}));
-	assert(m.Build(0,{-150,0,60}) && m.armies[0].plastik==0 && m.buildings.size()==5);
+	assert(m.Build(0,{-150,0,60}) && m.armies[0].plastik==0 && m.buildings.size()==9);
 	m.armies[0].plastik = 45;
 	assert(!m.Build(0,{0,0,0},Structure::Depot));
 	assert(m.Build(0,{-140,0,100},Structure::Depot) && !m.armies[0].plastik);
@@ -131,6 +131,69 @@ static void checks(Game& game)
 	std::puts("routes, possession, shots, simultaneous orders, Sarge, recovery, casting, land, depots, flags, draw, defeat, victory and restart passed");
 }
 
+static void demolition(Game& game)
+{
+	auto& m = *game.mission;
+	auto& force = m.armies[0];
+	int w,h;
+	SDL_GetWindowSize(game.window,&w,&h);
+	const auto select = [&](simplegl::Vec3 point) {
+		const auto p = game.Project(point);
+		SDL_Event e{};
+		e.button.button = SDL_BUTTON_LEFT;
+		e.button.x = p.x*float(w)/game.Width();
+		e.button.y = p.y*float(h)/640;
+		e.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+		game.MissionEvent(e);
+		e.type = SDL_EVENT_MOUSE_BUTTON_UP;
+		game.MissionEvent(e);
+	};
+	SDL_Event del{};
+	del.type=SDL_EVENT_KEY_DOWN;
+	del.key.scancode=SDL_SCANCODE_DELETE;
+	game.MissionEvent(del);
+	game.MissionStep(1.f/60);
+	assert(m.roster[0].Alive() && !m.roster[1].Alive() && !m.roster[2].Alive());
+	assert(game.map.remains.size()==2 && !force.kills);
+	const auto plant = m.buildings[0].point;
+	select(plant);
+	assert(game.selectedBuilding==0);
+	game.MissionEvent(del);
+	assert(!m.buildings[0].health && !force.plants && !m.GeneratorCount(plant));
+	assert(m.owners[unsigned(m.Tile(plant))]==-1 && m.Buy(0,plant));
+	assert(game.map.remains.back().building && game.map.remains.back().bodies);
+	force.plastik=2000;
+	assert(m.Buy(0,{-130,0,60}));
+	for (float x : {-137.f,-130.f})
+		for (float z : {53.f,60.f}) assert(m.Build(0,{x,0,z}));
+	const simplegl::Vec3 extra{-123,0,60};
+	assert(m.GeneratorCount(extra)==4 && !m.Build(0,extra,Structure::Generator,true));
+	assert(!m.Build(0,extra) && force.plants==4);
+	select({-137,0,53});
+	assert(game.selectedBuilding);
+	game.MissionEvent(del);
+	assert(m.GeneratorCount(extra)==3 && m.owners[unsigned(m.Tile(extra))]==0);
+	assert(m.Build(0,extra));
+	select(Map::Barracks(Team::Green));
+	assert(game.selectedSite);
+	game.MissionEvent(del);
+	assert(!force.sites[0].built && m.owners[unsigned(m.Tile(Map::Barracks(Team::Green)))]==-1);
+	assert(!game.map.physics.cast_ray(Map::Barracks(Team::Green)+simplegl::Vec3{0,8,0},{0,-7,0}));
+	game.Draw();
+	// A distant AI unit has no infantry target and attacks the generator.
+	auto& attacker = m.roster[Mission::squad+1];
+	attacker.soldier->character.respawn({-100,0,60});
+	attacker.order = {attacker.Position()};
+	auto& target = m.buildings.back();
+	const auto before = target.health;
+	for (int i=0;i<120;++i) game.MissionStep(1.f/60);
+	assert(target.health<before);
+	for (int i=0;i<3;++i) game.shot_effects.Add({{-112,1,60},{-1,0,0},Team::Tan,false,Weapon::Bazooka});
+	for (int i=0;i<30;++i) game.MissionStep(1.f/60);
+	assert(!target.health && m.GeneratorCount(extra)==3);
+	std::puts("Supr, shared plots, generator limit, collision removal, AI gunfire and explosive damage passed");
+}
+
 static void barracksControls(Game& game)
 {
 	auto& m = *game.mission;
@@ -170,7 +233,7 @@ static void barracksControls(Game& game)
 	for (int i=0;i<2;++i)
 	{
 		game.SelectGroup(1,false);
-		click({game.Width()*(6.5f+float(i))/8,600});
+		click({game.Width()*(6.5f+float(i))/9,600});
 		const simplegl::Vec3 base{-126,0,i ? 99.f : 78.f};
 		click(game.Project(base));
 		assert(game.selectedSite==Facility(i+1) && game.ActionCount()==2);
@@ -417,6 +480,7 @@ int main(int argc, char** argv)
 		checks(game);
 		return 0;
 	}
+	if (std::string_view(argv[1])=="demolition") { demolition(game); return 0; }
 	if (std::string_view(argv[1])=="controls") { barracksControls(game); return 0; }
 	if (std::string_view(argv[1])=="shop") { vehicleShop(game); return 0; }
 	if (std::string_view(argv[1])=="arsenal") { arsenalChecks(game); return 0; }

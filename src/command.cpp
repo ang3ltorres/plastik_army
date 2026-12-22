@@ -56,7 +56,7 @@ int Game::Pick(Vec2 p, int side) const
 	return picked;
 }
 
-void Game::OrderAt(Vec3 point, int focus)
+void Game::OrderAt(Vec3 point, int focus, int structure)
 {
 	auto& m = *mission;
 	int n = 0;
@@ -65,7 +65,7 @@ void Game::OrderAt(Vec3 point, int focus)
 	if (focus >= 0) point = m.Position(focus);
 	for (auto* flag : map.flags)
 	{
-		if (focus >= 0) break;
+		if (focus >= 0 || structure>=0) break;
 		const auto p = Project(flag->home);
 		const auto cursor = Project(point);
 		const float y = p.y+(flag->home.z < 0 ? -24.f : 0.f);
@@ -99,9 +99,10 @@ void Game::OrderAt(Vec3 point, int focus)
 		}
 		const bool tank = u.tank != nullptr;
 		u.order = {m.Ground(point+offset,tank),m.Ground(u.Alive()?u.Position():u.soldier->spawn,tank),focus,patrolOrder,true};
+		u.order.structure = structure;
 		if (tank) u.tank->patrol.target = u.Position();
 	}
-	m.Notify(patrolOrder ? "Patrolling route" : focus >= 0 ? "Focus fire" : "Moving to guard");
+	m.Notify(patrolOrder ? "Patrolling route" : structure>=0 ? "Attack building" : focus >= 0 ? "Focus fire" : "Moving to guard");
 	patrolOrder = false;
 }
 
@@ -156,19 +157,19 @@ void Game::ClearBuildingSelection()
 	selectedBuilding.reset();
 }
 
-std::optional<std::size_t> Game::PickBuilding(Vec2 cursor) const
+std::optional<std::size_t> Game::PickBuilding(Vec2 cursor, bool enemy) const
 {
 	std::optional<std::size_t> picked;
 	const float scale = 640/zoom;
-	float best = std::max(8.f,3.f*scale);
+	float best = 1;
 	for (std::size_t i=0; i<mission->buildings.size(); ++i)
 	{
 		const auto& building = mission->buildings[i];
-		if (building.side!=0) continue;
+		if (!building.health || (enemy ? building.side==0 : building.side!=0 || building.Production())) continue;
 		const auto p = Project(building.point);
-		const float height = building.type==Structure::Generator ? 2.7f : 1.3f;
+		const float height = building.Height()*.5f;
 		const float dy = std::clamp(cursor.y-p.y,-height*scale,0.f);
-		const float distance = std::hypot(cursor.x-p.x,cursor.y-p.y-dy);
+		const float distance = std::hypot(cursor.x-p.x,cursor.y-p.y-dy)/std::max(8.f,(building.Radius()+.7f)*scale);
 		if (distance<best) { picked = i; best = distance; }
 	}
 	return picked;
@@ -206,6 +207,7 @@ void Game::CommandAction(int button)
 	case 5: ToggleControl(); break;
 	case 6: placement = Placement::Garage; break;
 	case 7: placement = Placement::Airfield; break;
+	case 8: placement = Placement::Barracks; break;
 	}
 }
 
@@ -282,8 +284,16 @@ bool Game::MissionEvent(const SDL_Event& event)
 	switch (code)
 	{
 	case SDL_SCANCODE_DELETE:
-		if (!selectedBuilding && !selectedSite && placement==Placement::None && !dragging) m.KillSelected();
+		if (placement!=Placement::None || dragging) break;
+		if (selectedSite || selectedBuilding)
+		{
+			const auto index = selectedSite ? m.armies[0].Site(*selectedSite).building : *selectedBuilding;
+			m.DamageBuilding(index,m.buildings[index].health);
+			ClearBuildingSelection();
+		}
+		else m.KillSelected();
 		break;
+	case SDL_SCANCODE_N: CommandAction(8); break;
 	case SDL_SCANCODE_V: CommandAction(6); break;
 	case SDL_SCANCODE_Y: CommandAction(7); break;
 	case SDL_SCANCODE_C:
@@ -343,17 +353,16 @@ bool Game::MissionEvent(const SDL_Event& event)
 			const auto type = land ? Structure::Generator : PlacementType();
 			if (land ? m.Buy(0,point) : m.Build(0,point,type))
 			{
-				if (!land && (type==Structure::Garage || type==Structure::Airfield))
+				if (!land && type>=Structure::Garage)
 				{
-					selectedSite = type==Structure::Garage ? Facility::Garage : Facility::Airfield;
+					selectedSite = SiteType(type);
 					for (auto& unit : m.roster) unit.selected = false;
 				}
 				m.Notify(land ? "Plot purchased" : "Building ready");
 			}
 			else
 			{
-				const bool duplicate = (type==Structure::Garage && m.armies[0].Site(Facility::Garage).built) ||
-					(type==Structure::Airfield && m.armies[0].Site(Facility::Airfield).built);
+				const bool duplicate = type>=Structure::Garage && m.armies[0].Site(SiteType(type)).built;
 				if (!land && type==Structure::Generator && m.GeneratorCount(point)>=Mission::generatorLimit)
 					m.Notify("This plot already has four generators");
 				else if (duplicate) { placement = Placement::None; m.Notify("You already have this building"); }
@@ -379,6 +388,8 @@ bool Game::MissionEvent(const SDL_Event& event)
 			}
 		}
 		else if (selectedBuilding) ClearBuildingSelection();
+		else if (const auto target = PickBuilding(mouse,true))
+			OrderAt(m.buildings[*target].point,-1,int(*target));
 		else OrderAt(Unproject(mouse),Pick(mouse,1));
 		return true;
 	}
@@ -422,7 +433,9 @@ void Game::MissionStep(float dt)
 	const bool direct = !m.Strategic();
 	const int hp = vehicle ? vehicle->armor : player.health;
 	damageFlash = std::max(0.f,damageFlash-dt);
-	shot_effects.Update(map,dt,true,player,{});
+	shot_effects.Update(map,dt,true,player,{},&m);
+	if ((selectedSite && !m.armies[0].Site(*selectedSite).built) ||
+		(selectedBuilding && !m.buildings[*selectedBuilding].health)) ClearBuildingSelection();
 	if (direct && (vehicle ? vehicle->armor : player.health) < hp) damageFlash = 0.3f;
 	for (auto& impact : std::span(shot_effects.impacts).first(shot_effects.impact_count))
 	{

@@ -4,7 +4,7 @@
 #include <string>
 #include <vector>
 
-enum class Structure { Generator, Depot, Garage, Airfield };
+enum class Structure { Generator, Depot, Garage, Airfield, Barracks };
 enum class Facility { Barracks, Garage, Airfield };
 inline constexpr const char* siteNames[]{"Barracks","Garage","Airfield"};
 inline constexpr Facility Factory(VehicleKind kind)
@@ -15,11 +15,21 @@ inline constexpr int Cost(Structure type)
 {
 	return type==Structure::Depot ? 45 : type==Structure::Garage ? 70 : type==Structure::Airfield ? 90 : 60;
 }
+inline constexpr Facility SiteType(Structure type)
+{
+	return type==Structure::Garage ? Facility::Garage : type==Structure::Airfield ? Facility::Airfield : Facility::Barracks;
+}
 struct Building
 {
 	simplegl::Vec3 point;
 	int side;
 	Structure type;
+	int health{};
+	std::size_t body{};
+	bool Production() const { return type>=Structure::Garage; }
+	int MaxHealth() const { return type==Structure::Barracks ? 100 : Production() ? 75 : 36; }
+	float Radius() const { return type==Structure::Barracks ? 5.5f : Production() ? 4.7f : 2.f; }
+	float Height() const { return type==Structure::Airfield ? 1.f : Production() ? 4.f : type==Structure::Generator ? 4.5f : 2.3f; }
 };
 
 // Each order reserves one soldier slot, including a vehicle's driver.
@@ -34,6 +44,7 @@ struct Recruitment
 struct ProductionSite
 {
 	bool built{};
+	std::size_t building{};
 	simplegl::Vec3 point{}, yard{}, rally{};
 	float production{};
 	static constexpr unsigned queueLimit = 5;
@@ -45,7 +56,7 @@ struct Force
 {
 	int score{}, plastik = 100, kills{};
 	static constexpr int vehicleSlots = 4;
-	int strength = 3, plants = 1, purchases{};
+	int strength = 3, plants{}, purchases{};
 	float boost{};
 	std::array<ProductionSite,3> sites{};
 	ProductionSite& Site(Facility id) { return sites[unsigned(id)]; }
@@ -61,6 +72,7 @@ struct Order
 	bool patrol{}, commanded{};
 	simplegl::Vec3 yieldPoint{};
 	int yieldUntil{};
+	int structure = -1;
 };
 
 struct SquadMember
@@ -90,6 +102,12 @@ struct Mission
 	unsigned GeneratorCount(simplegl::Vec3 point) const;
 	void KillSelected();
 	std::vector<Building> buildings;
+	std::vector<unsigned char> terrainCells, vehicleCells;
+	void Construct(unsigned side, Structure type, simplegl::Vec3 point);
+	void RefreshRoutes();
+	void DamageBuilding(std::size_t index, int damage);
+	void Strike(Team attacker, std::optional<std::size_t> body, simplegl::Vec3 hit, int damage, float blast);
+	void Rebuild(unsigned side);
 	std::array<Force,4> armies{};
 	std::array<SquadMember,squad*4> roster{};
 	static int Tile(simplegl::Vec3 point);

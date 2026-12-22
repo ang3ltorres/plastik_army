@@ -67,6 +67,7 @@ public:
 	std::minstd_rand debrisRandom{std::random_device{}()};
 	void Fall(simplegl::Vec3 feet, float yaw, Motion motion, Team team, simplegl::Vec3 hit);
 	void Wreck(const Tank& vehicle);
+	void Shatter(simplegl::Vec3 point, Team team, float radius, float height);
 	void Step(Player& player);
 	NavigationGrid navigation;
 

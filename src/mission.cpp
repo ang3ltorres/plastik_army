@@ -56,6 +56,8 @@ Mission::Mission(Map& world, Player& operatorPlayer) :
 				const auto p = tracks.Position(i) + Vec3{float(x)*2,0,float(z)*2};
 				if (map.navigation.blocked[unsigned(tracks.Index(p))]) tracks.blocked[unsigned(i)] = 1;
 			}
+	terrainCells = map.navigation.blocked;
+	vehicleCells = tracks.blocked;
 	owners.fill(-1);
 	for (auto* flag : map.flags)
 		for (float x : {-10.f,10.f}) for (float z : {-10.f,10.f})
@@ -63,14 +65,10 @@ Mission::Mission(Map& world, Player& operatorPlayer) :
 	for (auto team : default_teams)
 	{
 		const auto home = map.flags[unsigned(team)]->home;
-		auto& barracks = armies[unsigned(team)].Site(Facility::Barracks);
-		barracks.built = true;
-		barracks.point = Map::Barracks(team);
-		barracks.rally = {home.x<0 ? -112.f : 112.f,0,home.z<0 ? -78.f : 78.f};
-		const Vec3 generator{home.x<0 ? -152.f : 152.f,0,home.z<0 ? -100.f : 100.f};
-		buildings.push_back({generator,int(team),Structure::Generator});
-		++generators[unsigned(Tile(generator))];
+		Construct(unsigned(team),Structure::Generator,{home.x<0 ? -152.f : 152.f,0,home.z<0 ? -100.f : 100.f});
 	}
+	for (auto team : default_teams) Construct(unsigned(team),Structure::Barracks,Map::Barracks(team));
+	RefreshRoutes();
 	player.mounted = true;
 	player.character.set_external_position({0,-120,0});
 	for (unsigned i = 0; i < roster.size(); ++i)
@@ -355,6 +353,7 @@ bool Mission::Reinforce(int side)
 void Mission::Recruit(int side)
 {
 	auto& force = armies[unsigned(side)];
+	if (!force.Site(Facility::Barracks).built) return;
 	if (!force.CanRecruit() || force.Site(Facility::Barracks).Full() || force.plastik < Recruitment{}.Cost())
 	{
 		if (!side) Notify(!force.CanRecruit() ? "Rifleman slots full" : force.Site(Facility::Barracks).Full() ? "Barracks queue full" : "Need 40 PLASTIK");
@@ -362,116 +361,6 @@ void Mission::Recruit(int side)
 	}
 	force.Enqueue({});
 	if (!side) Notify("Rifleman ordered at the barracks");
-}
-
-int Mission::Tile(Vec3 p)
-{
-	if (p.x < -160 || p.x >= 160 || p.z < -110 || p.z >= 110) return -1;
-	return int((p.x+160)/20)+columns*int((p.z+110)/20);
-}
-
-Vec3 Mission::Center(int tile)
-{
-	return {float(tile%columns*20-150),0,float(tile/columns*20-100)};
-}
-
-bool Mission::Buy(int side, Vec3 p, bool preview)
-{
-	const int tile = Tile(p);
-	if (tile < 0 || owners[unsigned(tile)] >= 0 || armies[unsigned(side)].plastik < 25) return false;
-	for (int neighbor : {tile-1,tile+1,tile-columns,tile+columns})
-	{
-		if (neighbor < 0 || neighbor >= int(owners.size()) || std::abs(neighbor%columns-tile%columns)>1 ||
-			owners[unsigned(neighbor)] != side) continue;
-		if (preview) return true;
-		owners[unsigned(tile)] = side;
-		armies[unsigned(side)].plastik -= 25;
-		return true;
-	}
-	return false;
-}
-
-unsigned Mission::GeneratorCount(Vec3 point) const
-{
-	const int tile = Tile(point);
-	return tile<0 ? 0 : generators[unsigned(tile)];
-}
-
-bool Mission::Build(int side, Vec3 p, Structure type, bool preview)
-{
-	auto& force = armies[unsigned(side)];
-	const int cost = Cost(type);
-	if (force.plastik < cost) return false;
-	// The plot containing the center owns the generator, even across a seam.
-	if (type==Structure::Generator && GeneratorCount(p)>=generatorLimit) return false;
-	const bool factory = type==Structure::Garage || type==Structure::Airfield;
-	const float radius = factory ? 5.f : 2.f;
-	const auto id = type==Structure::Garage ? Facility::Garage : Facility::Airfield;
-	if (factory && force.Site(id).built) return false;
-	// The exit faces the center of the table, clear of the foundation.
-	const float direction = p.x<0 ? 1.f : -1.f;
-	const auto yard = p+Vec3{14*direction,0,0};
-	if (factory && (Tile(yard)<0 || tracks.blocked[unsigned(tracks.Index(yard))])) return false;
-	for (float x : {-radius,0.f,radius}) for (float z : {-radius,0.f,radius})
-	{
-		const auto at = p+Vec3{x,0,z};
-		const int tile = Tile(at);
-		if (tile < 0 || owners[unsigned(tile)] != side || map.navigation.blocked[unsigned(map.navigation.Index(at))]) return false;
-	}
-	for (auto* flag : map.flags)
-		if (Range(flag->home,p)<radius+5 || Range(Map::Barracks(flag->team),p)<radius+8) return false;
-	for (auto& army : armies)
-		for (unsigned i=1;i<army.sites.size();++i)
-		{
-			auto& site = army.sites[i];
-			if (!site.built) continue;
-			if (Range(site.point,p)<radius+6 || Range(site.yard,p)<radius+8) return false;
-			if (factory && (Range(site.point,yard)<13 || Range(site.yard,yard)<16)) return false;
-		}
-	for (auto& plant : buildings)
-		if (Range(plant.point,p)<radius+4 || (factory && Range(plant.point,yard)<10)) return false;
-	if (factory)
-		for (int i=0; i<int(roster.size()); ++i)
-			if (roster[unsigned(i)].Alive() && Range(Position(i),p)<8) return false;
-	for (auto& body : map.tanks)
-	{
-		const auto& path = body.actor->patrol;
-		const float gap = body.actor->spec.clearance+radius+1;
-		if (Range(path.start,p)<gap || (path.position.y<4 && Range(path.position,p)<gap)) return false;
-	}
-	if (preview) return true;
-	p.y = 0;
-	if (factory)
-	{
-		auto& site = force.Site(id);
-		site.built = true;
-		site.point = p;
-		site.yard = yard;
-		(void)map.physics.add_kinematic_box(p+Vec3{0,2,0},{4.7f,2,4.7f});
-		// Invalidate both route caches only when a solid footprint changes.
-		for (int cell=0; cell<tracks.width*tracks.height; ++cell)
-		{
-			const auto d = tracks.Position(cell)-p;
-			const float span = std::max(std::abs(d.x),std::abs(d.z));
-			if (span<6) map.navigation.blocked[unsigned(cell)]=1;
-			if (span<10) tracks.blocked[unsigned(cell)]=1;
-		}
-		map.navigation.fields.clear();
-		tracks.fields.clear();
-		site.rally = Ground(yard+Vec3{direction*19,0,0},true);
-		for (auto& army : armies)
-			for (auto& other : army.sites)
-				if (other.built && tracks.blocked[unsigned(tracks.Index(other.rally))])
-					other.rally = Ground(other.rally,true);
-	}
-	else buildings.push_back({p,side,type});
-	force.plastik -= cost;
-	if (type == Structure::Generator)
-	{
-		++generators[unsigned(Tile(p))];
-		++force.plants;
-	}
-	return true;
 }
 
 // Overlapping service zones never stack. A depot replaces one spare per pulse.
@@ -485,7 +374,7 @@ void Mission::ServiceDepots()
 		if (point.y > 4) continue;
 		for (auto& depot : buildings)
 		{
-			if (depot.type != Structure::Depot || depot.side != int(i/squad) || Range(point,depot.point)>11) continue;
+			if (!depot.health || depot.type != Structure::Depot || depot.side != int(i/squad) || Range(point,depot.point)>11) continue;
 			if (auto* vehicle = member.tank)
 			{
 				vehicle->armor = std::min(vehicle->spec.armor,vehicle->armor+2);
@@ -600,7 +489,18 @@ void Mission::Plan()
 				destination.z += (destination.z < 0 ? 1.f : -1.f)*(slot == 0 || slot == 7 ? 12.f : 24.f);
 			}
 			else destination.x += float(slot%3)*3-3;
+			// Send one squad member and ground crews after enemy production.
+			int structure = -1;
+			if (slot==3 || (u.tank && !u.tank->Airborne()))
+				for (const auto& site : armies[enemy].sites)
+					if (site.built)
+					{
+						structure = int(site.building);
+						destination = site.point;
+						break;
+					}
 			u.order = {Ground(destination,u.tank != nullptr)};
+			u.order.structure = structure;
 		}
 	}
 }
@@ -683,10 +583,29 @@ void Mission::Act(int index)
 		}
 	}
 	const auto& goal = order.yieldUntil ? order.yieldPoint : order.goal;
-	const auto distance = Range(feet,goal);
+	// Explicit attacks stop at firing range. Other troops fire on visible
+	// structures opportunistically while carrying out their original order.
+	const float reach = tank ? 56.f : 34.f;
+	Vec3 aim{};
+	float best = reach;
+	const auto sight = [&](const Building& b) {
+		if (!b.health || b.side==index/squad) return false;
+		const auto delta = b.point+Vec3{0,b.Height()*.6f,0}-eye;
+		const float range = Range(eye,b.point);
+		if (range>best || range<.2f) return false;
+		const float skip = tank ? std::min(.8f,3.f/range) : 0;
+		std::optional<std::size_t> body;
+		if (!map.physics.cast_ray(eye+delta*skip,delta*(1-skip),&body) || body!=b.body) return false;
+		best = range;
+		aim = delta;
+		return true;
+	};
+	if (order.structure>=0 && !buildings[unsigned(order.structure)].health) order.structure = -1;
+	const bool firing = order.structure>=0 && sight(buildings[unsigned(order.structure)]);
+	const auto distance = firing ? 0.f : Range(feet,goal);
 	if (order.focus >= 0 && !roster[unsigned(order.focus)].Alive()) order.focus = -1;
 	if (order.patrol && distance < 2) std::swap(order.anchor,order.goal);
-	if (index==0 && !order.patrol && order.focus<0 && distance<.9f && !(tank && tank->Airborne()))
+	if (index==0 && !order.patrol && order.focus<0 && order.structure<0 && distance<.9f && !(tank && tank->Airborne()))
 		order.commanded = false;
 	if (tank)
 	{
@@ -719,12 +638,10 @@ void Mission::Act(int index)
 	}
 
 	// Green Sarge only fires at an explicit focus target or under direct control.
-	if (index==0 && order.focus<0) return;
+	if (index==0 && order.focus<0 && !firing) return;
 	// Focus orders take priority only with a clear shot. A hull hit is valid
 	// when the target is the tank itself, never through cover.
-	float best = tank ? 56.f : 34.f;
-	Vec3 aim{};
-	for (int i = 0; i < int(roster.size()); ++i)
+	for (int i = 0; !firing && i < int(roster.size()); ++i)
 	{
 		if (i/squad == index/squad || (index==0 && i!=order.focus)) continue;
 		auto& enemy = roster[unsigned(i)];
@@ -733,7 +650,7 @@ void Mission::Act(int index)
 		const auto chest = Position(i)+Vec3{0,enemy.tank ? 1.2f : ArmyMen::StanceFor(motion).capsule.height*0.55f,0};
 		auto delta = chest-eye;
 		const float range = Range(eye,chest);
-		if (range < 0.2f || (range > best && order.focus != i) || range > (tank ? 56.f : 34.f)) continue;
+		if (range < 0.2f || (range > best && order.focus != i) || range > reach) continue;
 		std::optional<std::size_t> body;
 		const float skip = tank ? std::min(0.8f,3.f/range) : 0;
 		if (map.physics.cast_ray(eye+delta*skip,delta*(1-skip),&body))
@@ -746,6 +663,8 @@ void Mission::Act(int index)
 		aim = delta;
 		if (order.focus == i) break;
 	}
+	if (index!=0 && aim==Vec3{})
+		for (const auto& building : buildings) sight(building);
 	if (aim == Vec3{}) return;
 	const float heading = std::atan2(aim.x,aim.z);
 	if (tank)
@@ -782,7 +701,12 @@ void Mission::Tick(float dt)
 	{
 		auto& vehicle = *body.actor;
 		if (vehicle.armor || (vehicle.repair-=dt)>0) continue;
-		if (YardClear(vehicle.patrol.start,vehicle.kind)) vehicle.Restore();
+		const auto& site = armies[unsigned(vehicle.team)].Site(Factory(vehicle.kind));
+		if (site.built && YardClear(site.yard,vehicle.kind))
+		{
+			vehicle.patrol.start = site.yard;
+			vehicle.Restore();
+		}
 		else vehicle.repair = 1.f;
 	}
 	if (ticks%300 == 0) ServiceDepots();
@@ -792,7 +716,8 @@ void Mission::Tick(float dt)
 		for (int side=1; side<4; ++side)
 		{
 			auto& force = armies[unsigned(side)];
-			if (force.sites[0].production>0) continue;
+			Rebuild(unsigned(side));
+			if (!force.sites[0].built || force.sites[0].production>0) continue;
 			if (force.strength>=5 && force.purchases < force.strength/5 && Reinforce(side)) continue;
 			if (force.CanRecruit() && (force.strength<5 || ticks%8100!=0)) Recruit(side);
 			else if (force.plastik >= 90)
@@ -833,6 +758,8 @@ void Mission::Tick(float dt)
 				if (i==0) member.order = {tank ? tank->patrol.start : unit.spawn};
 				if (!tank) unit.recovery = std::max(18.f,32.f-2.f*float(armies[unsigned(i/squad)].plants));
 			}
+			if (!tank && !armies[unsigned(i/squad)].sites[0].built)
+				unit.recovery = std::max(unit.recovery,dt*2);
 			continue;
 		}
 		member.lost = false;

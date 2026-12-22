@@ -12,6 +12,7 @@ struct Remains
 	static constexpr int freeze = 10*rate, fade = 60*rate, expire = 63*rate;
 	int age{};
 	const TankModel* vehicle{};
+	bool building{};
 	simplegl::Color tint;
 	simplegl::Vec3 origin;
 	std::unique_ptr<simplegl::Debris> bodies;

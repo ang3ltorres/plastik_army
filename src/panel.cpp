@@ -22,6 +22,11 @@ static void DrawBuilding(const DrawContext& context, const Map& map, Structure t
 	const auto block = [&](Vec3 offset, Vec3 size, Color color, float angle = 0) {
 		draw(map.cube,simplegl::translation(p+offset)*simplegl::rotation_y(angle)*simplegl::scaling(size),color);
 	};
+	if (type==Structure::Barracks)
+	{
+		draw(map.barracks,simplegl::translation(p)*simplegl::rotation_y(p.x<0 ? -1.57079633f : 1.57079633f),tint);
+		return;
+	}
 	if (type==Structure::Garage || type==Structure::Airfield)
 	{
 		const float facing = p.x<0 ? -1.57079633f : 1.57079633f;
@@ -64,22 +69,8 @@ void Game::DrawMission(const DrawContext& context)
 			block(flag->home+Vec3{2,5,0},{4,3,.22f},color);
 		}
 	}
-	for (auto team : default_teams)
-	{
-		const auto base = Map::Barracks(team);
-		const float yaw = base.x < 0 ? -1.57079633f : 1.57079633f;
-		context.DrawMesh(map.barracks,simplegl::translation(base)*simplegl::rotation_y(yaw),TeamColor(team));
-		auto& army = m.armies[unsigned(team)];
-		for (auto id : {Facility::Garage,Facility::Airfield})
-		{
-			const auto& site = army.Site(id);
-			if (!site.built) continue;
-			const auto type = id==Facility::Garage ? Structure::Garage : Structure::Airfield;
-			DrawBuilding(context,map,type,site.point,TeamColor(team),m.ticks);
-		}
-	}
 	for (const auto& plant : m.buildings)
-		DrawBuilding(context,map,plant.type,plant.point,TeamColor(Team(plant.side)),m.ticks);
+		if (plant.health) DrawBuilding(context,map,plant.type,plant.point,TeamColor(Team(plant.side)),m.ticks);
 }
 
 void Game::DrawPanel(const DrawContext& context)
@@ -139,8 +130,20 @@ void Game::DrawPanel(const DrawContext& context)
 		{
 			const int tile = m.Tile(at);
 			const auto p = land && tile>=0 ? Project(m.Center(tile)) : mouse;
-			const float r = (land ? 10.f : type==Structure::Garage || type==Structure::Airfield ? 5.f : 2.f)*640/zoom;
+			const float r = (land ? 10.f : type==Structure::Barracks ? 6.f : type>=Structure::Garage ? 5.f : 2.f)*640/zoom;
 			outline(p.x-r,p.y-.866f*r,2*r,1.732f*r,previewColor);
+		}
+		const auto enemy = PickBuilding(mouse,true);
+		for (std::size_t i=0;i<m.buildings.size();++i)
+		{
+			const auto& b = m.buildings[i];
+			if (!b.health || (b.health==b.MaxHealth() && enemy!=i && selectedBuilding!=i &&
+				!(selectedSite && green.sites[unsigned(*selectedSite)].building==i))) continue;
+			const auto p = Project(b.point);
+			const float w = std::max(24.f,2*b.Radius()*640/zoom);
+			const float y = p.y-std::max(16.f,(b.Radius()+b.Height()*.5f)*640/zoom)-9;
+			rect(p.x-w/2-1,y-1,w+2,6,ink);
+			rect(p.x-w/2,y,w*float(b.health)/float(b.MaxHealth()),4,colors[unsigned(b.side)]);
 		}
 		const auto hoverBuilding = PickBuilding(mouse);
 		const auto marked = selectedBuilding ? selectedBuilding : hoverBuilding;
@@ -280,8 +283,8 @@ void Game::DrawPanel(const DrawContext& context)
 			"Buy a neighboring plot  /  Left click confirm  /  Right click cancel" :
 			"Build on your land  /  Left click confirm  /  Right click cancel",gold);
 		else text(mid,539,buf,patrolOrder ? gold : paper);
-		const char* names[]{"G   Generator","T   Depot","B   Buy land","F   Resupply","P   Patrol","Tab   Possess","V   Garage","Y   Airfield"};
-		const char* tips[]{"60 PLASTIK","45 PLASTIK","25 PLASTIK","30 PLASTIK","Right click","Double click","70 PLASTIK","90 PLASTIK"};
+		const char* names[]{"G   Generator","T   Depot","B   Buy land","F   Resupply","P   Patrol","Tab   Possess","V   Garage","Y   Airfield","N   Barracks"};
+		const char* tips[]{"60 PLASTIK","45 PLASTIK","25 PLASTIK","30 PLASTIK","Right click","Double click","70 PLASTIK","90 PLASTIK","60 PLASTIK"};
 		for (int i = 0; i < ActionCount(); ++i)
 		{
 			const float w = width/float(ActionCount()), x = w*float(i);

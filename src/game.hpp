@@ -45,12 +45,12 @@ public:
 	void DrawMission(const DrawContext& context);
 	void DrawPanel(const DrawContext& context);
 	void DriveTank(float dt);
-	void OrderAt(simplegl::Vec3 point, int focus = -1);
+	void OrderAt(simplegl::Vec3 point, int focus = -1, int structure = -1);
 	void SelectGroup(unsigned group, bool save);
 	void CommandAction(int button);
 	void Train(Recruitment order);
 	void ClearBuildingSelection();
-	std::optional<std::size_t> PickBuilding(simplegl::Vec2 cursor) const;
+	std::optional<std::size_t> PickBuilding(simplegl::Vec2 cursor, bool enemy = false) const;
 	std::optional<Facility> PickSite(simplegl::Vec2 cursor) const;
 	[[nodiscard]] simplegl::Vec2 Project(simplegl::Vec3 p) const;
 	[[nodiscard]] simplegl::Vec3 Unproject(simplegl::Vec2 p) const;
@@ -61,12 +61,12 @@ public:
 	bool restart{}, dragging{}, patrolOrder{};
 	simplegl::Vec2 dragStart{}, mouse{};
 	simplegl::Vec3 center{};
-	enum class Placement { None, Land, Generator, Depot, Garage, Airfield };
+	enum class Placement { None, Land, Generator, Depot, Garage, Airfield, Barracks };
 	std::optional<Facility> selectedSite;
 	// Support buildings are append-only. Indices survive vector reallocation.
 	std::optional<std::size_t> selectedBuilding;
 	Structure PlacementType() const { return Structure(unsigned(placement)-unsigned(Placement::Generator)); }
-	int ActionCount() const { return !selectedSite ? 8 : *selectedSite==Facility::Barracks ? 1 : 2; }
+	int ActionCount() const { return !selectedSite ? 9 : *selectedSite==Facility::Barracks ? 1 : 2; }
 	Placement placement{};
 	float zoom = 284, damageFlash{};
 	[[nodiscard]] PlayerView Listener() const;

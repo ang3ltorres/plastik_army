@@ -7,6 +7,7 @@
 
 struct DrawContext;
 class Map;
+struct Mission;
 class Player;
 
 enum class Weapon { None, Rifle, Auto, Bazooka, Frag, Flame, Mortar, M60 };
@@ -67,7 +68,7 @@ struct ShotEffects
 {
 	void Add(const Shot& shot);
 	void Update(Map& map, float seconds, bool apply_damage, Player& player,
-		std::span<const PlayerTarget> remotes);
+		std::span<const PlayerTarget> remotes, Mission* mission = nullptr);
 	void Draw(const DrawContext& context, const simplegl::Mesh3D& cube) const;
 
 	struct Projectile

@@ -1,6 +1,6 @@
 #include "weapon.hpp"
 
-#include "map.hpp"
+#include "mission.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -13,7 +13,7 @@ void ShotEffects::Add(const Shot& shot)
 }
 
 void ShotEffects::Update(Map& map, float seconds, bool apply_damage, Player& player,
-	std::span<const PlayerTarget> remotes)
+	std::span<const PlayerTarget> remotes, Mission* mission)
 {
 	impact_count = 0;
 	for (auto& projectile : projectiles)
@@ -99,6 +99,14 @@ void ShotEffects::Update(Map& map, float seconds, bool apply_damage, Player& pla
 			}
 
 			projectile.position = projectile.position + step * *hit;
+			if (apply_damage && mission && (body || spec.blast))
+			{
+				const int damage = projectile.shell ? 15 : projectile.weapon==Weapon::Bazooka ? 24 :
+					projectile.weapon==Weapon::Mortar ? 18 : projectile.weapon==Weapon::Frag ? 10 :
+					projectile.weapon==Weapon::M60 ? 2 : 1;
+				mission->Strike(projectile.team,target || hurt ? std::nullopt : body,
+					projectile.position-projectile.direction*.08f,damage,spec.blast);
+			}
 			if (apply_damage && spec.blast)
 			{
 				const auto blast = projectile.position - projectile.direction*.08f;
