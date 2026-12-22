@@ -10,8 +10,8 @@ void DrawContext::DrawMesh(const simplegl::Mesh3D& mesh, const simplegl::Mat4& t
 	renderer.draw_lit(mesh, transform, view_projection, eye, light, tint, cull_back_faces, fog);
 }
 
-Patrol::Patrol(simplegl::Vec3 origin, simplegl::Vec3 destination, float move_speed, float radians_per_second) :
-	previous(origin), position(origin), target(origin), start(origin), end(destination), speed(move_speed), turn_speed(radians_per_second)
+Patrol::Patrol(simplegl::Vec3 origin, float move_speed, float radians_per_second) :
+	previous(origin), position(origin), target(origin), start(origin), speed(move_speed), turn_speed(radians_per_second)
 {
 }
 

@@ -67,6 +67,8 @@ bool Game::PollEvents()
 	SDL_Event event;
 	while (renderer.poll_event(event))
 	{
+		if (Replaying() && event.type!=SDL_EVENT_QUIT && event.type!=SDL_EVENT_WINDOW_CLOSE_REQUESTED &&
+			!(event.type==SDL_EVENT_KEY_DOWN && event.key.scancode==SDL_SCANCODE_ESCAPE)) continue;
 		if (MissionEvent(event)) continue;
 		switch (event.type)
 		{
@@ -136,10 +138,10 @@ bool Game::Update()
 	}
 	const auto elapsed = std::min(double(frame_elapsed_ns)*1e-9,.1);
 	const bool focused = flags & SDL_WINDOW_INPUT_FOCUS;
-	const bool capture = focused && !mission.Strategic() && unsigned(mission.ticks)>=multiplayer.joinTick;
+	const bool capture = focused && !mission.Strategic() && !Replaying();
 	if (SDL_GetWindowRelativeMouseMode(window)!=capture) SDL_SetWindowRelativeMouseMode(window,capture);
-	if (!mission.Strategic()) ReadInput(focused);
-	else if (focused)
+	if (!mission.Strategic() && !Replaying()) ReadInput(focused);
+	else if (focused && !Replaying())
 	{
 		const auto* keys = SDL_GetKeyboardState(nullptr);
 		const float speed = float(elapsed)*zoom*.85f;
@@ -197,6 +199,7 @@ PlayerView Game::Listener() const
 
 void Game::PlayImpact(const Impact& impact)
 {
+	if (Replaying()) return;
 	auto& sounds = impact.hurt ? hurts : impacts;
 	sounds[impact.variant].Play(map.Physics(), Listener(), impact.position, impact.hurt ? 65.f : 90.f);
 }
@@ -204,7 +207,7 @@ void Game::PlayImpact(const Impact& impact)
 void Game::AddShot(const Shot& shot)
 {
 	shot_effects.Add(shot);
-	gunshot.Play(map.Physics(), Listener(), shot.origin, shot.shell ? 300.f : 180.f);
+	if (!Replaying()) gunshot.Play(map.Physics(), Listener(), shot.origin, shot.shell ? 300.f : 180.f);
 }
 
 void Game::Fire(Player& player, bool aiming)

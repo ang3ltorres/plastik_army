@@ -91,7 +91,7 @@ public:
 	[[nodiscard]] PlayerView View(float interpolation) const;
 	void DrawFirstPerson(simplegl::Renderer& renderer, simplegl::Renderer3D& scene, float aspect, bool aiming) const;
 
-	void Update(float seconds, std::minstd_rand& random) override;
+	void Update(float seconds) override;
 	void Draw(const DrawContext& context) const override;
 
 	[[nodiscard]] simplegl::Vec3 Forward() const;
@@ -115,7 +115,7 @@ public:
 	Marksman(simplegl::PhysicsWorld& world, const SoldierModel& model, Team assigned_team,
 		simplegl::Vec3 position);
 
-	void Update(float seconds, std::minstd_rand& random) override;
+	void Update(float seconds) override;
 	void Draw(const DrawContext& context) const override;
 
 	const SoldierModel& model;

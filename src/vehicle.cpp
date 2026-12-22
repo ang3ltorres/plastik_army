@@ -17,8 +17,8 @@ static simplegl::Vec3 transform_point(const simplegl::Mat4& transform, simplegl:
 	};
 }
 
-Vehicle::Vehicle(const simplegl::Mesh3D& model, simplegl::Vec3 position, simplegl::Vec3 destination, float speed, float turn_speed) :
-	mesh(model), patrol(position, destination, speed, turn_speed)
+Vehicle::Vehicle(simplegl::Vec3 position, float speed, float turn_speed) :
+	patrol(position, speed, turn_speed)
 {
 }
 
@@ -57,8 +57,9 @@ TankModel::TankModel(simplegl::Renderer3D& renderer, const char* path)
 	muzzle = {cannon_pivot.x, cannon_pivot.y, barrel.min.z};
 }
 
-Tank::Tank(const TankModel& model, simplegl::Vec3 position, simplegl::Vec3 destination, VehicleKind type) :
-	Vehicle(model.base, position, destination, fleet[unsigned(type)].speed, steering_speed),
+Tank::Tank(const TankModel& model, simplegl::Vec3 position, VehicleKind type) :
+	Vehicle(position, fleet[unsigned(type)].speed * (type==VehicleKind::Bulldozer ? .8f : .52f),
+		type==VehicleKind::Bulldozer ? 3.5f : 1.5f),
 	kind(type), spec(fleet[unsigned(type)]), armor(spec.armor), shells(spec.capacity),
 	parts(model)
 {
@@ -73,7 +74,7 @@ void Tank::Restore()
 	patrol.previous = patrol.target = patrol.position = patrol.start;
 }
 
-void Tank::Update(float seconds, std::minstd_rand&)
+void Tank::Update(float seconds)
 {
 	if (reload > 0 && (reload -= seconds) <= 0) { shells = spec.capacity; reload = 0; }
 	cooldown = std::max(0.f, cooldown-seconds);
@@ -202,7 +203,7 @@ void Tank::Draw(const DrawContext& context) const
 	tint.r = std::uint8_t(std::min(255,40+int(tint.r)));
 	tint.g = std::uint8_t(std::min(255,40+int(tint.g)));
 	tint.b = std::uint8_t(std::min(255,40+int(tint.b)));
-	context.DrawMesh(mesh,matrices[0],tint,kind == VehicleKind::Tank);
+	context.DrawMesh(parts.base,matrices[0],tint,kind == VehicleKind::Tank);
 	context.DrawMesh(parts.turret,matrices[1],tint,kind == VehicleKind::Tank);
 	context.DrawMesh(parts.cannon,matrices[2],tint,kind == VehicleKind::Tank);
 }

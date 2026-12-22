@@ -113,7 +113,7 @@ struct Mission
 	static constexpr unsigned generatorLimit = 4;
 	std::array<unsigned,columns*rows> generators{};
 	unsigned GeneratorCount(simplegl::Vec3 point) const;
-	void KillSelected(unsigned side);
+	void KillSelected(unsigned side, unsigned mask);
 	std::vector<Building> buildings;
 	std::vector<unsigned char> terrainCells, vehicleCells;
 	void Construct(unsigned side, Structure type, simplegl::Vec3 point);
@@ -122,7 +122,7 @@ struct Mission
 	void Strike(Team attacker, std::optional<std::size_t> body, simplegl::Vec3 hit, int damage, float blast);
 	void Rebuild(unsigned side);
 	bool CanBuild(int side, simplegl::Vec3 point, Structure type, const SquadMember* worker = nullptr) const;
-	SquadMember* Builder(unsigned side);
+	SquadMember* Builder(unsigned side, std::optional<unsigned> mask = {});
 	void Work(SquadMember& member, float dt);
 	void CancelWork(SquadMember& member);
 	std::array<Force,4> armies{};
@@ -130,7 +130,8 @@ struct Mission
 	static int Tile(simplegl::Vec3 point);
 	static simplegl::Vec3 Center(int tile);
 	bool Buy(int side, simplegl::Vec3 point, bool preview = false);
-	bool Build(int side, simplegl::Vec3 point, Structure type = Structure::Generator, bool preview = false);
+	bool Build(int side, simplegl::Vec3 point, Structure type = Structure::Generator, bool preview = false,
+		std::optional<unsigned> mask = {});
 	void ServiceDepots();
 	bool Carrying(int index) const;
 	Map& map;
@@ -138,7 +139,8 @@ struct Mission
 	unsigned localSlot{}, participants = 1;
 	Player& Local() const { return *pilots[localSlot]; }
 	unsigned Side() const { return localSlot%4; }
-	bool Human(unsigned side) const { return participants & (17u<<side); }
+	bool Human(unsigned side) const { return participants & ((1u<<side) | (1u<<(side+4))); }
+	void SetParticipants(unsigned mask);
 	bool Captain(int i) const { return i%squad==0 && Human(unsigned(i/squad)); }
 	NavigationGrid tracks;
 	int ticks{}, nextWave = 45;

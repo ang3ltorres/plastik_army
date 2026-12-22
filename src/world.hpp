@@ -29,7 +29,7 @@ class WorldEntity
 {
 public:
 	virtual ~WorldEntity() = default;
-	virtual void Update(float seconds, std::minstd_rand& random) = 0;
+	virtual void Update(float seconds) = 0;
 	virtual void Draw(const DrawContext& context) const = 0;
 };
 
@@ -37,13 +37,13 @@ public:
 class Patrol
 {
 public:
-	Patrol(simplegl::Vec3 start, simplegl::Vec3 end, float move_speed, float turn_speed = 0.0f);
+	Patrol(simplegl::Vec3 start, float move_speed, float turn_speed = 0.0f);
 	void Update(float seconds);
 	[[nodiscard]] simplegl::Mat4 Transform(float interpolation, simplegl::Vec3 size) const;
 	simplegl::Vec3 previous;
 	simplegl::Vec3 position;
 	simplegl::Vec3 target;
-	simplegl::Vec3 start, end, routeGoal{};
+	simplegl::Vec3 start, routeGoal{};
 	float speed;
 	float turn_speed;
 	float previous_heading{};

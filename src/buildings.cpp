@@ -106,20 +106,21 @@ bool Mission::CanBuild(int side, Vec3 p, Structure type, const SquadMember* work
 	return type!=Structure::Generator || GeneratorCount(p)+pending<generatorLimit;
 }
 
-SquadMember* Mission::Builder(unsigned side)
+SquadMember* Mission::Builder(unsigned side, std::optional<unsigned> mask)
 {
 	for (unsigned i=side*squad; i<(side+1)*squad; ++i)
 	{
 		auto& u = roster[i];
-		if ((!Human(side) || u.selected) && u.Alive() && u.tank && u.tank->Builder() && !u.work && !u.pilot)
+		const bool chosen = mask ? (*mask & (1u<<(i%squad)))!=0 : !Human(side) || u.selected;
+		if (chosen && u.Alive() && u.tank && u.tank->Builder() && !u.work && !u.pilot)
 			return &u;
 	}
 	return nullptr;
 }
 
-bool Mission::Build(int side, Vec3 p, Structure type, bool preview)
+bool Mission::Build(int side, Vec3 p, Structure type, bool preview, std::optional<unsigned> mask)
 {
-	auto* worker = Builder(unsigned(side));
+	auto* worker = Builder(unsigned(side),mask);
 	if (!worker || !CanBuild(side,p,type,worker)) return false;
 	// Work from the edge. Check connectivity once on confirmation, not every frame.
 	const float reach = type>=Structure::Garage ? 12.f : 7.f;

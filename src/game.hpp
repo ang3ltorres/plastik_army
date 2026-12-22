@@ -29,6 +29,7 @@ public:
 	void ReadInput(bool focused);
 	void Formation(int side, Command command);
 	void Start(unsigned seed);
+	bool Replaying() const { return unsigned(mission.ticks)<multiplayer.joinTick; }
 	void PlayImpact(const Impact& impact);
 	void AddShot(const Shot& shot);
 	[[nodiscard]] PlayerView Camera(float interpolation) const;

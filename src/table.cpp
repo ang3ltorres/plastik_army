@@ -77,11 +77,9 @@ void Map::Deploy()
 Tank& Map::SpawnVehicle(Team team, VehicleKind kind, Vec3 start)
 {
 	const auto& rig = kind == VehicleKind::Tank ? tank : *models[unsigned(kind)-1];
-	auto vehicle = std::make_unique<Tank>(rig,start,start,kind);
+	auto vehicle = std::make_unique<Tank>(rig,start,kind);
 	vehicle->team = team;
 	auto& path = vehicle->patrol;
-	path.speed *= vehicle->Builder() ? .8f : .52f;
-	if (vehicle->Builder()) path.turn_speed = 3.5f;
 	path.previous_heading = path.heading = start.x > 0 ? -std::numbers::pi_v<float>/2 : std::numbers::pi_v<float>/2;
 	const auto center = [&](Vec3 offset) {
 		const float sign = start.x > 0 ? -1.f : 1.f;

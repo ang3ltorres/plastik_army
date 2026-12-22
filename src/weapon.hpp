@@ -2,13 +2,10 @@
 
 #include <simplegl/mesh3d.hpp>
 #include <array>
-#include <span>
 #include "team.hpp"
 
 struct DrawContext;
-class Map;
 struct Mission;
-class Player;
 
 enum class Weapon { None, Rifle, Auto, Bazooka, Frag, Flame, Mortar, M60 };
 

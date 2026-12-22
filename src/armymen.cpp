@@ -223,7 +223,7 @@ void Player::ClearInput() noexcept
 	jump_requested = false;
 }
 
-void Player::Update(float seconds, std::minstd_rand&)
+void Player::Update(float seconds)
 {
 	if (!health) return;
 	constexpr float cycle = 2.f*std::numbers::pi_v<float>;
@@ -285,7 +285,7 @@ void Marksman::Kill()
 	brain = {};
 }
 
-void Marksman::Update(float seconds, std::minstd_rand&)
+void Marksman::Update(float seconds)
 {
 	if (parked) return;
 	Tick(seconds);

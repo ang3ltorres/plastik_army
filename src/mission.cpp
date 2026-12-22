@@ -95,14 +95,30 @@ Mission::Mission(Map& world, WeaponView& weapons, unsigned count) :
 	}
 }
 
-void Mission::KillSelected(unsigned side)
+void Mission::SetParticipants(unsigned mask)
+{
+	const auto previous = participants;
+	participants = mask;
+	for (unsigned side=0;side<armies.size();++side)
+	{
+		const auto slots = (1u<<side) | (1u<<(side+4));
+		if ((previous & slots) || !Human(side)) continue;
+		// A captain inherited from the AI may still be running an assault.
+		auto& captain = roster[side*squad];
+		captain.order = {captain.Position()};
+		captain.soldier->brain.velocity = {};
+		if (ArmyMen::StanceFor(captain.soldier->motion).upright) captain.soldier->motion = Motion::Standing;
+	}
+}
+
+void Mission::KillSelected(unsigned side, unsigned mask)
 {
 	if (phase!=Phase::Live) return;
 	int killed = 0;
 	for (unsigned i=side*squad; i<(side+1)*squad; ++i)
 	{
 		auto& member = roster[unsigned(i)];
-		if (member.pilot || !member.selected || !member.Alive()) continue;
+		if (member.pilot || !(mask & (1u<<(i%squad))) || !member.Alive()) continue;
 		member.selected = false;
 		// Use normal casualty handling without rewarding the previous attacker.
 		if (auto* vehicle = member.tank)
@@ -176,13 +192,15 @@ void Mission::Take(Player& player, int index)
 	CancelWork(member);
 	controlled = index;
 	member.pilot = &player;
+	player.buttons = 0;
+	player.trigger = player.reloadRequested = false;
 	player.spawn = unit.spawn;
 	player.mounted = member.tank != nullptr;
 	Transfer(unit,player,member.tank ? Vec3{0,-120,0} : point);
 	player.yaw = pi - (member.tank ? member.tank->patrol.heading + member.tank->turret_yaw : unit.heading);
 	player.pitch = member.tank ? member.tank->pitch : -0.04f;
 	player.ClearInput();
-	noticeTime = 0;
+	if (&player==&Local()) noticeTime = 0;
 }
 
 void Mission::Release(Player& player)

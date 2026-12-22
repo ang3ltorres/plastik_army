@@ -7,9 +7,8 @@ class Marksman;
 class Vehicle : public WorldEntity
 {
 public:
-	Vehicle(const simplegl::Mesh3D& model, simplegl::Vec3 position, simplegl::Vec3 destination, float speed, float turn_speed);
+	Vehicle(simplegl::Vec3 position, float speed, float turn_speed);
 
-	const simplegl::Mesh3D& mesh;
 	Patrol patrol;
 	Marksman* driver{};
 	Team team = Team::Green;
@@ -53,7 +52,7 @@ inline constexpr VehicleSpec fleet[]{
 class Tank final : public Vehicle
 {
 public:
-	Tank(const TankModel& parts, simplegl::Vec3 position, simplegl::Vec3 destination, VehicleKind type = VehicleKind::Tank);
+	Tank(const TankModel& parts, simplegl::Vec3 position, VehicleKind type = VehicleKind::Tank);
 	VehicleKind kind;
 	const VehicleSpec& spec;
 	float rotor{};
@@ -61,10 +60,9 @@ public:
 	bool Airborne() const { return spec.altitude > 0; }
 	void Fly(float seconds, float climb);
 	void Approach(simplegl::Vec3 goal, float seconds);
-	void Update(float seconds, std::minstd_rand& random) override;
+	void Update(float seconds) override;
 	void Draw(const DrawContext& context) const override;
 
-	static constexpr float steering_speed = 1.5f;
 	bool wrecked{};
 	[[nodiscard]] std::array<simplegl::Mat4,3> PartTransforms(float interpolation) const;
 	void Damage(int amount);

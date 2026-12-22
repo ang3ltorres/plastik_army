@@ -19,10 +19,59 @@ bool Command::Valid() const
 void Game::Submit(Command command)
 {
 	if (!command.Valid()) return;
-	for (int i=0;i<Mission::squad;++i)
-		if (mission.roster[unsigned(First()+i)].selected) command.selection |= 1u<<i;
+	if (command.action<Action::Take)
+		for (int i=0;i<Mission::squad;++i)
+			if (mission.roster[unsigned(First()+i)].selected) command.selection |= 1u<<i;
 	if (multiplayer.Online()) multiplayer.Submit(command);
 	else Execute(0,command);
+}
+
+void Game::Formation(int side, Command command)
+{
+	auto& m = mission;
+	const int focus = command.arg, structure = command.target;
+	const bool patrol = command.action==Action::Patrol;
+	if (focus>=0 && (focus>=int(m.roster.size()) || focus/Mission::squad==side)) return;
+	if (structure>=0 && (unsigned(structure)>=m.buildings.size() || m.buildings[unsigned(structure)].side==side)) return;
+	const auto point = focus>=0 ? m.Position(focus) : simplegl::Vec3{command.x,0,command.z};
+	int n = 0;
+	const auto chosen = [&](int i) {
+		const auto& u = m.roster[unsigned(i)];
+		return (command.selection & (1u<<(i%Mission::squad))) && u.enlisted && !u.pilot;
+	};
+	for (int i=side*Mission::squad;i<(side+1)*Mission::squad;++i)
+		if (chosen(i)) ++n;
+	if (!n) { m.Notify("Select troops first"); return; }
+	// Leave the center of the formation clear for the flag carrier.
+	int slot = 0, vehicleSlot = 0;
+	for (int i=side*Mission::squad; i<(side+1)*Mission::squad; ++i)
+	{
+		auto& u = m.roster[unsigned(i)];
+		if (!chosen(i)) continue;
+		if (!m.Captain(i) && n > 1 && m.Carrying(i)) continue;
+		simplegl::Vec3 offset{};
+		if (n > 1)
+		{
+			if (u.tank)
+			{
+				offset.x = (point.x < 0 ? 1.f : -1.f)*(11.f+float(vehicleSlot/4)*14.f);
+				offset.z = float(vehicleSlot%4)*12-18;
+				++vehicleSlot;
+			}
+			else
+			{
+				const int rows = std::min(n,4);
+				offset = {float(slot/rows)*3-1,0,(float(slot%rows)-float(rows-1)*0.5f)*3};
+				++slot;
+			}
+		}
+		m.CancelWork(u);
+		const bool tank = u.tank != nullptr;
+		u.order = {m.Ground(point+offset,tank),m.Ground(u.Alive()?u.Position():u.soldier->spawn,tank),focus,patrol,true};
+		u.order.structure = structure;
+		if (tank) u.tank->patrol.target = u.Position();
+	}
+	m.Notify(patrol ? "Patrolling route" : structure>=0 ? "Attack building" : focus >= 0 ? "Focus fire" : "Moving to guard");
 }
 
 static void StrategicOrder(Game& game, int side, Command command)
@@ -36,17 +85,18 @@ static void StrategicOrder(Game& game, int side, Command command)
 	case Action::Move:
 	case Action::Patrol: game.Formation(side,command); break;
 	case Action::Hold:
-		for (auto& u : m.roster)
-			if (u.selected && u.Alive())
-			{
-				m.CancelWork(u);
-				u.order = {u.Position()};
-				u.soldier->brain.velocity = {};
-				if (u.tank) u.tank->patrol.target = u.Position();
-			}
+		for (int i=0;i<Mission::squad;++i)
+		{
+			auto& u = m.roster[unsigned(side*Mission::squad+i)];
+			if (!(command.selection & (1u<<i)) || u.pilot || !u.Alive()) continue;
+			m.CancelWork(u);
+			u.order = {u.Position()};
+			u.soldier->brain.velocity = {};
+			if (u.tank) u.tank->patrol.target = u.Position();
+		}
 		m.Notify("Hold position");
 		break;
-	case Action::Delete: m.KillSelected(unsigned(side)); break;
+	case Action::Delete: m.KillSelected(unsigned(side),command.selection); break;
 	case Action::Demolish:
 		if (unsigned(arg)<m.buildings.size() && m.buildings[unsigned(arg)].side==side)
 			m.DamageBuilding(unsigned(arg),m.buildings[unsigned(arg)].health);
@@ -83,7 +133,7 @@ static void StrategicOrder(Game& game, int side, Command command)
 	case Action::Build:
 	{
 		const auto type = Structure(arg);
-		if (m.Build(side,point,type)) m.Notify("Bulldozer dispatched");
+		if (m.Build(side,point,type,false,command.selection)) m.Notify("Bulldozer dispatched");
 		else if (type==Structure::Generator && m.GeneratorCount(point)>=Mission::generatorLimit)
 			m.Notify("This plot already has four generators");
 		else if (type>=Structure::Garage && army.Site(SiteType(type)).built) m.Notify("You already have this building");
@@ -109,8 +159,6 @@ void Game::Execute(unsigned slot, Command command)
 			if (local) m.Notify("Select a live, available unit");
 			return;
 		}
-		player.buttons = 0;
-		player.trigger = player.reloadRequested = false;
 		if (local) SyncControl();
 		return;
 	}
@@ -151,19 +199,5 @@ void Game::Execute(unsigned slot, Command command)
 	}
 	if (command.action>=Action::Take) return;
 
-	// Selection belongs to the local UI. Reconstruct only the issuing team's
-	// selection for this order, excluding any units borrowed by a co-commander.
-	std::array<bool,Mission::squad*4> saved{};
-	for (unsigned i=0;i<m.roster.size();++i)
-	{
-		auto& u = m.roster[i];
-		saved[i] = u.selected;
-		u.selected = i/Mission::squad==side && !u.pilot && (command.selection & (1u<<(i%Mission::squad)));
-	}
-	const auto previous = m.notice;
-	const float time = m.noticeTime;
 	StrategicOrder(*this,int(side),command);
-	if (!local) { m.notice = previous; m.noticeTime = time; }
-	for (unsigned i=0;i<m.roster.size();++i)
-		m.roster[i].selected = saved[i] && (command.action!=Action::Delete || m.roster[i].Alive());
 }

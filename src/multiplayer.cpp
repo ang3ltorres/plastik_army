@@ -199,8 +199,17 @@ void Multiplayer::Step(Game& game)
 			if (Client() && Checksum(m)!=cmd.selection)
 				throw std::runtime_error("LAN simulation mismatch at tick "+std::to_string(tick));
 		}
-		else if (cmd.action==Action::Participants) m.participants = cmd.selection;
-		else game.Execute(item.slot,cmd);
+		else if (cmd.action==Action::Participants) m.SetParticipants(cmd.selection);
+		else if (item.slot==m.localSlot) game.Execute(item.slot,cmd);
+		else
+		{
+			// A remote order must not replace this commander's feedback.
+			const float time = m.noticeTime;
+			auto notice = std::move(m.notice);
+			game.Execute(item.slot,cmd);
+			m.noticeTime = time;
+			m.notice = std::move(notice);
+		}
 	}
 }
 

@@ -194,6 +194,7 @@ void Game::DrawPanel(const DrawContext& context)
 				rect(p.x-8,p.y-10,16,19,ink);
 				text(p.x,p.y-13,std::string_view("TJHPD"+unsigned(u.tank->kind),1),color);
 			}
+			if (u.pilot) text(p.x,p.y-34,"FPS",color);
 			if (u.selected)
 			{
 				++selected;
@@ -389,7 +390,13 @@ void Game::DrawPanel(const DrawContext& context)
 		rect(mid-w/2,62,w,28,ink);
 		text(mid,64,m.notice,gold);
 	}
-	if (m.phase != Phase::Live)
+	if (Replaying())
+	{
+		rect(0,0,width,640,{9,15,24,215});
+		std::snprintf(buf,sizeof buf,"Joining Four Flags    %d%%",100*m.ticks/int(multiplayer.joinTick));
+		title(mid,300,buf,gold);
+	}
+	else if (m.phase != Phase::Live)
 	{
 		rect(0,0,width,640,{9,15,24,147});
 		rect(mid-310,143,620,354,ink);

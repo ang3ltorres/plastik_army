@@ -74,49 +74,6 @@ void Game::OrderAt(Vec3 point, int focus, int structure)
 	patrolOrder = false;
 }
 
-void Game::Formation(int side, Command command)
-{
-	auto& m = mission;
-	const int focus = command.arg, structure = command.target;
-	const bool patrol = command.action==Action::Patrol;
-	if (focus>=0 && (focus>=int(m.roster.size()) || focus/Mission::squad==side)) return;
-	if (structure>=0 && (unsigned(structure)>=m.buildings.size() || m.buildings[unsigned(structure)].side==side)) return;
-	const auto point = focus>=0 ? m.Position(focus) : Vec3{command.x,0,command.z};
-	int n = 0;
-	for (auto& u : m.roster) if (u.selected && u.enlisted) ++n;
-	if (!n) { m.Notify("Select troops first"); return; }
-	// Leave the center of the formation clear for the flag carrier.
-	int slot = 0, vehicleSlot = 0;
-	for (int i=side*Mission::squad; i<(side+1)*Mission::squad; ++i)
-	{
-		auto& u = m.roster[unsigned(i)];
-		if (!u.selected || !u.enlisted) continue;
-		if (!m.Captain(i) && n > 1 && m.Carrying(i)) continue;
-		Vec3 offset{};
-		if (n > 1)
-		{
-			if (u.tank)
-			{
-				offset.x = (point.x < 0 ? 1.f : -1.f)*(11.f+float(vehicleSlot/4)*14.f);
-				offset.z = float(vehicleSlot%4)*12-18;
-				++vehicleSlot;
-			}
-			else
-			{
-				const int rows = std::min(n,4);
-				offset = {float(slot/rows)*3-1,0,(float(slot%rows)-float(rows-1)*0.5f)*3};
-				++slot;
-			}
-		}
-		m.CancelWork(u);
-		const bool tank = u.tank != nullptr;
-		u.order = {m.Ground(point+offset,tank),m.Ground(u.Alive()?u.Position():u.soldier->spawn,tank),focus,patrol,true};
-		u.order.structure = structure;
-		if (tank) u.tank->patrol.target = u.Position();
-	}
-	m.Notify(patrol ? "Patrolling route" : structure>=0 ? "Attack building" : focus >= 0 ? "Focus fire" : "Moving to guard");
-}
-
 void Game::SelectGroup(unsigned group, bool save)
 {
 	if (!save) { ClearBuildingSelection(); placement = Placement::None; }
@@ -457,13 +414,13 @@ void Game::MissionStep(float dt)
 			const auto keys = pilot.buttons;
 			pilot.Move(float(bool(keys&Player::ForwardKey))-float(bool(keys&Player::Back)),
 				float(bool(keys&Player::Right))-float(bool(keys&Player::Left)), keys&Player::Sprint);
-			pilot.Update(dt,random);
+			pilot.Update(dt);
 			if (pilot.trigger || ((keys&Player::Fire) && Spec(pilot.equipped_weapon).automatic))
 				Fire(pilot,keys&Player::Aim);
 		}
 		pilot.trigger = pilot.reloadRequested = false;
 	}
-	for (const auto& entity : map.Entities()) entity->Update(dt,random);
+	for (const auto& entity : map.Entities()) entity->Update(dt);
 	map.UpdateCollisions();
 	map.Step(m.pilots);
 	if (m.Finished()) SDL_SetWindowRelativeMouseMode(window,false);
