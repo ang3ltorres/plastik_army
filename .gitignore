@@ -1,3 +1,4 @@
 build
 assets
 tests
+__pycache__/
