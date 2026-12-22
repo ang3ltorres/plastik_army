@@ -66,15 +66,12 @@ public:
 
 	void ToggleStance(Motion stance);
 	void RequestJump() noexcept;
-	void Hit() override;
+	virtual void Hit();
 	virtual void Kill();
 	void Reload();
 	void Tick(float seconds);
 	[[nodiscard]] std::optional<Shot> FireRifle(simplegl::Vec3 eye, simplegl::Vec3 aim,
 		bool aiming, std::minstd_rand& random);
-	[[nodiscard]] std::uint32_t CombatState() const;
-	static float RemoteKick(std::uint32_t state);
-	static constexpr unsigned dead_bit = 1u << 19;
 };
 
 struct PlayerView
@@ -87,9 +84,8 @@ struct PlayerView
 class Player final : public ArmyMen
 {
 public:
-	Player(simplegl::PhysicsWorld& world, simplegl::Renderer3D& scene, const char* rifle_path, simplegl::Vec3 start);
+	Player(simplegl::PhysicsWorld& world, WeaponView& view, Team team);
 
-	void Look(float mouse_x, float mouse_y, bool aiming);
 	void Move(float advance, float strafe, bool running);
 	void ClearInput() noexcept;
 	[[nodiscard]] PlayerView View(float interpolation) const;
@@ -101,7 +97,12 @@ public:
 	[[nodiscard]] simplegl::Vec3 Forward() const;
 
 	bool mounted{};
-	WeaponView weapon_view;
+	WeaponView& weapon_view;
+	int controlled = -1;
+	enum Button : unsigned { ForwardKey=1, Back=2, Left=4, Right=8, Sprint=16, Aim=32, Fire=64, Climb=128, Land=256 };
+	unsigned buttons{};
+	bool trigger{}, reloadRequested{};
+	SoldierAnimation animation;
 	simplegl::Vec3 walk_velocity{};
 	float breath{}, stride{};
 	float yaw{};
@@ -116,16 +117,12 @@ public:
 
 	void Update(float seconds, std::minstd_rand& random) override;
 	void Draw(const DrawContext& context) const override;
-	[[nodiscard]] ActorPose NetworkPose() const override;
-	void SetNetworkPose(const ActorPose& pose) override;
 
 	const SoldierModel& model;
 	mutable SoldierAnimation animation;
 	Agent brain;
 	bool parked{}; // Reserve, crew member or currently under direct control.
 	float heading{};
-	Tank* assignment{};
-	int objective{};
 	[[nodiscard]] bool Active() const;
 	void Kill() override;
 	void Hit() override;

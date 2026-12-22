@@ -61,9 +61,7 @@ void Map::Deploy()
 		const auto index = unsigned(team);
 		const float x = index < 2 ? -1.f : 1.f, z = !index || index == 3 ? 1.f : -1.f;
 		const Vec3 home{140*x,0,90*z};
-		auto flag = std::make_unique<Flag>(team,home,cube);
-		flags[index] = flag.get();
-		entities.push_back(std::move(flag));
+		flags[index] = {team,home,home,{}};
 		for (int i = 0; i < teamSize; ++i)
 		{
 			// Distinct exits prevent simultaneous replacements sharing a capsule.
@@ -81,7 +79,6 @@ Tank& Map::SpawnVehicle(Team team, VehicleKind kind, Vec3 start)
 	const auto& rig = kind == VehicleKind::Tank ? tank : *models[unsigned(kind)-1];
 	auto vehicle = std::make_unique<Tank>(rig,start,start,kind);
 	vehicle->team = team;
-	vehicle->manual = true;
 	auto& path = vehicle->patrol;
 	path.speed *= vehicle->Builder() ? .8f : .52f;
 	if (vehicle->Builder()) path.turn_speed = 3.5f;

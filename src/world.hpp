@@ -25,27 +25,12 @@ struct DrawContext
 
 enum class Motion { Standing, Walking, Running, Crouch, Prone };
 
-struct ActorPose
-{
-	simplegl::Vec3 position{};
-	float heading{};
-	float phase{};
-	Weapon equipped = Weapon::None;
-	Motion motion = Motion::Standing;
-	std::uint32_t state{}; // 28 bits of actor-specific state on the wire.
-	friend bool operator==(const ActorPose&, const ActorPose&) = default;
-};
-
 class WorldEntity
 {
 public:
 	virtual ~WorldEntity() = default;
-	[[nodiscard]] virtual std::optional<float> ShotIntersection(simplegl::Vec3, simplegl::Vec3) const { return {}; }
-	virtual void Hit() {}
 	virtual void Update(float seconds, std::minstd_rand& random) = 0;
 	virtual void Draw(const DrawContext& context) const = 0;
-	[[nodiscard]] virtual ActorPose NetworkPose() const { return {}; }
-	virtual void SetNetworkPose(const ActorPose&) {}
 };
 
 // Scripted vehicle movement between waypoints.
@@ -55,13 +40,6 @@ public:
 	Patrol(simplegl::Vec3 start, simplegl::Vec3 end, float move_speed, float turn_speed = 0.0f);
 	void Update(float seconds);
 	[[nodiscard]] simplegl::Mat4 Transform(float interpolation, simplegl::Vec3 size) const;
-	[[nodiscard]] ActorPose NetworkPose() const { return {position, heading}; }
-	void SetNetworkPose(const ActorPose& pose)
-	{
-		previous = position = pose.position;
-		previous_heading = heading = pose.heading;
-	}
-
 	simplegl::Vec3 previous;
 	simplegl::Vec3 position;
 	simplegl::Vec3 target;

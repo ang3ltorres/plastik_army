@@ -88,6 +88,8 @@ struct Construction
 struct SquadMember
 {
 	Marksman* soldier{};
+	Player* pilot{};
+	ArmyMen& Actor() const { return pilot ? static_cast<ArmyMen&>(*pilot) : *soldier; }
 	Tank* tank{};
 	Order order;
 	std::optional<Construction> work;
@@ -104,14 +106,14 @@ struct Mission
 	static constexpr int squad = Map::teamSize;
 	enum class Phase { Briefing, Live, Paused, Victory, Defeat, Draw };
 	Phase phase = Phase::Briefing;
-	bool Strategic() const { return controlled < 0; }
+	bool Strategic() const { return Local().controlled < 0; }
 	bool Finished() const { return phase >= Phase::Victory; }
 	static constexpr int columns = 16, rows = 11;
 	std::array<int,columns*rows> owners;
 	static constexpr unsigned generatorLimit = 4;
 	std::array<unsigned,columns*rows> generators{};
 	unsigned GeneratorCount(simplegl::Vec3 point) const;
-	void KillSelected();
+	void KillSelected(unsigned side);
 	std::vector<Building> buildings;
 	std::vector<unsigned char> terrainCells, vehicleCells;
 	void Construct(unsigned side, Structure type, simplegl::Vec3 point);
@@ -132,13 +134,18 @@ struct Mission
 	void ServiceDepots();
 	bool Carrying(int index) const;
 	Map& map;
-	Player& player;
+	std::vector<std::unique_ptr<Player>> pilots;
+	unsigned localSlot{}, participants = 1;
+	Player& Local() const { return *pilots[localSlot]; }
+	unsigned Side() const { return localSlot%4; }
+	bool Human(unsigned side) const { return participants & (17u<<side); }
+	bool Captain(int i) const { return i%squad==0 && Human(unsigned(i/squad)); }
 	NavigationGrid tracks;
-	int controlled = -1, ticks{}, nextWave = 45;
+	int ticks{}, nextWave = 45;
 	float noticeTime{};
 	std::string notice;
 
-	explicit Mission(Map& world, Player& operatorPlayer);
+	explicit Mission(Map& world, WeaponView& weapons, unsigned count);
 	void Tick(float dt);
 	void Capture();
 	void Plan();
@@ -152,9 +159,9 @@ struct Mission
 	bool Purchase(int side, VehicleKind kind, simplegl::Vec3 point, bool preview = false);
 	bool Reinforce(int side);
 	void Supply(int side);
-	void Take(int index);
-	void Release();
-	void Board();
+	void Take(Player& player, int index);
+	void Release(Player& player);
+	void Board(Player& player);
 	void SetCrew(SquadMember& member, Tank* tank);
 	simplegl::Vec3 Position(int i) const;
 	simplegl::Vec3 Ground(simplegl::Vec3 point, bool tank = false) const;

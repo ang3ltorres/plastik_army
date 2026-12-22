@@ -8,7 +8,7 @@
 int main(int argc, char** argv)
 {
 	MultiplayerOptions options;
-	constexpr const char* usage = "Usage: plastik_army [--mute] [--skirmish | --lan [host-ip] [--port port]]";
+	constexpr const char* usage = "Usage: plastik_army [--mute] [--lan [host-ip] [--port port]]";
 	// Audio is independent of game mode and may be disabled anywhere on the command line.
 	bool mute = false;
 	int count = 1;
@@ -18,8 +18,7 @@ int main(int argc, char** argv)
 		else argv[count++] = argv[i];
 	}
 	argc = count;
-	const bool mission = argc == 1;
-	if (!mission && !(argc == 2 && std::string_view(argv[1]) == "--skirmish"))
+	if (argc > 1)
 	{
 		const std::string_view command = argv[1];
 		if (command == "--help")
@@ -59,7 +58,7 @@ int main(int argc, char** argv)
 	{
 		for (;;)
 		{
-			Game game(options, mission, mute);
+			Game game(options, mute);
 			if (options.mode == MultiplayerOptions::Mode::Host)
 				std::printf("LAN host listening on UDP port %u for up to %zu players.\n",
 					static_cast<unsigned>(options.port), Multiplayer::capacity);

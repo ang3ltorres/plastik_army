@@ -45,9 +45,10 @@ int Game::Pick(Vec2 p, int side) const
 {
 	int picked = -1;
 	float best = 1;
-	for (int i = side*Mission::squad; i < (side ? 4 : 1)*Mission::squad; ++i)
+	for (int i=0;i<int(mission.roster.size());++i)
 	{
-		const auto& member = mission->roster[unsigned(i)];
+		if ((unsigned(i/Mission::squad)!=mission.Side())!=bool(side)) continue;
+		const auto& member = mission.roster[unsigned(i)];
 		if (!member.Alive()) continue;
 		const auto pos = Project(member.Position());
 		const float d = std::hypot(p.x-pos.x,p.y-pos.y+4)/std::max(12.f,(member.tank ? 3200.f : 700.f)/zoom);
@@ -58,29 +59,39 @@ int Game::Pick(Vec2 p, int side) const
 
 void Game::OrderAt(Vec3 point, int focus, int structure)
 {
-	auto& m = *mission;
+	for (auto& flag : map.flags)
+	{
+		if (focus >= 0 || structure>=0) break;
+		const auto p = Project(flag.home);
+		const auto cursor = Project(point);
+		const float y = p.y+(flag.home.z < 0 ? -24.f : 0.f);
+		if (std::hypot(flag.home.x-point.x,flag.home.z-point.z)<9 ||
+			(cursor.x>=p.x-4 && cursor.x<=p.x+23 && cursor.y>=y && cursor.y<=y+20))
+			point = flag.home;
+	}
+
+	Submit({patrolOrder ? Action::Patrol : Action::Move,focus,structure,0,point.x,point.z});
+	patrolOrder = false;
+}
+
+void Game::Formation(int side, Command command)
+{
+	auto& m = mission;
+	const int focus = command.arg, structure = command.target;
+	const bool patrol = command.action==Action::Patrol;
+	if (focus>=0 && (focus>=int(m.roster.size()) || focus/Mission::squad==side)) return;
+	if (structure>=0 && (unsigned(structure)>=m.buildings.size() || m.buildings[unsigned(structure)].side==side)) return;
+	const auto point = focus>=0 ? m.Position(focus) : Vec3{command.x,0,command.z};
 	int n = 0;
 	for (auto& u : m.roster) if (u.selected && u.enlisted) ++n;
 	if (!n) { m.Notify("Select troops first"); return; }
-	if (focus >= 0) point = m.Position(focus);
-	for (auto* flag : map.flags)
-	{
-		if (focus >= 0 || structure>=0) break;
-		const auto p = Project(flag->home);
-		const auto cursor = Project(point);
-		const float y = p.y+(flag->home.z < 0 ? -24.f : 0.f);
-		if (std::hypot(flag->home.x-point.x,flag->home.z-point.z)<9 ||
-			(cursor.x>=p.x-4 && cursor.x<=p.x+23 && cursor.y>=y && cursor.y<=y+20))
-			point = flag->home;
-	}
-
 	// Leave the center of the formation clear for the flag carrier.
 	int slot = 0, vehicleSlot = 0;
-	for (int i=0; i<Mission::squad; ++i)
+	for (int i=side*Mission::squad; i<(side+1)*Mission::squad; ++i)
 	{
 		auto& u = m.roster[unsigned(i)];
 		if (!u.selected || !u.enlisted) continue;
-		if (i!=0 && n > 1 && m.Carrying(i)) continue;
+		if (!m.Captain(i) && n > 1 && m.Carrying(i)) continue;
 		Vec3 offset{};
 		if (n > 1)
 		{
@@ -99,20 +110,19 @@ void Game::OrderAt(Vec3 point, int focus, int structure)
 		}
 		m.CancelWork(u);
 		const bool tank = u.tank != nullptr;
-		u.order = {m.Ground(point+offset,tank),m.Ground(u.Alive()?u.Position():u.soldier->spawn,tank),focus,patrolOrder,true};
+		u.order = {m.Ground(point+offset,tank),m.Ground(u.Alive()?u.Position():u.soldier->spawn,tank),focus,patrol,true};
 		u.order.structure = structure;
 		if (tank) u.tank->patrol.target = u.Position();
 	}
-	m.Notify(patrolOrder ? "Patrolling route" : structure>=0 ? "Attack building" : focus >= 0 ? "Focus fire" : "Moving to guard");
-	patrolOrder = false;
+	m.Notify(patrol ? "Patrolling route" : structure>=0 ? "Attack building" : focus >= 0 ? "Focus fire" : "Moving to guard");
 }
 
 void Game::SelectGroup(unsigned group, bool save)
 {
 	if (!save) { ClearBuildingSelection(); placement = Placement::None; }
-	for (int i = 0; i < Mission::squad; ++i)
+	for (int i = First(); i < First()+Mission::squad; ++i)
 	{
-		auto& u = mission->roster[unsigned(i)];
+		auto& u = mission.roster[unsigned(i)];
 		if (save)
 		{
 			if (u.selected) u.groups |= group;
@@ -120,36 +130,34 @@ void Game::SelectGroup(unsigned group, bool save)
 		}
 		else u.selected = u.enlisted && (!group || (u.groups & group));
 	}
-	if (save) mission->Notify("Group saved");
+	if (save) mission.Notify("Group saved");
 }
 
 void Game::ToggleControl(int index)
 {
-	auto& m = *mission;
+	auto& m = mission;
 	damageFlash = 0;
 	if (m.Strategic())
 	{
 		if (index < 0)
-			for (int i = 0; i < Mission::squad; ++i)
+			for (int i = First(); i < First()+Mission::squad; ++i)
 				if (m.roster[unsigned(i)].selected && m.roster[unsigned(i)].Alive()) { index = i; break; }
-		m.Take(index);
-		if (m.Strategic()) { m.Notify("Select a live unit"); return; }
+		Submit({Action::Take,index});
 	}
-	else
-	{
-		center = m.Position(m.controlled);
-		center.y = 0;
-		if (zoom >= 245) center = {};
-		m.Release();
-	}
-	vehicle = m.Strategic() ? nullptr : m.roster[unsigned(m.controlled)].tank;
-	gunner = vehicle != nullptr;
+	else Submit({Action::Release});
+}
+
+void Game::SyncControl()
+{
+	auto& m = mission;
+	auto& player = m.Local();
+	vehicle = m.Strategic() ? nullptr : m.roster[unsigned(player.controlled)].tank;
+	lookYaw = player.yaw;
+	lookPitch = player.pitch;
+	lastInput = {Action::Input,-1};
 	placement = Placement::None;
 	ClearBuildingSelection();
-	dragging = patrolOrder = shot_requested = false;
-	trigger_until = reload_until = 0;
-	controls = 0;
-	SDL_SetWindowRelativeMouseMode(window,!m.Strategic());
+	dragging = patrolOrder = shotRequested = false;
 }
 
 void Game::ClearBuildingSelection()
@@ -163,10 +171,10 @@ std::optional<std::size_t> Game::PickBuilding(Vec2 cursor, bool enemy) const
 	std::optional<std::size_t> picked;
 	const float scale = 640/zoom;
 	float best = 1;
-	for (std::size_t i=0; i<mission->buildings.size(); ++i)
+	for (std::size_t i=0; i<mission.buildings.size(); ++i)
 	{
-		const auto& building = mission->buildings[i];
-		if (!building.health || (enemy ? building.side==0 : building.side!=0 || building.Production())) continue;
+		const auto& building = mission.buildings[i];
+		if (!building.health || (enemy ? building.side==int(mission.Side()) : building.side!=int(mission.Side()) || building.Production())) continue;
 		const auto p = Project(building.point);
 		const float height = building.Height()*.5f;
 		const float dy = std::clamp(cursor.y-p.y,-height*scale,0.f);
@@ -178,7 +186,7 @@ std::optional<std::size_t> Game::PickBuilding(Vec2 cursor, bool enemy) const
 
 std::optional<Facility> Game::PickSite(Vec2 cursor) const
 {
-	const auto& sites = mission->armies[0].sites;
+	const auto& sites = mission.armies[mission.Side()].sites;
 	for (unsigned i=0; i<sites.size(); ++i)
 	{
 		if (!sites[i].built) continue;
@@ -203,7 +211,7 @@ void Game::CommandAction(int button)
 	case 0: placement = Placement::Generator; break;
 	case 1: placement = Placement::Depot; break;
 	case 2: placement = Placement::Land; break;
-	case 3: mission->Supply(0); break;
+	case 3: Submit({Action::Supply}); break;
 	case 4: patrolOrder = !patrolOrder; break;
 	case 5: ToggleControl(); break;
 	case 6: placement = Placement::Garage; break;
@@ -212,13 +220,13 @@ void Game::CommandAction(int button)
 	case 9: placement = Placement::HQ; break;
 	case 10:
 		SelectGroup(64,false);
-		if (!mission->armies[0].builders) mission->Notify("Select HQ and train a bulldozer");
+		if (!mission.armies[mission.Side()].builders) mission.Notify("Select HQ and train a bulldozer");
 		break;
 	}
-	if (placement>=Placement::Generator && !mission->Builder(0))
+	if (placement>=Placement::Generator && !mission.Builder(mission.Side()))
 	{
 		placement = Placement::None;
-		mission->Notify("Train a bulldozer at HQ and select it to build");
+		mission.Notify("Train a bulldozer at HQ and select it to build");
 	}
 }
 
@@ -231,28 +239,22 @@ Recruitment Game::TrainingOption(int button) const
 
 void Game::Train(Recruitment order)
 {
-	auto& m = *mission;
-	auto& force = m.armies[0];
+	auto& m = mission;
 	const auto required = order.vehicle ? Factory(*order.vehicle) : Facility::Barracks;
 	if (selectedSite!=required) { m.Notify(std::string("Select your ")+siteNames[unsigned(required)]); return; }
-	auto& site = force.Site(required);
-	if (site.Full()) m.Notify("Production queue full");
-	else if (!force.HasSlot(order)) m.Notify("Unit slots full");
-	else if (force.plastik<order.Cost()) m.Notify("Need "+std::to_string(order.Cost())+" PLASTIK");
-	else if (!order.vehicle) m.Recruit(0);
-	else if (!m.Purchase(0,*order.vehicle,site.rally)) m.Notify("Choose a clear rally point");
+	Submit({Action::Train,order.vehicle ? int(*order.vehicle) : -1});
 }
 
 bool Game::MissionEvent(const SDL_Event& event)
 {
-	auto& m = *mission;
+	auto& m = mission;
 	const bool key = event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat;
 	const bool click = event.type == SDL_EVENT_MOUSE_BUTTON_DOWN;
 	const auto code = key ? event.key.scancode : SDL_SCANCODE_UNKNOWN;
 	if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED || code == SDL_SCANCODE_F11)
 		return false;
 	if (code == SDL_SCANCODE_F5 && m.phase == Phase::Paused) { restart = true; return true; }
-	if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST && m.phase == Phase::Live)
+	if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST && !multiplayer.Online() && m.phase == Phase::Live)
 	{
 		m.phase = Phase::Paused;
 		dragging = false;
@@ -263,17 +265,19 @@ bool Game::MissionEvent(const SDL_Event& event)
 		if (code == SDL_SCANCODE_ESCAPE) return false;
 		if (code == SDL_SCANCODE_RETURN || (click && event.button.button == SDL_BUTTON_LEFT))
 		{
+			if (multiplayer.Client()) return true;
 			if (m.Finished()) restart = true;
 			else
 			{
-				m.phase = Phase::Live;
-				SDL_SetWindowRelativeMouseMode(window,!m.Strategic());
+				if (m.phase==Phase::Briefing) Start(multiplayer.seed);
+				else m.phase = Phase::Live;
 			}
 		}
 		return true;
 	}
 	if (code == SDL_SCANCODE_ESCAPE)
 	{
+		if (multiplayer.Online()) return false;
 		m.phase = Phase::Paused;
 		dragging = false;
 		SDL_SetWindowRelativeMouseMode(window,false);
@@ -284,14 +288,12 @@ bool Game::MissionEvent(const SDL_Event& event)
 	{
 		if (code == SDL_SCANCODE_0 || (code >= SDL_SCANCODE_1 && code <= SDL_SCANCODE_7))
 		{
-			if (!vehicle) player.Equip(code == SDL_SCANCODE_0 ? Weapon::None : Weapon(1+code-SDL_SCANCODE_1));
+			if (!vehicle) Submit({Action::Equip,code == SDL_SCANCODE_0 ? 0 : 1+code-SDL_SCANCODE_1});
 			return true;
 		}
 		if (code == SDL_SCANCODE_E)
 		{
-			m.Board();
-			vehicle = m.roster[unsigned(m.controlled)].tank;
-			gunner = vehicle != nullptr;
+			Submit({Action::Board});
 			return true;
 		}
 		return code == SDL_SCANCODE_F1 || code == SDL_SCANCODE_F2;
@@ -305,18 +307,18 @@ bool Game::MissionEvent(const SDL_Event& event)
 		if (placement!=Placement::None || dragging) break;
 		if (selectedSite || selectedBuilding)
 		{
-			const auto index = selectedSite ? m.armies[0].Site(*selectedSite).building : *selectedBuilding;
-			m.DamageBuilding(index,m.buildings[index].health);
+			const auto index = selectedSite ? m.armies[m.Side()].Site(*selectedSite).building : *selectedBuilding;
+			Submit({Action::Demolish,int(index)});
 			ClearBuildingSelection();
 		}
-		else m.KillSelected();
+		else Submit({Action::Delete});
 		break;
 	case SDL_SCANCODE_J: CommandAction(9); break;
 	case SDL_SCANCODE_N: CommandAction(8); break;
 	case SDL_SCANCODE_V: CommandAction(6); break;
 	case SDL_SCANCODE_Y: CommandAction(7); break;
 	case SDL_SCANCODE_C:
-		if (m.roster[0].Alive()) ToggleControl(0);
+		if (m.roster[unsigned(First())].Alive()) ToggleControl(First());
 		else m.Notify("Sarge recovering at the barracks");
 		break;
 	case SDL_SCANCODE_Q: SelectGroup(0,false); break;
@@ -327,17 +329,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 	case SDL_SCANCODE_G: CommandAction(0); break;
 	case SDL_SCANCODE_F: CommandAction(3); break;
 	case SDL_SCANCODE_P: CommandAction(4); break;
-	case SDL_SCANCODE_H:
-		for (auto& u : m.roster)
-			if (u.selected && u.Alive())
-			{
-				m.CancelWork(u);
-				u.order = {u.Position()};
-				u.soldier->brain.velocity = {};
-				if (u.tank) u.tank->patrol.target = u.Position();
-			}
-		m.Notify("Hold position");
-		break;
+	case SDL_SCANCODE_H: Submit({Action::Hold}); break;
 	default: break;
 	}
 	int w,h;
@@ -360,7 +352,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 		const int button = int(mouse.x*float(ActionCount())/Width());
 		if (button<0 || button>=ActionCount()) return true;
 		if (selectedSite) Train(TrainingOption(button));
-		else if (m.Builder(0))
+		else if (m.Builder(m.Side()))
 		{
 			constexpr int actions[]{0,1,2,6,7,8,9,5};
 			CommandAction(actions[button]);
@@ -379,20 +371,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 			const auto point = Unproject(mouse);
 			const bool land = placement == Placement::Land;
 			const auto type = land ? Structure::Generator : PlacementType();
-			if (land ? m.Buy(0,point) : m.Build(0,point,type))
-			{
-				m.Notify(land ? "Plot purchased" : "Bulldozer dispatched");
-			}
-			else
-			{
-				const bool duplicate = type>=Structure::Garage && m.armies[0].Site(SiteType(type)).built;
-				if (!land && type==Structure::Generator && m.GeneratorCount(point)>=Mission::generatorLimit)
-					m.Notify("This plot already has four generators");
-				else if (duplicate) { placement = Placement::None; m.Notify("You already have this building"); }
-				else m.Notify(land ? "Need 25 PLASTIK and a neighboring free plot" :
-					"Need "+std::to_string(Cost(type))+" PLASTIK and clear owned ground");
-				return true;
-			}
+			Submit({land ? Action::Buy : Action::Build,int(type),-1,0,point.x,point.z});
 		}
 		placement = Placement::None;
 		return true;
@@ -402,13 +381,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 		if (selectedSite)
 		{
 			const auto at = Unproject(mouse);
-			const auto cell = m.tracks.Index(at);
-			if (m.Tile(at)<0 || m.tracks.blocked[unsigned(cell)]) m.Notify("Choose open ground for the rally point");
-			else
-			{
-				m.armies[0].Site(*selectedSite).rally = m.tracks.Position(cell);
-				m.Notify("Rally point set");
-			}
+			Submit({Action::Rally,int(*selectedSite),-1,0,at.x,at.z});
 		}
 		else if (selectedBuilding) ClearBuildingSelection();
 		else if (const auto target = PickBuilding(mouse,true))
@@ -437,7 +410,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 			return true;
 		}
 		const int id = Pick(mouse,0);
-		for (int i = 0; i < Mission::squad; ++i)
+		for (int i = First(); i < First()+Mission::squad; ++i)
 		{
 			auto& member = m.roster[unsigned(i)];
 			if (!member.Alive()) { member.selected = false; continue; }
@@ -452,12 +425,13 @@ bool Game::MissionEvent(const SDL_Event& event)
 
 void Game::MissionStep(float dt)
 {
-	auto& m = *mission;
+	auto& m = mission;
+	auto& player = m.Local();
 	const bool direct = !m.Strategic();
 	const int hp = vehicle ? vehicle->armor : player.health;
 	damageFlash = std::max(0.f,damageFlash-dt);
-	shot_effects.Update(map,dt,true,player,{},&m);
-	if ((selectedSite && !m.armies[0].Site(*selectedSite).built) ||
+	shot_effects.Update(m,dt);
+	if ((selectedSite && !m.armies[m.Side()].Site(*selectedSite).built) ||
 		(selectedBuilding && !m.buildings[*selectedBuilding].health)) ClearBuildingSelection();
 	if (direct && (vehicle ? vehicle->armor : player.health) < hp) damageFlash = 0.3f;
 	for (auto& impact : std::span(shot_effects.impacts).first(shot_effects.impact_count))
@@ -468,16 +442,29 @@ void Game::MissionStep(float dt)
 	m.Tick(dt);
 	if (direct && m.Strategic())
 	{
-		vehicle = nullptr;
-		gunner = false;
+		SyncControl();
 		m.Notify("Unit lost  /  returning to command");
 		SDL_SetWindowRelativeMouseMode(window,false);
 	}
 	for (auto& shot : map.shots) AddShot(shot);
-	if (vehicle) DriveTank(dt);
-	else if (!m.Strategic()) player.Update(dt,random);
+	for (auto& ptr : m.pilots)
+	{
+		auto& pilot = *ptr;
+		if (pilot.controlled<0) continue;
+		if (auto* tank = m.roster[unsigned(pilot.controlled)].tank) DriveTank(pilot,*tank,dt);
+		else
+		{
+			const auto keys = pilot.buttons;
+			pilot.Move(float(bool(keys&Player::ForwardKey))-float(bool(keys&Player::Back)),
+				float(bool(keys&Player::Right))-float(bool(keys&Player::Left)), keys&Player::Sprint);
+			pilot.Update(dt,random);
+			if (pilot.trigger || ((keys&Player::Fire) && Spec(pilot.equipped_weapon).automatic))
+				Fire(pilot,keys&Player::Aim);
+		}
+		pilot.trigger = pilot.reloadRequested = false;
+	}
 	for (const auto& entity : map.Entities()) entity->Update(dt,random);
-	map.UpdateCollisions(true);
-	map.Step(player);
+	map.UpdateCollisions();
+	map.Step(m.pilots);
 	if (m.Finished()) SDL_SetWindowRelativeMouseMode(window,false);
 }

@@ -15,28 +15,22 @@
 class Game
 {
 public:
-	explicit Game(const MultiplayerOptions& options = {}, bool desktop = false, bool mute = false);
+	explicit Game(const MultiplayerOptions& options = {}, bool mute = false);
 	void Run();
 
 	[[nodiscard]] bool Update();
 	[[nodiscard]] bool PollEvents();
 	[[nodiscard]] bool IsAiming() const;
 	void Draw();
-	void DrawHud(simplegl::Vec3 feet);
-	void DrawOverview(simplegl::Vec3 feet);
-	void UpdateMultiplayer();
-	void Fire();
+	void Fire(Player& player, bool aiming);
+	void Submit(Command command);
+	void Execute(unsigned slot, Command command);
+	void SyncControl();
+	void ReadInput(bool focused);
+	void Formation(int side, Command command);
+	void Start(unsigned seed);
 	void PlayImpact(const Impact& impact);
 	void AddShot(const Shot& shot);
-	void ReadControls(float advance, float strafe);
-	void Reload();
-	void RequestSeat(bool gunner);
-	void UpdateCrew(float seconds);
-	void SyncSeat();
-	void DrawStatus();
-	[[nodiscard]] Tank* Nearby() const;
-	[[nodiscard]] Tank* Occupied(unsigned id) const;
-	[[nodiscard]] ActorPose Command() const;
 	[[nodiscard]] PlayerView Camera(float interpolation) const;
 
 	void MissionStep(float dt);
@@ -44,8 +38,9 @@ public:
 	void ToggleControl(int index = -1);
 	void DrawMission(const DrawContext& context);
 	void DrawPanel(const DrawContext& context);
-	void DriveTank(float dt);
+	void DriveTank(Player& pilot, Tank& tank, float dt);
 	void OrderAt(simplegl::Vec3 point, int focus = -1, int structure = -1);
+	int First() const { return int(mission.Side())*Mission::squad; }
 	void SelectGroup(unsigned group, bool save);
 	void CommandAction(int button);
 	void Train(Recruitment order);
@@ -66,28 +61,25 @@ public:
 	// Support buildings are append-only. Indices survive vector reallocation.
 	std::optional<std::size_t> selectedBuilding;
 	Structure PlacementType() const { return Structure(unsigned(placement)-unsigned(Placement::Generator)); }
-	int ActionCount() { return !selectedSite ? (mission->Builder(0) ? 8 : 5) :
+	int ActionCount() { return !selectedSite ? (mission.Builder(mission.Side()) ? 8 : 5) :
 		*selectedSite==Facility::Barracks || *selectedSite==Facility::HQ ? 1 : 2; }
 	Recruitment TrainingOption(int button) const;
 	Placement placement{};
 	float zoom = 284, damageFlash{};
 	[[nodiscard]] PlayerView Listener() const;
 	Tank* vehicle{};
-	bool gunner{};
-	unsigned request{}, controls{};
-	Uint64 request_until{}, trigger_until{}, reload_until{};
+	float lookYaw{}, lookPitch{};
+	Command lastInput{Action::Input,0};
+	bool shotRequested{};
 
 	Multiplayer multiplayer;
-	Multiplayer::Snapshot network_view;
+
 	simplegl::Renderer renderer;
 	simplegl::Renderer3D scene;
 	Map map;
-	simplegl::Texture overview;
-	Player player;
-	std::optional<Mission> mission;
+	WeaponView weapons;
+	Mission mission;
 	HudFont label;
-	std::array<std::optional<simplegl::Character>, Multiplayer::capacity> remote_characters;
-	std::array<SoldierAnimation, Multiplayer::capacity> remote_animations;
 	HudFont hud_font;
 	SDL_Window* window;
 	simplegl::Sound music;
@@ -98,14 +90,6 @@ public:
 	std::minstd_rand random{std::random_device{}()};
 
 	Uint64 frame_start{};
-	Uint64 fps_elapsed_ns{};
-	unsigned fps_frames{};
-	double fps{};
 	double accumulated{};
 	bool minimized{};
-	bool shot_requested{};
-
-	std::optional<simplegl::Vec3> hud_feet;
-	double hud_fps{};
-	std::array<char, 160> hud_text{};
 };

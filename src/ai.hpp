@@ -28,18 +28,11 @@ struct NavigationGrid
 
 struct Agent
 {
-	enum class Task { Seek, Deliver, Board, Drive, Recover };
-	Task task = Task::Seek;
 	simplegl::Vec3 velocity{};
-	float decision_time{};
 	float cooldown = -1.f;
 	simplegl::Vec3 last_position{};
 	float stalled{};
 	bool jump{};
-	float range = 32;
-	float half_fov_cos = 0.34f;
 
-	bool CanSee(const simplegl::PhysicsWorld& world, simplegl::Vec3 eye,
-		simplegl::Vec3 forward, simplegl::Vec3 target) const;
 	void Navigate(NavigationGrid& grid, simplegl::Vec3 start, simplegl::Vec3 goal, float speed);
 };

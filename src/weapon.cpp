@@ -12,9 +12,9 @@ void ShotEffects::Add(const Shot& shot)
 	next = (next + 1) % projectiles.size();
 }
 
-void ShotEffects::Update(Map& map, float seconds, bool apply_damage, Player& player,
-	std::span<const PlayerTarget> remotes, Mission* mission)
+void ShotEffects::Update(Mission& mission, float seconds)
 {
+	auto& map = mission.map;
 	impact_count = 0;
 	for (auto& projectile : projectiles)
 	{
@@ -32,16 +32,7 @@ void ShotEffects::Update(Map& map, float seconds, bool apply_damage, Player& pla
 		// Sweep only this tick's travel so thin walls still stop the projectile.
 		std::optional<std::size_t> body;
 		auto hit = map.Physics().cast_ray(projectile.position, step, &body);
-		WorldEntity* target = nullptr;
-		for (const auto& entity : map.Entities())
-		{
-			const auto fraction = entity->ShotIntersection(projectile.position, step);
-			if (fraction && (!hit || *fraction < *hit))
-			{
-				hit = fraction;
-				target = entity.get();
-			}
-		}
+		ArmyMen* target = nullptr;
 		// Clip the swept bullet against the nearest opposing soldier.
 		const auto intersect = [&](Team team, simplegl::Vec3 feet, float height) {
 			if (team == projectile.team) return false;
@@ -55,7 +46,6 @@ void ShotEffects::Update(Map& map, float seconds, bool apply_damage, Player& pla
 			return true;
 		};
 		bool hurt = false;
-		std::size_t remote_slot = 0;
 		for (auto* unit : map.units)
 		{
 			if (!unit->Active() || !intersect(unit->team, unit->character.feet(),
@@ -63,32 +53,24 @@ void ShotEffects::Update(Map& map, float seconds, bool apply_damage, Player& pla
 			target = unit;
 			hurt = true;
 		}
-		for (const auto& remote : remotes)
-		{
-			if (!intersect(remote.team, remote.feet, remote.height)) continue;
-			target = nullptr;
-			body.reset();
-			hurt = true;
-			remote_slot = remote.slot;
-		}
-		if (player.health && !player.mounted && intersect(player.team, player.character.feet(),
-			ArmyMen::StanceFor(player.motion).capsule.height))
-		{
-			target = &player;
-			hurt = true;
-			remote_slot = 0;
-		}
+		for (auto& pilot : mission.pilots)
+			if (pilot->health && !pilot->mounted && intersect(pilot->team,pilot->character.feet(),
+				ArmyMen::StanceFor(pilot->motion).capsule.height))
+			{
+				target = pilot.get();
+				hurt = true;
+			}
 		if (!hit && spec.blast && projectile.remaining <= distance) hit = 1.f;
 		if (hit)
 		{
-			if (apply_damage && target)
+			if (target)
 			{
-				if (hurt) static_cast<ArmyMen*>(target)->attacker = projectile.team;
-				if (hurt) static_cast<ArmyMen*>(target)->lastHit = projectile.direction * (projectile.shell ? 6.f : 3.f);
+				target->attacker = projectile.team;
+				target->lastHit = projectile.direction * (projectile.shell ? 6.f : 3.f);
 				const int damage = projectile.shell ? (hurt ? ArmyMen::full_health : 5) : projectile.weapon == Weapon::M60 ? 2 : 1;
 				for (int i = 0; i < damage; ++i) target->Hit();
 			}
-			else if (apply_damage && body)
+			else if (body)
 			{
 				for (const auto& tank : map.tanks)
 					if ((*body == tank.hull || *body == tank.turret) && projectile.team != tank.actor->team)
@@ -99,15 +81,15 @@ void ShotEffects::Update(Map& map, float seconds, bool apply_damage, Player& pla
 			}
 
 			projectile.position = projectile.position + step * *hit;
-			if (apply_damage && mission && (body || spec.blast))
+			if (body || spec.blast)
 			{
 				const int damage = projectile.shell ? 15 : projectile.weapon==Weapon::Bazooka ? 24 :
 					projectile.weapon==Weapon::Mortar ? 18 : projectile.weapon==Weapon::Frag ? 10 :
 					projectile.weapon==Weapon::M60 ? 2 : 1;
-				mission->Strike(projectile.team,target || hurt ? std::nullopt : body,
+				mission.Strike(projectile.team,target ? std::nullopt : body,
 					projectile.position-projectile.direction*.08f,damage,spec.blast);
 			}
-			if (apply_damage && spec.blast)
+			if (spec.blast)
 			{
 				const auto blast = projectile.position - projectile.direction*.08f;
 				const auto splash = [&](ArmyMen& unit) {
@@ -121,7 +103,7 @@ void ShotEffects::Update(Map& map, float seconds, bool apply_damage, Player& pla
 					for (int i=0; i<damage; ++i) unit.Hit();
 				};
 				for (auto* unit : map.units) if (unit->Active()) splash(*unit);
-				if (!player.mounted) splash(player);
+				for (auto& pilot : mission.pilots) if (!pilot->mounted) splash(*pilot);
 				for (auto& vehicle : map.tanks)
 				{
 					auto& actor = *vehicle.actor;
@@ -136,7 +118,7 @@ void ShotEffects::Update(Map& map, float seconds, bool apply_damage, Player& pla
 			}
 			projectile.remaining = 0.0f;
 			projectile.impact_time = 0.12f;
-			if (apply_damage) impacts[impact_count++] = {projectile.position, hurt, projectile.shell, remote_slot};
+			impacts[impact_count++] = {projectile.position, hurt, projectile.shell};
 		}
 		else
 		{

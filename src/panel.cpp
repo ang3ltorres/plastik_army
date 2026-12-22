@@ -23,19 +23,19 @@ static void DrawBuilding(const DrawContext& context, const Map& map, Structure t
 
 void Game::DrawMission(const DrawContext& context)
 {
-	auto& m = *mission;
+	auto& m = mission;
 	const auto block = [&](Vec3 p, Vec3 size, Color color, float angle = 0) {
 		context.DrawMesh(map.cube,simplegl::translation(p)*simplegl::rotation_y(angle)*simplegl::scaling(size),color);
 	};
-	for (auto* flag : map.flags)
+	for (auto& flag : map.flags)
 	{
-		const auto color = TeamColor(flag->team);
-		context.DrawMesh(map.ring,simplegl::translation(flag->home)*simplegl::scaling({.64f,1,.64f}),color);
-		block(flag->home,{4,.2f,4},color);
-		if (!flag->carrier)
+		const auto color = TeamColor(flag.team);
+		context.DrawMesh(map.ring,simplegl::translation(flag.home)*simplegl::scaling({.64f,1,.64f}),color);
+		block(flag.home,{4,.2f,4},color);
+		if (!flag.carrier)
 		{
-			block(flag->home,{.24f,8,.24f},ink);
-			block(flag->home+Vec3{2,5,0},{4,3,.22f},color);
+			block(flag.home,{.24f,8,.24f},ink);
+			block(flag.home+Vec3{2,5,0},{4,3,.22f},color);
 		}
 	}
 	for (const auto& member : m.roster)
@@ -50,13 +50,14 @@ void Game::DrawMission(const DrawContext& context)
 
 void Game::DrawPanel(const DrawContext& context)
 {
-	auto& m = *mission;
+	auto& m = mission;
+	const auto& player = m.Local();
 	const bool preview = m.Strategic() && m.phase==Phase::Live && placement!=Placement::None &&
 		mouse.y>=57 && mouse.y<536;
 	const bool land = placement==Placement::Land;
 	const auto at = Unproject(mouse);
 	const auto type = preview && !land ? PlacementType() : Structure::Generator;
-	const bool valid = preview && (land ? m.Buy(0,at,true) : m.Build(0,at,type,true));
+	const bool valid = preview && (land ? m.Buy(int(m.Side()),at,true) : m.Build(int(m.Side()),at,type,true));
 	const Color previewColor = valid ? Color{82,255,102} : Color{255,55,38};
 	if (preview && !land)
 	{
@@ -64,7 +65,7 @@ void Game::DrawPanel(const DrawContext& context)
 		renderer.clear_depth();
 		DrawBuilding(context,map,type,at,previewColor,m.ticks,true);
 	}
-	const auto& green = m.armies[0];
+	const auto& army = m.armies[m.Side()];
 	constexpr Color colors[]{lime,amber,{114,190,255},{212,209,217}};
 	const char* teams[]{"GREEN","TAN","BLUE","GRAY"};
 	const float width = Width(), mid = width/2;
@@ -121,7 +122,7 @@ void Game::DrawPanel(const DrawContext& context)
 		{
 			const auto& b = m.buildings[i];
 			if (!b.health || (b.health==b.MaxHealth() && enemy!=i && selectedBuilding!=i &&
-				!(selectedSite && green.sites[unsigned(*selectedSite)].building==i))) continue;
+				!(selectedSite && army.sites[unsigned(*selectedSite)].building==i))) continue;
 			const auto p = Project(b.point);
 			const float w = std::max(24.f,2*b.Radius()*640/zoom);
 			const float y = p.y-std::max(16.f,(b.Radius()+b.Height()*.5f)*640/zoom)-9;
@@ -139,9 +140,9 @@ void Game::DrawPanel(const DrawContext& context)
 			outline(p.x-r,p.y-top,2*r,top+r,selectedBuilding ? lime : gold);
 		}
 		const auto hoverSite = PickSite(mouse);
-		for (unsigned i=0;i<green.sites.size();++i)
+		for (unsigned i=0;i<army.sites.size();++i)
 		{
-			const auto& site = green.sites[i];
+			const auto& site = army.sites[i];
 			if (!site.built) continue;
 			const auto base = Project(site.point);
 			const float radius = (i==0 || i==3 ? 3840.f : 3200.f)/zoom;
@@ -163,7 +164,7 @@ void Game::DrawPanel(const DrawContext& context)
 				rect(base.x-radius,base.y-radius*1.25f-5,2*radius,4,ink);
 				rect(base.x-radius,base.y-radius*1.25f-5,2*radius*(1-site.production/total),4,lime);
 			}
-			if (hoverSite==Facility(i) || zoom<100 || (i==3 && !green.sites[0].built))
+			if (hoverSite==Facility(i) || zoom<100 || (i==3 && !army.sites[0].built))
 			{
 				const float x = base.x+(zoom<100 ? 0.f : i==3 ? -42.f : 50.f);
 				rect(x-55,base.y-radius*1.25f-30,110,24,ink);
@@ -181,7 +182,7 @@ void Game::DrawPanel(const DrawContext& context)
 			if (!u.tank && u.soldier->sarge)
 			{
 				rect(p.x-8,p.y-11,16,18,ink);
-				text(p.x,p.y-14,"S",u.soldier->team==Team::Green ? gold : color);
+				text(p.x,p.y-14,"S",u.soldier->team==Team(m.Side()) ? gold : color);
 			}
 			else if (!u.tank && zoom > 60)
 			{
@@ -207,7 +208,7 @@ void Game::DrawPanel(const DrawContext& context)
 					outline(goal.x-4,goal.y-4,8,8,lime);
 				}
 			}
-			const float hp = u.tank ? float(u.tank->armor)/float(u.tank->spec.armor) : float(u.soldier->health)/float(u.soldier->MaxHealth());
+			const float hp = u.tank ? float(u.tank->armor)/float(u.tank->spec.armor) : float(u.Actor().health)/float(u.soldier->MaxHealth());
 			rect(p.x-r-1,p.y-r-11,2*r+2,5,ink);
 			rect(p.x-r,p.y-r-10,2*r*hp,3,color);
 		}
@@ -226,15 +227,15 @@ void Game::DrawPanel(const DrawContext& context)
 			rect(x,y,w,h,{100,240,165,42});
 			outline(x,y,w,h,lime);
 		}
-		for (auto* flag : map.flags)
+		for (auto& flag : map.flags)
 		{
-			const auto p = Project(flag->position);
-			const auto color = colors[unsigned(flag->team)];
-			const float y = p.y + (flag->carrier || flag->position.z < 0 ? -24.f : 0.f);
+			const auto p = Project(flag.position);
+			const auto color = colors[unsigned(flag.team)];
+			const float y = p.y + (flag.carrier || flag.position.z < 0 ? -24.f : 0.f);
 			rect(p.x-3,y,3,20,ink);
 			rect(p.x,y,22,16,ink);
 			rect(p.x+2,y+2,18,12,color);
-			if (flag->carrier) outline(p.x-5,y-2,29,24,gold);
+			if (flag.carrier) outline(p.x-5,y-2,29,24,gold);
 		}
 		rect(0,536,width,104,ink);
 		std::snprintf(buf,sizeof buf,"%d selected   /   Q all   /   1-2 troops   /   3-6 vehicles   /   7 builders   /   C Sarge   /   Right click %s",
@@ -249,7 +250,7 @@ void Game::DrawPanel(const DrawContext& context)
 		}
 		else if (selectedSite)
 		{
-			const auto& site = green.sites[unsigned(*selectedSite)];
+			const auto& site = army.sites[unsigned(*selectedSite)];
 			const auto* name = siteNames[unsigned(*selectedSite)];
 			if (!site.queue.empty())
 				std::snprintf(buf,sizeof buf,"%s   /   %s   %.1fs   /   Queue %zu of %u   /   Right click to set rally",
@@ -278,7 +279,7 @@ void Game::DrawPanel(const DrawContext& context)
 		const char* prices[]{"60 PLASTIK","45 PLASTIK","25 PLASTIK","70 PLASTIK","90 PLASTIK","60 PLASTIK","120 PLASTIK","Direct"};
 		const char* commands[]{"B   Buy land","F   Resupply","P   Patrol","Tab   Possess","7   Builders"};
 		const char* hints[]{"25 PLASTIK","30 PLASTIK","Right click","Double click","Train at HQ"};
-		const bool building = m.Builder(0)!=nullptr;
+		const bool building = m.Builder(m.Side())!=nullptr;
 		const int count = ActionCount();
 		for (int i = 0; i < count; ++i)
 		{
@@ -289,17 +290,17 @@ void Game::DrawPanel(const DrawContext& context)
 			const char* tip = building ? prices[i] : hints[i];
 			if (selectedSite)
 			{
-				const auto& site = green.sites[unsigned(*selectedSite)];
+				const auto& site = army.sites[unsigned(*selectedSite)];
 				const auto order = TrainingOption(i);
 				name = order.vehicle ? order.Name() : "R   Rifleman";
-				const bool full = !green.HasSlot(order);
-				color = full || site.Full() || green.plastik<order.Cost() ? Color{170,176,177} : gold;
+				const bool full = !army.HasSlot(order);
+				color = full || site.Full() || army.plastik<order.Cost() ? Color{170,176,177} : gold;
 				std::snprintf(buf,sizeof buf,"%d PLASTIK  /  %ds",order.Cost(),order.Seconds());
 				tip = full ? "Slots full" : site.Full() ? "Queue full" : buf;
 			}
-			else if (!building && i==1 && green.boost>0)
+			else if (!building && i==1 && army.boost>0)
 			{
-				std::snprintf(buf,sizeof buf,"Ready in %.0fs",double(green.boost));
+				std::snprintf(buf,sizeof buf,"Ready in %.0fs",double(army.boost));
 				tip = buf;
 			}
 			rect(x+3,566,w-6,69,hover ? Color{63,89,99} : Color{34,54,63});
@@ -319,7 +320,7 @@ void Game::DrawPanel(const DrawContext& context)
 		const auto& matrix = context.view_projection.values;
 		for (unsigned i = 0; i < 4; ++i)
 		{
-			const auto point = map.flags[i]->position+Vec3{0,8,0};
+			const auto point = map.flags[i].position+Vec3{0,8,0};
 			const auto project = [&](unsigned row) {
 				return matrix[row]*point.x+matrix[row+4]*point.y+matrix[row+8]*point.z+matrix[row+12];
 			};
@@ -329,7 +330,7 @@ void Game::DrawPanel(const DrawContext& context)
 			const float y = std::clamp(320*(1-project(1)/depth),98.f,502.f);
 			if (x < 32 || x > width-32) continue;
 			rect(x-31,y-13,62,31,ink);
-			text(x,y-12,i == 0 && !map.flags[i]->carrier ? "HOME" : teams[i],colors[i]);
+			text(x,y-12,i == m.Side() && !map.flags[i].carrier ? "HOME" : teams[i],colors[i]);
 		}
 		if (vehicle && vehicle->Airborne())
 		{
@@ -339,11 +340,11 @@ void Game::DrawPanel(const DrawContext& context)
 			rect(mid-130,514,260,36,ink);
 			text(mid,521,buf,clear ? lime : amber);
 		}
-		if (m.Carrying(m.controlled))
+		if (m.Carrying(player.controlled))
 		{
-			const auto delta = map.flags[0]->home-m.Position(m.controlled);
+			const auto delta = map.flags[m.Side()].home-m.Position(player.controlled);
 			const float angle = std::remainder(std::atan2(delta.x,-delta.z)-player.yaw,6.2831853f);
-			std::snprintf(buf,sizeof buf,"%s  GREEN HQ  %.0f m  %s",angle < -.3f ? "<<<" : "",
+			std::snprintf(buf,sizeof buf,"%s  HOME  %.0f m  %s",angle < -.3f ? "<<<" : "",
 				double(std::hypot(delta.x,delta.z)),angle > .3f ? ">>>" : "");
 			rect(mid-125,514,250,36,ink);
 			text(mid,521,buf,gold);
@@ -372,15 +373,15 @@ void Game::DrawPanel(const DrawContext& context)
 	{
 		const float x = mid+width*(i<2 ? -.28f+.14f*float(i) : .14f+.14f*float(i-2));
 		text(x,5,teams[i],colors[i]);
-		std::snprintf(buf,sizeof buf,"%d%s",m.armies[unsigned(i)].score,map.flags[unsigned(i)]->carrier ? "  LOST" : "");
+		std::snprintf(buf,sizeof buf,"%d%s",m.armies[unsigned(i)].score,map.flags[unsigned(i)].carrier ? "  LOST" : "");
 		title(x,24,buf,colors[i]);
 	}
-	std::snprintf(buf,sizeof buf,"%d PLASTIK",green.plastik);
+	std::snprintf(buf,sizeof buf,"%d PLASTIK",army.plastik);
 	text(76,6,buf,gold);
-	std::snprintf(buf,sizeof buf,"%d / %d units",green.strength,Mission::squad);
+	std::snprintf(buf,sizeof buf,"%d / %d units",army.strength,Mission::squad);
 	text(76,29,buf);
-	text(width-79,6,m.Strategic() ? "Command" : "Direct",gold);
-	std::snprintf(buf,sizeof buf,"%d KOs",green.kills);
+	text(width-79,6,multiplayer.Online() ? teams[m.Side()] : m.Strategic() ? "Command" : "Direct",colors[m.Side()]);
+	std::snprintf(buf,sizeof buf,"%d KOs",army.kills);
 	text(width-79,29,buf);
 	if (m.noticeTime > 0)
 	{
@@ -393,18 +394,18 @@ void Game::DrawPanel(const DrawContext& context)
 		rect(0,0,width,640,{9,15,24,147});
 		rect(mid-310,143,620,354,ink);
 		rect(mid-310,143,620,5,gold);
-		title(mid,166,m.Finished() ? m.phase == Phase::Victory ? "GREEN VICTORY" :
+		title(mid,166,m.Finished() ? m.phase == Phase::Victory ? "VICTORY" :
 			m.phase == Phase::Defeat ? "DEFEAT" : "STALEMATE" : "FOUR FLAGS",gold);
 		if (m.Finished())
 		{
-			std::snprintf(buf,sizeof buf,"Green %d    Tan %d    Blue %d    Gray %d",green.score,m.armies[1].score,m.armies[2].score,m.armies[3].score);
+			std::snprintf(buf,sizeof buf,"Green %d    Tan %d    Blue %d    Gray %d",m.armies[0].score,m.armies[1].score,m.armies[2].score,m.armies[3].score);
 			title(mid,257,buf,paper);
-			std::snprintf(buf,sizeof buf,"%d knockouts    /    %d soldiers molded",green.kills,green.strength-3);
+			std::snprintf(buf,sizeof buf,"%d knockouts    /    %d soldiers molded",army.kills,army.strength-3);
 			text(mid,314,buf,lime);
 		}
 		else
 		{
-			text(mid,218,"Steal enemy flags on foot. Bring each back to Green HQ for 1 point.",paper);
+			text(mid,218,"Steal enemy flags on foot. Bring each back to your HQ for 1 point.",paper);
 			text(mid,249,"First to 8 flags or lead after 12 minutes. Defend your corner!",lime);
 			text(mid,293,"WASD pan   /   Wheel zoom   /   Home reset   /   Shift add to selection");
 			text(mid,322,"Right click to move or attack   /   H hold   /   Ctrl + 1-6 save squads");
@@ -412,7 +413,7 @@ void Game::DrawPanel(const DrawContext& context)
 			text(mid,380,"Click HQ to train a bulldozer. Select it with 7 to build.",gold);
 		}
 		rect(mid-195,429,390,44,lime);
-		text(mid,439,m.Finished() ? "Enter   /   Play again" : m.phase == Phase::Paused ? "Enter resume   /   F5 reset   /   Esc quit" : "Enter   /   Start mission",ink);
+		text(mid,439,multiplayer.Online() ? multiplayer.Status(*this) : m.Finished() ? "Enter   /   Play again" : m.phase == Phase::Paused ? "Enter resume   /   F5 reset   /   Esc quit" : "Enter   /   Start mission",ink);
 	}
 	renderer.reset_view();
 }

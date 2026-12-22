@@ -174,28 +174,9 @@ std::optional<Shot> ArmyMen::FireRifle(simplegl::Vec3 eye, simplegl::Vec3 aim,
 	return Shot{origin, launch, team, false, equipped_weapon};
 }
 
-// Crew commands occupy bits 0-10. Replicate recoil without growing LAN snapshots.
-std::uint32_t ArmyMen::CombatState() const
+Player::Player(simplegl::PhysicsWorld& world, WeaponView& view, Team assigned) :
+	ArmyMen(world, {0,-120,0}, assigned), mounted(true), weapon_view(view)
 {
-	return (unsigned(recoil*255.f)<<11) | (health ? 0u : dead_bit);
-}
-
-float ArmyMen::RemoteKick(std::uint32_t state)
-{
-	return float((state>>11)&255u)/255.f;
-}
-
-Player::Player(simplegl::PhysicsWorld& world, simplegl::Renderer3D& scene, const char* rifle_path, simplegl::Vec3 start) :
-	ArmyMen(world, start, Team::Green), weapon_view(scene, rifle_path)
-{
-}
-
-void Player::Look(float mouse_x, float mouse_y, bool aiming)
-{
-	const float mouse_sensitivity = 0.0028f * (aiming ? 0.7f : 1.0f);
-	constexpr float pitch_limit = 85.0f * std::numbers::pi_v<float> / 180.0f;
-	yaw = std::remainder(yaw + mouse_x * mouse_sensitivity, 2.0f * std::numbers::pi_v<float>);
-	pitch = std::clamp(pitch - mouse_y * mouse_sensitivity, -pitch_limit, pitch_limit);
 }
 
 simplegl::Vec3 Player::Forward() const
@@ -289,7 +270,7 @@ Marksman::Marksman(simplegl::PhysicsWorld& world, const SoldierModel& soldier, T
 
 bool Marksman::Active() const
 {
-	return !parked && brain.task != Agent::Task::Drive && brain.task != Agent::Task::Recover;
+	return !parked && health>0;
 }
 
 void Marksman::Hit()
@@ -301,8 +282,7 @@ void Marksman::Kill()
 {
 	if (!Active() || !health) return;
 	ArmyMen::Kill();
-	brain.task = Agent::Task::Recover;
-	brain.velocity = {};
+	brain = {};
 }
 
 void Marksman::Update(float seconds, std::minstd_rand&)
@@ -310,12 +290,6 @@ void Marksman::Update(float seconds, std::minstd_rand&)
 	if (parked) return;
 	Tick(seconds);
 	if (!health) return;
-	if (brain.task == Agent::Task::Recover) brain = {};
-	if (brain.task == Agent::Task::Drive)
-	{
-		character.set_external_position(spawn - simplegl::Vec3{0,100,0});
-		return;
-	}
 	if (brain.jump) RequestJump();
 	character.move(brain.velocity, jump_requested);
 	jump_requested = false;
@@ -329,21 +303,4 @@ void Marksman::Draw(const DrawContext& context) const
 		* simplegl::rotation_y(heading + std::numbers::pi_v<float>);
 	animation.Draw(context, model, sarge ? body*simplegl::scaling({1.12f,1.12f,1.12f}) : body,
 		TeamColor(team), equipped_weapon, motion, recoil);
-}
-
-ActorPose Marksman::NetworkPose() const
-{
-	return {.position = character.feet(), .heading = heading, .phase = Active() ? 0.f : 1.f,
-		.equipped = equipped_weapon, .motion = motion, .state = CombatState()};
-}
-
-void Marksman::SetNetworkPose(const ActorPose& pose)
-{
-	if (Active() && (pose.state & dead_bit)) fallen = character.feet();
-	character.set_external_position(pose.position, StanceFor(pose.motion).capsule);
-	brain.task = pose.phase > 0.5f ? Agent::Task::Recover : Agent::Task::Seek;
-	recoil = RemoteKick(pose.state);
-	motion = pose.motion;
-	heading = pose.heading;
-	equipped_weapon = pose.equipped;
 }

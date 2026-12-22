@@ -1,15 +1,12 @@
 #pragma once
 
-#include "world.hpp"
-
 #include <simplegl/network.hpp>
 
 #include <array>
-#include <chrono>
 #include <cstdint>
 #include <optional>
-#include <span>
 #include <string>
+#include <vector>
 
 struct MultiplayerOptions
 {
@@ -19,66 +16,59 @@ struct MultiplayerOptions
 	std::uint16_t port = 24680;
 };
 
-class Multiplayer
+// Only intentions travel from players to the host. The mission validates
+// costs, ownership, range, occupancy and cooldowns on the assigned tick.
+enum class Action : std::uint32_t
 {
-public:
+	Move, Patrol, Hold, Delete, Demolish, Supply, Train, Rally, Buy, Build,
+	Take, Release, Board, Equip, Jump, Crouch, Prone, Reload, Input, Shoot,
+	// Host-only messages.
+	Participants, Check, Welcome, Advance
+};
+
+struct Command
+{
+	Action action{};
+	int arg = -1, target = -1;
+	unsigned selection{};
+	float x{}, z{};
+	bool Valid() const;
+};
+
+struct Record
+{
+	unsigned tick{}, slot{};
+	Command command;
+};
+
+struct Game;
+
+struct Multiplayer
+{
 	static constexpr std::size_t capacity = 8;
-	static constexpr std::size_t actor_capacity = 40;
-	using Clock = std::chrono::steady_clock;
-
-	struct Participant
-	{
-		std::uint32_t generation{};
-		ActorPose pose;
-	};
-
-	struct Snapshot
-	{
-		std::array<Participant, capacity> players{};
-		std::array<ActorPose, actor_capacity> actors{};
-		std::size_t actor_count{};
-	};
-
-	enum class Status { Offline, Hosting, Connecting, Connected, Full, Incompatible, Disconnected };
-
+	using Mode = MultiplayerOptions::Mode;
 	explicit Multiplayer(const MultiplayerOptions& options);
-	void Update(const ActorPose& local, std::span<const ActorPose> actors = {});
-	void SendImpact(const Impact& impact);
-	void SendShot(const Shot& shot, std::optional<std::size_t> exclude = std::nullopt);
-	[[nodiscard]] Snapshot Sample() const;
-	[[nodiscard]] std::size_t PlayerCount() const;
-	[[nodiscard]] bool IsClient() const;
-	[[nodiscard]] const char* StatusText() const;
+	bool Online() const { return mode!=Mode::Offline; }
+	bool Client() const { return mode==Mode::Join; }
+	void Submit(Command command);
+	void Poll(Game& game);
+	void Publish(const Game& game);
+	void Step(Game& game);
+	void Receive(Game& game, const simplegl::NetworkEvent& event);
+	std::string Status(const Game& game) const;
 
-	struct Connection
-	{
-		std::size_t slot{};
-		std::uint32_t generation{};
-		Clock::time_point last_shot{};
-	};
-
-	void Process(const simplegl::NetworkEvent& event, Clock::time_point now);
-	void Publish(std::span<const ActorPose> actors, Clock::time_point now);
-	void PublishPlayers();
-	void Apply(const Snapshot& snapshot, Clock::time_point now);
-
-	BaseTeams base_teams = default_teams;
-	MultiplayerOptions::Mode mode;
-	Status status = Status::Offline;
+	Mode mode;
 	std::optional<simplegl::NetworkHost> transport;
-	std::optional<std::size_t> local_slot;
-	std::array<Connection, capacity> connections{};
-	std::uint32_t next_generation = 2;
-	Snapshot previous;
-	Snapshot current;
-	Clock::time_point last_snapshot{};
-	Clock::time_point next_send{};
-	Clock::time_point connect_deadline{};
-	std::optional<ActorPose> last_sent;
-	bool players_dirty{};
-	static constexpr unsigned events_per_frame = 64;
-	std::array<Impact, events_per_frame> received_impacts{};
-	std::size_t received_impact_count{};
-	std::array<Shot, 32> received_shots{};
-	std::size_t received_shot_count{};
+	unsigned seed{}, connected = 1, through{}, joinTick{};
+	bool welcomed{}, started{};
+	struct Peer
+	{
+		bool active{};
+		std::size_t sent{};
+		unsigned requests{};
+	};
+	std::array<Peer,capacity-1> peers{};
+	std::vector<Record> history;
+	std::vector<Record> pending;
+	std::size_t cursor{};
 };

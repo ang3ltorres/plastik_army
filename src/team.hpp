@@ -16,8 +16,3 @@ constexpr simplegl::Color TeamColor(Team team)
 {
 	return team_colors[static_cast<std::size_t>(team)];
 }
-
-constexpr Team PlayerTeam(std::size_t slot)
-{
-	return static_cast<Team>((slot / 2) % team_colors.size());
-}

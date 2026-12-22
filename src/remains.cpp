@@ -229,7 +229,7 @@ float Remains::Dissolve() const
 	return std::clamp(float(age-fade)/float(expire-fade),0.f,1.f);
 }
 
-void Map::Step(Player& player)
+void Map::Step(std::span<const std::unique_ptr<Player>> pilots)
 {
 	const auto check = [&](ArmyMen& actor,float yaw) {
 		if (!actor.fallen) return;
@@ -237,7 +237,7 @@ void Map::Step(Player& player)
 		actor.fallen.reset();
 		actor.lastHit = {};
 	};
-	check(player,-player.yaw);
+	for (auto& player : pilots) check(*player,-player->yaw);
 	for (auto* unit : units) check(*unit,unit->heading+std::numbers::pi_v<float>);
 
 	physics.step();

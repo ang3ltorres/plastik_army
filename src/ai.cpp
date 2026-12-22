@@ -120,14 +120,6 @@ Vec3 NavigationGrid::Waypoint(Point start, Point goal)
 	return point;
 }
 
-bool Agent::CanSee(const simplegl::PhysicsWorld& world, Vec3 eye, Vec3 forward, Vec3 target) const
-{
-	const auto delta = target - eye;
-	const float squared = simplegl::dot(delta, delta);
-	return squared > 0.01f && squared <= range*range &&
-		simplegl::dot(delta, forward) >= half_fov_cos * std::sqrt(squared) && !world.cast_ray(eye, delta);
-}
-
 void Agent::Navigate(NavigationGrid& grid, Vec3 start, Vec3 goal, float speed)
 {
 	auto delta = grid.Next(start, goal) - start;

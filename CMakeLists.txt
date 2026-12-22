@@ -21,16 +21,15 @@ add_executable(plastik_army
     src/crew.cpp
     src/world.cpp
     src/ai.cpp
-    src/battle.cpp
     src/map.cpp
     src/remains.cpp
     src/table.cpp
     src/mission.cpp
     src/buildings.cpp
     src/command.cpp
+    src/orders.cpp
     src/panel.cpp
     src/armymen.cpp
-    src/object.cpp
     src/vehicle.cpp
     src/weapon.cpp
     src/multiplayer.cpp
@@ -55,7 +54,7 @@ foreach(config IN LISTS CMAKE_CONFIGURATION_TYPES CMAKE_BUILD_TYPE)
     endif()
 endforeach()
 
-set(game_assets map_002.glb attack.flac sfx_gunshot.wav army_rust.ttf comic.ttf petrol_barrel.glb tank.glb sarge.glb
+set(game_assets attack.flac sfx_gunshot.wav army_rust.ttf comic.ttf tank.glb sarge.glb
     hq.glb bulldozer.glb barracks.glb garage.glb airfield.glb rifle.glb bazooka.glb frag.glb m60.glb mortar.glb flame.glb huey.glb plane.glb jeep.glb)
 foreach(variant 01 02 03)
     list(APPEND game_assets "sfx_bullet_impact_${variant}.wav" "sfx_armymen_hurt_${variant}.wav")

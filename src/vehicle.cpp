@@ -22,11 +22,6 @@ Vehicle::Vehicle(const simplegl::Mesh3D& model, simplegl::Vec3 position, simpleg
 {
 }
 
-void Vehicle::Update(float seconds, std::minstd_rand&)
-{
-	if (driver) patrol.Update(seconds);
-}
-
 TankModel::TankModel(simplegl::Renderer3D& renderer, const char* path)
 {
 	const auto data = simplegl::load_gltf(path, {.load_normals = true, .load_textures = true, .root_node = "base"});
@@ -65,8 +60,7 @@ TankModel::TankModel(simplegl::Renderer3D& renderer, const char* path)
 Tank::Tank(const TankModel& model, simplegl::Vec3 position, simplegl::Vec3 destination, VehicleKind type) :
 	Vehicle(model.base, position, destination, fleet[unsigned(type)].speed, steering_speed),
 	kind(type), spec(fleet[unsigned(type)]), armor(spec.armor), shells(spec.capacity),
-	parts(model),
-	sweep_phase(std::remainder(position.z * 0.33f, full_turn))
+	parts(model)
 {
 }
 
@@ -76,29 +70,14 @@ void Tank::Restore()
 	shells = spec.capacity;
 	magazines = 3;
 	reload = repair = 0;
-	if (manual) patrol.previous = patrol.target = patrol.position = patrol.start;
+	patrol.previous = patrol.target = patrol.position = patrol.start;
 }
 
-void Tank::Update(float seconds, std::minstd_rand& random)
+void Tank::Update(float seconds, std::minstd_rand&)
 {
 	if (reload > 0 && (reload -= seconds) <= 0) { shells = spec.capacity; reload = 0; }
 	cooldown = std::max(0.f, cooldown-seconds);
-	if (armor == 0)
-	{
-		// Four Flags owns the shared exit and serializes mission repairs.
-		if (!manual && (repair -= seconds) <= 0) Restore();
-		return;
-	}
-	if (Airborne() && driver) rotor = std::remainder(rotor+seconds*20,full_turn);
-	if (manual) return;
-	if (driver && !human_driver) Vehicle::Update(seconds, random);
-	if (driver && !gunner)
-	{
-		previous_yaw = turret_yaw;
-		sweep_phase = std::remainder(sweep_phase + 1.25f * seconds, full_turn);
-		turret_yaw = 0.68f * std::sin(sweep_phase);
-		pitch = 0.06f + 0.12f * std::sin(2.f * sweep_phase);
-	}
+	if (armor && Airborne() && driver) rotor = std::remainder(rotor+seconds*20,full_turn);
 }
 
 std::optional<Shot> Tank::AimCannon(float yaw, float elevation, bool fire, bool reload_requested)
@@ -123,31 +102,7 @@ void Tank::Damage(int amount)
 {
 	if (!armor) return;
 	armor = std::max(0, armor-amount);
-	if (!armor) repair = manual ? 45.f : 12.f;
-}
-
-ActorPose Tank::NetworkPose() const
-{
-	auto pose = patrol.NetworkPose();
-	pose.phase = turret_yaw;
-	// Two seat IDs, armor, rounds and elevation fit in the spare 28 pose bits.
-	const auto elevation = static_cast<unsigned>(std::round((pitch+0.2f)*80.f));
-	pose.state = human_driver | (gunner<<4) | (unsigned(armor)<<8) | (unsigned(shells)<<13) | (elevation<<17) |
-		(unsigned(magazines)<<24) | (unsigned(reload > 0)<<26);
-	return pose;
-}
-
-void Tank::SetNetworkPose(const ActorPose& pose)
-{
-	patrol.SetNetworkPose(pose);
-	previous_yaw = turret_yaw = pose.phase;
-	human_driver = pose.state & 15;
-	gunner = (pose.state>>4) & 15;
-	armor = int((pose.state>>8) & 31);
-	shells = int((pose.state>>13) & 15);
-	pitch = float((pose.state>>17)&127)/80.f - 0.2f;
-	magazines = int((pose.state>>24)&3);
-	reload = (pose.state & (1u<<26)) ? 1.f : 0.f;
+	if (!armor) repair = 45.f;
 }
 
 simplegl::Mat4 Tank::CannonTransform(const simplegl::Mat4& hull, float yaw) const

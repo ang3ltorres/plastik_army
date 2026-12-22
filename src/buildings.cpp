@@ -26,7 +26,7 @@ bool Mission::Buy(int side, Vec3 p, bool preview)
 	const int tile = Tile(p);
 	if (tile < 0 || owners[unsigned(tile)] >= 0 || armies[unsigned(side)].plastik < 25) return false;
 	// A team that lost its final plot can reclaim its original HQ tile.
-	if (tile==Tile(map.flags[unsigned(side)]->home) && std::ranges::find(owners,side)==owners.end())
+	if (tile==Tile(map.flags[unsigned(side)].home) && std::ranges::find(owners,side)==owners.end())
 	{
 		if (!preview) { owners[unsigned(tile)] = side; armies[unsigned(side)].plastik -= 25; }
 		return true;
@@ -70,8 +70,8 @@ bool Mission::CanBuild(int side, Vec3 p, Structure type, const SquadMember* work
 		const int tile = Tile(at);
 		if (tile < 0 || owners[unsigned(tile)] != side || map.navigation.blocked[unsigned(map.navigation.Index(at))]) return false;
 	}
-	for (auto* flag : map.flags)
-		if (Range(flag->home,p)<radius+5) return false;
+	for (auto& flag : map.flags)
+		if (Range(flag.home,p)<radius+5) return false;
 	for (auto& army : armies)
 		for (unsigned i=0;i<army.sites.size();++i)
 		{
@@ -111,7 +111,7 @@ SquadMember* Mission::Builder(unsigned side)
 	for (unsigned i=side*squad; i<(side+1)*squad; ++i)
 	{
 		auto& u = roster[i];
-		if ((side || u.selected) && u.Alive() && u.tank && u.tank->Builder() && !u.work && int(i)!=controlled)
+		if ((!Human(side) || u.selected) && u.Alive() && u.tank && u.tank->Builder() && !u.work && !u.pilot)
 			return &u;
 	}
 	return nullptr;
@@ -148,7 +148,7 @@ void Mission::CancelWork(SquadMember& member)
 	if (!member.work) return;
 	armies[unsigned(member.soldier->team)].plastik += Cost(member.work->type);
 	member.work.reset();
-	if (member.soldier->team==Team::Green) Notify("Construction cancelled   /   PLASTIK returned");
+	if (member.soldier->team==Team(Side())) Notify("Construction cancelled   /   PLASTIK returned");
 }
 
 void Mission::Work(SquadMember& member, float dt)
@@ -163,7 +163,7 @@ void Mission::Work(SquadMember& member, float dt)
 	Construct(side,job.type,job.point);
 	member.work.reset();
 	RefreshRoutes();
-	if (!side) Notify("Construction complete");
+	if (side==Side()) Notify("Construction complete");
 }
 
 void Mission::Construct(unsigned side, Structure type, Vec3 p)
@@ -195,7 +195,9 @@ void Mission::Construct(unsigned side, Structure type, Vec3 p)
 			map.units[side*squad+slot]->spawn = p+Vec3{direction*(slot>=10 ? 10.f : 8.f),.05f,
 				p.z<0 ? -lane : lane};
 		}
-		if (controlled>=0 && int(side)==controlled/squad) player.spawn = roster[unsigned(controlled)].soldier->spawn;
+		for (auto& player : pilots)
+			if (player->controlled>=0 && player->team==Team(side))
+				player->spawn = roster[unsigned(player->controlled)].soldier->spawn;
 	}
 }
 
@@ -254,7 +256,7 @@ void Mission::DamageBuilding(std::size_t index, int damage)
 	});
 	if (empty) owners[unsigned(tile)] = -1;
 	RefreshRoutes();
-	if (!b.side) Notify(empty ? "Building lost   /   Plot now neutral" : "Building lost");
+	if (unsigned(b.side)==Side()) Notify(empty ? "Building lost   /   Plot now neutral" : "Building lost");
 }
 
 void Mission::Strike(Team attacker, std::optional<std::size_t> body, Vec3 hit, int damage, float blast)
@@ -287,7 +289,7 @@ void Mission::Rebuild(unsigned side)
 		return;
 	}
 	if (!Builder(side)) return;
-	const auto home = map.flags[side]->home;
+	const auto home = map.flags[side].home;
 	const auto type = !hq.built ? Structure::HQ : !force.sites[0].built ? Structure::Barracks :
 		!force.plants ? Structure::Generator : Structure::Depot;
 	if (type==Structure::Depot) return;
