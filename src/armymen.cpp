@@ -57,7 +57,7 @@ ArmyMen::Stance ArmyMen::StanceFor(Motion state) noexcept
 	constexpr float radius = 0.30f;
 	if (state == Motion::Crouch) return {{1.38f, radius}, 1.20f, 1.8f, false};
 	if (state == Motion::Prone) return {{0.64f, radius}, 0.49f, 0.75f, false};
-	return {{1.80f, radius}, 1.65f, 4.0f, true};
+	return {{1.80f, radius}, 1.65f, 2.4f, true};
 }
 
 bool ArmyMen::TrySetMotion(Motion next)
@@ -186,6 +186,7 @@ void Marksman::Update(float seconds, std::minstd_rand&)
 			character.respawn(spawn);
 			health = 4;
 			brain = {};
+			motion = Motion::Standing;
 		}
 		return;
 	}

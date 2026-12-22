@@ -30,7 +30,7 @@ struct Agent
 	Task task = Task::Seek;
 	simplegl::Vec3 velocity{};
 	float decision_time{};
-	float cooldown{};
+	float cooldown = -1.f;
 	simplegl::Vec3 last_position{};
 	float stalled{};
 	bool jump{};

@@ -1,6 +1,7 @@
 #include "map.hpp"
 #include "object.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 using simplegl::Vec3;
@@ -37,6 +38,7 @@ void Flag::Draw(const DrawContext& context) const
 void Map::Think(float seconds, std::span<const Target> players)
 {
 	shots.clear();
+	const float walk_speed = ArmyMen::StanceFor(Motion::Walking).move_speed;
 	for (auto* unit : units)
 	{
 		auto& agent = unit->brain;
@@ -54,6 +56,7 @@ void Map::Think(float seconds, std::span<const Target> players)
 				unit->objective = (int(unit->team)+1)%4;
 				agent.task = Task::Seek;
 				agent.velocity = {};
+				unit->motion = Motion::Standing;
 				continue;
 			}
 			if (!vehicle->driver && vehicle->armor && DistanceSquared(feet,path.position) <= 3.f*3.f)
@@ -71,9 +74,12 @@ void Map::Think(float seconds, std::span<const Target> players)
 			agent.task = Task::Board;
 
 			// Board from the side before the vehicle starts moving.
-			agent.velocity = (path.position-feet)*0.8f;
+			auto approach = path.position - feet;
+			approach.y = 0;
+			const float distance = std::sqrt(simplegl::dot(approach,approach));
+			agent.velocity = approach * (walk_speed / std::max(distance, 0.1f));
 			unit->heading = std::atan2(agent.velocity.x,agent.velocity.z);
-			unit->motion = Motion::Walking;
+			unit->motion = distance > 0 ? Motion::Walking : Motion::Standing;
 			continue;
 		}
 
@@ -96,10 +102,20 @@ void Map::Think(float seconds, std::span<const Target> players)
 		}
 		agent.task = flag.carrier == unit ? Task::Deliver : Task::Seek;
 		const auto goal = agent.task == Task::Deliver ? home.home : flag.home;
-		agent.Navigate(navigation, feet, goal, agent.task == Task::Deliver ? 9.f : 7.f);
+		// Walk through base areas and while firing. Carriers sprint all the way home.
+		const bool carrying = agent.task == Task::Deliver;
+		const bool near_base = DistanceSquared(feet, home.home) < 8.f*8.f ||
+			DistanceSquared(feet, goal) < 12.f*12.f;
+		// Hold the slower gait across the next firing decision to avoid a one-tick sprint.
+		const bool walk = !carrying && (near_base || agent.cooldown > -0.2f);
+		agent.Navigate(navigation, feet, goal, walk ? walk_speed : carrying ? 9.f : 7.f);
 		if (unit->character.on_platform()) agent.velocity = {};
-		unit->motion = agent.velocity == Vec3{} ? Motion::Standing : Motion::Running;
-		if (agent.velocity != Vec3{}) unit->heading = std::atan2(agent.velocity.x, agent.velocity.z);
+		if (agent.velocity == Vec3{}) unit->motion = Motion::Standing;
+		else
+		{
+			unit->motion = walk ? Motion::Walking : Motion::Running;
+			unit->heading = std::atan2(agent.velocity.x, agent.velocity.z);
+		}
 
 		// Aim independently of the route. Keep carrying the flag while under fire.
 		if (agent.cooldown > 0) continue;

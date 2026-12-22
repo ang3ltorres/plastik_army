@@ -16,6 +16,7 @@ units outside the player's view.
   runner's base scores one point, even if its own flag is away.
 - An eliminated carrier returns the flag to its original base. Foot soldiers
   respawn after three seconds. Players respawn immediately.
+- Soldiers walk around bases and during firefights, run across open ground and sprint home with captured flags. Walking speed is 2.4 units per second. Shift runs at five times that speed.
 - Soldiers shoot visible opponents within 32 world units. Four hits eliminate
   a soldier. Friendly fire is disabled. AI tank crews patrol without firing. A human gunner can fire the cannon.
 - This demo gives the flag task to bots. Human players can fight alongside
