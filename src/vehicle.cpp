@@ -16,14 +16,14 @@ static simplegl::Vec3 transform_point(const simplegl::Mat4& transform, simplegl:
 	};
 }
 
-Vehicle::Vehicle(const simplegl::Mesh3D& model, simplegl::Vec3 position, PatrolArea area, float speed, float turn_speed) :
-	mesh(model), patrol(position, area, speed, turn_speed)
+Vehicle::Vehicle(const simplegl::Mesh3D& model, simplegl::Vec3 position, simplegl::Vec3 destination, float speed, float turn_speed) :
+	mesh(model), patrol(position, destination, speed, turn_speed)
 {
 }
 
-void Vehicle::Update(float seconds, std::minstd_rand& random)
+void Vehicle::Update(float seconds, std::minstd_rand&)
 {
-	patrol.Update(seconds, random);
+	if (driver) patrol.Update(seconds);
 }
 
 TankModel::TankModel(simplegl::Renderer3D& renderer, const char* path)
@@ -59,8 +59,8 @@ TankModel::TankModel(simplegl::Renderer3D& renderer, const char* path)
 		barrel.max.z};
 }
 
-Tank::Tank(const TankModel& model, simplegl::Vec3 position, PatrolArea area) :
-	Vehicle(model.base, position, area, 1.5f, 1.9f),
+Tank::Tank(const TankModel& model, simplegl::Vec3 position, simplegl::Vec3 destination) :
+	Vehicle(model.base, position, destination, 5.0f, 1.9f),
 	parts(model),
 	previous_sweep_phase(std::remainder(position.z * 0.33f, full_turn)),
 	sweep_phase(previous_sweep_phase)
@@ -69,6 +69,7 @@ Tank::Tank(const TankModel& model, simplegl::Vec3 position, PatrolArea area) :
 
 void Tank::Update(float seconds, std::minstd_rand& random)
 {
+	if (!driver) return;
 	Vehicle::Update(seconds, random);
 	previous_sweep_phase = sweep_phase;
 	sweep_phase = std::remainder(sweep_phase + 1.25f * seconds, full_turn);
@@ -108,7 +109,7 @@ void Tank::Draw(const DrawContext& context) const
 		* simplegl::translation(parts.turret_pivot * -1.0f);
 	const auto cannon = sweep * parts.cannon_rest * simplegl::translation(parts.cannon_pivot)
 		* simplegl::rotation_x(cannon_pitch) * simplegl::translation(parts.cannon_pivot * -1.0f);
-	context.DrawMesh(mesh, hull);
-	context.DrawMesh(parts.turret, sweep * parts.turret_rest);
-	context.DrawMesh(parts.cannon, cannon);
+	context.DrawMesh(mesh, hull, TeamColor(team));
+	context.DrawMesh(parts.turret, sweep * parts.turret_rest, TeamColor(team));
+	context.DrawMesh(parts.cannon, cannon, TeamColor(team));
 }

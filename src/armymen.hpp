@@ -1,10 +1,13 @@
 #pragma once
 
 #include "world.hpp"
+#include "ai.hpp"
 
 #include <simplegl/physics.hpp>
 
 #include <array>
+
+class Tank;
 
 struct SoldierModel
 {
@@ -27,7 +30,6 @@ struct SoldierAnimation
 class ArmyMen : public WorldEntity
 {
 public:
-	enum class Team { Ally, Enemy };
 
 	struct Stance
 	{
@@ -74,6 +76,8 @@ public:
 
 	[[nodiscard]] simplegl::Vec3 Forward() const;
 
+	simplegl::Vec3 spawn{0,-1,10};
+	int health = 4;
 	WeaponView weapon_view;
 	simplegl::Vec3 walk_velocity{};
 	float yaw{};
@@ -85,7 +89,7 @@ class Marksman final : public ArmyMen
 {
 public:
 	Marksman(simplegl::PhysicsWorld& world, const SoldierModel& model, Team assigned_team,
-		simplegl::Vec3 position, PatrolArea bounds);
+		simplegl::Vec3 position);
 
 	void Update(float seconds, std::minstd_rand& random) override;
 	void Draw(const DrawContext& context) const override;
@@ -94,12 +98,13 @@ public:
 
 	const SoldierModel& model;
 	mutable SoldierAnimation animation;
-	float pause{};
-	float speed = 2.0f;
-	PatrolArea area;
-	simplegl::Vec3 target;
-	simplegl::Vec3 last_position;
-	simplegl::Vec3 walk_velocity{};
+	Agent brain;
+	simplegl::Vec3 spawn;
 	float heading{};
-	float decision_time{};
+	Tank* assignment{};
+	int health = 4;
+	float recovery{};
+	int objective{};
+	[[nodiscard]] bool Active() const;
+	void Hit() override;
 };

@@ -49,6 +49,7 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets) :
 Map::Map(simplegl::Renderer3D& renderer, const std::string& assets, const simplegl::MeshData& terrain_data) :
 	terrain(renderer.create_mesh(terrain_data)),
 	physics(terrain_data),
+	navigation(physics, {-378,-1.83332f,-510}, 229, 229, 3.0f),
 	cube(renderer.create_mesh(make_unit_cube())),
 	soldier(renderer, (assets + "sarge.glb").c_str()),
 	tank(renderer, (assets + "tank.glb").c_str()),
@@ -63,20 +64,53 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets, const simple
 
 void Map::Populate()
 {
-	// The spawn building has a raised floor. The patrol areas are on the road outside.
 	constexpr float building_floor_y = -1.50f;
 	constexpr float road_y = -1.83332f;
-	entities.reserve(9);
-	entities.push_back(std::make_unique<Marksman>(physics, soldier, ArmyMen::Team::Ally,
-		simplegl::Vec3{-2.5f, road_y, -13.5f}, PatrolArea{-4.0f, -1.5f, -19.0f, -12.0f}));
-	entities.push_back(std::make_unique<Marksman>(physics, soldier, ArmyMen::Team::Enemy,
-		simplegl::Vec3{2.5f, road_y, -17.0f}, PatrolArea{1.5f, 4.0f, -23.0f, -15.0f}));
-	entities.push_back(std::make_unique<Marksman>(physics, soldier, ArmyMen::Team::Ally,
-		simplegl::Vec3{-1.0f, road_y, -28.5f}, PatrolArea{-2.0f, 2.0f, -33.0f, -27.0f}));
-	entities.push_back(std::make_unique<Tank>(tank,
-		simplegl::Vec3{-5.5f, road_y, -22.0f}, PatrolArea{-7.5f, -4.5f, -30.0f, -12.0f}));
-	entities.push_back(std::make_unique<Tank>(tank,
-		simplegl::Vec3{5.5f, road_y, -26.5f}, PatrolArea{4.5f, 7.5f, -33.0f, -25.0f}));
+	// Barracks, western plain, southern perimeter and eastern lowlands.
+	struct Sector { float x, z; std::array<float,2> lanes; float start, end; };
+	constexpr std::array sectors{
+		Sector{0,-21, {-8,4}, -42,-118},
+		Sector{-288,-102, {-312,-264}, -102,-186},
+		Sector{-210,-390, {-231,-176}, -390,-312},
+		Sector{210,-192, {235,255}, -192,-291}
+	};
+	const auto ground = [&](float x, float z) {
+		const float y = 6 - 14*physics.cast_ray({x,6,z},{0,-14,0}).value();
+		return simplegl::Vec3{x,y,z};
+	};
+	entities.reserve(40);
+	for (std::size_t i = 0; i < flags.size(); ++i)
+	{
+		const auto team = static_cast<Team>(i);
+		const auto& sector = sectors[i];
+		const auto base = ground(sector.x,sector.z);
+		auto flag = std::make_unique<Flag>(team, base, cube);
+		flags[i] = flag.get();
+		entities.push_back(std::move(flag));
+
+		const auto recruit = [&](simplegl::Vec3 spawn) {
+			auto unit = std::make_unique<Marksman>(physics, soldier, team, spawn);
+			unit->brain.decision_time = float(units.size() % 6) / 60.f;
+			units.push_back(unit.get());
+			entities.push_back(std::move(unit));
+			return units.back();
+		};
+		for (int j = 0; j < 4; ++j)
+		{
+			auto* runner = recruit(base + simplegl::Vec3{float(j)*3.f-4.5f,0,3.f});
+			runner->objective = int(i) ^ (1 + j % 3);
+		}
+		// Separate lanes leave room for the hull to turn at either end.
+		for (float x : sector.lanes)
+		{
+			const auto start = ground(x,sector.start);
+			auto vehicle = std::make_unique<Tank>(tank, start, ground(x,sector.end));
+			vehicle->team = team;
+			auto* driver = recruit(start + simplegl::Vec3{x < sector.x ? -4.5f : 4.5f,0,0});
+			driver->assignment = vehicle.get();
+			entities.push_back(std::move(vehicle));
+		}
+	}
 
 	entities.push_back(std::make_unique<PetrolBarrel>(simplegl::Vec3{1.5f, building_floor_y, 4.0f},
 		intact_barrel, destroyed_barrel, cube));

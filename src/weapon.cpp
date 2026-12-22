@@ -7,11 +7,11 @@
 
 void ShotEffects::Add(const Shot& shot)
 {
-	projectiles[next] = {shot.origin, shot.origin, shot.direction, Shot::range};
+	projectiles[next] = {shot.origin, shot.origin, shot.direction, Shot::range, 0, shot.team};
 	next = (next + 1) % projectiles.size();
 }
 
-void ShotEffects::Update(Map& map, float seconds, bool apply_damage)
+void ShotEffects::Update(Map& map, float seconds, bool apply_damage, Player& player)
 {
 	for (auto& projectile : projectiles)
 	{
@@ -34,6 +34,30 @@ void ShotEffects::Update(Map& map, float seconds, bool apply_damage)
 			{
 				hit = fraction;
 				target = entity.get();
+			}
+		}
+		// Clip the swept bullet against the nearest opposing soldier.
+		const auto intersect = [&](const ArmyMen& soldier) {
+			if (soldier.team == projectile.team) return false;
+			const auto local = projectile.position - soldier.character.feet();
+			const float height = ArmyMen::StanceFor(soldier.motion).capsule.height;
+			const float t = std::clamp(-(local.x*step.x + local.z*step.z) /
+				std::max(1e-8f, step.x*step.x + step.z*step.z), 0.f, 1.f);
+			const auto point = local + step*t;
+			if ((hit && t >= *hit) || point.y < 0 || point.y > height ||
+				point.x*point.x + point.z*point.z > 0.09f) return false;
+			hit = t;
+			return true;
+		};
+		for (auto* unit : map.units)
+			if (unit->Active() && intersect(*unit)) target = unit;
+		if (intersect(player))
+		{
+			target = nullptr;
+			if (--player.health == 0)
+			{
+				player.health = 4;
+				player.character.respawn(player.spawn);
 			}
 		}
 		if (hit)

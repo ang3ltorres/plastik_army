@@ -23,7 +23,7 @@ class Multiplayer
 {
 public:
 	static constexpr std::size_t capacity = 8;
-	static constexpr std::size_t actor_capacity = 24;
+	static constexpr std::size_t actor_capacity = 40;
 	using Clock = std::chrono::steady_clock;
 
 	struct Participant

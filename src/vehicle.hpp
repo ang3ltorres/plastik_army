@@ -2,15 +2,19 @@
 
 #include "world.hpp"
 
+class Marksman;
+
 class Vehicle : public WorldEntity
 {
 public:
 	void Update(float seconds, std::minstd_rand& random) override;
 
-	Vehicle(const simplegl::Mesh3D& model, simplegl::Vec3 position, PatrolArea area, float speed, float turn_speed);
+	Vehicle(const simplegl::Mesh3D& model, simplegl::Vec3 position, simplegl::Vec3 destination, float speed, float turn_speed);
 
 	const simplegl::Mesh3D& mesh;
 	Patrol patrol;
+	Marksman* driver{};
+	Team team = Team::Green;
 };
 
 struct TankModel
@@ -34,7 +38,7 @@ struct TankModel
 class Tank final : public Vehicle
 {
 public:
-	Tank(const TankModel& parts, simplegl::Vec3 position, PatrolArea area);
+	Tank(const TankModel& parts, simplegl::Vec3 position, simplegl::Vec3 destination);
 	void Update(float seconds, std::minstd_rand& random) override;
 	void Draw(const DrawContext& context) const override;
 	[[nodiscard]] ActorPose NetworkPose() const override;

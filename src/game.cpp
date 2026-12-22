@@ -26,9 +26,16 @@ Game::Game(const MultiplayerOptions& options) :
 	map(scene, asset_directory()),
 	player(map.Physics(), scene, (asset_directory() + "rifle.glb").c_str()),
 	hud_font(renderer, (asset_directory() + "comic.ttf").c_str(),
-		{.pixel_size = 42, .characters = U"ABCDEFGHIJKLMNOPQRSTUVWXYZ:0123456789./-", .atlas_width = 256}),
+		{.pixel_size = 24, .characters = U"ABCDEFGHIJKLMNOPQRSTUVWXYZ:0123456789./-", .atlas_width = 256}),
 	window(SDL_GetWindowFromID(renderer.window_id()))
 {
+	// Reuse the navigation samples for the overview. Upload once per map.
+	const auto& grid = map.navigation;
+	std::vector<simplegl::Color> pixels;
+	pixels.reserve(grid.blocked.size());
+	for (const auto wall : grid.blocked)
+		pixels.push_back(wall ? simplegl::Color{16,22,31,225} : simplegl::Color{76,90,97,210});
+	overview = renderer.create_texture({grid.width,grid.height}, pixels);
 	SDL_SetWindowRelativeMouseMode(window, true);
 
 	// The loaded sound keeps the audio engine state alive after setup.
@@ -156,9 +163,25 @@ bool Game::Update()
 	{
 		constexpr float seconds = static_cast<float>(physics_step);
 		const bool simulate_world = !multiplayer.IsClient() || !multiplayer.transport;
-		shot_effects.Update(map, seconds, simulate_world);
+		shot_effects.Update(map, seconds, simulate_world, player);
 		if (simulate_world)
 		{
+			std::array<Map::Target, Multiplayer::capacity> targets;
+			std::size_t count = 0;
+			const auto observe = [&](Team team, simplegl::Vec3 feet, Motion motion) {
+				const float height = ArmyMen::StanceFor(motion).capsule.height;
+				targets[count++] = {team, feet + simplegl::Vec3{0,height*0.55f,0}};
+			};
+			observe(player.team, player.character.feet(), player.motion);
+			for (std::size_t slot = 0; slot < remote_characters.size() && count < targets.size(); ++slot)
+				if (remote_characters[slot])
+					observe(PlayerTeam(slot), remote_characters[slot]->feet(), network_view.players[slot].pose.motion);
+			map.Think(seconds, std::span(targets).first(count));
+			for (const auto& shot : map.shots)
+			{
+				shot_effects.Add(shot);
+				multiplayer.SendShot(shot);
+			}
 			for (const auto& entity : map.Entities()) entity->Update(seconds, random);
 		}
 		map.UpdateCollisions(simulate_world);
@@ -181,7 +204,7 @@ void Game::Fire()
 	const simplegl::Vec3 right{-forward.z, 0, forward.x};
 	const auto origin = view.eye + forward * 0.12f + right * 0.23f - simplegl::Vec3{0, 0.25f, 0};
 	const auto aim = view.eye + view.direction * 20.0f - origin;
-	const Shot shot{origin, aim * (1.0f / std::sqrt(simplegl::dot(aim, aim)))};
+	const Shot shot{origin, aim * (1.0f / std::sqrt(simplegl::dot(aim, aim))), player.team};
 	shot_effects.Add(shot);
 	multiplayer.SendShot(shot);
 }
@@ -206,8 +229,10 @@ void Game::UpdateMultiplayer()
 	if (multiplayer.IsClient() && multiplayer.local_slot && multiplayer.local_slot != old_slot)
 	{
 		const auto slot = *multiplayer.local_slot;
-		// Give each joining player a start along the barracks aisle.
-		player.character.respawn({slot % 2 == 0 ? -0.55f : 0.55f, -1.0f, 10.0f - 1.65f * static_cast<float>(slot)});
+		player.team = PlayerTeam(slot);
+		const auto base = map.flags[static_cast<std::size_t>(player.team)]->home;
+		player.spawn = base + simplegl::Vec3{slot < 4 ? -1.f : 1.f,0.1f,5.f};
+		player.character.respawn(player.spawn);
 	}
 	network_view = multiplayer.Sample();
 	// Remote players participate in local capsule sweeps at their latest LAN pose.
@@ -268,7 +293,7 @@ void Game::Draw()
 		const auto& remote = network_view.players[slot];
 		if (!remote_characters[slot]) continue;
 		const auto body = simplegl::translation(remote.pose.position) * simplegl::rotation_y(-remote.pose.heading);
-		remote_animations[slot].Draw(context, map.soldier, body, {6, 100, 206}, remote.pose.equipped, remote.pose.motion);
+		remote_animations[slot].Draw(context, map.soldier, body, TeamColor(PlayerTeam(slot)), remote.pose.equipped, remote.pose.motion);
 	}
 	shot_effects.Draw(context, map.cube);
 	player.DrawFirstPerson(renderer, scene, aspect, aiming);
@@ -278,6 +303,32 @@ void Game::Draw()
 	renderer.fill_rect({x - 2.5f, y - 2.5f, 5, 5}, {0, 0, 0, 180});
 	renderer.fill_rect({x - 1.5f, y - 1.5f, 3, 3}, {255, 255, 255});
 	renderer.end();
+}
+
+void Game::DrawOverview(simplegl::Vec3 feet)
+{
+	const auto& grid = map.navigation;
+	const auto size = renderer.framebuffer_size();
+	const float width = std::min(210.f, float(size.width)*0.21f);
+	const float left = float(size.width)-width-12;
+	const float scale = width / float(grid.width);
+	renderer.draw(overview, {left,12,width,scale*float(grid.height)});
+	const auto mark = [&](simplegl::Vec3 point, float diameter, simplegl::Color color) {
+		const auto offset = (point-grid.origin)*(scale/grid.step);
+		renderer.fill_rect({left+offset.x-diameter/2,12+offset.z-diameter/2,diameter,diameter},color);
+	};
+	for (auto* unit : map.units)
+		if (unit->Active()) mark(unit->character.feet(), 3, TeamColor(unit->team));
+	for (const auto& tank : map.tanks)
+		mark(tank.actor->patrol.position, 5, TeamColor(tank.actor->team));
+	for (auto* flag : map.flags)
+	{
+		mark(flag->home, 9, TeamColor(flag->team));
+		mark(flag->home, 6, {15,18,22});
+		mark(flag->position, 5, TeamColor(flag->team));
+	}
+	mark(feet, 6, {255,255,255});
+	mark(feet + player.Forward()*24, 3, {255,255,255});
 }
 
 void Game::DrawHud(simplegl::Vec3 feet)
@@ -292,6 +343,18 @@ void Game::DrawHud(simplegl::Vec3 feet)
 	renderer.set_blend(simplegl::Blend::alpha);
 	hud_font.draw(renderer, hud_text.data(), {17, 17}, {0, 0, 0, 255});
 	hud_font.draw(renderer, hud_text.data(), {16, 16});
+	DrawOverview(feet);
+	constexpr std::array labels{"GREEN", "TAN", "BLUE", "GRAY"};
+	for (std::size_t i = 0; i < map.flags.size(); ++i)
+	{
+		char text[24];
+		std::snprintf(text, sizeof(text), "%s %u", labels[i], unsigned(map.flags[i]->score));
+		const float x = 16 + float(i)*142;
+		const float y = 16 + 3*hud_font.line_height();
+		renderer.fill_rect({x-4,y,138,hud_font.line_height()}, {10,15,22,185});
+		hud_font.draw(renderer, text, {x+2,y+2}, {0,0,0,255});
+		hud_font.draw(renderer, text, {x,y}, team_colors[i]);
+	}
 	if (multiplayer.status != Multiplayer::Status::Offline)
 	{
 		char label[64];

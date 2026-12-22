@@ -21,6 +21,7 @@ public:
 	[[nodiscard]] bool IsAiming() const;
 	void Draw();
 	void DrawHud(simplegl::Vec3 feet);
+	void DrawOverview(simplegl::Vec3 feet);
 	void UpdateMultiplayer();
 	void Fire();
 
@@ -29,6 +30,7 @@ public:
 	simplegl::Renderer renderer;
 	simplegl::Renderer3D scene;
 	Map map;
+	simplegl::Texture overview;
 	Player player;
 	std::array<std::optional<simplegl::Character>, Multiplayer::capacity> remote_characters;
 	std::array<SoldierAnimation, Multiplayer::capacity> remote_animations;

@@ -69,7 +69,7 @@ bool ArmyMen::TrySetMotion(Motion next)
 }
 
 Player::Player(simplegl::PhysicsWorld& world, simplegl::Renderer3D& scene, const char* rifle_path) :
-	ArmyMen(world, {0, -1, 10}, Team::Ally), weapon_view(scene, rifle_path)
+	ArmyMen(world, {0, -1, 10}, Team::Green), weapon_view(scene, rifle_path)
 {
 }
 
@@ -154,88 +154,64 @@ void Player::DrawFirstPerson(simplegl::Renderer& renderer, simplegl::Renderer3D&
 }
 
 Marksman::Marksman(simplegl::PhysicsWorld& world, const SoldierModel& soldier, Team assigned_team,
-	simplegl::Vec3 position, PatrolArea bounds) :
-	ArmyMen(world, position, assigned_team), model(soldier), area(bounds), target(position), last_position(position)
+	simplegl::Vec3 position) :
+	ArmyMen(world, position, assigned_team), model(soldier), spawn(position)
 {
-	// Stagger the patrols so the soldiers do not march in lockstep.
 	animation.phase_offset = std::abs(position.x * 0.31 + position.z * 0.17);
 }
 
-void Marksman::Update(float seconds, std::minstd_rand& random)
+bool Marksman::Active() const
 {
-	if (pause > 0.0f)
-	{
-		pause -= seconds;
-		character.move({});
-		return;
-	}
-	if (!StanceFor(motion).upright && !TrySetMotion(Motion::Standing)) return;
-	// Stand still relative to a vehicle while riding it.
-	if (character.on_platform())
-	{
-		motion = Motion::Standing;
-		character.move({});
-		decision_time = 0;
-		return;
-	}
+	return brain.task != Agent::Task::Drive && brain.task != Agent::Task::Recover;
+}
 
-	// Steer at 10 Hz. Jolt handles collisions and gravity at the full physics rate.
-	decision_time -= seconds;
-	if (decision_time <= 0)
+void Marksman::Hit()
+{
+	if (Active() && --health == 0)
 	{
-		constexpr float interval = 0.1f;
-		decision_time += interval;
-		const auto feet = character.feet();
-		auto offset = target - feet;
-		offset.y = 0;
-		const auto progress = feet - last_position;
-		const bool arrived = simplegl::dot(offset, offset) <= speed * speed * interval * interval;
-		if (arrived || simplegl::dot(progress, progress) < 0.001f)
-		{
-			// Reconsider the waypoint when it is reached or blocked.
-			target = area.RandomPoint(feet.y, random);
-			offset = target - feet;
-			speed = std::bernoulli_distribution(0.25)(random) ? 4.0f : 2.0f;
-			// Occasionally stop to watch the road at a waypoint.
-			if (arrived && motion != Motion::Standing && std::bernoulli_distribution(0.4)(random))
-			{
-				constexpr std::array stops{Motion::Standing, Motion::Crouch, Motion::Prone};
-				const auto next = stops[std::uniform_int_distribution<std::size_t>(0, stops.size() - 1)(random)];
-				if (!TrySetMotion(next)) motion = Motion::Standing;
-				pause = 2.0f;
-				decision_time = 0;
-				character.move({});
-				return;
-			}
-		}
-		last_position = feet;
-		const float distance = std::sqrt(simplegl::dot(offset, offset));
-		walk_velocity = offset * (speed / std::max(distance, speed * interval));
-		heading = std::atan2(offset.x, offset.z);
+		brain.task = Agent::Task::Recover;
+		recovery = 3;
+		brain.velocity = {};
 	}
-	motion = speed > 2.0f ? Motion::Running : Motion::Walking;
-	character.move(walk_velocity);
+}
+
+void Marksman::Update(float seconds, std::minstd_rand&)
+{
+	if (!Active())
+	{
+		// A seated or respawning soldier must not leave a solid capsule on the road.
+		character.set_external_position(spawn - simplegl::Vec3{0,100,0});
+		if (brain.task == Agent::Task::Recover && (recovery -= seconds) <= 0)
+		{
+			character.respawn(spawn);
+			health = 4;
+			brain = {};
+		}
+		return;
+	}
+	character.move(brain.velocity, brain.jump);
+	brain.jump = false;
 }
 
 void Marksman::Draw(const DrawContext& context) const
 {
-	const auto color = team == Team::Ally ? simplegl::Color{8, 156, 14} : simplegl::Color{198, 73, 4};
-	// Patrol points along +Z. The avatar and rifle use -Z as their forward axis.
+	if (!Active()) return;
 	const auto body = simplegl::translation(character.feet(context.interpolation))
 		* simplegl::rotation_y(heading + std::numbers::pi_v<float>);
-	animation.Draw(context, model, body, color, equipped_weapon, motion);
+	animation.Draw(context, model, body, TeamColor(team), equipped_weapon, motion);
 }
 
 ActorPose Marksman::NetworkPose() const
 {
-	return {.position = character.feet(), .heading = heading, .equipped = equipped_weapon, .motion = motion};
+	return {.position = character.feet(), .heading = heading, .phase = Active() ? 0.f : 1.f,
+		.equipped = equipped_weapon, .motion = motion};
 }
 
 void Marksman::SetNetworkPose(const ActorPose& pose)
 {
 	character.set_external_position(pose.position, StanceFor(pose.motion).capsule);
+	brain.task = pose.phase > 0.5f ? Agent::Task::Recover : Agent::Task::Seek;
 	motion = pose.motion;
 	heading = pose.heading;
-	decision_time = 0;
 	equipped_weapon = pose.equipped;
 }

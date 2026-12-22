@@ -2,9 +2,11 @@
 
 #include <simplegl/mesh3d.hpp>
 #include <array>
+#include "team.hpp"
 
 struct DrawContext;
 class Map;
+class Player;
 
 enum class Weapon { None = 0, Rifle = 1 };
 
@@ -14,12 +16,13 @@ struct Shot
 	static constexpr float speed = 80.0f;
 	simplegl::Vec3 origin{};
 	simplegl::Vec3 direction{};
+	Team team = Team::Green;
 };
 
 struct ShotEffects
 {
 	void Add(const Shot& shot);
-	void Update(Map& map, float seconds, bool apply_damage);
+	void Update(Map& map, float seconds, bool apply_damage, Player& player);
 	void Draw(const DrawContext& context, const simplegl::Mesh3D& cube) const;
 
 	struct Projectile
@@ -29,6 +32,7 @@ struct ShotEffects
 		simplegl::Vec3 direction{};
 		float remaining{};
 		float impact_time{};
+		Team team{};
 	};
 	std::array<Projectile, 192> projectiles{};
 	std::size_t next{};

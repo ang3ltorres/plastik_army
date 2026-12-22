@@ -1,0 +1,20 @@
+#pragma once
+
+#include <simplegl/simplegl.hpp>
+#include <array>
+
+enum class Team { Green, Tan, Blue, Gray };
+inline constexpr std::array team_colors{
+	simplegl::Color{8,156,14}, simplegl::Color{215,166,99},
+	simplegl::Color{6,100,206}, simplegl::Color{155,155,155}
+};
+
+constexpr simplegl::Color TeamColor(Team team)
+{
+	return team_colors[static_cast<std::size_t>(team)];
+}
+
+constexpr Team PlayerTeam(std::size_t slot)
+{
+	return static_cast<Team>(slot % team_colors.size());
+}
