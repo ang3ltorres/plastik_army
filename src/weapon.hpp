@@ -9,7 +9,29 @@ struct DrawContext;
 class Map;
 class Player;
 
-enum class Weapon { None = 0, Rifle = 1 };
+enum class Weapon { None, Rifle, Auto, Bazooka, Frag, Flame, Mortar, M60 };
+
+struct WeaponSpec
+{
+	const char* name;
+	const char* mesh;
+	int capacity;
+	bool automatic;
+	float interval, speed, range, gravity{}, blast{};
+};
+
+inline constexpr WeaponSpec arsenal[]{
+	{"Unarmed", "", 0, false, 0, 0, 0},
+	{"M16 Semi-Rifle", "rifle", 30, false, .16f, 80, 80},
+	{"M16 Auto-Rifle", "rifle", 30, true, .10f, 80, 80},
+	{"M1 Bazooka", "bazooka", 1, false, .8f, 45, 120, 0, 6},
+	{"FRAG Grenade", "frag", 1, false, .6f, 20, 65, 14, 7},
+	{"Flamethrower", "flame", 60, true, .06f, 27, 14, 0, 1.8f},
+	{"Mortar", "mortar", 1, false, 1, 36, 180, 15, 9},
+	{"M-60", "m60", 60, true, .13f, 95, 105}
+};
+
+constexpr const WeaponSpec& Spec(Weapon id) { return arsenal[unsigned(id)]; }
 
 struct Shot
 {
@@ -19,6 +41,7 @@ struct Shot
 	simplegl::Vec3 direction{};
 	Team team = Team::Green;
 	bool shell{};
+	Weapon weapon = Weapon::Rifle;
 };
 
 struct PlayerTarget
@@ -56,6 +79,7 @@ struct ShotEffects
 		float impact_time{};
 		Team team{};
 		bool shell{};
+		Weapon weapon = Weapon::Rifle;
 	};
 	static constexpr std::size_t capacity = 192;
 	std::array<Projectile, capacity> projectiles{};
@@ -72,5 +96,5 @@ struct WeaponView
 		bool aiming, simplegl::Vec3 sway, float recoil) const;
 	void DrawHeld(const DrawContext& context, Weapon equipped, const simplegl::Mat4& body) const;
 
-	simplegl::Mesh3D rifle;
+	std::array<simplegl::Mesh3D,std::size(arsenal)> meshes;
 };

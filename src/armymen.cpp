@@ -47,7 +47,7 @@ void SoldierAnimation::Draw(const DrawContext& context, const SoldierModel& mode
 				pose[i].values[j] = std::lerp(from[i].values[j], pose[i].values[j], blend);
 	}
 	// Move the grip and the arms it controls together, around the shoulder.
-	if (equipped == Weapon::Rifle && kick > 0)
+	if (equipped != Weapon::None && kick > 0)
 	{
 		auto& grip = pose[model.grip];
 		grip = grip * simplegl::translation({0,1.414f,0.055f*kick})
@@ -76,9 +76,19 @@ bool ArmyMen::TrySetMotion(Motion next)
 	return true;
 }
 
+void ArmyMen::Equip(Weapon weapon)
+{
+	if (weapon == equipped_weapon || reload > 0) return;
+	inventory[unsigned(equipped_weapon)] = {rounds,magazines};
+	const auto ammo = inventory[unsigned(weapon)];
+	equipped_weapon = weapon;
+	rounds = ammo.rounds < 0 ? Spec(weapon).capacity : ammo.rounds;
+	magazines = ammo.magazines;
+}
+
 void ArmyMen::Reload()
 {
-	if (!health || equipped_weapon != Weapon::Rifle || rounds == capacity || !magazines || reload > 0) return;
+	if (!health || equipped_weapon == Weapon::None || rounds == Spec(equipped_weapon).capacity || !magazines || reload > 0) return;
 	// A partial magazine is discarded as soon as the reload starts.
 	rounds = 0;
 	--magazines;
@@ -99,10 +109,11 @@ void ArmyMen::Tick(float seconds)
 	if (recovery > 0 && (recovery -= seconds) <= 0)
 	{
 		health = full_health;
-		rounds = capacity;
+		inventory = {};
+		equipped_weapon = Weapon::Rifle;
+		rounds = Spec(equipped_weapon).capacity;
 		magazines = reserves;
 		cooldown = recoil = reload = recovery = 0;
-		equipped_weapon = Weapon::Rifle;
 		motion = Motion::Standing;
 		character.set_external_position(spawn, StanceFor(motion).capsule);
 		character.respawn(spawn);
@@ -110,7 +121,7 @@ void ArmyMen::Tick(float seconds)
 	if (reload > 0 && (reload -= seconds) <= 0)
 	{
 		reload = 0;
-		rounds = capacity;
+		rounds = Spec(equipped_weapon).capacity;
 	}
 	cooldown = std::max(0.f,cooldown-seconds);
 	recoil *= std::exp(-10.f*seconds);
@@ -120,7 +131,7 @@ void ArmyMen::Tick(float seconds)
 std::optional<Shot> ArmyMen::FireRifle(simplegl::Vec3 eye, simplegl::Vec3 aim,
 	bool aiming, std::minstd_rand& random)
 {
-	if (!health || equipped_weapon != Weapon::Rifle || reload > 0 || !rounds || cooldown > 0.0001f)
+	if (!health || equipped_weapon == Weapon::None || reload > 0 || !rounds || cooldown > 0.0001f)
 		return {};
 	using simplegl::Vec3;
 	const auto length = [](Vec3 v) { return std::sqrt(simplegl::dot(v,v)); };
@@ -142,9 +153,18 @@ std::optional<Shot> ArmyMen::FireRifle(simplegl::Vec3 eye, simplegl::Vec3 aim,
 	const auto direction = delta*(1.f/std::max(length(delta),0.001f))
 		+ right*(radius*std::cos(angle)) + up*(radius*std::sin(angle) + recoil*0.044f);
 	recoil = std::min(1.f, recoil + support*(aiming ? 0.45f : 0.76f));
-	cooldown = 0.1f;
+	const auto& spec = Spec(equipped_weapon);
+	cooldown = spec.interval;
 	if (--rounds == 0) Reload();
-	return Shot{origin, direction*(1.f/length(direction)), team};
+	auto launch = direction*(1.f/length(direction));
+	if (spec.gravity)
+	{
+		// Add elevation to the sight line, retaining vertical aiming control.
+		const float pitch = std::clamp(std::asin(std::clamp(launch.y,-1.f,1.f)) +
+			(equipped_weapon == Weapon::Mortar ? 1.05f : .42f),-1.5f,1.5f);
+		launch = Vec3{right.z*std::cos(pitch),std::sin(pitch),-right.x*std::cos(pitch)};
+	}
+	return Shot{origin, launch, team, false, equipped_weapon};
 }
 
 // Crew commands occupy bits 0-10. Replicate recoil without growing LAN snapshots.

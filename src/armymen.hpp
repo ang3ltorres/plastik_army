@@ -48,6 +48,10 @@ public:
 
 	simplegl::Character character;
 	Team team;
+	Team attacker{};
+	struct Ammo { int rounds = -1, magazines = 4; };
+	std::array<Ammo,std::size(arsenal)> inventory{};
+	void Equip(Weapon weapon);
 	Weapon equipped_weapon = Weapon::Rifle;
 	simplegl::Vec3 spawn;
 	static constexpr int full_health = 4, capacity = 30, reserves = 4;

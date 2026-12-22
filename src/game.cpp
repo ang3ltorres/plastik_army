@@ -66,7 +66,7 @@ void Game::Run()
 
 bool Game::IsAiming() const
 {
-	return (!mission || !mission->Strategic()) && (gunner || (!vehicle && player.equipped_weapon == Weapon::Rifle)) &&
+	return (!mission || !mission->Strategic()) && (gunner || (!vehicle && player.equipped_weapon != Weapon::None)) &&
 		(SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0 &&
 		(SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_RMASK) != 0;
 }
@@ -248,7 +248,7 @@ bool Game::Update()
 	}
 	UpdateMultiplayer();
 	const bool held = SDL_GetWindowRelativeMouseMode(window) && (SDL_GetMouseState(nullptr,nullptr) & SDL_BUTTON_LMASK);
-	if ((shot_requested || held) && (flags & SDL_WINDOW_INPUT_FOCUS)) Fire();
+	if ((shot_requested || (held && Spec(player.equipped_weapon).automatic)) && (flags & SDL_WINDOW_INPUT_FOCUS)) Fire();
 	shot_requested = false;
 	return true;
 }

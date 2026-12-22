@@ -57,6 +57,7 @@ public:
 
 	// Zero denotes an available seat. Humans use their LAN slot plus one.
 	unsigned human_driver{}, gunner{};
+	Team attacker{};
 	int armor = 20;
 	int shells = 12, magazines = 3;
 	float reload{};

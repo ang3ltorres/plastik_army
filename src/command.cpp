@@ -184,6 +184,11 @@ bool Game::MissionEvent(const SDL_Event& event)
 	if (code == SDL_SCANCODE_TAB) { ToggleControl(); return true; }
 	if (!m.Strategic())
 	{
+		if (code == SDL_SCANCODE_0 || (code >= SDL_SCANCODE_1 && code <= SDL_SCANCODE_7))
+		{
+			if (!vehicle) player.Equip(code == SDL_SCANCODE_0 ? Weapon::None : Weapon(1+code-SDL_SCANCODE_1));
+			return true;
+		}
 		if (code == SDL_SCANCODE_E)
 		{
 			m.Board();

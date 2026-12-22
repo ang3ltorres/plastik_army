@@ -4,10 +4,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
 
 void ShotEffects::Add(const Shot& shot)
 {
-	projectiles[next] = {shot.origin, shot.origin, shot.direction, shot.shell ? 300.f : Shot::range, 0, shot.team, shot.shell};
+	projectiles[next] = {shot.origin, shot.origin, shot.direction, shot.shell ? 300.f : Spec(shot.weapon).range, 0, shot.team, shot.shell, shot.weapon};
 	next = (next + 1) % projectiles.size();
 }
 
@@ -24,7 +25,9 @@ void ShotEffects::Update(Map& map, float seconds, bool apply_damage, Player& pla
 		}
 
 		projectile.previous = projectile.position;
-		const float distance = std::min(Shot::speed * seconds, projectile.remaining);
+		const auto& spec = Spec(projectile.weapon);
+		const float distance = std::min(spec.speed * seconds, projectile.remaining);
+		projectile.direction.y -= spec.gravity*seconds/spec.speed;
 		const auto step = projectile.direction * distance;
 		// Sweep only this tick's travel so thin walls still stop the projectile.
 		std::optional<std::size_t> body;
@@ -75,22 +78,54 @@ void ShotEffects::Update(Map& map, float seconds, bool apply_damage, Player& pla
 			hurt = true;
 			remote_slot = 0;
 		}
+		if (!hit && spec.blast && projectile.remaining <= distance) hit = 1.f;
 		if (hit)
 		{
 			if (apply_damage && target)
 			{
+				if (hurt) static_cast<ArmyMen*>(target)->attacker = projectile.team;
 				if (hurt) static_cast<ArmyMen*>(target)->lastHit = projectile.direction * (projectile.shell ? 6.f : 3.f);
-				const int damage = projectile.shell ? (hurt ? ArmyMen::full_health : 5) : 1;
+				const int damage = projectile.shell ? (hurt ? ArmyMen::full_health : 5) : projectile.weapon == Weapon::M60 ? 2 : 1;
 				for (int i = 0; i < damage; ++i) target->Hit();
 			}
 			else if (apply_damage && body)
 			{
 				for (const auto& tank : map.tanks)
 					if ((*body == tank.hull || *body == tank.turret) && projectile.team != tank.actor->team)
-						tank.actor->Damage(projectile.shell ? 5 : 1);
+						{
+							tank.actor->attacker = projectile.team;
+							tank.actor->Damage(projectile.shell ? 5 : projectile.weapon == Weapon::Bazooka ? 10 : 1);
+						}
 			}
 
 			projectile.position = projectile.position + step * *hit;
+			if (apply_damage && spec.blast)
+			{
+				const auto blast = projectile.position - projectile.direction*.08f;
+				const auto splash = [&](ArmyMen& unit) {
+					if (!unit.health || unit.team == projectile.team) return;
+					const auto delta = unit.character.feet()+simplegl::Vec3{0,.8f,0}-blast;
+					const float d = std::sqrt(simplegl::dot(delta,delta));
+					if (d >= spec.blast || map.Physics().cast_ray(blast,delta)) return;
+					unit.attacker = projectile.team;
+					unit.lastHit = delta*(5.f/std::max(d,.1f));
+					const int damage = projectile.weapon == Weapon::Flame ? 1 : int(6*(1-d/spec.blast))+1;
+					for (int i=0; i<damage; ++i) unit.Hit();
+				};
+				for (auto* unit : map.units) if (unit->Active()) splash(*unit);
+				if (!player.mounted) splash(player);
+				for (auto& vehicle : map.tanks)
+				{
+					auto& actor = *vehicle.actor;
+					if (!actor.armor || actor.team == projectile.team || spec.blast < 2) continue;
+					const auto delta = actor.patrol.position+simplegl::Vec3{0,1,0}-blast;
+					if (simplegl::dot(delta,delta) > spec.blast*spec.blast) continue;
+					std::optional<std::size_t> blocker;
+					if (map.Physics().cast_ray(blast,delta,&blocker) && blocker != vehicle.hull && blocker != vehicle.turret) continue;
+					actor.attacker = projectile.team;
+					actor.Damage(4);
+				}
+			}
 			projectile.remaining = 0.0f;
 			projectile.impact_time = 0.12f;
 			if (apply_damage) impacts[impact_count++] = {projectile.position, hurt, projectile.shell, remote_slot};
@@ -111,7 +146,8 @@ void ShotEffects::Draw(const DrawContext& context, const simplegl::Mesh3D& cube)
 		const auto axis = projectile.direction;
 		if (projectile.impact_time > 0.0f)
 		{
-			constexpr Vec3 spark_size{0.11f, 0.11f, 0.11f};
+			const float size = .11f+Spec(projectile.weapon).blast*projectile.impact_time*3;
+			const Vec3 spark_size{size,size,size};
 			const auto point = projectile.position - axis * 0.035f - Vec3{0, spark_size.y * 0.5f, 0};
 			const auto spark = simplegl::translation(point) * simplegl::scaling(spark_size);
 			context.renderer.draw(cube, context.view_projection * spark, {255, 233, 153});
@@ -119,7 +155,13 @@ void ShotEffects::Draw(const DrawContext& context, const simplegl::Mesh3D& cube)
 		if (projectile.remaining <= 0.0f) continue;
 
 		const auto head = projectile.previous + (projectile.position - projectile.previous) * context.interpolation;
-		const float travel = (projectile.shell ? 300.f : Shot::range) - projectile.remaining - simplegl::dot(projectile.position - head, axis);
+		if (projectile.weapon == Weapon::Flame)
+		{
+			const float size = .24f+(14-projectile.remaining)*.056f;
+			context.renderer.draw(cube,context.view_projection*simplegl::translation(head)*simplegl::scaling({size,size,size}),{255,91,15});
+			continue;
+		}
+		const float travel = (projectile.shell ? 300.f : Spec(projectile.weapon).range) - projectile.remaining - simplegl::dot(projectile.position - head, axis);
 		const float length = std::clamp(travel, 0.0f, projectile.shell ? 0.65f : 0.17f);
 		if (length < 0.001f) continue;
 		const auto line = axis * length;
@@ -135,9 +177,15 @@ void ShotEffects::Draw(const DrawContext& context, const simplegl::Mesh3D& cube)
 	}
 }
 
-WeaponView::WeaponView(simplegl::Renderer3D& scene, const char* rifle_path) :
-	rifle(scene.create_mesh(simplegl::load_gltf(rifle_path, {.load_normals = true, .load_textures = true})))
+WeaponView::WeaponView(simplegl::Renderer3D& scene, const char* rifle_path)
 {
+	const auto folder = std::filesystem::path(rifle_path).parent_path();
+	for (unsigned i=1; i<meshes.size(); ++i)
+	{
+		if (i == unsigned(Weapon::Auto)) continue;
+		const auto path = folder / (std::string(arsenal[i].mesh)+".glb");
+		meshes[i] = scene.create_mesh(simplegl::load_gltf(path.c_str(), {.load_normals = true}));
+	}
 }
 
 void WeaponView::Draw(simplegl::Renderer& renderer, simplegl::Renderer3D& scene, Weapon equipped, float aspect, bool aiming, simplegl::Vec3 sway, float recoil) const
@@ -147,8 +195,8 @@ void WeaponView::Draw(simplegl::Renderer& renderer, simplegl::Renderer3D& scene,
 	// Use camera space and a fresh depth buffer so walls cannot hide the held model.
 	renderer.clear_depth();
 	const auto projection = simplegl::perspective(aiming ? 0.86f : 1.06f, aspect, 0.03f, 4.0f);
-	const auto rest = aiming ? simplegl::translation({0.0f, -0.04f, -0.57f})
-		: simplegl::translation({0.25f, -0.255f, -0.62f}) * simplegl::rotation_y(0.22f);
+	const auto rest = aiming ? simplegl::translation({0.0f, -0.15f, -0.79f})
+		: simplegl::translation({0.25f, -0.255f, -0.78f}) * simplegl::rotation_y(0.22f);
 	// Pull the stock back toward the shoulder as the muzzle rises.
 	const auto model = simplegl::translation(sway*(aiming ? 0.2f : 1.f) + simplegl::Vec3{0,0,0.085f*recoil})
 		* rest * simplegl::rotation_x(0.115f*recoil);
@@ -159,15 +207,16 @@ void WeaponView::Draw(simplegl::Renderer& renderer, simplegl::Renderer3D& scene,
 		.specular = 0.32f,
 		.shininess = 14.0f
 	};
-	scene.draw_lit(rifle, model, projection, {}, light, {}, true);
+	const auto& mesh = meshes[unsigned(equipped == Weapon::Auto ? Weapon::Rifle : equipped)];
+	scene.draw_lit(mesh, model, projection, {}, light, {38,145,44}, false);
 }
 
 void WeaponView::DrawHeld(const DrawContext& context, Weapon equipped, const simplegl::Mat4& body) const
 {
-	if (equipped != Weapon::Rifle) return;
+	if (equipped == Weapon::None) return;
 
 	// Match the grip and forearm of the soldier's baked pose.
 	static const auto mount = simplegl::translation({0.043f, 1.28f, -0.37f})
 		* simplegl::rotation_y(0.41f) * simplegl::scaling({0.85f, 0.85f, 0.85f});
-	context.DrawMesh(rifle, body * mount);
+	context.DrawMesh(meshes[unsigned(equipped == Weapon::Auto ? Weapon::Rifle : equipped)], body * mount, {38,145,44}, false);
 }

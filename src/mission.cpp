@@ -107,6 +107,8 @@ Vec3 Mission::Ground(Vec3 point, bool tank) const
 static void Transfer(ArmyMen& from, ArmyMen& to, Vec3 point)
 {
 	to.health = from.health;
+	to.attacker = from.attacker;
+	to.inventory = from.inventory;
 	to.rounds = from.rounds;
 	to.magazines = from.magazines;
 	to.cooldown = from.cooldown;
@@ -387,7 +389,7 @@ void Mission::Act(int index)
 	else
 	{
 		if (!ArmyMen::StanceFor(unit.motion).upright) (void)unit.TrySetMotion(Motion::Standing);
-		unit.equipped_weapon = Weapon::Rifle;
+		if (unit.equipped_weapon == Weapon::None) unit.Equip(Weapon::Rifle);
 		const auto motion = distance < 0.9f ? Motion::Standing : distance < 6 ? Motion::Walking : Motion::Running;
 		unit.motion = motion;
 		if (motion == Motion::Standing) unit.brain.velocity = {};
