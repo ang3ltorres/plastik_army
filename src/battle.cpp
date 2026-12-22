@@ -22,7 +22,7 @@ void Flag::SetNetworkPose(const ActorPose& pose)
 {
 	position = pose.position;
 	raised = pose.phase > 0.5f;
-	score = pose.score;
+	score = static_cast<std::uint8_t>(pose.state);
 }
 
 void Flag::Draw(const DrawContext& context) const
@@ -48,7 +48,15 @@ void Map::Think(float seconds, std::span<const Target> players)
 		if (auto* vehicle = unit->assignment)
 		{
 			auto& path = vehicle->patrol;
-			if (!vehicle->driver && DistanceSquared(feet,path.position) <= 3.f*3.f)
+			if (vehicle->human_driver)
+			{
+				unit->assignment = nullptr;
+				unit->objective = (int(unit->team)+1)%4;
+				agent.task = Task::Seek;
+				agent.velocity = {};
+				continue;
+			}
+			if (!vehicle->driver && vehicle->armor && DistanceSquared(feet,path.position) <= 3.f*3.f)
 			{
 				vehicle->driver = unit;
 				agent.task = Task::Drive;

@@ -32,7 +32,7 @@ struct TankModel
 	simplegl::Mat4 turret_rest;
 	simplegl::Mat4 cannon_rest;
 	simplegl::Vec3 turret_pivot;
-	simplegl::Vec3 cannon_pivot;
+	simplegl::Vec3 cannon_pivot, muzzle;
 };
 
 class Tank final : public Vehicle
@@ -44,9 +44,18 @@ public:
 	[[nodiscard]] ActorPose NetworkPose() const override;
 	void SetNetworkPose(const ActorPose& pose) override;
 
-	[[nodiscard]] static float TurretYaw(float phase);
+	void Damage(int amount);
+	[[nodiscard]] simplegl::Mat4 CannonTransform(const simplegl::Mat4& hull, float yaw) const;
+	[[nodiscard]] Shot Shell() const;
+
+	// Zero denotes an available seat. Humans use their LAN slot plus one.
+	unsigned human_driver{}, gunner{};
+	int armor = 20;
+	int shells = 12, magazines = 3;
+	float reload{};
+	float cooldown{}, repair{};
+	float pitch{}, turret_yaw{}, previous_yaw{};
 
 	const TankModel& parts;
-	float previous_sweep_phase;
 	float sweep_phase;
 };

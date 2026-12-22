@@ -55,7 +55,7 @@ void Game::Run()
 
 bool Game::IsAiming() const
 {
-	return player.equipped_weapon == Weapon::Rifle &&
+	return (gunner || (!vehicle && player.equipped_weapon == Weapon::Rifle)) &&
 		(SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0 &&
 		(SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_RMASK) != 0;
 }
@@ -73,6 +73,16 @@ bool Game::PollEvents()
 		case SDL_EVENT_KEY_DOWN:
 			if (event.key.scancode == SDL_SCANCODE_ESCAPE) return false;
 			if (event.key.repeat) break;
+			if (event.key.scancode == SDL_SCANCODE_E)
+			{
+				if (vehicle) request = 0;
+				else if (auto* nearby = Nearby()) RequestSeat(nearby->human_driver != 0);
+				break;
+			}
+			if (event.key.scancode == SDL_SCANCODE_F1) { RequestSeat(false); break; }
+			if (event.key.scancode == SDL_SCANCODE_F2) { RequestSeat(true); break; }
+			if (event.key.scancode == SDL_SCANCODE_R) { Reload(); break; }
+			if (vehicle && event.key.scancode != SDL_SCANCODE_F11) break;
 			switch (event.key.scancode)
 			{
 			case SDL_SCANCODE_C: player.ToggleStance(Motion::Crouch); break;
@@ -90,11 +100,18 @@ bool Game::PollEvents()
 			}
 			break;
 		case SDL_EVENT_MOUSE_MOTION:
-			if (SDL_GetWindowRelativeMouseMode(window)) player.Look(event.motion.xrel, event.motion.yrel, IsAiming());
+			if ((!vehicle || gunner) && SDL_GetWindowRelativeMouseMode(window))
+			{
+				player.Look(event.motion.xrel, event.motion.yrel, IsAiming());
+				if (gunner) player.pitch = std::clamp(player.pitch,-0.15f,0.7f);
+			}
 			break;
 		case SDL_EVENT_MOUSE_BUTTON_DOWN:
 			if (event.button.button == SDL_BUTTON_LEFT && SDL_GetWindowRelativeMouseMode(window))
-				shot_requested = true;
+			{
+				if (gunner) trigger_until = frame_start + 150'000'000;
+				else if (!vehicle) shot_requested = true;
+			}
 			break;
 		default: break;
 		}
@@ -127,6 +144,7 @@ bool Game::Update()
 		accumulated = 0.0;
 		fps_elapsed_ns = 0;
 		fps_frames = 0;
+		controls = 0;
 		player.ClearInput();
 		shot_requested = false;
 		UpdateMultiplayer();
@@ -151,10 +169,12 @@ bool Game::Update()
 		const bool* keys = SDL_GetKeyboardState(nullptr);
 		const float advance = static_cast<float>(keys[SDL_SCANCODE_W]) - static_cast<float>(keys[SDL_SCANCODE_S]);
 		const float strafe = static_cast<float>(keys[SDL_SCANCODE_D]) - static_cast<float>(keys[SDL_SCANCODE_A]);
-		player.Move(advance, strafe, keys[SDL_SCANCODE_LSHIFT] || keys[SDL_SCANCODE_RSHIFT]);
+		ReadControls(advance, strafe);
+		if (!vehicle) player.Move(advance, strafe, keys[SDL_SCANCODE_LSHIFT] || keys[SDL_SCANCODE_RSHIFT]);
 	}
 	else
 	{
+		controls = 0;
 		player.ClearInput();
 	}
 
@@ -163,6 +183,12 @@ bool Game::Update()
 	{
 		constexpr float seconds = static_cast<float>(physics_step);
 		const bool simulate_world = !multiplayer.IsClient() || !multiplayer.transport;
+		if (player.reload > 0 && (player.reload -= seconds) <= 0)
+		{
+			player.rounds = 30;
+			player.reload = 0;
+		}
+		if (simulate_world) UpdateCrew(seconds);
 		shot_effects.Update(map, seconds, simulate_world, player);
 		if (simulate_world)
 		{
@@ -172,7 +198,7 @@ bool Game::Update()
 				const float height = ArmyMen::StanceFor(motion).capsule.height;
 				targets[count++] = {team, feet + simplegl::Vec3{0,height*0.55f,0}};
 			};
-			observe(player.team, player.character.feet(), player.motion);
+			if (!vehicle) observe(player.team, player.character.feet(), player.motion);
 			for (std::size_t slot = 0; slot < remote_characters.size() && count < targets.size(); ++slot)
 				if (remote_characters[slot])
 					observe(PlayerTeam(slot), remote_characters[slot]->feet(), network_view.players[slot].pose.motion);
@@ -185,7 +211,7 @@ bool Game::Update()
 			for (const auto& entity : map.Entities()) entity->Update(seconds, random);
 		}
 		map.UpdateCollisions(simulate_world);
-		player.Update(seconds, random);
+		if (!vehicle) player.Update(seconds, random);
 		map.Physics().step();
 		accumulated -= physics_step;
 	}
@@ -197,7 +223,9 @@ bool Game::Update()
 
 void Game::Fire()
 {
-	if (player.equipped_weapon != Weapon::Rifle || frame_start < next_shot) return;
+	if (vehicle || player.equipped_weapon != Weapon::Rifle || frame_start < next_shot ||
+		player.reload > 0 || player.rounds == 0) return;
+	if (--player.rounds == 0) Reload();
 	next_shot = frame_start + 100'000'000;
 	const auto view = player.View(static_cast<float>(accumulated / physics_step));
 	const auto forward = player.Forward();
@@ -221,8 +249,7 @@ void Game::UpdateMultiplayer()
 		if (entities.size() > actors.size()) throw std::logic_error("too many replicated map actors");
 		for (const auto& entity : entities) actors[actor_count++] = entity->NetworkPose();
 	}
-	multiplayer.Update({.position = player.character.feet(), .heading = player.yaw,
-		.equipped = player.equipped_weapon, .motion = player.motion}, std::span(actors).first(actor_count));
+	multiplayer.Update(Command(), std::span(actors).first(actor_count));
 	for (const auto& shot : std::span(multiplayer.received_shots).first(multiplayer.received_shot_count))
 		shot_effects.Add(shot);
 	multiplayer.received_shot_count = 0;
@@ -231,7 +258,7 @@ void Game::UpdateMultiplayer()
 		const auto slot = *multiplayer.local_slot;
 		player.team = PlayerTeam(slot);
 		const auto base = map.flags[static_cast<std::size_t>(player.team)]->home;
-		player.spawn = base + simplegl::Vec3{slot < 4 ? -1.f : 1.f,0.1f,5.f};
+		player.spawn = base + simplegl::Vec3{slot % 2 == 0 ? -1.f : 1.f,0.1f,5.f};
 		player.character.respawn(player.spawn);
 	}
 	network_view = multiplayer.Sample();
@@ -240,7 +267,7 @@ void Game::UpdateMultiplayer()
 	{
 		const auto& remote = network_view.players[slot];
 		auto& character = remote_characters[slot];
-		if (!multiplayer.transport || !remote.generation || multiplayer.local_slot == slot)
+		if (!multiplayer.transport || !remote.generation || multiplayer.local_slot == slot || Occupied(unsigned(slot)+1))
 		{
 			character.reset();
 			remote_animations[slot] = {};
@@ -257,6 +284,13 @@ void Game::UpdateMultiplayer()
 	if (multiplayer.IsClient() && network_view.actor_count == entities.size())
 	{
 		for (std::size_t i = 0; i < entities.size(); ++i) entities[i]->SetNetworkPose(network_view.actors[i]);
+		SyncSeat();
+	}
+	else if (multiplayer.IsClient() && !multiplayer.transport)
+	{
+		for (auto& body : map.tanks) body.actor->gunner = body.actor->human_driver = 0;
+		SyncSeat();
+		player.team = Team::Green;
 	}
 }
 
@@ -275,7 +309,7 @@ void Game::Draw()
 		.shininess = 12.0f
 	};
 	const float interpolation = static_cast<float>(accumulated / physics_step);
-	const auto view = player.View(interpolation);
+	const auto view = Camera(interpolation);
 	const bool aiming = IsAiming();
 
 	renderer.begin(sky);
@@ -296,8 +330,9 @@ void Game::Draw()
 		remote_animations[slot].Draw(context, map.soldier, body, TeamColor(PlayerTeam(slot)), remote.pose.equipped, remote.pose.motion);
 	}
 	shot_effects.Draw(context, map.cube);
-	player.DrawFirstPerson(renderer, scene, aspect, aiming);
+	if (!vehicle) player.DrawFirstPerson(renderer, scene, aspect, aiming);
 	DrawHud(view.feet);
+	DrawStatus();
 	const float x = static_cast<float>(size.width) * 0.5f;
 	const float y = static_cast<float>(size.height) * 0.5f;
 	renderer.fill_rect({x - 2.5f, y - 2.5f, 5, 5}, {0, 0, 0, 180});
@@ -328,7 +363,7 @@ void Game::DrawOverview(simplegl::Vec3 feet)
 		mark(flag->position, 5, TeamColor(flag->team));
 	}
 	mark(feet, 6, {255,255,255});
-	mark(feet + player.Forward()*24, 3, {255,255,255});
+	mark(feet + Camera(1).direction*24, 3, {255,255,255});
 }
 
 void Game::DrawHud(simplegl::Vec3 feet)

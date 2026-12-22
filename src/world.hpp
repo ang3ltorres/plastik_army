@@ -32,7 +32,7 @@ struct ActorPose
 	float phase{};
 	Weapon equipped = Weapon::None;
 	Motion motion = Motion::Standing;
-	std::uint8_t score{};
+	std::uint32_t state{}; // 28 bits of actor-specific state on the wire.
 	friend bool operator==(const ActorPose&, const ActorPose&) = default;
 };
 

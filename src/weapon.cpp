@@ -7,7 +7,7 @@
 
 void ShotEffects::Add(const Shot& shot)
 {
-	projectiles[next] = {shot.origin, shot.origin, shot.direction, Shot::range, 0, shot.team};
+	projectiles[next] = {shot.origin, shot.origin, shot.direction, shot.shell ? 300.f : Shot::range, 0, shot.team, shot.shell};
 	next = (next + 1) % projectiles.size();
 }
 
@@ -25,7 +25,8 @@ void ShotEffects::Update(Map& map, float seconds, bool apply_damage, Player& pla
 		const float distance = std::min(Shot::speed * seconds, projectile.remaining);
 		const auto step = projectile.direction * distance;
 		// Sweep only this tick's travel so thin walls still stop the projectile.
-		auto hit = map.Physics().cast_ray(projectile.position, step);
+		std::optional<std::size_t> body;
+		auto hit = map.Physics().cast_ray(projectile.position, step, &body);
 		WorldEntity* target = nullptr;
 		for (const auto& entity : map.Entities())
 		{
@@ -51,18 +52,32 @@ void ShotEffects::Update(Map& map, float seconds, bool apply_damage, Player& pla
 		};
 		for (auto* unit : map.units)
 			if (unit->Active() && intersect(*unit)) target = unit;
-		if (intersect(player))
+		if (!player.mounted && intersect(player))
 		{
+			body.reset();
 			target = nullptr;
-			if (--player.health == 0)
+			if ((player.health -= projectile.shell ? 4 : 1) <= 0)
 			{
 				player.health = 4;
+				player.reload = 0;
+				player.rounds = 30;
+				player.magazines = 4;
 				player.character.respawn(player.spawn);
 			}
 		}
 		if (hit)
 		{
-			if (target && apply_damage) target->Hit();
+			if (apply_damage && target)
+			{
+				for (int i = 0; i < (projectile.shell ? 5 : 1); ++i) target->Hit();
+			}
+			else if (apply_damage && body)
+			{
+				for (const auto& tank : map.tanks)
+					if ((*body == tank.hull || *body == tank.turret) && projectile.team != tank.actor->team)
+						tank.actor->Damage(projectile.shell ? 5 : 1);
+			}
+
 			projectile.position = projectile.position + step * *hit;
 			projectile.remaining = 0.0f;
 			projectile.impact_time = 0.12f;
@@ -91,7 +106,7 @@ void ShotEffects::Draw(const DrawContext& context, const simplegl::Mesh3D& cube)
 		if (projectile.remaining <= 0.0f) continue;
 
 		const auto head = projectile.previous + (projectile.position - projectile.previous) * context.interpolation;
-		const float travel = Shot::range - projectile.remaining - simplegl::dot(projectile.position - head, axis);
+		const float travel = (projectile.shell ? 300.f : Shot::range) - projectile.remaining - simplegl::dot(projectile.position - head, axis);
 		const float length = std::clamp(travel, 0.0f, 0.65f);
 		if (length < 0.001f) continue;
 		const auto line = axis * length;

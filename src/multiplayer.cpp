@@ -13,7 +13,7 @@
 using namespace std::chrono_literals;
 
 // The connection tag identifies the game and protocol version before assigning a slot.
-static constexpr std::uint32_t protocol = 0x50414e07;
+static constexpr std::uint32_t protocol = 0x50414e09;
 static constexpr std::uint32_t full_reason = 1;
 static constexpr std::uint32_t incompatible_reason = 2;
 static constexpr auto snapshot_interval = 50ms;
@@ -37,8 +37,8 @@ struct PacketWriter
 		Word(std::bit_cast<std::uint32_t>(pose.heading));
 		Word(std::bit_cast<std::uint32_t>(pose.phase));
 		// Pack both enums into the existing word so snapshots stay the same size.
-		Word(static_cast<std::uint32_t>(pose.equipped) | (static_cast<std::uint32_t>(pose.motion) << 8) |
-			(static_cast<std::uint32_t>(pose.score) << 16));
+		Word(static_cast<std::uint32_t>(pose.equipped) | (static_cast<std::uint32_t>(pose.motion) << 1) |
+			(pose.state << 4));
 	}
 	[[nodiscard]] std::span<const std::byte> Bytes() const { return std::as_bytes(std::span(words).first(count)); }
 	std::array<std::uint32_t, simplegl::NetworkHost::max_payload / sizeof(std::uint32_t)> words;
@@ -69,9 +69,9 @@ struct PacketReader
 	{
 		ActorPose pose{Point(), Float(6.3f), Float(6.3f)};
 		const auto flags = Word();
-		const auto equipped = flags & 0xffu;
-		const auto motion = (flags >> 8) & 255u;
-		pose.score = static_cast<std::uint8_t>(flags >> 16);
+		const auto equipped = flags & 1u;
+		const auto motion = (flags >> 1) & 7u;
+		pose.state = flags >> 4;
 		if (motion > static_cast<std::uint32_t>(Motion::Prone)) valid = false;
 		else pose.motion = static_cast<Motion>(motion);
 		if (equipped > static_cast<std::uint32_t>(Weapon::Rifle)) valid = false;
@@ -82,7 +82,9 @@ struct PacketReader
 	Shot ReadShot()
 	{
 		Shot shot{Point(), Point()};
-		const auto team = Word();
+		const auto type = Word();
+		shot.shell = (type & 256u) != 0;
+		const auto team = type & ~256u;
 		if (team >= team_colors.size()) valid = false;
 		else shot.team = static_cast<Team>(team);
 		const auto length_squared = simplegl::dot(shot.direction, shot.direction);
@@ -120,7 +122,7 @@ static ActorPose interpolate(const ActorPose& from, const ActorPose& to, float a
 	constexpr float turn = 2.0f * std::numbers::pi_v<float>;
 	return {from.position + delta * alpha,
 		from.heading + std::remainder(to.heading - from.heading, turn) * alpha,
-		from.phase + std::remainder(to.phase - from.phase, turn) * alpha, to.equipped, to.motion, to.score};
+		from.phase + std::remainder(to.phase - from.phase, turn) * alpha, to.equipped, to.motion, to.state};
 }
 
 Multiplayer::Multiplayer(const MultiplayerOptions& options) : mode(options.mode)
@@ -201,7 +203,7 @@ void Multiplayer::SendShot(const Shot& shot, std::optional<std::size_t> exclude)
 	packet.Word(static_cast<std::uint32_t>(Message::Shot));
 	packet.Point(shot.origin);
 	packet.Point(shot.direction);
-	packet.Word(static_cast<std::uint32_t>(shot.team));
+	packet.Word(static_cast<std::uint32_t>(shot.team) | (shot.shell ? 256u : 0u));
 	if (status == Status::Connected) transport->send(0, packet.Bytes(), true);
 	else
 	{
@@ -263,7 +265,7 @@ void Multiplayer::Process(const simplegl::NetworkEvent& event, Clock::time_point
 			auto shot = packet.ReadShot();
 			shot.team = PlayerTeam(connection.slot);
 			const auto offset = shot.origin - player.pose.position;
-			if (packet.Done() && player.pose.equipped == Weapon::Rifle && simplegl::dot(offset, offset) <= 25.0f &&
+			if (packet.Done() && !shot.shell && player.pose.equipped == Weapon::Rifle && simplegl::dot(offset, offset) <= 25.0f &&
 				now - connection.last_shot >= 75ms)
 			{
 				connection.last_shot = now;

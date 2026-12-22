@@ -130,7 +130,7 @@ void Map::Populate()
 			const auto origin = vehicle->patrol.position;
 			const auto hull = physics.add_kinematic_box(origin + tank.hull_center, tank.half_extent);
 			const auto turret = physics.add_kinematic_box(origin + tank.turret_center, tank.turret_half_extent);
-			physics.set_kinematic_pose(turret, origin + tank.turret_center, Tank::TurretYaw(vehicle->sweep_phase));
+			physics.set_kinematic_pose(turret, origin + tank.turret_center, vehicle->turret_yaw);
 			tanks.push_back({vehicle, hull, turret});
 		}
 		if (auto* barrel = dynamic_cast<PetrolBarrel*>(entity.get()); barrel && barrel->phase == 0)
@@ -159,7 +159,7 @@ void Map::UpdateCollisions(bool simulate_world)
 		const auto hull = center(tank.hull_center);
 		physics.move_kinematic_box(hull_body, hull, patrol.heading);
 		physics.move_kinematic_box(turret_body, center(tank.turret_center),
-			patrol.heading + Tank::TurretYaw(vehicle->sweep_phase));
+			patrol.heading + vehicle->turret_yaw);
 		if (!simulate_world) continue;
 
 		// Only the host resolves vehicle impacts against explosive props.

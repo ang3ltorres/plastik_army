@@ -16,6 +16,7 @@ endfunction()
 add_executable(plastik_army
     src/main.cpp
     src/game.cpp
+    src/crew.cpp
     src/world.cpp
     src/ai.cpp
     src/battle.cpp

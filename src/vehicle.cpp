@@ -1,6 +1,7 @@
 #include "vehicle.hpp"
 
 #include <cmath>
+#include <algorithm>
 #include <numeric>
 #include <numbers>
 
@@ -57,59 +58,93 @@ TankModel::TankModel(simplegl::Renderer3D& renderer, const char* path)
 	const auto& barrel = cannon_data.mesh.bounds;
 	cannon_pivot = {std::midpoint(barrel.min.x, barrel.max.x), std::midpoint(barrel.min.y, barrel.max.y),
 		barrel.max.z};
+	muzzle = {cannon_pivot.x, cannon_pivot.y, barrel.min.z};
 }
 
 Tank::Tank(const TankModel& model, simplegl::Vec3 position, simplegl::Vec3 destination) :
 	Vehicle(model.base, position, destination, 5.0f, 1.9f),
 	parts(model),
-	previous_sweep_phase(std::remainder(position.z * 0.33f, full_turn)),
-	sweep_phase(previous_sweep_phase)
+	sweep_phase(std::remainder(position.z * 0.33f, full_turn))
 {
 }
 
 void Tank::Update(float seconds, std::minstd_rand& random)
 {
-	if (!driver) return;
-	Vehicle::Update(seconds, random);
-	previous_sweep_phase = sweep_phase;
-	sweep_phase = std::remainder(sweep_phase + 1.25f * seconds, full_turn);
+	if (reload > 0 && (reload -= seconds) <= 0) { shells = 12; reload = 0; }
+	cooldown = std::max(0.f, cooldown-seconds);
+	if (armor == 0)
+	{
+		if ((repair -= seconds) <= 0) { armor = 20; shells = 12; magazines = 3; reload = 0; }
+		return;
+	}
+	if (driver && !human_driver) Vehicle::Update(seconds, random);
+	if (driver && !gunner)
+	{
+		previous_yaw = turret_yaw;
+		sweep_phase = std::remainder(sweep_phase + 1.25f * seconds, full_turn);
+		turret_yaw = 0.68f * std::sin(sweep_phase);
+		pitch = 0.06f + 0.12f * std::sin(2.f * sweep_phase);
+	}
+}
+
+void Tank::Damage(int amount)
+{
+	if (!armor) return;
+	armor = std::max(0, armor-amount);
+	if (!armor) repair = 12;
 }
 
 ActorPose Tank::NetworkPose() const
 {
 	auto pose = patrol.NetworkPose();
-	pose.phase = sweep_phase;
+	pose.phase = turret_yaw;
+	// Two seat IDs, armor, rounds and elevation fit in the spare 28 pose bits.
+	const auto elevation = static_cast<unsigned>(std::round((pitch+0.2f)*80.f));
+	pose.state = human_driver | (gunner<<4) | (unsigned(armor)<<8) | (unsigned(shells)<<13) | (elevation<<17) |
+		(unsigned(magazines)<<24) | (unsigned(reload > 0)<<26);
 	return pose;
 }
 
 void Tank::SetNetworkPose(const ActorPose& pose)
 {
 	patrol.SetNetworkPose(pose);
-	previous_sweep_phase = sweep_phase = pose.phase;
+	previous_yaw = turret_yaw = pose.phase;
+	human_driver = pose.state & 15;
+	gunner = (pose.state>>4) & 15;
+	armor = int((pose.state>>8) & 31);
+	shells = int((pose.state>>13) & 15);
+	pitch = float((pose.state>>17)&127)/80.f - 0.2f;
+	magazines = int((pose.state>>24)&3);
+	reload = (pose.state & (1u<<26)) ? 1.f : 0.f;
 }
 
-float Tank::TurretYaw(float phase)
+simplegl::Mat4 Tank::CannonTransform(const simplegl::Mat4& hull, float yaw) const
 {
-	return 0.68f * std::sin(phase);
+	const auto sweep = hull * simplegl::translation(parts.turret_pivot) * simplegl::rotation_y(yaw)
+		* simplegl::translation(parts.turret_pivot * -1.0f);
+	return sweep * parts.cannon_rest * simplegl::translation(parts.cannon_pivot)
+		* simplegl::rotation_x(pitch) * simplegl::translation(parts.cannon_pivot * -1.0f);
+}
+
+Shot Tank::Shell() const
+{
+	const auto hull = patrol.Transform(1, {1,1,1}) * simplegl::rotation_y(std::numbers::pi_v<float>);
+	const auto transform = CannonTransform(hull, turret_yaw);
+	const auto tip = transform_point(transform, parts.muzzle);
+	const auto axis = tip - transform_point(transform, parts.cannon_pivot);
+	return {tip, axis*(1.f/std::sqrt(simplegl::dot(axis,axis))), team, true};
 }
 
 void Tank::Draw(const DrawContext& context) const
 {
-	// The model faces -Z, and Patrol uses +Z as its forward axis.
 	constexpr float scale = TankModel::scale;
-	const auto hull = patrol.Transform(context.interpolation, {scale, scale, scale})
+	const auto hull = patrol.Transform(context.interpolation, {scale,scale,scale})
 		* simplegl::rotation_y(std::numbers::pi_v<float>);
-	const float phase = previous_sweep_phase
-		+ std::remainder(sweep_phase - previous_sweep_phase, full_turn) * context.interpolation;
-	const float turret_yaw = TurretYaw(phase);
-	const float cannon_pitch = 0.06f + 0.12f * std::sin(2.0f * phase + 0.7f);
-
-	// Transform down the hierarchy so the cannon follows the turret as it sweeps.
-	const auto sweep = hull * simplegl::translation(parts.turret_pivot) * simplegl::rotation_y(turret_yaw)
+	const float yaw = previous_yaw + std::remainder(turret_yaw-previous_yaw,full_turn)*context.interpolation;
+	const auto sweep = hull * simplegl::translation(parts.turret_pivot) * simplegl::rotation_y(yaw)
 		* simplegl::translation(parts.turret_pivot * -1.0f);
-	const auto cannon = sweep * parts.cannon_rest * simplegl::translation(parts.cannon_pivot)
-		* simplegl::rotation_x(cannon_pitch) * simplegl::translation(parts.cannon_pivot * -1.0f);
-	context.DrawMesh(mesh, hull, TeamColor(team));
-	context.DrawMesh(parts.turret, sweep * parts.turret_rest, TeamColor(team));
-	context.DrawMesh(parts.cannon, cannon, TeamColor(team));
+	const auto tint = armor ? TeamColor(team) : simplegl::Color{50,50,50};
+	context.DrawMesh(mesh, hull, tint);
+	context.DrawMesh(parts.turret, sweep * parts.turret_rest, tint);
+	context.DrawMesh(parts.cannon, CannonTransform(hull,yaw), tint);
 }

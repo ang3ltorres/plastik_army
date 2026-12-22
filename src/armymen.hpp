@@ -78,6 +78,9 @@ public:
 
 	simplegl::Vec3 spawn{0,-1,10};
 	int health = 4;
+	bool mounted{};
+	int rounds = 30, magazines = 4;
+	float reload{};
 	WeaponView weapon_view;
 	simplegl::Vec3 walk_velocity{};
 	float yaw{};

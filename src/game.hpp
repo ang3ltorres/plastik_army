@@ -24,6 +24,21 @@ public:
 	void DrawOverview(simplegl::Vec3 feet);
 	void UpdateMultiplayer();
 	void Fire();
+	void ReadControls(float advance, float strafe);
+	void Reload();
+	void RequestSeat(bool gunner);
+	void UpdateCrew(float seconds);
+	void SyncSeat();
+	void DrawStatus();
+	[[nodiscard]] Tank* Nearby() const;
+	[[nodiscard]] Tank* Occupied(unsigned id) const;
+	[[nodiscard]] ActorPose Command() const;
+	[[nodiscard]] PlayerView Camera(float interpolation) const;
+
+	Tank* vehicle{};
+	bool gunner{};
+	unsigned request{}, controls{};
+	Uint64 request_until{}, trigger_until{}, reload_until{};
 
 	Multiplayer multiplayer;
 	Multiplayer::Snapshot network_view;

@@ -17,6 +17,7 @@ struct Shot
 	simplegl::Vec3 origin{};
 	simplegl::Vec3 direction{};
 	Team team = Team::Green;
+	bool shell{};
 };
 
 struct ShotEffects
@@ -33,6 +34,7 @@ struct ShotEffects
 		float remaining{};
 		float impact_time{};
 		Team team{};
+		bool shell{};
 	};
 	std::array<Projectile, 192> projectiles{};
 	std::size_t next{};

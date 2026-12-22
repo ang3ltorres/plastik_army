@@ -3,7 +3,7 @@
 The host runs the simulation. Each of the four teams has six bots. Two board
 their assigned tanks and drive between the endpoints of a lane. Four run for
 enemy flags. Human players are additional units, assigned Green, Tan, Blue
-and Gray in LAN slot order, repeating for slots four through seven.
+and Gray in pairs. The host and first joining player are both Green.
 
 The overview uses the navigation grid as its background. Team squares mark
 bases, the colored centers follow the flags, and the white marker shows the
@@ -17,7 +17,7 @@ units outside the player's view.
 - An eliminated carrier returns the flag to its original base. Foot soldiers
   respawn after three seconds. Players respawn immediately.
 - Soldiers shoot visible opponents within 32 world units. Four hits eliminate
-  a soldier. Friendly fire is disabled. Tank crews patrol without firing.
+  a soldier. Friendly fire is disabled. AI tank crews patrol without firing. A human gunner can fire the cannon.
 - This demo gives the flag task to bots. Human players can fight alongside
   them. There are no ammunition or weapon pickups yet.
 
@@ -43,3 +43,22 @@ to its own human player locally.
 All LAN peers must use the same build. The demo uses all 40 actor slots.
 A full snapshot with eight players is 1,192 bytes, just below the transport's
 1,200-byte limit. Split or compress snapshots before adding more actors.
+
+## Tank controls and ammunition
+
+Approach a friendly tank and press **E** to enter or exit. **F1** requests
+the driver seat and **F2** requests the gunner seat, including from outside.
+The host grants each seat to one human at a time. Taking the wheel releases
+the AI driver to pursue flags. Joining as gunner leaves an AI driver in place.
+An empty driver seat leaves the tank stationary.
+
+Use **W/S** for forward and reverse and **A/D** for steering. The gunner
+aims with the mouse, zooms with right click and fires with left click.
+At zero armor, a tank ejects its players and repairs for 12 seconds.
+
+**R** replaces the magazine and discards any rounds still inside it. Empty
+weapons reload automatically while spares remain. A rifle starts with 30
+rounds and four spare magazines. Reloading takes 1.8 seconds. Each tank
+shares one 12-shell cannon magazine and three spares between successive
+gunners. Reloading it takes four seconds. The HUD shows remaining rounds
+and counts spare magazines separately.
