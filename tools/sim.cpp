@@ -68,7 +68,6 @@ static void checks(Game& game)
 	game.MissionStep(1.f/60);
 	assert(m.Strategic() && !unit.Active());
 	m.Recruit(0);
-	m.Recruit(0);
 	assert(m.armies[0].plastik==60);
 	for (int i=0;i<750;++i) game.MissionStep(1.f/60);
 	assert(!unit.Active() && m.armies[0].strength==4);
@@ -158,19 +157,22 @@ static void barracksControls(Game& game)
 	click(game.Project(goal),SDL_BUTTON_RIGHT);
 	game.MissionEvent(r);
 	assert(green.production==12 && green.plastik==60);
+	click({game.Width()/2,600});
+	assert(green.production==12 && green.queue.size()==2 && green.plastik==5);
 	game.Draw();
 	click(game.Project(m.Position(1)));
 	assert(!game.barracksSelected && m.roster[1].selected);
 	m.Produce(0,13);
 	assert(m.roster[3].order.goal==m.tracks.Position(m.tracks.Index(goal)));
-	click(game.Project(Map::Barracks(Team::Green)));
-	click({game.Width()/2,600});
-	assert(green.production==16 && green.plastik==5);
+	assert(green.production==16 && green.plastik==5 && green.queue.size()==1);
 	game.SelectGroup(1,false);
 	assert(!game.barracksSelected);
 	m.Produce(0,17);
 	assert(m.roster[4].tank && m.roster[4].tank->kind==VehicleKind::Jeep);
 	assert(m.roster[4].order.goal==m.roster[3].order.goal);
+	green.plastik = 1000;
+	for (int i=0;i<6;++i) m.Recruit(0);
+	assert(green.Full() && green.plastik==800);
 	std::puts("barracks selection, hotkey gating, production buttons, deselection and rally orders passed");
 }
 
@@ -188,7 +190,6 @@ static void vehicleShop(Game& game)
 	{
 		const int before = force.plastik;
 		assert(m.Purchase(0,VehicleKind(type),rally));
-		m.Recruit(0);
 		assert(force.plastik==before-fleet[type].price);
 		m.Produce(0,15);
 		assert(game.map.tanks.size()==type);
@@ -231,7 +232,7 @@ static void vehicleShop(Game& game)
 	game.MissionStep(1.f/60);
 	for (unsigned side=1; side<4; ++side)
 	{
-		assert(m.armies[side].vehicle);
+		assert(m.armies[side].queue.front().vehicle);
 		m.Produce(side,25);
 		const auto& crew = m.roster[side*Mission::squad+5];
 		assert(m.armies[side].purchases==1 && crew.tank && crew.order.goal!=crew.Position());
@@ -432,7 +433,7 @@ int main(int argc, char** argv)
 		{
 			auto& army = m.armies[0];
 			if (!army.plants) m.Build(0,{-140,0,100});
-			else if (army.strength < 12) m.Recruit(0);
+			else if (army.strength < 12 && !army.production) m.Recruit(0);
 			else if (!army.boost) m.Supply(0);
 			for (unsigned i=0; i<Mission::squad; ++i)
 			{

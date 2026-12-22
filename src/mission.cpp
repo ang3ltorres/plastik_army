@@ -166,7 +166,8 @@ void Mission::Release()
 		member.tank->patrol.target = point;
 	}
 	else unit.parked = false;
-	if (unit.health && (controlled==0 || !Carrying(controlled))) member.order = {Ground(point,member.tank != nullptr)};
+	if (controlled==0) member.order = {point};
+	else if (unit.health && !Carrying(controlled)) member.order = {Ground(point,member.tank != nullptr)};
 	player.mounted = true;
 	player.character.set_external_position({0,-120,0});
 	player.ClearInput();
@@ -213,19 +214,47 @@ void Mission::Board()
 	else Notify("Approach an empty friendly vehicle");
 }
 
+bool Force::HasSlot(Recruitment order) const
+{
+	const bool vehicle = order.vehicle.has_value();
+	int used = vehicle ? purchases : strength-purchases;
+	for (const auto& pending : queue)
+		if (pending.vehicle.has_value()==vehicle) ++used;
+	return used < (vehicle ? vehicleSlots : Map::teamSize-vehicleSlots);
+}
+
+void Force::Enqueue(Recruitment order)
+{
+	if (queue.empty()) production = float(order.Seconds());
+	queue.push_back(order);
+	plastik -= order.Cost();
+}
+
+bool Mission::YardClear(Team team, VehicleKind kind) const
+{
+	const auto yard = Map::Yard(team);
+	const auto clearance = fleet[unsigned(kind)].clearance;
+	for (const auto& body : map.tanks)
+	{
+		const auto at = body.actor->patrol.position;
+		if (body.actor->armor && at.y<=6 && Range(at,yard)<clearance+body.actor->spec.clearance) return false;
+	}
+	for (int i=0; i<int(roster.size()); ++i)
+		if (!roster[unsigned(i)].tank && roster[unsigned(i)].Alive() && Range(Position(i),yard)<clearance) return false;
+	return true;
+}
+
 bool Mission::Purchase(int side, VehicleKind kind, Vec3 point, bool preview)
 {
 	auto& force = armies[unsigned(side)];
 	const auto& spec = fleet[unsigned(kind)];
-	if (force.production > 0 || force.purchases >= Force::vehicleSlots || force.plastik < spec.price) return false;
+	if (force.Full() || !force.HasSlot({kind}) || force.plastik < spec.price) return false;
 
 	// All vehicles share the barracks exit and use the current rally point.
 	if (Tile(point)<0 || tracks.blocked[unsigned(tracks.Index(point))]) return false;
 	if (preview) return true;
 	force.rally = tracks.Position(tracks.Index(point));
-	force.plastik -= spec.price;
-	force.vehicle = kind;
-	force.production = kind == VehicleKind::Jeep ? 16.f : 24.f;
+	force.Enqueue({kind});
 	if (!side) Notify(std::string(spec.name)+" ordered at the barracks");
 	return true;
 }
@@ -235,14 +264,13 @@ void Mission::Produce(unsigned side, float dt)
 	auto& force = armies[side];
 	if (force.production<=0 || (force.production-=dt)>0) return;
 	auto& member = roster[side*squad+unsigned(force.strength)];
-	if (force.vehicle)
+	const auto order = force.queue.front();
+	if (order.vehicle)
 	{
-		const auto kind = *force.vehicle;
+		const auto kind = *order.vehicle;
 		const auto yard = Map::Yard(Team(side));
-		for (auto& body : map.tanks)
+		if (!YardClear(Team(side),kind))
 		{
-			const auto& path = body.actor->patrol;
-			if (!body.actor->armor || path.position.y>6 || Range(path.position,yard)>=fleet[unsigned(kind)].clearance+body.actor->spec.clearance) continue;
 			force.production = 1.f;
 			if (!side) Notify("Clear the barracks exit");
 			return;
@@ -252,7 +280,6 @@ void Mission::Produce(unsigned side, float dt)
 		member.groups = 4u << unsigned(kind);
 		member.order = {force.rally};
 		++force.purchases;
-		force.vehicle.reset();
 		if (!side) Notify(std::string(vehicle.spec.name)+" ready   /   Group "+std::to_string(3+int(kind)));
 	}
 	else
@@ -265,7 +292,8 @@ void Mission::Produce(unsigned side, float dt)
 	}
 	member.enlisted = true;
 	++force.strength;
-	force.production = 0;
+	force.queue.erase(force.queue.begin());
+	force.production = force.queue.empty() ? 0.f : float(force.queue.front().Seconds());
 	if (side) Plan();
 }
 
@@ -282,14 +310,13 @@ bool Mission::Reinforce(int side)
 void Mission::Recruit(int side)
 {
 	auto& force = armies[unsigned(side)];
-	if (!force.CanRecruit() || force.production > 0 || force.plastik < 40)
+	if (!force.CanRecruit() || force.Full() || force.plastik < Recruitment{}.Cost())
 	{
-		if (!side) Notify(!force.CanRecruit() ? "Rifleman slots full" : force.production > 0 ? "Mold in use" : "Need 40 PLASTIK");
+		if (!side) Notify(!force.CanRecruit() ? "Rifleman slots full" : force.Full() ? "Barracks queue full" : "Need 40 PLASTIK");
 		return;
 	}
-	force.plastik -= 40;
-	force.production = 12;
-	if (!side) Notify("Training at the barracks");
+	force.Enqueue({});
+	if (!side) Notify("Rifleman ordered at the barracks");
 }
 
 int Mission::Tile(Vec3 p)
@@ -435,7 +462,7 @@ void Mission::Capture()
 			flag->carrier.reset();
 			flag->raised = false;
 			if (id >= squad) member.order = {flag->home};
-			else member.order = {home->home};
+			else if (id!=0) member.order = {home->home};
 			continue;
 		}
 		for (unsigned i=0; i<roster.size(); ++i)

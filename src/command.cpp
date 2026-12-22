@@ -183,8 +183,8 @@ void Game::BarracksAction(int button)
 	if (button<1 || button>int(std::size(fleet))) return;
 	const auto kind = VehicleKind(button-1);
 	if (m.Purchase(0,kind,force.rally)) return;
-	if (force.production>0) m.Notify("Barracks busy");
-	else if (force.purchases >= Force::vehicleSlots) m.Notify("Vehicle slots full");
+	if (force.Full()) m.Notify("Barracks queue full");
+	else if (!force.HasSlot({kind})) m.Notify("Vehicle slots full");
 	else m.Notify("Need "+std::to_string(fleet[unsigned(kind)].price)+" PLASTIK");
 }
 

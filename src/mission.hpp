@@ -2,6 +2,7 @@
 
 #include "map.hpp"
 #include <string>
+#include <vector>
 
 enum class Structure { Generator, Depot };
 struct Building
@@ -11,15 +12,28 @@ struct Building
 	Structure type;
 };
 
+// Each order reserves one soldier slot, including a vehicle's driver.
+struct Recruitment
+{
+	std::optional<VehicleKind> vehicle;
+	int Cost() const { return vehicle ? fleet[unsigned(*vehicle)].price : 40; }
+	int Seconds() const { return !vehicle ? 12 : *vehicle==VehicleKind::Jeep ? 16 : 24; }
+	const char* Name() const { return vehicle ? fleet[unsigned(*vehicle)].name : "Rifleman"; }
+};
+
 struct Force
 {
 	int score{}, plastik = 100, kills{};
 	static constexpr int vehicleSlots = 4;
 	int strength = 3, plants = 1, purchases{};
 	float production{}, boost{};
-	std::optional<VehicleKind> vehicle;
+	static constexpr unsigned queueLimit = 5;
+	std::vector<Recruitment> queue;
 	simplegl::Vec3 rally{};
-	bool CanRecruit() const { return strength-purchases < Map::teamSize-vehicleSlots; }
+	bool Full() const { return queue.size()>=queueLimit; }
+	bool HasSlot(Recruitment order) const;
+	bool CanRecruit() const { return HasSlot({}); }
+	void Enqueue(Recruitment order);
 };
 
 struct Order
@@ -78,6 +92,7 @@ struct Mission
 	void Notify(std::string message);
 	void Recruit(int side);
 	void Produce(unsigned side, float dt);
+	bool YardClear(Team team, VehicleKind kind) const;
 	bool Purchase(int side, VehicleKind kind, simplegl::Vec3 point, bool preview = false);
 	bool Reinforce(int side);
 	void Supply(int side);

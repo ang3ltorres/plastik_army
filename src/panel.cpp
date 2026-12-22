@@ -118,7 +118,7 @@ void Game::DrawPanel(const simplegl::Mat4& projection)
 		text(base.x-42,base.y-radius-27,"Barracks",accent);
 		if (green.production>0)
 		{
-			const float total = !green.vehicle ? 12.f : *green.vehicle==VehicleKind::Jeep ? 16.f : 24.f;
+			const float total = float(green.queue.front().Seconds());
 			rect(base.x-97,base.y-radius-5,110*(1-green.production/total),3,lime);
 		}
 		int selected = 0;
@@ -193,7 +193,7 @@ void Game::DrawPanel(const simplegl::Mat4& projection)
 		if (barracksSelected)
 		{
 			if (green.production>0)
-				std::snprintf(buf,sizeof buf,"Barracks   /   Training %s   %.1fs   /   Right click to set rally",green.vehicle ? fleet[unsigned(*green.vehicle)].name : "Rifleman",double(green.production));
+				std::snprintf(buf,sizeof buf,"Barracks   /   %s   %.1fs   /   Queue %zu of %u   /   Right click to set rally",green.queue.front().Name(),double(green.production),green.queue.size(),Force::queueLimit);
 			else
 				std::snprintf(buf,sizeof buf,"Barracks   /   Choose a unit   /   Right click to set rally   /   %d of %d vehicles",green.purchases,Force::vehicleSlots);
 			text(mid,539,buf,gold);
@@ -213,12 +213,12 @@ void Game::DrawPanel(const simplegl::Mat4& projection)
 			const char* tip = tips[i];
 			if (barracksSelected)
 			{
-				name = i ? fleet[i-1].name : "R   Rifleman";
-				const int cost = i ? fleet[i-1].price : 40;
-				const bool full = i ? green.purchases>=Force::vehicleSlots : !green.CanRecruit();
-				color = full || green.production>0 || green.plastik<cost ? Color{170,176,177} : gold;
-				std::snprintf(buf,sizeof buf,"%d PLASTIK  /  %ds",cost,i==0 ? 12 : i==2 ? 16 : 24);
-				tip = full ? "Slots full" : buf;
+				const auto order = i ? Recruitment{VehicleKind(i-1)} : Recruitment{};
+				name = i ? order.Name() : "R   Rifleman";
+				const bool full = !green.HasSlot(order);
+				color = full || green.Full() || green.plastik<order.Cost() ? Color{170,176,177} : gold;
+				std::snprintf(buf,sizeof buf,"%d PLASTIK  /  %ds",order.Cost(),order.Seconds());
+				tip = full ? "Slots full" : green.Full() ? "Queue full" : buf;
 			}
 			else if (i==3 && green.boost>0)
 			{
