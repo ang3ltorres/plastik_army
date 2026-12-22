@@ -146,13 +146,13 @@ void Remains::Draw(const Map& map, const DrawContext& context) const
 		if (!bodies)
 		{
 			context.renderer.draw_lit(map.soldier.asset.mesh,{},context.view_projection,context.eye,context.light,
-				tint,true,context.fog,transforms,Dissolve());
+				tint,false,context.fog,transforms,Dissolve());
 			return;
 		}
 		std::array<Mat4,10> palette;
 		for (unsigned i=0; i<palette.size(); ++i) palette[i] = Pose(i,context.interpolation);
 		context.renderer.draw_lit(map.soldier.asset.mesh,{},context.view_projection,context.eye,context.light,
-			tint,true,context.fog,palette,Dissolve());
+			tint,false,context.fog,palette,Dissolve());
 		return;
 	}
 
