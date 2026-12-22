@@ -18,6 +18,8 @@ The optional Python script links the existing GCC Unix Makefiles objects with a 
 export SDL_VIDEO_DRIVER=x11
 xvfb-run -a python3 tools/check_mission.py
 xvfb-run -a build/mission_check controls
+xvfb-run -a build/mission_check demolition
+xvfb-run -a build/mission_check colors
 xvfb-run -a build/mission_check shop
 xvfb-run -a build/mission_check arsenal
 xvfb-run -a build/mission_check traffic
@@ -26,11 +28,11 @@ xvfb-run -a build/mission_check idle
 xvfb-run -a build/mission_check attack
 ```
 
-The short exercise checks routes to every corner, possession, all weapon selections, continuing orders, driver seats, recovery, production, land purchase, footprint rejection, both structures, flag delivery, carrier death, time expiry, result drawing and restart. The arsenal exercise tests explosive damage, friendly exclusion, projectile arcs, fire range, all new vehicles, airborne dismount refusal, hover and orbit. Traffic tests squad passage and yielding. The controls exercise sends SDL events for building selection, gated shortcuts, parallel queues and rally orders. The shop exercise checks building requirements, prices, blocked exits, simultaneous repairs, driver possession, vehicle limits and AI spending.
+The short exercise checks routes to every corner, possession, all weapon selections, continuing orders, driver seats, recovery, production, land purchase, footprint rejection, both structures, flag delivery, carrier death, time expiry, result drawing and restart. The arsenal exercise tests explosive damage, friendly exclusion, projectile arcs, fire range, all new vehicles, airborne dismount refusal, hover and orbit. Traffic tests squad passage and yielding. Controls checks HQ selection, bulldozer training and travel, delayed construction, rally orders, AI builders, cancellation and builder loss. Demolition tests Supr, enemy fire, plot release and repurchase, the generator limit, collision removal and actual mesh debris through physics freeze. Colors reads back the first-person and held rifle pixels for all four teams. The shop exercise checks building requirements, prices, blocked exits, simultaneous repairs, driver possession, vehicle limits and AI spending.
 
 Full runs omit frame pacing. Idle should lose. Attack issues orders every five seconds and invests in production and supply. Both log all four scores and carrier IDs, with 99 for a flag at home. Inspect results for stalemates and pacing. The scripts do not require any specific team to win.
 
-For manual checks, try drag and Shift selection, Ctrl+4 then 4, patrol, zoom and Home. Double click a soldier, fire, reload and return with Tab. Press V to place a garage on the northeast plot of Green territory. Select the garage, order a tank once you have 90 PLASTIK and wait 24 seconds. Select 3 and press Tab to drive. Fire, dismount, reboard and press Tab again. Pause with Escape and restart with F5. Check the original map with --mute --skirmish, and host and join with --mute --lan and --mute --lan 127.0.0.1.
+For manual checks, try drag and Shift selection, Ctrl+4 then 4, patrol, zoom and Home. Double click a soldier, fire, reload and return with Tab. Select the HQ, train a bulldozer, wait 12 seconds, then press 7. Use B to buy the next plot north of the northeast corner of Green territory. With the bulldozer selected, place a garage there with V. Wait for completion. Select the garage, order a tank once you have 90 PLASTIK and wait 24 seconds. Select 3 and press Tab to drive. Fire, dismount, reboard and press Tab again. Pause with Escape and restart with F5. Check the original map with --mute --skirmish, and host and join with --mute --lan and --mute --lan 127.0.0.1.
 
 The destruction exercise kills a rifleman and destroys a tank in the same tick. It checks turret and cannon flight, ray clearance at the wreck site, landing, Jolt body release at tick 600, a fixed pose through tick 3600, half coverage at tick 3690 and deletion at tick 3780. It requires the sibling simplegl branch feat/physics-debris.
 
@@ -52,4 +54,4 @@ The private GOG 2.0.0.2 installer was unpacked with innoextract into assets/ripp
 python3 tools/rts_assets.py assets/ripp/army_men_rts --extract
 ```
 
-Review converted/ under that directory before copying the seven GLBs to assets/. Keep the backups in original/. The local [Army Rust font](https://www.dafont.com/army-rust.font) is staged as army_rust.ttf with comic.ttf for punctuation. Check the font author's commercial terms and obtain asset rights before distribution. F11 should switch window sizes without blurry labels. During a muted game, check C and Tab, building selection, rally placement and queue progress after resizing.
+Review converted/ under that directory before copying the nine GLBs to assets/. Keep the backups in original/. The local [Army Rust font](https://www.dafont.com/army-rust.font) is staged as army_rust.ttf with comic.ttf for punctuation. Check the font author's commercial terms and obtain asset rights before distribution. F11 should switch window sizes without blurry labels. During a muted game, check C and Tab, building selection, rally placement and queue progress after resizing.

@@ -1,9 +1,9 @@
 # Continue here
 
-Read AGENTS.md and the other docs first. Game branch feat/four-flags uses sibling simplegl on feat/physics-debris. Mute every test. Four Flags runs separately from skirmish and LAN.
+Read AGENTS.md and the other docs first. Game branch feat/four-flags uses sibling simplegl on feat/physics-debris. Mute every test. Four Flags is separate from skirmish and LAN.
 
-Rebuild and run all six short checks in TESTING.md. The new controls check uses actual SDL events and the shop check verifies AI prerequisites and repair exits. Repeat the 12-minute idle and attack runs after balance changes. Add a mixed army strategy to the attack driver. It currently orders infantry exclusively. Compare attacks with a jeep escort, early airfield and Sarge under player control. Check the first vehicle timing and late-game flag stalls.
+Rebuild and run the eight short checks in TESTING.md. Repeat idle and attack after balance changes. The scripted attack orders a bulldozer, builds barracks, recruits infantry and orders flag runs. Compare it with a mixed strategy including a jeep escort, aircraft and human-controlled Sarge. Inspect the difference between north/south and east/west raids and when AI teams invest in each factory.
 
-Playtest selection near the base at full-map zoom. Press V and Y with enough PLASTIK and build on Green's eastern plots near (-126,78) and (-126,99). Right-click separate rally points. Check traffic when opposing forces camp a pad. Consider showing a detailed cancellable queue and adding alternate AI building locations if a site is occupied. Production buildings are permanent, one per category. Exit direction depends on table half. Ground and aircraft crews share a four-vehicle limit.
+For a manual opening, click HQ then Bulldozer. After delivery use 7 and N to build near (-127,99). Check the ghost, approach and completion. After 7 and B, claim the plot around (-130,60) and use V near (-127,58). Try Supr while zoomed in on each building and check plot ownership. Test what happens if a route changes while a builder is traveling. Consider explicit notifications for an inaccessible job or the loss of all construction capability. Losing HQ and all working bulldozers currently cuts off rebuilding.
 
-Keep all source and converted assets private. The local RTS generator is tools/rts_assets.py. The older tools/arsenal.py vehicle output would overwrite newer models. Keep the previous backups. Review licensing before distribution.
+Keep source and converted assets private. Run tools/rts_assets.py using the private extract to regenerate the nine RTS GLBs. The older tools/arsenal.py vehicle output would overwrite newer models. Keep the backups. Review licensing before distribution.

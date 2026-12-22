@@ -58,3 +58,15 @@ Army Rust was downloaded from the author's DaFont listing. Its letter and digit 
 GCC Unix Makefiles build passed. Muted Xvfb runs verified the production panels, garage and helipad at close zoom, possession, and F11 from 960×640 to 1920×1080 and back. Mission, controls, shop, arsenal, traffic and destruction checks passed. The controls check queues a rifleman, jeep and plane concurrently, deselects the building and verifies separate rally orders. The shop check includes AI investment and sequential recovery on an occupied pad.
 
 Two unpaced 720-second simulations after the production split, before the final repair and idle captain adjustments, ended with Green/Tan/Blue/Gray scores of 0/2/4/6 for idle and 1/0/4/1 for the infantry attack. Neither reached eight early. These runs measure pace, not competitive balance.
+
+## HQ, construction and destructible bases
+
+Replaced the starting barracks with an HQ and raised opening funds to 400 PLASTIK. Each team has Sarge, two riflemen and a generator. Converted army_hq_1 and army_bulldozer from the private RTS extract. The dozer uses the hull, arms and blade as three separate vehicle parts. Each force can operate two alongside its four combat vehicles.
+
+Production now depends on standing facilities. Both AI and human commanders must send an unarmed bulldozer to a reachable work position. Cancelled jobs and interrupted production queues return their reserved funds. The four-generator cap includes the starting generator. The last building on a plot releases its owner on destruction. The flag remains a mission objective when HQ falls.
+
+The first demolition prototype used generic chunks. Replaced them with original textured triangles weighted to independent rigid sections. Generator, depot and helipad details share the same component transforms during ordinary drawing and at the instant of destruction. Verified by zooming in on the HQ in a muted Xvfb run and pressing Supr. The textured roof lettering and panels separated and fell independently. The game also showed green and red previews, bulldozer delivery, selection and building progress.
+
+All eight short checks passed. The colors check reads back actual GLES output for all four team tints. The demolition scenario covers a live AI firing on a generator, bazooka damage, plot release and multiple debris assemblies through the ten-second freeze. A test placement exactly on the plot boundary was sensitive to floating-point rounding. The scripted builders now aim a unit inside the border.
+
+The updated idle simulation ended after 423 seconds at 0/3/2/8. The scripted attack lasted 689 seconds at 4/2/4/8. Gray won both. The active run reached the intended 10–20 minute window. More runs are needed to assess balance.

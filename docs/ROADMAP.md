@@ -1,8 +1,8 @@
 # Milestones
 
-Four Flags is the default Linux demo. Each army starts with a barracks, generator, two riflemen and Sarge. Independent production queues support infantry, garage and airfield units. The legacy skirmish and LAN use their own map and rules.
+Four Flags is the default Linux demo. Each army starts with an HQ, generator, two riflemen, Sarge and 400 PLASTIK. Independent production queues support bulldozers, infantry, garage and airfield units. The legacy skirmish and LAN use their own map and rules.
 
 1. Playtest the routes with first-time players. Compare the shorter north/south flag runs against the longer east/west routes. Watch how often players recover their own flag.
 2. Improve strategic vehicle boarding, landing clearance and traffic around empty hulls. Test rally congestion, queue cancellation and more flexible exit direction.
-3. Test whether exposed depots should be destructible and whether expanded land needs a defense cost. Preserve footprint validation and avoid blocking routes.
+3. Evaluate HQ loss, builder protection and territorial recovery against a human commander. Preserve footprint validation and avoid blocking routes.
 4. Secure rights or replace the private prototype assets before distribution. Revisit network strategy and other platforms separately.

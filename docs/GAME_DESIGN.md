@@ -1,14 +1,14 @@
 # Four Flags
 
-The default mission takes place on a 320 × 220 desk. Green starts southwest, Tan northwest, Blue northeast and Gray southeast. You command Green. Each team begins with a flag, one barracks, one generator, two riflemen and Sarge. No vehicles start on the field. The AI plans its first offensive after 45 seconds and reviews orders every 45 seconds.
+The default mission takes place on a 320 × 220 desk. Green starts southwest, Tan northwest, Blue northeast and Gray southeast. You command Green. Each team begins with a flag, an HQ, one generator, two riflemen, Sarge and 400 PLASTIK. No vehicles start on the field. AI teams train bulldozers and build their own barracks. The AI plans its first offensive after 45 seconds and reviews orders every 45 seconds.
 
 Sarge has 12 health, triple a rifleman's four, and starts with an M-60. The gold S marks Green's captain. Press C in command view to take control. He follows explicit player orders and never automatically selects a target or runs home with a flag. The other teams command their own captains.
 
 ## Scoring
 
-Send a soldier into an opposing base's dashed ring. One runner picks up the flag and heads home. A carried flag has a gold outline in command view. In direct control follow the Green HQ bearing. Returning it to your own ring scores one point and awards 25 PLASTIK, even when your own flag is away. Carriers cannot board. Killing a carrier instantly returns the flag. First to 8 wins, otherwise the highest score after 12 minutes wins. Tied leaders draw. Enter restarts after the result.
+Send a soldier into an opposing base's dashed ring. One runner picks up the flag and heads home. A carried flag has a gold outline in command view. In direct control follow the HOME bearing. Returning it to your own ring scores one point and awards 25 PLASTIK, even when your own flag is away. Carriers cannot board. Killing a carrier instantly returns the flag. First to 8 wins, otherwise the highest score after 12 minutes wins. Tied leaders draw. Enter restarts after the result.
 
-Send squad 1 north to Tan. Select the barracks to train reinforcements for squad 2. Keep Sarge at home or lead a raid toward Gray. Take over a runner with Tab. A second Tab returns to command. Ordinary riflemen resume the flag run. A group movement order leaves the carrier heading home. Select just the carrier to reroute them.
+Click the green HQ, then Bulldozer. After 12 seconds press 7, then N and click a green preview near the southeast of your starting plots. Wait for the bulldozer to arrive and finish the barracks. Send squad 1 north to Tan and train reinforcements for squad 2. Keep Sarge at home or lead a raid toward Gray. Take over a runner with Tab. A second Tab returns to command. Ordinary riflemen resume the flag run. A group movement order leaves the carrier heading home. Select just the carrier to reroute them.
 
 ## Command
 
@@ -19,11 +19,15 @@ Send squad 1 north to Tan. Select the barracks to train reinforcements for squad
 | Click or drag, Shift | Select, box select, toggle additional units |
 | Q, 1, 2 | All, first squad, second squad with recruits |
 | 3, 4, 5, 6 | Tank, turret jeep, helicopter, plane |
-| Ctrl + 1 through 6 | Save selected group |
-| Right click | Move in formation, run for a flag or focus an enemy |
+| Ctrl + 1 through 7 | Save selected group |
+| Right click | Move in formation, run for a flag or focus an enemy unit or building |
 | P then right click, H | Patrol, hold |
 | Double click, Tab | Possess clicked unit, toggle first selected live unit |
-| B, G, T | Buy land, place a generator, place a field depot |
+| B | Buy land |
+| 7 | Select bulldozers |
+| G, T | Order generator or depot construction |
+| N, J | Order barracks or replacement HQ construction |
+| Supr / Delete | Kill selected units or demolish a selected building in command view |
 | C, F | Possess Sarge, resupply |
 | V, Y | Place garage, place airfield |
 | R with barracks selected | Train rifleman |
@@ -34,19 +38,26 @@ Click the friendly production building and choose a unit along the bottom. Right
 
 | Building | Construction cost | Orders and training time |
 | --- | --- | --- |
-| Barracks | Included | Rifleman 40 PLASTIK, 12 seconds |
+| HQ | Included, replacement costs 120 PLASTIK | Bulldozer 50 PLASTIK, 12 seconds |
+| Barracks | 60 PLASTIK | Rifleman 40 PLASTIK, 12 seconds |
 | Garage | 70 PLASTIK | Tank 90, 24 seconds or jeep 55, 16 seconds |
 | Airfield | 90 PLASTIK | Helicopter 85 or plane 100, both 24 seconds |
 
-Each team has one site of each type at most. Both vehicle facilities fit on the two eastern plots of Green's starting territory. Leave clear space toward the middle of the map for departures. A vehicle includes a driver and joins group 3, 4, 5 or 6 by type. There are 12 infantry slots including Sarge and four crew slots shared across garage and airfield. All three production lines can operate at once.
+Each team can operate all four production lines concurrently with one of each production building. Leave a clear departure lane toward the middle of the map. Each team can field 12 infantry including Sarge, four combat vehicles with crews and two bulldozers with crews.
+
+## Construction and demolition
+
+Select an idle crewed bulldozer to open construction commands. A green ghost indicates a potential site. Red indicates a blocked, unaffordable or unowned site. A confirmed order reserves the PLASTIK. The bulldozer drives into position and spends 8 seconds building a generator or depot, or 14 seconds on a production building. H, a new move order, loss of the builder or invalidation of the site cancels work and refunds the cost.
+
+Right-click an enemy structure with troops selected to attack it. Enemy forces can also attack your buildings. Destruction removes the collider and services immediately. Pending training orders are refunded. Destroying the last building centered in a plot releases it for purchase. Units and buildings destroyed with Supr give no enemy kill credit. The regular unit recovery rules apply. Buildings require manual reconstruction. Keep a spare bulldozer safe, since losing the HQ and every working bulldozer cuts off construction.
 
 ## Territory and PLASTIK
 
-Each team starts with 100 PLASTIK and four 20 × 20 plots around its base. B buys a free plot sharing an edge with owned land for 25. Place anywhere on clear owned ground. The entire foundation must fit. Left click confirms a green preview and right click cancels. Production buildings block routes. Generators and depots remain passable.
+Each team starts with 400 PLASTIK and four 20 × 20 plots around its base. B buys a free plot sharing an edge with owned land for 25. Place anywhere on clear owned ground. The entire foundation must fit. Left click confirms a green preview and right click cancels. Buildings block routes and take damage. Up to four generators can occupy a plot, counted by the position of their centers.
 
 - A generator costs 60. Each adds three to the base income of two every five seconds. Each cuts new casualty waits by two seconds, down to 18 from 32.
 - A depot costs 45. Its ring restores one health and one spare magazine to nearby friendly infantry every five seconds. Grounded vehicles gain two armor and one spare. Overlapping zones never stack.
-- Infantry knockouts pay three and crewed vehicle kills pay ten. A recruit costs 40 and takes 12 seconds. A full field resupply costs 30 with a 35-second cooldown. Wrecked vehicles return at their original factory after 45 seconds or when its exit clears.
+- Infantry knockouts pay three and crewed vehicle kills pay ten. A recruit costs 40 and takes 12 seconds. A full field resupply costs 30 with a 35-second cooldown. Infantry recovery needs a barracks. Wrecked vehicles return after 45 seconds when a matching factory is standing and its exit is clear.
 
 ## Direct control
 
