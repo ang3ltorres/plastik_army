@@ -24,3 +24,15 @@ Reproduced two riflemen stuck at x = -59.5 for eight seconds against the station
 Added terrain-only Jolt assemblies to simplegl and separate game effects for soldier and tank deaths. Inspected the launch, landing and frozen poses in muted Xvfb runs. Upside-down turrets exposed an open underside, so detached wreck meshes render two-sided. A 720-second simulated battle finished with 572 knockouts and a Green victory, 862 to 779. The final destruction, traffic, short mission, core physics and GLES mesh tests passed. Cosmetic debris is simulated locally on each peer.
 
 Soldier ragdolls now render two-sided through motion, freeze and fade. Live soldiers retain backface culling. The muted destruction test passed after rebuilding.
+
+## Four Flags
+
+Branched feat/four-flags from 81bea63 with both working trees clean. Left simplegl unchanged. Replaced the two-team press mission with four corner flags on a 320 × 220 desk, a stable 48-slot roster, 16 vehicles, and a 16 × 11 land grid. Added guarded placement, generators and field depots. Reused the skirmish flag model and the existing character, kinematic and debris APIs.
+
+Initial 10-point simulations ended after 255 and 317 seconds. Raised the target to 30 with a 12-minute time limit. Two full runs reached 720 seconds. In Green, Tan, Blue, Gray order, idle finished 0/28/15/17 and scripted attacks finished 9/16/19/12. These runs preceded the last plane steering and depot changes.
+
+Converted local single-page PS1 textures and polygon data with tools/arsenal.py. Both M16 variants use MW_M160. See TESTING.md for provenance. All nine generated models matched their local source and staged copies byte for byte. The earlier rifle is backed up in the ignored assets directory. No ROMs or derived assets were added to Git.
+
+Muted Xvfb runs showed missing lowercase HUD glyphs and aircraft geometry intruding into the camera. Expanded the glyph set and hid the local aircraft mesh in its gun view. Retested both aircraft, terrain placement, the textured rifle, held semi versus automatic fire, crew changes and restart. The short mission, arsenal, traffic and destruction exercises passed. No playtest used an audio device.
+
+The next 720-second scripted attack with circling planes ended 13/18/14/16 before depots were added. Verified depot purchase on a newly claimed plot with SDL input. The jeep gun intersected its operator camera, so the local jeep is hidden in direct view as well. A repeat drive confirmed clear sights. The result tests exercise a timed tie, a Gray win and Green delivering the decisive flag.

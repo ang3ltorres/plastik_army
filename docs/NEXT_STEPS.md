@@ -1,9 +1,7 @@
 # Continue here
 
-Work is on feat/sprue-control in plastik_army. Use the sibling simplegl branch feat/physics-debris for Jolt debris and the GLES dissolve shader. Read AGENTS.md and the other docs first. Follow TESTING.md and pass --mute on every test launch.
+Read AGENTS.md and the other docs first. The game is on feat/four-flags with sibling simplegl on feat/physics-debris. Follow TESTING.md and mute every test. The playable demo is Four Flags, separate from the skirmish and LAN paths. The new local meshes are in assets and staged by CMake. Use tools/arsenal.py only to regenerate prototypes from the private PS1 extract. Preserve rifle_original.glb.
 
-Run the traffic regression first. Next test queues near obstacles where neither side has enough clearance to yield. Watch for stalls against uncrewed tanks and moving formations. Compare against the three-group attack in tools/sim.cpp. Prioritize a clear empty-tank marker and right-click boarding in command.cpp and mission.cpp. Currently a player must possess nearby infantry and press E to reclaim an empty hull. Test dismount, casualty during approach and reselection after changing drivers. Verify --skirmish and --lan have unchanged seat behavior.
+Start with the four short checks in TESTING.md. Run idle and attack after changing balance. The last full tuning runs preceded the final depot addition. Compare carrier losses, flag thefts by direction and scores at 12 minutes. Check that AI purchases support the lane each army attacks. Test aiming the mortar and flamethrower at several distances and inspect airborne targeting near the table edge.
 
-The map is intentionally flat. Avoid adding new terrain complexity until these interaction checks pass. No ROMs, extracted assets or proprietary fonts should enter Git.
-
-When changing soldier meshes, check both sides of fallen limbs during the active and frozen phases with the muted destruction exercise.
+Check parking and reboarding after switching crews. The mission has one operator per vehicle, with E available in direct control. A strategic way to mark and board empty vehicles remains useful. The airplane uses an arcade takeoff and orbit. Landing clearance currently checks the static navigation grid. Buildings have no physical collider and are permanent. Multi-page PS1 materials and some polygon commands remain approximate. Never add proprietary files to Git.

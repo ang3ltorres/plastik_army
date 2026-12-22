@@ -17,14 +17,27 @@ The optional Python script links the existing GCC Unix Makefiles objects with a 
 ```sh
 export SDL_VIDEO_DRIVER=x11
 xvfb-run -a python3 tools/check_mission.py
+xvfb-run -a build/mission_check arsenal
 xvfb-run -a build/mission_check traffic
 xvfb-run -a build/mission_check destruction
 xvfb-run -a build/mission_check idle
 xvfb-run -a build/mission_check attack
 ```
 
-The short exercise checks projection, routes, possession, shots, continuing squad orders, tank boarding, death and recovery, casting, a generator, time expiry, result drawing and restart request. Full runs skip frame pacing. Idle should lose. Attack uses fixed random seed 100 and issues orders to all three groups every five seconds while investing in troops, generators and supply. Exact scores may vary with physics and compiler settings.
+The short exercise checks routes to every corner, possession, all weapon selections, continuing orders, driver seats, recovery, production, land purchase, footprint rejection, both structures, flag delivery, carrier death, time expiry, result drawing and restart. The arsenal exercise tests explosive damage, friendly exclusion, projectile arcs, fire range, all new vehicles, airborne dismount refusal, hover and orbit. Traffic tests squad passage and yielding.
+
+Full runs omit frame pacing. Idle should lose. Attack issues orders every five seconds and invests in production and supply. Both log all four scores and carrier IDs, with 99 for a flag at home. Inspect results for stalemates and pacing. The scripts do not require any specific team to win.
 
 For manual checks, try drag and Shift selection, Ctrl+4 then 4, patrol, zoom and Home. Double click a soldier, fire, reload and return with Tab. Select 3 and press Tab to drive. Fire, dismount, reboard and press Tab again. Pause with Escape and restart with F5. Check the original map with --mute --skirmish, and host and join with --mute --lan and --mute --lan 127.0.0.1.
 
 The destruction exercise kills a rifleman and destroys a tank in the same tick. It checks turret and cannon flight, ray clearance at the wreck site, landing, Jolt body release at tick 600, a fixed pose through tick 3600, half coverage at tick 3690 and deletion at tick 3780. It requires the sibling simplegl branch feat/physics-debris.
+
+## Local prototype assets
+
+CMake stages nine additional or replaced GLBs from the ignored assets directory. The previous rifle is backed up locally as rifle_original.glb. Rebuild the prototype models from the private PS1 extract with Python 3 only when needed. Generate into a scratch directory first to avoid replacing hand edits.
+
+```sh
+python3 tools/arsenal.py assets/ripp/extracted/visuals build/preview
+```
+
+The M16, bazooka, grenade, flamethrower, mortar and machine gun use MW_M160, MW_BAZ0, GRENADE, MW_FLM0, MW_MRT0 and MW_MGN0 respectively. Three single-page textures come from the corresponding M16, bazooka and machine gun TEX files. The helicopter uses MV_HUYG with a custom gun. The jeep combines original geometry with MW_MGN0. The fighter is original geometry. The importer approximates polygon packets and does not decode multi-page textures. Keep the private inputs and generated GLBs out of Git.

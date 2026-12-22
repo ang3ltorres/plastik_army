@@ -1,35 +1,52 @@
-# Operation Pencil Box
+# Four Flags
 
-Green and Tan fight for three plastic presses on a school desk. Command squads, then jump into a firefight while the other orders keep running. Use bright team markers, readable cover and short sight lines. The original four-team flag map remains a separate skirmish.
+The default mission takes place on a 320 × 220 desk. Green starts southwest, Tan northwest, Blue northeast and Gray southeast. Each has a flag, six infantry, four crewed vehicles and two open roster slots. You command Green.
 
-## How to play
+## Scoring
 
-Enter starts the mission. A, B and C are the north, middle and south presses. Get a soldier or crewed tank inside the dashed ring. One uncontested unit takes eight seconds to capture a neutral press. Extra units speed it up. Enemy presence stops both sides capturing and scoring while the ring is contested. Turning an enemy press neutral removes its generator.
+Send a soldier into an opposing base's dashed ring. One runner picks up the flag and heads home. A carried flag has a gold outline in command view. In direct control follow the Green HQ bearing. Returning it to your own ring scores one point and awards 25 PLASTIK, even when your own flag is away. Carriers cannot board. Killing a carrier instantly returns the flag. First to 30 wins, otherwise the highest score after 12 minutes wins. Tied leaders draw. Enter restarts after the result.
 
-Each owned, uncontested press earns one point per second. First to 1740 wins, otherwise the higher score at 12 minutes wins. Equal scores give a draw. Enter after the result loads a fresh briefing.
+Start by sending squad 1 north to Tan, with a jeep escort. Send squad 2 east toward Gray or keep it at home. Take over a runner with Tab. A second Tab returns to command and resumes the flag run. A group movement order leaves the carrier heading home. Select just the carrier to reroute them.
 
-## Controls
+## Command
 
-| Command view | Action |
+| Input | Action |
 | --- | --- |
+| Enter, Esc, F5 | Start or resume, pause, restart from pause |
 | WASD, wheel, Home | Pan, zoom toward cursor, reset |
 | Click or drag, Shift | Select, box select, toggle additional units |
-| Q, 1, 2, 3 | All, first squad, second squad with new recruits, starting driver |
-| Ctrl + 1 through 5 | Save current selection to that number |
-| Right click | Move in formation and guard, take a press, or prioritize a visible enemy at its last location |
-| P then right click, H | Patrol between two points, hold here |
-| Double click or Tab | Possess clicked unit or first available selected unit |
-| R, G, F | Cast a soldier, upgrade first eligible press, heal and resupply |
-| Escape, Enter, F5 | Pause, resume, restart from pause. Escape again quits |
+| Q, 1, 2 | All, first squad, second squad with recruits |
+| 3, 4, 5, 6 | Tank, turret jeep, helicopter, plane |
+| Ctrl + 1 through 6 | Save selected group |
+| Right click | Move in formation, run for a flag or focus an enemy |
+| P then right click, H | Patrol, hold |
+| Double click, Tab | Possess clicked unit, toggle first selected live unit |
+| B, G, T | Buy land, place a generator, place a field depot |
+| R, F | Recruit, resupply |
 
-On foot use WASD, Shift to sprint, Space to jump, C to crouch, Z for prone, left click to fire, right click to aim and R to reload. A partial magazine is discarded. E exits the tank or boards an empty nearby friendly tank. The mission combines steering with mouse-controlled gunnery. In the tank use W/S for throttle, A/D for steering and left click to fire. Tab hands control back to AI to guard the current position. An eliminated unit returns you to command.
+## Territory and PLASTIK
 
-## Economy and opening
+Each team starts with 100 PLASTIK and four 20 × 20 plots around its base. B buys a free plot sharing an edge with owned land for 25. Place anywhere on clear owned ground. The entire foundation must fit. Left click confirms a green preview and right click cancels. Buildings serve as nonblocking installations.
 
-Both armies start with six riflemen and a tank with its driver, and 50 plastik. Base income is two every five seconds. Each uncontested press adds one, or three with a generator. A knockout earns three, a crewed tank ten. R costs 40 and takes eight seconds. G costs 60 and shortens new infantry replacement waits by 2.5 seconds per uncontested generator from the normal 12. F costs 30 with a 35-second cooldown. It restores health and spare magazines across the field and repairs live crewed tanks. Destroyed tanks return to HQ after 24 seconds.
+- A generator costs 60. Each adds three to the base income of two every five seconds. Each cuts new casualty waits by two seconds, down to six from twelve.
+- A depot costs 45. Its ring restores one health and one spare magazine to nearby friendly infantry every five seconds. Grounded vehicles gain two armor and one spare. Overlapping zones never stack.
+- Infantry knockouts pay three and crewed vehicle kills pay ten. A recruit costs 40 and takes eight seconds. A full field resupply costs 30 with a 35-second cooldown. Wrecked vehicles return after 24 seconds.
 
-Try group 1 at A, group 2 at C and group 3 at B. Cast reserves early and reinforce a weak lane. Green can field 12 soldiers including crew. Tan tops out at ten and retasks its reserve every 30 seconds. Production expands the roster permanently for this round. Returning casualties keep their orders.
+## Direct control
 
-## Knockouts
+WASD moves, Shift sprints, Space jumps, C crouches, Z goes prone, left click fires, right click aims and R reloads. Reloading discards the partial magazine. Each weapon retains its ammunition when switching or returning to command. Switching waits for a reload to finish.
 
-Lethal shots toss toy soldiers in the direction of impact. Tank hulls bounce while the turret and cannon spin away separately. The pieces interact with the scenery for ten seconds, then stay fixed until one minute after death. They dissolve over the next three seconds. These effects never block movement or shots. Replacements can fight while earlier wrecks remain visible.
+| Key | Weapon |
+| --- | --- |
+| 0 | Empty hands |
+| 1 | M16 Semi-Rifle, one shot per click |
+| 2 | M16 Auto-Rifle, hold to fire |
+| 3 | M1 Bazooka, explosive anti-armor rocket |
+| 4 | FRAG Grenade, short arc |
+| 5 | Flamethrower, short continuous burst |
+| 6 | Mortar, high arc |
+| 7 | M-60, heavier automatic rounds |
+
+E dismounts or boards an empty friendly vehicle. W/S controls speed, A/D steers and the mouse aims the gun. W or Space launches aircraft, Space climbs and left Ctrl descends over clear ground. The helicopter hovers while the plane cruises and circles its order. Land before exiting. Losing the unit returns you to command.
+
+Soldier bodies and wreck parts simulate for ten seconds, freeze and dissolve between 60 and 63 seconds. They never block movement or shots.
