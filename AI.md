@@ -15,12 +15,11 @@ units outside the player's view.
 - A runner picks up a flag by reaching its base. Returning the flag to the
   runner's base scores one point, even if its own flag is away.
 - An eliminated carrier returns the flag to its original base. Foot soldiers
-  respawn after three seconds. Players respawn immediately.
+  and players both respawn after three seconds.
 - Soldiers walk around bases and during firefights, run across open ground and sprint home with captured flags. Walking speed is 2.4 units per second. Shift runs at five times that speed.
 - Soldiers shoot visible opponents within 32 world units. Four hits eliminate
-  a soldier. Friendly fire is disabled. AI tank crews patrol without firing. A human gunner can fire the cannon.
-- This demo gives the flag task to bots. Human players can fight alongside
-  them. There are no ammunition or weapon pickups yet.
+  a soldier. Friendly fire is disabled. A bot moved from the driver seat to the turret can fire the cannon.
+- Players and bots collect and deliver flags on foot. Boarding a tank returns a carried flag. There are no ammunition or weapon pickups yet.
 
 ## Adding a map
 
@@ -49,8 +48,7 @@ A full snapshot with eight players is 1,192 bytes, just below the transport's
 
 Approach a friendly tank and press **E** to enter or exit. **F1** requests
 the driver seat and **F2** requests the gunner seat, including from outside.
-The host grants each seat to one human at a time. Taking the wheel releases
-the AI driver to pursue flags. Joining as gunner leaves an AI driver in place.
+The host grants each seat to one human at a time. Taking the wheel moves the AI driver into the empty gunner seat. If a human claims that seat, the bot returns to infantry duty. Joining as gunner leaves an AI driver in place.
 An empty driver seat leaves the tank stationary.
 
 Use **W/S** for forward and reverse and **A/D** for steering. The gunner
@@ -63,3 +61,12 @@ rounds and four spare magazines. Reloading takes 1.8 seconds. Each tank
 shares one 12-shell cannon magazine and three spares between successive
 gunners. Reloading it takes four seconds. The HUD shows remaining rounds
 and counts spare magazines separately.
+
+
+## Rifle handling
+
+Hold the left mouse button to fire or tap for a single round. The right mouse
+button steadies the rifle. Running increases spread. Crouching and going prone
+reduce it. Repeated shots raise the muzzle until the rifle settles. Bots use
+the same rifle and usually pause after three shots. They make decisions at
+10 Hz and choose when to fire, change stance, reload or run.

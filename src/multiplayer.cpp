@@ -13,7 +13,7 @@
 using namespace std::chrono_literals;
 
 // The connection tag identifies the game and protocol version before assigning a slot.
-static constexpr std::uint32_t protocol = 0x50414e09;
+static constexpr std::uint32_t protocol = 0x50414e0a;
 static constexpr std::uint32_t full_reason = 1;
 static constexpr std::uint32_t incompatible_reason = 2;
 static constexpr auto snapshot_interval = 50ms;

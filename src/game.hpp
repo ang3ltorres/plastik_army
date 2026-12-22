@@ -62,7 +62,6 @@ public:
 	double accumulated{};
 	bool minimized{};
 	bool shot_requested{};
-	Uint64 next_shot{};
 
 	std::optional<simplegl::Vec3> hud_feet;
 	double hud_fps{};

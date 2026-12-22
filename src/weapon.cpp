@@ -52,18 +52,11 @@ void ShotEffects::Update(Map& map, float seconds, bool apply_damage, Player& pla
 		};
 		for (auto* unit : map.units)
 			if (unit->Active() && intersect(*unit)) target = unit;
-		if (!player.mounted && intersect(player))
+		if (player.health && !player.mounted && intersect(player))
 		{
 			body.reset();
 			target = nullptr;
-			if ((player.health -= projectile.shell ? 4 : 1) <= 0)
-			{
-				player.health = 4;
-				player.reload = 0;
-				player.rounds = 30;
-				player.magazines = 4;
-				player.character.respawn(player.spawn);
-			}
+			for (int i = 0; i < (projectile.shell ? ArmyMen::full_health : 1); ++i) player.Hit();
 		}
 		if (hit)
 		{
@@ -107,13 +100,13 @@ void ShotEffects::Draw(const DrawContext& context, const simplegl::Mesh3D& cube)
 
 		const auto head = projectile.previous + (projectile.position - projectile.previous) * context.interpolation;
 		const float travel = (projectile.shell ? 300.f : Shot::range) - projectile.remaining - simplegl::dot(projectile.position - head, axis);
-		const float length = std::clamp(travel, 0.0f, 0.65f);
+		const float length = std::clamp(travel, 0.0f, projectile.shell ? 0.65f : 0.17f);
 		if (length < 0.001f) continue;
 		const auto line = axis * length;
 		const auto tail = head - line;
 		const auto reference = std::abs(axis.y) < 0.95f ? Vec3{0, 1, 0} : Vec3{1, 0, 0};
 		auto side = simplegl::cross(reference, axis);
-		side = side * (0.045f / std::sqrt(simplegl::dot(side, side)));
+		side = side * ((projectile.shell ? 0.045f : 0.022f) / std::sqrt(simplegl::dot(side, side)));
 		const auto normal = simplegl::cross(axis, side);
 		// Stretch the unit cube from the short trail's tail to the projectile head.
 		const simplegl::Mat4 beam{{normal.x, normal.y, normal.z, 0, line.x, line.y, line.z, 0,
@@ -127,15 +120,18 @@ WeaponView::WeaponView(simplegl::Renderer3D& scene, const char* rifle_path) :
 {
 }
 
-void WeaponView::Draw(simplegl::Renderer& renderer, simplegl::Renderer3D& scene, Weapon equipped, float aspect, bool aiming) const
+void WeaponView::Draw(simplegl::Renderer& renderer, simplegl::Renderer3D& scene, Weapon equipped, float aspect, bool aiming, simplegl::Vec3 sway, float recoil) const
 {
 	if (equipped == Weapon::None) return;
 
 	// Use camera space and a fresh depth buffer so walls cannot hide the held model.
 	renderer.clear_depth();
 	const auto projection = simplegl::perspective(aiming ? 0.86f : 1.06f, aspect, 0.03f, 4.0f);
-	const auto model = aiming ? simplegl::translation({0.0f, -0.04f, -0.57f})
+	const auto rest = aiming ? simplegl::translation({0.0f, -0.04f, -0.57f})
 		: simplegl::translation({0.25f, -0.255f, -0.62f}) * simplegl::rotation_y(0.22f);
+	// Pull the stock back toward the shoulder as the muzzle rises.
+	const auto model = simplegl::translation(sway*(aiming ? 0.2f : 1.f) + simplegl::Vec3{0,0,0.085f*recoil})
+		* rest * simplegl::rotation_x(0.115f*recoil);
 	constexpr simplegl::PhongLighting light{
 		.toward_light = {-0.5f, 0.8f, 0.6f},
 		.ambient = 0.62f,

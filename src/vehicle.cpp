@@ -62,7 +62,7 @@ TankModel::TankModel(simplegl::Renderer3D& renderer, const char* path)
 }
 
 Tank::Tank(const TankModel& model, simplegl::Vec3 position, simplegl::Vec3 destination) :
-	Vehicle(model.base, position, destination, 5.0f, 1.9f),
+	Vehicle(model.base, position, destination, drive_speed, steering_speed),
 	parts(model),
 	sweep_phase(std::remainder(position.z * 0.33f, full_turn))
 {
@@ -85,6 +85,24 @@ void Tank::Update(float seconds, std::minstd_rand& random)
 		turret_yaw = 0.68f * std::sin(sweep_phase);
 		pitch = 0.06f + 0.12f * std::sin(2.f * sweep_phase);
 	}
+}
+
+std::optional<Shot> Tank::AimCannon(float yaw, float elevation, bool fire, bool reload_requested)
+{
+	if (!armor) return {};
+	previous_yaw = turret_yaw;
+	turret_yaw = std::remainder(yaw-patrol.heading,full_turn);
+	pitch = std::clamp(elevation,-0.15f,0.7f);
+	if ((!shells || reload_requested) && shells < 12 && magazines && reload <= 0)
+	{
+		shells = 0;
+		--magazines;
+		reload = 4.f;
+	}
+	if (!fire || cooldown > 0 || !shells) return {};
+	--shells;
+	cooldown = 1.2f;
+	return Shell();
 }
 
 void Tank::Damage(int amount)

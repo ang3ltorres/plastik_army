@@ -18,14 +18,14 @@ struct Flag final : WorldEntity
 	Flag(Team owner, simplegl::Vec3 base, const simplegl::Mesh3D& model) :
 		team(owner), home(base), position(base), cube(model) {}
 	void Draw(const DrawContext& context) const override;
-	void Update(float, std::minstd_rand&) override;
+	void Update(float, std::minstd_rand&) override {}
 	ActorPose NetworkPose() const override { return {position, 0, raised ? 1.f : 0.f, Weapon::None, Motion::Standing, score}; }
 	void SetNetworkPose(const ActorPose& pose) override;
 
 	Team team;
 	simplegl::Vec3 home, position;
 	const simplegl::Mesh3D& cube;
-	Marksman* carrier{};
+	std::optional<std::size_t> carrier; // Bot index or units.size() + LAN slot.
 	std::uint8_t score{};
 	bool raised{};
 };
@@ -41,9 +41,17 @@ public:
 
 	Map(simplegl::Renderer3D& renderer, const std::string& asset_directory, const simplegl::MeshData& terrain_data);
 	void Populate();
-	struct Target { Team team; simplegl::Vec3 chest; };
+	struct Target
+	{
+		Team team;
+		simplegl::Vec3 chest;
+		simplegl::Vec3 feet{};
+		std::size_t slot{};
+	};
+	void UpdateFlags(std::span<const Target> players);
 	void Think(float seconds, std::span<const Target> players);
 	std::vector<Shot> shots;
+	std::minstd_rand rifle_random{std::random_device{}()};
 	std::vector<Marksman*> units;
 	std::array<Flag*, 4> flags{};
 	void UpdateCollisions(bool simulate_world);

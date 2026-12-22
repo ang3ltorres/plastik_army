@@ -56,14 +56,7 @@ void Game::ReadControls(float advance, float strafe)
 void Game::Reload()
 {
 	if (gunner) reload_until = frame_start + 180'000'000;
-	else if (!vehicle && player.equipped_weapon == Weapon::Rifle && player.rounds < 30 &&
-		player.magazines > 0 && player.reload <= 0)
-	{
-		// Exchange the entire magazine. Partial magazines never return to reserve.
-		player.rounds = 0;
-		--player.magazines;
-		player.reload = 1.8f;
-	}
+	else if (!vehicle) player.Reload();
 }
 
 ActorPose Game::Command() const
@@ -71,7 +64,7 @@ ActorPose Game::Command() const
 	return {.position = vehicle ? vehicle->patrol.position : player.character.feet(),
 		.heading = player.yaw, .phase = player.pitch,
 		.equipped = vehicle ? Weapon::None : player.equipped_weapon, .motion = player.motion,
-		.state = request | (vehicle ? controls : 0u) | (frame_start < reload_until ? reload : 0u)
+		.state = player.CombatState() | request | (vehicle ? controls : 0u) | (frame_start < reload_until ? reload : 0u)
 			| (frame_start < trigger_until ? fire : 0u)};
 }
 
@@ -132,10 +125,10 @@ static void Drive(Map& map, Tank& tank, unsigned keys, float seconds)
 	const float steering = float(bool(keys & left))-float(bool(keys & right));
 	const float throttle = float(bool(keys & forward))-float(bool(keys & back));
 	if (!steering && !throttle) return;
-	const float heading = std::remainder(path.heading + steering*1.5f*seconds,turn);
+	const float heading = std::remainder(path.heading + steering*Tank::steering_speed*seconds,turn);
 	const auto axis = Forward(heading);
 	const Vec3 side{axis.z,0,-axis.x};
-	auto next = path.position + axis*(throttle*12.f*seconds);
+	auto next = path.position + axis*(throttle*Tank::drive_speed*seconds);
 	// Probe just outside the hull to avoid hitting its own Jolt body.
 	for (float end : {-1.f,1.f})
 	{
@@ -172,7 +165,7 @@ void Game::UpdateCrew(float seconds)
 			if (current->human_driver == id) current->human_driver = 0;
 			continue;
 		}
-		if (!wanted || !wanted->armor || wanted->team != PlayerTeam(slot)) continue;
+		if ((command.state & ArmyMen::dead_bit) || !wanted || !wanted->armor || wanted->team != PlayerTeam(slot)) continue;
 		if (current ? current != wanted : !InReach(*wanted,command.position)) continue;
 		auto& seat = turret ? wanted->gunner : wanted->human_driver;
 		if (seat && seat != id) continue;
@@ -184,10 +177,9 @@ void Game::UpdateCrew(float seconds)
 		{
 			if (auto* bot = wanted->driver)
 			{
+				// A displaced driver can still man the cannon until a player claims it.
 				bot->assignment = nullptr;
-				bot->brain = {};
-				bot->objective = (int(bot->team)+1)%4;
-				bot->character.respawn(ExitPoint(map,*wanted,bot->spawn));
+				wanted->ai_gunner = bot;
 				wanted->driver = nullptr;
 			}
 			Drive(map,*wanted,command.state,seconds);
@@ -196,25 +188,24 @@ void Game::UpdateCrew(float seconds)
 		{
 			// Start at the cannon's orientation, not the infantry camera's heading.
 			if (entering) continue;
-			wanted->previous_yaw = wanted->turret_yaw;
-			wanted->turret_yaw = std::remainder(std::numbers::pi_v<float>-command.heading-wanted->patrol.heading,turn);
-			wanted->pitch = std::clamp(command.phase,-0.15f,0.7f);
-			if ((wanted->shells == 0 || (command.state & reload)) && wanted->shells < 12 &&
-				wanted->magazines && wanted->reload <= 0)
+			const auto shell = wanted->AimCannon(std::numbers::pi_v<float>-command.heading,
+				command.phase, command.state & fire, command.state & reload);
+			if (shell)
 			{
-				wanted->shells = 0;
-				--wanted->magazines;
-				wanted->reload = 4.f;
-			}
-			if ((command.state & fire) && wanted->cooldown <= 0 && wanted->shells)
-			{
-				const Shot shell = wanted->Shell();
-				shot_effects.Add(shell);
-				multiplayer.SendShot(shell);
-				--wanted->shells;
-				wanted->cooldown = 1.2f;
+				shot_effects.Add(*shell);
+				multiplayer.SendShot(*shell);
 			}
 		}
+	}
+	for (const auto& body : map.tanks)
+	{
+		auto& tank = *body.actor;
+		auto* bot = tank.ai_gunner;
+		if (!bot || (tank.human_driver && !tank.gunner && tank.armor)) continue;
+		bot->brain = {};
+		bot->objective = (int(bot->team)+1)%4;
+		bot->character.respawn(ExitPoint(map,tank,bot->spawn));
+		tank.ai_gunner = nullptr;
 	}
 	SyncSeat();
 }
@@ -241,10 +232,14 @@ void Game::DrawStatus()
 		renderer.fill_rect({x,y+36,156*fraction,6},tint);
 	};
 	char line[96];
-	std::snprintf(line,sizeof line,"HP %d",player.health*25);
+	std::snprintf(line,sizeof line,"HP %d",player.health*100/ArmyMen::full_health);
 	hud_font.draw(renderer,line,{24,y+4});
-	bar(24,float(player.health)/4,{72,218,116});
-	if (vehicle)
+	bar(24,float(player.health)/ArmyMen::full_health,{72,218,116});
+	if (!player.health)
+	{
+		std::snprintf(line,sizeof line,"RESPAWN %.1f",player.recovery);
+	}
+	else if (vehicle)
 	{
 		std::snprintf(line,sizeof line,"TANK %d",vehicle->armor*5);
 		hud_font.draw(renderer,line,{205,y+4});

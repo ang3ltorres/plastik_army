@@ -20,7 +20,7 @@ struct SoldierModel
 struct SoldierAnimation
 {
 	void Draw(const DrawContext& context, const SoldierModel& model, const simplegl::Mat4& body,
-		simplegl::Color tint, Weapon equipped, Motion motion);
+		simplegl::Color tint, Weapon equipped, Motion motion, float kick);
 	Motion current = Motion::Standing;
 	Motion previous = Motion::Standing;
 	double changed = -1;
@@ -39,8 +39,8 @@ public:
 		bool upright;
 	};
 
-	ArmyMen(simplegl::PhysicsWorld& world, simplegl::Vec3 spawn, Team assigned_team) :
-		character(world, spawn, StanceFor(Motion::Standing).capsule), team(assigned_team) {}
+	ArmyMen(simplegl::PhysicsWorld& world, simplegl::Vec3 start, Team assigned_team) :
+		character(world, start, StanceFor(Motion::Standing).capsule), team(assigned_team), spawn(start) {}
 	[[nodiscard]] static Stance StanceFor(Motion motion) noexcept;
 	[[nodiscard]] bool TrySetMotion(Motion next);
 
@@ -49,6 +49,22 @@ public:
 	simplegl::Character character;
 	Team team;
 	Weapon equipped_weapon = Weapon::Rifle;
+	simplegl::Vec3 spawn;
+	static constexpr int full_health = 4, capacity = 30, reserves = 4;
+	int health = full_health, rounds = capacity, magazines = reserves;
+	float reload{}, cooldown{}, recovery{}, recoil{};
+	bool jump_requested{};
+
+	void ToggleStance(Motion stance);
+	void RequestJump() noexcept;
+	void Hit() override;
+	void Reload();
+	void Tick(float seconds);
+	[[nodiscard]] std::optional<Shot> FireRifle(simplegl::Vec3 eye, simplegl::Vec3 aim,
+		bool aiming, std::minstd_rand& random);
+	[[nodiscard]] std::uint32_t CombatState() const;
+	static float RemoteKick(std::uint32_t state);
+	static constexpr unsigned dead_bit = 1u << 19;
 };
 
 struct PlayerView
@@ -65,8 +81,6 @@ public:
 
 	void Look(float mouse_x, float mouse_y, bool aiming);
 	void Move(float advance, float strafe, bool running);
-	void ToggleStance(Motion stance);
-	void RequestJump() noexcept;
 	void ClearInput() noexcept;
 	[[nodiscard]] PlayerView View(float interpolation) const;
 	void DrawFirstPerson(simplegl::Renderer& renderer, simplegl::Renderer3D& scene, float aspect, bool aiming) const;
@@ -76,16 +90,12 @@ public:
 
 	[[nodiscard]] simplegl::Vec3 Forward() const;
 
-	simplegl::Vec3 spawn{0,-1,10};
-	int health = 4;
 	bool mounted{};
-	int rounds = 30, magazines = 4;
-	float reload{};
 	WeaponView weapon_view;
 	simplegl::Vec3 walk_velocity{};
+	float breath{}, stride{};
 	float yaw{};
 	float pitch = -0.055f;
-	bool jump_requested{};
 };
 
 class Marksman final : public ArmyMen
@@ -102,11 +112,8 @@ public:
 	const SoldierModel& model;
 	mutable SoldierAnimation animation;
 	Agent brain;
-	simplegl::Vec3 spawn;
 	float heading{};
 	Tank* assignment{};
-	int health = 4;
-	float recovery{};
 	int objective{};
 	[[nodiscard]] bool Active() const;
 	void Hit() override;
