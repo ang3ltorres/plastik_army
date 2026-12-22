@@ -400,7 +400,7 @@ void Game::Draw()
 	if (!command && !vehicle) player.DrawFirstPerson(renderer, scene, aspect, aiming);
 	if (mission)
 	{
-		DrawPanel(view_projection);
+		DrawPanel(context);
 		renderer.end();
 		return;
 	}

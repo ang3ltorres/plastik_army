@@ -11,6 +11,42 @@ using simplegl::Vec2;
 using Phase = Mission::Phase;
 constexpr Color ink{17,30,38}, paper{248,242,211}, lime{143,240,126}, gold{255,197,80}, amber{255,155,83};
 
+// Built structures and their cursor previews share the same geometry and pose.
+static void DrawBuilding(const DrawContext& context, const Map& map, Structure type, Vec3 p,
+	Color tint, int ticks, bool ghost = false)
+{
+	const auto draw = [&](const simplegl::Mesh3D& mesh, const simplegl::Mat4& pose, Color color) {
+		context.renderer.draw_lit(mesh,pose,context.view_projection,context.eye,context.light,
+			ghost ? tint : color,true,context.fog,{},ghost ? .375f : 0.f);
+	};
+	const auto block = [&](Vec3 offset, Vec3 size, Color color, float angle = 0) {
+		draw(map.cube,simplegl::translation(p+offset)*simplegl::rotation_y(angle)*simplegl::scaling(size),color);
+	};
+	if (type==Structure::Garage || type==Structure::Airfield)
+	{
+		const float facing = p.x<0 ? -1.57079633f : 1.57079633f;
+		const auto pose = simplegl::translation(p)*simplegl::rotation_y(facing);
+		draw(type==Structure::Garage ? map.garage : map.airfield,pose,tint);
+		if (type==Structure::Airfield)
+		{
+			constexpr Color white{245,232,165};
+			for (float x : {-1.4f,1.4f}) block({x,.82f,0},{.6f,.1f,4},white);
+			block({0,.82f,0},{3,.1f,.6f},white);
+		}
+		return;
+	}
+	block({},{4,2,4},tint);
+	if (type==Structure::Depot)
+	{
+		draw(map.ring,simplegl::translation(p),tint);
+		block({0,2,0},{3,.3f,1},paper);
+		block({0,2,0},{1,.3f,3},paper);
+		return;
+	}
+	for (float h : {2.f,3.f,4.f}) block({0,h,0},{2,.66f,2},gold);
+	block({0,5,0},{4,.35f,.7f},ink,float(ticks)*.05f);
+}
+
 void Game::DrawMission(const DrawContext& context)
 {
 	auto& m = *mission;
@@ -38,36 +74,30 @@ void Game::DrawMission(const DrawContext& context)
 		{
 			const auto& site = army.Site(id);
 			if (!site.built) continue;
-			const auto p = site.point;
-			const float facing = p.x<0 ? -1.57079633f : 1.57079633f;
-			const auto pose = simplegl::translation(p)*simplegl::rotation_y(facing);
-			context.DrawMesh(id==Facility::Garage ? map.garage : map.airfield,pose,TeamColor(team));
-			if (id==Facility::Airfield)
-			{
-				constexpr Color white{245,232,165};
-				for (float x : {-1.4f,1.4f}) block(p+Vec3{x,.82f,0},{.6f,.1f,4},white);
-				block(p+Vec3{0,.82f,0},{3,.1f,.6f},white);
-			}
+			const auto type = id==Facility::Garage ? Structure::Garage : Structure::Airfield;
+			DrawBuilding(context,map,type,site.point,TeamColor(team),m.ticks);
 		}
 	}
 	for (const auto& plant : m.buildings)
-	{
-		block(plant.point,{4,2,4},TeamColor(Team(plant.side)));
-		if (plant.type == Structure::Depot)
-		{
-			context.DrawMesh(map.ring,simplegl::translation(plant.point),TeamColor(Team(plant.side)));
-			block(plant.point+Vec3{0,2,0},{3,.3f,1},paper);
-			block(plant.point+Vec3{0,2,0},{1,.3f,3},paper);
-			continue;
-		}
-		for (float h : {2.f,3.f,4.f}) block(plant.point+Vec3{0,h,0},{2,.66f,2},gold);
-		block(plant.point+Vec3{0,5,0},{4,.35f,.7f},ink,float(m.ticks)*.05f);
-	}
+		DrawBuilding(context,map,plant.type,plant.point,TeamColor(Team(plant.side)),m.ticks);
 }
 
-void Game::DrawPanel(const simplegl::Mat4& projection)
+void Game::DrawPanel(const DrawContext& context)
 {
 	auto& m = *mission;
+	const bool preview = m.Strategic() && m.phase==Phase::Live && placement!=Placement::None &&
+		mouse.y>=57 && mouse.y<536;
+	const bool land = placement==Placement::Land;
+	const auto at = Unproject(mouse);
+	const auto type = preview && !land ? PlacementType() : Structure::Generator;
+	const bool valid = preview && (land ? m.Buy(0,at,true) : m.Build(0,at,type,true));
+	const Color previewColor = valid ? Color{82,255,102} : Color{255,55,38};
+	if (preview && !land)
+	{
+		// Last 3D pass. Keep invalid previews visible even over an occupied plot.
+		renderer.clear_depth();
+		DrawBuilding(context,map,type,at,previewColor,m.ticks,true);
+	}
 	const auto& green = m.armies[0];
 	constexpr Color colors[]{lime,amber,{114,190,255},{212,209,217}};
 	const char* teams[]{"GREEN","TAN","BLUE","GRAY"};
@@ -105,16 +135,22 @@ void Game::DrawPanel(const simplegl::Mat4& projection)
 			outline(p.x,p.y,w,h,shade);
 
 		}
-		if (placement != Placement::None)
+		if (preview)
 		{
-			const auto at = Unproject(mouse);
 			const int tile = m.Tile(at);
-			const bool land = placement == Placement::Land;
-			const auto type = land ? Structure::Generator : PlacementType();
-			const bool valid = land ? m.Buy(0,at,true) : m.Build(0,at,type,true);
 			const auto p = land && tile>=0 ? Project(m.Center(tile)) : mouse;
 			const float r = (land ? 10.f : type==Structure::Garage || type==Structure::Airfield ? 5.f : 2.f)*640/zoom;
-			outline(p.x-r,p.y-.866f*r,2*r,1.732f*r,valid ? lime : Color{245,44,30});
+			outline(p.x-r,p.y-.866f*r,2*r,1.732f*r,previewColor);
+		}
+		const auto hoverBuilding = PickBuilding(mouse);
+		const auto marked = selectedBuilding ? selectedBuilding : hoverBuilding;
+		if (marked && placement==Placement::None)
+		{
+			const auto& building = m.buildings[*marked];
+			const auto p = Project(building.point);
+			const float r = std::max(7.f,1600.f/zoom);
+			const float top = building.type==Structure::Generator ? 2*r : 1.4f*r;
+			outline(p.x-r,p.y-top,2*r,top+r,selectedBuilding ? lime : gold);
 		}
 		const auto hoverSite = PickSite(mouse);
 		for (unsigned i=0;i<green.sites.size();++i)
@@ -228,6 +264,18 @@ void Game::DrawPanel(const simplegl::Mat4& projection)
 				std::snprintf(buf,sizeof buf,"%s   /   Choose a unit   /   Right click to set rally",name);
 			text(mid,539,buf,gold);
 		}
+		else if (selectedBuilding || placement==Placement::Generator)
+		{
+			if (selectedBuilding && m.buildings[*selectedBuilding].type==Structure::Depot)
+				text(mid,539,"Field depot   /   Repairs and resupplies nearby units every 5s",gold);
+			else
+			{
+				const auto location = selectedBuilding ? m.buildings[*selectedBuilding].point : at;
+				std::snprintf(buf,sizeof buf,"Generator   /   +3 PLASTIK every 5s   /   %u of %u on this plot   /   %s",
+					m.GeneratorCount(location),Mission::generatorLimit,selectedBuilding ? "Online" : "Right click cancel");
+				text(mid,539,buf,gold);
+			}
+		}
 		else if (placement != Placement::None) text(mid,539,placement == Placement::Land ?
 			"Buy a neighboring plot  /  Left click confirm  /  Right click cancel" :
 			"Build on your land  /  Left click confirm  /  Right click cancel",gold);
@@ -271,7 +319,7 @@ void Game::DrawPanel(const simplegl::Mat4& projection)
 			rect(0,57,width,10,hit); rect(0,560,width,10,hit);
 			rect(0,57,10,513,hit); rect(width-10,57,10,513,hit);
 		}
-		const auto& matrix = projection.values;
+		const auto& matrix = context.view_projection.values;
 		for (unsigned i = 0; i < 4; ++i)
 		{
 			const auto point = map.flags[i]->position+Vec3{0,8,0};

@@ -85,6 +85,10 @@ struct Mission
 	bool Finished() const { return phase >= Phase::Victory; }
 	static constexpr int columns = 16, rows = 11;
 	std::array<int,columns*rows> owners;
+	static constexpr unsigned generatorLimit = 4;
+	std::array<unsigned,columns*rows> generators{};
+	unsigned GeneratorCount(simplegl::Vec3 point) const;
+	void KillSelected();
 	std::vector<Building> buildings;
 	std::array<Force,4> armies{};
 	std::array<SquadMember,squad*4> roster{};

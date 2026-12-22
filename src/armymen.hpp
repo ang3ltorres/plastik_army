@@ -67,6 +67,7 @@ public:
 	void ToggleStance(Motion stance);
 	void RequestJump() noexcept;
 	void Hit() override;
+	virtual void Kill();
 	void Reload();
 	void Tick(float seconds);
 	[[nodiscard]] std::optional<Shot> FireRifle(simplegl::Vec3 eye, simplegl::Vec3 aim,
@@ -126,5 +127,6 @@ public:
 	Tank* assignment{};
 	int objective{};
 	[[nodiscard]] bool Active() const;
+	void Kill() override;
 	void Hit() override;
 };

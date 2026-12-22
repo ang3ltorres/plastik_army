@@ -107,7 +107,7 @@ void Game::OrderAt(Vec3 point, int focus)
 
 void Game::SelectGroup(unsigned group, bool save)
 {
-	if (!save) selectedSite.reset();
+	if (!save) ClearBuildingSelection();
 	for (int i = 0; i < Mission::squad; ++i)
 	{
 		auto& u = mission->roster[unsigned(i)];
@@ -143,11 +143,35 @@ void Game::ToggleControl(int index)
 	vehicle = m.Strategic() ? nullptr : m.roster[unsigned(m.controlled)].tank;
 	gunner = vehicle != nullptr;
 	placement = Placement::None;
-	selectedSite.reset();
+	ClearBuildingSelection();
 	dragging = patrolOrder = shot_requested = false;
 	trigger_until = reload_until = 0;
 	controls = 0;
 	SDL_SetWindowRelativeMouseMode(window,!m.Strategic());
+}
+
+void Game::ClearBuildingSelection()
+{
+	selectedSite.reset();
+	selectedBuilding.reset();
+}
+
+std::optional<std::size_t> Game::PickBuilding(Vec2 cursor) const
+{
+	std::optional<std::size_t> picked;
+	const float scale = 640/zoom;
+	float best = std::max(8.f,3.f*scale);
+	for (std::size_t i=0; i<mission->buildings.size(); ++i)
+	{
+		const auto& building = mission->buildings[i];
+		if (building.side!=0) continue;
+		const auto p = Project(building.point);
+		const float height = building.type==Structure::Generator ? 2.7f : 1.3f;
+		const float dy = std::clamp(cursor.y-p.y,-height*scale,0.f);
+		const float distance = std::hypot(cursor.x-p.x,cursor.y-p.y-dy);
+		if (distance<best) { picked = i; best = distance; }
+	}
+	return picked;
 }
 
 std::optional<Facility> Game::PickSite(Vec2 cursor) const
@@ -170,7 +194,7 @@ std::optional<Facility> Game::PickSite(Vec2 cursor) const
 
 void Game::CommandAction(int button)
 {
-	selectedSite.reset();
+	ClearBuildingSelection();
 	placement = Placement::None;
 	switch (button)
 	{
@@ -257,6 +281,9 @@ bool Game::MissionEvent(const SDL_Event& event)
 		SelectGroup(1u << unsigned(code-SDL_SCANCODE_1),mods & SDL_KMOD_CTRL);
 	switch (code)
 	{
+	case SDL_SCANCODE_DELETE:
+		if (!selectedBuilding && !selectedSite && placement==Placement::None && !dragging) m.KillSelected();
+		break;
 	case SDL_SCANCODE_V: CommandAction(6); break;
 	case SDL_SCANCODE_Y: CommandAction(7); break;
 	case SDL_SCANCODE_C:
@@ -299,7 +326,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 	if (click && (mouse.y < 57 || (mouse.y >= 536 && mouse.y < 565))) return true;
 	if (click && mouse.y >= 565)
 	{
-		if (event.button.button != SDL_BUTTON_LEFT) { selectedSite.reset(); placement = Placement::None; return true; }
+		if (event.button.button != SDL_BUTTON_LEFT) { ClearBuildingSelection(); placement = Placement::None; return true; }
 		const int button = int(mouse.x*float(ActionCount())/Width());
 		if (button<0 || button>=ActionCount()) return true;
 		if (!selectedSite) CommandAction(button);
@@ -327,7 +354,9 @@ bool Game::MissionEvent(const SDL_Event& event)
 			{
 				const bool duplicate = (type==Structure::Garage && m.armies[0].Site(Facility::Garage).built) ||
 					(type==Structure::Airfield && m.armies[0].Site(Facility::Airfield).built);
-				if (duplicate) { placement = Placement::None; m.Notify("You already have this building"); }
+				if (!land && type==Structure::Generator && m.GeneratorCount(point)>=Mission::generatorLimit)
+					m.Notify("This plot already has four generators");
+				else if (duplicate) { placement = Placement::None; m.Notify("You already have this building"); }
 				else m.Notify(land ? "Need 25 PLASTIK and a neighboring free plot" :
 					"Need "+std::to_string(Cost(type))+" PLASTIK and clear owned ground");
 				return true;
@@ -349,6 +378,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 				m.Notify("Rally point set");
 			}
 		}
+		else if (selectedBuilding) ClearBuildingSelection();
 		else OrderAt(Unproject(mouse),Pick(mouse,1));
 		return true;
 	}
@@ -356,7 +386,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 	if (click)
 	{
 		const int id = Pick(mouse,0);
-		if (event.button.clicks >= 2 && id >= 0 && !PickSite(mouse)) ToggleControl(id);
+		if (event.button.clicks >= 2 && id >= 0 && !PickSite(mouse) && !PickBuilding(mouse)) ToggleControl(id);
 		else { dragStart = mouse; dragging = true; }
 	}
 	else if (dragging)
@@ -364,7 +394,8 @@ bool Game::MissionEvent(const SDL_Event& event)
 		dragging = false;
 		const bool box = std::hypot(mouse.x-dragStart.x,mouse.y-dragStart.y)>5;
 		selectedSite = box ? std::nullopt : PickSite(mouse);
-		if (selectedSite)
+		selectedBuilding = box || selectedSite ? std::nullopt : PickBuilding(mouse);
+		if (selectedSite || selectedBuilding)
 		{
 			for (auto& u : m.roster) u.selected = false;
 			patrolOrder = false;

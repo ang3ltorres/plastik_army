@@ -92,9 +92,9 @@ struct ShotEffects
 struct WeaponView
 {
 	WeaponView(simplegl::Renderer3D& scene, const char* rifle_path);
-	void Draw(simplegl::Renderer& renderer, simplegl::Renderer3D& scene, Weapon equipped, float aspect,
+	void Draw(simplegl::Renderer& renderer, simplegl::Renderer3D& scene, Weapon equipped, simplegl::Color tint, float aspect,
 		bool aiming, simplegl::Vec3 sway, float recoil) const;
-	void DrawHeld(const DrawContext& context, Weapon equipped, const simplegl::Mat4& body) const;
+	void DrawHeld(const DrawContext& context, Weapon equipped, simplegl::Color tint, const simplegl::Mat4& body) const;
 
 	std::array<simplegl::Mesh3D,std::size(arsenal)> meshes;
 };

@@ -188,7 +188,7 @@ WeaponView::WeaponView(simplegl::Renderer3D& scene, const char* rifle_path)
 	}
 }
 
-void WeaponView::Draw(simplegl::Renderer& renderer, simplegl::Renderer3D& scene, Weapon equipped, float aspect, bool aiming, simplegl::Vec3 sway, float recoil) const
+void WeaponView::Draw(simplegl::Renderer& renderer, simplegl::Renderer3D& scene, Weapon equipped, simplegl::Color tint, float aspect, bool aiming, simplegl::Vec3 sway, float recoil) const
 {
 	if (equipped == Weapon::None) return;
 
@@ -208,15 +208,15 @@ void WeaponView::Draw(simplegl::Renderer& renderer, simplegl::Renderer3D& scene,
 		.shininess = 14.0f
 	};
 	const auto& mesh = meshes[unsigned(equipped == Weapon::Auto ? Weapon::Rifle : equipped)];
-	scene.draw_lit(mesh, model, projection, {}, light, {38,145,44}, false);
+	scene.draw_lit(mesh, model, projection, {}, light, tint, false);
 }
 
-void WeaponView::DrawHeld(const DrawContext& context, Weapon equipped, const simplegl::Mat4& body) const
+void WeaponView::DrawHeld(const DrawContext& context, Weapon equipped, simplegl::Color tint, const simplegl::Mat4& body) const
 {
 	if (equipped == Weapon::None) return;
 
 	// Match the grip and forearm of the soldier's baked pose.
 	static const auto mount = simplegl::translation({0.043f, 1.28f, -0.37f})
 		* simplegl::rotation_y(0.41f) * simplegl::scaling({0.85f, 0.85f, 0.85f});
-	context.DrawMesh(meshes[unsigned(equipped == Weapon::Auto ? Weapon::Rifle : equipped)], body * mount, {38,145,44}, false);
+	context.DrawMesh(meshes[unsigned(equipped == Weapon::Auto ? Weapon::Rifle : equipped)], body * mount, tint, false);
 }

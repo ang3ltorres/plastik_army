@@ -67,7 +67,9 @@ Mission::Mission(Map& world, Player& operatorPlayer) :
 		barracks.built = true;
 		barracks.point = Map::Barracks(team);
 		barracks.rally = {home.x<0 ? -112.f : 112.f,0,home.z<0 ? -78.f : 78.f};
-		buildings.push_back({{home.x<0 ? -152.f : 152.f,0,home.z<0 ? -100.f : 100.f},int(team),Structure::Generator});
+		const Vec3 generator{home.x<0 ? -152.f : 152.f,0,home.z<0 ? -100.f : 100.f};
+		buildings.push_back({generator,int(team),Structure::Generator});
+		++generators[unsigned(Tile(generator))];
 	}
 	player.mounted = true;
 	player.character.set_external_position({0,-120,0});
@@ -91,6 +93,33 @@ Mission::Mission(Map& world, Player& operatorPlayer) :
 		member.groups = slot==0 ? 64u : slot <= 2 ? 1u : 2u;
 		member.selected = !side && member.enlisted && !unit.sarge;
 	}
+}
+
+void Mission::KillSelected()
+{
+	if (!Strategic() || phase!=Phase::Live) return;
+	int killed = 0;
+	for (int i=0; i<squad; ++i)
+	{
+		auto& member = roster[unsigned(i)];
+		if (!member.selected || !member.Alive()) continue;
+		member.selected = false;
+		// Use normal casualty handling without rewarding the previous attacker.
+		if (auto* vehicle = member.tank)
+		{
+			vehicle->attacker = vehicle->team;
+			vehicle->Damage(vehicle->armor);
+		}
+		else
+		{
+			auto& unit = *member.soldier;
+			unit.attacker = unit.team;
+			unit.lastHit = {};
+			unit.Kill();
+		}
+		++killed;
+	}
+	if (killed) Notify(std::to_string(killed)+(killed==1 ? " unit lost" : " units lost"));
 }
 
 void Mission::Notify(std::string message)
@@ -362,11 +391,19 @@ bool Mission::Buy(int side, Vec3 p, bool preview)
 	return false;
 }
 
+unsigned Mission::GeneratorCount(Vec3 point) const
+{
+	const int tile = Tile(point);
+	return tile<0 ? 0 : generators[unsigned(tile)];
+}
+
 bool Mission::Build(int side, Vec3 p, Structure type, bool preview)
 {
 	auto& force = armies[unsigned(side)];
 	const int cost = Cost(type);
 	if (force.plastik < cost) return false;
+	// The plot containing the center owns the generator, even across a seam.
+	if (type==Structure::Generator && GeneratorCount(p)>=generatorLimit) return false;
 	const bool factory = type==Structure::Garage || type==Structure::Airfield;
 	const float radius = factory ? 5.f : 2.f;
 	const auto id = type==Structure::Garage ? Facility::Garage : Facility::Airfield;
@@ -429,7 +466,11 @@ bool Mission::Build(int side, Vec3 p, Structure type, bool preview)
 	}
 	else buildings.push_back({p,side,type});
 	force.plastik -= cost;
-	if (type == Structure::Generator) ++force.plants;
+	if (type == Structure::Generator)
+	{
+		++generators[unsigned(Tile(p))];
+		++force.plants;
+	}
 	return true;
 }
 

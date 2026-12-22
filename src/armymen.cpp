@@ -55,7 +55,7 @@ void SoldierAnimation::Draw(const DrawContext& context, const SoldierModel& mode
 	}
 	context.renderer.draw_lit(model.asset.mesh, body, context.view_projection, context.eye,
 		context.light, tint, true, context.fog, pose);
-	context.weapon_view.DrawHeld(context, equipped, body * pose[model.grip]);
+	context.weapon_view.DrawHeld(context, equipped, tint, body * pose[model.grip]);
 }
 
 ArmyMen::Stance ArmyMen::StanceFor(Motion state) noexcept
@@ -97,7 +97,14 @@ void ArmyMen::Reload()
 
 void ArmyMen::Hit()
 {
-	if (!health || --health) return;
+	if (health==1) Kill();
+	else if (health>1) --health;
+}
+
+void ArmyMen::Kill()
+{
+	if (!health) return;
+	health = 0;
 	fallen = character.feet();
 	recovery = 3.f;
 	jump_requested = false;
@@ -270,7 +277,7 @@ void Player::DrawFirstPerson(simplegl::Renderer& renderer, simplegl::Renderer3D&
 	const float bob = motion == Motion::Running ? 0.022f : motion == Motion::Walking ? 0.011f : 0.f;
 	const simplegl::Vec3 sway{0.004f*std::sin(breath) + bob*std::sin(stride),
 		0.005f*std::cos(breath) + bob*0.6f*std::sin(2.f*stride),0};
-	weapon_view.Draw(renderer, scene, equipped_weapon, aspect, aiming, sway, recoil);
+	weapon_view.Draw(renderer, scene, equipped_weapon, TeamColor(team), aspect, aiming, sway, recoil);
 }
 
 Marksman::Marksman(simplegl::PhysicsWorld& world, const SoldierModel& soldier, Team assigned_team,
@@ -287,13 +294,15 @@ bool Marksman::Active() const
 
 void Marksman::Hit()
 {
-	if (!Active()) return;
-	ArmyMen::Hit();
-	if (!health)
-	{
-		brain.task = Agent::Task::Recover;
-		brain.velocity = {};
-	}
+	if (Active()) ArmyMen::Hit();
+}
+
+void Marksman::Kill()
+{
+	if (!Active() || !health) return;
+	ArmyMen::Kill();
+	brain.task = Agent::Task::Recover;
+	brain.velocity = {};
 }
 
 void Marksman::Update(float seconds, std::minstd_rand&)
