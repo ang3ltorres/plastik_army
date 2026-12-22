@@ -43,7 +43,7 @@ public:
 	bool MissionEvent(const SDL_Event& event);
 	void ToggleControl(int index = -1);
 	void DrawMission(const DrawContext& context);
-	void DrawPanel();
+	void DrawPanel(const simplegl::Mat4& projection);
 	void DriveTank(float dt);
 	void OrderAt(simplegl::Vec3 point, int focus = -1);
 	void SelectGroup(unsigned group, bool save);
@@ -57,7 +57,8 @@ public:
 	bool restart{}, dragging{}, patrolOrder{};
 	simplegl::Vec2 dragStart{}, mouse{};
 	simplegl::Vec3 center{};
-	float zoom = 130;
+	float zoom = 136, damageFlash{};
+	[[nodiscard]] PlayerView Listener() const;
 	Tank* vehicle{};
 	bool gunner{};
 	unsigned request{}, controls{};

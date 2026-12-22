@@ -192,7 +192,7 @@ bool Game::Update()
 	if (mission && mission->Strategic() && (flags & SDL_WINDOW_INPUT_FOCUS))
 	{
 		const bool* keys = SDL_GetKeyboardState(nullptr);
-		const float speed = float(std::min(accumulated,0.1))*zoom*0.85f;
+		const float speed = std::min(float(frame_elapsed_ns)*1e-9f,0.1f)*zoom*0.85f;
 		center.x = std::clamp(center.x + speed*float(keys[SDL_SCANCODE_D]-keys[SDL_SCANCODE_A]),-76.f,76.f);
 		center.z = std::clamp(center.z + speed*float(keys[SDL_SCANCODE_S]-keys[SDL_SCANCODE_W]),-50.f,50.f);
 	}
@@ -251,16 +251,23 @@ bool Game::Update()
 	return true;
 }
 
+PlayerView Game::Listener() const
+{
+	if (!mission || !mission->Strategic()) return Camera(1.f);
+	// The orthographic camera is far outside the audible range of small arms.
+	return {center,center+simplegl::Vec3{0,zoom*0.16f,0},{0,0,-1}};
+}
+
 void Game::PlayImpact(const Impact& impact)
 {
 	auto& sounds = impact.hurt ? hurts : impacts;
-	sounds[impact.variant].Play(map.Physics(), Camera(1.f), impact.position, impact.hurt ? 65.f : 90.f);
+	sounds[impact.variant].Play(map.Physics(), Listener(), impact.position, impact.hurt ? 65.f : 90.f);
 }
 
 void Game::AddShot(const Shot& shot)
 {
 	shot_effects.Add(shot);
-	gunshot.Play(map.Physics(), Camera(1.f), shot.origin, shot.shell ? 300.f : 180.f);
+	gunshot.Play(map.Physics(), Listener(), shot.origin, shot.shell ? 300.f : 180.f);
 }
 
 void Game::Fire()
@@ -346,7 +353,7 @@ void Game::Draw()
 
 	constexpr simplegl::Color sky{73, 89, 113};
 	constexpr simplegl::DistanceFog fog{.color = sky, .start_distance = 125.0f, .end_distance = 150.0f};
-	constexpr simplegl::PhongLighting plastic{
+	simplegl::PhongLighting plastic{
 		.toward_light = {-0.65f, 0.80f, -0.55f},
 		.light_color = {255, 244, 219},
 		.ambient = 0.46f,
@@ -362,6 +369,7 @@ void Game::Draw()
 	const auto size = renderer.framebuffer_size();
 	const float aspect = static_cast<float>(size.width) / static_cast<float>(size.height);
 	const bool command = mission && mission->Strategic();
+	if (mission) plastic.specular = 0.30f;
 	const auto view_projection = command ? CommandProjection() : simplegl::perspective(aiming ? 0.86f : 1.13f, aspect, 0.1f, fog.end_distance)
 		* simplegl::look_at(view.eye, view.eye + view.direction);
 	const DrawContext context{scene, view_projection, view.eye, plastic, interpolation, command ? std::nullopt : std::optional{fog}, player.weapon_view,
@@ -382,7 +390,7 @@ void Game::Draw()
 	if (!command && !vehicle) player.DrawFirstPerson(renderer, scene, aspect, aiming);
 	if (mission)
 	{
-		DrawPanel();
+		DrawPanel(view_projection);
 		renderer.end();
 		return;
 	}

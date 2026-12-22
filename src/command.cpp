@@ -108,6 +108,7 @@ void Game::SelectGroup(unsigned group, bool save)
 void Game::ToggleControl(int index)
 {
 	auto& m = *mission;
+	damageFlash = 0;
 	if (m.Strategic())
 	{
 		if (index < 0)
@@ -152,6 +153,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 	const auto code = key ? event.key.scancode : SDL_SCANCODE_UNKNOWN;
 	if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED || code == SDL_SCANCODE_F11)
 		return false;
+	if (code == SDL_SCANCODE_F5 && m.phase == Phase::Paused) { restart = true; return true; }
 	if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST && m.phase == Phase::Live)
 	{
 		m.phase = Phase::Paused;
@@ -197,7 +199,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 	switch (code)
 	{
 	case SDL_SCANCODE_Q: SelectGroup(0,false); break;
-	case SDL_SCANCODE_HOME: center = {}; zoom = 130; break;
+	case SDL_SCANCODE_HOME: center = {}; zoom = 136; break;
 	case SDL_SCANCODE_R: Action(0); break;
 	case SDL_SCANCODE_G: Action(1); break;
 	case SDL_SCANCODE_F: Action(2); break;
@@ -222,6 +224,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 	}
 	if (!click && event.type != SDL_EVENT_MOUSE_BUTTON_UP) return true;
 	mouse = {event.button.x*Width()/float(w),event.button.y*640/float(h)};
+	if (click && (mouse.y < 57 || (mouse.y >= 536 && mouse.y < 565))) return true;
 	if (click && mouse.y >= 565)
 	{
 		if (event.button.button == SDL_BUTTON_LEFT) Action(int(mouse.x*5/Width()));
@@ -261,7 +264,10 @@ void Game::MissionStep(float dt)
 {
 	auto& m = *mission;
 	const bool direct = !m.Strategic();
+	const int hp = vehicle ? vehicle->armor : player.health;
+	damageFlash = std::max(0.f,damageFlash-dt);
 	shot_effects.Update(map,dt,true,player,{});
+	if (direct && (vehicle ? vehicle->armor : player.health) < hp) damageFlash = 0.3f;
 	for (auto& impact : std::span(shot_effects.impacts).first(shot_effects.impact_count))
 	{
 		impact.variant = std::uniform_int_distribution<unsigned>(0,Impact::variants-1)(sound_random);

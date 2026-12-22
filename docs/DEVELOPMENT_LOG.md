@@ -10,3 +10,5 @@ User-supplied prototype files under ignored assets include the animated Sarge mo
 Built a flat 160 by 110 tray with book and eraser cover. The Jolt smoke test reached all three goals from 24 starts on the navigation grid and checked floor contact after five seconds.
 
 The first no-input simulation ended at 362 seconds. Raised the goal from 1050 to 1740, retained the 12-minute timeout and moved destroyed tanks back to HQ after 24 seconds. A split attack ran for 720 simulated seconds. First X11 playthrough under Xvfb verified orders to three lanes, casting, tank control, infantry control and pause. The overview needs larger infantry symbols and better contrast.
+
+A two-lane assault lost 697 to 1123. Added a generator bonus to shorten replacement waits and set Tan's production ceiling to ten. The scripted three-group run won 873 to 766 after 720 seconds. Idle Green lost 0 to 1740 after 592 seconds. Enlarged infantry symbols, added damage and press feedback, and moved the command audio listener toward the playing surface. Verified three consecutive live runs with pause and F5 using X11 input, including dismount and re-entry.

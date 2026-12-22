@@ -146,7 +146,11 @@ void Mission::Release()
 	unit.heading = pi-player.yaw;
 	unit.brain = {};
 	if (!player.health) unit.brain.task = Agent::Task::Recover;
-	if (member.tank) Park(unit);
+	if (member.tank)
+	{
+		Park(unit);
+		member.tank->patrol.target = point;
+	}
 	else unit.parked = false;
 	if (unit.health) member.order = {Ground(point,member.tank != nullptr)};
 	player.mounted = true;
@@ -209,7 +213,7 @@ void Mission::Build()
 		if (force.plastik < 60) { Notify("Need 60 plastik"); return; }
 		press.generator = true;
 		force.plastik -= 60;
-		Notify("Generator online  /  +2 plastik every 5s");
+		Notify("Generator online  /  faster replacements");
 		return;
 	}
 	Notify("Secure a free press first");
@@ -296,13 +300,18 @@ void Mission::Act(int index)
 	const auto feet = member.Position();
 	const auto eye = feet + Vec3{0,tank ? 3.4f : ArmyMen::StanceFor(unit.motion).eye_height,0};
 	const auto distance = Range(feet,order.goal);
+	if (order.focus >= 0 && !roster[unsigned(order.focus)].Alive()) order.focus = -1;
 	if (order.patrol && distance < 2) std::swap(order.anchor,order.goal);
 	if (tank)
 	{
 		auto& path = tank->patrol;
 		if (distance < 1) path.target = feet;
 		else if (Range(path.target,feet) < 0.2f)
-			path.target = tracks.Next(feet, order.goal);
+		{
+			// A human driver can park closer to the wall than AI turn clearance.
+			path.target = tracks.blocked[unsigned(tracks.Index(feet))] ?
+				Ground(feet,true) : tracks.Next(feet, order.goal);
+		}
 	}
 	else
 	{
@@ -391,7 +400,8 @@ void Mission::Tick(float dt)
 	{
 		nextWave += 30;
 		Plan();
-		if (armies[1].strength < squad) Recruit(1);
+		// Leave room for a player who invests in production to outnumber Tan.
+		if (armies[1].strength < 10) Recruit(1);
 		else Supply(1);
 	}
 	if (!Strategic()) player.Tick(dt);
@@ -411,7 +421,13 @@ void Mission::Tick(float dt)
 				auto& foe = armies[unsigned(1-i/squad)];
 				foe.plastik += tank ? 10 : 3;
 				++foe.kills;
-				if (!tank) unit.recovery = 12;
+				if (!tank)
+				{
+					const auto plants = std::ranges::count_if(presses,[i](const Press& p) {
+						return p.owner == i/squad && p.generator && !p.contested;
+					});
+					unit.recovery = 12.f - 2.5f*float(plants);
+				}
 			}
 			continue;
 		}

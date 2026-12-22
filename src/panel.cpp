@@ -35,7 +35,7 @@ void Game::DrawMission(const DrawContext& context)
 	}
 }
 
-void Game::DrawPanel()
+void Game::DrawPanel(const simplegl::Mat4& projection)
 {
 	auto& m = *mission;
 	const auto& green = m.armies[0];
@@ -66,10 +66,17 @@ void Game::DrawPanel()
 			const Color color = friendly ? lime : amber;
 			const auto p = Project(u.Position());
 			const float r = u.tank ? std::max(15.f,3000/zoom) : std::max(6.f,480/zoom);
+			// At table scale the infantry meshes are only a few pixels tall.
+			if (!u.tank && zoom > 60)
+			{
+				rect(p.x-5,p.y-8,10,10,ink);
+				rect(p.x-3,p.y-6,6,6,color);
+			}
 			if (u.selected)
 			{
 				++selected;
-				outline(p.x-r,p.y-r-4,2*r,2*r,paper);
+				outline(p.x-r-2,p.y-r-6,2*r+4,2*r+4,{15,68,55});
+				outline(p.x-r,p.y-r-4,2*r,2*r,{255,255,255});
 				const auto goal = Project(u.order.goal);
 				const float length = std::hypot(goal.x-p.x,goal.y-p.y);
 				if (length > 12)
@@ -80,8 +87,16 @@ void Game::DrawPanel()
 				}
 			}
 			const float hp = u.tank ? float(u.tank->armor)/20 : float(u.soldier->health)/ArmyMen::full_health;
-			rect(p.x-r-1,p.y-r-10,2*r+2,6,ink);
-			rect(p.x-r,p.y-r-9,2*r*hp,4,color);
+			rect(p.x-r-1,p.y-r-11,2*r+2,5,ink);
+			rect(p.x-r,p.y-r-10,2*r*hp,3,color);
+		}
+		for (const auto& shot : shot_effects.projectiles)
+		{
+			if (shot.remaining <= 0 && shot.impact_time <= 0) continue;
+			const auto p = Project(shot.position);
+			const float r = shot.shell ? 4.f : 2.f;
+			rect(p.x-r-1,p.y-r-1,2*r+2,2*r+2,{129,53,22});
+			rect(p.x-r,p.y-r,2*r,2*r,shot.remaining > 0 ? gold : paper);
 		}
 		if (dragging)
 		{
@@ -108,7 +123,7 @@ void Game::DrawPanel()
 			selected,patrolOrder ? "patrol" : "order");
 		text(mid,539,buf,patrolOrder ? gold : paper);
 		const char* names[]{"R   Rifleman","G   Generator","F   Resupply","P   Patrol","Tab   Possess"};
-		const char* tips[]{"40 plastik","60  /  owned press","30  /  heal all","Then right click","Double click unit"};
+		const char* tips[]{"40 plastik","60  /  faster respawn","30  /  heal all","Then right click","Double click unit"};
 		for (int i = 0; i < 5; ++i)
 		{
 			const float x = width*float(i)/5, w = width/5;
@@ -124,7 +139,33 @@ void Game::DrawPanel()
 	}
 	else
 	{
-		rect(mid-3,319,7,2,paper); rect(mid,316,2,8,paper);
+		if (damageFlash > 0)
+		{
+			const Color hit{245,55,30,static_cast<std::uint8_t>(damageFlash*600)};
+			rect(0,57,width,10,hit); rect(0,560,width,10,hit);
+			rect(0,57,10,513,hit); rect(width-10,57,10,513,hit);
+		}
+		const auto& matrix = projection.values;
+		for (unsigned i = 0; i < 3; ++i)
+		{
+			const auto& press = m.presses[i];
+			const auto point = press.point+Vec3{0,6,0};
+			const auto project = [&](unsigned row) {
+				return matrix[row]*point.x+matrix[row+4]*point.y+matrix[row+8]*point.z+matrix[row+12];
+			};
+			const float depth = project(3);
+			if (depth <= 0) continue;
+			const float x = mid*(1+project(0)/depth);
+			const float y = std::clamp(320*(1-project(1)/depth),98.f,502.f);
+			if (x < 20 || x > width-20) continue;
+			rect(x-19,y-13,38,31,ink);
+			buf[0] = char('A'+i); buf[1] = 0;
+			text(x,y-12,buf,press.contested ? gold : paper);
+			rect(x-16,y+10,32,4,{67,83,87});
+			rect(x-16,y+10,32*std::abs(press.control),4,press.control>0 ? lime : amber);
+		}
+		rect(mid-4,318,9,5,ink); rect(mid-2,316,5,9,ink);
+		rect(mid-3,319,7,2,paper); rect(mid,317,2,7,paper);
 		rect(0,570,width,70,ink);
 		if (vehicle) std::snprintf(buf,sizeof buf,"TANK   %d HP    /    CANNON   %d/12    %s",vehicle->armor*5,vehicle->shells,vehicle->reload>0?"RELOAD":"");
 		else std::snprintf(buf,sizeof buf,"HP %d    /    %s   %d/30    MAGS %d   %s",player.health*25,
@@ -185,8 +226,8 @@ void Game::DrawPanel()
 			text(mid,351,"Double click to take over a unit. Tab returns to command.");
 			text(mid,380,"Spend plastik from presses and knockouts to keep your army fighting.",gold);
 		}
-		rect(mid-170,429,340,44,lime);
-		text(mid,439,m.Finished() ? "Enter   /   Play again" : m.phase == Phase::Paused ? "Enter resume    /    Esc quit" : "Enter   /   Start mission",ink);
+		rect(mid-195,429,390,44,lime);
+		text(mid,439,m.Finished() ? "Enter   /   Play again" : m.phase == Phase::Paused ? "Enter resume   /   F5 reset   /   Esc quit" : "Enter   /   Start mission",ink);
 	}
 	renderer.reset_view();
 }
