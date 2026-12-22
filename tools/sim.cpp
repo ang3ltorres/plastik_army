@@ -95,16 +95,31 @@ static void checks(Game& game)
 	m.Capture();
 	assert(!flag->carrier && flag->position==flag->home && m.armies[0].score==1);
 	m.ticks = Mission::limit*60-1;
-	m.armies[0].score = 100;
+	m.armies[1].score = 1;
 	game.MissionStep(1.f/60);
-	assert(m.phase==Mission::Phase::Victory);
+	assert(m.phase==Mission::Phase::Draw);
+	m.phase = Mission::Phase::Live;
+	m.ticks = Mission::limit*60-1;
+	m.armies[3].score = 2;
+	game.MissionStep(1.f/60);
+	assert(m.phase==Mission::Phase::Defeat);
+	m.phase = Mission::Phase::Live;
+	m.ticks = 0;
+	m.armies[0].score = Mission::target-1;
+	auto& runner = *m.roster[2].soldier;
+	runner.character.respawn(flag->home);
+	m.Capture();
+	assert(flag->carrier==2);
+	runner.character.respawn(game.map.flags[0]->home);
+	game.MissionStep(1.f/60);
+	assert(m.phase==Mission::Phase::Victory && m.armies[0].score==Mission::target);
 	game.Draw();
 	SDL_Event enter{};
 	enter.type = SDL_EVENT_KEY_DOWN;
 	enter.key.scancode = SDL_SCANCODE_RETURN;
 	game.MissionEvent(enter);
 	assert(game.restart);
-	std::puts("routes, possession, shots, simultaneous orders, seats, recovery, casting, generator, victory and restart passed");
+	std::puts("routes, possession, shots, simultaneous orders, seats, recovery, casting, land, depots, flags, draw, defeat, victory and restart passed");
 }
 
 static void arsenalChecks(Game& game)
@@ -179,7 +194,7 @@ static void destruction(Game& game)
 	tank->Damage(20);
 	game.MissionStep(1.f/60);
 	assert(!victim->health && map.remains.size()==2 && tank->wrecked);
-	assert(!map.physics.cast_ray({-54,6,0},{0,-5,0}));
+	assert(!map.physics.cast_ray(tank->patrol.start+simplegl::Vec3{0,6,0},{0,-5,0}));
 	assert(map.remains.front().vehicle);
 	game.center = {-51,0,-3};
 	game.zoom = 27;
