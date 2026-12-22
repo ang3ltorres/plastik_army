@@ -213,12 +213,18 @@ std::array<simplegl::Mat4,3> Tank::PartTransforms(float interpolation) const
 	constexpr float scale = TankModel::scale;
 	const auto hull = patrol.Transform(interpolation, {scale,scale,scale})
 		* simplegl::rotation_y(std::numbers::pi_v<float>);
-	if (kind == VehicleKind::Huey) return {hull,hull*simplegl::rotation_y(rotor),hull};
+	if (kind == VehicleKind::Huey)
+	{
+		const auto hub = (parts.bounds[2].min+parts.bounds[2].max)*.5f;
+		const auto tail = simplegl::translation(hub)*simplegl::rotation_x(2*rotor)*simplegl::translation(hub*-1.f);
+		return {hull,hull*simplegl::rotation_y(rotor),hull*tail};
+	}
 	if (kind == VehicleKind::Plane)
 	{
 		const float c = std::cos(rotor), s = std::sin(rotor);
 		const simplegl::Mat4 spin{{c,s,0,0,-s,c,0,0,0,0,1,0,0,0,0,1}};
-		return {hull,hull*simplegl::translation({0,.8f,0})*spin*simplegl::translation({0,-.8f,0}),hull};
+		constexpr simplegl::Vec3 hub{0,1.52f,0};
+		return {hull,hull*simplegl::translation(hub)*spin*simplegl::translation(hub*-1.f),hull};
 	}
 	const float yaw = previous_yaw + std::remainder(turret_yaw-previous_yaw,full_turn)*interpolation;
 	const auto sweep = hull * simplegl::translation(parts.turret_pivot) * simplegl::rotation_y(yaw)
@@ -230,7 +236,11 @@ void Tank::Draw(const DrawContext& context) const
 {
 	if (!armor) return;
 	const auto matrices = PartTransforms(context.interpolation);
-	const auto tint = TeamColor(team);
+	auto tint = TeamColor(team);
+	// RTS textures carry baked shading. Keep team paint readable in shadow.
+	tint.r = std::uint8_t(std::min(255,40+int(tint.r)));
+	tint.g = std::uint8_t(std::min(255,40+int(tint.g)));
+	tint.b = std::uint8_t(std::min(255,40+int(tint.b)));
 	context.DrawMesh(mesh,matrices[0],tint,kind == VehicleKind::Tank);
 	context.DrawMesh(parts.turret,matrices[1],tint,kind == VehicleKind::Tank);
 	context.DrawMesh(parts.cannon,matrices[2],tint,kind == VehicleKind::Tank);
