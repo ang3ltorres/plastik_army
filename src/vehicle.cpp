@@ -154,8 +154,7 @@ simplegl::Mat4 Tank::CannonTransform(const simplegl::Mat4& hull, float yaw) cons
 
 void Tank::Fly(float seconds, float climb)
 {
-	const float floor = patrol.position.y > 0 && climb == 0 ? patrol.position.y : 0;
-	patrol.position.y = std::clamp(patrol.position.y+climb*seconds*10,floor,26.f);
+	patrol.position.y = std::clamp(patrol.position.y+climb*seconds*10,0.f,26.f);
 	patrol.position.x = std::clamp(patrol.position.x,-152.f,152.f);
 	patrol.position.z = std::clamp(patrol.position.z,-102.f,102.f);
 }
@@ -166,8 +165,10 @@ Shot Tank::Shell() const
 	{
 		const float yaw = patrol.heading+turret_yaw;
 		const simplegl::Vec3 direction{std::sin(yaw)*std::cos(pitch),std::sin(pitch),std::cos(yaw)*std::cos(pitch)};
-		const auto eye = patrol.position+simplegl::Vec3{0,Airborne() ? 1.f : 2.55f,0};
-		return {eye+direction*(Airborne() ? 1.5f : 1.9f),direction,team,false,Weapon::Auto};
+		// Aircraft fire from a ventral mount below the hull on strafing runs.
+		const float height = Airborne() && patrol.position.y > 2 ? (pitch <= 0 ? -.25f : 3.4f) : 2.55f;
+		const auto eye = patrol.position+simplegl::Vec3{0,height,0};
+		return {eye+direction*(Airborne() ? .2f : 1.9f),direction,team,false,Weapon::Auto};
 	}
 	const auto hull = patrol.Transform(1, {1,1,1}) * simplegl::rotation_y(std::numbers::pi_v<float>);
 	const auto transform = CannonTransform(hull, turret_yaw);

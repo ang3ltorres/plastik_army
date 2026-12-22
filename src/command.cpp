@@ -64,13 +64,22 @@ void Game::OrderAt(Vec3 point, int focus)
 	if (!n) { m.Notify("Select troops first"); return; }
 	if (focus >= 0) point = m.Position(focus);
 	for (auto* flag : map.flags)
-		if (focus < 0 && std::hypot(flag->home.x-point.x,flag->home.z-point.z)<9) point = flag->home;
+	{
+		if (focus >= 0) break;
+		const auto p = Project(flag->home);
+		const auto cursor = Project(point);
+		const float y = p.y+(flag->home.z < 0 ? -24.f : 0.f);
+		if (std::hypot(flag->home.x-point.x,flag->home.z-point.z)<9 ||
+			(cursor.x>=p.x-4 && cursor.x<=p.x+23 && cursor.y>=y && cursor.y<=y+20))
+			point = flag->home;
+	}
 
 	// Leave the center of the formation clear for the flag carrier.
 	int slot = 0;
 	for (auto& u : m.roster)
 	{
 		if (!u.selected || !u.enlisted) continue;
+		if (n > 1 && m.Carrying(int(&u-m.roster.data()))) continue;
 		Vec3 offset{};
 		if (n > 1)
 		{

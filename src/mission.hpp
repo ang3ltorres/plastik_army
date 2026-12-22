@@ -35,7 +35,7 @@ struct SquadMember
 // Roster indices are stable for a whole round, including casualties and production.
 struct Mission
 {
-	static constexpr int limit = 720, target = 10;
+	static constexpr int limit = 720, target = 30;
 	static constexpr int squad = 12;
 	enum class Phase { Briefing, Live, Paused, Victory, Defeat, Draw };
 	Phase phase = Phase::Briefing;

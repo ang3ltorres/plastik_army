@@ -184,7 +184,8 @@ void Mission::Board()
 		const auto p = tank->patrol.position;
 		if (p.y > 1) { Notify("Land first  /  hold Ctrl"); return; }
 		const Vec3 side{std::cos(tank->patrol.heading),0,-std::sin(tank->patrol.heading)};
-		for (float offset : {4.f,-4.f})
+		const float clearance = tank->kind == VehicleKind::Plane ? 6.25f : 4.f;
+		for (float offset : {clearance,-clearance})
 		{
 			auto exit = p + side*offset;
 			if (map.navigation.blocked[unsigned(map.navigation.Index(exit))]) continue;
@@ -326,6 +327,7 @@ void Mission::Capture()
 			flag->carrier.reset();
 			flag->raised = false;
 			if (id >= squad) member.order = {flag->home};
+			else member.order = {home->home};
 			continue;
 		}
 		for (unsigned i=0; i<roster.size(); ++i)
@@ -429,7 +431,7 @@ void Mission::Act(int index)
 	auto& order = member.order;
 	auto* tank = member.tank;
 	const auto feet = member.Position();
-	const auto eye = feet + Vec3{0,tank ? 3.4f : ArmyMen::StanceFor(unit.motion).eye_height,0};
+	const auto eye = feet + Vec3{0,tank ? (tank->Airborne() ? -.25f : tank->kind == VehicleKind::Jeep ? 2.55f : 3.4f) : ArmyMen::StanceFor(unit.motion).eye_height,0};
 	if (order.yieldUntil && ticks >= order.yieldUntil)
 	{
 		order.yieldUntil = 0;
@@ -470,7 +472,8 @@ void Mission::Act(int index)
 	else
 	{
 		if (!ArmyMen::StanceFor(unit.motion).upright) (void)unit.TrySetMotion(Motion::Standing);
-		if (unit.equipped_weapon == Weapon::None) unit.Equip(Weapon::Rifle);
+		if (unit.equipped_weapon == Weapon::None || (!unit.rounds && !unit.magazines && !unit.reload))
+			unit.Equip(Weapon::Rifle);
 		const auto motion = distance < 0.9f ? Motion::Standing : distance < 6 ? Motion::Walking : Motion::Running;
 		unit.motion = motion;
 		if (motion == Motion::Standing) unit.brain.velocity = {};
@@ -513,7 +516,7 @@ void Mission::Act(int index)
 	const float heading = std::atan2(aim.x,aim.z);
 	if (tank)
 	{
-		const auto elevation = std::atan2(aim.y+0.6f,best);
+		const auto elevation = std::atan2(aim.y+(tank->kind == VehicleKind::Tank ? .6f : 0.f),best);
 		if (auto shot = tank->AimCannon(heading,elevation,true,false)) map.shots.push_back(*shot);
 	}
 	else

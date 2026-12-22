@@ -25,12 +25,15 @@ def mdl(name, scale, offset=(0, 0, 0), start=0, end=10000):
         if op == 0x68:
             break
         slot = (op >> 2) & 3
+        # A packed pair closes the three-register triangle at slots 2 and 0.
+        if not quad and 0x4c <= op < 0x50:
+            slot = 2
         if op == 0x5c:
             quad = bool(c & 16)
         if 0x30 <= op < 0x50:
             slots[slot] = a + (b & 15)*256
         if 0x40 <= op < 0x50:
-            slots[(slot+1) % 4] = b//16 + 16*c
+            slots[(slot+1) % (4 if quad else 3)] = b//16 + 16*c
         if not op & 3:
             continue
         ids = slots[:4 if quad else 3]

@@ -140,7 +140,7 @@ void Game::DrawPanel(const simplegl::Mat4& projection)
 		{
 			const auto p = Project(flag->position);
 			const auto color = colors[unsigned(flag->team)];
-			const float y = p.y + (flag->carrier || flag->position.z > 0 ? -27.f : 10.f);
+			const float y = p.y + (flag->carrier || flag->position.z < 0 ? -24.f : 0.f);
 			rect(p.x-3,y,3,20,ink);
 			rect(p.x,y,22,16,ink);
 			rect(p.x+2,y+2,18,12,color);
@@ -188,8 +188,17 @@ void Game::DrawPanel(const simplegl::Mat4& projection)
 			const float x = mid*(1+project(0)/depth);
 			const float y = std::clamp(320*(1-project(1)/depth),98.f,502.f);
 			if (x < 20 || x > width-20) continue;
-			rect(x-19,y-13,38,31,ink);
-			text(x,y-12,i == 0 ? "HQ" : teams[i],colors[i]);
+			rect(x-31,y-13,62,31,ink);
+			text(x,y-12,i == 0 && !map.flags[i]->carrier ? "HQ" : teams[i],colors[i]);
+		}
+		if (m.Carrying(m.controlled))
+		{
+			const auto delta = map.flags[0]->home-m.Position(m.controlled);
+			const float angle = std::remainder(std::atan2(delta.x,-delta.z)-player.yaw,6.2831853f);
+			std::snprintf(buf,sizeof buf,"%s  GREEN HQ  %.0f m  %s",angle < -.3f ? "<<<" : "",
+				double(std::hypot(delta.x,delta.z)),angle > .3f ? ">>>" : "");
+			rect(mid-125,514,250,36,ink);
+			text(mid,521,buf,gold);
 		}
 		rect(mid-4,318,9,5,ink); rect(mid-2,316,5,9,ink);
 		rect(mid-3,319,7,2,paper); rect(mid,317,2,7,paper);
@@ -208,12 +217,13 @@ void Game::DrawPanel(const simplegl::Mat4& projection)
 	const int remaining = Mission::limit-m.ticks/60;
 	std::snprintf(buf,sizeof buf,"%02d:%02d",remaining/60,remaining%60);
 	title(mid,1,buf,paper);
-	text(mid,30,"First to 10",gold);
+	std::snprintf(buf,sizeof buf,"First to %d",Mission::target);
+	text(mid,30,buf,gold);
 	for (int i=0; i<4; ++i)
 	{
-		const float x = mid+width*(i<2 ? -.30f+.14f*float(i) : .16f+.14f*float(i-2));
+		const float x = mid+width*(i<2 ? -.28f+.14f*float(i) : .14f+.14f*float(i-2));
 		text(x,5,teams[i],colors[i]);
-		std::snprintf(buf,sizeof buf,"%d   %s",m.armies[unsigned(i)].score,map.flags[unsigned(i)]->carrier ? "LOST" : "");
+		std::snprintf(buf,sizeof buf,"%d%s",m.armies[unsigned(i)].score,map.flags[unsigned(i)]->carrier ? "  LOST" : "");
 		title(x,24,buf,colors[i]);
 	}
 	std::snprintf(buf,sizeof buf,"%d PLASTIK",green.plastik);
@@ -246,7 +256,7 @@ void Game::DrawPanel(const simplegl::Mat4& projection)
 		else
 		{
 			text(mid,218,"Steal enemy flags on foot. Bring each back to Green HQ for 1 point.",paper);
-			text(mid,249,"First to 10 flags or lead after 12 minutes. Defend your corner!",lime);
+			text(mid,249,"First to 30 flags or lead after 12 minutes. Defend your corner!",lime);
 			text(mid,293,"WASD pan   /   Wheel zoom   /   Home reset   /   Shift add to selection");
 			text(mid,322,"Right click to move or attack   /   H hold   /   Ctrl + 1-6 save squads");
 			text(mid,351,"Double click to take over a unit. Tab returns to command.");

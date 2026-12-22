@@ -27,7 +27,7 @@ Game::Game(const MultiplayerOptions& options, bool desktop, bool mute) :
 	player(map.Physics(), scene, (asset_directory() + "rifle.glb").c_str(), desktop ? simplegl::Vec3{} : map.PlayerSpawn(0)),
 	label(renderer, (asset_directory() + "comic.ttf").c_str(), {.pixel_size = 16}),
 	hud_font(renderer, (asset_directory() + "comic.ttf").c_str(),
-		{.pixel_size = 24, .characters = U"ABCDEFGHIJKLMNOPQRSTUVWXYZ:0123456789./-", .atlas_width = 256}),
+		{.pixel_size = 24, .characters = U"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz:0123456789./-", .atlas_width = 256}),
 	window(SDL_GetWindowFromID(renderer.window_id()))
 {
 	// Reuse the navigation samples for the overview. Upload once per map.
@@ -380,7 +380,11 @@ void Game::Draw()
 		static_cast<double>(frame_start) * 1e-9};
 	map.Draw(context);
 	player.Draw(context);
-	for (const auto& entity : map.Entities()) entity->Draw(context);
+	for (const auto& entity : map.Entities())
+	{
+		if (mission && vehicle && vehicle->Airborne() && entity.get()==vehicle) continue;
+		entity->Draw(context);
+	}
 	for (std::size_t slot = 0; slot < network_view.players.size(); ++slot)
 	{
 		const auto& remote = network_view.players[slot];
