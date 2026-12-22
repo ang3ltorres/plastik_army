@@ -382,7 +382,7 @@ void Game::Draw()
 	player.Draw(context);
 	for (const auto& entity : map.Entities())
 	{
-		if (mission && vehicle && vehicle->Airborne() && entity.get()==vehicle) continue;
+		if (mission && vehicle && entity.get()==vehicle && vehicle->kind != VehicleKind::Tank) continue;
 		entity->Draw(context);
 	}
 	for (std::size_t slot = 0; slot < network_view.players.size(); ++slot)
