@@ -13,6 +13,8 @@
 
 class PetrolBarrel;
 simplegl::MeshData Desktop();
+simplegl::MeshData DeskPaint();
+simplegl::MeshData CaptureRing();
 
 struct Flag final : WorldEntity
 {
@@ -55,7 +57,7 @@ public:
 	std::array<Flag*, 4> flags{};
 	void UpdateCollisions(bool simulate_world);
 
-	simplegl::Mesh3D terrain;
+	simplegl::Mesh3D terrain, paint, ring;
 	simplegl::PhysicsWorld physics;
 	NavigationGrid navigation;
 

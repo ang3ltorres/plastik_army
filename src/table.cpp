@@ -1,5 +1,8 @@
 #include "map.hpp"
 
+#include <cmath>
+#include <numbers>
+
 using simplegl::Vec3;
 using simplegl::Color;
 
@@ -66,4 +69,59 @@ void Map::Deploy()
 		tanks.push_back({vehicle.get(), hull, turret});
 		entities.push_back(std::move(vehicle));
 	}
+}
+
+// Flat markings have no physics faces. Batch all the paint into a single mesh.
+static void Stripe(simplegl::MeshData& mesh, Vec3 p, float width, float depth, Color color, float angle = 0)
+{
+	const Vec3 u{std::cos(angle)*width/2,0,-std::sin(angle)*width/2};
+	const Vec3 v{std::sin(angle)*depth/2,0,std::cos(angle)*depth/2};
+	const auto i = static_cast<unsigned>(mesh.vertices.size());
+	for (auto corner : {p-u-v,p-u+v,p+u+v,p+u-v})
+	{
+		mesh.vertices.push_back({corner,color});
+		mesh.normals.push_back({0,1,0});
+	}
+	mesh.indices.insert(mesh.indices.end(),{i,i+1,i+2,i,i+2,i+3});
+}
+
+simplegl::MeshData CaptureRing()
+{
+	simplegl::MeshData mesh;
+	mesh.bounds = {{-12,0,-12},{12,0.1f,12}};
+	for (int i = 0; i < 24; ++i)
+	{
+		const float a = float(i)*std::numbers::pi_v<float>/12;
+		Stripe(mesh,{11*std::sin(a),0.07f,11*std::cos(a)},2.1f,0.55f,{},a);
+	}
+	return mesh;
+}
+
+simplegl::MeshData DeskPaint()
+{
+	simplegl::MeshData mesh;
+	mesh.bounds = {{-80,0,-55},{80,0.1f,55}};
+	constexpr Color pencil{107,70,47}, cream{236,198,130};
+	for (float side : {-1.f,1.f})
+	{
+		// Ruler ticks along the tray and a strip of colored tape at each HQ.
+		Stripe(mesh,{0,0.012f,side*52},160,5,cream);
+		for (int i = -39; i <= 39; ++i)
+		{
+			const float size = i%5 ? 1.5f : 3.8f;
+			Stripe(mesh,{float(i)*2,0.031f,side*(54-size/2)},0.3f,size,pencil);
+		}
+		const auto tape = side < 0 ? Color{48,110,73} : Color{174,81,44};
+		Stripe(mesh,{side*76,0.02f,0},4,96,tape);
+		for (int i = -11; i <= 11; ++i)
+			Stripe(mesh,{side*76,0.04f,float(i)*4},4.4f,1.3f,cream,side*0.45f);
+		for (float z : {-36.f,0.f,36.f})
+		{
+			for (float s : {-1.f,1.f})
+				Stripe(mesh,{side*48,0.025f,z+s*1.6f},4.6f,1.4f,cream,-s*side*0.83f);
+			for (int i = 0; i < 5; ++i)
+				Stripe(mesh,{side*(17+6*float(i)),0.02f,z},2.8f,0.45f,cream);
+		}
+	}
+	return mesh;
 }

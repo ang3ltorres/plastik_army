@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
-#include <numbers>
+
 
 using simplegl::Color;
 using simplegl::Vec3;
@@ -21,14 +21,12 @@ void Game::DrawMission(const DrawContext& context)
 	{
 		const Color color = press.owner == 0 ? Color{32,189,60} : press.owner == 1 ? Color{245,125,43} : paper;
 		const auto p = press.point;
-		for (int i = 0; i < 24; ++i)
-		{
-			const float a = float(i)*std::numbers::pi_v<float>/12;
-			block(p+Vec3{11*std::sin(a),0.02f,11*std::cos(a)},{2.1f,0.05f,0.45f},color,a);
-		}
+		context.DrawMesh(map.ring,simplegl::translation(p),color);
 		// Winding key and spool. The painted perimeter is the capture radius.
 		block(p,{3,0.3f,3},ink);
 		block(p,{0.6f,5,0.6f},color);
+		block(p+Vec3{0,0.3f,0},{2.6f,0.3f,2.6f},color);
+		block(p+Vec3{0,3.7f,0},{1.6f,0.3f,1.6f},ink);
 		block(p+Vec3{0,4,0},{3,1,0.8f},color,float(m.ticks)*0.025f);
 		if (press.generator)
 			for (float h : {1.f,2.f,3.f}) block(p+Vec3{0,h,0},{2,0.65f,2},gold);

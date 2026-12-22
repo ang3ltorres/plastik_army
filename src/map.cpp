@@ -61,7 +61,12 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets, const simple
 	destroyed_barrel(renderer.create_mesh(simplegl::load_gltf((assets + "petrol_barrel.glb").c_str(),
 		{.load_normals = true, .load_textures = true, .root_node = "1"})))
 {
-	if (desktop) Deploy();
+	if (desktop)
+	{
+		paint = renderer.create_mesh(DeskPaint());
+		ring = renderer.create_mesh(CaptureRing());
+		Deploy();
+	}
 	else Populate();
 }
 
@@ -176,6 +181,7 @@ void Map::Populate()
 void Map::Draw(const DrawContext& context) const
 {
 	context.DrawMesh(terrain, {});
+	if (paint) context.DrawMesh(paint, {});
 }
 
 void Map::UpdateCollisions(bool simulate_world)
