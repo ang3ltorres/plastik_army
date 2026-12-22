@@ -51,9 +51,9 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets, const simple
 	terrain(renderer.create_mesh(terrain_data)),
 	// LAN can respawn every three seconds, so up to four generations of
 	// ten-part ragdolls can overlap during their ten active seconds.
-	physics(desktop ? 512u : 1536u, terrain_data),
-	navigation(physics, desktop ? simplegl::Vec3{-80,0,-56} : simplegl::Vec3{-378,-1.83332f,-510},
-		desktop ? 81 : 229, desktop ? 57 : 229, desktop ? 2.f : 3.f),
+	physics(1536u, terrain_data),
+	navigation(physics, desktop ? simplegl::Vec3{-160,0,-110} : simplegl::Vec3{-378,-1.83332f,-510},
+		desktop ? 161 : 229, desktop ? 111 : 229, desktop ? 2.f : 3.f),
 	cube(renderer.create_mesh(make_unit_cube())),
 	soldier(renderer, (assets + "sarge.glb").c_str()),
 	tank(renderer, (assets + "tank.glb").c_str()),
@@ -67,6 +67,9 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets, const simple
 	{
 		paint = renderer.create_mesh(DeskPaint());
 		ring = renderer.create_mesh(CaptureRing());
+		models[0].emplace(renderer,(assets+"jeep.glb").c_str());
+		models[1].emplace(renderer,(assets+"huey.glb").c_str());
+		models[2].emplace(renderer,(assets+"plane.glb").c_str());
 		Deploy();
 	}
 	else Populate();
@@ -210,15 +213,15 @@ void Map::UpdateCollisions(bool simulate_world)
 		const auto center = [&](simplegl::Vec3 offset) {
 			return patrol.position + right * offset.x + forward * offset.z + simplegl::Vec3{0, offset.y, 0};
 		};
-		const auto hull = center(tank.hull_center);
+		const auto hull = center(vehicle->parts.hull_center);
 		if (vehicle->wrecked)
 		{
 			vehicle->wrecked = false;
 			physics.set_kinematic_pose(hull_body,hull,patrol.heading);
-			physics.set_kinematic_pose(turret_body,center(tank.turret_center),patrol.heading+vehicle->turret_yaw);
+			physics.set_kinematic_pose(turret_body,center(vehicle->parts.turret_center),patrol.heading+vehicle->turret_yaw);
 		}
 		physics.move_kinematic_box(hull_body, hull, patrol.heading);
-		physics.move_kinematic_box(turret_body, center(tank.turret_center),
+		physics.move_kinematic_box(turret_body, center(vehicle->parts.turret_center),
 			patrol.heading + vehicle->turret_yaw);
 		if (!simulate_world) continue;
 
@@ -226,9 +229,9 @@ void Map::UpdateCollisions(bool simulate_world)
 		for (const auto& barrel : barrels)
 		{
 			const auto offset = barrel.actor->position + simplegl::Vec3{0.05f, 0.6f, 0} - hull;
-			if (std::abs(offset.y) < tank.half_extent.y + 0.6f &&
-				std::abs(simplegl::dot(offset, right)) < tank.half_extent.x + 0.38f &&
-				std::abs(simplegl::dot(offset, forward)) < tank.half_extent.z + 0.38f)
+			if (std::abs(offset.y) < vehicle->parts.half_extent.y + 0.6f &&
+				std::abs(simplegl::dot(offset, right)) < vehicle->parts.half_extent.x + 0.38f &&
+				std::abs(simplegl::dot(offset, forward)) < vehicle->parts.half_extent.z + 0.38f)
 				barrel.actor->Explode();
 		}
 	}

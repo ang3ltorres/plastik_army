@@ -115,7 +115,7 @@ bool Game::PollEvents()
 			if ((!vehicle || gunner) && SDL_GetWindowRelativeMouseMode(window))
 			{
 				player.Look(event.motion.xrel, event.motion.yrel, IsAiming());
-				if (gunner) player.pitch = std::clamp(player.pitch,-0.15f,0.7f);
+				if (gunner) player.pitch = std::clamp(player.pitch,vehicle->Airborne() ? -1.45f : -.32f,.95f);
 			}
 			break;
 		case SDL_EVENT_MOUSE_BUTTON_DOWN:
@@ -195,8 +195,8 @@ bool Game::Update()
 	{
 		const bool* keys = SDL_GetKeyboardState(nullptr);
 		const float speed = std::min(float(frame_elapsed_ns)*1e-9f,0.1f)*zoom*0.85f;
-		center.x = std::clamp(center.x + speed*float(keys[SDL_SCANCODE_D]-keys[SDL_SCANCODE_A]),-76.f,76.f);
-		center.z = std::clamp(center.z + speed*float(keys[SDL_SCANCODE_S]-keys[SDL_SCANCODE_W]),-50.f,50.f);
+		center.x = std::clamp(center.x + speed*float(keys[SDL_SCANCODE_D]-keys[SDL_SCANCODE_A]),-152.f,152.f);
+		center.z = std::clamp(center.z + speed*float(keys[SDL_SCANCODE_S]-keys[SDL_SCANCODE_W]),-102.f,102.f);
 	}
 
 	// Advance the player and all map entities at the same fixed rate.

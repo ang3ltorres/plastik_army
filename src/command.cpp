@@ -45,7 +45,7 @@ int Game::Pick(Vec2 p, int side) const
 {
 	int picked = -1;
 	float best = 1;
-	for (int i = side*Mission::squad; i < (side+1)*Mission::squad; ++i)
+	for (int i = side*Mission::squad; i < (side ? 4 : 1)*Mission::squad; ++i)
 	{
 		const auto& member = mission->roster[unsigned(i)];
 		if (!member.Alive()) continue;
@@ -63,10 +63,10 @@ void Game::OrderAt(Vec3 point, int focus)
 	for (auto& u : m.roster) if (u.selected && u.enlisted) ++n;
 	if (!n) { m.Notify("Select troops first"); return; }
 	if (focus >= 0) point = m.Position(focus);
-	for (auto& press : m.presses)
-		if (focus < 0 && std::hypot(press.point.x-point.x,press.point.z-point.z)<9) point = press.point;
+	for (auto* flag : map.flags)
+		if (focus < 0 && std::hypot(flag->home.x-point.x,flag->home.z-point.z)<9) point = flag->home;
 
-	// Face the formation toward Tan. Keep the hull clear of infantry ranks.
+	// Leave the center of the formation clear for the flag carrier.
 	int slot = 0;
 	for (auto& u : m.roster)
 	{
@@ -74,7 +74,11 @@ void Game::OrderAt(Vec3 point, int focus)
 		Vec3 offset{};
 		if (n > 1)
 		{
-			if (u.tank) offset.x = -7;
+			if (u.tank)
+			{
+				offset.x = point.x < 0 ? 11.f : -11.f;
+				offset.z = float(unsigned(u.tank->kind))*9-13;
+			}
 			else
 			{
 				const int rows = std::min(n,4);
@@ -121,11 +125,12 @@ void Game::ToggleControl(int index)
 	{
 		center = m.Position(m.controlled);
 		center.y = 0;
-		if (zoom >= 110) center = {};
+		if (zoom >= 245) center = {};
 		m.Release();
 	}
 	vehicle = m.Strategic() ? nullptr : m.roster[unsigned(m.controlled)].tank;
 	gunner = vehicle != nullptr;
+	placement = Placement::None;
 	dragging = patrolOrder = shot_requested = false;
 	trigger_until = reload_until = 0;
 	controls = 0;
@@ -134,10 +139,12 @@ void Game::ToggleControl(int index)
 
 void Game::Action(int button)
 {
+	placement = Placement::None;
 	switch (button)
 	{
 	case 0: mission->Recruit(0); break;
-	case 1: mission->Build(); break;
+	case 1: placement = Placement::Generator; break;
+	case 5: placement = Placement::Land; break;
 	case 2: mission->Supply(0); break;
 	case 3: patrolOrder = !patrolOrder; break;
 	case 4: ToggleControl(); break;
@@ -199,13 +206,14 @@ bool Game::MissionEvent(const SDL_Event& event)
 		return code == SDL_SCANCODE_F1 || code == SDL_SCANCODE_F2;
 	}
 	const auto mods = key ? event.key.mod : SDL_GetModState();
-	if (code >= SDL_SCANCODE_1 && code <= SDL_SCANCODE_5)
+	if (code >= SDL_SCANCODE_1 && code <= SDL_SCANCODE_6)
 		SelectGroup(1u << unsigned(code-SDL_SCANCODE_1),mods & SDL_KMOD_CTRL);
 	switch (code)
 	{
 	case SDL_SCANCODE_Q: SelectGroup(0,false); break;
-	case SDL_SCANCODE_HOME: center = {}; zoom = 136; break;
+	case SDL_SCANCODE_HOME: center = {}; zoom = 284; break;
 	case SDL_SCANCODE_R: Action(0); break;
+	case SDL_SCANCODE_B: Action(5); break;
 	case SDL_SCANCODE_G: Action(1); break;
 	case SDL_SCANCODE_F: Action(2); break;
 	case SDL_SCANCODE_P: Action(3); break;
@@ -224,7 +232,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 	if (event.type == SDL_EVENT_MOUSE_WHEEL)
 	{
 		const auto old = Unproject(mouse);
-		zoom = std::clamp(zoom*std::pow(0.84f,event.wheel.y),22.f,155.f);
+		zoom = std::clamp(zoom*std::pow(0.84f,event.wheel.y),22.f,345.f);
 		center = center+(old-Unproject(mouse));
 	}
 	if (!click && event.type != SDL_EVENT_MOUSE_BUTTON_UP) return true;
@@ -232,7 +240,24 @@ bool Game::MissionEvent(const SDL_Event& event)
 	if (click && (mouse.y < 57 || (mouse.y >= 536 && mouse.y < 565))) return true;
 	if (click && mouse.y >= 565)
 	{
-		if (event.button.button == SDL_BUTTON_LEFT) Action(int(mouse.x*5/Width()));
+		if (event.button.button == SDL_BUTTON_LEFT) Action(int(mouse.x*6/Width()));
+		return true;
+	}
+	if (click && placement != Placement::None)
+	{
+		if (event.button.button == SDL_BUTTON_LEFT)
+		{
+			const auto point = Unproject(mouse);
+			const bool land = placement == Placement::Land;
+			if (land ? m.Buy(0,point) : m.Build(0,point))
+				m.Notify(land ? "Plot purchased" : "Generator online   +3 PLASTIK / 5s");
+			else
+			{
+				m.Notify(land ? "Need 25 PLASTIK and a neighboring free plot" : "Need 60 PLASTIK and clear owned ground");
+				return true;
+			}
+		}
+		placement = Placement::None;
 		return true;
 	}
 	if (click && event.button.button == SDL_BUTTON_RIGHT)

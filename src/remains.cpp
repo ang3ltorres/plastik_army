@@ -81,7 +81,7 @@ void Map::Fall(Vec3 feet, float yaw, Motion motion, Team team, Vec3 hit)
 void Map::Wreck(const Tank& vehicle)
 {
 	Remains effect;
-	effect.vehicle = true;
+	effect.vehicle = &vehicle.parts;
 	effect.origin = vehicle.patrol.position;
 	effect.tint = TeamColor(vehicle.team);
 	const auto matrices = vehicle.PartTransforms(1);
@@ -90,7 +90,7 @@ void Map::Wreck(const Tank& vehicle)
 	const Vec3 outward{std::cos(angle),0,std::sin(angle)};
 	for (unsigned i=0; i<parts.size(); ++i)
 	{
-		const auto& bounds = tank.bounds[i];
+		const auto& bounds = vehicle.parts.bounds[i];
 		const auto center = (bounds.min+bounds.max)*0.5f;
 		const auto& m = matrices[i].values;
 		const float scale = std::hypot(m[0],m[1],m[2]);
@@ -156,7 +156,7 @@ void Remains::Draw(const Map& map, const DrawContext& context) const
 		return;
 	}
 
-	const Mesh3D* parts[]{&map.tank.base,&map.tank.turret,&map.tank.cannon};
+	const Mesh3D* parts[]{&vehicle->base,&vehicle->turret,&vehicle->cannon};
 	const Color scorched{std::uint8_t(32+tint.r/4),std::uint8_t(30+tint.g/4),std::uint8_t(30+tint.b/4)};
 	for (unsigned i=0; i<3; ++i)
 		context.renderer.draw_lit(*parts[i],Pose(i,context.interpolation),context.view_projection,context.eye,

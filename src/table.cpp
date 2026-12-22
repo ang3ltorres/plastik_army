@@ -10,8 +10,9 @@ using simplegl::Color;
 simplegl::MeshData Desktop()
 {
 	simplegl::MeshData mesh;
-	mesh.bounds = {{-82,-2,-57},{82,9,57}};
+	mesh.bounds = {{-164,-2,-114},{164,9,114}};
 	const auto box = [&](Vec3 base, Vec3 size, Color color) {
+		base.x *= 2; base.z *= 2; size.x *= 2; size.z *= 2;
 		for (Vec3 n : {Vec3{1,0,0}, {-1,0,0}, {0,1,0}, {0,-1,0}, {0,0,1}, {0,0,-1}})
 		{
 			const Vec3 u = n.y ? Vec3{0,0,1} : Vec3{0,1,0};
@@ -41,7 +42,7 @@ simplegl::MeshData Desktop()
 			box({28*s,5.01f,z},{11,0.04f,4},{229,184,91});
 			box({28*s,5.06f,z},{8,0.04f,1},cover);
 		}
-		// Two oversized erasers break the sight line between adjacent presses.
+		// Two oversized erasers break the sight line along the center line.
 		box({0,0,18*s},{12,3.5f,6},{230,114,104});
 		box({1,0,18*s},{6,3.6f,6.1f},{65,106,144});
 	}
@@ -50,24 +51,33 @@ simplegl::MeshData Desktop()
 
 void Map::Deploy()
 {
-	for (auto team : {Team::Green,Team::Tan})
+	for (auto team : default_teams)
 	{
-		const float side = team == Team::Green ? -1.f : 1.f;
+		const auto index = unsigned(team);
+		const float x = index < 2 ? -1.f : 1.f, z = !index || index == 3 ? 1.f : -1.f;
+		const Vec3 home{140*x,0,90*z};
+		auto flag = std::make_unique<Flag>(team,home,cube);
+		flags[index] = flag.get();
+		entities.push_back(std::move(flag));
 		for (int i = 0; i < 12; ++i)
 		{
-			const Vec3 spawn{side*(64+4*float(i/4)),0.05f,float(i%4)*5-7.5f};
+			const Vec3 spawn{(146-5*float(i/4))*x,0.05f,(84-4*float(i%4))*z};
 			auto unit = std::make_unique<Marksman>(physics,soldier,team,spawn);
 			units.push_back(unit.get());
 			entities.push_back(std::move(unit));
 		}
-		const Vec3 start{side*54,0,0};
-		auto vehicle = std::make_unique<Tank>(tank,start,start);
-		vehicle->team = team;
-		vehicle->manual = true;
-		const auto hull = physics.add_kinematic_box(start+tank.hull_center,tank.half_extent);
-		const auto turret = physics.add_kinematic_box(start+tank.turret_center,tank.turret_half_extent);
-		tanks.push_back({vehicle.get(), hull, turret});
-		entities.push_back(std::move(vehicle));
+		for (unsigned k=0; k<4; ++k)
+		{
+			const auto& rig = k ? *models[k-1] : tank;
+			const Vec3 start{119*x,0,(94-15*float(k))*z};
+			auto vehicle = std::make_unique<Tank>(rig,start,start,VehicleKind(k));
+			vehicle->team = team;
+			vehicle->manual = true;
+			const auto hull = physics.add_kinematic_box(start+rig.hull_center,rig.half_extent);
+			const auto turret = physics.add_kinematic_box(start+rig.turret_center,rig.turret_half_extent);
+			tanks.push_back({vehicle.get(), hull, turret});
+			entities.push_back(std::move(vehicle));
+		}
 	}
 }
 
@@ -100,7 +110,7 @@ simplegl::MeshData CaptureRing()
 simplegl::MeshData DeskPaint()
 {
 	simplegl::MeshData mesh;
-	mesh.bounds = {{-80,0,-55},{80,0.1f,55}};
+	mesh.bounds = {{-160,0,-110},{160,0.1f,110}};
 	constexpr Color pencil{107,70,47}, cream{236,198,130};
 	for (float side : {-1.f,1.f})
 	{
@@ -123,5 +133,6 @@ simplegl::MeshData DeskPaint()
 				Stripe(mesh,{side*(17+6*float(i)),0.02f,z},2.8f,0.45f,cream);
 		}
 	}
+	for (auto& vertex : mesh.vertices) { vertex.position.x *= 2; vertex.position.z *= 2; }
 	return mesh;
 }

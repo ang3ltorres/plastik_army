@@ -3,6 +3,7 @@
 #include "armymen.hpp"
 
 class Map;
+struct TankModel;
 
 // The mesh outlives its actor's respawn. Only the first ten seconds need Jolt.
 struct Remains
@@ -10,7 +11,7 @@ struct Remains
 	static constexpr int rate = simplegl::PhysicsWorld::ticks_per_second;
 	static constexpr int freeze = 10*rate, fade = 60*rate, expire = 63*rate;
 	int age{};
-	bool vehicle{};
+	const TankModel* vehicle{};
 	simplegl::Color tint;
 	simplegl::Vec3 origin;
 	std::unique_ptr<simplegl::Debris> bodies;

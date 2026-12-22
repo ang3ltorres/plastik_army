@@ -57,7 +57,9 @@ public:
 	bool restart{}, dragging{}, patrolOrder{};
 	simplegl::Vec2 dragStart{}, mouse{};
 	simplegl::Vec3 center{};
-	float zoom = 136, damageFlash{};
+	enum class Placement { None, Land, Generator };
+	Placement placement{};
+	float zoom = 284, damageFlash{};
 	[[nodiscard]] PlayerView Listener() const;
 	Tank* vehicle{};
 	bool gunner{};

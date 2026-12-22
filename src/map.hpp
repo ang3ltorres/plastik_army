@@ -71,6 +71,7 @@ public:
 	simplegl::Mesh3D cube;
 	SoldierModel soldier;
 	TankModel tank;
+	std::array<std::optional<TankModel>,3> models;
 	simplegl::Mesh3D intact_barrel;
 	simplegl::Mesh3D destroyed_barrel;
 	std::vector<std::unique_ptr<WorldEntity>> entities;

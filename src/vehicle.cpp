@@ -62,8 +62,9 @@ TankModel::TankModel(simplegl::Renderer3D& renderer, const char* path)
 	muzzle = {cannon_pivot.x, cannon_pivot.y, barrel.min.z};
 }
 
-Tank::Tank(const TankModel& model, simplegl::Vec3 position, simplegl::Vec3 destination) :
-	Vehicle(model.base, position, destination, drive_speed, steering_speed),
+Tank::Tank(const TankModel& model, simplegl::Vec3 position, simplegl::Vec3 destination, VehicleKind type) :
+	Vehicle(model.base, position, destination, fleet[unsigned(type)].speed, steering_speed),
+	kind(type), spec(fleet[unsigned(type)]), armor(spec.armor), shells(spec.capacity),
 	parts(model),
 	sweep_phase(std::remainder(position.z * 0.33f, full_turn))
 {
@@ -71,17 +72,18 @@ Tank::Tank(const TankModel& model, simplegl::Vec3 position, simplegl::Vec3 desti
 
 void Tank::Update(float seconds, std::minstd_rand& random)
 {
-	if (reload > 0 && (reload -= seconds) <= 0) { shells = 12; reload = 0; }
+	if (reload > 0 && (reload -= seconds) <= 0) { shells = spec.capacity; reload = 0; }
 	cooldown = std::max(0.f, cooldown-seconds);
 	if (armor == 0)
 	{
 		if ((repair -= seconds) <= 0)
 		{
-			armor = 20; shells = 12; magazines = 3; reload = 0;
+			armor = spec.armor; shells = spec.capacity; magazines = 3; reload = 0;
 			if (manual) patrol.previous = patrol.target = patrol.position = patrol.start;
 		}
 		return;
 	}
+	if (Airborne() && driver) rotor = std::remainder(rotor+seconds*20,full_turn);
 	if (manual) return;
 	if (driver && !human_driver) Vehicle::Update(seconds, random);
 	if (driver && !gunner)
@@ -98,8 +100,8 @@ std::optional<Shot> Tank::AimCannon(float yaw, float elevation, bool fire, bool 
 	if (!armor) return {};
 	previous_yaw = turret_yaw;
 	turret_yaw = std::remainder(yaw-patrol.heading,full_turn);
-	pitch = std::clamp(elevation,-0.15f,0.7f);
-	if ((!shells || reload_requested) && shells < 12 && magazines && reload <= 0)
+	pitch = std::clamp(elevation,Airborne() ? -1.45f : -.32f,.95f);
+	if ((!shells || reload_requested) && shells < spec.capacity && magazines && reload <= 0)
 	{
 		shells = 0;
 		--magazines;
@@ -107,7 +109,7 @@ std::optional<Shot> Tank::AimCannon(float yaw, float elevation, bool fire, bool 
 	}
 	if (!fire || cooldown > 0 || !shells) return {};
 	--shells;
-	cooldown = 1.2f;
+	cooldown = spec.interval;
 	return Shell();
 }
 
@@ -150,8 +152,23 @@ simplegl::Mat4 Tank::CannonTransform(const simplegl::Mat4& hull, float yaw) cons
 		* simplegl::rotation_x(pitch) * simplegl::translation(parts.cannon_pivot * -1.0f);
 }
 
+void Tank::Fly(float seconds, float climb)
+{
+	const float floor = patrol.position.y > 0 && climb == 0 ? patrol.position.y : 0;
+	patrol.position.y = std::clamp(patrol.position.y+climb*seconds*10,floor,26.f);
+	patrol.position.x = std::clamp(patrol.position.x,-152.f,152.f);
+	patrol.position.z = std::clamp(patrol.position.z,-102.f,102.f);
+}
+
 Shot Tank::Shell() const
 {
+	if (kind != VehicleKind::Tank)
+	{
+		const float yaw = patrol.heading+turret_yaw;
+		const simplegl::Vec3 direction{std::sin(yaw)*std::cos(pitch),std::sin(pitch),std::cos(yaw)*std::cos(pitch)};
+		const auto eye = patrol.position+simplegl::Vec3{0,Airborne() ? 1.f : 2.55f,0};
+		return {eye+direction*(Airborne() ? 1.5f : 1.9f),direction,team,false,Weapon::Auto};
+	}
 	const auto hull = patrol.Transform(1, {1,1,1}) * simplegl::rotation_y(std::numbers::pi_v<float>);
 	const auto transform = CannonTransform(hull, turret_yaw);
 	const auto tip = transform_point(transform, parts.muzzle);
@@ -164,6 +181,13 @@ std::array<simplegl::Mat4,3> Tank::PartTransforms(float interpolation) const
 	constexpr float scale = TankModel::scale;
 	const auto hull = patrol.Transform(interpolation, {scale,scale,scale})
 		* simplegl::rotation_y(std::numbers::pi_v<float>);
+	if (kind == VehicleKind::Huey) return {hull,hull*simplegl::rotation_y(rotor),hull};
+	if (kind == VehicleKind::Plane)
+	{
+		const float c = std::cos(rotor), s = std::sin(rotor);
+		const simplegl::Mat4 spin{{c,s,0,0,-s,c,0,0,0,0,1,0,0,0,0,1}};
+		return {hull,hull*simplegl::translation({0,.8f,0})*spin*simplegl::translation({0,-.8f,0}),hull};
+	}
 	const float yaw = previous_yaw + std::remainder(turret_yaw-previous_yaw,full_turn)*interpolation;
 	const auto sweep = hull * simplegl::translation(parts.turret_pivot) * simplegl::rotation_y(yaw)
 		* simplegl::translation(parts.turret_pivot * -1.0f);
@@ -175,7 +199,7 @@ void Tank::Draw(const DrawContext& context) const
 	if (!armor) return;
 	const auto matrices = PartTransforms(context.interpolation);
 	const auto tint = TeamColor(team);
-	context.DrawMesh(mesh,matrices[0],tint);
-	context.DrawMesh(parts.turret,matrices[1],tint);
-	context.DrawMesh(parts.cannon,matrices[2],tint);
+	context.DrawMesh(mesh,matrices[0],tint,kind == VehicleKind::Tank);
+	context.DrawMesh(parts.turret,matrices[1],tint,kind == VehicleKind::Tank);
+	context.DrawMesh(parts.cannon,matrices[2],tint,kind == VehicleKind::Tank);
 }

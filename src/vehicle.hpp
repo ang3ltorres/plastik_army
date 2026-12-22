@@ -36,10 +36,28 @@ struct TankModel
 	std::array<simplegl::Bounds3D,3> bounds;
 };
 
+enum class VehicleKind { Tank, Jeep, Huey, Plane };
+struct VehicleSpec
+{
+	const char* name;
+	float speed, altitude;
+	int armor, capacity;
+	float interval;
+};
+inline constexpr VehicleSpec fleet[]{
+	{"Tank",12,0,20,12,1.2f}, {"Jeep",20,0,9,50,.13f},
+	{"Helicopter",24,12,12,48,.17f}, {"Plane",38,18,10,36,.10f}
+};
+
 class Tank final : public Vehicle
 {
 public:
-	Tank(const TankModel& parts, simplegl::Vec3 position, simplegl::Vec3 destination);
+	Tank(const TankModel& parts, simplegl::Vec3 position, simplegl::Vec3 destination, VehicleKind type = VehicleKind::Tank);
+	VehicleKind kind;
+	const VehicleSpec& spec;
+	float rotor{};
+	bool Airborne() const { return spec.altitude > 0; }
+	void Fly(float seconds, float climb);
 	void Update(float seconds, std::minstd_rand& random) override;
 	void Draw(const DrawContext& context) const override;
 	[[nodiscard]] ActorPose NetworkPose() const override;

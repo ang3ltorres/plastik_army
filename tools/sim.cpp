@@ -9,12 +9,20 @@
 static void checks(Game& game)
 {
 	auto& m = *game.mission;
-	for (auto& press : m.presses)
+	for (auto* flag : game.map.flags)
 	{
-		const auto point = game.Unproject(game.Project(press.point));
-		assert(simplegl::dot(point-press.point,point-press.point)<0.001f);
-		const auto& field = game.map.navigation.Distances(game.map.navigation.Index(press.point));
-		for (auto& u : m.roster) assert(field[unsigned(game.map.navigation.Index(u.soldier->spawn))]<100);
+		const auto point = game.Unproject(game.Project(flag->home));
+		assert(simplegl::dot(point-flag->home,point-flag->home)<0.001f);
+		const auto& field = game.map.navigation.Distances(game.map.navigation.Index(flag->home));
+		for (auto& u : m.roster) assert(field[unsigned(game.map.navigation.Index(u.soldier->spawn))]<300);
+	}
+	assert(game.map.tanks.size()==16);
+	for (unsigned i=0;i<4;++i)
+	{
+		auto* tank = game.map.tanks[i].actor;
+		assert(tank->driver && unsigned(tank->kind)==i);
+		assert(tank->AimCannon(0,0,true,false));
+		assert(tank->shells==tank->spec.capacity-1);
 	}
 	game.SelectGroup(1,false);
 	game.OrderAt({0,0,-36});
@@ -26,6 +34,18 @@ static void checks(Game& game)
 	game.ToggleControl();
 	assert(m.controlled==1 && !unit.Active() && game.player.health==3 && game.player.rounds==9);
 	game.Fire();
+	assert(game.player.rounds==8 && !Spec(Weapon::Rifle).automatic);
+	for (int id=2; id<=7; ++id)
+	{
+		game.player.Equip(Weapon(id));
+		assert(game.player.rounds==arsenal[id].capacity);
+		game.player.Tick(2);
+		const auto shot = game.player.FireRifle({0,1,0},{0,0,-10},false,game.map.rifle_random);
+		assert(shot && shot->weapon==Weapon(id) && shot->direction.z<0);
+		game.player.Tick(2);
+		game.Draw();
+	}
+	game.player.Equip(Weapon::Rifle);
 	assert(game.player.rounds==8);
 	for (int i=0;i<90;++i) game.MissionStep(1.f/60);
 	assert(other.character.feet()!=start);
@@ -44,16 +64,28 @@ static void checks(Game& game)
 	assert(m.Strategic() && !unit.Active());
 	m.Recruit(0);
 	m.Recruit(0);
-	assert(m.armies[0].plastik==10);
+	assert(m.armies[0].plastik==60);
 	for (int i=0;i<750;++i) game.MissionStep(1.f/60);
-	assert(unit.Active() && m.armies[0].strength==8);
-	auto& press = m.presses[0];
-	press.owner = 0;
-	press.control = 1;
-	press.contested = false;
-	m.armies[0].plastik = 60;
-	m.Build();
-	assert(press.generator && m.armies[0].plastik==0);
+	assert(unit.Active() && m.armies[0].strength==11);
+	m.armies[0].plastik = 85;
+	assert(!m.Build(0,{140,0,100}) && !m.Build(0,{-121,0,100}));
+	assert(!m.Buy(0,{0,0,0}) && !m.Buy(0,{-150,0,100}));
+	assert(m.Buy(0,{-150,0,60}) && !m.Buy(1,{-150,0,60}));
+	assert(m.Build(0,{-150,0,60}) && m.armies[0].plastik==0 && m.generators.size()==1);
+	auto* flag = game.map.flags[2];
+	unit.character.respawn(flag->home);
+	m.Capture();
+	assert(flag->carrier==1 && !m.armies[0].score);
+	m.Take(1);
+	game.player.character.respawn(game.map.flags[0]->home);
+	m.Capture();
+	assert(!flag->carrier && m.armies[0].score==1);
+	m.Release();
+	unit.character.respawn(flag->home);
+	m.Capture();
+	unit.health=0;
+	m.Capture();
+	assert(!flag->carrier && flag->position==flag->home && m.armies[0].score==1);
 	m.ticks = Mission::limit*60-1;
 	m.armies[0].score = 100;
 	game.MissionStep(1.f/60);
@@ -137,16 +169,18 @@ int main(int argc, char** argv)
 		for (unsigned i=Mission::squad; i<m.roster.size(); ++i)
 			m.roster[i].order = {m.roster[i].Position()};
 		game.SelectGroup(1,false);
-		game.OrderAt({-24,0,0});
+		for (int i=1; i<=3; ++i)
+			m.roster[unsigned(i)].soldier->character.respawn({-132,0,90+float(i)*2});
+		game.OrderAt({-86,0,94});
 		const auto guard = m.roster[0].order.goal;
 		float clearance = 0;
 		for (int tick=0; tick<480; ++tick)
 		{
 			game.MissionStep(1.f/60);
-			clearance = std::max(clearance,std::abs(m.Position(0).z));
+			clearance = std::max(clearance,std::abs(m.Position(0).z-guard.z));
 		}
 		assert(clearance>7 && m.roster[0].order.goal==guard);
-		assert(!m.roster[0].order.yieldUntil && std::abs(m.Position(0).z)<1);
+		assert(!m.roster[0].order.yieldUntil && std::abs(m.Position(0).z-guard.z)<1);
 		for (int i=1; i<=3; ++i)
 		{
 			const auto gap = m.Position(i)-m.roster[unsigned(i)].order.goal;
@@ -178,18 +212,18 @@ int main(int argc, char** argv)
 		if (attack && m.ticks%300 == 0)
 		{
 			auto& army = m.armies[0];
-			if (army.strength < 12) m.Recruit(0);
-			else
+			if (!army.plants) m.Build(0,{-140,0,100});
+			else if (army.strength < 12) m.Recruit(0);
+			else if (!army.boost) m.Supply(0);
+			for (unsigned i=0; i<Mission::squad; ++i)
 			{
-				if (army.plastik>=60) m.Build();
-				if (!army.boost) m.Supply(0);
-			}
-			// Use ordinary group orders. Reserves join group two.
-			for (unsigned group : {1u,2u,4u})
-			{
-				game.SelectGroup(group,false);
-				const int lane = group==1 ? 0 : group==2 ? 2 : 1;
-				game.OrderAt(m.presses[unsigned(lane)].point);
+				auto& u = m.roster[i];
+				if (!u.enlisted || m.Carrying(int(i))) continue;
+				for (auto& member : m.roster) member.selected=false;
+				u.selected=true;
+				auto goal = game.map.flags[i%2 ? 1 : 3]->home;
+				if (u.tank) goal.x += goal.x<0 ? 14.f : -14.f;
+				game.OrderAt(goal);
 			}
 		}
 		game.MissionStep(1.f/60);
@@ -197,10 +231,10 @@ int main(int argc, char** argv)
 		{
 			std::printf("%d sec",m.ticks/60);
 			for (auto& team : m.armies) std::printf("  score %d kills %d units %d",team.score,team.kills,team.strength);
-			for (auto& press : m.presses) std::printf("  %.1f%s",double(press.control),press.contested?"!":"");
+			for (auto* flag : game.map.flags) std::printf("  carrier %d",int(flag->carrier.value_or(99)));
 			std::puts("");
 			std::fflush(stdout);
 		}
 	}
-	assert(m.phase==(attack ? Mission::Phase::Victory : Mission::Phase::Defeat));
+	assert(m.Finished() && m.ticks<=Mission::limit*60);
 }

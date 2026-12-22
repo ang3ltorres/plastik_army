@@ -128,14 +128,20 @@ static void Drive(Map& map, Tank& tank, unsigned keys, float seconds)
 	const float heading = std::remainder(path.heading + steering*Tank::steering_speed*seconds,turn);
 	const auto axis = Forward(heading);
 	const Vec3 side{axis.z,0,-axis.x};
-	auto next = path.position + axis*(throttle*Tank::drive_speed*seconds);
+	auto next = path.position + axis*(throttle*path.speed*seconds);
+	if (tank.Airborne())
+	{
+		path.heading = heading;
+		if (path.position.y >= 8) path.position = next;
+		return;
+	}
 	// Probe just outside the hull to avoid hitting its own Jolt body.
 	for (float end : {-1.f,1.f})
 	{
 		if (!steering && throttle*end < 0) continue;
 		for (float edge : {-1.f,0.f,1.f})
 		{
-			const auto probe = next + axis*(end*5.5f) + side*(edge*2.5f);
+			const auto probe = next + axis*(end*(tank.kind == VehicleKind::Jeep ? 2.7f : 5.5f)) + side*(edge*(tank.kind == VehicleKind::Jeep ? 1.7f : 2.5f));
 			const auto ground = map.physics.cast_ray(probe+Vec3{0,4,0},{0,-8,0});
 			if (!ground || std::abs(4-8*(*ground)) > 1.2f) return;
 			if (edge == 0 && throttle*end > 0)
@@ -266,6 +272,14 @@ void Game::DrawStatus()
 void Game::DriveTank(float dt)
 {
 	Drive(map,*vehicle,controls,dt);
+	if (vehicle->Airborne())
+	{
+		const auto* keys = SDL_GetKeyboardState(nullptr);
+		const auto p = vehicle->patrol.position;
+		const bool clear = !mission->tracks.blocked[unsigned(mission->tracks.Index(p))];
+		const bool climb = keys[SDL_SCANCODE_SPACE] || ((controls & forward) && p.y < vehicle->spec.altitude);
+		vehicle->Fly(dt,keys[SDL_SCANCODE_LCTRL] && clear ? -1.f : climb ? 1.f : 0.f);
+	}
 	const bool firing = frame_start < trigger_until || (SDL_GetMouseState(nullptr,nullptr) & SDL_BUTTON_LMASK);
 	if (auto shell = vehicle->AimCannon(std::numbers::pi_v<float>-player.yaw,player.pitch,
 		firing,frame_start < reload_until)) AddShot(*shell);

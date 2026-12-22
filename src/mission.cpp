@@ -56,6 +56,10 @@ Mission::Mission(Map& world, Player& operatorPlayer) :
 				const auto p = tracks.Position(i) + Vec3{float(x)*2,0,float(z)*2};
 				if (map.navigation.blocked[unsigned(tracks.Index(p))]) tracks.blocked[unsigned(i)] = 1;
 			}
+	owners.fill(-1);
+	for (auto* flag : map.flags)
+		for (float x : {-10.f,10.f}) for (float z : {-10.f,10.f})
+			owners[unsigned(Tile(flag->home+Vec3{x,0,z}))] = int(flag->team);
 	player.mounted = true;
 	player.character.set_external_position({0,-120,0});
 	for (unsigned i = 0; i < roster.size(); ++i)
@@ -66,15 +70,18 @@ Mission::Mission(Map& world, Player& operatorPlayer) :
 		member.soldier = &unit;
 		member.enlisted = int(slot) < armies[side].strength;
 		if (!member.enlisted) Park(unit);
-		if (!slot)
+		if (slot == 2) unit.Equip(Weapon::Auto);
+		if (slot == 3) unit.Equip(Weapon::Bazooka);
+		if (slot == 5) unit.Equip(Weapon::M60);
+		if (!slot || (slot >= 7 && slot <= 9))
 		{
-			SetCrew(member,map.tanks[side].actor);
+			SetCrew(member,map.tanks[4*side+(slot ? slot-6 : 0)].actor);
 			auto& path = member.tank->patrol;
-			path.previous_heading = path.heading = side ? -pi/2 : pi/2;
+			path.previous_heading = path.heading = side >= 2 ? -pi/2 : pi/2;
 		}
-		unit.heading = side ? -pi/2 : pi/2;
+		unit.heading = side >= 2 ? -pi/2 : pi/2;
 		member.order.goal = member.Position();
-		member.groups = slot == 0 ? 4u : slot <= 3 ? 1u : 2u;
+		member.groups = member.tank ? 4u << unsigned(member.tank->kind) : slot <= 3 ? 1u : 2u;
 		member.selected = !side && member.enlisted;
 	}
 	Plan();
@@ -154,7 +161,7 @@ void Mission::Release()
 		member.tank->patrol.target = point;
 	}
 	else unit.parked = false;
-	if (unit.health) member.order = {Ground(point,member.tank != nullptr)};
+	if (unit.health && !Carrying(controlled)) member.order = {Ground(point,member.tank != nullptr)};
 	player.mounted = true;
 	player.character.set_external_position({0,-120,0});
 	player.ClearInput();
@@ -165,10 +172,17 @@ void Mission::Board()
 {
 	if (Strategic()) return;
 	auto& member = roster[unsigned(controlled)];
-	auto* tank = map.tanks[0].actor;
+	if (Carrying(controlled)) { Notify("Return the flag on foot"); return; }
+	auto* tank = member.tank;
+	if (!tank)
+		for (auto& body : map.tanks)
+			if (body.actor->team == player.team && !body.actor->driver && body.actor->armor &&
+				body.actor->patrol.position.y < 1 && Range(player.character.feet(),body.actor->patrol.position)<7)
+				tank = body.actor;
 	if (member.tank)
 	{
 		const auto p = tank->patrol.position;
+		if (p.y > 1) { Notify("Land first  /  hold Ctrl"); return; }
 		const Vec3 side{std::cos(tank->patrol.heading),0,-std::sin(tank->patrol.heading)};
 		for (float offset : {4.f,-4.f})
 		{
@@ -182,7 +196,7 @@ void Mission::Board()
 		}
 		Notify("Exit blocked");
 	}
-	else if (!tank->driver && tank->armor && Range(player.character.feet(),tank->patrol.position)<7)
+	else if (tank)
 	{
 		SetCrew(member,tank);
 		player.mounted = true;
@@ -190,7 +204,7 @@ void Mission::Board()
 		player.yaw = pi-tank->patrol.heading-tank->turret_yaw;
 		player.pitch = tank->pitch;
 	}
-	else Notify(tank->driver ? "Tank already crewed" : "Move closer to the tank");
+	else Notify("Approach an empty friendly vehicle");
 }
 
 void Mission::Recruit(int side)
@@ -198,7 +212,7 @@ void Mission::Recruit(int side)
 	auto& force = armies[unsigned(side)];
 	if (force.strength >= squad || force.production > 0 || force.plastik < 40)
 	{
-		if (!side) Notify(force.strength >= squad ? "Roster full" : force.production > 0 ? "Mold in use" : "Need 40 plastik");
+		if (!side) Notify(force.strength >= squad ? "Roster full" : force.production > 0 ? "Mold in use" : "Need 40 PLASTIK");
 		return;
 	}
 	force.plastik -= 40;
@@ -206,19 +220,53 @@ void Mission::Recruit(int side)
 	if (!side) Notify("Casting a rifleman at HQ");
 }
 
-void Mission::Build()
+int Mission::Tile(Vec3 p)
 {
-	auto& force = armies[0];
-	for (auto& press : presses)
+	if (p.x < -160 || p.x >= 160 || p.z < -110 || p.z >= 110) return -1;
+	return int((p.x+160)/20)+columns*int((p.z+110)/20);
+}
+
+Vec3 Mission::Center(int tile)
+{
+	return {float(tile%columns*20-150),0,float(tile/columns*20-100)};
+}
+
+bool Mission::Buy(int side, Vec3 p, bool preview)
+{
+	const int tile = Tile(p);
+	if (tile < 0 || owners[unsigned(tile)] >= 0 || armies[unsigned(side)].plastik < 25) return false;
+	for (int neighbor : {tile-1,tile+1,tile-columns,tile+columns})
 	{
-		if (press.owner != 0 || press.generator || press.contested) continue;
-		if (force.plastik < 60) { Notify("Need 60 plastik"); return; }
-		press.generator = true;
-		force.plastik -= 60;
-		Notify("Generator online  /  faster replacements");
-		return;
+		if (neighbor < 0 || neighbor >= int(owners.size()) || std::abs(neighbor%columns-tile%columns)>1 ||
+			owners[unsigned(neighbor)] != side) continue;
+		if (preview) return true;
+		owners[unsigned(tile)] = side;
+		armies[unsigned(side)].plastik -= 25;
+		return true;
 	}
-	Notify("Secure a free press first");
+	return false;
+}
+
+bool Mission::Build(int side, Vec3 p, bool preview)
+{
+	auto& force = armies[unsigned(side)];
+	if (force.plastik < 60) return false;
+	// Validate the entire foundation, including corners crossing a plot boundary.
+	for (float x : {-2.f,0.f,2.f}) for (float z : {-2.f,0.f,2.f})
+	{
+		const auto at = p+Vec3{x,0,z};
+		const int tile = Tile(at);
+		if (tile < 0 || owners[unsigned(tile)] != side || map.navigation.blocked[unsigned(map.navigation.Index(at))]) return false;
+	}
+	for (auto* flag : map.flags) if (Range(flag->home,p)<7) return false;
+	for (auto& plant : generators) if (Range(plant.point,p)<6) return false;
+	for (auto& body : map.tanks) if (Range(body.actor->patrol.position,p)<7 && body.actor->patrol.position.y < 4) return false;
+	if (preview) return true;
+	p.y = 0;
+	generators.push_back({p,side});
+	force.plastik -= 60;
+	++force.plants;
+	return true;
 }
 
 void Mission::Supply(int side)
@@ -226,7 +274,7 @@ void Mission::Supply(int side)
 	auto& force = armies[unsigned(side)];
 	if (force.plastik < 30 || force.boost > 0)
 	{
-		if (!side) Notify(force.boost > 0 ? "Supply crew busy" : "Need 30 plastik");
+		if (!side) Notify(force.boost > 0 ? "Supply crew busy" : "Need 30 PLASTIK");
 		return;
 	}
 	force.plastik -= 30;
@@ -238,58 +286,86 @@ void Mission::Supply(int side)
 		auto& unit = i == controlled ? static_cast<ArmyMen&>(player) : *member.soldier;
 		unit.health = ArmyMen::full_health;
 		unit.magazines = ArmyMen::reserves;
+		for (auto& ammo : unit.inventory) ammo.magazines = ArmyMen::reserves;
 		if (!unit.rounds) unit.Reload();
 		if (auto* tank = member.tank)
 		{
-			tank->armor = std::min(20,tank->armor+8);
+			tank->armor = std::min(tank->spec.armor,tank->armor+8);
 			tank->magazines = 3;
 		}
 	}
 	if (!side) Notify("Field repair  /  troops healed and resupplied");
 }
 
-void Mission::Capture(float dt)
+bool Mission::Carrying(int index) const
 {
-	for (auto& press : presses)
+	return std::ranges::any_of(map.flags,[index](auto* flag) { return flag->carrier == unsigned(index); });
+}
+
+void Mission::Capture()
+{
+	for (auto* flag : map.flags)
 	{
-		int count[2]{};
-		for (int i = 0; i < int(roster.size()); ++i)
-			if (roster[unsigned(i)].Alive() && Range(Position(i),press.point) <= 11.f) ++count[i/squad];
-		press.contested = count[0] && count[1];
-		if (press.contested || count[0] == count[1]) continue;
-		const int side = count[1] ? 1 : 0;
-		const float rate = (side ? -1.f : 1.f)*(1.f+0.25f*float(std::min(count[side]-1,3)));
-		press.control = std::clamp(press.control + dt*rate/8.f,-1.f,1.f);
-		if ((press.owner == 0 && press.control <= 0) || (press.owner == 1 && press.control >= 0))
+		if (flag->carrier)
 		{
-			press.owner = -1;
-			press.generator = false;
+			const int id = int(*flag->carrier);
+			auto& member = roster[unsigned(id)];
+			auto* home = map.flags[unsigned(id/squad)];
+			flag->position = Position(id);
+			if (member.Alive() && !member.tank)
+			{
+				if (Range(flag->position,home->home) > 7) continue;
+				auto& winner = armies[unsigned(id/squad)];
+				++winner.score;
+				winner.plastik += 25;
+				if (id < squad) Notify("Flag delivered   +1 point   +25 PLASTIK");
+				else if (flag->team == Team::Green) Notify("Enemy scored with our flag");
+			}
+			else if (id < squad) Notify("Carrier lost  /  flag returned");
+			flag->position = flag->home;
+			flag->carrier.reset();
+			flag->raised = false;
+			if (id >= squad) member.order = {flag->home};
+			continue;
 		}
-		if (press.owner < 0 && std::abs(press.control) == 1)
+		for (unsigned i=0; i<roster.size(); ++i)
 		{
-			press.owner = side;
-			Notify(std::string(side ? "Tan seized " : "Green secured ") +
-				(press.point.z < 0 ? "Alpha" : press.point.z > 0 ? "Charlie" : "Bravo"));
+			auto& member = roster[i];
+			if (!member.Alive() || member.tank || member.soldier->team == flag->team ||
+				Range(Position(int(i)),flag->home) > 7 || Carrying(int(i))) continue;
+			flag->carrier = i;
+			flag->position = Position(int(i));
+			flag->raised = true;
+			member.order = {map.flags[i/squad]->home};
+			if (i < squad) Notify("Flag taken  /  return to Green HQ");
+			else if (flag->team == Team::Green) Notify("Our flag was stolen! Stop the carrier");
+			break;
 		}
 	}
 }
 
-// Tan keeps a garrison and sends a mobile reserve to a different weak lane each wave.
+// Keep one defender and split raiders between the two neighboring corners.
 void Mission::Plan()
 {
-	const unsigned priority = unsigned(ticks/1800)%3;
-	unsigned assault = priority;
-	for (unsigned n = 0; n < 3; ++n)
+	for (unsigned side=1; side<4; ++side)
 	{
-		const unsigned lane = (priority+n)%3;
-		if (presses[lane].owner != 1) { assault = lane; break; }
-	}
-	for (unsigned i = 0; i < squad; ++i)
-	{
-		auto& member = roster[squad+i];
-		const unsigned lane = i && i <= 6 ? (i-1)%3 : assault;
-		const Vec3 offset = i ? Vec3{float(i%3)*3-2,0,i <= 3 ? -5.f : i <= 6 ? 5.f : float(i)-8} : Vec3{7,0,0};
-		member.order = {Ground(presses[lane].point+offset,member.tank != nullptr)};
+		const auto home = map.flags[side]->home;
+		for (unsigned slot=0; slot<squad; ++slot)
+		{
+			const auto id = side*squad+slot;
+			auto& u = roster[id];
+			if (Carrying(int(id))) continue;
+			const unsigned enemy = (side+((slot%2) ? 1 : 3))%4;
+			auto destination = map.flags[enemy]->home;
+			if (slot == 6) destination = home;
+			if (u.tank)
+			{
+				destination.x += destination.x < 0 ? 14.f : -14.f;
+				destination.z += (destination.z < 0 ? 1.f : -1.f)*(slot == 0 || slot == 7 ? 12.f : 24.f);
+			}
+			else destination.x += float(slot%3)*3-3;
+			u.order = {Ground(destination,u.tank != nullptr)};
+		}
 	}
 }
 
@@ -322,7 +398,7 @@ void Mission::ClearLane(int index, Vec3 travel)
 		// Test the oriented hull, so troops walking alongside it leave it alone.
 		if (ally.tank)
 		{
-			const auto& body = map.tanks[unsigned(first/squad)];
+			const auto& body = *std::ranges::find(map.tanks,ally.tank,&Map::TankBody::actor);
 			std::optional<std::size_t> hit;
 			(void)map.physics.cast_ray(from+Vec3{0,0.85f,0},forward*4.f,&hit);
 			if (hit != body.hull && hit != body.turret) continue;
@@ -377,7 +453,12 @@ void Mission::Act(int index)
 	if (tank)
 	{
 		auto& path = tank->patrol;
-		if (distance < 1) path.target = feet;
+		if (tank->Airborne())
+		{
+			path.target = goal;
+			path.target.y = feet.y;
+		}
+		else if (distance < 1) path.target = feet;
 		else if (Range(path.target,feet) < 0.2f)
 		{
 			// A human driver can park closer to the wall than AI turn clearance.
@@ -406,9 +487,9 @@ void Mission::Act(int index)
 	// when the target is the tank itself, never through cover.
 	float best = tank ? 56.f : 34.f;
 	Vec3 aim{};
-	const int first = index < squad ? squad : 0;
-	for (int i = first; i < first+squad; ++i)
+	for (int i = 0; i < int(roster.size()); ++i)
 	{
+		if (i/squad == index/squad) continue;
 		auto& enemy = roster[unsigned(i)];
 		if (!enemy.Alive()) continue;
 		const auto motion = i == controlled ? player.motion : enemy.soldier->motion;
@@ -420,8 +501,9 @@ void Mission::Act(int index)
 		const float skip = tank ? std::min(0.8f,3.f/range) : 0;
 		if (map.physics.cast_ray(eye+delta*skip,delta*(1-skip),&body))
 		{
-			const auto& collider = map.tanks[unsigned(i/squad)];
-			if (!enemy.tank || (body != collider.hull && body != collider.turret)) continue;
+			if (!enemy.tank) continue;
+			const auto& collider = *std::ranges::find(map.tanks,enemy.tank,&Map::TankBody::actor);
+			if (body != collider.hull && body != collider.turret) continue;
 		}
 		best = range;
 		aim = delta;
@@ -451,7 +533,7 @@ void Mission::Tick(float dt)
 	++ticks;
 	noticeTime -= dt;
 	map.shots.clear();
-	for (unsigned side = 0; side < 2; ++side)
+	for (unsigned side = 0; side < 4; ++side)
 	{
 		auto& force = armies[side];
 		force.boost = std::max(0.f,force.boost-dt);
@@ -464,19 +546,29 @@ void Mission::Tick(float dt)
 			if (side) Plan();
 			else
 			{
-				member.order.goal = {-58,0,12};
+				member.order.goal = member.soldier->spawn;
 				Notify("Rifleman ready at HQ");
 			}
 		}
-		if (ticks%300 == 0) force.plastik += 2;
+		if (ticks%300 == 0) force.plastik += 2+3*force.plants;
 	}
 	if (ticks == nextWave*60)
 	{
 		nextWave += 30;
 		Plan();
-		// Leave room for a player who invests in production to outnumber Tan.
-		if (armies[1].strength < 10) Recruit(1);
-		else Supply(1);
+		for (int side=1; side<4; ++side)
+		{
+			auto& force = armies[unsigned(side)];
+			auto home = map.flags[unsigned(side)]->home;
+			if (!force.plants) Build(side,home+Vec3{0,0,home.z<0 ? -10.f : 10.f});
+			if (force.strength < squad) Recruit(side);
+			else if (force.plastik >= 90)
+			{
+				for (int i=0; i<int(owners.size()); ++i)
+					if (Buy(side,Center(i))) { Build(side,Center(i)); break; }
+			}
+			else Supply(side);
+		}
 	}
 	if (!Strategic()) player.Tick(dt);
 	for (int i = 0; i < int(roster.size()); ++i)
@@ -493,16 +585,14 @@ void Mission::Tick(float dt)
 			{
 				member.lost = true;
 				member.order.yieldUntil = 0;
-				auto& foe = armies[unsigned(1-i/squad)];
-				foe.plastik += tank ? 10 : 3;
-				++foe.kills;
-				if (!tank)
+				const auto attacker = tank ? tank->attacker : unit.attacker;
+				if (attacker != unit.team)
 				{
-					const auto plants = std::ranges::count_if(presses,[i](const Press& p) {
-						return p.owner == i/squad && p.generator && !p.contested;
-					});
-					unit.recovery = 12.f - 2.5f*float(plants);
+					auto& foe = armies[unsigned(attacker)];
+					foe.plastik += tank ? 10 : 3;
+					++foe.kills;
 				}
+				if (!tank) unit.recovery = std::max(6.f,12.f-2.f*float(armies[unsigned(i/squad)].plants));
 			}
 			continue;
 		}
@@ -510,20 +600,25 @@ void Mission::Tick(float dt)
 		if (i == controlled) continue;
 		unit.brain.cooldown -= dt;
 		if ((ticks+i)%6 == 0) Act(i);
-		if (tank) tank->patrol.Update(dt);
-	}
-	Capture(dt);
-	if (ticks%60 == 0)
-	{
-		for (auto& press : presses)
+		if (tank)
 		{
-			if (press.owner < 0 || press.contested) continue;
-			auto& force = armies[unsigned(press.owner)];
-			++force.score;
-			if (ticks%300 == 0) force.plastik += press.generator ? 3 : 1;
+			auto& path = tank->patrol;
+			if (!tank->Airborne()) path.Update(dt);
+			else if (Range(path.position,member.order.goal)>1 || path.position.y>0)
+			{
+				if (path.position.y >= 8)
+				{
+					path.target.y = path.position.y;
+					path.Update(dt);
+				}
+				else path.previous = path.position;
+				tank->Fly(dt,path.position.y < tank->spec.altitude ? 1.f : 0.f);
+			}
 		}
-		const int green = armies[0].score, tan = armies[1].score;
-		if (std::max(green,tan) >= target || ticks >= limit*60)
-			phase = green == tan ? Phase::Draw : green > tan ? Phase::Victory : Phase::Defeat;
 	}
+	Capture();
+	const int high = std::ranges::max(armies,{},&Force::score).score;
+	if (high >= target || ticks >= limit*60)
+		phase = std::ranges::count(armies,high,&Force::score)>1 ? Phase::Draw :
+			armies[0].score == high ? Phase::Victory : Phase::Defeat;
 }

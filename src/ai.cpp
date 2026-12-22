@@ -42,6 +42,7 @@ const std::vector<int>& NavigationGrid::Distances(int destination)
 	// Flood out from the goal once. A whole squad can then follow the gradient.
 	if (const auto found = fields.find(destination); found != fields.end()) return found->second;
 	constexpr int unreachable = std::numeric_limits<int>::max();
+	if (fields.size() >= 128) fields.clear();
 	auto& distance = fields[destination];
 	distance.assign(blocked.size(), unreachable);
 	std::vector<int> queue{destination};

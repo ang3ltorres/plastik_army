@@ -17,19 +17,22 @@ void Game::DrawMission(const DrawContext& context)
 	const auto block = [&](Vec3 p, Vec3 size, Color color, float angle = 0) {
 		context.DrawMesh(map.cube,simplegl::translation(p)*simplegl::rotation_y(angle)*simplegl::scaling(size),color);
 	};
-	for (auto& press : m.presses)
+	for (auto* flag : map.flags)
 	{
-		const Color color = press.owner == 0 ? Color{32,189,60} : press.owner == 1 ? Color{245,125,43} : paper;
-		const auto p = press.point;
-		context.DrawMesh(map.ring,simplegl::translation(p),color);
-		// Winding key and spool. The painted perimeter is the capture radius.
-		block(p,{3,0.3f,3},ink);
-		block(p,{0.6f,5,0.6f},color);
-		block(p+Vec3{0,0.3f,0},{2.6f,0.3f,2.6f},color);
-		block(p+Vec3{0,3.7f,0},{1.6f,0.3f,1.6f},ink);
-		block(p+Vec3{0,4,0},{3,1,0.8f},color,float(m.ticks)*0.025f);
-		if (press.generator)
-			for (float h : {1.f,2.f,3.f}) block(p+Vec3{0,h,0},{2,0.65f,2},gold);
+		const auto color = TeamColor(flag->team);
+		context.DrawMesh(map.ring,simplegl::translation(flag->home)*simplegl::scaling({.64f,1,.64f}),color);
+		block(flag->home,{4,.2f,4},color);
+		if (!flag->carrier)
+		{
+			block(flag->home,{.24f,8,.24f},ink);
+			block(flag->home+Vec3{2,5,0},{4,3,.22f},color);
+		}
+	}
+	for (const auto& plant : m.generators)
+	{
+		block(plant.point,{4,2,4},TeamColor(Team(plant.side)));
+		for (float h : {2.f,3.f,4.f}) block(plant.point+Vec3{0,h,0},{2,.66f,2},gold);
+		block(plant.point+Vec3{0,5,0},{4,.35f,.7f},ink,float(m.ticks)*.05f);
 	}
 }
 
@@ -37,7 +40,8 @@ void Game::DrawPanel(const simplegl::Mat4& projection)
 {
 	auto& m = *mission;
 	const auto& green = m.armies[0];
-	const auto& enemy = m.armies[1];
+	constexpr Color colors[]{lime,amber,{114,190,255},{212,209,217}};
+	const char* teams[]{"GREEN","TAN","BLUE","GRAY"};
 	const float width = Width(), mid = width/2;
 	renderer.set_view({0,0,width,640});
 	renderer.set_blend(simplegl::Blend::alpha);
@@ -56,19 +60,48 @@ void Game::DrawPanel(const simplegl::Mat4& projection)
 	char buf[128];
 	if (m.Strategic())
 	{
+		for (int i=0; i<int(m.owners.size()); ++i)
+		{
+			const int owner = m.owners[unsigned(i)];
+			if (owner < 0 && placement == Placement::None) continue;
+			const auto p = Project(m.Center(i)-Vec3{10,0,10});
+			const float w = 12800/zoom, h = w*.8660254f;
+			auto shade = owner < 0 ? paper : colors[owner];
+			if (owner >= 0)
+			{
+				shade.a = placement == Placement::None ? 36 : 80;
+				rect(p.x,p.y,w,h,shade);
+			}
+			shade.a = owner < 0 ? 60 : 133;
+			outline(p.x,p.y,w,h,shade);
+		}
+		if (placement != Placement::None)
+		{
+			const auto at = Unproject(mouse);
+			const int tile = m.Tile(at);
+			const bool land = placement == Placement::Land;
+			const bool valid = land ? m.Buy(0,at,true) : m.Build(0,at,true);
+			const auto p = land && tile>=0 ? Project(m.Center(tile)) : mouse;
+			const float r = (land ? 6400.f : 1280.f)/zoom;
+			outline(p.x-r,p.y-.866f*r,2*r,1.732f*r,valid ? lime : Color{245,44,30});
+		}
 		int selected = 0;
 		for (auto& u : m.roster)
 		{
 			if (!u.Alive()) continue;
-			const bool friendly = u.soldier->team == Team::Green;
-			const Color color = friendly ? lime : amber;
+			const Color color = colors[unsigned(u.soldier->team)];
 			const auto p = Project(u.Position());
-			const float r = u.tank ? std::max(15.f,3000/zoom) : std::max(6.f,480/zoom);
+			const float r = u.tank ? std::max(9.f,3000/zoom) : std::max(6.f,480/zoom);
 			// At table scale the infantry meshes are only a few pixels tall.
 			if (!u.tank && zoom > 60)
 			{
 				rect(p.x-5,p.y-8,10,10,ink);
 				rect(p.x-3,p.y-6,6,6,color);
+			}
+			if (u.tank && zoom > 95)
+			{
+				rect(p.x-8,p.y-10,16,19,ink);
+				text(p.x,p.y-13,std::string_view("TJHP"+unsigned(u.tank->kind),1),color);
 			}
 			if (u.selected)
 			{
@@ -84,7 +117,7 @@ void Game::DrawPanel(const simplegl::Mat4& projection)
 					outline(goal.x-4,goal.y-4,8,8,lime);
 				}
 			}
-			const float hp = u.tank ? float(u.tank->armor)/20 : float(u.soldier->health)/ArmyMen::full_health;
+			const float hp = u.tank ? float(u.tank->armor)/float(u.tank->spec.armor) : float(u.soldier->health)/ArmyMen::full_health;
 			rect(p.x-r-1,p.y-r-11,2*r+2,5,ink);
 			rect(p.x-r,p.y-r-10,2*r*hp,3,color);
 		}
@@ -103,28 +136,28 @@ void Game::DrawPanel(const simplegl::Mat4& projection)
 			rect(x,y,w,h,{100,240,165,42});
 			outline(x,y,w,h,lime);
 		}
-		for (unsigned i = 0; i < 3; ++i)
+		for (auto* flag : map.flags)
 		{
-			const auto& press = m.presses[i];
-			const auto p = Project(press.point);
-			const float y = p.y - std::max(40.f,6100/zoom);
-			const auto color = press.control > 0 ? lime : amber;
-			rect(p.x-42,y-13,84,30,ink);
-			std::snprintf(buf,sizeof buf,"%c  %s",int('A'+i),press.contested ? "Fight" : press.generator ? "Gen" :
-				press.owner==0 ? "Green" : press.owner==1 ? "Tan" : "Open");
-			text(p.x,y-12,buf,press.contested ? gold : paper);
-			rect(p.x-38,y+10,76,4,{67,83,87});
-			rect(p.x-38,y+10,76*std::abs(press.control),4,color);
+			const auto p = Project(flag->position);
+			const auto color = colors[unsigned(flag->team)];
+			const float y = p.y + (flag->carrier || flag->position.z > 0 ? -27.f : 10.f);
+			rect(p.x-3,y,3,20,ink);
+			rect(p.x,y,22,16,ink);
+			rect(p.x+2,y+2,18,12,color);
+			if (flag->carrier) outline(p.x-5,y-2,29,24,gold);
 		}
 		rect(0,536,width,104,ink);
-		std::snprintf(buf,sizeof buf,"%d selected    /    Q all    /    1-3 squads    /    Drag select    /    Right click %s    /    Esc help",
+		std::snprintf(buf,sizeof buf,"%d selected   /   Q all   /   1-2 squads   /   3-6 vehicles   /   Right click %s   /   Esc help",
 			selected,patrolOrder ? "patrol" : "order");
-		text(mid,539,buf,patrolOrder ? gold : paper);
-		const char* names[]{"R   Rifleman","G   Generator","F   Resupply","P   Patrol","Tab   Possess"};
-		const char* tips[]{"40 plastik","60  /  faster respawn","30  /  heal all","Then right click","Double click unit"};
-		for (int i = 0; i < 5; ++i)
+		if (placement != Placement::None) text(mid,539,placement == Placement::Land ?
+			"Buy a neighboring plot  /  Left click confirm  /  Right click cancel" :
+			"Build on your land  /  Left click confirm  /  Right click cancel",gold);
+		else text(mid,539,buf,patrolOrder ? gold : paper);
+		const char* names[]{"R   Rifleman","G   Generator","F   Resupply","P   Patrol","Tab   Possess","B   Buy land"};
+		const char* tips[]{"40 PLASTIK","60 PLASTIK","30 PLASTIK","Right click","Double click","25 PLASTIK"};
+		for (int i = 0; i < 6; ++i)
 		{
-			const float x = width*float(i)/5, w = width/5;
+			const float x = width*float(i)/6, w = width/6;
 			const bool hover = mouse.y >= 565 && mouse.x>=x && mouse.x<x+w;
 			rect(x+3,566,w-6,69,hover ? Color{63,89,99} : Color{34,54,63});
 			rect(x+3,566,w-6,3,i<3 ? gold : lime);
@@ -144,10 +177,9 @@ void Game::DrawPanel(const simplegl::Mat4& projection)
 			rect(0,57,10,513,hit); rect(width-10,57,10,513,hit);
 		}
 		const auto& matrix = projection.values;
-		for (unsigned i = 0; i < 3; ++i)
+		for (unsigned i = 0; i < 4; ++i)
 		{
-			const auto& press = m.presses[i];
-			const auto point = press.point+Vec3{0,6,0};
+			const auto point = map.flags[i]->position+Vec3{0,8,0};
 			const auto project = [&](unsigned row) {
 				return matrix[row]*point.x+matrix[row+4]*point.y+matrix[row+8]*point.z+matrix[row+12];
 			};
@@ -157,38 +189,34 @@ void Game::DrawPanel(const simplegl::Mat4& projection)
 			const float y = std::clamp(320*(1-project(1)/depth),98.f,502.f);
 			if (x < 20 || x > width-20) continue;
 			rect(x-19,y-13,38,31,ink);
-			buf[0] = char('A'+i); buf[1] = 0;
-			text(x,y-12,buf,press.contested ? gold : paper);
-			rect(x-16,y+10,32,4,{67,83,87});
-			rect(x-16,y+10,32*std::abs(press.control),4,press.control>0 ? lime : amber);
+			text(x,y-12,i == 0 ? "HQ" : teams[i],colors[i]);
 		}
 		rect(mid-4,318,9,5,ink); rect(mid-2,316,5,9,ink);
 		rect(mid-3,319,7,2,paper); rect(mid,317,2,7,paper);
 		rect(0,570,width,70,ink);
-		if (vehicle) std::snprintf(buf,sizeof buf,"TANK   %d HP    /    CANNON   %d/12    %s",vehicle->armor*5,vehicle->shells,vehicle->reload>0?"RELOAD":"");
-		else std::snprintf(buf,sizeof buf,"HP %d    /    %s   %d/30    MAGS %d   %s",player.health*25,
-			player.equipped_weapon == Weapon::None ? "UNARMED" : "RIFLE",player.rounds,player.magazines,player.reload>0?"RELOAD":"");
+		if (vehicle) std::snprintf(buf,sizeof buf,"%s   %d HP    /    %s   %d/%d    %s",vehicle->spec.name,
+			100*vehicle->armor/vehicle->spec.armor,vehicle->kind==VehicleKind::Tank?"CANNON":"MG",
+			vehicle->shells,vehicle->spec.capacity,vehicle->reload>0?"RELOAD":"");
+		else std::snprintf(buf,sizeof buf,"HP %d    /    %s   %d/%d    MAGS %d   %s",player.health*25,
+			Spec(player.equipped_weapon).name,player.rounds,Spec(player.equipped_weapon).capacity,player.magazines,player.reload>0?"RELOAD":"");
 		title(mid,570,buf,lime);
-		text(mid,607,vehicle ? "W/S drive    A/D turn    Mouse aim    E dismount    Tab command" :
-			"Shift run    R reload    Right aim    E board    Tab command");
+		text(mid,607,vehicle ? (vehicle->Airborne() ? "WASD fly   Space climb   Ctrl land   E exit   Tab command" :
+			"W/S drive    A/D turn    Mouse aim    E dismount    Tab command") :
+			"1-7 weapons   Shift run   R reload   Right aim   E board   Tab command");
 	}
 	rect(0,0,width,57,ink);
 	const int remaining = Mission::limit-m.ticks/60;
 	std::snprintf(buf,sizeof buf,"%02d:%02d",remaining/60,remaining%60);
 	title(mid,1,buf,paper);
-	for (int i = 0; i < 3; ++i)
+	text(mid,30,"First to 10",gold);
+	for (int i=0; i<4; ++i)
 	{
-		const auto& press = m.presses[unsigned(i)];
-		const float x = mid+float(i-1)*38;
-		rect(x-16,32,32,22,press.contested ? gold : press.owner == 0 ? lime : press.owner == 1 ? amber : paper);
-		buf[0] = char('A'+i); buf[1] = 0;
-		text(x,31,buf,ink);
+		const float x = mid+width*(i<2 ? -.30f+.14f*float(i) : .16f+.14f*float(i-2));
+		text(x,5,teams[i],colors[i]);
+		std::snprintf(buf,sizeof buf,"%d   %s",m.armies[unsigned(i)].score,map.flags[unsigned(i)]->carrier ? "LOST" : "");
+		title(x,24,buf,colors[i]);
 	}
-	std::snprintf(buf,sizeof buf,"GREEN   %04d",green.score);
-	title(mid-193,10,buf,lime);
-	std::snprintf(buf,sizeof buf,"TAN   %04d",enemy.score);
-	title(mid+193,10,buf,amber);
-	std::snprintf(buf,sizeof buf,"%d plastik",green.plastik);
+	std::snprintf(buf,sizeof buf,"%d PLASTIK",green.plastik);
 	text(76,6,buf,gold);
 	std::snprintf(buf,sizeof buf,"%d / 12 units",green.strength);
 	text(76,29,buf);
@@ -207,22 +235,22 @@ void Game::DrawPanel(const simplegl::Mat4& projection)
 		rect(mid-310,143,620,354,ink);
 		rect(mid-310,143,620,5,gold);
 		title(mid,166,m.Finished() ? m.phase == Phase::Victory ? "GREEN VICTORY" :
-			m.phase == Phase::Defeat ? "TAN VICTORY" : "STALEMATE" : "OPERATION PENCIL BOX",gold);
+			m.phase == Phase::Defeat ? "DEFEAT" : "STALEMATE" : "FOUR FLAGS",gold);
 		if (m.Finished())
 		{
-			std::snprintf(buf,sizeof buf,"GREEN   %d      /      TAN   %d",green.score,enemy.score);
+			std::snprintf(buf,sizeof buf,"Green %d    Tan %d    Blue %d    Gray %d",green.score,m.armies[1].score,m.armies[2].score,m.armies[3].score);
 			title(mid,257,buf,paper);
-			std::snprintf(buf,sizeof buf,"%d knockouts    /    %d soldiers molded",green.kills,green.strength-7);
+			std::snprintf(buf,sizeof buf,"%d knockouts    /    %d soldiers molded",green.kills,green.strength-10);
 			text(mid,314,buf,lime);
 		}
 		else
 		{
-			text(mid,218,"Take the three presses. Each uncontested press scores 1 per second.",paper);
-			text(mid,249,"Lead after 12 minutes or reach 1740 first. You command Green.",lime);
+			text(mid,218,"Steal enemy flags on foot. Bring each back to Green HQ for 1 point.",paper);
+			text(mid,249,"First to 10 flags or lead after 12 minutes. Defend your corner!",lime);
 			text(mid,293,"WASD pan   /   Wheel zoom   /   Home reset   /   Shift add to selection");
-			text(mid,322,"Right click to move or attack   /   H hold   /   Ctrl + 1-5 save squads");
+			text(mid,322,"Right click to move or attack   /   H hold   /   Ctrl + 1-6 save squads");
 			text(mid,351,"Double click to take over a unit. Tab returns to command.");
-			text(mid,380,"Spend plastik from presses and knockouts to keep your army fighting.",gold);
+			text(mid,380,"Buy adjacent plots with PLASTIK. Build generators on your land.",gold);
 		}
 		rect(mid-195,429,390,44,lime);
 		text(mid,439,m.Finished() ? "Enter   /   Play again" : m.phase == Phase::Paused ? "Enter resume   /   F5 reset   /   Esc quit" : "Enter   /   Start mission",ink);

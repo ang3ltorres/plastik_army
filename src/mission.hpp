@@ -3,19 +3,12 @@
 #include "map.hpp"
 #include <string>
 
-struct Press
-{
-	simplegl::Vec3 point;
-	float control{}; // Signed, Green is positive.
-	int owner = -1;
-	bool generator{};
-	bool contested{};
-};
+struct Generator { simplegl::Vec3 point; int side; };
 
 struct Force
 {
-	int score{}, plastik = 50, kills{};
-	int strength = 7;
+	int score{}, plastik = 100, kills{};
+	int strength = 10, plants{};
 	float production{}, boost{};
 };
 
@@ -42,15 +35,22 @@ struct SquadMember
 // Roster indices are stable for a whole round, including casualties and production.
 struct Mission
 {
-	static constexpr int limit = 720, target = 1740;
+	static constexpr int limit = 720, target = 10;
 	static constexpr int squad = 12;
 	enum class Phase { Briefing, Live, Paused, Victory, Defeat, Draw };
 	Phase phase = Phase::Briefing;
 	bool Strategic() const { return controlled < 0; }
 	bool Finished() const { return phase >= Phase::Victory; }
-	std::array<Press,3> presses{{{{0,0,-36}},{{0,0,0}},{{0,0,36}}}};
-	std::array<Force,2> armies{};
-	std::array<SquadMember,squad*2> roster{};
+	static constexpr int columns = 16, rows = 11;
+	std::array<int,columns*rows> owners;
+	std::vector<Generator> generators;
+	std::array<Force,4> armies{};
+	std::array<SquadMember,squad*4> roster{};
+	static int Tile(simplegl::Vec3 point);
+	static simplegl::Vec3 Center(int tile);
+	bool Buy(int side, simplegl::Vec3 point, bool preview = false);
+	bool Build(int side, simplegl::Vec3 point, bool preview = false);
+	bool Carrying(int index) const;
 	Map& map;
 	Player& player;
 	NavigationGrid tracks;
@@ -60,13 +60,12 @@ struct Mission
 
 	explicit Mission(Map& world, Player& operatorPlayer);
 	void Tick(float dt);
-	void Capture(float dt);
+	void Capture();
 	void Plan();
 	void Act(int index);
 	void ClearLane(int index, simplegl::Vec3 travel);
 	void Notify(std::string message);
 	void Recruit(int side);
-	void Build();
 	void Supply(int side);
 	void Take(int index);
 	void Release();
