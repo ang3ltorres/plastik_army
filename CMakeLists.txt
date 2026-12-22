@@ -48,7 +48,7 @@ foreach(config IN LISTS CMAKE_CONFIGURATION_TYPES CMAKE_BUILD_TYPE)
     endif()
 endforeach()
 
-set(game_assets map_002.glb attack.mp3 sfx_gunshot.wav comic.ttf petrol_barrel.glb tank.glb rifle.glb sarge.glb)
+set(game_assets map_002.glb attack.flac sfx_gunshot.wav comic.ttf petrol_barrel.glb tank.glb rifle.glb sarge.glb)
 foreach(variant 01 02 03)
     list(APPEND game_assets "sfx_bullet_impact_${variant}.wav" "sfx_armymen_hurt_${variant}.wav")
 endforeach()

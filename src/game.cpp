@@ -47,7 +47,7 @@ Game::Game(const MultiplayerOptions& options) :
 		impacts[i].Load(audio, (asset_directory() + "sfx_bullet_impact_0" + suffix).c_str(), 8);
 		hurts[i].Load(audio, (asset_directory() + "sfx_armymen_hurt_0" + suffix).c_str(), 8);
 	}
-	music = audio.load_sound((asset_directory() + "attack.mp3").c_str(), {.streaming = true, .looping = true});
+	music = audio.load_sound((asset_directory() + "attack.flac").c_str(), {.streaming = true, .looping = true});
 	music.set_volume(0.35f);
 	music.play();
 }
