@@ -42,3 +42,19 @@ The next 720-second scripted attack with circling planes ended 13/18/14/16 befor
 Added V for immediate purchases on owned land, with four additional crews per team. A muted Xvfb input run bought a plane for 100 PLASTIK, entered it with Tab and reached 12 m altitude. An initial footprint test rejected a helicopter near the rim because it applied clearance twice. Parking now samples terrain elevation at its edges and keeps the vehicle grid check at the center.
 
 The muted shop, mission, arsenal, traffic and destruction checks passed. The shop test advances spending to an eligible AI wave and checks independent infantry production while buying all four vehicle types. Full match pacing with the new economy remains unmeasured.
+
+## Slower Four Flags and production buildings
+
+Game changes only. Replaced immediate placement with independent paid queues at the barracks, garage and airfield. Each army starts with two riflemen, Sarge, one generator and one barracks. Reduced mission sprint, steering speed and AI fire rate. Added a 45-second opening period and longer casualty recovery. Green Sarge responds to player orders and direct control. Added coverage for idle loadout preservation, exit congestion and simultaneous repairs.
+
+### Local asset provenance
+
+The supplied Army Men RTS 2.0.0.2 GOG installer yielded 881 GOD files and 1,273 TGA files under assets/ripp/army_men_rts/extracted. The private exports use army_tank, army_minejeep with the halftrack gunner, army_chopper, army_barracks_mold and army_garagemold. The plane was reconstructed from resource_planewreckage, mirroring surviving parts and animating the propeller. The original obj_army_chopper.cfg requires garage1 with garage2. No separate airfield model was identified. The new airfield uses the garage platform and army_hq_3 tower with an H marking.
+
+Army Rust was downloaded from the author's DaFont listing. Its letter and digit atlas follows the framebuffer height. A small Comic subset supplies missing punctuation. Font and decoded assets remain outside Git.
+
+### Verification
+
+GCC Unix Makefiles build passed. Muted Xvfb runs verified the production panels, garage and helipad at close zoom, possession, and F11 from 960×640 to 1920×1080 and back. Mission, controls, shop, arsenal, traffic and destruction checks passed. The controls check queues a rifleman, jeep and plane concurrently, deselects the building and verifies separate rally orders. The shop check includes AI investment and sequential recovery on an occupied pad.
+
+Two unpaced 720-second simulations after the production split, before the final repair and idle captain adjustments, ended with Green/Tan/Blue/Gray scores of 0/2/4/6 for idle and 1/0/4/1 for the infantry attack. Neither reached eight early. These runs measure pace, not competitive balance.
