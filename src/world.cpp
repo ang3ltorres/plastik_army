@@ -20,27 +20,27 @@ void Patrol::Update(float seconds)
 	previous = position;
 	previous_heading = heading;
 
-
 	const auto offset = target - position;
 	const float distance = std::sqrt(simplegl::dot(offset, offset));
 	if (distance == 0.0f) return;
 
 	const float target_heading = std::atan2(offset.x, offset.z);
+	float throttle = 1;
 	if (turn_speed > 0.0f)
 	{
-		// Follow the shorter turn and finish lining up before moving to the waypoint.
+		// Ease into the new course while keeping the hull on the cleared segment.
 		constexpr float full_turn = 2.0f * std::numbers::pi_v<float>;
 		const float difference = std::remainder(target_heading - heading, full_turn);
 		const float turn_step = turn_speed * seconds;
 		heading = std::remainder(heading + std::clamp(difference, -turn_step, turn_step), full_turn);
-		if (std::abs(difference) > turn_step) return;
+		if (std::abs(difference) > turn_step) throttle = std::max(0.f,std::cos(difference));
 	}
 	else
 	{
 		heading = previous_heading = target_heading;
 	}
 
-	const float step = speed * seconds;
+	const float step = speed * seconds * throttle;
 	// Snap to the waypoint if the next step reaches it, so short paths never overshoot.
 	position = distance <= step ? target : position + offset * (step / distance);
 }

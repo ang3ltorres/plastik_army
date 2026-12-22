@@ -625,13 +625,14 @@ void Mission::Act(int index)
 		auto& path = tank->patrol;
 		if (tank->Airborne()) path.target = goal;
 		else if (distance < 1) path.target = feet;
-		else if (Range(path.target,feet) < 0.2f)
+		else if (Range(path.target,feet) < 0.2f || goal!=path.routeGoal || !tracks.ClearSegment(feet,path.target))
 		{
 			// A human driver can park closer to the wall than AI turn clearance.
 			path.target = tracks.blocked[unsigned(tracks.Index(feet))] ?
-				Ground(feet,true) : tracks.Next(feet, goal);
-			if (!order.yieldUntil) ClearLane(index,path.target-feet);
+				Ground(feet,true) : tracks.Waypoint(feet,goal);
+			path.routeGoal = goal;
 		}
+		if (!order.yieldUntil && distance>=1) ClearLane(index,path.target-feet);
 	}
 	else
 	{

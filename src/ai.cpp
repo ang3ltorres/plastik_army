@@ -82,6 +82,44 @@ Vec3 NavigationGrid::Next(Point start, Point goal)
 	return best == i ? start : Position(best);
 }
 
+// Walk the cells crossed by the segment. At an exact corner both flanks
+// must be free, otherwise a vehicle could squeeze through a diagonal gap.
+bool NavigationGrid::ClearSegment(Point start, Point goal) const
+{
+	int cell = Index(start);
+	const int last = Index(goal);
+	const auto delta = goal-start;
+	const int x = delta.x > 0 ? 1 : -1, z = delta.z > 0 ? 1 : -1;
+	const auto offset = Position(cell)-start;
+	float nextX = (offset.x*float(x)+step*.5f)*std::abs(delta.z);
+	float nextZ = (offset.z*float(z)+step*.5f)*std::abs(delta.x);
+	while (cell!=last)
+	{
+		const bool crossX = cell%width!=last%width && (cell/width==last/width || nextX<=nextZ);
+		const bool crossZ = cell/width!=last/width && (cell%width==last%width || nextZ<=nextX);
+		if (crossX && blocked[unsigned(cell+x)]) return false;
+		if (crossZ && blocked[unsigned(cell+z*width)]) return false;
+		if (crossX) { cell += x; nextX += step*std::abs(delta.z); }
+		if (crossZ) { cell += z*width; nextZ += step*std::abs(delta.x); }
+		if (blocked[unsigned(cell)]) return false;
+	}
+	return true;
+}
+
+Vec3 NavigationGrid::Waypoint(Point start, Point goal)
+{
+	if (ClearSegment(start,goal)) return goal;
+	// Follow the shared distance field only until the first blind turn.
+	auto point = start;
+	while (Index(point)!=Index(goal))
+	{
+		const auto next = Next(point,goal);
+		if (next==point || !ClearSegment(start,next)) break;
+		point = next;
+	}
+	return point;
+}
+
 bool Agent::CanSee(const simplegl::PhysicsWorld& world, Vec3 eye, Vec3 forward, Vec3 target) const
 {
 	const auto delta = target - eye;

@@ -288,6 +288,25 @@ static void barracksControls(Game& game)
 	auto& dozer = m.roster[3];
 	assert(dozer.selected && dozer.tank && dozer.tank->Builder());
 	assert(!dozer.tank->AimCannon(0,0,true,false));
+	// Exercise the actual builder steering on clear ground and around a book.
+	auto path = dozer.tank->patrol;
+	path.position = {-120,0,0};
+	int diagonal = 0;
+	for (simplegl::Vec3 goal : {simplegl::Vec3{-90,0,20}, {-24,0,44}})
+	{
+		for (int tick=0;tick<720 && path.position!=goal;++tick)
+		{
+			if (!tick || path.position==path.target)
+			{
+				path.target = m.tracks.Waypoint(path.position,goal);
+				assert(m.tracks.ClearSegment(path.position,path.target));
+			}
+			path.Update(1.f/60);
+			if (path.previous.x!=path.position.x && path.previous.z!=path.position.z) ++diagonal;
+			if (goal.x==-90) assert(tick<240);
+		}
+		assert(path.position==goal && diagonal>185);
+	}
 	for (const auto mode : {0,1,6,7,8})
 	{
 		game.CommandAction(mode);

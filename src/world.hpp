@@ -65,7 +65,7 @@ public:
 	simplegl::Vec3 previous;
 	simplegl::Vec3 position;
 	simplegl::Vec3 target;
-	simplegl::Vec3 start, end;
+	simplegl::Vec3 start, end, routeGoal{};
 	float speed;
 	float turn_speed;
 	float previous_heading{};
