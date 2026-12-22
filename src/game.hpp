@@ -47,7 +47,9 @@ public:
 	void DriveTank(float dt);
 	void OrderAt(simplegl::Vec3 point, int focus = -1);
 	void SelectGroup(unsigned group, bool save);
-	void Action(int button);
+	void CommandAction(int button);
+	void BarracksAction(int button);
+	bool AtBarracks(simplegl::Vec2 cursor) const;
 	[[nodiscard]] simplegl::Vec2 Project(simplegl::Vec3 p) const;
 	[[nodiscard]] simplegl::Vec3 Unproject(simplegl::Vec2 p) const;
 	[[nodiscard]] int Pick(simplegl::Vec2 p, int side) const;
@@ -57,10 +59,9 @@ public:
 	bool restart{}, dragging{}, patrolOrder{};
 	simplegl::Vec2 dragStart{}, mouse{};
 	simplegl::Vec3 center{};
-	enum class Placement { None, Land, Generator, Depot, Vehicle };
-	bool garage{};
-	VehicleKind purchaseKind{};
-	int ActionCount() const { return garage ? int(std::size(fleet))+1 : 8; }
+	enum class Placement { None, Land, Generator, Depot };
+	bool barracksSelected{};
+	int ActionCount() const { return barracksSelected ? int(std::size(fleet))+1 : 6; }
 	Placement placement{};
 	float zoom = 284, damageFlash{};
 	[[nodiscard]] PlayerView Listener() const;

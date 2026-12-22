@@ -80,7 +80,9 @@ void Map::Deploy()
 		}
 		for (int i = 0; i < teamSize; ++i)
 		{
-			const Vec3 spawn{138*x,.05f,(72+float(i%3)*6)*z};
+			// Distinct exits prevent simultaneous replacements sharing a capsule.
+			const float lane = i==0 ? 68.f : i==1 ? 77.f : i==2 ? 86.f : 71.f+2.f*float((i-3)%7);
+			const Vec3 spawn{(i>=10 ? 136.f : 138.f)*x,.05f,lane*z};
 			auto unit = std::make_unique<Marksman>(physics,soldier,team,spawn);
 			units.push_back(unit.get());
 			entities.push_back(std::move(unit));

@@ -129,6 +129,51 @@ static void checks(Game& game)
 	std::puts("routes, possession, shots, simultaneous orders, Sarge, recovery, casting, land, depots, flags, draw, defeat, victory and restart passed");
 }
 
+static void barracksControls(Game& game)
+{
+	auto& m = *game.mission;
+	auto& green = m.armies[0];
+	int w,h;
+	SDL_GetWindowSize(game.window,&w,&h);
+	const auto click = [&](simplegl::Vec2 at, Uint8 button=SDL_BUTTON_LEFT) {
+		SDL_Event event{};
+		event.button.x = at.x*float(w)/game.Width();
+		event.button.y = at.y*float(h)/640;
+		event.button.button = button;
+		event.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+		game.MissionEvent(event);
+		event.type = SDL_EVENT_MOUSE_BUTTON_UP;
+		game.MissionEvent(event);
+	};
+	SDL_Event r{};
+	r.type = SDL_EVENT_KEY_DOWN;
+	r.key.scancode = SDL_SCANCODE_R;
+	game.MissionEvent(r);
+	assert(!green.production && green.plastik==100);
+	click(game.Project(Map::Barracks(Team::Tan)));
+	assert(!game.barracksSelected);
+	click(game.Project(Map::Barracks(Team::Green)));
+	assert(game.barracksSelected && !m.roster[1].selected);
+	const simplegl::Vec3 goal{-110,0,64};
+	click(game.Project(goal),SDL_BUTTON_RIGHT);
+	game.MissionEvent(r);
+	assert(green.production==12 && green.plastik==60);
+	game.Draw();
+	click(game.Project(m.Position(1)));
+	assert(!game.barracksSelected && m.roster[1].selected);
+	m.Produce(0,13);
+	assert(m.roster[3].order.goal==m.tracks.Position(m.tracks.Index(goal)));
+	click(game.Project(Map::Barracks(Team::Green)));
+	click({game.Width()/2,600});
+	assert(green.production==16 && green.plastik==5);
+	game.SelectGroup(1,false);
+	assert(!game.barracksSelected);
+	m.Produce(0,17);
+	assert(m.roster[4].tank && m.roster[4].tank->kind==VehicleKind::Jeep);
+	assert(m.roster[4].order.goal==m.roster[3].order.goal);
+	std::puts("barracks selection, hotkey gating, production buttons, deselection and rally orders passed");
+}
+
 static void vehicleShop(Game& game)
 {
 	auto& m = *game.mission;
@@ -323,6 +368,7 @@ int main(int argc, char** argv)
 		checks(game);
 		return 0;
 	}
+	if (std::string_view(argv[1])=="controls") { barracksControls(game); return 0; }
 	if (std::string_view(argv[1])=="shop") { vehicleShop(game); return 0; }
 	if (std::string_view(argv[1])=="arsenal") { arsenalChecks(game); return 0; }
 	if (std::string_view(argv[1])=="destruction") { destruction(game); return 0; }

@@ -107,6 +107,7 @@ void Game::OrderAt(Vec3 point, int focus)
 
 void Game::SelectGroup(unsigned group, bool save)
 {
+	if (!save) barracksSelected = false;
 	for (int i = 0; i < Mission::squad; ++i)
 	{
 		auto& u = mission->roster[unsigned(i)];
@@ -142,28 +143,49 @@ void Game::ToggleControl(int index)
 	vehicle = m.Strategic() ? nullptr : m.roster[unsigned(m.controlled)].tank;
 	gunner = vehicle != nullptr;
 	placement = Placement::None;
-	garage = false;
+	barracksSelected = false;
 	dragging = patrolOrder = shot_requested = false;
 	trigger_until = reload_until = 0;
 	controls = 0;
 	SDL_SetWindowRelativeMouseMode(window,!m.Strategic());
 }
 
-void Game::Action(int button)
+bool Game::AtBarracks(Vec2 cursor) const
 {
+	const auto base = Project(Map::Barracks(Team::Green));
+	const Vec2 d{cursor.x-base.x,cursor.y-base.y};
+	const float r = 3840.f/zoom;
+	return (std::abs(d.x)<=r && d.y>=-1.25f*r && d.y<=down*r) ||
+		(std::abs(d.x+42)<=55 && d.y>=-r-28 && d.y<=-r-4);
+}
+
+void Game::CommandAction(int button)
+{
+	barracksSelected = false;
 	placement = Placement::None;
-	garage = button == 7 && !garage;
 	switch (button)
 	{
-	case 0: mission->Recruit(0); break;
-	case 1: placement = Placement::Generator; break;
-	case 6: placement = Placement::Depot; break;
-	case 5: placement = Placement::Land; break;
-	case 2: mission->Supply(0); break;
-	case 3: patrolOrder = !patrolOrder; break;
-	case 4: ToggleControl(); break;
-	default: break;
+	case 0: placement = Placement::Generator; break;
+	case 1: placement = Placement::Depot; break;
+	case 2: placement = Placement::Land; break;
+	case 3: mission->Supply(0); break;
+	case 4: patrolOrder = !patrolOrder; break;
+	case 5: ToggleControl(); break;
 	}
+}
+
+void Game::BarracksAction(int button)
+{
+	auto& m = *mission;
+	auto& force = m.armies[0];
+	if (!barracksSelected) { m.Notify("Select your barracks to train units"); return; }
+	if (button==0) { m.Recruit(0); return; }
+	if (button<1 || button>int(std::size(fleet))) return;
+	const auto kind = VehicleKind(button-1);
+	if (m.Purchase(0,kind,force.rally)) return;
+	if (force.production>0) m.Notify("Barracks busy");
+	else if (force.purchases >= Force::vehicleSlots) m.Notify("Vehicle slots full");
+	else m.Notify("Need "+std::to_string(fleet[unsigned(kind)].price)+" PLASTIK");
 }
 
 bool Game::MissionEvent(const SDL_Event& event)
@@ -224,19 +246,19 @@ bool Game::MissionEvent(const SDL_Event& event)
 		SelectGroup(1u << unsigned(code-SDL_SCANCODE_1),mods & SDL_KMOD_CTRL);
 	switch (code)
 	{
-	case SDL_SCANCODE_V: Action(7); break;
+	case SDL_SCANCODE_V: if (!barracksSelected) m.Notify("Select your barracks for vehicles"); break;
 	case SDL_SCANCODE_C:
 		if (m.roster[0].Alive()) ToggleControl(0);
 		else m.Notify("Sarge recovering at the barracks");
 		break;
 	case SDL_SCANCODE_Q: SelectGroup(0,false); break;
 	case SDL_SCANCODE_HOME: center = {}; zoom = 284; break;
-	case SDL_SCANCODE_R: Action(0); break;
-	case SDL_SCANCODE_T: Action(6); break;
-	case SDL_SCANCODE_B: Action(5); break;
-	case SDL_SCANCODE_G: Action(1); break;
-	case SDL_SCANCODE_F: Action(2); break;
-	case SDL_SCANCODE_P: Action(3); break;
+	case SDL_SCANCODE_R: BarracksAction(0); break;
+	case SDL_SCANCODE_T: CommandAction(1); break;
+	case SDL_SCANCODE_B: CommandAction(2); break;
+	case SDL_SCANCODE_G: CommandAction(0); break;
+	case SDL_SCANCODE_F: CommandAction(3); break;
+	case SDL_SCANCODE_P: CommandAction(4); break;
 	case SDL_SCANCODE_H:
 		for (auto& u : m.roster)
 			if (u.selected && u.Alive()) u.order = {m.Ground(u.Position(),u.tank != nullptr)};
@@ -260,36 +282,10 @@ bool Game::MissionEvent(const SDL_Event& event)
 	if (click && (mouse.y < 57 || (mouse.y >= 536 && mouse.y < 565))) return true;
 	if (click && mouse.y >= 565)
 	{
-		if (event.button.button != SDL_BUTTON_LEFT) { garage = false; placement = Placement::None; return true; }
+		if (event.button.button != SDL_BUTTON_LEFT) { barracksSelected = false; placement = Placement::None; return true; }
 		const int button = int(mouse.x*float(ActionCount())/Width());
-		if (!garage) Action(button);
-		else if (button < 0 || button >= int(std::size(fleet))) Action(7);
-		else
-		{
-			placement = Placement::None;
-			if (m.armies[0].production>0) m.Notify("Barracks busy");
-			else if (m.armies[0].purchases >= Force::vehicleSlots) m.Notify("Vehicle slots full");
-			else if (m.armies[0].plastik < fleet[button].price)
-				m.Notify("Need "+std::to_string(fleet[button].price)+" PLASTIK");
-			else
-			{
-				m.noticeTime = 0;
-				purchaseKind = VehicleKind(button);
-				placement = Placement::Vehicle;
-			}
-		}
-		return true;
-	}
-	if (click && garage)
-	{
-		if (event.button.button == SDL_BUTTON_LEFT && placement == Placement::Vehicle &&
-			!m.Purchase(0,purchaseKind,Unproject(mouse)))
-		{
-			m.Notify("Choose an open rally point on the map");
-			return true;
-		}
-		garage = false;
-		placement = Placement::None;
+		if (barracksSelected) BarracksAction(button);
+		else CommandAction(button);
 		return true;
 	}
 	if (click && placement != Placement::None)
@@ -312,20 +308,39 @@ bool Game::MissionEvent(const SDL_Event& event)
 	}
 	if (click && event.button.button == SDL_BUTTON_RIGHT)
 	{
-		OrderAt(Unproject(mouse),Pick(mouse,1));
+		if (barracksSelected)
+		{
+			const auto at = Unproject(mouse);
+			const auto cell = m.tracks.Index(at);
+			if (m.Tile(at)<0 || m.tracks.blocked[unsigned(cell)]) m.Notify("Choose open ground for the rally point");
+			else
+			{
+				m.armies[0].rally = m.tracks.Position(cell);
+				m.Notify("Barracks rally point set");
+			}
+		}
+		else OrderAt(Unproject(mouse),Pick(mouse,1));
 		return true;
 	}
 	if (event.button.button != SDL_BUTTON_LEFT) return true;
 	if (click)
 	{
 		const int id = Pick(mouse,0);
-		if (event.button.clicks >= 2 && id >= 0) ToggleControl(id);
+		if (event.button.clicks >= 2 && id >= 0 && !AtBarracks(mouse)) ToggleControl(id);
 		else { dragStart = mouse; dragging = true; }
 	}
 	else if (dragging)
 	{
 		dragging = false;
 		const bool box = std::hypot(mouse.x-dragStart.x,mouse.y-dragStart.y)>5;
+		barracksSelected = !box && AtBarracks(mouse);
+		if (barracksSelected)
+		{
+			for (auto& u : m.roster) u.selected = false;
+			patrolOrder = false;
+			m.noticeTime = 0;
+			return true;
+		}
 		const int id = Pick(mouse,0);
 		for (int i = 0; i < Mission::squad; ++i)
 		{

@@ -63,6 +63,7 @@ Mission::Mission(Map& world, Player& operatorPlayer) :
 	for (auto team : default_teams)
 	{
 		const auto home = map.flags[unsigned(team)]->home;
+		armies[unsigned(team)].rally = {home.x<0 ? -112.f : 112.f,0,home.z<0 ? -78.f : 78.f};
 		buildings.push_back({{home.x<0 ? -152.f : 152.f,0,home.z<0 ? -100.f : 100.f},int(team),Structure::Generator});
 	}
 	player.mounted = true;
@@ -218,7 +219,7 @@ bool Mission::Purchase(int side, VehicleKind kind, Vec3 point, bool preview)
 	const auto& spec = fleet[unsigned(kind)];
 	if (force.production > 0 || force.purchases >= Force::vehicleSlots || force.plastik < spec.price) return false;
 
-	// The click sets a rally point. Only the barracks creates new actors.
+	// All vehicles share the barracks exit and use the current rally point.
 	if (Tile(point)<0 || tracks.blocked[unsigned(tracks.Index(point))]) return false;
 	if (preview) return true;
 	force.rally = tracks.Position(tracks.Index(point));
@@ -259,8 +260,7 @@ void Mission::Produce(unsigned side, float dt)
 		auto& soldier = *member.soldier;
 		soldier.parked = false;
 		soldier.character.respawn(soldier.spawn);
-		const auto home = map.flags[side]->home;
-		member.order = {{home.x<0 ? -124.f : 124.f,0,(home.z<0 ? -1.f : 1.f)*(92-4*float(force.strength%4))}};
+		member.order = {force.rally};
 		if (!side) Notify("Rifleman ready   /   Group 2");
 	}
 	member.enlisted = true;
