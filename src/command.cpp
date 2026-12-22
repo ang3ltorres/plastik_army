@@ -76,10 +76,11 @@ void Game::OrderAt(Vec3 point, int focus)
 
 	// Leave the center of the formation clear for the flag carrier.
 	int slot = 0;
-	for (auto& u : m.roster)
+	for (int i=0; i<Mission::squad; ++i)
 	{
+		auto& u = m.roster[unsigned(i)];
 		if (!u.selected || !u.enlisted) continue;
-		if (n > 1 && m.Carrying(int(&u-m.roster.data()))) continue;
+		if (n > 1 && m.Carrying(i)) continue;
 		Vec3 offset{};
 		if (n > 1)
 		{

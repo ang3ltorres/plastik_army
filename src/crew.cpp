@@ -123,7 +123,9 @@ static void Drive(Map& map, Tank& tank, unsigned keys, float seconds)
 	path.previous = path.position;
 	path.previous_heading = path.heading;
 	const float steering = float(bool(keys & left))-float(bool(keys & right));
-	const float throttle = float(bool(keys & forward))-float(bool(keys & back));
+	float throttle = float(bool(keys & forward))-float(bool(keys & back));
+	if (tank.kind == VehicleKind::Plane && path.position.y >= 8)
+		throttle = throttle < 0 ? .25f : throttle > 0 ? 1.f : .55f;
 	if (!steering && !throttle) return;
 	const float heading = std::remainder(path.heading + steering*Tank::steering_speed*seconds,turn);
 	const auto axis = Forward(heading);
@@ -271,9 +273,11 @@ void Game::DrawStatus()
 
 void Game::DriveTank(float dt)
 {
+	const float heading = vehicle->patrol.heading;
 	Drive(map,*vehicle,controls,dt);
 	if (vehicle->Airborne())
 	{
+		player.yaw += std::remainder(heading-vehicle->patrol.heading,turn);
 		const auto* keys = SDL_GetKeyboardState(nullptr);
 		const auto p = vehicle->patrol.position;
 		const bool clear = !mission->tracks.blocked[unsigned(mission->tracks.Index(p))];

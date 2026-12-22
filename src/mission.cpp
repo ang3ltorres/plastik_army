@@ -455,11 +455,7 @@ void Mission::Act(int index)
 	if (tank)
 	{
 		auto& path = tank->patrol;
-		if (tank->Airborne())
-		{
-			path.target = goal;
-			path.target.y = feet.y;
-		}
+		if (tank->Airborne()) path.target = goal;
 		else if (distance < 1) path.target = feet;
 		else if (Range(path.target,feet) < 0.2f)
 		{
@@ -605,18 +601,8 @@ void Mission::Tick(float dt)
 		if ((ticks+i)%6 == 0) Act(i);
 		if (tank)
 		{
-			auto& path = tank->patrol;
-			if (!tank->Airborne()) path.Update(dt);
-			else if (Range(path.position,member.order.goal)>1 || path.position.y>0)
-			{
-				if (path.position.y >= 8)
-				{
-					path.target.y = path.position.y;
-					path.Update(dt);
-				}
-				else path.previous = path.position;
-				tank->Fly(dt,path.position.y < tank->spec.altitude ? 1.f : 0.f);
-			}
+			if (tank->Airborne()) tank->Approach(member.order.goal,dt);
+			else tank->patrol.Update(dt);
 		}
 	}
 	Capture();

@@ -99,6 +99,66 @@ static void checks(Game& game)
 	std::puts("routes, possession, shots, simultaneous orders, seats, recovery, casting, generator, victory and restart passed");
 }
 
+static void arsenalChecks(Game& game)
+{
+	auto& map = game.map;
+	auto& m = *game.mission;
+	auto* victim = map.units[Mission::squad+1];
+	const auto impact = [&](Weapon id, simplegl::Vec3 origin, simplegl::Vec3 axis) {
+		ShotEffects shots;
+		shots.Add({origin,axis,Team::Green,false,id});
+		for (int tick=0; tick<360; ++tick)
+		{
+			shots.Update(map,1.f/60,true,game.player,{});
+			if (shots.impact_count) return shots.impacts[0].position;
+		}
+		assert(false);
+		return simplegl::Vec3{};
+	};
+	const auto grenade = impact(Weapon::Frag,{0,1,0},{.8f,.6f,0});
+	const auto mortar = impact(Weapon::Mortar,{0,1,0},{.6f,.8f,0});
+	assert(grenade.x>24 && grenade.x<32 && mortar.x>75 && mortar.x<90);
+	const auto fire = impact(Weapon::Flame,{0,1,0},{1,0,0});
+	assert(std::abs(fire.x-14)<.1f);
+	victim->character.respawn({7,0,0});
+	auto* friendly = map.units[1];
+	friendly->character.respawn({7,0,1});
+	impact(Weapon::Bazooka,{0,1,0},{1,0,0});
+	assert(victim->health==0 && friendly->health==ArmyMen::full_health);
+	game.MissionStep(1.f/60);
+	assert(m.armies[0].kills==1 && m.armies[0].plastik==103);
+
+	for (int i : {7,8,9})
+	{
+		game.ToggleControl(i);
+		assert(game.vehicle && game.vehicle==map.tanks[unsigned(i-6)].actor);
+		const auto start = game.vehicle->patrol.position;
+		game.ReadControls(1,0);
+		for (int tick=0; tick<130; ++tick) game.DriveTank(1.f/60);
+		const auto now = game.vehicle->patrol.position;
+		assert(now.x>start.x+10);
+		if (i!=7)
+		{
+			assert(now.y>=game.vehicle->spec.altitude);
+			m.Board();
+			assert(game.player.mounted);
+		}
+		game.Draw();
+		game.ToggleControl();
+	}
+	auto* heli = map.tanks[2].actor;
+	auto* plane = map.tanks[3].actor;
+	for (auto* air : {heli,plane})
+	{
+		for (int i=0; i<600; ++i) air->Approach({},1.f/60);
+		const auto start = air->patrol.position;
+		for (int i=0; i<60; ++i) air->Approach({},1.f/60);
+		const auto delta = air->patrol.position-start;
+		assert(air==heli ? delta==simplegl::Vec3{} : simplegl::dot(delta,delta)>100);
+	}
+	std::puts("blast damage, arcs, flame range, crew control, flight, hover and orbit passed");
+}
+
 static void destruction(Game& game)
 {
 	auto& map = game.map;
@@ -162,6 +222,7 @@ int main(int argc, char** argv)
 		checks(game);
 		return 0;
 	}
+	if (std::string_view(argv[1])=="arsenal") { arsenalChecks(game); return 0; }
 	if (std::string_view(argv[1])=="destruction") { destruction(game); return 0; }
 	if (std::string_view(argv[1])=="traffic")
 	{
@@ -221,7 +282,7 @@ int main(int argc, char** argv)
 				if (!u.enlisted || m.Carrying(int(i))) continue;
 				for (auto& member : m.roster) member.selected=false;
 				u.selected=true;
-				auto goal = game.map.flags[i%2 ? 1 : 3]->home;
+				auto goal = game.map.flags[i==6 ? 0 : i==2 || i==8 || i==4 ? 3 : 1]->home;
 				if (u.tank) goal.x += goal.x<0 ? 14.f : -14.f;
 				game.OrderAt(goal);
 			}

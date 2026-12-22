@@ -159,6 +159,37 @@ void Tank::Fly(float seconds, float climb)
 	patrol.position.z = std::clamp(patrol.position.z,-102.f,102.f);
 }
 
+// A helicopter hovers at its order. A fighter keeps flying a circuit over it.
+void Tank::Approach(simplegl::Vec3 goal, float seconds)
+{
+	auto& path = patrol;
+	goal.y = path.position.y;
+	const auto delta = goal-path.position;
+	const float distance = std::hypot(delta.x,delta.z);
+	if (!path.position.y && distance < 1) return;
+	path.previous = path.position;
+	path.previous_heading = path.heading;
+	if (path.position.y >= 8)
+	{
+		if (kind == VehicleKind::Plane)
+		{
+			const float bearing = std::atan2(delta.x,delta.z);
+			const float desired = bearing + std::clamp((28-distance)/14,0.f,1.f)*full_turn*.25f;
+			const float turn = std::remainder(desired-path.heading,full_turn);
+			const float step = 2.6f*seconds;
+			path.heading = std::remainder(path.heading+std::clamp(turn,-step,step),full_turn);
+			const simplegl::Vec3 axis{std::sin(path.heading),0,std::cos(path.heading)};
+			path.position = path.position+axis*(path.speed*seconds);
+		}
+		else
+		{
+			path.target = goal;
+			path.Update(seconds);
+		}
+	}
+	Fly(seconds,path.position.y < spec.altitude ? 1.f : 0.f);
+}
+
 Shot Tank::Shell() const
 {
 	if (kind != VehicleKind::Tank)

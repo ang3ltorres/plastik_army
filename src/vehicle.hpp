@@ -58,6 +58,7 @@ public:
 	float rotor{};
 	bool Airborne() const { return spec.altitude > 0; }
 	void Fly(float seconds, float climb);
+	void Approach(simplegl::Vec3 goal, float seconds);
 	void Update(float seconds, std::minstd_rand& random) override;
 	void Draw(const DrawContext& context) const override;
 	[[nodiscard]] ActorPose NetworkPose() const override;

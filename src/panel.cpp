@@ -187,9 +187,17 @@ void Game::DrawPanel(const simplegl::Mat4& projection)
 			if (depth <= 0) continue;
 			const float x = mid*(1+project(0)/depth);
 			const float y = std::clamp(320*(1-project(1)/depth),98.f,502.f);
-			if (x < 20 || x > width-20) continue;
+			if (x < 32 || x > width-32) continue;
 			rect(x-31,y-13,62,31,ink);
 			text(x,y-12,i == 0 && !map.flags[i]->carrier ? "HQ" : teams[i],colors[i]);
+		}
+		if (vehicle && vehicle->Airborne())
+		{
+			const auto p = vehicle->patrol.position;
+			const bool clear = !m.tracks.blocked[unsigned(m.tracks.Index(p))];
+			std::snprintf(buf,sizeof buf,"ALT %.0f m    /    %s",double(p.y),clear ? "Clear below" : "Landing blocked");
+			rect(mid-130,514,260,36,ink);
+			text(mid,521,buf,clear ? lime : amber);
 		}
 		if (m.Carrying(m.controlled))
 		{
