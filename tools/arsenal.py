@@ -4,12 +4,35 @@ import math
 from pathlib import Path
 import struct
 import sys
+import zlib
 
 source, output = map(Path, sys.argv[1:])
 output.mkdir(parents=True, exist_ok=True)
 
 
-def mdl(name, scale, offset=(0, 0, 0), start=0, end=10000):
+def weapon_texture(name):
+    """Unpack the PS1 single-page 4-bit indexed texture into an embedded PNG."""
+    data = (source / (name + ".TEX")).read_bytes()
+    if struct.unpack_from("<4s3I", data) != (b"3HEX", 1, 64, 64):
+        raise ValueError(name)
+    palette = struct.unpack_from("<16H", data, 24 + 2048 + 4)
+    rows = bytearray()
+    for y in range(64):
+        rows.append(0)
+        for x in range(64):
+            packed = data[24 + y*32 + x//2]
+            pixel = palette[(packed >> (4*(x%2))) & 15]
+            rows.extend(((pixel >> shift) & 31)*255//31 for shift in (0,5,10))
+
+    def chunk(tag, payload):
+        return struct.pack(">I", len(payload)) + tag + payload + struct.pack(">I", zlib.crc32(tag+payload))
+
+    header = struct.pack(">2I5B", 64, 64, 8, 2, 0, 0, 0)
+    return (bytes.fromhex("89504e470d0a1a0a") + chunk(b"IHDR", header)
+            + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+
+
+def mdl(name, scale, offset=(0, 0, 0), start=0, end=10000, uvs=None):
     """Decode the fixed vertex table and four cached polygon registers in PS1 3MDL."""
     data = (source / (name + ".MDL")).read_bytes()
     magic, _, count, _, _, size = struct.unpack_from("<4s5I", data)
@@ -19,6 +42,7 @@ def mdl(name, scale, offset=(0, 0, 0), start=0, end=10000):
     vertices = [(x*scale+offset[0], -y*scale+offset[1], -z*scale+offset[2])
                 for x, y, z in struct.iter_unpack("<hhhxx", data[24:stream])]
     slots = [0]*4
+    coords = [(0,0)]*4
     faces = []
     quad = False
     for op, a, b, c in struct.iter_unpack("4B", data[stream:]):
@@ -28,6 +52,8 @@ def mdl(name, scale, offset=(0, 0, 0), start=0, end=10000):
         # A packed pair closes the three-register triangle at slots 2 and 0.
         if not quad and 0x4c <= op < 0x50:
             slot = 2
+        if 0x20 <= op < 0x30:
+            coords[slot] = ((a+.5)/64, (b+.5)/64)
         if op == 0x5c:
             quad = bool(c & 16)
         if 0x30 <= op < 0x50:
@@ -41,6 +67,8 @@ def mdl(name, scale, offset=(0, 0, 0), start=0, end=10000):
             continue
         for tri in ([0,1,2],[0,2,3]) if quad else ([0,1,2],):
             faces.append([vertices[ids[i]] for i in tri])
+            if uvs is not None:
+                uvs.append([coords[i] for i in tri])
     return faces
 
 
@@ -52,14 +80,14 @@ def box(x,y,z,w,h,d):
     return faces
 
 
-def save(name, **parts):
+def save(name, texture=None, uvs=None, **parts):
     blob = bytearray()
     doc = dict(asset={"version":"2.0"}, scene=0, scenes=[dict(nodes=list(range(len(parts))))],
                nodes=[], meshes=[], accessors=[], bufferViews=[])
 
     def store(data, kind, **kw):
         i = len(doc["accessors"])
-        size = 1 if kind=="SCALAR" else 3
+        size = {"SCALAR":1, "VEC2":2, "VEC3":3}[kind]
         raw = struct.pack("<"+("I" if size==1 else "f")*len(data),*data)
         doc["bufferViews"].append(dict(buffer=0,byteOffset=len(blob),byteLength=len(raw)))
         doc["accessors"].append(dict(bufferView=i,componentType=5125 if size==1 else 5126,
@@ -68,14 +96,17 @@ def save(name, **parts):
         return i
 
     for key, faces in parts.items():
-        positions, normals = [], []
-        for a,b,c in faces:
+        positions, normals, coords = [], [], []
+        for index, (a,b,c) in enumerate(faces):
             u,v = [[x-y for x,y in zip(p,a)] for p in (b,c)]
             n = [u[i-2]*v[i-1]-u[i-1]*v[i-2] for i in range(3)]
             length = math.hypot(*n)
             if length < 1e-9:
                 continue
             positions.extend([*a,*b,*c])
+            if texture:
+                for uv in uvs[index]:
+                    coords.extend(uv)
             normals.extend([x/length for x in n]*3)
         low,high = [[func(positions[i::3]) for i in range(3)] for func in (min,max)]
         pos = store(positions,"VEC3",min=low,max=high)
@@ -83,6 +114,16 @@ def save(name, **parts):
         idx = store(range(len(positions)//3),"SCALAR")
         doc["nodes"].append(dict(name=key,mesh=len(doc["meshes"])))
         doc["meshes"].append(dict(primitives=[dict(attributes=dict(POSITION=pos,NORMAL=normal),indices=idx)]))
+        if texture:
+            primitive = doc["meshes"][-1]["primitives"][0]
+            primitive["attributes"]["TEXCOORD_0"] = store(coords,"VEC2")
+            primitive["material"] = 0
+            doc["materials"] = [dict(pbrMetallicRoughness=dict(baseColorTexture=dict(index=0)))]
+            doc["images"] = [dict(bufferView=len(doc["bufferViews"]),mimeType="image/png")]
+            doc["textures"] = [dict(source=0)]
+            doc["bufferViews"].append(dict(buffer=0,byteOffset=len(blob),byteLength=len(texture)))
+            blob.extend(texture)
+            blob.extend(bytes(-len(blob)%4))
     doc["buffers"] = [dict(byteLength=len(blob))]
     header = json.dumps(doc).encode()
     header += b' '*(-len(header)%4)
@@ -93,9 +134,11 @@ def save(name, **parts):
 for filename, model, scale in [('rifle','MW_M160',.0045),('bazooka','MW_BAZ0',.0047),
                                ('frag','GRENADE',.00046),('flame','MW_FLM0',.0032),
                                ('mortar','MW_MRT0',.0032),('m60','MW_MGN0',.0037)]:
-    faces = mdl(model,scale)
+    texture = weapon_texture(model) if filename in ("rifle","bazooka","m60") else None
+    uvs = []
+    faces = mdl(model,scale,uvs=uvs)
     center = [(max(c)+min(c))/2 for c in zip(*(v for tri in faces for v in tri))]
-    save(filename, weapon=[[tuple(x-y for x,y in zip(p,center)) for p in tri] for tri in faces])
+    save(filename, texture, uvs, weapon=[[tuple(x-y for x,y in zip(p,center)) for p in tri] for tri in faces])
 
 # The Huey has separate fuselage, main rotor and tail rotor vertex runs.
 save("huey",base=mdl("MV_HUYG",.005,(0,1.55,0),0,94)+mdl("MV_HUYG",.005,(0,1.55,0),130),
