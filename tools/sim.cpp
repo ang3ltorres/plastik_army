@@ -71,7 +71,15 @@ static void checks(Game& game)
 	assert(!m.Build(0,{140,0,100}) && !m.Build(0,{-121,0,100}));
 	assert(!m.Buy(0,{0,0,0}) && !m.Buy(0,{-150,0,100}));
 	assert(m.Buy(0,{-150,0,60}) && !m.Buy(1,{-150,0,60}));
-	assert(m.Build(0,{-150,0,60}) && m.armies[0].plastik==0 && m.generators.size()==1);
+	assert(m.Build(0,{-150,0,60}) && m.armies[0].plastik==0 && m.buildings.size()==1);
+	m.armies[0].plastik = 45;
+	assert(!m.Build(0,{0,0,0},Structure::Depot));
+	assert(m.Build(0,{-140,0,100},Structure::Depot) && !m.armies[0].plastik);
+	unit.character.respawn({-145,0,100});
+	unit.health = 2;
+	unit.magazines = 1;
+	m.ServiceDepots();
+	assert(unit.health==3 && unit.magazines==2);
 	auto* flag = game.map.flags[2];
 	unit.character.respawn(flag->home);
 	m.Capture();

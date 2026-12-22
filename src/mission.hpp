@@ -3,7 +3,13 @@
 #include "map.hpp"
 #include <string>
 
-struct Generator { simplegl::Vec3 point; int side; };
+enum class Structure { Generator, Depot };
+struct Building
+{
+	simplegl::Vec3 point;
+	int side;
+	Structure type;
+};
 
 struct Force
 {
@@ -43,13 +49,14 @@ struct Mission
 	bool Finished() const { return phase >= Phase::Victory; }
 	static constexpr int columns = 16, rows = 11;
 	std::array<int,columns*rows> owners;
-	std::vector<Generator> generators;
+	std::vector<Building> buildings;
 	std::array<Force,4> armies{};
 	std::array<SquadMember,squad*4> roster{};
 	static int Tile(simplegl::Vec3 point);
 	static simplegl::Vec3 Center(int tile);
 	bool Buy(int side, simplegl::Vec3 point, bool preview = false);
-	bool Build(int side, simplegl::Vec3 point, bool preview = false);
+	bool Build(int side, simplegl::Vec3 point, Structure type = Structure::Generator, bool preview = false);
+	void ServiceDepots();
 	bool Carrying(int index) const;
 	Map& map;
 	Player& player;

@@ -248,10 +248,11 @@ bool Mission::Buy(int side, Vec3 p, bool preview)
 	return false;
 }
 
-bool Mission::Build(int side, Vec3 p, bool preview)
+bool Mission::Build(int side, Vec3 p, Structure type, bool preview)
 {
 	auto& force = armies[unsigned(side)];
-	if (force.plastik < 60) return false;
+	const int cost = type == Structure::Depot ? 45 : 60;
+	if (force.plastik < cost) return false;
 	// Validate the entire foundation, including corners crossing a plot boundary.
 	for (float x : {-2.f,0.f,2.f}) for (float z : {-2.f,0.f,2.f})
 	{
@@ -260,14 +261,44 @@ bool Mission::Build(int side, Vec3 p, bool preview)
 		if (tile < 0 || owners[unsigned(tile)] != side || map.navigation.blocked[unsigned(map.navigation.Index(at))]) return false;
 	}
 	for (auto* flag : map.flags) if (Range(flag->home,p)<7) return false;
-	for (auto& plant : generators) if (Range(plant.point,p)<6) return false;
+	for (auto& plant : buildings) if (Range(plant.point,p)<6) return false;
 	for (auto& body : map.tanks) if (Range(body.actor->patrol.position,p)<7 && body.actor->patrol.position.y < 4) return false;
 	if (preview) return true;
 	p.y = 0;
-	generators.push_back({p,side});
-	force.plastik -= 60;
-	++force.plants;
+	buildings.push_back({p,side,type});
+	force.plastik -= cost;
+	if (type == Structure::Generator) ++force.plants;
 	return true;
+}
+
+// Overlapping service zones never stack. A depot replaces one spare per pulse.
+void Mission::ServiceDepots()
+{
+	for (unsigned i=0; i<roster.size(); ++i)
+	{
+		auto& member = roster[i];
+		if (!member.Alive()) continue;
+		const auto point = Position(int(i));
+		if (point.y > 4) continue;
+		for (auto& depot : buildings)
+		{
+			if (depot.type != Structure::Depot || depot.side != int(i/squad) || Range(point,depot.point)>11) continue;
+			if (auto* vehicle = member.tank)
+			{
+				vehicle->armor = std::min(vehicle->spec.armor,vehicle->armor+2);
+				vehicle->magazines = std::min(3,vehicle->magazines+1);
+			}
+			else
+			{
+				auto& unit = int(i)==controlled ? static_cast<ArmyMen&>(player) : *member.soldier;
+				if (!unit.health) break;
+				unit.health = std::min(ArmyMen::full_health,unit.health+1);
+				unit.magazines = std::min(ArmyMen::reserves,unit.magazines+1);
+				if (!unit.rounds) unit.Reload();
+			}
+			break;
+		}
+	}
 }
 
 void Mission::Supply(int side)
@@ -551,6 +582,7 @@ void Mission::Tick(float dt)
 		}
 		if (ticks%300 == 0) force.plastik += 2+3*force.plants;
 	}
+	if (ticks%300 == 0) ServiceDepots();
 	if (ticks == nextWave*60)
 	{
 		nextWave += 30;
@@ -564,7 +596,11 @@ void Mission::Tick(float dt)
 			else if (force.plastik >= 90)
 			{
 				for (int i=0; i<int(owners.size()); ++i)
-					if (Buy(side,Center(i))) { Build(side,Center(i)); break; }
+					if (Buy(side,Center(i)))
+					{
+						Build(side,Center(i),force.plants >= 3 ? Structure::Depot : Structure::Generator);
+						break;
+					}
 			}
 			else Supply(side);
 		}

@@ -28,9 +28,16 @@ void Game::DrawMission(const DrawContext& context)
 			block(flag->home+Vec3{2,5,0},{4,3,.22f},color);
 		}
 	}
-	for (const auto& plant : m.generators)
+	for (const auto& plant : m.buildings)
 	{
 		block(plant.point,{4,2,4},TeamColor(Team(plant.side)));
+		if (plant.type == Structure::Depot)
+		{
+			context.DrawMesh(map.ring,simplegl::translation(plant.point),TeamColor(Team(plant.side)));
+			block(plant.point+Vec3{0,2,0},{3,.3f,1},paper);
+			block(plant.point+Vec3{0,2,0},{1,.3f,3},paper);
+			continue;
+		}
 		for (float h : {2.f,3.f,4.f}) block(plant.point+Vec3{0,h,0},{2,.66f,2},gold);
 		block(plant.point+Vec3{0,5,0},{4,.35f,.7f},ink,float(m.ticks)*.05f);
 	}
@@ -80,7 +87,8 @@ void Game::DrawPanel(const simplegl::Mat4& projection)
 			const auto at = Unproject(mouse);
 			const int tile = m.Tile(at);
 			const bool land = placement == Placement::Land;
-			const bool valid = land ? m.Buy(0,at,true) : m.Build(0,at,true);
+			const auto type = placement == Placement::Depot ? Structure::Depot : Structure::Generator;
+			const bool valid = land ? m.Buy(0,at,true) : m.Build(0,at,type,true);
 			const auto p = land && tile>=0 ? Project(m.Center(tile)) : mouse;
 			const float r = (land ? 6400.f : 1280.f)/zoom;
 			outline(p.x-r,p.y-.866f*r,2*r,1.732f*r,valid ? lime : Color{245,44,30});
@@ -153,19 +161,19 @@ void Game::DrawPanel(const simplegl::Mat4& projection)
 			"Buy a neighboring plot  /  Left click confirm  /  Right click cancel" :
 			"Build on your land  /  Left click confirm  /  Right click cancel",gold);
 		else text(mid,539,buf,patrolOrder ? gold : paper);
-		const char* names[]{"R   Rifleman","G   Generator","F   Resupply","P   Patrol","Tab   Possess","B   Buy land"};
-		const char* tips[]{"40 PLASTIK","60 PLASTIK","30 PLASTIK","Right click","Double click","25 PLASTIK"};
-		for (int i = 0; i < 6; ++i)
+		const char* names[]{"R   Rifleman","G   Generator","F   Resupply","P   Patrol","Tab   Possess","B   Buy land","T   Depot"};
+		const char* tips[]{"40 PLASTIK","60 PLASTIK","30 PLASTIK","Right click","Double click","25 PLASTIK","45 PLASTIK"};
+		for (int i = 0; i < 7; ++i)
 		{
-			const float x = width*float(i)/6, w = width/6;
+			const float x = width*float(i)/7, w = width/7;
 			const bool hover = mouse.y >= 565 && mouse.x>=x && mouse.x<x+w;
 			rect(x+3,566,w-6,69,hover ? Color{63,89,99} : Color{34,54,63});
-			rect(x+3,566,w-6,3,i<3 ? gold : lime);
+			rect(x+3,566,w-6,3,(i<3 || i>=5) ? gold : lime);
 			text(x+w/2,576,names[i]);
 			if (!i && green.production>0) std::snprintf(buf,sizeof buf,"Casting %.1fs",double(green.production));
 			else if (i==2 && green.boost>0) std::snprintf(buf,sizeof buf,"Ready in %.0fs",double(green.boost));
 			else std::snprintf(buf,sizeof buf,"%s",tips[i]);
-			text(x+w/2,603,buf,i<3 ? gold : lime);
+			text(x+w/2,603,buf,(i<3 || i>=5) ? gold : lime);
 		}
 	}
 	else
@@ -268,7 +276,7 @@ void Game::DrawPanel(const simplegl::Mat4& projection)
 			text(mid,293,"WASD pan   /   Wheel zoom   /   Home reset   /   Shift add to selection");
 			text(mid,322,"Right click to move or attack   /   H hold   /   Ctrl + 1-6 save squads");
 			text(mid,351,"Double click to take over a unit. Tab returns to command.");
-			text(mid,380,"Buy adjacent plots with PLASTIK. Build generators on your land.",gold);
+			text(mid,380,"Buy land with PLASTIK. Build generators for income or depots to heal.",gold);
 		}
 		rect(mid-195,429,390,44,lime);
 		text(mid,439,m.Finished() ? "Enter   /   Play again" : m.phase == Phase::Paused ? "Enter resume   /   F5 reset   /   Esc quit" : "Enter   /   Start mission",ink);

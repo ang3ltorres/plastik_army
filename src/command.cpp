@@ -154,6 +154,7 @@ void Game::Action(int button)
 	{
 	case 0: mission->Recruit(0); break;
 	case 1: placement = Placement::Generator; break;
+	case 6: placement = Placement::Depot; break;
 	case 5: placement = Placement::Land; break;
 	case 2: mission->Supply(0); break;
 	case 3: patrolOrder = !patrolOrder; break;
@@ -223,6 +224,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 	case SDL_SCANCODE_Q: SelectGroup(0,false); break;
 	case SDL_SCANCODE_HOME: center = {}; zoom = 284; break;
 	case SDL_SCANCODE_R: Action(0); break;
+	case SDL_SCANCODE_T: Action(6); break;
 	case SDL_SCANCODE_B: Action(5); break;
 	case SDL_SCANCODE_G: Action(1); break;
 	case SDL_SCANCODE_F: Action(2); break;
@@ -250,7 +252,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 	if (click && (mouse.y < 57 || (mouse.y >= 536 && mouse.y < 565))) return true;
 	if (click && mouse.y >= 565)
 	{
-		if (event.button.button == SDL_BUTTON_LEFT) Action(int(mouse.x*6/Width()));
+		if (event.button.button == SDL_BUTTON_LEFT) Action(int(mouse.x*7/Width()));
 		return true;
 	}
 	if (click && placement != Placement::None)
@@ -259,11 +261,12 @@ bool Game::MissionEvent(const SDL_Event& event)
 		{
 			const auto point = Unproject(mouse);
 			const bool land = placement == Placement::Land;
-			if (land ? m.Buy(0,point) : m.Build(0,point))
-				m.Notify(land ? "Plot purchased" : "Generator online   +3 PLASTIK / 5s");
+			const bool depot = placement == Placement::Depot;
+			if (land ? m.Buy(0,point) : m.Build(0,point,depot ? Structure::Depot : Structure::Generator))
+				m.Notify(land ? "Plot purchased" : depot ? "Field depot active  /  service every 5s" : "Generator online   +3 PLASTIK / 5s");
 			else
 			{
-				m.Notify(land ? "Need 25 PLASTIK and a neighboring free plot" : "Need 60 PLASTIK and clear owned ground");
+				m.Notify(land ? "Need 25 PLASTIK and a neighboring free plot" : depot ? "Need 45 PLASTIK and clear owned ground" : "Need 60 PLASTIK and clear owned ground");
 				return true;
 			}
 		}
