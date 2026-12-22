@@ -2,6 +2,7 @@
 
 #include "armymen.hpp"
 #include "map.hpp"
+#include "sfx.hpp"
 #include "multiplayer.hpp"
 
 #include <simplegl/audio.hpp>
@@ -24,6 +25,7 @@ public:
 	void DrawOverview(simplegl::Vec3 feet);
 	void UpdateMultiplayer();
 	void Fire();
+	void AddShot(const Shot& shot);
 	void ReadControls(float advance, float strafe);
 	void Reload();
 	void RequestSeat(bool gunner);
@@ -52,6 +54,7 @@ public:
 	simplegl::Font hud_font;
 	SDL_Window* window;
 	simplegl::Sound music;
+	SpatialEffect gunshot;
 	ShotEffects shot_effects;
 	std::minstd_rand random{std::random_device{}()};
 

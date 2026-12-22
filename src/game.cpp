@@ -40,6 +40,7 @@ Game::Game(const MultiplayerOptions& options) :
 
 	// The loaded sound keeps the audio engine state alive after setup.
 	simplegl::AudioEngine audio;
+	gunshot.Load(audio, (asset_directory() + "sfx_gunshot.wav").c_str());
 	music = audio.load_sound((asset_directory() + "attack.mp3").c_str(), {.streaming = true, .looping = true});
 	music.set_volume(0.35f);
 	music.play();
@@ -201,7 +202,7 @@ bool Game::Update()
 			map.Think(seconds, std::span(targets).first(count));
 			for (const auto& shot : map.shots)
 			{
-				shot_effects.Add(shot);
+				AddShot(shot);
 				multiplayer.SendShot(shot);
 			}
 			for (const auto& entity : map.Entities()) entity->Update(seconds, random);
@@ -218,6 +219,12 @@ bool Game::Update()
 	return true;
 }
 
+void Game::AddShot(const Shot& shot)
+{
+	shot_effects.Add(shot);
+	gunshot.Play(map.Physics(), Camera(1.f), shot.origin, shot.shell ? 300.f : 180.f);
+}
+
 void Game::Fire()
 {
 	if (vehicle) return;
@@ -226,7 +233,7 @@ void Game::Fire()
 	const auto aim = player.Forward()*std::cos(player.pitch) + simplegl::Vec3{0,std::sin(player.pitch),0};
 	if (const auto shot = player.FireRifle(eye, aim*20.f, IsAiming(), random))
 	{
-		shot_effects.Add(*shot);
+		AddShot(*shot);
 		multiplayer.SendShot(*shot);
 	}
 }
@@ -245,7 +252,7 @@ void Game::UpdateMultiplayer()
 	}
 	multiplayer.Update(Command(), std::span(actors).first(actor_count));
 	for (const auto& shot : std::span(multiplayer.received_shots).first(multiplayer.received_shot_count))
-		shot_effects.Add(shot);
+		AddShot(shot);
 	multiplayer.received_shot_count = 0;
 	if (multiplayer.IsClient() && multiplayer.local_slot && multiplayer.local_slot != old_slot)
 	{

@@ -16,6 +16,7 @@ endfunction()
 add_executable(plastik_army
     src/main.cpp
     src/game.cpp
+    src/sfx.cpp
     src/crew.cpp
     src/world.cpp
     src/ai.cpp
@@ -47,7 +48,7 @@ foreach(config IN LISTS CMAKE_CONFIGURATION_TYPES CMAKE_BUILD_TYPE)
     endif()
 endforeach()
 
-set(game_assets map_002.glb attack.mp3 comic.ttf petrol_barrel.glb tank.glb rifle.glb sarge.glb)
+set(game_assets map_002.glb attack.mp3 sfx_gunshot.wav comic.ttf petrol_barrel.glb tank.glb rifle.glb sarge.glb)
 set(staged_assets)
 foreach(asset IN LISTS game_assets)
     set(source "${CMAKE_CURRENT_SOURCE_DIR}/assets/${asset}")

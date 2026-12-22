@@ -192,7 +192,7 @@ void Game::UpdateCrew(float seconds)
 				command.phase, command.state & fire, command.state & reload);
 			if (shell)
 			{
-				shot_effects.Add(*shell);
+				AddShot(*shell);
 				multiplayer.SendShot(*shell);
 			}
 		}
