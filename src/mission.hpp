@@ -4,19 +4,21 @@
 #include <string>
 #include <vector>
 
-enum class Structure { Generator, Depot, Garage, Airfield, Barracks };
-enum class Facility { Barracks, Garage, Airfield };
-inline constexpr const char* siteNames[]{"Barracks","Garage","Airfield"};
+enum class Facility { Barracks, Garage, Airfield, HQ };
+inline constexpr const char* siteNames[]{"Barracks","Garage","Airfield","HQ"};
 inline constexpr Facility Factory(VehicleKind kind)
 {
+	if (kind==VehicleKind::Bulldozer) return Facility::HQ;
 	return kind==VehicleKind::Tank || kind==VehicleKind::Jeep ? Facility::Garage : Facility::Airfield;
 }
 inline constexpr int Cost(Structure type)
 {
+	if (type==Structure::HQ) return 120;
 	return type==Structure::Depot ? 45 : type==Structure::Garage ? 70 : type==Structure::Airfield ? 90 : 60;
 }
 inline constexpr Facility SiteType(Structure type)
 {
+	if (type==Structure::HQ) return Facility::HQ;
 	return type==Structure::Garage ? Facility::Garage : type==Structure::Airfield ? Facility::Airfield : Facility::Barracks;
 }
 struct Building
@@ -27,8 +29,8 @@ struct Building
 	int health{};
 	std::size_t body{};
 	bool Production() const { return type>=Structure::Garage; }
-	int MaxHealth() const { return type==Structure::Barracks ? 100 : Production() ? 75 : 36; }
-	float Radius() const { return type==Structure::Barracks ? 5.5f : Production() ? 4.7f : 2.f; }
+	int MaxHealth() const { return type==Structure::HQ ? 150 : type==Structure::Barracks ? 100 : Production() ? 75 : 36; }
+	float Radius() const { return type>=Structure::Barracks ? 5.5f : Production() ? 4.7f : 2.f; }
 	float Height() const { return type==Structure::Airfield ? 1.f : Production() ? 4.f : type==Structure::Generator ? 4.5f : 2.3f; }
 };
 
@@ -37,7 +39,7 @@ struct Recruitment
 {
 	std::optional<VehicleKind> vehicle;
 	int Cost() const { return vehicle ? fleet[unsigned(*vehicle)].price : 40; }
-	int Seconds() const { return !vehicle ? 12 : *vehicle==VehicleKind::Jeep ? 16 : 24; }
+	int Seconds() const { return !vehicle || *vehicle==VehicleKind::Bulldozer ? 12 : *vehicle==VehicleKind::Jeep ? 16 : 24; }
 	const char* Name() const { return vehicle ? fleet[unsigned(*vehicle)].name : "Rifleman"; }
 };
 
@@ -54,11 +56,11 @@ struct ProductionSite
 
 struct Force
 {
-	int score{}, plastik = 100, kills{};
-	static constexpr int vehicleSlots = 4;
-	int strength = 3, plants{}, purchases{};
+	int score{}, plastik = 400, kills{};
+	static constexpr int vehicleSlots = 4, builderSlots = 2;
+	int strength = 3, plants{}, purchases{}, builders{};
 	float boost{};
-	std::array<ProductionSite,3> sites{};
+	std::array<ProductionSite,4> sites{};
 	ProductionSite& Site(Facility id) { return sites[unsigned(id)]; }
 	bool HasSlot(Recruitment order) const;
 	bool CanRecruit() const { return HasSlot({}); }
@@ -75,11 +77,20 @@ struct Order
 	int structure = -1;
 };
 
+struct Construction
+{
+	Structure type;
+	simplegl::Vec3 point;
+	float elapsed{};
+	float Duration() const { return type>=Structure::Garage ? 14.f : 8.f; }
+};
+
 struct SquadMember
 {
 	Marksman* soldier{};
 	Tank* tank{};
 	Order order;
+	std::optional<Construction> work;
 	bool enlisted{}, selected{}, lost{};
 	unsigned groups{};
 	[[nodiscard]] bool Alive() const;
@@ -108,6 +119,10 @@ struct Mission
 	void DamageBuilding(std::size_t index, int damage);
 	void Strike(Team attacker, std::optional<std::size_t> body, simplegl::Vec3 hit, int damage, float blast);
 	void Rebuild(unsigned side);
+	bool CanBuild(int side, simplegl::Vec3 point, Structure type, const SquadMember* worker = nullptr) const;
+	SquadMember* Builder(unsigned side);
+	void Work(SquadMember& member, float dt);
+	void CancelWork(SquadMember& member);
 	std::array<Force,4> armies{};
 	std::array<SquadMember,squad*4> roster{};
 	static int Tile(simplegl::Vec3 point);

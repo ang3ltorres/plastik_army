@@ -97,6 +97,7 @@ void Game::OrderAt(Vec3 point, int focus, int structure)
 				++slot;
 			}
 		}
+		m.CancelWork(u);
 		const bool tank = u.tank != nullptr;
 		u.order = {m.Ground(point+offset,tank),m.Ground(u.Alive()?u.Position():u.soldier->spawn,tank),focus,patrolOrder,true};
 		u.order.structure = structure;
@@ -108,7 +109,7 @@ void Game::OrderAt(Vec3 point, int focus, int structure)
 
 void Game::SelectGroup(unsigned group, bool save)
 {
-	if (!save) ClearBuildingSelection();
+	if (!save) { ClearBuildingSelection(); placement = Placement::None; }
 	for (int i = 0; i < Mission::squad; ++i)
 	{
 		auto& u = mission->roster[unsigned(i)];
@@ -183,9 +184,9 @@ std::optional<Facility> Game::PickSite(Vec2 cursor) const
 		if (!sites[i].built) continue;
 		const auto base = Project(sites[i].point);
 		const Vec2 d{cursor.x-base.x,cursor.y-base.y};
-		const float r = (i ? 3200.f : 3840.f)/zoom;
+		const float r = (i==0 || i==3 ? 3840.f : 3200.f)/zoom;
 		if (std::abs(d.x)<=r && d.y>=-1.25f*r && d.y<=down*r) return Facility(i);
-		const bool labelVisible = zoom<100 || (!i && !sites[1].built && !sites[2].built);
+		const bool labelVisible = zoom<100 || (i==3 && !sites[0].built);
 		const float offset = zoom>=100 ? 42.f : 0.f;
 		if (labelVisible && std::abs(d.x+offset)<=55 && d.y>=-1.25f*r-30 && d.y<=-1.25f*r-6)
 			return Facility(i);
@@ -208,7 +209,24 @@ void Game::CommandAction(int button)
 	case 6: placement = Placement::Garage; break;
 	case 7: placement = Placement::Airfield; break;
 	case 8: placement = Placement::Barracks; break;
+	case 9: placement = Placement::HQ; break;
+	case 10:
+		SelectGroup(64,false);
+		if (!mission->armies[0].builders) mission->Notify("Select HQ and train a bulldozer");
+		break;
 	}
+	if (placement>=Placement::Generator && !mission->Builder(0))
+	{
+		placement = Placement::None;
+		mission->Notify("Train a bulldozer at HQ and select it to build");
+	}
+}
+
+Recruitment Game::TrainingOption(int button) const
+{
+	if (*selectedSite==Facility::HQ) return {VehicleKind::Bulldozer};
+	if (*selectedSite==Facility::Barracks) return {};
+	return {VehicleKind((*selectedSite==Facility::Garage ? 0 : 2)+button)};
 }
 
 void Game::Train(Recruitment order)
@@ -279,7 +297,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 		return code == SDL_SCANCODE_F1 || code == SDL_SCANCODE_F2;
 	}
 	const auto mods = key ? event.key.mod : SDL_GetModState();
-	if (code >= SDL_SCANCODE_1 && code <= SDL_SCANCODE_6)
+	if (code >= SDL_SCANCODE_1 && code <= SDL_SCANCODE_7)
 		SelectGroup(1u << unsigned(code-SDL_SCANCODE_1),mods & SDL_KMOD_CTRL);
 	switch (code)
 	{
@@ -293,6 +311,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 		}
 		else m.KillSelected();
 		break;
+	case SDL_SCANCODE_J: CommandAction(9); break;
 	case SDL_SCANCODE_N: CommandAction(8); break;
 	case SDL_SCANCODE_V: CommandAction(6); break;
 	case SDL_SCANCODE_Y: CommandAction(7); break;
@@ -312,6 +331,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 		for (auto& u : m.roster)
 			if (u.selected && u.Alive())
 			{
+				m.CancelWork(u);
 				u.order = {u.Position()};
 				u.soldier->brain.velocity = {};
 				if (u.tank) u.tank->patrol.target = u.Position();
@@ -339,9 +359,17 @@ bool Game::MissionEvent(const SDL_Event& event)
 		if (event.button.button != SDL_BUTTON_LEFT) { ClearBuildingSelection(); placement = Placement::None; return true; }
 		const int button = int(mouse.x*float(ActionCount())/Width());
 		if (button<0 || button>=ActionCount()) return true;
-		if (!selectedSite) CommandAction(button);
-		else if (*selectedSite==Facility::Barracks) Train({});
-		else Train({VehicleKind((*selectedSite==Facility::Garage ? 0 : 2)+button)});
+		if (selectedSite) Train(TrainingOption(button));
+		else if (m.Builder(0))
+		{
+			constexpr int actions[]{0,1,2,6,7,8,9,5};
+			CommandAction(actions[button]);
+		}
+		else
+		{
+			constexpr int actions[]{2,3,4,5,10};
+			CommandAction(actions[button]);
+		}
 		return true;
 	}
 	if (click && placement != Placement::None)
@@ -353,12 +381,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 			const auto type = land ? Structure::Generator : PlacementType();
 			if (land ? m.Buy(0,point) : m.Build(0,point,type))
 			{
-				if (!land && type>=Structure::Garage)
-				{
-					selectedSite = SiteType(type);
-					for (auto& unit : m.roster) unit.selected = false;
-				}
-				m.Notify(land ? "Plot purchased" : "Building ready");
+				m.Notify(land ? "Plot purchased" : "Bulldozer dispatched");
 			}
 			else
 			{

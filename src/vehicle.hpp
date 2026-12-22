@@ -36,7 +36,7 @@ struct TankModel
 	std::array<simplegl::Bounds3D,3> bounds;
 };
 
-enum class VehicleKind { Tank, Jeep, Huey, Plane };
+enum class VehicleKind { Tank, Jeep, Huey, Plane, Bulldozer };
 struct VehicleSpec
 {
 	const char* name;
@@ -48,7 +48,8 @@ struct VehicleSpec
 };
 inline constexpr VehicleSpec fleet[]{
 	{"Tank",12,0,20,12,1.2f,90,6}, {"Jeep",20,0,9,50,.13f,55,3},
-	{"Helicopter",24,12,12,48,.17f,85,8}, {"Plane",38,18,10,36,.10f,100,6}
+	{"Helicopter",24,12,12,48,.17f,85,8}, {"Plane",38,18,10,36,.10f,100,6},
+	{"Bulldozer",14,0,14,0,0,50,3}
 };
 
 class Tank final : public Vehicle
@@ -58,6 +59,7 @@ public:
 	VehicleKind kind;
 	const VehicleSpec& spec;
 	float rotor{};
+	bool Builder() const { return kind==VehicleKind::Bulldozer; }
 	bool Airborne() const { return spec.altitude > 0; }
 	void Fly(float seconds, float climb);
 	void Approach(simplegl::Vec3 goal, float seconds);

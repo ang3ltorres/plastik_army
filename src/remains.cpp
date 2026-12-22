@@ -82,6 +82,7 @@ void Map::Wreck(const Tank& vehicle)
 {
 	Remains effect;
 	effect.vehicle = &vehicle.parts;
+	effect.partCount = 3;
 	effect.origin = vehicle.patrol.position;
 	effect.tint = TeamColor(vehicle.team);
 	const auto matrices = vehicle.PartTransforms(1);
@@ -106,26 +107,108 @@ void Map::Wreck(const Tank& vehicle)
 	remains.push_back(std::move(effect));
 }
 
-void Map::Shatter(Vec3 point, Team team, float radius, float height)
+void BuildingModel::Load(Renderer3D& renderer, const std::string& path)
 {
+	auto source = load_gltf(path.c_str(),{.load_normals=true,.load_textures=true});
+	MeshData data;
+	data.textures = std::move(source.textures);
+	data.draw_ranges = std::move(source.draw_ranges);
+	data.bounds = source.bounds;
+	// Split by triangle centroid, keeping the original material order. Duplicate
+	// corners at seams so no triangle stretches between two flying pieces.
+	const auto middle = (source.bounds.min+source.bounds.max)*.5f;
+	std::array<int,7> groups;
+	groups.fill(-1);
+	for (std::size_t face=0;face<source.indices.size();face+=3)
+	{
+		Vec3 center{};
+		for (unsigned i=0;i<3;++i) center = center+source.vertices[source.indices[face+i]].position;
+		center = center*(1.f/3)-middle;
+		const unsigned sector = center.y>0 ? (center.x>0 ? 4u : 5u)+(center.z>0 && center.x<=0 ? 1u : 0u) :
+			(center.x>0 ? 2u : 0u)+(center.z>0 ? 1u : 0u);
+		int& group = groups[sector];
+		if (group<0)
+		{
+			group=int(islands++);
+			const auto p=source.vertices[source.indices[face]].position;
+			bounds[unsigned(group)]={p,p};
+		}
+		auto& box = bounds[unsigned(group)];
+		for (unsigned i=0;i<3;++i)
+		{
+			const auto index = source.indices[face+i];
+			const auto p = source.vertices[index].position;
+			box.min={std::min(box.min.x,p.x),std::min(box.min.y,p.y),std::min(box.min.z,p.z)};
+			box.max={std::max(box.max.x,p.x),std::max(box.max.y,p.y),std::max(box.max.z,p.z)};
+			data.indices.push_back(unsigned(data.vertices.size()));
+			data.vertices.push_back(source.vertices[index]);
+			data.normals.push_back(source.normals[index]);
+			data.texture_coordinates.push_back(source.texture_coordinates[index]);
+			data.skin.push_back({{std::uint8_t(group)},{1.f}});
+		}
+	}
+	mesh = renderer.create_mesh(data);
+}
+
+static Mat4 Facing(Vec3 p)
+{
+	return rotation_y(p.x<0 ? -1.57079633f : 1.57079633f);
+}
+
+void BuildingModel::Draw(const DrawContext& context, const Mesh3D& cube, Vec3 point, Color color,
+	int ticks, bool ghost) const
+{
+	const float fade = ghost ? .375f : 0.f;
+	if (islands)
+	{
+		static constexpr std::array<Mat4,7> bind{};
+		context.renderer.draw_lit(mesh,translation(point)*Facing(point),context.view_projection,context.eye,
+			context.light,color,true,context.fog,bind,fade);
+	}
+	for (const auto& block : blocks)
+	{
+		const auto pose = translation(point+block.offset)*rotation_y(block.rotor ? float(ticks)*.05f : 0)*scaling(block.size);
+		context.renderer.draw_lit(cube,pose,context.view_projection,context.eye,context.light,
+			ghost || block.tint==Color{} ? color : block.tint,true,context.fog,{},fade);
+	}
+}
+
+void Map::Shatter(Vec3 point, Team team, Structure type, int ticks)
+{
+	const auto& model = structures[unsigned(type)];
 	Remains effect;
 	effect.origin = point;
 	effect.tint = TeamColor(team);
-	effect.building = true;
+	effect.building = &model;
+	effect.partCount = model.islands+unsigned(model.blocks.size());
 	std::array<DebrisPart,10> parts;
-	for (unsigned i=0;i<parts.size();++i)
+	for (unsigned i=0;i<effect.partCount;++i)
 	{
-		const float angle = float(i)*2.39996f;
-		const Vec3 out{std::cos(angle),0,std::sin(angle)};
 		auto& part = parts[i];
-		const auto center = point+out*(radius*.66f)+Vec3{0,height*(i%2 ? .8f : .35f),0};
-		part.pose = translation(center)*rotation_y(-angle);
-		part.half_extent = {radius*Roll(debrisRandom,.12f,.3f),height*.22f,radius*.28f};
-		part.velocity = out*Roll(debrisRandom,3.f,9.f)+Vec3{0,Roll(debrisRandom,5.f,15.f),0};
-		part.spin = Scatter(debrisRandom,7.f);
-		effect.transforms[i] = scaling(part.half_extent*2)*translation({0,-.5f,0});
+		if (i<model.islands)
+		{
+			const auto& box = model.bounds[i];
+			const auto center = (box.min+box.max)*.5f;
+			part.pose = translation(point)*Facing(point)*translation(center);
+			part.half_extent = (box.max-box.min)*.5f;
+			for (auto* extent : {&part.half_extent.x,&part.half_extent.y,&part.half_extent.z})
+				*extent = std::max(.08f,*extent);
+			effect.transforms[i] = translation(center*-1);
+		}
+		else
+		{
+			const auto& block = model.blocks[i-model.islands];
+			part.half_extent = block.size*.5f;
+			const auto center = point+block.offset+Vec3{0,part.half_extent.y,0};
+			part.pose = translation(center)*rotation_y(block.rotor ? float(ticks)*.05f : 0);
+			effect.transforms[i] = scaling(block.size)*translation({0,-.5f,0});
+		}
+		const auto out = Offset(part.pose)-point;
+		part.velocity = out*1.6f+Scatter(debrisRandom,4.f);
+		part.velocity.y = Roll(debrisRandom,6.f,15.f);
+		part.spin = Scatter(debrisRandom,6.f);
 	}
-	effect.bodies = std::make_unique<Debris>(physics,parts);
+	effect.bodies = std::make_unique<Debris>(physics,std::span(parts).first(effect.partCount));
 	remains.push_back(std::move(effect));
 }
 
@@ -137,7 +220,7 @@ Mat4 Remains::Pose(unsigned i, float interpolation) const
 void Remains::Update()
 {
 	if (++age != freeze) return;
-	for (unsigned i=0; i<(vehicle ? 3u : 10u); ++i) transforms[i] = Pose(i,1);
+	for (unsigned i=0; i<partCount; ++i) transforms[i] = Pose(i,1);
 	bodies.reset();
 }
 
@@ -179,12 +262,30 @@ void Remains::Draw(const Map& map, const DrawContext& context) const
 		return;
 	}
 
-	const Mesh3D* parts[3]{};
-	if (vehicle) { parts[0]=&vehicle->base; parts[1]=&vehicle->turret; parts[2]=&vehicle->cannon; }
-	const Color scorched{std::uint8_t(32+tint.r/4),std::uint8_t(30+tint.g/4),std::uint8_t(30+tint.b/4)};
-	for (unsigned i=0; i<(building ? 10u : 3u); ++i)
-		context.renderer.draw_lit(building ? map.cube : *parts[i],Pose(i,context.interpolation),context.view_projection,context.eye,
-			context.light,building && i%3 ? tint : scorched,false,context.fog,{},Dissolve());
+	if (building)
+	{
+		if (building->islands)
+		{
+			std::array<Mat4,7> palette;
+			for (unsigned i=0;i<building->islands;++i) palette[i]=Pose(i,context.interpolation);
+			context.renderer.draw_lit(building->mesh,{},context.view_projection,context.eye,context.light,
+				tint,false,context.fog,palette,Dissolve());
+		}
+		for (unsigned i=building->islands;i<partCount;++i)
+		{
+			auto color = building->blocks[i-building->islands].tint;
+			context.renderer.draw_lit(map.cube,Pose(i,context.interpolation),context.view_projection,context.eye,
+				context.light,color==Color{} ? tint : color,false,context.fog,{},Dissolve());
+		}
+	}
+	else
+	{
+		const Mesh3D* parts[]{&vehicle->base,&vehicle->turret,&vehicle->cannon};
+		const Color scorched{std::uint8_t(32+tint.r/4),std::uint8_t(30+tint.g/4),std::uint8_t(30+tint.b/4)};
+		for (unsigned i=0;i<3;++i)
+			context.renderer.draw_lit(*parts[i],Pose(i,context.interpolation),context.view_projection,context.eye,
+				context.light,scorched,false,context.fog,{},Dissolve());
+	}
 
 	// Short incandescent burst and a loose spiral of smoke above the hull.
 	const float seconds = float(age)/rate;

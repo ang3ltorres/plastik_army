@@ -224,6 +224,17 @@ def convert(source, output):
     mesh = Mesh()
     mesh.add('base',army('barracks_mold'),range(17),lambda x,y,z:(x*.5,y*.5,z*.5))
     mesh.save(output/'barracks.glb')
+    mesh = Mesh()
+    mesh.add('base',army('hq_1'),[0],lambda x,y,z:(x*.345,y*.345,z*.345))
+    mesh.save(output/'hq.glb')
+
+    dozer = army('bulldozer')
+    mesh = Mesh()
+    # Hull, blade arms and blade fit the existing three-piece vehicle rig.
+    for part,groups in [('base',[1,2,3,4,5]),('turret',[6]),('cannon',[7])]:
+        mesh.add(part,dozer,groups,lambda x,y,z:(.72*x,.72*y,.72*(z-.8)))
+    mesh.save(output/'bulldozer.glb')
+
     garage = army('garagemold')
     mesh = Mesh()
     mesh.add('base',garage,[2,3,4],lambda x,y,z:(x*.39,y*.39,z*.39))

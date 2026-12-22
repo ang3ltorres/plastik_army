@@ -70,9 +70,21 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets, const simple
 		models[0].emplace(renderer,(assets+"jeep.glb").c_str());
 		models[1].emplace(renderer,(assets+"huey.glb").c_str());
 		models[2].emplace(renderer,(assets+"plane.glb").c_str());
-		barracks = renderer.create_mesh(simplegl::load_gltf((assets+"barracks.glb").c_str(),{.load_normals=true,.load_textures=true}));
-		garage = renderer.create_mesh(simplegl::load_gltf((assets+"garage.glb").c_str(),{.load_normals=true,.load_textures=true}));
-		airfield = renderer.create_mesh(simplegl::load_gltf((assets+"airfield.glb").c_str(),{.load_normals=true,.load_textures=true}));
+		models[3].emplace(renderer,(assets+"bulldozer.glb").c_str());
+		structures[unsigned(Structure::Barracks)].Load(renderer,assets+"barracks.glb");
+		structures[unsigned(Structure::HQ)].Load(renderer,assets+"hq.glb");
+		structures[unsigned(Structure::Garage)].Load(renderer,assets+"garage.glb");
+		auto& pad = structures[unsigned(Structure::Airfield)];
+		pad.Load(renderer,assets+"airfield.glb");
+		constexpr simplegl::Color white{245,232,165};
+		for (float x : {-1.4f,1.4f}) pad.blocks.push_back({{x,.82f,0},{.6f,.1f,4},white});
+		pad.blocks.push_back({{0,.82f,0},{3,.1f,.6f},white});
+		auto& plant = structures[unsigned(Structure::Generator)].blocks;
+		plant.push_back({{},{4,2,4},{}});
+		for (float h : {2.f,3.f,4.f}) plant.push_back({{0,h,0},{2,.66f,2},{255,197,80}});
+		plant.push_back({{0,5,0},{4,.35f,.7f},{17,30,38},true});
+		structures[unsigned(Structure::Depot)].blocks = {
+			{{},{4,2,4},{}},{{0,2,0},{3,.3f,1},white},{{0,2,0},{1,.3f,3},white}};
 		Deploy();
 	}
 	else Populate();

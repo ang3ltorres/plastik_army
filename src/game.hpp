@@ -61,12 +61,14 @@ public:
 	bool restart{}, dragging{}, patrolOrder{};
 	simplegl::Vec2 dragStart{}, mouse{};
 	simplegl::Vec3 center{};
-	enum class Placement { None, Land, Generator, Depot, Garage, Airfield, Barracks };
+	enum class Placement { None, Land, Generator, Depot, Garage, Airfield, Barracks, HQ };
 	std::optional<Facility> selectedSite;
 	// Support buildings are append-only. Indices survive vector reallocation.
 	std::optional<std::size_t> selectedBuilding;
 	Structure PlacementType() const { return Structure(unsigned(placement)-unsigned(Placement::Generator)); }
-	int ActionCount() const { return !selectedSite ? 9 : *selectedSite==Facility::Barracks ? 1 : 2; }
+	int ActionCount() { return !selectedSite ? (mission->Builder(0) ? 8 : 5) :
+		*selectedSite==Facility::Barracks || *selectedSite==Facility::HQ ? 1 : 2; }
+	Recruitment TrainingOption(int button) const;
 	Placement placement{};
 	float zoom = 284, damageFlash{};
 	[[nodiscard]] PlayerView Listener() const;

@@ -143,7 +143,7 @@ static void Drive(Map& map, Tank& tank, unsigned keys, float seconds)
 		if (!steering && throttle*end < 0) continue;
 		for (float edge : {-1.f,0.f,1.f})
 		{
-			const auto probe = next + axis*(end*(tank.kind == VehicleKind::Jeep ? 2.7f : 5.5f)) + side*(edge*(tank.kind == VehicleKind::Jeep ? 1.7f : 2.5f));
+			const auto probe = next + axis*(end*(tank.kind == VehicleKind::Jeep || tank.Builder() ? 2.7f : 5.5f)) + side*(edge*(tank.kind == VehicleKind::Jeep || tank.Builder() ? 1.7f : 2.5f));
 			const auto ground = map.physics.cast_ray(probe+Vec3{0,4,0},{0,-8,0});
 			if (!ground || std::abs(4-8*(*ground)) > 1.2f) return;
 			if (edge == 0 && throttle*end > 0)

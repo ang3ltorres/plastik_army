@@ -49,17 +49,17 @@ unsigned Mission::GeneratorCount(Vec3 point) const
 	return tile<0 ? 0 : generators[unsigned(tile)];
 }
 
-bool Mission::Build(int side, Vec3 p, Structure type, bool preview)
+bool Mission::CanBuild(int side, Vec3 p, Structure type, const SquadMember* worker) const
 {
 	auto& force = armies[unsigned(side)];
-	const int cost = Cost(type);
-	if (force.plastik < cost) return false;
+	const bool paid = worker && worker->work;
+	if (!paid && force.plastik < Cost(type)) return false;
 	// The plot containing the center owns the generator, even across a seam.
 	if (type==Structure::Generator && GeneratorCount(p)>=generatorLimit) return false;
 	const bool factory = type>=Structure::Garage;
-	const float radius = type==Structure::Barracks ? 6.f : factory ? 5.f : 2.f;
+	const float radius = type>=Structure::Barracks ? 6.f : factory ? 5.f : 2.f;
 	const auto id = SiteType(type);
-	if (factory && force.Site(id).built) return false;
+	if (factory && force.sites[unsigned(id)].built) return false;
 	// The exit faces the center of the table, clear of the foundation.
 	const float direction = p.x<0 ? 1.f : -1.f;
 	const auto yard = p+Vec3{14*direction,0,0};
@@ -73,11 +73,11 @@ bool Mission::Build(int side, Vec3 p, Structure type, bool preview)
 	for (auto* flag : map.flags)
 		if (Range(flag->home,p)<radius+5) return false;
 	for (auto& army : armies)
-		for (unsigned i=1;i<army.sites.size();++i)
+		for (unsigned i=0;i<army.sites.size();++i)
 		{
 			auto& site = army.sites[i];
 			if (!site.built) continue;
-			if (Range(site.point,p)<radius+6 || Range(site.yard,p)<radius+8) return false;
+			if (Range(site.point,p)<radius+6 || Range(site.yard,p)<radius+4) return false;
 			if (factory && (Range(site.point,yard)<13 || Range(site.yard,yard)<16)) return false;
 		}
 	for (auto& plant : buildings)
@@ -86,19 +86,84 @@ bool Mission::Build(int side, Vec3 p, Structure type, bool preview)
 		if (Range(plant.point,p)<radius+plant.Radius()+2 || (factory && Range(plant.point,yard)<10)) return false;
 	}
 	for (int i=0; i<int(roster.size()); ++i)
-		if (roster[unsigned(i)].Alive() && Range(Position(i),p)<radius+1) return false;
+		if (&roster[unsigned(i)]!=worker && roster[unsigned(i)].Alive() && Range(Position(i),p)<radius+1) return false;
 	for (auto& body : map.tanks)
 	{
 		const auto& path = body.actor->patrol;
 		const float gap = body.actor->spec.clearance+radius+1;
-		if (body.actor->armor && (path.position.y<4 && Range(path.position,p)<gap)) return false;
+		if (body.actor->armor && path.position.y<4 && Range(path.position,p)<gap) return false;
 	}
+	unsigned pending = 0;
+	for (const auto& other : roster)
+	{
+		if (&other==worker || !other.work) continue;
+		const auto& job = *other.work;
+		if (Range(p,job.point)<radius+(job.type>=Structure::Garage ? 8 : 4)) return false;
+		if (job.type!=type || int(other.soldier->team)!=side) continue;
+		if (factory) return false;
+		if (Tile(p)==Tile(job.point)) ++pending;
+	}
+	return type!=Structure::Generator || GeneratorCount(p)+pending<generatorLimit;
+}
+
+SquadMember* Mission::Builder(unsigned side)
+{
+	for (unsigned i=side*squad; i<(side+1)*squad; ++i)
+	{
+		auto& u = roster[i];
+		if ((side || u.selected) && u.Alive() && u.tank && u.tank->Builder() && !u.work && int(i)!=controlled)
+			return &u;
+	}
+	return nullptr;
+}
+
+bool Mission::Build(int side, Vec3 p, Structure type, bool preview)
+{
+	auto* worker = Builder(unsigned(side));
+	if (!worker || !CanBuild(side,p,type,worker)) return false;
+	// Work from the edge. Check connectivity once on confirmation, not every frame.
+	const float reach = type>=Structure::Garage ? 12.f : 7.f;
+	const auto start = worker->Position();
+	Vec3 approach{};
+	float shortest = 1e6f;
+	for (Vec3 direction : {Vec3{1,0,0},Vec3{-1,0,0},Vec3{0,0,1},Vec3{0,0,-1}})
+	{
+		const auto cell = tracks.Index(p+direction*reach);
+		const auto at = tracks.Position(cell);
+		if (tracks.blocked[unsigned(cell)] || Range(at,p)<reach-1.5f) continue;
+		if (!preview && tracks.Distances(cell)[unsigned(tracks.Index(start))]>10000) continue;
+		if (Range(start,at)<shortest) { approach = at; shortest = Range(start,at); }
+	}
+	if (shortest==1e6f) return false;
 	if (preview) return true;
-	p.y = 0;
-	Construct(unsigned(side),type,p);
-	RefreshRoutes();
-	force.plastik -= cost;
+	armies[unsigned(side)].plastik -= Cost(type);
+	worker->work = Construction{type,p};
+	worker->order = {approach};
+	worker->tank->patrol.target = start;
 	return true;
+}
+
+void Mission::CancelWork(SquadMember& member)
+{
+	if (!member.work) return;
+	armies[unsigned(member.soldier->team)].plastik += Cost(member.work->type);
+	member.work.reset();
+	if (member.soldier->team==Team::Green) Notify("Construction cancelled   /   PLASTIK returned");
+}
+
+void Mission::Work(SquadMember& member, float dt)
+{
+	auto& job = *member.work;
+	const auto side = unsigned(member.soldier->team);
+	if (owners[unsigned(Tile(job.point))]!=int(side)) { CancelWork(member); return; }
+	if (Range(member.Position(),member.order.goal)>1.1f) return;
+	job.elapsed += dt;
+	if (job.elapsed<job.Duration()) return;
+	if (!CanBuild(int(side),job.point,job.type,&member)) { CancelWork(member); return; }
+	Construct(side,job.type,job.point);
+	member.work.reset();
+	RefreshRoutes();
+	if (!side) Notify("Construction complete");
 }
 
 void Mission::Construct(unsigned side, Structure type, Vec3 p)
@@ -171,7 +236,7 @@ void Mission::DamageBuilding(std::size_t index, int damage)
 	if (b.health) return;
 	auto& force = armies[unsigned(b.side)];
 	map.physics.remove_kinematic_box(b.body);
-	map.Shatter(b.point,Team(b.side),b.Radius(),b.Height());
+	map.Shatter(b.point,Team(b.side),b.type,ticks);
 	const int tile = Tile(b.point);
 	if (b.type==Structure::Generator)
 	{
@@ -215,10 +280,19 @@ void Mission::Strike(Team attacker, std::optional<std::size_t> body, Vec3 hit, i
 void Mission::Rebuild(unsigned side)
 {
 	auto& force = armies[side];
-	if (force.sites[0].built && force.plants) return;
-	const auto type = force.sites[0].built ? Structure::Generator : Structure::Barracks;
+	auto& hq = force.Site(Facility::HQ);
+	if (hq.built && !force.builders && hq.queue.empty())
+	{
+		Purchase(int(side),VehicleKind::Bulldozer,hq.rally);
+		return;
+	}
+	if (!Builder(side)) return;
 	const auto home = map.flags[side]->home;
-	const auto preferred = type==Structure::Barracks ? Map::Barracks(Team(side)) :
+	const auto type = !hq.built ? Structure::HQ : !force.sites[0].built ? Structure::Barracks :
+		!force.plants ? Structure::Generator : Structure::Depot;
+	if (type==Structure::Depot) return;
+	const auto preferred = type==Structure::HQ ? Map::Headquarters(Team(side)) :
+		type==Structure::Barracks ? Vec3{home.x<0 ? -127.f : 127.f,0,home.z<0 ? -99.f : 99.f} :
 		Vec3{home.x<0 ? -152.f : 152.f,0,home.z<0 ? -100.f : 100.f};
 	if (owners[unsigned(Tile(preferred))]<0) Buy(int(side),preferred);
 	if (std::ranges::find(owners,int(side))==owners.end()) Buy(int(side),home);

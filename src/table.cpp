@@ -49,7 +49,7 @@ simplegl::MeshData Desktop()
 	return mesh;
 }
 
-Vec3 Map::Barracks(Team team)
+Vec3 Map::Headquarters(Team team)
 {
 	return {unsigned(team)<2 ? -146.f : 146.f,0,team==Team::Green || team==Team::Gray ? 78.f : -78.f};
 }

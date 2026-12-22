@@ -103,7 +103,7 @@ void Tank::Update(float seconds, std::minstd_rand& random)
 
 std::optional<Shot> Tank::AimCannon(float yaw, float elevation, bool fire, bool reload_requested)
 {
-	if (!armor) return {};
+	if (!armor || Builder()) return {};
 	previous_yaw = turret_yaw;
 	turret_yaw = std::remainder(yaw-patrol.heading,full_turn);
 	pitch = std::clamp(elevation,Airborne() ? -1.45f : -.32f,.95f);

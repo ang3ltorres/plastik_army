@@ -44,9 +44,9 @@ public:
 	void Draw(const DrawContext& context) const;
 
 	Map(simplegl::Renderer3D& renderer, const std::string& asset_directory, const simplegl::MeshData& terrain_data, bool desktop = false);
-	static constexpr int teamSize = 16;
+	static constexpr int teamSize = 18;
 	void Deploy();
-	static simplegl::Vec3 Barracks(Team team);
+	static simplegl::Vec3 Headquarters(Team team);
 	Tank& SpawnVehicle(Team team, VehicleKind kind, simplegl::Vec3 start);
 	void Populate();
 	void AssignTeams(const BaseTeams& teams);
@@ -61,13 +61,14 @@ public:
 	std::array<Flag*, 4> flags{};
 	void UpdateCollisions(bool simulate_world);
 
-	simplegl::Mesh3D terrain, paint, ring, barracks, garage, airfield;
+	simplegl::Mesh3D terrain, paint, ring;
+	std::array<BuildingModel,6> structures;
 	simplegl::PhysicsWorld physics;
 	std::vector<Remains> remains;
 	std::minstd_rand debrisRandom{std::random_device{}()};
 	void Fall(simplegl::Vec3 feet, float yaw, Motion motion, Team team, simplegl::Vec3 hit);
 	void Wreck(const Tank& vehicle);
-	void Shatter(simplegl::Vec3 point, Team team, float radius, float height);
+	void Shatter(simplegl::Vec3 point, Team team, Structure type, int ticks);
 	void Step(Player& player);
 	NavigationGrid navigation;
 
@@ -75,7 +76,7 @@ public:
 	simplegl::Mesh3D cube;
 	SoldierModel soldier;
 	TankModel tank;
-	std::array<std::optional<TankModel>,3> models;
+	std::array<std::optional<TankModel>,4> models;
 	simplegl::Mesh3D intact_barrel;
 	simplegl::Mesh3D destroyed_barrel;
 	std::vector<std::unique_ptr<WorldEntity>> entities;
