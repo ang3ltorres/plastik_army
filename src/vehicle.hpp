@@ -45,6 +45,7 @@ public:
 	void SetNetworkPose(const ActorPose& pose) override;
 
 	static constexpr float drive_speed = 12.f, steering_speed = 1.5f;
+	bool manual{}; // Mission crews steer and aim explicitly.
 	Marksman* ai_gunner{};
 	void Damage(int amount);
 	[[nodiscard]] std::optional<Shot> AimCannon(float yaw, float elevation, bool fire, bool reload_requested);

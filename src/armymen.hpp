@@ -112,6 +112,7 @@ public:
 	const SoldierModel& model;
 	mutable SoldierAnimation animation;
 	Agent brain;
+	bool parked{}; // Reserve, crew member or currently under direct control.
 	float heading{};
 	Tank* assignment{};
 	int objective{};

@@ -40,17 +40,18 @@ static simplegl::MeshData make_unit_cube()
 	return cube;
 }
 
-Map::Map(simplegl::Renderer3D& renderer, const std::string& assets, const BaseTeams& teams) :
-	Map(renderer, assets, simplegl::load_gltf((assets + "map_002.glb").c_str(),
-		{.load_normals = true, .load_textures = true}))
+Map::Map(simplegl::Renderer3D& renderer, const std::string& assets, const BaseTeams& teams, bool desktop) :
+	Map(renderer, assets, desktop ? Desktop() : simplegl::load_gltf((assets + "map_002.glb").c_str(),
+		{.load_normals = true, .load_textures = true}), desktop)
 {
-	AssignTeams(teams);
+	if (!desktop) AssignTeams(teams);
 }
 
-Map::Map(simplegl::Renderer3D& renderer, const std::string& assets, const simplegl::MeshData& terrain_data) :
+Map::Map(simplegl::Renderer3D& renderer, const std::string& assets, const simplegl::MeshData& terrain_data, bool desktop) :
 	terrain(renderer.create_mesh(terrain_data)),
 	physics(terrain_data),
-	navigation(physics, {-378,-1.83332f,-510}, 229, 229, 3.0f),
+	navigation(physics, desktop ? simplegl::Vec3{-80,0,-56} : simplegl::Vec3{-378,-1.83332f,-510},
+		desktop ? 81 : 229, desktop ? 57 : 229, desktop ? 2.f : 3.f),
 	cube(renderer.create_mesh(make_unit_cube())),
 	soldier(renderer, (assets + "sarge.glb").c_str()),
 	tank(renderer, (assets + "tank.glb").c_str()),
@@ -60,7 +61,8 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets, const simple
 	destroyed_barrel(renderer.create_mesh(simplegl::load_gltf((assets + "petrol_barrel.glb").c_str(),
 		{.load_normals = true, .load_textures = true, .root_node = "1"})))
 {
-	Populate();
+	if (desktop) Deploy();
+	else Populate();
 }
 
 void Map::AssignTeams(const BaseTeams& teams)

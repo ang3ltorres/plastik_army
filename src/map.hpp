@@ -12,6 +12,7 @@
 #include <vector>
 
 class PetrolBarrel;
+simplegl::MeshData Desktop();
 
 struct Flag final : WorldEntity
 {
@@ -33,13 +34,14 @@ struct Flag final : WorldEntity
 class Map
 {
 public:
-	Map(simplegl::Renderer3D& renderer, const std::string& asset_directory, const BaseTeams& teams = default_teams);
+	Map(simplegl::Renderer3D& renderer, const std::string& asset_directory, const BaseTeams& teams = default_teams, bool desktop = false);
 
 	[[nodiscard]] simplegl::PhysicsWorld& Physics() noexcept { return physics; }
 	[[nodiscard]] std::span<const std::unique_ptr<WorldEntity>> Entities() const noexcept { return entities; }
 	void Draw(const DrawContext& context) const;
 
-	Map(simplegl::Renderer3D& renderer, const std::string& asset_directory, const simplegl::MeshData& terrain_data);
+	Map(simplegl::Renderer3D& renderer, const std::string& asset_directory, const simplegl::MeshData& terrain_data, bool desktop = false);
+	void Deploy();
 	void Populate();
 	void AssignTeams(const BaseTeams& teams);
 	[[nodiscard]] simplegl::Vec3 PlayerSpawn(std::size_t slot) const;

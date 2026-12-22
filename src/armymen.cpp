@@ -261,7 +261,7 @@ Marksman::Marksman(simplegl::PhysicsWorld& world, const SoldierModel& soldier, T
 
 bool Marksman::Active() const
 {
-	return brain.task != Agent::Task::Drive && brain.task != Agent::Task::Recover;
+	return !parked && brain.task != Agent::Task::Drive && brain.task != Agent::Task::Recover;
 }
 
 void Marksman::Hit()
@@ -277,6 +277,7 @@ void Marksman::Hit()
 
 void Marksman::Update(float seconds, std::minstd_rand&)
 {
+	if (parked) return;
 	Tick(seconds);
 	if (!health) return;
 	if (brain.task == Agent::Task::Recover) brain = {};

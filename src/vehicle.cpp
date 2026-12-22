@@ -77,6 +77,7 @@ void Tank::Update(float seconds, std::minstd_rand& random)
 		if ((repair -= seconds) <= 0) { armor = 20; shells = 12; magazines = 3; reload = 0; }
 		return;
 	}
+	if (manual) return;
 	if (driver && !human_driver) Vehicle::Update(seconds, random);
 	if (driver && !gunner)
 	{
