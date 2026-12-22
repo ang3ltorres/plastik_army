@@ -1,6 +1,6 @@
 # Four Flags
 
-The default mission takes place on a 320 × 220 desk. Green starts southwest, Tan northwest, Blue northeast and Gray southeast. Each has a flag, six infantry, four crewed vehicles and two open roster slots. You command Green.
+The default mission takes place on a 320 × 220 desk. Green starts southwest, Tan northwest, Blue northeast and Gray southeast. Each has a flag, six infantry, four crewed vehicles, two rifleman openings and four extra vehicle slots. You command Green.
 
 ## Scoring
 
@@ -23,6 +23,20 @@ Start by sending squad 1 north to Tan, with a jeep escort. Send squad 2 east tow
 | Double click, Tab | Possess clicked unit, toggle first selected live unit |
 | B, G, T | Buy land, place a generator, place a field depot |
 | R, F | Recruit, resupply |
+| V | Open or close the motor pool |
+
+## Motor pool
+
+Choose a vehicle, then click clear owned ground. Small green squares suggest possible parking spots. Right click cancels. A valid placement spends PLASTIK immediately and selects the new crew. Right click to order them or press Tab to drive. Groups 3–6 include new vehicles of the same type.
+
+| Vehicle | PLASTIK |
+| --- | --- |
+| Jeep | 55 |
+| Helicopter | 85 |
+| Tank | 90 |
+| Plane | 100 |
+
+The price includes a driver. Each team can add four vehicles in any mix, independently of rifleman production. Keep the parking space clear for the vehicle to return after destruction. Buy more land if your starting plots fill up.
 
 ## Territory and PLASTIK
 

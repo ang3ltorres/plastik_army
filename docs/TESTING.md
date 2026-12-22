@@ -17,6 +17,7 @@ The optional Python script links the existing GCC Unix Makefiles objects with a 
 ```sh
 export SDL_VIDEO_DRIVER=x11
 xvfb-run -a python3 tools/check_mission.py
+xvfb-run -a build/mission_check shop
 xvfb-run -a build/mission_check arsenal
 xvfb-run -a build/mission_check traffic
 xvfb-run -a build/mission_check destruction
@@ -24,7 +25,7 @@ xvfb-run -a build/mission_check idle
 xvfb-run -a build/mission_check attack
 ```
 
-The short exercise checks routes to every corner, possession, all weapon selections, continuing orders, driver seats, recovery, production, land purchase, footprint rejection, both structures, flag delivery, carrier death, time expiry, result drawing and restart. The arsenal exercise tests explosive damage, friendly exclusion, projectile arcs, fire range, all new vehicles, airborne dismount refusal, hover and orbit. Traffic tests squad passage and yielding.
+The short exercise checks routes to every corner, possession, all weapon selections, continuing orders, driver seats, recovery, production, land purchase, footprint rejection, both structures, flag delivery, carrier death, time expiry, result drawing and restart. The arsenal exercise tests explosive damage, friendly exclusion, projectile arcs, fire range, all new vehicles, airborne dismount refusal, hover and orbit. Traffic tests squad passage and yielding. The shop exercise covers all four types, footprint and funds checks, occupied parking, crew possession, duplicate vehicle formations, simultaneous recruitment, the purchase limit and AI spending.
 
 Full runs omit frame pacing. Idle should lose. Attack issues orders every five seconds and invests in production and supply. Both log all four scores and carrier IDs, with 99 for a flag at home. Inspect results for stalemates and pacing. The scripts do not require any specific team to win.
 

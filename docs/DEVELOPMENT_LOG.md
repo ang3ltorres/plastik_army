@@ -36,3 +36,9 @@ Converted local single-page PS1 textures and polygon data with tools/arsenal.py.
 Muted Xvfb runs showed missing lowercase HUD glyphs and aircraft geometry intruding into the camera. Expanded the glyph set and hid the local aircraft mesh in its gun view. Retested both aircraft, terrain placement, the textured rifle, held semi versus automatic fire, crew changes and restart. The short mission, arsenal, traffic and destruction exercises passed. No playtest used an audio device.
 
 The next 720-second scripted attack with circling planes ended 13/18/14/16 before depots were added. Verified depot purchase on a newly claimed plot with SDL input. The jeep gun intersected its operator camera, so the local jeep is hidden in direct view as well. A repeat drive confirmed clear sights. The result tests exercise a timed tie, a Gray win and Green delivering the decisive flag.
+
+## Motor pool
+
+Added V for immediate purchases on owned land, with four additional crews per team. A muted Xvfb input run bought a plane for 100 PLASTIK, entered it with Tab and reached 12 m altitude. An initial footprint test rejected a helicopter near the rim because it applied clearance twice. Parking now samples terrain elevation at its edges and keeps the vehicle grid check at the center.
+
+The muted shop, mission, arsenal, traffic and destruction checks passed. The shop test advances spending to an eligible AI wave and checks independent infantry production while buying all four vehicle types. Full match pacing with the new economy remains unmeasured.
