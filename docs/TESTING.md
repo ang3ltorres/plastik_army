@@ -8,7 +8,7 @@ cmake --build build --parallel 8 --target plastik_army
 ./build/plastik_army --mute
 ```
 
-Use --mute during all tests. This skips the audio engine entirely. Omit it for normal play. It also works with --skirmish and --lan.
+Use --mute during all tests. This skips the audio engine entirely. Omit it for normal play. It also works with --lan.
 
 ## Silent simulation checks
 
@@ -32,7 +32,26 @@ The short exercise checks routes to every corner, possession, all weapon selecti
 
 Full runs omit frame pacing. Idle should lose. Attack issues orders every five seconds and invests in production and supply. Both log all four scores and carrier IDs, with 99 for a flag at home. Inspect results for stalemates and pacing. The scripts do not require any specific team to win.
 
-For manual checks, try drag and Shift selection, Ctrl+4 then 4, patrol, zoom and Home. Double click a soldier, fire, reload and return with Tab. Select the HQ, train a bulldozer, wait 12 seconds, then press 7. Use B to buy the next plot north of the northeast corner of Green territory. With the bulldozer selected, place a garage there with V. Wait for completion. Select the garage, order a tank once you have 90 PLASTIK and wait 24 seconds. Select 3 and press Tab to drive. Fire, dismount, reboard and press Tab again. Pause with Escape and restart with F5. Check the original map with --mute --skirmish, and host and join with --mute --lan and --mute --lan 127.0.0.1.
+For manual checks, try drag and Shift selection, Ctrl+4 then 4, patrol, zoom and Home. Double click a soldier, fire, reload and return with Tab. Select the HQ, train a bulldozer, wait 12 seconds, then press 7. Use B to buy the next plot north of the northeast corner of Green territory. With the bulldozer selected, place a garage there with V. Wait for completion. Select the garage, order a tank once you have 90 PLASTIK and wait 24 seconds. Select 3 and press Tab to drive. Fire, dismount, reboard and press Tab again. In solo play, pause with Escape and restart with F5.
+
+## LAN
+
+Use matching binaries and assets on a trusted local network. Run these in separate terminals on the same PC.
+
+```sh
+./build/plastik_army --mute --lan
+./build/plastik_army --mute --lan 127.0.0.1
+```
+
+For another PC replace 127.0.0.1 with the host’s LAN IPv4 address. UDP defaults to 24680. Append --port 25000 to both commands to change it. Wait for two players on the briefing card and press Enter in the host window. Switch focus between the windows. Give Tan a move order, train a Green bulldozer, take Sarge with C, fire and return with Tab. Check for matching actors and independent selections. Join a third client mid-round and disconnect it in direct control. Watch the host log for slot changes. Esc on the host ends the match.
+
+After rebuilding, exercise eight independent processes on loopback with an ephemeral UDP port.
+
+```sh
+SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_lan.py
+```
+
+This accelerated exercise covers ownership rejection, simultaneous possession requests, direct movement and firing, builders, barracks, recruitment and formation orders. It runs 7,201 ticks and checks for divergence every 120 ticks. It needs a display and launches muted. Test across physical machines separately. Different physics builds or floating-point behavior can diverge. Late joins replay from tick zero, so startup cost grows with match age.
 
 The destruction exercise kills a rifleman and destroys a tank in the same tick. It checks turret and cannon flight, ray clearance at the wreck site, landing, Jolt body release at tick 600, a fixed pose through tick 3600, half coverage at tick 3690 and deletion at tick 3780. It requires the sibling simplegl branch feat/physics-debris.
 

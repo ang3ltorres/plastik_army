@@ -1,8 +1,8 @@
 # Continue here
 
-Read AGENTS.md and the other docs first. Game branch feat/four-flags uses sibling simplegl on feat/physics-debris. Mute every test. Four Flags is separate from skirmish and LAN.
+Read AGENTS.md and the other docs first. Game branch feat/four-flags uses sibling simplegl on feat/physics-debris. Mute every test. Four Flags is the only mode. Solo and LAN share the mission.
 
-Rebuild and run the eight short checks in TESTING.md. Repeat idle and attack after balance changes. The scripted attack orders a bulldozer, builds barracks, recruits infantry and orders flag runs. Compare it with a mixed strategy including a jeep escort, aircraft and human-controlled Sarge. Inspect the difference between north/south and east/west raids and when AI teams invest in each factory.
+Rebuild and run the eight short checks and tools/check_lan.py in TESTING.md. Test on two Linux PCs with the same GCC build and assets. Check late entry during heavy combat, disconnect while piloting and delayed input under packet loss. Record the first mismatched tick if a client reports divergence. Measure late-join replay time before considering periodic checkpoints. Repeat idle and attack after balance changes. The scripted attack orders a bulldozer, builds barracks, recruits infantry and orders flag runs. Compare it with a mixed strategy including a jeep escort, aircraft and human-controlled Sarge. Inspect the difference between north/south and east/west raids and when AI teams invest in each factory.
 
 For a manual opening, click HQ then Bulldozer. After delivery use 7 and N to build near (-127,99). Check the ghost, approach and completion. After 7 and B, claim the plot around (-130,60) and use V near (-127,58). Try Supr while zoomed in on each building and check plot ownership. Test what happens if a route changes while a builder is traveling. Consider explicit notifications for an inaccessible job or the loss of all construction capability. Losing HQ and all working bulldozers currently cuts off rebuilding.
 

@@ -1,20 +1,26 @@
 # Four Flags
 
-The default mission takes place on a 320 × 220 desk. Green starts southwest, Tan northwest, Blue northeast and Gray southeast. You command Green. Each team begins with a flag, an HQ, one generator, two riflemen, Sarge and 400 PLASTIK. No vehicles start on the field. AI teams train bulldozers and build their own barracks. The AI plans its first offensive after 45 seconds and reviews orders every 45 seconds.
+The default mission takes place on a 320 × 220 desk. Green starts southwest, Tan northwest, Blue northeast and Gray southeast. In solo play you command Green. Each team begins with a flag, an HQ, one generator, two riflemen, Sarge and 400 PLASTIK. No vehicles start on the field. AI teams train bulldozers and build their own barracks. The AI plans its first offensive after 45 seconds and reviews orders every 45 seconds.
 
-Sarge has 12 health, triple a rifleman's four, and starts with an M-60. The gold S marks Green's captain. Press C in command view to take control. He follows explicit player orders and never automatically selects a target or runs home with a flag. The other teams command their own captains.
+Sarge has 12 health, triple a rifleman's four, and starts with an M-60. The gold S marks your captain. Press C in command view to take control. He follows explicit player orders and never automatically selects a target or runs home with a flag. The other teams command their own captains.
+
+## LAN play
+
+The host takes Green. The next three slots command Tan, Blue and Gray. Slots five through eight are a second commander on each team in the same order. Each pair shares its army, production queues and PLASTIK. Selections, control groups, cameras and possession are individual. A soldier or vehicle under direct control shows an FPS label and cannot be commandeered by a teammate.
+
+The host presses Enter to start. Players may join during the round. Computers run unoccupied factions. Esc leaves a LAN match immediately. Leaving as host ends the session for everyone. A new hosted round requires clients to reconnect.
 
 ## Scoring
 
-Send a soldier into an opposing base's dashed ring. One runner picks up the flag and heads home. A carried flag has a gold outline in command view. In direct control follow the HOME bearing. Returning it to your own ring scores one point and awards 25 PLASTIK, even when your own flag is away. Carriers cannot board. Killing a carrier instantly returns the flag. First to 8 wins, otherwise the highest score after 12 minutes wins. Tied leaders draw. Enter restarts after the result.
+Send a soldier into an opposing base's dashed ring. One runner picks up the flag and heads home. A carried flag has a gold outline in command view. In direct control follow the HOME bearing. Returning it to your own ring scores one point and awards 25 PLASTIK, even when your own flag is away. Carriers cannot board. Killing a carrier instantly returns the flag. First to 8 wins, otherwise the highest score after 12 minutes wins. Tied leaders draw. Enter restarts after the result in solo play.
 
-Click the green HQ, then Bulldozer. After 12 seconds press 7, then N and click a green preview near the southeast of your starting plots. Wait for the bulldozer to arrive and finish the barracks. Send squad 1 north to Tan and train reinforcements for squad 2. Keep Sarge at home or lead a raid toward Gray. Take over a runner with Tab. A second Tab returns to command. Ordinary riflemen resume the flag run. A group movement order leaves the carrier heading home. Select just the carrier to reroute them.
+For a solo opening, click the green HQ, then Bulldozer. After 12 seconds press 7, then N and click a green preview near the southeast of your starting plots. Wait for the bulldozer to arrive and finish the barracks. Send squad 1 north to Tan and train reinforcements for squad 2. Keep Sarge at home or lead a raid toward Gray. Take over a runner with Tab. A second Tab returns to command. Ordinary riflemen resume the flag run. A group movement order leaves the carrier heading home. Select just the carrier to reroute them.
 
 ## Command
 
 | Input | Action |
 | --- | --- |
-| Enter, Esc, F5 | Start or resume, pause, restart from pause |
+| Enter, Esc, F5 | Solo start or resume, pause, restart from pause |
 | WASD, wheel, Home | Pan, zoom toward cursor, reset |
 | Click or drag, Shift | Select, box select, toggle additional units |
 | Q, 1, 2 | All, first squad, second squad with recruits |

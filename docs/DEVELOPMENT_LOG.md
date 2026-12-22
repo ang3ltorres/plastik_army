@@ -70,3 +70,15 @@ The first demolition prototype used generic chunks. Replaced them with original 
 All eight short checks passed. The colors check reads back actual GLES output for all four team tints. The demolition scenario covers a live AI firing on a generator, bazooka damage, plot release and multiple debris assemblies through the ten-second freeze. A test placement exactly on the plot boundary was sensitive to floating-point rounding. The scripted builders now aim a unit inside the border.
 
 The updated idle simulation ended after 423 seconds at 0/3/2/8. The scripted attack lasted 689 seconds at 4/2/4/8. Gray won both. The active run reached the intended 10–20 minute window. More runs are needed to assess balance.
+
+## 2026-12-22 · Four Flags LAN and vehicle routes
+
+Ground vehicles used to turn in place at each cardinal grid waypoint. They now trace an unobstructed segment to the goal or to a visible bend in the existing distance field. The bulldozer travels at 11.2 units per second, up from 7.28. The controls scenario exercises a 36-unit diagonal in under four seconds, a detour around a book and an actual construction order.
+
+Retired the old skirmish loop, glTF terrain loader, barrel actors, bot logic, separate crew protocol and 40-actor snapshots. Moved the local map_002.glb and its Blender source outside the project to ~/plastik_army_legacy_backup. No proprietary assets were committed. The existing simplegl ENet transport was sufficient.
+
+Four Flags uses host-ordered inputs and fixed simulation ticks. Each team has up to two commanders. Local selections become masks on commands. A team can give orders while its other commander drives or fires. AI handles unoccupied factions. A late join replays the seed and ordered history with historical sounds muted.
+
+The first eight-process exercise exposed a mouse capture stall when several windows tried to possess at once. Moving SDL capture out of simulation and into focused frame handling resolved it. Eight muted processes then passed 7,201 ticks including competing requests for the same captain, firing, ownership checks, construction and production. A separate rendered X11 run put Green and Tan side by side. Green queued a bulldozer, Tan ordered infantry and fired as Sarge, and Blue joined at tick 836 and disconnected at tick 1086. Loopback testing leaves cross-machine determinism and network jitter unverified.
+
+The GCC build and all eight short simulation and rendering checks passed. The CLI rejects --skirmish. The full idle simulation ended at 419 seconds with Green/Tan/Blue/Gray scores of 0/2/1/8. The scripted attack reached the 720-second limit at 3/3/3/7. Gray won both runs.
