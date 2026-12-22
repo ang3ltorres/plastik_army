@@ -33,7 +33,7 @@ struct Flag final : WorldEntity
 class Map
 {
 public:
-	Map(simplegl::Renderer3D& renderer, const std::string& asset_directory);
+	Map(simplegl::Renderer3D& renderer, const std::string& asset_directory, const BaseTeams& teams = default_teams);
 
 	[[nodiscard]] simplegl::PhysicsWorld& Physics() noexcept { return physics; }
 	[[nodiscard]] std::span<const std::unique_ptr<WorldEntity>> Entities() const noexcept { return entities; }
@@ -41,6 +41,9 @@ public:
 
 	Map(simplegl::Renderer3D& renderer, const std::string& asset_directory, const simplegl::MeshData& terrain_data);
 	void Populate();
+	void AssignTeams(const BaseTeams& teams);
+	[[nodiscard]] simplegl::Vec3 PlayerSpawn(std::size_t slot) const;
+	BaseTeams base_teams = default_teams;
 	using Target = PlayerTarget;
 	void UpdateFlags(std::span<const Target> players);
 	void Think(float seconds, std::span<const Target> players);

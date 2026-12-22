@@ -157,8 +157,8 @@ float ArmyMen::RemoteKick(std::uint32_t state)
 	return float((state>>11)&255u)/255.f;
 }
 
-Player::Player(simplegl::PhysicsWorld& world, simplegl::Renderer3D& scene, const char* rifle_path) :
-	ArmyMen(world, {0, -1, 10}, Team::Green), weapon_view(scene, rifle_path)
+Player::Player(simplegl::PhysicsWorld& world, simplegl::Renderer3D& scene, const char* rifle_path, simplegl::Vec3 start) :
+	ArmyMen(world, start, Team::Green), weapon_view(scene, rifle_path)
 {
 }
 

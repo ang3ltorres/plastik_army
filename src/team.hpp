@@ -4,6 +4,9 @@
 #include <array>
 
 enum class Team { Green, Tan, Blue, Gray };
+// Indexed by physical base, in the same order on every peer.
+using BaseTeams = std::array<Team, 4>;
+inline constexpr BaseTeams default_teams{Team::Green, Team::Tan, Team::Blue, Team::Gray};
 inline constexpr std::array team_colors{
 	simplegl::Color{8,156,14}, simplegl::Color{215,166,99},
 	simplegl::Color{6,100,206}, simplegl::Color{155,155,155}

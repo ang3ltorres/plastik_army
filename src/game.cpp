@@ -23,8 +23,8 @@ Game::Game(const MultiplayerOptions& options) :
 	multiplayer(options),
 	renderer({.title = "Plastik Army", .size = {960, 640}, .batch_capacity = 64, .depth_buffer = true}),
 	scene(renderer),
-	map(scene, asset_directory()),
-	player(map.Physics(), scene, (asset_directory() + "rifle.glb").c_str()),
+	map(scene, asset_directory(), multiplayer.base_teams),
+	player(map.Physics(), scene, (asset_directory() + "rifle.glb").c_str(), map.PlayerSpawn(0)),
 	hud_font(renderer, (asset_directory() + "comic.ttf").c_str(),
 		{.pixel_size = 24, .characters = U"ABCDEFGHIJKLMNOPQRSTUVWXYZ:0123456789./-", .atlas_width = 256}),
 	window(SDL_GetWindowFromID(renderer.window_id()))
@@ -284,8 +284,8 @@ void Game::UpdateMultiplayer()
 	{
 		const auto slot = *multiplayer.local_slot;
 		player.team = PlayerTeam(slot);
-		const auto base = map.flags[static_cast<std::size_t>(player.team)]->home;
-		player.spawn = base + simplegl::Vec3{slot % 2 == 0 ? -1.f : 1.f,0.1f,5.f};
+		map.AssignTeams(multiplayer.base_teams);
+		player.spawn = map.PlayerSpawn(slot);
 		player.character.respawn(player.spawn);
 	}
 	network_view = multiplayer.Sample();

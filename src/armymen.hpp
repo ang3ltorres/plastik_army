@@ -77,7 +77,7 @@ struct PlayerView
 class Player final : public ArmyMen
 {
 public:
-	Player(simplegl::PhysicsWorld& world, simplegl::Renderer3D& scene, const char* rifle_path);
+	Player(simplegl::PhysicsWorld& world, simplegl::Renderer3D& scene, const char* rifle_path, simplegl::Vec3 start);
 
 	void Look(float mouse_x, float mouse_y, bool aiming);
 	void Move(float advance, float strafe, bool running);

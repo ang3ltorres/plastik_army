@@ -62,6 +62,7 @@ public:
 	void PublishPlayers();
 	void Apply(const Snapshot& snapshot, Clock::time_point now);
 
+	BaseTeams base_teams = default_teams;
 	MultiplayerOptions::Mode mode;
 	Status status = Status::Offline;
 	std::optional<simplegl::NetworkHost> transport;

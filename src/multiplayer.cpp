@@ -13,7 +13,7 @@
 using namespace std::chrono_literals;
 
 // The connection tag identifies the game and protocol version before assigning a slot.
-static constexpr std::uint32_t protocol = 0x50414e0b;
+static constexpr std::uint32_t protocol = 0x50414e0c;
 static constexpr std::uint32_t full_reason = 1;
 static constexpr std::uint32_t incompatible_reason = 2;
 static constexpr auto snapshot_interval = 50ms;
@@ -127,6 +127,11 @@ static ActorPose interpolate(const ActorPose& from, const ActorPose& to, float a
 
 Multiplayer::Multiplayer(const MultiplayerOptions& options) : mode(options.mode)
 {
+	if (!IsClient())
+	{
+		std::minstd_rand random{std::random_device{}()};
+		std::shuffle(base_teams.begin(), base_teams.end(), random);
+	}
 	if (mode == MultiplayerOptions::Mode::Host)
 	{
 		// Keep one extra transport peer available to return a clear "full" response.
@@ -258,6 +263,7 @@ void Multiplayer::Process(const simplegl::NetworkEvent& event, Clock::time_point
 			PacketWriter reply;
 			reply.Word(static_cast<std::uint32_t>(Message::Welcome));
 			reply.Word(static_cast<std::uint32_t>(connection.slot));
+			for (Team team : base_teams) reply.Word(static_cast<std::uint32_t>(team));
 			if (!transport->send(event.peer, reply.Bytes(), true)) transport->disconnect(event.peer);
 			return;
 		}
@@ -310,7 +316,11 @@ void Multiplayer::Process(const simplegl::NetworkEvent& event, Clock::time_point
 	if (message == Message::Welcome && status == Status::Connecting)
 	{
 		const auto slot = packet.Word();
-		if (!packet.Done() || slot == 0 || slot >= capacity) return;
+		BaseTeams teams;
+		for (auto& team : teams) team = static_cast<Team>(packet.Word());
+		if (!packet.Done() || slot == 0 || slot >= capacity ||
+			!std::ranges::is_permutation(teams, default_teams)) return;
+		base_teams = teams;
 		local_slot = slot;
 		status = Status::Connected;
 		// Wait until the next update, after the game has placed the player at their spawn.

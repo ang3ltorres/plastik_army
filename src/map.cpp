@@ -40,10 +40,11 @@ static simplegl::MeshData make_unit_cube()
 	return cube;
 }
 
-Map::Map(simplegl::Renderer3D& renderer, const std::string& assets) :
+Map::Map(simplegl::Renderer3D& renderer, const std::string& assets, const BaseTeams& teams) :
 	Map(renderer, assets, simplegl::load_gltf((assets + "map_002.glb").c_str(),
 		{.load_normals = true, .load_textures = true}))
 {
+	AssignTeams(teams);
 }
 
 Map::Map(simplegl::Renderer3D& renderer, const std::string& assets, const simplegl::MeshData& terrain_data) :
@@ -62,17 +63,46 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets, const simple
 	Populate();
 }
 
+void Map::AssignTeams(const BaseTeams& teams)
+{
+	// Keep entities in sector order for LAN snapshots. Only ownership changes.
+	BaseTeams owner;
+	for (std::size_t i = 0; i < teams.size(); ++i)
+		owner[static_cast<std::size_t>(base_teams[i])] = teams[i];
+	const auto previous = flags;
+	for (std::size_t i = 0; i < previous.size(); ++i)
+	{
+		previous[i]->team = owner[i];
+		flags[static_cast<std::size_t>(owner[i])] = previous[i];
+	}
+	for (auto* unit : units)
+	{
+		unit->team = owner[static_cast<std::size_t>(unit->team)];
+		unit->objective = int(owner[static_cast<std::size_t>(unit->objective)]);
+	}
+	for (auto& tank_body : tanks)
+		tank_body.actor->team = owner[static_cast<std::size_t>(tank_body.actor->team)];
+	base_teams = teams;
+}
+
+simplegl::Vec3 Map::PlayerSpawn(std::size_t slot) const
+{
+	const auto base = flags[static_cast<std::size_t>(PlayerTeam(slot))]->home;
+	return base + simplegl::Vec3{slot % 2 == 0 ? -1.f : 1.f, 0.1f, 6.f};
+}
+
 void Map::Populate()
 {
 	constexpr float building_floor_y = -1.50f;
 	constexpr float road_y = -1.83332f;
-	// Barracks, western plain, southern perimeter and eastern lowlands.
-	struct Sector { float x, z; std::array<float,2> lanes; float start, end; };
+	// North to south, inside the perimeter. Each tank needs room to turn at both ends.
+	struct Lane { float x, start, end; };
+	struct Sector { float x, z; std::array<Lane,2> lanes; };
 	constexpr std::array sectors{
-		Sector{0,-21, {-8,4}, -42,-118},
-		Sector{-288,-102, {-312,-264}, -102,-186},
-		Sector{-210,-390, {-231,-176}, -390,-312},
-		Sector{210,-192, {235,255}, -192,-291}
+		Sector{-72,-330, {Lane{-65,-318,-245}, Lane{-76,-294,-243}}},
+		Sector{ 42,-258, {Lane{ 30,-248,-273}, Lane{ 53,-248,-270}}},
+		Sector{ 30,-129, {Lane{ 21,-143,-129}, Lane{ 30,-108, -89}}},
+		Sector{-75,   6, {Lane{-70, -18, -36}, Lane{-41,   6,  -4}}}
 	};
 	const auto ground = [&](float x, float z) {
 		const float y = 6 - 14*physics.cast_ray({x,6,z},{0,-14,0}).value();
@@ -97,14 +127,14 @@ void Map::Populate()
 		};
 		for (int j = 0; j < 4; ++j)
 		{
-			auto* runner = recruit(base + simplegl::Vec3{float(j)*3.f-4.5f,0,3.f});
+			// Two columns fit the narrow southern alley. Players use the third row.
+			auto* runner = recruit(base + simplegl::Vec3{j % 2 == 0 ? -1.f : 1.f, 0, j < 2 ? 2.f : 4.f});
 			runner->objective = int(i) ^ (1 + j % 3);
 		}
-		// Separate lanes leave room for the hull to turn at either end.
-		for (float x : sector.lanes)
+		for (const auto& [x, from, to] : sector.lanes)
 		{
-			const auto start = ground(x,sector.start);
-			auto vehicle = std::make_unique<Tank>(tank, start, ground(x,sector.end));
+			const auto start = ground(x,from);
+			auto vehicle = std::make_unique<Tank>(tank, start, ground(x,to));
 			vehicle->team = team;
 			auto* driver = recruit(start + simplegl::Vec3{x < sector.x ? -4.5f : 4.5f,0,0});
 			driver->assignment = vehicle.get();
