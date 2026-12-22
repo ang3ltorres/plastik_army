@@ -4,8 +4,10 @@
 #include <algorithm>
 #include <cmath>
 
-void SpatialEffect::Load(simplegl::AudioEngine& audio, const char* path)
+void SpatialEffect::Load(simplegl::AudioEngine& audio, const char* path, unsigned voices)
 {
+	clear.resize(std::max(1u, voices));
+	muffled.resize(std::max(1u, voices / 2));
 	for (auto& voice : clear) voice = audio.load_sound(path);
 	for (auto& voice : muffled) voice = audio.load_sound(path, {.low_pass_hz = 950.f});
 }
@@ -15,7 +17,7 @@ void SpatialEffect::Play(const simplegl::PhysicsWorld& world, const PlayerView& 
 {
 	const auto offset = source - listener.eye;
 	const float distance = std::sqrt(simplegl::dot(offset, offset));
-	if (distance >= reach) return;
+	if (clear.empty() || distance >= reach) return;
 
 	// Sample once at emission. Trim the ray to avoid grazing the listener or muzzle.
 	const bool blocked = distance > 2.f && world.cast_ray(

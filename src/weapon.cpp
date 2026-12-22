@@ -11,8 +11,10 @@ void ShotEffects::Add(const Shot& shot)
 	next = (next + 1) % projectiles.size();
 }
 
-void ShotEffects::Update(Map& map, float seconds, bool apply_damage, Player& player)
+void ShotEffects::Update(Map& map, float seconds, bool apply_damage, Player& player,
+	std::span<const PlayerTarget> remotes)
 {
+	impact_count = 0;
 	for (auto& projectile : projectiles)
 	{
 		if (projectile.remaining <= 0.0f)
@@ -38,10 +40,9 @@ void ShotEffects::Update(Map& map, float seconds, bool apply_damage, Player& pla
 			}
 		}
 		// Clip the swept bullet against the nearest opposing soldier.
-		const auto intersect = [&](const ArmyMen& soldier) {
-			if (soldier.team == projectile.team) return false;
-			const auto local = projectile.position - soldier.character.feet();
-			const float height = ArmyMen::StanceFor(soldier.motion).capsule.height;
+		const auto intersect = [&](Team team, simplegl::Vec3 feet, float height) {
+			if (team == projectile.team) return false;
+			const auto local = projectile.position - feet;
 			const float t = std::clamp(-(local.x*step.x + local.z*step.z) /
 				std::max(1e-8f, step.x*step.x + step.z*step.z), 0.f, 1.f);
 			const auto point = local + step*t;
@@ -50,19 +51,36 @@ void ShotEffects::Update(Map& map, float seconds, bool apply_damage, Player& pla
 			hit = t;
 			return true;
 		};
+		bool hurt = false;
+		std::size_t remote_slot = 0;
 		for (auto* unit : map.units)
-			if (unit->Active() && intersect(*unit)) target = unit;
-		if (player.health && !player.mounted && intersect(player))
 		{
-			body.reset();
+			if (!unit->Active() || !intersect(unit->team, unit->character.feet(),
+				ArmyMen::StanceFor(unit->motion).capsule.height)) continue;
+			target = unit;
+			hurt = true;
+		}
+		for (const auto& remote : remotes)
+		{
+			if (!intersect(remote.team, remote.feet, remote.height)) continue;
 			target = nullptr;
-			for (int i = 0; i < (projectile.shell ? ArmyMen::full_health : 1); ++i) player.Hit();
+			body.reset();
+			hurt = true;
+			remote_slot = remote.slot;
+		}
+		if (player.health && !player.mounted && intersect(player.team, player.character.feet(),
+			ArmyMen::StanceFor(player.motion).capsule.height))
+		{
+			target = &player;
+			hurt = true;
+			remote_slot = 0;
 		}
 		if (hit)
 		{
 			if (apply_damage && target)
 			{
-				for (int i = 0; i < (projectile.shell ? 5 : 1); ++i) target->Hit();
+				const int damage = projectile.shell ? (hurt ? ArmyMen::full_health : 5) : 1;
+				for (int i = 0; i < damage; ++i) target->Hit();
 			}
 			else if (apply_damage && body)
 			{
@@ -74,6 +92,7 @@ void ShotEffects::Update(Map& map, float seconds, bool apply_damage, Player& pla
 			projectile.position = projectile.position + step * *hit;
 			projectile.remaining = 0.0f;
 			projectile.impact_time = 0.12f;
+			if (apply_damage) impacts[impact_count++] = {projectile.position, hurt, projectile.shell, remote_slot};
 		}
 		else
 		{

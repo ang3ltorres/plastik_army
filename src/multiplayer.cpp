@@ -13,12 +13,12 @@
 using namespace std::chrono_literals;
 
 // The connection tag identifies the game and protocol version before assigning a slot.
-static constexpr std::uint32_t protocol = 0x50414e0a;
+static constexpr std::uint32_t protocol = 0x50414e0b;
 static constexpr std::uint32_t full_reason = 1;
 static constexpr std::uint32_t incompatible_reason = 2;
 static constexpr auto snapshot_interval = 50ms;
 static constexpr auto pose_heartbeat = 100ms;
-enum class Message : std::uint32_t { Welcome = 1, Pose, Snapshot, Players, Shot };
+enum class Message : std::uint32_t { Welcome = 1, Pose, Snapshot, Players, Shot, Impact };
 
 static_assert(std::numeric_limits<float>::is_iec559 && sizeof(float) == sizeof(std::uint32_t));
 static_assert((2 + Multiplayer::capacity * 7 + Multiplayer::actor_capacity * 6) * sizeof(std::uint32_t)
@@ -153,7 +153,7 @@ void Multiplayer::Update(const ActorPose& local, std::span<const ActorPose> acto
 
 	simplegl::NetworkEvent event;
 	// Bound the work done per frame if many packets arrive together.
-	for (unsigned i = 0; i < 64 && transport->poll(event); ++i) Process(event, now);
+	for (unsigned i = 0; i < events_per_frame && transport->poll(event); ++i) Process(event, now);
 	if (IsClient() && status != Status::Connecting && status != Status::Connected)
 	{
 		transport.reset();
@@ -194,6 +194,20 @@ void Multiplayer::Update(const ActorPose& local, std::span<const ActorPose> acto
 		}
 	}
 	transport->flush();
+}
+
+void Multiplayer::SendImpact(const Impact& impact)
+{
+	if (status != Status::Hosting) return;
+	PacketWriter packet;
+	packet.Word(static_cast<std::uint32_t>(Message::Impact));
+	packet.Point(impact.position);
+	packet.Word(impact.variant);
+	packet.Word((impact.hurt ? 1u : 0u) | (impact.shell ? 2u : 0u));
+	packet.Word(static_cast<std::uint32_t>(impact.remote_slot));
+	// Include the shooter. Clients only predict the visual spark.
+	for (std::size_t peer = 0; peer < connections.size(); ++peer)
+		if (connections[peer].slot) transport->send(peer, packet.Bytes(), true);
 }
 
 void Multiplayer::SendShot(const Shot& shot, std::optional<std::size_t> exclude)
@@ -315,6 +329,16 @@ void Multiplayer::Process(const simplegl::NetworkEvent& event, Clock::time_point
 		decltype(current.players) players{};
 		read_players(packet, players);
 		if (packet.Done() && players[0].generation == 1) current.players = players;
+	}
+	else if (message == Message::Impact && status == Status::Connected)
+	{
+		const auto position = packet.Point();
+		const auto variant = packet.Word();
+		const auto flags = packet.Word();
+		const auto slot = packet.Word();
+		if (!packet.Done() || variant >= Impact::variants || flags > 3 || slot >= capacity ||
+			(slot && !(flags & 1u)) || received_impact_count == received_impacts.size()) return;
+		received_impacts[received_impact_count++] = {position, bool(flags & 1u), bool(flags & 2u), slot, variant};
 	}
 	else if (message == Message::Shot && status == Status::Connected)
 	{

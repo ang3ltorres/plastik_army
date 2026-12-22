@@ -41,6 +41,12 @@ Game::Game(const MultiplayerOptions& options) :
 	// The loaded sound keeps the audio engine state alive after setup.
 	simplegl::AudioEngine audio;
 	gunshot.Load(audio, (asset_directory() + "sfx_gunshot.wav").c_str());
+	for (unsigned i = 0; i < Impact::variants; ++i)
+	{
+		const auto suffix = std::to_string(i + 1) + ".wav";
+		impacts[i].Load(audio, (asset_directory() + "sfx_bullet_impact_0" + suffix).c_str(), 8);
+		hurts[i].Load(audio, (asset_directory() + "sfx_armymen_hurt_0" + suffix).c_str(), 8);
+	}
 	music = audio.load_sound((asset_directory() + "attack.mp3").c_str(), {.streaming = true, .looping = true});
 	music.set_volume(0.35f);
 	music.play();
@@ -186,19 +192,26 @@ bool Game::Update()
 		const bool simulate_world = !multiplayer.IsClient() || !multiplayer.transport;
 		player.Tick(seconds);
 		if (simulate_world) UpdateCrew(seconds);
-		shot_effects.Update(map, seconds, simulate_world, player);
+		std::array<Map::Target, Multiplayer::capacity> targets;
+		std::size_t count = 0;
+		const auto observe = [&](std::size_t slot, Team team, simplegl::Vec3 feet, Motion motion) {
+			const float height = ArmyMen::StanceFor(motion).capsule.height;
+			targets[count++] = {team, feet + simplegl::Vec3{0,height*0.55f,0},feet,slot,height};
+		};
+		for (std::size_t slot = 0; slot < remote_characters.size(); ++slot)
+			if (remote_characters[slot])
+				observe(slot,PlayerTeam(slot), remote_characters[slot]->feet(), network_view.players[slot].pose.motion);
+
+		shot_effects.Update(map, seconds, simulate_world, player, std::span(targets).first(count));
 		if (simulate_world)
 		{
-			std::array<Map::Target, Multiplayer::capacity> targets;
-			std::size_t count = 0;
-			const auto observe = [&](std::size_t slot, Team team, simplegl::Vec3 feet, Motion motion) {
-				const float height = ArmyMen::StanceFor(motion).capsule.height;
-				targets[count++] = {team, feet + simplegl::Vec3{0,height*0.55f,0},feet,slot};
-			};
+			for (auto& impact : std::span(shot_effects.impacts).first(shot_effects.impact_count))
+			{
+				impact.variant = std::uniform_int_distribution<unsigned>(0, Impact::variants - 1)(sound_random);
+				PlayImpact(impact);
+				multiplayer.SendImpact(impact);
+			}
 			if (!vehicle && player.health) observe(0,player.team, player.character.feet(), player.motion);
-			for (std::size_t slot = 0; slot < remote_characters.size() && count < targets.size(); ++slot)
-				if (remote_characters[slot])
-					observe(slot,PlayerTeam(slot), remote_characters[slot]->feet(), network_view.players[slot].pose.motion);
 			map.Think(seconds, std::span(targets).first(count));
 			for (const auto& shot : map.shots)
 			{
@@ -217,6 +230,12 @@ bool Game::Update()
 	if ((shot_requested || held) && (flags & SDL_WINDOW_INPUT_FOCUS)) Fire();
 	shot_requested = false;
 	return true;
+}
+
+void Game::PlayImpact(const Impact& impact)
+{
+	auto& sounds = impact.hurt ? hurts : impacts;
+	sounds[impact.variant].Play(map.Physics(), Camera(1.f), impact.position, impact.hurt ? 65.f : 90.f);
 }
 
 void Game::AddShot(const Shot& shot)
@@ -254,6 +273,13 @@ void Game::UpdateMultiplayer()
 	for (const auto& shot : std::span(multiplayer.received_shots).first(multiplayer.received_shot_count))
 		AddShot(shot);
 	multiplayer.received_shot_count = 0;
+	for (const auto& impact : std::span(multiplayer.received_impacts).first(multiplayer.received_impact_count))
+	{
+		PlayImpact(impact);
+		if (impact.remote_slot && multiplayer.local_slot == impact.remote_slot)
+			for (int i = 0; i < (impact.shell ? ArmyMen::full_health : 1); ++i) player.Hit();
+	}
+	multiplayer.received_impact_count = 0;
 	if (multiplayer.IsClient() && multiplayer.local_slot && multiplayer.local_slot != old_slot)
 	{
 		const auto slot = *multiplayer.local_slot;

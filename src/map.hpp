@@ -41,13 +41,7 @@ public:
 
 	Map(simplegl::Renderer3D& renderer, const std::string& asset_directory, const simplegl::MeshData& terrain_data);
 	void Populate();
-	struct Target
-	{
-		Team team;
-		simplegl::Vec3 chest;
-		simplegl::Vec3 feet{};
-		std::size_t slot{};
-	};
+	using Target = PlayerTarget;
 	void UpdateFlags(std::span<const Target> players);
 	void Think(float seconds, std::span<const Target> players);
 	std::vector<Shot> shots;

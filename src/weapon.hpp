@@ -2,6 +2,7 @@
 
 #include <simplegl/mesh3d.hpp>
 #include <array>
+#include <span>
 #include "team.hpp"
 
 struct DrawContext;
@@ -20,10 +21,30 @@ struct Shot
 	bool shell{};
 };
 
+struct PlayerTarget
+{
+	Team team;
+	simplegl::Vec3 chest;
+	simplegl::Vec3 feet;
+	std::size_t slot;
+	float height;
+};
+
+struct Impact
+{
+	static constexpr unsigned variants = 3;
+	simplegl::Vec3 position;
+	bool hurt;
+	bool shell;
+	std::size_t remote_slot{}; // Zero when no client needs to apply damage.
+	unsigned variant{};
+};
+
 struct ShotEffects
 {
 	void Add(const Shot& shot);
-	void Update(Map& map, float seconds, bool apply_damage, Player& player);
+	void Update(Map& map, float seconds, bool apply_damage, Player& player,
+		std::span<const PlayerTarget> remotes);
 	void Draw(const DrawContext& context, const simplegl::Mesh3D& cube) const;
 
 	struct Projectile
@@ -36,7 +57,11 @@ struct ShotEffects
 		Team team{};
 		bool shell{};
 	};
-	std::array<Projectile, 192> projectiles{};
+	static constexpr std::size_t capacity = 192;
+	std::array<Projectile, capacity> projectiles{};
+	// A projectile can produce at most one contact per tick.
+	std::array<Impact, capacity> impacts{};
+	std::size_t impact_count{};
 	std::size_t next{};
 };
 

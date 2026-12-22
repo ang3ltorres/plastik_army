@@ -25,6 +25,7 @@ public:
 	void DrawOverview(simplegl::Vec3 feet);
 	void UpdateMultiplayer();
 	void Fire();
+	void PlayImpact(const Impact& impact);
 	void AddShot(const Shot& shot);
 	void ReadControls(float advance, float strafe);
 	void Reload();
@@ -55,6 +56,8 @@ public:
 	SDL_Window* window;
 	simplegl::Sound music;
 	SpatialEffect gunshot;
+	std::array<SpatialEffect, Impact::variants> impacts, hurts;
+	std::minstd_rand sound_random{std::random_device{}()};
 	ShotEffects shot_effects;
 	std::minstd_rand random{std::random_device{}()};
 

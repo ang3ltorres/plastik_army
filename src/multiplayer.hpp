@@ -43,6 +43,7 @@ public:
 
 	explicit Multiplayer(const MultiplayerOptions& options);
 	void Update(const ActorPose& local, std::span<const ActorPose> actors = {});
+	void SendImpact(const Impact& impact);
 	void SendShot(const Shot& shot, std::optional<std::size_t> exclude = std::nullopt);
 	[[nodiscard]] Snapshot Sample() const;
 	[[nodiscard]] std::size_t PlayerCount() const;
@@ -74,6 +75,9 @@ public:
 	Clock::time_point connect_deadline{};
 	std::optional<ActorPose> last_sent;
 	bool players_dirty{};
+	static constexpr unsigned events_per_frame = 64;
+	std::array<Impact, events_per_frame> received_impacts{};
+	std::size_t received_impact_count{};
 	std::array<Shot, 32> received_shots{};
 	std::size_t received_shot_count{};
 };
