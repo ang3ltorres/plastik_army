@@ -422,6 +422,10 @@ bool Mission::Build(int side, Vec3 p, Structure type, bool preview)
 		map.navigation.fields.clear();
 		tracks.fields.clear();
 		site.rally = Ground(yard+Vec3{direction*19,0,0},true);
+		for (auto& army : armies)
+			for (auto& other : army.sites)
+				if (other.built && tracks.blocked[unsigned(tracks.Index(other.rally))])
+					other.rally = Ground(other.rally,true);
 	}
 	else buildings.push_back({p,side,type});
 	force.plastik -= cost;
@@ -641,6 +645,8 @@ void Mission::Act(int index)
 	const auto distance = Range(feet,goal);
 	if (order.focus >= 0 && !roster[unsigned(order.focus)].Alive()) order.focus = -1;
 	if (order.patrol && distance < 2) std::swap(order.anchor,order.goal);
+	if (index==0 && !order.patrol && order.focus<0 && distance<.9f && !(tank && tank->Airborne()))
+		order.commanded = false;
 	if (tank)
 	{
 		auto& path = tank->patrol;
@@ -730,6 +736,14 @@ void Mission::Tick(float dt)
 		Produce(side,dt);
 		if (ticks%300 == 0) force.plastik += 2+3*force.plants;
 	}
+	// Check each repair in order so two wrecks cannot respawn on the same pad.
+	for (auto& body : map.tanks)
+	{
+		auto& vehicle = *body.actor;
+		if (vehicle.armor || (vehicle.repair-=dt)>0) continue;
+		if (YardClear(vehicle.patrol.start,vehicle.kind)) vehicle.Restore();
+		else vehicle.repair = 1.f;
+	}
 	if (ticks%300 == 0) ServiceDepots();
 	if (ticks == nextWave*60)
 	{
@@ -775,13 +789,15 @@ void Mission::Tick(float dt)
 					foe.plastik += tank ? 10 : 3;
 					++foe.kills;
 				}
-				if (i==0) member.order = {unit.spawn};
+				if (i==0) member.order = {tank ? tank->patrol.start : unit.spawn};
 				if (!tank) unit.recovery = std::max(18.f,32.f-2.f*float(armies[unsigned(i/squad)].plants));
 			}
 			continue;
 		}
 		member.lost = false;
 		if (i == controlled) continue;
+		// The human captain keeps the player's stance and loadout while idle.
+		if (i==0 && !member.order.commanded) continue;
 		unit.brain.cooldown -= dt;
 		if ((ticks+i)%6 == 0) Act(i);
 		if (tank)

@@ -143,7 +143,7 @@ void Game::DrawPanel(const simplegl::Mat4& projection)
 			}
 			if (hoverSite==Facility(i) || zoom<100 || (i==0 && !green.sites[1].built && !green.sites[2].built))
 			{
-				const float x = base.x-(zoom>100 && i==0 ? 42.f : 0.f);
+				const float x = base.x+(zoom<100 ? 0.f : i==0 ? -42.f : 50.f);
 				rect(x-55,base.y-radius*1.25f-30,110,24,ink);
 				text(x,base.y-radius*1.25f-29,siteNames[i],gold);
 			}

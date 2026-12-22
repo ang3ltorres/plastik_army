@@ -58,7 +58,7 @@ struct Order
 {
 	simplegl::Vec3 goal{}, anchor{};
 	int focus = -1;
-	bool patrol{};
+	bool patrol{}, commanded{};
 	simplegl::Vec3 yieldPoint{};
 	int yieldUntil{};
 };

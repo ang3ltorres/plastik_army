@@ -98,7 +98,7 @@ void Game::OrderAt(Vec3 point, int focus)
 			}
 		}
 		const bool tank = u.tank != nullptr;
-		u.order = {m.Ground(point+offset,tank),m.Ground(u.Alive()?u.Position():u.soldier->spawn,tank),focus,patrolOrder};
+		u.order = {m.Ground(point+offset,tank),m.Ground(u.Alive()?u.Position():u.soldier->spawn,tank),focus,patrolOrder,true};
 		if (tank) u.tank->patrol.target = u.Position();
 	}
 	m.Notify(patrolOrder ? "Patrolling route" : focus >= 0 ? "Focus fire" : "Moving to guard");
@@ -160,6 +160,10 @@ std::optional<Facility> Game::PickSite(Vec2 cursor) const
 		const Vec2 d{cursor.x-base.x,cursor.y-base.y};
 		const float r = (i ? 3200.f : 3840.f)/zoom;
 		if (std::abs(d.x)<=r && d.y>=-1.25f*r && d.y<=down*r) return Facility(i);
+		const bool labelVisible = zoom<100 || (!i && !sites[1].built && !sites[2].built);
+		const float offset = zoom>=100 ? 42.f : 0.f;
+		if (labelVisible && std::abs(d.x+offset)<=55 && d.y>=-1.25f*r-30 && d.y<=-1.25f*r-6)
+			return Facility(i);
 	}
 	return {};
 }
@@ -269,7 +273,12 @@ bool Game::MissionEvent(const SDL_Event& event)
 	case SDL_SCANCODE_P: CommandAction(4); break;
 	case SDL_SCANCODE_H:
 		for (auto& u : m.roster)
-			if (u.selected && u.Alive()) u.order = {m.Ground(u.Position(),u.tank != nullptr)};
+			if (u.selected && u.Alive())
+			{
+				u.order = {u.Position()};
+				u.soldier->brain.velocity = {};
+				if (u.tank) u.tank->patrol.target = u.Position();
+			}
 		m.Notify("Hold position");
 		break;
 	default: break;
@@ -316,7 +325,10 @@ bool Game::MissionEvent(const SDL_Event& event)
 			}
 			else
 			{
-				m.Notify(land ? "Need 25 PLASTIK and a neighboring free plot" :
+				const bool duplicate = (type==Structure::Garage && m.armies[0].Site(Facility::Garage).built) ||
+					(type==Structure::Airfield && m.armies[0].Site(Facility::Airfield).built);
+				if (duplicate) { placement = Placement::None; m.Notify("You already have this building"); }
+				else m.Notify(land ? "Need 25 PLASTIK and a neighboring free plot" :
 					"Need "+std::to_string(Cost(type))+" PLASTIK and clear owned ground");
 				return true;
 			}

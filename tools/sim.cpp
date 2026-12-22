@@ -34,7 +34,10 @@ static void checks(Game& game)
 	game.ToggleControl(0);
 	assert(game.player.sarge && game.player.health==12);
 	game.player.Hit();
+	game.player.Equip(Weapon::None);
 	game.ToggleControl();
+	for (int i=0;i<12;++i) game.MissionStep(1.f/60);
+	assert(m.roster[0].soldier->equipped_weapon==Weapon::None);
 	assert(m.roster[0].soldier->health==11);
 	game.SelectGroup(1,false);
 	game.OrderAt({0,0,-36});
@@ -248,6 +251,17 @@ static void vehicleShop(Game& game)
 		game.ToggleControl();
 	}
 	assert(force.purchases==4 && !m.Purchase(0,VehicleKind::Jeep,rally));
+	auto& first = *game.map.tanks[0].actor;
+	auto& second = *game.map.tanks[1].actor;
+	first.Damage(50);
+	second.Damage(50);
+	first.repair = second.repair = .01f;
+	m.Tick(1.f/60);
+	assert(first.armor && !second.armor);
+	first.patrol.position = {-64,0,0};
+	second.repair = .01f;
+	m.Tick(1.f/60);
+	assert(second.armor && second.patrol.position==second.patrol.start);
 	m.Recruit(0);
 	m.Produce(0,13);
 	assert(force.strength==8 && m.roster[7].Alive() && !m.roster[7].tank);

@@ -70,17 +70,23 @@ Tank::Tank(const TankModel& model, simplegl::Vec3 position, simplegl::Vec3 desti
 {
 }
 
+void Tank::Restore()
+{
+	armor = spec.armor;
+	shells = spec.capacity;
+	magazines = 3;
+	reload = repair = 0;
+	if (manual) patrol.previous = patrol.target = patrol.position = patrol.start;
+}
+
 void Tank::Update(float seconds, std::minstd_rand& random)
 {
 	if (reload > 0 && (reload -= seconds) <= 0) { shells = spec.capacity; reload = 0; }
 	cooldown = std::max(0.f, cooldown-seconds);
 	if (armor == 0)
 	{
-		if ((repair -= seconds) <= 0)
-		{
-			armor = spec.armor; shells = spec.capacity; magazines = 3; reload = 0;
-			if (manual) patrol.previous = patrol.target = patrol.position = patrol.start;
-		}
+		// Four Flags owns the shared exit and serializes mission repairs.
+		if (!manual && (repair -= seconds) <= 0) Restore();
 		return;
 	}
 	if (Airborne() && driver) rotor = std::remainder(rotor+seconds*20,full_turn);

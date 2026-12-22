@@ -83,6 +83,7 @@ public:
 	int shells = 12, magazines = 3;
 	float reload{};
 	float cooldown{}, repair{};
+	void Restore();
 	float pitch{}, turret_yaw{}, previous_yaw{};
 
 	const TankModel& parts;
