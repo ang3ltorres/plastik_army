@@ -63,7 +63,10 @@ Mission::Mission(Map& world, Player& operatorPlayer) :
 	for (auto team : default_teams)
 	{
 		const auto home = map.flags[unsigned(team)]->home;
-		armies[unsigned(team)].rally = {home.x<0 ? -112.f : 112.f,0,home.z<0 ? -78.f : 78.f};
+		auto& barracks = armies[unsigned(team)].Site(Facility::Barracks);
+		barracks.built = true;
+		barracks.point = Map::Barracks(team);
+		barracks.rally = {home.x<0 ? -112.f : 112.f,0,home.z<0 ? -78.f : 78.f};
 		buildings.push_back({{home.x<0 ? -152.f : 152.f,0,home.z<0 ? -100.f : 100.f},int(team),Structure::Generator});
 	}
 	player.mounted = true;
@@ -218,21 +221,22 @@ bool Force::HasSlot(Recruitment order) const
 {
 	const bool vehicle = order.vehicle.has_value();
 	int used = vehicle ? purchases : strength-purchases;
-	for (const auto& pending : queue)
-		if (pending.vehicle.has_value()==vehicle) ++used;
+	for (const auto& site : sites)
+		for (const auto& pending : site.queue)
+			if (pending.vehicle.has_value()==vehicle) ++used;
 	return used < (vehicle ? vehicleSlots : Map::teamSize-vehicleSlots);
 }
 
 void Force::Enqueue(Recruitment order)
 {
-	if (queue.empty()) production = float(order.Seconds());
-	queue.push_back(order);
+	auto& site = Site(order.vehicle ? Factory(*order.vehicle) : Facility::Barracks);
+	if (site.queue.empty()) site.production = float(order.Seconds());
+	site.queue.push_back(order);
 	plastik -= order.Cost();
 }
 
-bool Mission::YardClear(Team team, VehicleKind kind) const
+bool Mission::YardClear(Vec3 yard, VehicleKind kind) const
 {
-	const auto yard = Map::Yard(team);
 	const auto clearance = fleet[unsigned(kind)].clearance;
 	for (const auto& body : map.tanks)
 	{
@@ -248,37 +252,43 @@ bool Mission::Purchase(int side, VehicleKind kind, Vec3 point, bool preview)
 {
 	auto& force = armies[unsigned(side)];
 	const auto& spec = fleet[unsigned(kind)];
-	if (force.Full() || !force.HasSlot({kind}) || force.plastik < spec.price) return false;
+	auto& site = force.Site(Factory(kind));
+	if (!site.built || site.Full() || !force.HasSlot({kind}) || force.plastik < spec.price) return false;
 
-	// All vehicles share the barracks exit and use the current rally point.
 	if (Tile(point)<0 || tracks.blocked[unsigned(tracks.Index(point))]) return false;
 	if (preview) return true;
-	force.rally = tracks.Position(tracks.Index(point));
+	site.rally = tracks.Position(tracks.Index(point));
 	force.Enqueue({kind});
-	if (!side) Notify(std::string(spec.name)+" ordered at the barracks");
+	if (!side) Notify(std::string(spec.name)+" ordered");
 	return true;
 }
 
 void Mission::Produce(unsigned side, float dt)
 {
+	for (auto& site : armies[side].sites)
+		if (!site.queue.empty()) Deliver(side,site,dt);
+}
+
+void Mission::Deliver(unsigned side, ProductionSite& site, float dt)
+{
 	auto& force = armies[side];
-	if (force.production<=0 || (force.production-=dt)>0) return;
+	if (site.production<=0 || (site.production-=dt)>0) return;
 	auto& member = roster[side*squad+unsigned(force.strength)];
-	const auto order = force.queue.front();
+	const auto order = site.queue.front();
 	if (order.vehicle)
 	{
 		const auto kind = *order.vehicle;
-		const auto yard = Map::Yard(Team(side));
-		if (!YardClear(Team(side),kind))
+		const auto yard = site.yard;
+		if (!YardClear(yard,kind))
 		{
-			force.production = 1.f;
-			if (!side) Notify("Clear the barracks exit");
+			site.production = 1.f;
+			if (!side) Notify("Clear the vehicle exit");
 			return;
 		}
 		auto& vehicle = map.SpawnVehicle(Team(side),kind,yard);
 		SetCrew(member,&vehicle);
 		member.groups = 4u << unsigned(kind);
-		member.order = {force.rally};
+		member.order = {site.rally};
 		++force.purchases;
 		if (!side) Notify(std::string(vehicle.spec.name)+" ready   /   Group "+std::to_string(3+int(kind)));
 	}
@@ -287,32 +297,38 @@ void Mission::Produce(unsigned side, float dt)
 		auto& soldier = *member.soldier;
 		soldier.parked = false;
 		soldier.character.respawn(soldier.spawn);
-		member.order = {force.rally};
+		member.order = {site.rally};
 		if (!side) Notify("Rifleman ready   /   Group 2");
 	}
 	member.enlisted = true;
 	++force.strength;
-	force.queue.erase(force.queue.begin());
-	force.production = force.queue.empty() ? 0.f : float(force.queue.front().Seconds());
+	site.queue.erase(site.queue.begin());
+	site.production = site.queue.empty() ? 0.f : float(site.queue.front().Seconds());
 	if (side) Plan();
 }
 
 bool Mission::Reinforce(int side)
 {
-	const auto& force = armies[unsigned(side)];
+	auto& force = armies[unsigned(side)];
 	if (force.purchases >= Force::vehicleSlots) return false;
 	const auto kind = VehicleKind((unsigned(side)+unsigned(force.purchases))%std::size(fleet));
-	if (force.plastik < fleet[unsigned(kind)].price) return false;
-	const auto yard = Map::Yard(Team(side));
-	return Purchase(side,kind,{yard.x*.8f,0,yard.z});
+	auto& site = force.Site(Factory(kind));
+	if (!site.built)
+	{
+		const auto home = map.flags[unsigned(side)]->home;
+		const auto type = Factory(kind)==Facility::Garage ? Structure::Garage : Structure::Airfield;
+		const float z = type==Structure::Garage ? 78.f : 99.f;
+		if (!Build(side,{home.x<0 ? -126.f : 126.f,0,home.z<0 ? -z : z},type)) return false;
+	}
+	return Purchase(side,kind,site.rally);
 }
 
 void Mission::Recruit(int side)
 {
 	auto& force = armies[unsigned(side)];
-	if (!force.CanRecruit() || force.Full() || force.plastik < Recruitment{}.Cost())
+	if (!force.CanRecruit() || force.Site(Facility::Barracks).Full() || force.plastik < Recruitment{}.Cost())
 	{
-		if (!side) Notify(!force.CanRecruit() ? "Rifleman slots full" : force.Full() ? "Barracks queue full" : "Need 40 PLASTIK");
+		if (!side) Notify(!force.CanRecruit() ? "Rifleman slots full" : force.Site(Facility::Barracks).Full() ? "Barracks queue full" : "Need 40 PLASTIK");
 		return;
 	}
 	force.Enqueue({});
@@ -349,27 +365,65 @@ bool Mission::Buy(int side, Vec3 p, bool preview)
 bool Mission::Build(int side, Vec3 p, Structure type, bool preview)
 {
 	auto& force = armies[unsigned(side)];
-	const int cost = type == Structure::Depot ? 45 : 60;
+	const int cost = Cost(type);
 	if (force.plastik < cost) return false;
-	// Validate the entire foundation, including corners crossing a plot boundary.
-	for (float x : {-2.f,0.f,2.f}) for (float z : {-2.f,0.f,2.f})
+	const bool factory = type==Structure::Garage || type==Structure::Airfield;
+	const float radius = factory ? 5.f : 2.f;
+	const auto id = type==Structure::Garage ? Facility::Garage : Facility::Airfield;
+	if (factory && force.Site(id).built) return false;
+	// The exit faces the center of the table, clear of the foundation.
+	const float direction = p.x<0 ? 1.f : -1.f;
+	const auto yard = p+Vec3{14*direction,0,0};
+	if (factory && (Tile(yard)<0 || tracks.blocked[unsigned(tracks.Index(yard))])) return false;
+	for (float x : {-radius,0.f,radius}) for (float z : {-radius,0.f,radius})
 	{
 		const auto at = p+Vec3{x,0,z};
 		const int tile = Tile(at);
 		if (tile < 0 || owners[unsigned(tile)] != side || map.navigation.blocked[unsigned(map.navigation.Index(at))]) return false;
 	}
 	for (auto* flag : map.flags)
-		if (Range(flag->home,p)<7 || Range(Map::Barracks(flag->team),p)<10 || Range(Map::Yard(flag->team),p)<10) return false;
-	for (auto& plant : buildings) if (Range(plant.point,p)<6) return false;
+		if (Range(flag->home,p)<radius+5 || Range(Map::Barracks(flag->team),p)<radius+8) return false;
+	for (auto& army : armies)
+		for (unsigned i=1;i<army.sites.size();++i)
+		{
+			auto& site = army.sites[i];
+			if (!site.built) continue;
+			if (Range(site.point,p)<radius+6 || Range(site.yard,p)<radius+8) return false;
+			if (factory && (Range(site.point,yard)<13 || Range(site.yard,yard)<16)) return false;
+		}
+	for (auto& plant : buildings)
+		if (Range(plant.point,p)<radius+4 || (factory && Range(plant.point,yard)<10)) return false;
+	if (factory)
+		for (int i=0; i<int(roster.size()); ++i)
+			if (roster[unsigned(i)].Alive() && Range(Position(i),p)<8) return false;
 	for (auto& body : map.tanks)
 	{
 		const auto& path = body.actor->patrol;
-		const float gap = body.actor->spec.clearance+3;
+		const float gap = body.actor->spec.clearance+radius+1;
 		if (Range(path.start,p)<gap || (path.position.y<4 && Range(path.position,p)<gap)) return false;
 	}
 	if (preview) return true;
 	p.y = 0;
-	buildings.push_back({p,side,type});
+	if (factory)
+	{
+		auto& site = force.Site(id);
+		site.built = true;
+		site.point = p;
+		site.yard = yard;
+		(void)map.physics.add_kinematic_box(p+Vec3{0,2,0},{4.7f,2,4.7f});
+		// Invalidate both route caches only when a solid footprint changes.
+		for (int cell=0; cell<tracks.width*tracks.height; ++cell)
+		{
+			const auto d = tracks.Position(cell)-p;
+			const float span = std::max(std::abs(d.x),std::abs(d.z));
+			if (span<6) map.navigation.blocked[unsigned(cell)]=1;
+			if (span<10) tracks.blocked[unsigned(cell)]=1;
+		}
+		map.navigation.fields.clear();
+		tracks.fields.clear();
+		site.rally = Ground(yard+Vec3{direction*19,0,0},true);
+	}
+	else buildings.push_back({p,side,type});
 	force.plastik -= cost;
 	if (type == Structure::Generator) ++force.plants;
 	return true;
@@ -683,7 +737,7 @@ void Mission::Tick(float dt)
 		for (int side=1; side<4; ++side)
 		{
 			auto& force = armies[unsigned(side)];
-			if (force.production>0) continue;
+			if (force.sites[0].production>0) continue;
 			if (force.strength>=5 && force.purchases < force.strength/5 && Reinforce(side)) continue;
 			if (force.CanRecruit() && (force.strength<5 || ticks%8100!=0)) Recruit(side);
 			else if (force.plastik >= 90)

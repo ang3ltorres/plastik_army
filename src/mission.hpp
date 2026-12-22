@@ -4,7 +4,17 @@
 #include <string>
 #include <vector>
 
-enum class Structure { Generator, Depot };
+enum class Structure { Generator, Depot, Garage, Airfield };
+enum class Facility { Barracks, Garage, Airfield };
+inline constexpr const char* siteNames[]{"Barracks","Garage","Airfield"};
+inline constexpr Facility Factory(VehicleKind kind)
+{
+	return kind==VehicleKind::Tank || kind==VehicleKind::Jeep ? Facility::Garage : Facility::Airfield;
+}
+inline constexpr int Cost(Structure type)
+{
+	return type==Structure::Depot ? 45 : type==Structure::Garage ? 70 : type==Structure::Airfield ? 90 : 60;
+}
 struct Building
 {
 	simplegl::Vec3 point;
@@ -21,16 +31,24 @@ struct Recruitment
 	const char* Name() const { return vehicle ? fleet[unsigned(*vehicle)].name : "Rifleman"; }
 };
 
+struct ProductionSite
+{
+	bool built{};
+	simplegl::Vec3 point{}, yard{}, rally{};
+	float production{};
+	static constexpr unsigned queueLimit = 5;
+	std::vector<Recruitment> queue;
+	bool Full() const { return queue.size()>=queueLimit; }
+};
+
 struct Force
 {
 	int score{}, plastik = 100, kills{};
 	static constexpr int vehicleSlots = 4;
 	int strength = 3, plants = 1, purchases{};
-	float production{}, boost{};
-	static constexpr unsigned queueLimit = 5;
-	std::vector<Recruitment> queue;
-	simplegl::Vec3 rally{};
-	bool Full() const { return queue.size()>=queueLimit; }
+	float boost{};
+	std::array<ProductionSite,3> sites{};
+	ProductionSite& Site(Facility id) { return sites[unsigned(id)]; }
 	bool HasSlot(Recruitment order) const;
 	bool CanRecruit() const { return HasSlot({}); }
 	void Enqueue(Recruitment order);
@@ -92,7 +110,8 @@ struct Mission
 	void Notify(std::string message);
 	void Recruit(int side);
 	void Produce(unsigned side, float dt);
-	bool YardClear(Team team, VehicleKind kind) const;
+	void Deliver(unsigned side, ProductionSite& site, float dt);
+	bool YardClear(simplegl::Vec3 yard, VehicleKind kind) const;
 	bool Purchase(int side, VehicleKind kind, simplegl::Vec3 point, bool preview = false);
 	bool Reinforce(int side);
 	void Supply(int side);

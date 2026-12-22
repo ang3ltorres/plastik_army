@@ -224,6 +224,17 @@ def convert(source, output):
     mesh = Mesh()
     mesh.add('base',army('barracks_mold'),range(17),lambda x,y,z:(x*.5,y*.5,z*.5))
     mesh.save(output/'barracks.glb')
+    garage = army('garagemold')
+    mesh = Mesh()
+    mesh.add('base',garage,[2,3,4],lambda x,y,z:(x*.39,y*.39,z*.39))
+    mesh.save(output/'garage.glb')
+
+    # The original helicopter uses the upgraded garage. For a separate
+    # airfield, retain the mold platform and fit the HQ control tower.
+    mesh = Mesh()
+    mesh.add('base',garage,[2],lambda x,y,z:(x*.39,y*.04,z*.39))
+    mesh.add('base',army('hq_3'),[0,1],lambda x,y,z:(x*.34,y*.34,z*.34))
+    mesh.save(output/'airfield.glb')
     fighter(source,output)
 
 

@@ -71,6 +71,8 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets, const simple
 		models[1].emplace(renderer,(assets+"huey.glb").c_str());
 		models[2].emplace(renderer,(assets+"plane.glb").c_str());
 		barracks = renderer.create_mesh(simplegl::load_gltf((assets+"barracks.glb").c_str(),{.load_normals=true,.load_textures=true}));
+		garage = renderer.create_mesh(simplegl::load_gltf((assets+"garage.glb").c_str(),{.load_normals=true,.load_textures=true}));
+		airfield = renderer.create_mesh(simplegl::load_gltf((assets+"airfield.glb").c_str(),{.load_normals=true,.load_textures=true}));
 		Deploy();
 	}
 	else Populate();

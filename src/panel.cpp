@@ -33,6 +33,22 @@ void Game::DrawMission(const DrawContext& context)
 		const auto base = Map::Barracks(team);
 		const float yaw = base.x < 0 ? -1.57079633f : 1.57079633f;
 		context.DrawMesh(map.barracks,simplegl::translation(base)*simplegl::rotation_y(yaw),TeamColor(team));
+		auto& army = m.armies[unsigned(team)];
+		for (auto id : {Facility::Garage,Facility::Airfield})
+		{
+			const auto& site = army.Site(id);
+			if (!site.built) continue;
+			const auto p = site.point;
+			const float facing = p.x<0 ? -1.57079633f : 1.57079633f;
+			const auto pose = simplegl::translation(p)*simplegl::rotation_y(facing);
+			context.DrawMesh(id==Facility::Garage ? map.garage : map.airfield,pose,TeamColor(team));
+			if (id==Facility::Airfield)
+			{
+				constexpr Color white{245,232,165};
+				for (float x : {-1.4f,1.4f}) block(p+Vec3{x,.82f,0},{.6f,.1f,4},white);
+				block(p+Vec3{0,.82f,0},{3,.1f,.6f},white);
+			}
+		}
 	}
 	for (const auto& plant : m.buildings)
 	{
@@ -94,32 +110,43 @@ void Game::DrawPanel(const simplegl::Mat4& projection)
 			const auto at = Unproject(mouse);
 			const int tile = m.Tile(at);
 			const bool land = placement == Placement::Land;
-			const auto type = placement == Placement::Depot ? Structure::Depot : Structure::Generator;
+			const auto type = land ? Structure::Generator : PlacementType();
 			const bool valid = land ? m.Buy(0,at,true) : m.Build(0,at,type,true);
 			const auto p = land && tile>=0 ? Project(m.Center(tile)) : mouse;
-			const float r = (land ? 10.f : 2.f)*640/zoom;
+			const float r = (land ? 10.f : type==Structure::Garage || type==Structure::Airfield ? 5.f : 2.f)*640/zoom;
 			outline(p.x-r,p.y-.866f*r,2*r,1.732f*r,valid ? lime : Color{245,44,30});
 		}
-		const auto base = Project(Map::Barracks(Team::Green));
-		const float radius = 3840.f/zoom;
-		if (barracksSelected)
+		const auto hoverSite = PickSite(mouse);
+		for (unsigned i=0;i<green.sites.size();++i)
 		{
-			outline(base.x-radius,base.y-radius*1.25f,2*radius,2.12f*radius,lime);
-			const auto rally = Project(green.rally);
-			const simplegl::Vec2 delta{rally.x-base.x,rally.y-base.y};
-			const float length = std::hypot(delta.x,delta.y);
-			renderer.fill_rect({base.x*s,base.y*s,length*s,1.5f*s},gold,{.rotation=std::atan2(delta.y,delta.x)});
-			rect(rally.x-1,rally.y-20,3,20,ink);
-			rect(rally.x,rally.y-20,16,10,gold);
-			outline(rally.x-4,rally.y-4,8,8,gold);
-		}
-		const auto accent = barracksSelected || AtBarracks(mouse) ? lime : gold;
-		rect(base.x-97,base.y-radius-28,110,24,ink);
-		text(base.x-42,base.y-radius-27,"Barracks",accent);
-		if (green.production>0)
-		{
-			const float total = float(green.queue.front().Seconds());
-			rect(base.x-97,base.y-radius-5,110*(1-green.production/total),3,lime);
+			const auto& site = green.sites[i];
+			if (!site.built) continue;
+			const auto base = Project(site.point);
+			const float radius = (i ? 3200.f : 3840.f)/zoom;
+			const bool active = selectedSite==Facility(i);
+			outline(base.x-radius,base.y-radius*1.25f,2*radius,2.12f*radius,active ? lime : Color{230,230,190,120});
+			if (active)
+			{
+				const auto rally = Project(site.rally);
+				const Vec2 delta{rally.x-base.x,rally.y-base.y};
+				const float length = std::hypot(delta.x,delta.y);
+				renderer.fill_rect({base.x*s,base.y*s,length*s,1.5f*s},gold,{.rotation=std::atan2(delta.y,delta.x)});
+				rect(rally.x-1,rally.y-20,3,20,ink);
+				rect(rally.x,rally.y-20,16,10,gold);
+				outline(rally.x-4,rally.y-4,8,8,gold);
+			}
+			if (!site.queue.empty())
+			{
+				const float total = float(site.queue.front().Seconds());
+				rect(base.x-radius,base.y-radius*1.25f-5,2*radius,4,ink);
+				rect(base.x-radius,base.y-radius*1.25f-5,2*radius*(1-site.production/total),4,lime);
+			}
+			if (hoverSite==Facility(i) || zoom<100 || (i==0 && !green.sites[1].built && !green.sites[2].built))
+			{
+				const float x = base.x-(zoom>100 && i==0 ? 42.f : 0.f);
+				rect(x-55,base.y-radius*1.25f-30,110,24,ink);
+				text(x,base.y-radius*1.25f-29,siteNames[i],gold);
+			}
 		}
 		int selected = 0;
 		for (auto& u : m.roster)
@@ -190,20 +217,23 @@ void Game::DrawPanel(const simplegl::Mat4& projection)
 		rect(0,536,width,104,ink);
 		std::snprintf(buf,sizeof buf,"%d selected   /   Q all   /   1-2 squads   /   3-6 vehicles   /   C Sarge   /   Right click %s",
 			selected,patrolOrder ? "patrol" : "order");
-		if (barracksSelected)
+		if (selectedSite)
 		{
-			if (green.production>0)
-				std::snprintf(buf,sizeof buf,"Barracks   /   %s   %.1fs   /   Queue %zu of %u   /   Right click to set rally",green.queue.front().Name(),double(green.production),green.queue.size(),Force::queueLimit);
+			const auto& site = green.sites[unsigned(*selectedSite)];
+			const auto* name = siteNames[unsigned(*selectedSite)];
+			if (!site.queue.empty())
+				std::snprintf(buf,sizeof buf,"%s   /   %s   %.1fs   /   Queue %zu of %u   /   Right click to set rally",
+					name,site.queue.front().Name(),double(site.production),site.queue.size(),ProductionSite::queueLimit);
 			else
-				std::snprintf(buf,sizeof buf,"Barracks   /   Choose a unit   /   Right click to set rally   /   %d of %d vehicles",green.purchases,Force::vehicleSlots);
+				std::snprintf(buf,sizeof buf,"%s   /   Choose a unit   /   Right click to set rally",name);
 			text(mid,539,buf,gold);
 		}
 		else if (placement != Placement::None) text(mid,539,placement == Placement::Land ?
 			"Buy a neighboring plot  /  Left click confirm  /  Right click cancel" :
 			"Build on your land  /  Left click confirm  /  Right click cancel",gold);
 		else text(mid,539,buf,patrolOrder ? gold : paper);
-		const char* names[]{"G   Generator","T   Depot","B   Buy land","F   Resupply","P   Patrol","Tab   Possess"};
-		const char* tips[]{"60 PLASTIK","45 PLASTIK","25 PLASTIK","30 PLASTIK","Right click","Double click"};
+		const char* names[]{"G   Generator","T   Depot","B   Buy land","F   Resupply","P   Patrol","Tab   Possess","V   Garage","Y   Airfield"};
+		const char* tips[]{"60 PLASTIK","45 PLASTIK","25 PLASTIK","30 PLASTIK","Right click","Double click","70 PLASTIK","90 PLASTIK"};
 		for (int i = 0; i < ActionCount(); ++i)
 		{
 			const float w = width/float(ActionCount()), x = w*float(i);
@@ -211,14 +241,16 @@ void Game::DrawPanel(const simplegl::Mat4& projection)
 			Color color = i<4 ? gold : lime;
 			const char* name = names[i];
 			const char* tip = tips[i];
-			if (barracksSelected)
+			if (selectedSite)
 			{
-				const auto order = i ? Recruitment{VehicleKind(i-1)} : Recruitment{};
-				name = i ? order.Name() : "R   Rifleman";
+				const auto& site = green.sites[unsigned(*selectedSite)];
+				const auto order = *selectedSite==Facility::Barracks ? Recruitment{} :
+					Recruitment{VehicleKind((*selectedSite==Facility::Garage ? 0 : 2)+i)};
+				name = order.vehicle ? order.Name() : "R   Rifleman";
 				const bool full = !green.HasSlot(order);
-				color = full || green.Full() || green.plastik<order.Cost() ? Color{170,176,177} : gold;
+				color = full || site.Full() || green.plastik<order.Cost() ? Color{170,176,177} : gold;
 				std::snprintf(buf,sizeof buf,"%d PLASTIK  /  %ds",order.Cost(),order.Seconds());
-				tip = full ? "Slots full" : green.Full() ? "Queue full" : buf;
+				tip = full ? "Slots full" : site.Full() ? "Queue full" : buf;
 			}
 			else if (i==3 && green.boost>0)
 			{
@@ -331,7 +363,7 @@ void Game::DrawPanel(const simplegl::Mat4& projection)
 			text(mid,293,"WASD pan   /   Wheel zoom   /   Home reset   /   Shift add to selection");
 			text(mid,322,"Right click to move or attack   /   H hold   /   Ctrl + 1-6 save squads");
 			text(mid,351,"C to play as Sarge   /   Double click any unit   /   Tab returns");
-			text(mid,380,"Select your barracks to train riflemen and vehicles.",gold);
+			text(mid,380,"Select Barracks for troops   /   Garage for land   /   Airfield for air",gold);
 		}
 		rect(mid-195,429,390,44,lime);
 		text(mid,439,m.Finished() ? "Enter   /   Play again" : m.phase == Phase::Paused ? "Enter resume   /   F5 reset   /   Esc quit" : "Enter   /   Start mission",ink);

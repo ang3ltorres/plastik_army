@@ -107,7 +107,7 @@ void Game::OrderAt(Vec3 point, int focus)
 
 void Game::SelectGroup(unsigned group, bool save)
 {
-	if (!save) barracksSelected = false;
+	if (!save) selectedSite.reset();
 	for (int i = 0; i < Mission::squad; ++i)
 	{
 		auto& u = mission->roster[unsigned(i)];
@@ -143,25 +143,30 @@ void Game::ToggleControl(int index)
 	vehicle = m.Strategic() ? nullptr : m.roster[unsigned(m.controlled)].tank;
 	gunner = vehicle != nullptr;
 	placement = Placement::None;
-	barracksSelected = false;
+	selectedSite.reset();
 	dragging = patrolOrder = shot_requested = false;
 	trigger_until = reload_until = 0;
 	controls = 0;
 	SDL_SetWindowRelativeMouseMode(window,!m.Strategic());
 }
 
-bool Game::AtBarracks(Vec2 cursor) const
+std::optional<Facility> Game::PickSite(Vec2 cursor) const
 {
-	const auto base = Project(Map::Barracks(Team::Green));
-	const Vec2 d{cursor.x-base.x,cursor.y-base.y};
-	const float r = 3840.f/zoom;
-	return (std::abs(d.x)<=r && d.y>=-1.25f*r && d.y<=down*r) ||
-		(std::abs(d.x+42)<=55 && d.y>=-r-28 && d.y<=-r-4);
+	const auto& sites = mission->armies[0].sites;
+	for (unsigned i=0; i<sites.size(); ++i)
+	{
+		if (!sites[i].built) continue;
+		const auto base = Project(sites[i].point);
+		const Vec2 d{cursor.x-base.x,cursor.y-base.y};
+		const float r = (i ? 3200.f : 3840.f)/zoom;
+		if (std::abs(d.x)<=r && d.y>=-1.25f*r && d.y<=down*r) return Facility(i);
+	}
+	return {};
 }
 
 void Game::CommandAction(int button)
 {
-	barracksSelected = false;
+	selectedSite.reset();
 	placement = Placement::None;
 	switch (button)
 	{
@@ -171,21 +176,23 @@ void Game::CommandAction(int button)
 	case 3: mission->Supply(0); break;
 	case 4: patrolOrder = !patrolOrder; break;
 	case 5: ToggleControl(); break;
+	case 6: placement = Placement::Garage; break;
+	case 7: placement = Placement::Airfield; break;
 	}
 }
 
-void Game::BarracksAction(int button)
+void Game::Train(Recruitment order)
 {
 	auto& m = *mission;
 	auto& force = m.armies[0];
-	if (!barracksSelected) { m.Notify("Select your barracks to train units"); return; }
-	if (button==0) { m.Recruit(0); return; }
-	if (button<1 || button>int(std::size(fleet))) return;
-	const auto kind = VehicleKind(button-1);
-	if (m.Purchase(0,kind,force.rally)) return;
-	if (force.Full()) m.Notify("Barracks queue full");
-	else if (!force.HasSlot({kind})) m.Notify("Vehicle slots full");
-	else m.Notify("Need "+std::to_string(fleet[unsigned(kind)].price)+" PLASTIK");
+	const auto required = order.vehicle ? Factory(*order.vehicle) : Facility::Barracks;
+	if (selectedSite!=required) { m.Notify(std::string("Select your ")+siteNames[unsigned(required)]); return; }
+	auto& site = force.Site(required);
+	if (site.Full()) m.Notify("Production queue full");
+	else if (!force.HasSlot(order)) m.Notify("Unit slots full");
+	else if (force.plastik<order.Cost()) m.Notify("Need "+std::to_string(order.Cost())+" PLASTIK");
+	else if (!order.vehicle) m.Recruit(0);
+	else if (!m.Purchase(0,*order.vehicle,site.rally)) m.Notify("Choose a clear rally point");
 }
 
 bool Game::MissionEvent(const SDL_Event& event)
@@ -246,14 +253,15 @@ bool Game::MissionEvent(const SDL_Event& event)
 		SelectGroup(1u << unsigned(code-SDL_SCANCODE_1),mods & SDL_KMOD_CTRL);
 	switch (code)
 	{
-	case SDL_SCANCODE_V: if (!barracksSelected) m.Notify("Select your barracks for vehicles"); break;
+	case SDL_SCANCODE_V: CommandAction(6); break;
+	case SDL_SCANCODE_Y: CommandAction(7); break;
 	case SDL_SCANCODE_C:
 		if (m.roster[0].Alive()) ToggleControl(0);
 		else m.Notify("Sarge recovering at the barracks");
 		break;
 	case SDL_SCANCODE_Q: SelectGroup(0,false); break;
 	case SDL_SCANCODE_HOME: center = {}; zoom = 284; break;
-	case SDL_SCANCODE_R: BarracksAction(0); break;
+	case SDL_SCANCODE_R: Train({}); break;
 	case SDL_SCANCODE_T: CommandAction(1); break;
 	case SDL_SCANCODE_B: CommandAction(2); break;
 	case SDL_SCANCODE_G: CommandAction(0); break;
@@ -282,10 +290,12 @@ bool Game::MissionEvent(const SDL_Event& event)
 	if (click && (mouse.y < 57 || (mouse.y >= 536 && mouse.y < 565))) return true;
 	if (click && mouse.y >= 565)
 	{
-		if (event.button.button != SDL_BUTTON_LEFT) { barracksSelected = false; placement = Placement::None; return true; }
+		if (event.button.button != SDL_BUTTON_LEFT) { selectedSite.reset(); placement = Placement::None; return true; }
 		const int button = int(mouse.x*float(ActionCount())/Width());
-		if (barracksSelected) BarracksAction(button);
-		else CommandAction(button);
+		if (button<0 || button>=ActionCount()) return true;
+		if (!selectedSite) CommandAction(button);
+		else if (*selectedSite==Facility::Barracks) Train({});
+		else Train({VehicleKind((*selectedSite==Facility::Garage ? 0 : 2)+button)});
 		return true;
 	}
 	if (click && placement != Placement::None)
@@ -294,12 +304,20 @@ bool Game::MissionEvent(const SDL_Event& event)
 		{
 			const auto point = Unproject(mouse);
 			const bool land = placement == Placement::Land;
-			const bool depot = placement == Placement::Depot;
-			if (land ? m.Buy(0,point) : m.Build(0,point,depot ? Structure::Depot : Structure::Generator))
-				m.Notify(land ? "Plot purchased" : depot ? "Field depot active  /  service every 5s" : "Generator online   +3 PLASTIK / 5s");
+			const auto type = land ? Structure::Generator : PlacementType();
+			if (land ? m.Buy(0,point) : m.Build(0,point,type))
+			{
+				if (!land && (type==Structure::Garage || type==Structure::Airfield))
+				{
+					selectedSite = type==Structure::Garage ? Facility::Garage : Facility::Airfield;
+					for (auto& unit : m.roster) unit.selected = false;
+				}
+				m.Notify(land ? "Plot purchased" : "Building ready");
+			}
 			else
 			{
-				m.Notify(land ? "Need 25 PLASTIK and a neighboring free plot" : depot ? "Need 45 PLASTIK and clear owned ground" : "Need 60 PLASTIK and clear owned ground");
+				m.Notify(land ? "Need 25 PLASTIK and a neighboring free plot" :
+					"Need "+std::to_string(Cost(type))+" PLASTIK and clear owned ground");
 				return true;
 			}
 		}
@@ -308,15 +326,15 @@ bool Game::MissionEvent(const SDL_Event& event)
 	}
 	if (click && event.button.button == SDL_BUTTON_RIGHT)
 	{
-		if (barracksSelected)
+		if (selectedSite)
 		{
 			const auto at = Unproject(mouse);
 			const auto cell = m.tracks.Index(at);
 			if (m.Tile(at)<0 || m.tracks.blocked[unsigned(cell)]) m.Notify("Choose open ground for the rally point");
 			else
 			{
-				m.armies[0].rally = m.tracks.Position(cell);
-				m.Notify("Barracks rally point set");
+				m.armies[0].Site(*selectedSite).rally = m.tracks.Position(cell);
+				m.Notify("Rally point set");
 			}
 		}
 		else OrderAt(Unproject(mouse),Pick(mouse,1));
@@ -326,15 +344,15 @@ bool Game::MissionEvent(const SDL_Event& event)
 	if (click)
 	{
 		const int id = Pick(mouse,0);
-		if (event.button.clicks >= 2 && id >= 0 && !AtBarracks(mouse)) ToggleControl(id);
+		if (event.button.clicks >= 2 && id >= 0 && !PickSite(mouse)) ToggleControl(id);
 		else { dragStart = mouse; dragging = true; }
 	}
 	else if (dragging)
 	{
 		dragging = false;
 		const bool box = std::hypot(mouse.x-dragStart.x,mouse.y-dragStart.y)>5;
-		barracksSelected = !box && AtBarracks(mouse);
-		if (barracksSelected)
+		selectedSite = box ? std::nullopt : PickSite(mouse);
+		if (selectedSite)
 		{
 			for (auto& u : m.roster) u.selected = false;
 			patrolOrder = false;

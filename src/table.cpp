@@ -54,13 +54,6 @@ Vec3 Map::Barracks(Team team)
 	return {unsigned(team)<2 ? -146.f : 146.f,0,team==Team::Green || team==Team::Gray ? 78.f : -78.f};
 }
 
-Vec3 Map::Yard(Team team)
-{
-	auto point = Barracks(team);
-	point.x += point.x < 0 ? 16.f : -16.f;
-	return point;
-}
-
 void Map::Deploy()
 {
 	for (auto team : default_teams)

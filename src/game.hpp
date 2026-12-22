@@ -48,8 +48,8 @@ public:
 	void OrderAt(simplegl::Vec3 point, int focus = -1);
 	void SelectGroup(unsigned group, bool save);
 	void CommandAction(int button);
-	void BarracksAction(int button);
-	bool AtBarracks(simplegl::Vec2 cursor) const;
+	void Train(Recruitment order);
+	std::optional<Facility> PickSite(simplegl::Vec2 cursor) const;
 	[[nodiscard]] simplegl::Vec2 Project(simplegl::Vec3 p) const;
 	[[nodiscard]] simplegl::Vec3 Unproject(simplegl::Vec2 p) const;
 	[[nodiscard]] int Pick(simplegl::Vec2 p, int side) const;
@@ -59,9 +59,10 @@ public:
 	bool restart{}, dragging{}, patrolOrder{};
 	simplegl::Vec2 dragStart{}, mouse{};
 	simplegl::Vec3 center{};
-	enum class Placement { None, Land, Generator, Depot };
-	bool barracksSelected{};
-	int ActionCount() const { return barracksSelected ? int(std::size(fleet))+1 : 6; }
+	enum class Placement { None, Land, Generator, Depot, Garage, Airfield };
+	std::optional<Facility> selectedSite;
+	Structure PlacementType() const { return Structure(unsigned(placement)-unsigned(Placement::Generator)); }
+	int ActionCount() const { return !selectedSite ? 8 : *selectedSite==Facility::Barracks ? 1 : 2; }
 	Placement placement{};
 	float zoom = 284, damageFlash{};
 	[[nodiscard]] PlayerView Listener() const;
