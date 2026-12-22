@@ -44,7 +44,9 @@ public:
 	void Draw(const DrawContext& context) const;
 
 	Map(simplegl::Renderer3D& renderer, const std::string& asset_directory, const simplegl::MeshData& terrain_data, bool desktop = false);
+	static constexpr int teamSize = 16;
 	void Deploy();
+	Tank& SpawnVehicle(Team team, VehicleKind kind, simplegl::Vec3 start);
 	void Populate();
 	void AssignTeams(const BaseTeams& teams);
 	[[nodiscard]] simplegl::Vec3 PlayerSpawn(std::size_t slot) const;

@@ -43,10 +43,12 @@ struct VehicleSpec
 	float speed, altitude;
 	int armor, capacity;
 	float interval;
+	int price;
+	float clearance;
 };
 inline constexpr VehicleSpec fleet[]{
-	{"Tank",12,0,20,12,1.2f}, {"Jeep",20,0,9,50,.13f},
-	{"Helicopter",24,12,12,48,.17f}, {"Plane",38,18,10,36,.10f}
+	{"Tank",12,0,20,12,1.2f,90,6}, {"Jeep",20,0,9,50,.13f,55,3},
+	{"Helicopter",24,12,12,48,.17f,85,8}, {"Plane",38,18,10,36,.10f,100,6}
 };
 
 class Tank final : public Vehicle

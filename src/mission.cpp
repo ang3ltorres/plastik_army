@@ -76,8 +76,6 @@ Mission::Mission(Map& world, Player& operatorPlayer) :
 		if (!slot || (slot >= 7 && slot <= 9))
 		{
 			SetCrew(member,map.tanks[4*side+(slot ? slot-6 : 0)].actor);
-			auto& path = member.tank->patrol;
-			path.previous_heading = path.heading = side >= 2 ? -pi/2 : pi/2;
 		}
 		unit.heading = side >= 2 ? -pi/2 : pi/2;
 		member.order.goal = member.Position();
@@ -208,12 +206,76 @@ void Mission::Board()
 	else Notify("Approach an empty friendly vehicle");
 }
 
+bool Mission::Purchase(int side, VehicleKind kind, Vec3 point, bool preview)
+{
+	auto& force = armies[unsigned(side)];
+	const auto& spec = fleet[unsigned(kind)];
+	if (force.purchases >= Force::vehicleSlots || force.plastik < spec.price) return false;
+
+	// Snap the entire parking space to the same grid used by vehicle orders.
+	point = tracks.Position(tracks.Index(point));
+	const float radius = spec.clearance;
+	for (float x : {-radius,0.f,radius}) for (float z : {-radius,0.f,radius})
+	{
+		const auto corner = point+Vec3{x,0,z};
+		const int tile = Tile(corner);
+		if (tile < 0 || owners[unsigned(tile)] != side ||
+			std::abs(map.navigation.elevation[unsigned(map.navigation.Index(corner))]) > .1f) return false;
+	}
+	if (tracks.blocked[unsigned(tracks.Index(point))]) return false;
+	for (auto* flag : map.flags) if (Range(flag->home,point) < radius+6) return false;
+	for (const auto& building : buildings) if (Range(building.point,point) < radius+3) return false;
+	for (const auto& body : map.tanks)
+	{
+		const auto& path = body.actor->patrol;
+		const float gap = radius+body.actor->spec.clearance;
+		// A wreck still needs its parking space when it returns.
+		if (Range(path.start,point)<gap || (path.position.y<5 && Range(path.position,point)<gap)) return false;
+	}
+	for (const auto& u : roster)
+	{
+		if (!u.tank && u.Alive() && Range(u.Position(),point)<radius+1) return false;
+		if (Range(u.soldier->spawn,point)<radius+1) return false;
+	}
+	if (preview) return true;
+
+	auto& vehicle = map.SpawnVehicle(Team(side),kind,point);
+	auto& member = roster[unsigned(side*squad+force.strength++)];
+	member.enlisted = true;
+	SetCrew(member,&vehicle);
+	member.groups = 4u << unsigned(kind);
+	member.order = {point};
+	force.plastik -= spec.price;
+	++force.purchases;
+	if (!side)
+	{
+		for (auto& other : roster) other.selected = false;
+		member.selected = true;
+		Notify(std::string(spec.name)+" deployed   /   Right click to move or Tab to possess");
+	}
+	return true;
+}
+
+bool Mission::Reinforce(int side)
+{
+	const auto& force = armies[unsigned(side)];
+	if (force.purchases >= Force::vehicleSlots) return false;
+	const auto kind = VehicleKind((unsigned(side)+unsigned(force.purchases))%std::size(fleet));
+	if (force.plastik < fleet[unsigned(kind)].price) return false;
+	for (int tile=0; tile<int(owners.size()); ++tile)
+	{
+		if (owners[unsigned(tile)] != side) continue;
+		if (Purchase(side,kind,Center(tile))) return true;
+	}
+	return false;
+}
+
 void Mission::Recruit(int side)
 {
 	auto& force = armies[unsigned(side)];
-	if (force.strength >= squad || force.production > 0 || force.plastik < 40)
+	if (force.strength-force.purchases >= squad-Force::vehicleSlots || force.production > 0 || force.plastik < 40)
 	{
-		if (!side) Notify(force.strength >= squad ? "Roster full" : force.production > 0 ? "Mold in use" : "Need 40 PLASTIK");
+		if (!side) Notify(force.strength-force.purchases >= squad-Force::vehicleSlots ? "Rifleman slots full" : force.production > 0 ? "Mold in use" : "Need 40 PLASTIK");
 		return;
 	}
 	force.plastik -= 40;
@@ -262,7 +324,12 @@ bool Mission::Build(int side, Vec3 p, Structure type, bool preview)
 	}
 	for (auto* flag : map.flags) if (Range(flag->home,p)<7) return false;
 	for (auto& plant : buildings) if (Range(plant.point,p)<6) return false;
-	for (auto& body : map.tanks) if (Range(body.actor->patrol.position,p)<7 && body.actor->patrol.position.y < 4) return false;
+	for (auto& body : map.tanks)
+	{
+		const auto& path = body.actor->patrol;
+		const float gap = body.actor->spec.clearance+3;
+		if (Range(path.start,p)<gap || (path.position.y<4 && Range(path.position,p)<gap)) return false;
+	}
 	if (preview) return true;
 	p.y = 0;
 	buildings.push_back({p,side,type});
@@ -586,13 +653,13 @@ void Mission::Tick(float dt)
 	if (ticks == nextWave*60)
 	{
 		nextWave += 30;
-		Plan();
 		for (int side=1; side<4; ++side)
 		{
 			auto& force = armies[unsigned(side)];
 			auto home = map.flags[unsigned(side)]->home;
 			if (!force.plants) Build(side,home+Vec3{0,0,home.z<0 ? -10.f : 10.f});
-			if (force.strength < squad) Recruit(side);
+			if (force.strength-force.purchases < squad-Force::vehicleSlots) Recruit(side);
+			else if (force.plants >= 2 && Reinforce(side)) continue;
 			else if (force.plastik >= 90)
 			{
 				for (int i=0; i<int(owners.size()); ++i)
@@ -604,6 +671,7 @@ void Mission::Tick(float dt)
 			}
 			else Supply(side);
 		}
+		Plan();
 	}
 	if (!Strategic()) player.Tick(dt);
 	for (int i = 0; i < int(roster.size()); ++i)

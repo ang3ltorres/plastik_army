@@ -122,6 +122,72 @@ static void checks(Game& game)
 	std::puts("routes, possession, shots, simultaneous orders, seats, recovery, casting, land, depots, flags, draw, defeat, victory and restart passed");
 }
 
+static void vehicleShop(Game& game)
+{
+	auto& m = *game.mission;
+	auto& force = m.armies[0];
+	const simplegl::Vec3 first{-150,0,100};
+	for (unsigned type=0; type<std::size(fleet); ++type)
+		assert(m.Purchase(0,VehicleKind(type),first,true));
+	assert(force.plastik==100 && force.purchases==0 && game.map.tanks.size()==16);
+	assert(!m.Purchase(0,VehicleKind::Jeep,{150,0,100}));
+	assert(!m.Purchase(0,VehicleKind::Jeep,game.map.flags[0]->home));
+	assert(m.Purchase(0,VehicleKind::Plane,first));
+	assert(!force.plastik && !m.Purchase(0,VehicleKind::Jeep,{-130,0,100}));
+	force.plastik=1000;
+	assert(!m.Purchase(0,VehicleKind::Tank,first));
+	assert(!m.Build(0,first));
+	m.Recruit(0);
+	assert(m.Buy(0,{-150,0,60}));
+	assert(m.Buy(0,{-150,0,40}));
+	assert(m.Buy(0,{-150,0,20}));
+	for (unsigned type=0; type<3; ++type)
+	{
+		const int before = force.plastik;
+		assert(m.Purchase(0,VehicleKind(type),{-150,0,60-20*float(type)}));
+		assert(force.plastik==before-fleet[type].price);
+		auto& member = m.roster[unsigned(force.strength-1)];
+		assert(member.selected && member.Alive() && member.tank->driver==member.soldier);
+		game.ToggleControl();
+		assert(game.vehicle==member.tank);
+		game.Draw();
+		game.ToggleControl();
+	}
+	assert(force.purchases==4 && !m.Purchase(0,VehicleKind::Jeep,{-130,0,100}));
+	game.SelectGroup(4,false);
+	game.OrderAt({-80,0,40});
+	assert(m.roster[0].selected && m.roster[11].selected);
+	assert(m.roster[0].order.goal!=m.roster[11].order.goal);
+	// Fast-forward strategic spending to the first eligible wave.
+	for (int side=1; side<4; ++side)
+	{
+		auto& enemy = m.armies[unsigned(side)];
+		enemy.plastik = 500;
+		enemy.plants = 2;
+		m.Recruit(side);
+		enemy.production = .01f;
+		game.MissionStep(1.f/60);
+		m.Recruit(side);
+		enemy.production = .01f;
+		game.MissionStep(1.f/60);
+	}
+	m.ticks = m.nextWave*60-1;
+	game.MissionStep(1.f/60);
+	for (unsigned side=1; side<4; ++side)
+	{
+		const auto& crew = m.roster[side*Mission::squad+12];
+		assert(m.armies[side].purchases==1 && crew.tank && crew.order.goal!=crew.Position());
+	}
+	for (int tick=0; tick<500; ++tick) game.MissionStep(1.f/60);
+	assert(force.strength==15 && !m.roster[14].tank);
+	m.Recruit(0);
+	for (int tick=0; tick<500; ++tick) game.MissionStep(1.f/60);
+	assert(force.strength==Mission::squad);
+	assert(game.map.tanks.size()==23);
+	game.Draw();
+	std::puts("vehicle prices, ownership, crews, formations, AI orders and independent recruitment passed");
+}
+
 static void arsenalChecks(Game& game)
 {
 	auto& map = game.map;
@@ -245,6 +311,7 @@ int main(int argc, char** argv)
 		checks(game);
 		return 0;
 	}
+	if (std::string_view(argv[1])=="shop") { vehicleShop(game); return 0; }
 	if (std::string_view(argv[1])=="arsenal") { arsenalChecks(game); return 0; }
 	if (std::string_view(argv[1])=="destruction") { destruction(game); return 0; }
 	if (std::string_view(argv[1])=="traffic")

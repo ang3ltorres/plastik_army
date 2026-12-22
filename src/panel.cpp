@@ -81,6 +81,8 @@ void Game::DrawPanel(const simplegl::Mat4& projection)
 			}
 			shade.a = owner < 0 ? 60 : 133;
 			outline(p.x,p.y,w,h,shade);
+			if (owner == 0 && placement == Placement::Vehicle && m.Purchase(0,purchaseKind,m.Center(i),true))
+				outline(p.x+w/2-5,p.y+h/2-5,10,10,lime);
 		}
 		if (placement != Placement::None)
 		{
@@ -88,9 +90,11 @@ void Game::DrawPanel(const simplegl::Mat4& projection)
 			const int tile = m.Tile(at);
 			const bool land = placement == Placement::Land;
 			const auto type = placement == Placement::Depot ? Structure::Depot : Structure::Generator;
-			const bool valid = land ? m.Buy(0,at,true) : m.Build(0,at,type,true);
-			const auto p = land && tile>=0 ? Project(m.Center(tile)) : mouse;
-			const float r = (land ? 6400.f : 1280.f)/zoom;
+			const bool buying = placement == Placement::Vehicle;
+			const bool valid = buying ? m.Purchase(0,purchaseKind,at,true) : land ? m.Buy(0,at,true) : m.Build(0,at,type,true);
+			const auto p = buying ? Project(m.tracks.Position(m.tracks.Index(at))) :
+				land && tile>=0 ? Project(m.Center(tile)) : mouse;
+			const float r = (buying ? fleet[unsigned(purchaseKind)].clearance : land ? 10.f : 2.f)*640/zoom;
 			outline(p.x-r,p.y-.866f*r,2*r,1.732f*r,valid ? lime : Color{245,44,30});
 		}
 		int selected = 0;
@@ -157,16 +161,37 @@ void Game::DrawPanel(const simplegl::Mat4& projection)
 		rect(0,536,width,104,ink);
 		std::snprintf(buf,sizeof buf,"%d selected   /   Q all   /   1-2 squads   /   3-6 vehicles   /   Right click %s   /   Esc help",
 			selected,patrolOrder ? "patrol" : "order");
-		if (placement != Placement::None) text(mid,539,placement == Placement::Land ?
+		if (garage)
+		{
+			if (placement == Placement::Vehicle)
+				std::snprintf(buf,sizeof buf,"%s   /   Click clear owned land to deploy   /   Right click cancel",fleet[unsigned(purchaseKind)].name);
+			else
+				std::snprintf(buf,sizeof buf,"Motor pool   /   Crew included   /   %d of %d extra vehicles",green.purchases,Force::vehicleSlots);
+			text(mid,539,buf,gold);
+		}
+		else if (placement != Placement::None) text(mid,539,placement == Placement::Land ?
 			"Buy a neighboring plot  /  Left click confirm  /  Right click cancel" :
 			"Build on your land  /  Left click confirm  /  Right click cancel",gold);
 		else text(mid,539,buf,patrolOrder ? gold : paper);
-		const char* names[]{"R   Rifleman","G   Generator","F   Resupply","P   Patrol","Tab   Possess","B   Buy land","T   Depot"};
-		const char* tips[]{"40 PLASTIK","60 PLASTIK","30 PLASTIK","Right click","Double click","25 PLASTIK","45 PLASTIK"};
-		for (int i = 0; i < 7; ++i)
+		const char* names[]{"R   Rifleman","G   Generator","F   Resupply","P   Patrol","Tab   Possess","B   Buy land","T   Depot","V   Vehicles"};
+		const char* tips[]{"40 PLASTIK","60 PLASTIK","30 PLASTIK","Right click","Double click","25 PLASTIK","45 PLASTIK","Motor pool"};
+		for (int i = 0; i < ActionCount(); ++i)
 		{
-			const float x = width*float(i)/7, w = width/7;
+			const float w = width/float(ActionCount()), x = w*float(i);
 			const bool hover = mouse.y >= 565 && mouse.x>=x && mouse.x<x+w;
+			if (garage)
+			{
+				const bool back = i == int(std::size(fleet));
+				const bool active = !back && placement==Placement::Vehicle && unsigned(purchaseKind)==unsigned(i);
+				const bool available = back || (green.plastik >= fleet[i].price && green.purchases < Force::vehicleSlots);
+				const Color accent = back ? paper : active ? lime : available ? gold : Color{170,176,177};
+				rect(x+3,566,w-6,69,hover || active ? Color{63,89,99} : Color{34,54,63});
+				rect(x+3,566,w-6,3,accent);
+				text(x+w/2,576,back ? "V   Back" : fleet[i].name);
+				if (!back) std::snprintf(buf,sizeof buf,"%d PLASTIK",fleet[i].price);
+				text(x+w/2,603,back ? "Command" : buf,accent);
+				continue;
+			}
 			rect(x+3,566,w-6,69,hover ? Color{63,89,99} : Color{34,54,63});
 			rect(x+3,566,w-6,3,(i<3 || i>=5) ? gold : lime);
 			text(x+w/2,576,names[i]);
@@ -244,7 +269,7 @@ void Game::DrawPanel(const simplegl::Mat4& projection)
 	}
 	std::snprintf(buf,sizeof buf,"%d PLASTIK",green.plastik);
 	text(76,6,buf,gold);
-	std::snprintf(buf,sizeof buf,"%d / 12 units",green.strength);
+	std::snprintf(buf,sizeof buf,"%d / %d units",green.strength,Mission::squad);
 	text(76,29,buf);
 	text(width-79,6,m.Strategic() ? "Command" : "Direct",gold);
 	std::snprintf(buf,sizeof buf,"%d KOs",green.kills);

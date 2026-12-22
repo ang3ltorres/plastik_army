@@ -57,7 +57,10 @@ public:
 	bool restart{}, dragging{}, patrolOrder{};
 	simplegl::Vec2 dragStart{}, mouse{};
 	simplegl::Vec3 center{};
-	enum class Placement { None, Land, Generator, Depot };
+	enum class Placement { None, Land, Generator, Depot, Vehicle };
+	bool garage{};
+	VehicleKind purchaseKind{};
+	int ActionCount() const { return garage ? int(std::size(fleet))+1 : 8; }
 	Placement placement{};
 	float zoom = 284, damageFlash{};
 	[[nodiscard]] PlayerView Listener() const;

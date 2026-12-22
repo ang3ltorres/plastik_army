@@ -75,7 +75,7 @@ void Game::OrderAt(Vec3 point, int focus)
 	}
 
 	// Leave the center of the formation clear for the flag carrier.
-	int slot = 0;
+	int slot = 0, vehicleSlot = 0;
 	for (int i=0; i<Mission::squad; ++i)
 	{
 		auto& u = m.roster[unsigned(i)];
@@ -86,8 +86,9 @@ void Game::OrderAt(Vec3 point, int focus)
 		{
 			if (u.tank)
 			{
-				offset.x = point.x < 0 ? 11.f : -11.f;
-				offset.z = float(unsigned(u.tank->kind))*9-13;
+				offset.x = (point.x < 0 ? 1.f : -1.f)*(11.f+float(vehicleSlot/4)*14.f);
+				offset.z = float(vehicleSlot%4)*12-18;
+				++vehicleSlot;
 			}
 			else
 			{
@@ -141,6 +142,7 @@ void Game::ToggleControl(int index)
 	vehicle = m.Strategic() ? nullptr : m.roster[unsigned(m.controlled)].tank;
 	gunner = vehicle != nullptr;
 	placement = Placement::None;
+	garage = false;
 	dragging = patrolOrder = shot_requested = false;
 	trigger_until = reload_until = 0;
 	controls = 0;
@@ -150,6 +152,7 @@ void Game::ToggleControl(int index)
 void Game::Action(int button)
 {
 	placement = Placement::None;
+	garage = button == 7 && !garage;
 	switch (button)
 	{
 	case 0: mission->Recruit(0); break;
@@ -221,6 +224,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 		SelectGroup(1u << unsigned(code-SDL_SCANCODE_1),mods & SDL_KMOD_CTRL);
 	switch (code)
 	{
+	case SDL_SCANCODE_V: Action(7); break;
 	case SDL_SCANCODE_Q: SelectGroup(0,false); break;
 	case SDL_SCANCODE_HOME: center = {}; zoom = 284; break;
 	case SDL_SCANCODE_R: Action(0); break;
@@ -252,7 +256,35 @@ bool Game::MissionEvent(const SDL_Event& event)
 	if (click && (mouse.y < 57 || (mouse.y >= 536 && mouse.y < 565))) return true;
 	if (click && mouse.y >= 565)
 	{
-		if (event.button.button == SDL_BUTTON_LEFT) Action(int(mouse.x*7/Width()));
+		if (event.button.button != SDL_BUTTON_LEFT) { garage = false; placement = Placement::None; return true; }
+		const int button = int(mouse.x*float(ActionCount())/Width());
+		if (!garage) Action(button);
+		else if (button < 0 || button >= int(std::size(fleet))) Action(7);
+		else
+		{
+			placement = Placement::None;
+			if (m.armies[0].purchases >= Force::vehicleSlots) m.Notify("Vehicle slots full");
+			else if (m.armies[0].plastik < fleet[button].price)
+				m.Notify("Need "+std::to_string(fleet[button].price)+" PLASTIK");
+			else
+			{
+				m.noticeTime = 0;
+				purchaseKind = VehicleKind(button);
+				placement = Placement::Vehicle;
+			}
+		}
+		return true;
+	}
+	if (click && garage)
+	{
+		if (event.button.button == SDL_BUTTON_LEFT && placement == Placement::Vehicle &&
+			!m.Purchase(0,purchaseKind,Unproject(mouse)))
+		{
+			m.Notify("Choose clear owned land away from troops, parking and flags");
+			return true;
+		}
+		garage = false;
+		placement = Placement::None;
 		return true;
 	}
 	if (click && placement != Placement::None)

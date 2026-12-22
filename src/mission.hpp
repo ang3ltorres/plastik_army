@@ -14,7 +14,8 @@ struct Building
 struct Force
 {
 	int score{}, plastik = 100, kills{};
-	int strength = 10, plants{};
+	static constexpr int vehicleSlots = 4;
+	int strength = 10, plants{}, purchases{};
 	float production{}, boost{};
 };
 
@@ -42,7 +43,7 @@ struct SquadMember
 struct Mission
 {
 	static constexpr int limit = 720, target = 30;
-	static constexpr int squad = 12;
+	static constexpr int squad = Map::teamSize;
 	enum class Phase { Briefing, Live, Paused, Victory, Defeat, Draw };
 	Phase phase = Phase::Briefing;
 	bool Strategic() const { return controlled < 0; }
@@ -73,6 +74,8 @@ struct Mission
 	void ClearLane(int index, simplegl::Vec3 travel);
 	void Notify(std::string message);
 	void Recruit(int side);
+	bool Purchase(int side, VehicleKind kind, simplegl::Vec3 point, bool preview = false);
+	bool Reinforce(int side);
 	void Supply(int side);
 	void Take(int index);
 	void Release();

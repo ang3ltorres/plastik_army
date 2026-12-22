@@ -59,7 +59,7 @@ void Map::Deploy()
 		auto flag = std::make_unique<Flag>(team,home,cube);
 		flags[index] = flag.get();
 		entities.push_back(std::move(flag));
-		for (int i = 0; i < 12; ++i)
+		for (int i = 0; i < teamSize; ++i)
 		{
 			const Vec3 spawn{(146-5*float(i/4))*x,0.05f,(84-4*float(i%4))*z};
 			auto unit = std::make_unique<Marksman>(physics,soldier,team,spawn);
@@ -67,18 +67,29 @@ void Map::Deploy()
 			entities.push_back(std::move(unit));
 		}
 		for (unsigned k=0; k<4; ++k)
-		{
-			const auto& rig = k ? *models[k-1] : tank;
-			const Vec3 start{119*x,0,(94-15*float(k))*z};
-			auto vehicle = std::make_unique<Tank>(rig,start,start,VehicleKind(k));
-			vehicle->team = team;
-			vehicle->manual = true;
-			const auto hull = physics.add_kinematic_box(start+rig.hull_center,rig.half_extent);
-			const auto turret = physics.add_kinematic_box(start+rig.turret_center,rig.turret_half_extent);
-			tanks.push_back({vehicle.get(), hull, turret});
-			entities.push_back(std::move(vehicle));
-		}
+			SpawnVehicle(team,VehicleKind(k),{119*x,0,(94-15*float(k))*z});
 	}
+}
+
+Tank& Map::SpawnVehicle(Team team, VehicleKind kind, Vec3 start)
+{
+	const auto& rig = kind == VehicleKind::Tank ? tank : *models[unsigned(kind)-1];
+	auto vehicle = std::make_unique<Tank>(rig,start,start,kind);
+	vehicle->team = team;
+	vehicle->manual = true;
+	auto& path = vehicle->patrol;
+	path.previous_heading = path.heading = start.x > 0 ? -std::numbers::pi_v<float>/2 : std::numbers::pi_v<float>/2;
+	const auto center = [&](Vec3 offset) {
+		const float sign = start.x > 0 ? -1.f : 1.f;
+		return start+Vec3{sign*offset.z,offset.y,-sign*offset.x};
+	};
+	const auto hull = physics.add_kinematic_box(center(rig.hull_center),rig.half_extent);
+	const auto turret = physics.add_kinematic_box(center(rig.turret_center),rig.turret_half_extent);
+	physics.set_kinematic_pose(hull,center(rig.hull_center),path.heading);
+	physics.set_kinematic_pose(turret,center(rig.turret_center),path.heading);
+	tanks.push_back({vehicle.get(),hull,turret});
+	entities.push_back(std::move(vehicle));
+	return *tanks.back().actor;
 }
 
 // Flat markings have no physics faces. Batch all the paint into a single mesh.
