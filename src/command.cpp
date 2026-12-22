@@ -1,0 +1,285 @@
+#include "game.hpp"
+
+#include <SDL3/SDL.h>
+#include <algorithm>
+#include <cmath>
+
+using simplegl::Vec2;
+using simplegl::Vec3;
+using Phase = Mission::Phase;
+
+// Work in a fixed-height UI space for both SDL picking and HUD drawing.
+float Game::Width() const
+{
+	const auto size = renderer.framebuffer_size();
+	return 640.f*float(size.width)/float(size.height);
+}
+
+constexpr float down = 0.8660254f;
+PlayerView Game::CommandView() const
+{
+	const Vec3 direction{0,-down,-0.5f};
+	return {center,center-direction*160.f,direction};
+}
+
+simplegl::Mat4 Game::CommandProjection() const
+{
+	const auto view = CommandView();
+	const simplegl::Mat4 ortho{{1280.f/(Width()*zoom),0,0,0, 0,2/zoom,0,0,
+		0,0,-2.f/320,0, 0,0,-1,1}};
+	return ortho*simplegl::look_at(view.eye,center);
+}
+
+Vec2 Game::Project(Vec3 p) const
+{
+	const auto local = (p-center)*(640/zoom);
+	return {Width()/2+local.x,320+down*local.z-0.5f*local.y};
+}
+
+Vec3 Game::Unproject(Vec2 p) const
+{
+	return center+Vec3{p.x-Width()/2,0,(p.y-320)/down}*(zoom/640);
+}
+
+int Game::Pick(Vec2 p, int side) const
+{
+	int picked = -1;
+	float best = 1;
+	for (int i = side*Mission::squad; i < (side+1)*Mission::squad; ++i)
+	{
+		const auto& member = mission->roster[unsigned(i)];
+		if (!member.Alive()) continue;
+		const auto pos = Project(member.Position());
+		const float d = std::hypot(p.x-pos.x,p.y-pos.y+4)/std::max(12.f,(member.tank ? 3200.f : 700.f)/zoom);
+		if (d < best) { picked = i; best = d; }
+	}
+	return picked;
+}
+
+void Game::OrderAt(Vec3 point, int focus)
+{
+	auto& m = *mission;
+	int n = 0;
+	for (auto& u : m.roster) if (u.selected && u.enlisted) ++n;
+	if (!n) { m.Notify("Select troops first"); return; }
+	if (focus >= 0) point = m.Position(focus);
+	for (auto& press : m.presses)
+		if (focus < 0 && std::hypot(press.point.x-point.x,press.point.z-point.z)<9) point = press.point;
+
+	// Face the formation toward Tan. Keep the hull clear of infantry ranks.
+	int slot = 0;
+	for (auto& u : m.roster)
+	{
+		if (!u.selected || !u.enlisted) continue;
+		Vec3 offset{};
+		if (n > 1)
+		{
+			if (u.tank) offset.x = -7;
+			else
+			{
+				const int rows = std::min(n,4);
+				offset = {float(slot/rows)*3-1,0,(float(slot%rows)-float(rows-1)*0.5f)*3};
+				++slot;
+			}
+		}
+		const bool tank = u.tank != nullptr;
+		u.order = {m.Ground(point+offset,tank),m.Ground(u.Alive()?u.Position():u.soldier->spawn,tank),focus,patrolOrder};
+		if (tank) u.tank->patrol.target = u.Position();
+	}
+	m.Notify(patrolOrder ? "Patrolling route" : focus >= 0 ? "Focus fire" : "Moving to guard");
+	patrolOrder = false;
+}
+
+void Game::SelectGroup(unsigned group, bool save)
+{
+	for (int i = 0; i < Mission::squad; ++i)
+	{
+		auto& u = mission->roster[unsigned(i)];
+		if (save)
+		{
+			if (u.selected) u.groups |= group;
+			else u.groups &= ~group;
+		}
+		else u.selected = u.enlisted && (!group || (u.groups & group));
+	}
+	if (save) mission->Notify("Group saved");
+}
+
+void Game::ToggleControl(int index)
+{
+	auto& m = *mission;
+	if (m.Strategic())
+	{
+		if (index < 0)
+			for (int i = 0; i < Mission::squad; ++i)
+				if (m.roster[unsigned(i)].selected && m.roster[unsigned(i)].Alive()) { index = i; break; }
+		m.Take(index);
+		if (m.Strategic()) { m.Notify("Select a live unit"); return; }
+	}
+	else
+	{
+		center = m.Position(m.controlled);
+		center.y = 0;
+		if (zoom >= 110) center = {};
+		m.Release();
+	}
+	vehicle = m.Strategic() ? nullptr : m.roster[unsigned(m.controlled)].tank;
+	gunner = vehicle != nullptr;
+	dragging = patrolOrder = shot_requested = false;
+	trigger_until = reload_until = 0;
+	controls = 0;
+	SDL_SetWindowRelativeMouseMode(window,!m.Strategic());
+}
+
+void Game::Action(int button)
+{
+	switch (button)
+	{
+	case 0: mission->Recruit(0); break;
+	case 1: mission->Build(); break;
+	case 2: mission->Supply(0); break;
+	case 3: patrolOrder = !patrolOrder; break;
+	case 4: ToggleControl(); break;
+	default: break;
+	}
+}
+
+bool Game::MissionEvent(const SDL_Event& event)
+{
+	auto& m = *mission;
+	const bool key = event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat;
+	const bool click = event.type == SDL_EVENT_MOUSE_BUTTON_DOWN;
+	const auto code = key ? event.key.scancode : SDL_SCANCODE_UNKNOWN;
+	if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED || code == SDL_SCANCODE_F11)
+		return false;
+	if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST && m.phase == Phase::Live)
+	{
+		m.phase = Phase::Paused;
+		dragging = false;
+		SDL_SetWindowRelativeMouseMode(window,false);
+	}
+	if (m.phase != Phase::Live)
+	{
+		if (code == SDL_SCANCODE_ESCAPE) return false;
+		if (code == SDL_SCANCODE_RETURN || (click && event.button.button == SDL_BUTTON_LEFT))
+		{
+			if (m.Finished()) restart = true;
+			else
+			{
+				m.phase = Phase::Live;
+				SDL_SetWindowRelativeMouseMode(window,!m.Strategic());
+			}
+		}
+		return true;
+	}
+	if (code == SDL_SCANCODE_ESCAPE)
+	{
+		m.phase = Phase::Paused;
+		dragging = false;
+		SDL_SetWindowRelativeMouseMode(window,false);
+		return true;
+	}
+	if (code == SDL_SCANCODE_TAB) { ToggleControl(); return true; }
+	if (!m.Strategic())
+	{
+		if (code == SDL_SCANCODE_E)
+		{
+			m.Board();
+			vehicle = m.roster[unsigned(m.controlled)].tank;
+			gunner = vehicle != nullptr;
+			return true;
+		}
+		return code == SDL_SCANCODE_F1 || code == SDL_SCANCODE_F2;
+	}
+	const auto mods = key ? event.key.mod : SDL_GetModState();
+	if (code >= SDL_SCANCODE_1 && code <= SDL_SCANCODE_5)
+		SelectGroup(1u << unsigned(code-SDL_SCANCODE_1),mods & SDL_KMOD_CTRL);
+	switch (code)
+	{
+	case SDL_SCANCODE_Q: SelectGroup(0,false); break;
+	case SDL_SCANCODE_HOME: center = {}; zoom = 130; break;
+	case SDL_SCANCODE_R: Action(0); break;
+	case SDL_SCANCODE_G: Action(1); break;
+	case SDL_SCANCODE_F: Action(2); break;
+	case SDL_SCANCODE_P: Action(3); break;
+	case SDL_SCANCODE_H:
+		for (auto& u : m.roster)
+			if (u.selected && u.Alive()) u.order = {m.Ground(u.Position(),u.tank != nullptr)};
+		m.Notify("Hold position");
+		break;
+	default: break;
+	}
+	int w,h;
+	SDL_GetWindowSize(window,&w,&h);
+	if (h <= 0 || w <= 0) return true;
+	if (event.type == SDL_EVENT_MOUSE_MOTION)
+		mouse = {event.motion.x*Width()/float(w),event.motion.y*640/float(h)};
+	if (event.type == SDL_EVENT_MOUSE_WHEEL)
+	{
+		const auto old = Unproject(mouse);
+		zoom = std::clamp(zoom*std::pow(0.84f,event.wheel.y),22.f,155.f);
+		center = center+(old-Unproject(mouse));
+	}
+	if (!click && event.type != SDL_EVENT_MOUSE_BUTTON_UP) return true;
+	mouse = {event.button.x*Width()/float(w),event.button.y*640/float(h)};
+	if (click && mouse.y >= 565)
+	{
+		if (event.button.button == SDL_BUTTON_LEFT) Action(int(mouse.x*5/Width()));
+		return true;
+	}
+	if (click && event.button.button == SDL_BUTTON_RIGHT)
+	{
+		OrderAt(Unproject(mouse),Pick(mouse,1));
+		return true;
+	}
+	if (event.button.button != SDL_BUTTON_LEFT) return true;
+	if (click)
+	{
+		const int id = Pick(mouse,0);
+		if (event.button.clicks >= 2 && id >= 0) ToggleControl(id);
+		else { dragStart = mouse; dragging = true; }
+	}
+	else if (dragging)
+	{
+		dragging = false;
+		const bool box = std::hypot(mouse.x-dragStart.x,mouse.y-dragStart.y)>5;
+		const int id = Pick(mouse,0);
+		for (int i = 0; i < Mission::squad; ++i)
+		{
+			auto& member = m.roster[unsigned(i)];
+			if (!member.Alive()) { member.selected = false; continue; }
+			const auto p = Project(member.Position());
+			const bool inside = box ? (p.x-mouse.x)*(p.x-dragStart.x)<=0 && (p.y-mouse.y)*(p.y-dragStart.y)<=0 : i==id;
+			if (inside) member.selected = !(mods & SDL_KMOD_SHIFT) || !member.selected;
+			else if (!(mods & SDL_KMOD_SHIFT)) member.selected = false;
+		}
+	}
+	return true;
+}
+
+void Game::MissionStep(float dt)
+{
+	auto& m = *mission;
+	const bool direct = !m.Strategic();
+	shot_effects.Update(map,dt,true,player,{});
+	for (auto& impact : std::span(shot_effects.impacts).first(shot_effects.impact_count))
+	{
+		impact.variant = std::uniform_int_distribution<unsigned>(0,Impact::variants-1)(sound_random);
+		PlayImpact(impact);
+	}
+	m.Tick(dt);
+	if (direct && m.Strategic())
+	{
+		vehicle = nullptr;
+		gunner = false;
+		m.Notify("Unit lost  /  returning to command");
+		SDL_SetWindowRelativeMouseMode(window,false);
+	}
+	for (auto& shot : map.shots) AddShot(shot);
+	if (vehicle) DriveTank(dt);
+	else if (!m.Strategic()) player.Update(dt,random);
+	for (const auto& entity : map.Entities()) entity->Update(dt,random);
+	map.UpdateCollisions(true);
+	map.physics.step();
+	if (m.Finished()) SDL_SetWindowRelativeMouseMode(window,false);
+}

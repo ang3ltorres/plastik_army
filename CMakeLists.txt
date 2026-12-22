@@ -23,6 +23,9 @@ add_executable(plastik_army
     src/battle.cpp
     src/map.cpp
     src/table.cpp
+    src/mission.cpp
+    src/command.cpp
+    src/panel.cpp
     src/armymen.cpp
     src/object.cpp
     src/vehicle.cpp

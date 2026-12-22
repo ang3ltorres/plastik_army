@@ -2,6 +2,7 @@
 
 #include "armymen.hpp"
 #include "map.hpp"
+#include "mission.hpp"
 #include "sfx.hpp"
 #include "multiplayer.hpp"
 
@@ -14,7 +15,7 @@
 class Game
 {
 public:
-	explicit Game(const MultiplayerOptions& options = {});
+	explicit Game(const MultiplayerOptions& options = {}, bool desktop = false);
 	void Run();
 
 	[[nodiscard]] bool Update();
@@ -38,6 +39,25 @@ public:
 	[[nodiscard]] ActorPose Command() const;
 	[[nodiscard]] PlayerView Camera(float interpolation) const;
 
+	void MissionStep(float dt);
+	bool MissionEvent(const SDL_Event& event);
+	void ToggleControl(int index = -1);
+	void DrawMission(const DrawContext& context);
+	void DrawPanel();
+	void DriveTank(float dt);
+	void OrderAt(simplegl::Vec3 point, int focus = -1);
+	void SelectGroup(unsigned group, bool save);
+	void Action(int button);
+	[[nodiscard]] simplegl::Vec2 Project(simplegl::Vec3 p) const;
+	[[nodiscard]] simplegl::Vec3 Unproject(simplegl::Vec2 p) const;
+	[[nodiscard]] int Pick(simplegl::Vec2 p, int side) const;
+	[[nodiscard]] float Width() const;
+	[[nodiscard]] PlayerView CommandView() const;
+	[[nodiscard]] simplegl::Mat4 CommandProjection() const;
+	bool restart{}, dragging{}, patrolOrder{};
+	simplegl::Vec2 dragStart{}, mouse{};
+	simplegl::Vec3 center{};
+	float zoom = 130;
 	Tank* vehicle{};
 	bool gunner{};
 	unsigned request{}, controls{};
@@ -50,6 +70,8 @@ public:
 	Map map;
 	simplegl::Texture overview;
 	Player player;
+	std::optional<Mission> mission;
+	simplegl::Font label;
 	std::array<std::optional<simplegl::Character>, Multiplayer::capacity> remote_characters;
 	std::array<SoldierAnimation, Multiplayer::capacity> remote_animations;
 	simplegl::Font hud_font;

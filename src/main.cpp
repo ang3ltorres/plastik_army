@@ -8,8 +8,9 @@
 int main(int argc, char** argv)
 {
 	MultiplayerOptions options;
-	constexpr const char* usage = "Usage: plastik_army [--lan [host-ip] [--port port]]";
-	if (argc > 1)
+	constexpr const char* usage = "Usage: plastik_army [--skirmish | --lan [host-ip] [--port port]]";
+	const bool mission = argc == 1;
+	if (!mission && !(argc == 2 && std::string_view(argv[1]) == "--skirmish"))
 	{
 		const std::string_view command = argv[1];
 		if (command == "--help")
@@ -47,11 +48,15 @@ int main(int argc, char** argv)
 	}
 	try
 	{
-		Game game(options);
-		if (options.mode == MultiplayerOptions::Mode::Host)
-			std::printf("LAN host listening on UDP port %u for up to %zu players.\n",
-				static_cast<unsigned>(options.port), Multiplayer::capacity);
-		game.Run();
+		for (;;)
+		{
+			Game game(options, mission);
+			if (options.mode == MultiplayerOptions::Mode::Host)
+				std::printf("LAN host listening on UDP port %u for up to %zu players.\n",
+					static_cast<unsigned>(options.port), Multiplayer::capacity);
+			game.Run();
+			if (!game.restart) break;
+		}
 	}
 	catch (const std::exception& error)
 	{

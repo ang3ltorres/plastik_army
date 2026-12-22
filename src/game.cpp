@@ -19,12 +19,13 @@ static std::string asset_directory()
 	return std::string(SDL_GetBasePath()) + "assets/";
 }
 
-Game::Game(const MultiplayerOptions& options) :
+Game::Game(const MultiplayerOptions& options, bool desktop) :
 	multiplayer(options),
-	renderer({.title = "Plastik Army", .size = {960, 640}, .batch_capacity = 64, .depth_buffer = true}),
+	renderer({.title = "Plastik Army", .size = {960, 640}, .batch_capacity = 1024, .depth_buffer = true}),
 	scene(renderer),
-	map(scene, asset_directory(), multiplayer.base_teams),
-	player(map.Physics(), scene, (asset_directory() + "rifle.glb").c_str(), map.PlayerSpawn(0)),
+	map(scene, asset_directory(), multiplayer.base_teams, desktop),
+	player(map.Physics(), scene, (asset_directory() + "rifle.glb").c_str(), desktop ? simplegl::Vec3{} : map.PlayerSpawn(0)),
+	label(renderer, (asset_directory() + "comic.ttf").c_str(), {.pixel_size = 16}),
 	hud_font(renderer, (asset_directory() + "comic.ttf").c_str(),
 		{.pixel_size = 24, .characters = U"ABCDEFGHIJKLMNOPQRSTUVWXYZ:0123456789./-", .atlas_width = 256}),
 	window(SDL_GetWindowFromID(renderer.window_id()))
@@ -36,7 +37,8 @@ Game::Game(const MultiplayerOptions& options) :
 	for (const auto wall : grid.blocked)
 		pixels.push_back(wall ? simplegl::Color{16,22,31,225} : simplegl::Color{76,90,97,210});
 	overview = renderer.create_texture({grid.width,grid.height}, pixels);
-	SDL_SetWindowRelativeMouseMode(window, true);
+	if (desktop) mission.emplace(map,player);
+	SDL_SetWindowRelativeMouseMode(window, !desktop);
 
 	// The loaded sound keeps the audio engine state alive after setup.
 	simplegl::AudioEngine audio;
@@ -62,7 +64,7 @@ void Game::Run()
 
 bool Game::IsAiming() const
 {
-	return (gunner || (!vehicle && player.equipped_weapon == Weapon::Rifle)) &&
+	return (!mission || !mission->Strategic()) && (gunner || (!vehicle && player.equipped_weapon == Weapon::Rifle)) &&
 		(SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0 &&
 		(SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_RMASK) != 0;
 }
@@ -72,6 +74,7 @@ bool Game::PollEvents()
 	SDL_Event event;
 	while (renderer.poll_event(event))
 	{
+		if (mission && MissionEvent(event)) continue;
 		switch (event.type)
 		{
 		case SDL_EVENT_QUIT:
@@ -141,7 +144,8 @@ bool Game::Update()
 	frame_start = now;
 	// Bound physics catch-up after a stall. FPS uses actual elapsed time.
 	accumulated += std::min(static_cast<double>(frame_elapsed_ns) * 1e-9, 0.1);
-	if (!PollEvents()) return false;
+	if (!PollEvents() || restart) return false;
+	if (mission && mission->phase != Mission::Phase::Live) { accumulated = 0; return true; }
 
 	const auto flags = SDL_GetWindowFlags(window);
 	const bool was_minimized = minimized;
@@ -171,7 +175,7 @@ bool Game::Update()
 		}
 	}
 
-	if (flags & SDL_WINDOW_INPUT_FOCUS)
+	if ((flags & SDL_WINDOW_INPUT_FOCUS) && (!mission || !mission->Strategic()))
 	{
 		const bool* keys = SDL_GetKeyboardState(nullptr);
 		const float advance = static_cast<float>(keys[SDL_SCANCODE_W]) - static_cast<float>(keys[SDL_SCANCODE_S]);
@@ -185,10 +189,25 @@ bool Game::Update()
 		player.ClearInput();
 	}
 
+	if (mission && mission->Strategic() && (flags & SDL_WINDOW_INPUT_FOCUS))
+	{
+		const bool* keys = SDL_GetKeyboardState(nullptr);
+		const float speed = float(std::min(accumulated,0.1))*zoom*0.85f;
+		center.x = std::clamp(center.x + speed*float(keys[SDL_SCANCODE_D]-keys[SDL_SCANCODE_A]),-76.f,76.f);
+		center.z = std::clamp(center.z + speed*float(keys[SDL_SCANCODE_S]-keys[SDL_SCANCODE_W]),-50.f,50.f);
+	}
+
 	// Advance the player and all map entities at the same fixed rate.
 	while (accumulated >= physics_step)
 	{
 		constexpr float seconds = static_cast<float>(physics_step);
+		if (mission)
+		{
+			MissionStep(seconds);
+			accumulated -= physics_step;
+			if (mission->phase != Mission::Phase::Live) { accumulated = 0; break; }
+			continue;
+		}
 		const bool simulate_world = !multiplayer.IsClient() || !multiplayer.transport;
 		player.Tick(seconds);
 		if (simulate_world) UpdateCrew(seconds);
@@ -246,7 +265,7 @@ void Game::AddShot(const Shot& shot)
 
 void Game::Fire()
 {
-	if (vehicle) return;
+	if (vehicle || (mission && (mission->Strategic() || mission->phase != Mission::Phase::Live))) return;
 	const auto feet = player.character.feet(float(accumulated / physics_step));
 	const auto eye = feet + simplegl::Vec3{0, ArmyMen::StanceFor(player.motion).eye_height, 0};
 	const auto aim = player.Forward()*std::cos(player.pitch) + simplegl::Vec3{0,std::sin(player.pitch),0};
@@ -342,9 +361,10 @@ void Game::Draw()
 	renderer.begin(sky);
 	const auto size = renderer.framebuffer_size();
 	const float aspect = static_cast<float>(size.width) / static_cast<float>(size.height);
-	const auto view_projection = simplegl::perspective(aiming ? 0.86f : 1.13f, aspect, 0.1f, fog.end_distance)
+	const bool command = mission && mission->Strategic();
+	const auto view_projection = command ? CommandProjection() : simplegl::perspective(aiming ? 0.86f : 1.13f, aspect, 0.1f, fog.end_distance)
 		* simplegl::look_at(view.eye, view.eye + view.direction);
-	const DrawContext context{scene, view_projection, view.eye, plastic, interpolation, fog, player.weapon_view,
+	const DrawContext context{scene, view_projection, view.eye, plastic, interpolation, command ? std::nullopt : std::optional{fog}, player.weapon_view,
 		static_cast<double>(frame_start) * 1e-9};
 	map.Draw(context);
 	player.Draw(context);
@@ -358,7 +378,14 @@ void Game::Draw()
 			remote.pose.motion, ArmyMen::RemoteKick(remote.pose.state));
 	}
 	shot_effects.Draw(context, map.cube);
-	if (!vehicle) player.DrawFirstPerson(renderer, scene, aspect, aiming);
+	if (mission) DrawMission(context);
+	if (!command && !vehicle) player.DrawFirstPerson(renderer, scene, aspect, aiming);
+	if (mission)
+	{
+		DrawPanel();
+		renderer.end();
+		return;
+	}
 	DrawHud(view.feet);
 	DrawStatus();
 	const float x = static_cast<float>(size.width) * 0.5f;
@@ -420,11 +447,11 @@ void Game::DrawHud(simplegl::Vec3 feet)
 	}
 	if (multiplayer.status != Multiplayer::Status::Offline)
 	{
-		char label[64];
-		std::snprintf(label, sizeof(label), "%s %zu/%zu", multiplayer.StatusText(),
+		char statusLine[64];
+		std::snprintf(statusLine, sizeof(statusLine), "%s %zu/%zu", multiplayer.StatusText(),
 			multiplayer.PlayerCount(), Multiplayer::capacity);
 		const float y = 16.0f + hud_font.line_height() * 2.0f;
-		hud_font.draw(renderer, label, {17, y + 1}, {0, 0, 0, 255});
-		hud_font.draw(renderer, label, {16, y});
+		hud_font.draw(renderer, statusLine, {17, y + 1}, {0, 0, 0, 255});
+		hud_font.draw(renderer, statusLine, {16, y});
 	}
 }

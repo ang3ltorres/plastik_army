@@ -212,6 +212,7 @@ void Game::UpdateCrew(float seconds)
 
 PlayerView Game::Camera(float interpolation) const
 {
+	if (mission && mission->Strategic()) return CommandView();
 	if (!vehicle) return player.View(interpolation);
 	const auto position = vehicle->patrol.position;
 	if (gunner)
@@ -260,4 +261,12 @@ void Game::DrawStatus()
 		std::snprintf(line,sizeof line,"%s",Nearby() ? "E ENTER TANK   F1 DRIVE   F2 GUN" : "ON FOOT");
 	}
 	hud_font.draw(renderer,line,{24,y+52});
+}
+
+void Game::DriveTank(float dt)
+{
+	Drive(map,*vehicle,controls,dt);
+	const bool firing = frame_start < trigger_until || (SDL_GetMouseState(nullptr,nullptr) & SDL_BUTTON_LMASK);
+	if (auto shell = vehicle->AimCannon(std::numbers::pi_v<float>-player.yaw,player.pitch,
+		firing,frame_start < reload_until)) AddShot(*shell);
 }

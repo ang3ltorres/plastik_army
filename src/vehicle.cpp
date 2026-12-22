@@ -74,7 +74,11 @@ void Tank::Update(float seconds, std::minstd_rand& random)
 	cooldown = std::max(0.f, cooldown-seconds);
 	if (armor == 0)
 	{
-		if ((repair -= seconds) <= 0) { armor = 20; shells = 12; magazines = 3; reload = 0; }
+		if ((repair -= seconds) <= 0)
+		{
+			armor = 20; shells = 12; magazines = 3; reload = 0;
+			if (manual) patrol.previous = patrol.target = patrol.position = patrol.start;
+		}
 		return;
 	}
 	if (manual) return;
@@ -110,7 +114,7 @@ void Tank::Damage(int amount)
 {
 	if (!armor) return;
 	armor = std::max(0, armor-amount);
-	if (!armor) repair = 12;
+	if (!armor) repair = manual ? 24.f : 12.f;
 }
 
 ActorPose Tank::NetworkPose() const
