@@ -49,7 +49,9 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets, const BaseTe
 
 Map::Map(simplegl::Renderer3D& renderer, const std::string& assets, const simplegl::MeshData& terrain_data, bool desktop) :
 	terrain(renderer.create_mesh(terrain_data)),
-	physics(terrain_data),
+	// LAN can respawn every three seconds, so up to four generations of
+	// ten-part ragdolls can overlap during their ten active seconds.
+	physics(desktop ? 512u : 1536u, terrain_data),
 	navigation(physics, desktop ? simplegl::Vec3{-80,0,-56} : simplegl::Vec3{-378,-1.83332f,-510},
 		desktop ? 81 : 229, desktop ? 57 : 229, desktop ? 2.f : 3.f),
 	cube(renderer.create_mesh(make_unit_cube())),
@@ -182,12 +184,26 @@ void Map::Draw(const DrawContext& context) const
 {
 	context.DrawMesh(terrain, {});
 	if (paint) context.DrawMesh(paint, {});
+	for (const auto& effect : remains) effect.Draw(*this,context);
 }
 
 void Map::UpdateCollisions(bool simulate_world)
 {
 	for (const auto& [vehicle, hull_body, turret_body] : tanks)
 	{
+		// Park both colliders away from play. Moving them across the map on
+		// respawn would sweep through soldiers and launch riders.
+		if (!vehicle->armor)
+		{
+			if (!vehicle->wrecked)
+			{
+				Wreck(*vehicle);
+				vehicle->wrecked = true;
+				physics.set_kinematic_pose(hull_body,{0,-500,0},0);
+				physics.set_kinematic_pose(turret_body,{0,-510,0},0);
+			}
+			continue;
+		}
 		const auto& patrol = vehicle->patrol;
 		const float c = std::cos(patrol.heading), s = std::sin(patrol.heading);
 		const simplegl::Vec3 right{c, 0, -s}, forward{s, 0, c};
@@ -195,6 +211,12 @@ void Map::UpdateCollisions(bool simulate_world)
 			return patrol.position + right * offset.x + forward * offset.z + simplegl::Vec3{0, offset.y, 0};
 		};
 		const auto hull = center(tank.hull_center);
+		if (vehicle->wrecked)
+		{
+			vehicle->wrecked = false;
+			physics.set_kinematic_pose(hull_body,hull,patrol.heading);
+			physics.set_kinematic_pose(turret_body,center(tank.turret_center),patrol.heading+vehicle->turret_yaw);
+		}
 		physics.move_kinematic_box(hull_body, hull, patrol.heading);
 		physics.move_kinematic_box(turret_body, center(tank.turret_center),
 			patrol.heading + vehicle->turret_yaw);

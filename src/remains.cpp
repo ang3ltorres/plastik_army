@@ -1,0 +1,178 @@
+#include "map.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+#include <stdexcept>
+
+using namespace simplegl;
+
+static Vec3 Offset(const Mat4& matrix)
+{
+	const auto& m = matrix.values;
+	return {m[12],m[13],m[14]};
+}
+
+static float Roll(std::minstd_rand& random, float low, float high)
+{
+	return std::uniform_real_distribution<float>(low,high)(random);
+}
+
+static Vec3 Scatter(std::minstd_rand& random, float speed)
+{
+	return {Roll(random,-speed,speed),Roll(random,-speed,speed),Roll(random,-speed,speed)};
+}
+
+void Map::Fall(Vec3 feet, float yaw, Motion motion, Team team, Vec3 hit)
+{
+	// Centers and pivots are in the Sarge mesh's bind space. Both arms share
+	// the Grip joint in this rig. The weapon is released when the soldier falls.
+	struct Bone
+	{
+		const char* name;
+		int parent;
+		Vec3 center, half, pivot;
+		float mass, swing;
+	};
+	static constexpr Bone bones[]{
+		{"Hips",-1,{0,0.93f,0.02f},{0.15f,0.10f,0.12f},{},4,0},
+		{"Spine",0,{0,1.26f,0},{0.18f,0.25f,0.13f},{0,1,0.01f},7,0.52f},
+		{"Head",1,{0,1.66f,-0.02f},{0.14f,0.14f,0.15f},{0,1.535f,-0.01f},2,0.55f},
+		{"Grip",1,{0,1.29f,-0.22f},{0.23f,0.09f,0.17f},{0,1.414f,0},3,1.15f},
+		{"Thigh.L",0,{0.088f,0.72f,0.02f},{0.08f,0.2f,0.09f},{0.088f,0.93f,0.02f},3,1.05f},
+		{"Shin.L",4,{0.088f,0.30f,0.03f},{0.07f,0.2f,0.07f},{0.088f,0.51f,0.02f},2,1.18f},
+		{"Boot.L",5,{0.088f,0.07f,-0.025f},{0.08f,0.07f,0.13f},{0.088f,0.095f,0.045f},1,0.38f},
+		{"Thigh.R",0,{-0.088f,0.72f,0.02f},{0.08f,0.2f,0.09f},{-0.088f,0.93f,0.02f},3,1.05f},
+		{"Shin.R",7,{-0.088f,0.30f,0.03f},{0.07f,0.2f,0.07f},{-0.088f,0.51f,0.02f},2,1.18f},
+		{"Boot.R",8,{-0.088f,0.07f,-0.025f},{0.08f,0.07f,0.13f},{-0.088f,0.095f,0.045f},1,0.38f}
+	};
+	Remains effect;
+	effect.origin = feet;
+	effect.tint = TeamColor(team);
+	const auto& clip = soldier.asset.clips[soldier.clips[unsigned(motion)]];
+	clip.sample(0,effect.transforms);
+	const auto root = translation(feet+Vec3{0,0.08f,0})*rotation_y(yaw);
+	const auto launch = hit+Vec3{0,Roll(debrisRandom,2.2f,3.8f),0}+Scatter(debrisRandom,0.85f);
+	const auto tumble = cross({0,1,0},hit)*1.6f+Scatter(debrisRandom,3.f);
+	std::array<DebrisPart,std::size(bones)> parts;
+	for (unsigned i=0; i<parts.size(); ++i)
+	{
+		const auto& bone = bones[i];
+		if (soldier.asset.joints[i] != bone.name) throw std::logic_error("unexpected soldier ragdoll rig");
+		const auto world = root*effect.transforms[i];
+		auto& part = parts[i];
+		part.pose = world*translation(bone.center);
+		part.half_extent = bone.half;
+		part.mass = bone.mass;
+		part.velocity = launch+cross(tumble,Offset(part.pose)-Offset(parts[0].pose))+Scatter(debrisRandom,0.8f);
+		part.spin = tumble+Scatter(debrisRandom,4.f);
+		if (bone.parent >= 0)
+		{
+			part.parent = unsigned(bone.parent);
+			part.pivot = Offset(world*translation(bone.pivot));
+			part.swing = bone.swing;
+		}
+		effect.transforms[i] = translation(bone.center*-1);
+	}
+	effect.bodies = std::make_unique<Debris>(physics,parts);
+	remains.push_back(std::move(effect));
+}
+
+void Map::Wreck(const Tank& vehicle)
+{
+	Remains effect;
+	effect.vehicle = true;
+	effect.origin = vehicle.patrol.position;
+	effect.tint = TeamColor(vehicle.team);
+	const auto matrices = vehicle.PartTransforms(1);
+	std::array<DebrisPart,3> parts;
+	const float angle = Roll(debrisRandom,0,2*std::numbers::pi_v<float>);
+	const Vec3 outward{std::cos(angle),0,std::sin(angle)};
+	for (unsigned i=0; i<parts.size(); ++i)
+	{
+		const auto& bounds = tank.bounds[i];
+		const auto center = (bounds.min+bounds.max)*0.5f;
+		const auto& m = matrices[i].values;
+		const float scale = std::hypot(m[0],m[1],m[2]);
+		auto& part = parts[i];
+		part.pose = matrices[i]*translation(center)*scaling({1/scale,1/scale,1/scale});
+		part.half_extent = (bounds.max-bounds.min)*(scale*0.5f);
+		part.velocity = outward*(i==0 ? -1.5f : i==1 ? 4.f : -6.f)+Scatter(debrisRandom,1.4f);
+		part.velocity.y += i==0 ? 4.f : i==1 ? 14.f : 17.f;
+		part.spin = Scatter(debrisRandom,i==0 ? 0.7f : 6.f);
+		effect.transforms[i] = scaling({scale,scale,scale})*translation(center*-1);
+	}
+	effect.bodies = std::make_unique<Debris>(physics,parts);
+	remains.push_back(std::move(effect));
+}
+
+Mat4 Remains::Pose(unsigned i, float interpolation) const
+{
+	return bodies ? bodies->transform(i,interpolation)*transforms[i] : transforms[i];
+}
+
+void Remains::Update()
+{
+	if (++age != freeze) return;
+	for (unsigned i=0; i<(vehicle ? 3u : 10u); ++i) transforms[i] = Pose(i,1);
+	bodies.reset();
+}
+
+float Remains::Dissolve() const
+{
+	return std::clamp(float(age-fade)/float(expire-fade),0.f,1.f);
+}
+
+void Map::Step(Player& player)
+{
+	const auto check = [&](ArmyMen& actor,float yaw) {
+		if (!actor.fallen) return;
+		Fall(*actor.fallen,yaw,actor.motion,actor.team,actor.lastHit);
+		actor.fallen.reset();
+		actor.lastHit = {};
+	};
+	check(player,-player.yaw);
+	for (auto* unit : units) check(*unit,unit->heading+std::numbers::pi_v<float>);
+
+	physics.step();
+	for (auto& effect : remains) effect.Update();
+	std::erase_if(remains,[](const Remains& effect) { return effect.age >= Remains::expire; });
+}
+
+void Remains::Draw(const Map& map, const DrawContext& context) const
+{
+	if (!vehicle)
+	{
+		if (!bodies)
+		{
+			context.renderer.draw_lit(map.soldier.asset.mesh,{},context.view_projection,context.eye,context.light,
+				tint,true,context.fog,transforms,Dissolve());
+			return;
+		}
+		std::array<Mat4,10> palette;
+		for (unsigned i=0; i<palette.size(); ++i) palette[i] = Pose(i,context.interpolation);
+		context.renderer.draw_lit(map.soldier.asset.mesh,{},context.view_projection,context.eye,context.light,
+			tint,true,context.fog,palette,Dissolve());
+		return;
+	}
+
+	const Mesh3D* parts[]{&map.tank.base,&map.tank.turret,&map.tank.cannon};
+	const Color scorched{std::uint8_t(32+tint.r/4),std::uint8_t(30+tint.g/4),std::uint8_t(30+tint.b/4)};
+	for (unsigned i=0; i<3; ++i)
+		context.renderer.draw_lit(*parts[i],Pose(i,context.interpolation),context.view_projection,context.eye,
+			context.light,scorched,false,context.fog,{},Dissolve());
+
+	// Short incandescent burst and a loose spiral of smoke above the hull.
+	const float seconds = float(age)/rate;
+	if (seconds >= 1.6f) return;
+	for (int i=0; i<18; ++i)
+	{
+		const float t = seconds+float(i%5)*0.03f;
+		const float angle = float(i)*2.4f;
+		const auto point = origin+Vec3{std::cos(angle)*3*t,1+t*(4+float(i%6)),std::sin(angle)*3*t};
+		const float size = std::max(0.02f,(1.8f-t)*(i%2 ? 1.3f : 0.8f));
+		const auto model = translation(point)*rotation_y(angle+t)*rotation_x(angle-t)*scaling({size,size,size});
+		const Color color = t < 0.55f ? (i%2 ? Color{255,114,16} : Color{255,224,99}) : Color{72,69,65};
+		context.renderer.draw(map.cube,context.view_projection*model,color);
+	}
+}

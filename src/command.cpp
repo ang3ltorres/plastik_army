@@ -286,6 +286,6 @@ void Game::MissionStep(float dt)
 	else if (!m.Strategic()) player.Update(dt,random);
 	for (const auto& entity : map.Entities()) entity->Update(dt,random);
 	map.UpdateCollisions(true);
-	map.physics.step();
+	map.Step(player);
 	if (m.Finished()) SDL_SetWindowRelativeMouseMode(window,false);
 }

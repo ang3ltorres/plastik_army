@@ -1,6 +1,7 @@
 #pragma once
 
 #include "armymen.hpp"
+#include "remains.hpp"
 #include "vehicle.hpp"
 #include "world.hpp"
 
@@ -59,6 +60,11 @@ public:
 
 	simplegl::Mesh3D terrain, paint, ring;
 	simplegl::PhysicsWorld physics;
+	std::vector<Remains> remains;
+	std::minstd_rand debrisRandom{std::random_device{}()};
+	void Fall(simplegl::Vec3 feet, float yaw, Motion motion, Team team, simplegl::Vec3 hit);
+	void Wreck(const Tank& vehicle);
+	void Step(Player& player);
 	NavigationGrid navigation;
 
 	// Entities borrow these meshes. Declare their owning container last so it is destroyed first.

@@ -22,6 +22,7 @@ add_executable(plastik_army
     src/ai.cpp
     src/battle.cpp
     src/map.cpp
+    src/remains.cpp
     src/table.cpp
     src/mission.cpp
     src/command.cpp

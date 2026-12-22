@@ -54,6 +54,8 @@ public:
 	int health = full_health, rounds = capacity, magazines = reserves;
 	float reload{}, cooldown{}, recovery{}, recoil{};
 	bool jump_requested{};
+	std::optional<simplegl::Vec3> fallen;
+	simplegl::Vec3 lastHit{};
 
 	void ToggleStance(Motion stance);
 	void RequestJump() noexcept;

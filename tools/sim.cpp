@@ -67,6 +67,57 @@ static void checks(Game& game)
 	std::puts("routes, possession, shots, simultaneous orders, seats, recovery, casting, generator, victory and restart passed");
 }
 
+static void destruction(Game& game)
+{
+	auto& map = game.map;
+	map.debrisRandom.seed(177);
+	auto* tank = map.tanks.front().actor;
+	auto* victim = map.units[1];
+	victim->character.respawn({-45,0,-6});
+	victim->health = 1;
+	game.shot_effects.Add({{-46,1,-6},{1,0,0},Team::Tan});
+	tank->Damage(20);
+	game.MissionStep(1.f/60);
+	assert(!victim->health && map.remains.size()==2 && tank->wrecked);
+	assert(!map.physics.cast_ray({-54,6,0},{0,-5,0}));
+	assert(map.remains.front().vehicle);
+	game.center = {-51,0,-3};
+	game.zoom = 27;
+	game.Draw();
+	// Follow the same lifetime clock as MissionStep, with no further combat.
+	auto& wreck = map.remains[0];
+	auto& body = map.remains[1];
+	for (int i=2; i<=Remains::freeze; ++i)
+	{
+		map.Step(game.player);
+		if (i==20 || i==57 || i==180 || i==600) game.Draw();
+		if (i==57)
+		{
+			assert(wreck.bodies->transform(1).values[13]>8);
+			assert(wreck.bodies->transform(2).values[13]>9);
+		}
+		if (i==Remains::freeze-1)
+		{
+			assert(body.bodies && wreck.bodies);
+			const auto height = body.bodies->transform(0).values[13];
+			assert(height>0 && height<0.7f);
+		}
+	}
+	assert(!body.bodies && !wreck.bodies);
+	const auto hip = body.Pose(0,1);
+	for (auto& pose : body.transforms)
+		for (float value : pose.values) assert(std::isfinite(value));
+	for (int i=Remains::freeze; i<Remains::fade; ++i) map.Step(game.player);
+	assert(body.Dissolve()==0 && body.Pose(0,1).values==hip.values);
+	for (int i=0;i<90;++i) map.Step(game.player);
+	assert(body.Dissolve()==0.5f && wreck.Dissolve()==0.5f);
+	game.Draw();
+	for (int i=0;i<90;++i) map.Step(game.player);
+	assert(map.remains.empty());
+	game.Draw();
+	std::puts("death, launch, terrain collisions, freeze and fade passed");
+}
+
 int main(int argc, char** argv)
 {
 	Game game({},true,true);
@@ -79,6 +130,7 @@ int main(int argc, char** argv)
 		checks(game);
 		return 0;
 	}
+	if (std::string_view(argv[1])=="destruction") { destruction(game); return 0; }
 	if (std::string_view(argv[1])=="traffic")
 	{
 		// Keep combat away from the route so casualties cannot mask a blockage.

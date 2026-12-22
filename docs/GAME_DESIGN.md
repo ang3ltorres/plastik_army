@@ -29,3 +29,7 @@ On foot use WASD, Shift to sprint, Space to jump, C to crouch, Z for prone, left
 Both armies start with six riflemen and a tank with its driver, and 50 plastik. Base income is two every five seconds. Each uncontested press adds one, or three with a generator. A knockout earns three, a crewed tank ten. R costs 40 and takes eight seconds. G costs 60 and shortens new infantry replacement waits by 2.5 seconds per uncontested generator from the normal 12. F costs 30 with a 35-second cooldown. It restores health and spare magazines across the field and repairs live crewed tanks. Destroyed tanks return to HQ after 24 seconds.
 
 Try group 1 at A, group 2 at C and group 3 at B. Cast reserves early and reinforce a weak lane. Green can field 12 soldiers including crew. Tan tops out at ten and retasks its reserve every 30 seconds. Production expands the roster permanently for this round. Returning casualties keep their orders.
+
+## Knockouts
+
+Lethal shots toss toy soldiers in the direction of impact. Tank hulls bounce while the turret and cannon spin away separately. The pieces interact with the scenery for ten seconds, then stay fixed until one minute after death. They dissolve over the next three seconds. These effects never block movement or shots. Replacements can fight while earlier wrecks remain visible.

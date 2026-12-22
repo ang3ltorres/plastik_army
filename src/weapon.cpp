@@ -79,6 +79,7 @@ void ShotEffects::Update(Map& map, float seconds, bool apply_damage, Player& pla
 		{
 			if (apply_damage && target)
 			{
+				if (hurt) static_cast<ArmyMen*>(target)->lastHit = projectile.direction * (projectile.shell ? 6.f : 3.f);
 				const int damage = projectile.shell ? (hurt ? ArmyMen::full_health : 5) : 1;
 				for (int i = 0; i < damage; ++i) target->Hit();
 			}

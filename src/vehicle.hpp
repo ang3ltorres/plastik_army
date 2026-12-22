@@ -33,6 +33,7 @@ struct TankModel
 	simplegl::Mat4 cannon_rest;
 	simplegl::Vec3 turret_pivot;
 	simplegl::Vec3 cannon_pivot, muzzle;
+	std::array<simplegl::Bounds3D,3> bounds;
 };
 
 class Tank final : public Vehicle
@@ -45,6 +46,8 @@ public:
 	void SetNetworkPose(const ActorPose& pose) override;
 
 	static constexpr float drive_speed = 12.f, steering_speed = 1.5f;
+	bool wrecked{};
+	[[nodiscard]] std::array<simplegl::Mat4,3> PartTransforms(float interpolation) const;
 	bool manual{}; // Mission crews steer and aim explicitly.
 	Marksman* ai_gunner{};
 	void Damage(int amount);

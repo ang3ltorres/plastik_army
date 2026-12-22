@@ -243,7 +243,7 @@ bool Game::Update()
 		}
 		map.UpdateCollisions(simulate_world);
 		if (!vehicle) player.Update(seconds, random);
-		map.Physics().step();
+		map.Step(player);
 		accumulated -= physics_step;
 	}
 	UpdateMultiplayer();
@@ -324,6 +324,8 @@ void Game::UpdateMultiplayer()
 		auto& character = remote_characters[slot];
 		if (!multiplayer.transport || !remote.generation || (remote.pose.state & ArmyMen::dead_bit) || multiplayer.local_slot == slot || Occupied(unsigned(slot)+1))
 		{
+			if (character && remote.generation && (remote.pose.state & ArmyMen::dead_bit))
+				map.Fall(character->feet(),-remote.pose.heading,remote.pose.motion,PlayerTeam(slot),{});
 			character.reset();
 			remote_animations[slot] = {};
 			continue;
@@ -420,7 +422,7 @@ void Game::DrawOverview(simplegl::Vec3 feet)
 	for (auto* unit : map.units)
 		if (unit->Active()) mark(unit->character.feet(), 3, TeamColor(unit->team));
 	for (const auto& tank : map.tanks)
-		mark(tank.actor->patrol.position, 5, TeamColor(tank.actor->team));
+		if (tank.actor->armor) mark(tank.actor->patrol.position, 5, TeamColor(tank.actor->team));
 	for (auto* flag : map.flags)
 	{
 		mark(flag->home, 9, TeamColor(flag->team));

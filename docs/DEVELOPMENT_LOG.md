@@ -18,3 +18,7 @@ Test launches now use --mute and tools/sim.cpp verifies no music or voice pools.
 ## Friendly traffic
 
 Reproduced two riflemen stuck at x = -59.5 for eight seconds against the stationary Green hull. Added short sidesteps for idle unselected infantry and crewed tanks. The muted traffic regression verifies passage to all three formation slots, return to guard, selected-unit protection, infantry yielding and cancellation by new orders. Also reproduced the five-unit diagonal order with SDL input under Xvfb and confirmed the soldiers passed the hull. The short mission suite passed.
+
+## Ragdolls and wrecks
+
+Added terrain-only Jolt assemblies to simplegl and separate game effects for soldier and tank deaths. Inspected the launch, landing and frozen poses in muted Xvfb runs. Upside-down turrets exposed an open underside, so detached wreck meshes render two-sided. A 720-second simulated battle finished with 572 knockouts and a Green victory, 862 to 779. The final destruction, traffic, short mission, core physics and GLES mesh tests passed. Cosmetic debris is simulated locally on each peer.

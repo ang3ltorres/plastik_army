@@ -88,6 +88,7 @@ void ArmyMen::Reload()
 void ArmyMen::Hit()
 {
 	if (!health || --health) return;
+	fallen = character.feet();
 	recovery = 3.f;
 	jump_requested = false;
 	character.set_external_position(spawn - simplegl::Vec3{0,100,0});
@@ -308,6 +309,7 @@ ActorPose Marksman::NetworkPose() const
 
 void Marksman::SetNetworkPose(const ActorPose& pose)
 {
+	if (Active() && (pose.state & dead_bit)) fallen = character.feet();
 	character.set_external_position(pose.position, StanceFor(pose.motion).capsule);
 	brain.task = pose.phase > 0.5f ? Agent::Task::Recover : Agent::Task::Seek;
 	recoil = RemoteKick(pose.state);

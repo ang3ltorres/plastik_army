@@ -41,6 +41,7 @@ TankModel::TankModel(simplegl::Renderer3D& renderer, const char* path)
 		.root_node = "turret"});
 	const auto cannon_data = simplegl::load_gltf_root(path, {.load_normals = true, .load_textures = true,
 		.root_node = "cannon"});
+	bounds = {data.bounds,turret_data.mesh.bounds,cannon_data.mesh.bounds};
 	turret = renderer.create_mesh(turret_data.mesh);
 	cannon = renderer.create_mesh(cannon_data.mesh);
 	turret_rest = turret_data.transform;
@@ -158,16 +159,23 @@ Shot Tank::Shell() const
 	return {tip, axis*(1.f/std::sqrt(simplegl::dot(axis,axis))), team, true};
 }
 
-void Tank::Draw(const DrawContext& context) const
+std::array<simplegl::Mat4,3> Tank::PartTransforms(float interpolation) const
 {
 	constexpr float scale = TankModel::scale;
-	const auto hull = patrol.Transform(context.interpolation, {scale,scale,scale})
+	const auto hull = patrol.Transform(interpolation, {scale,scale,scale})
 		* simplegl::rotation_y(std::numbers::pi_v<float>);
-	const float yaw = previous_yaw + std::remainder(turret_yaw-previous_yaw,full_turn)*context.interpolation;
+	const float yaw = previous_yaw + std::remainder(turret_yaw-previous_yaw,full_turn)*interpolation;
 	const auto sweep = hull * simplegl::translation(parts.turret_pivot) * simplegl::rotation_y(yaw)
 		* simplegl::translation(parts.turret_pivot * -1.0f);
-	const auto tint = armor ? TeamColor(team) : simplegl::Color{50,50,50};
-	context.DrawMesh(mesh, hull, tint);
-	context.DrawMesh(parts.turret, sweep * parts.turret_rest, tint);
-	context.DrawMesh(parts.cannon, CannonTransform(hull,yaw), tint);
+	return {hull,sweep * parts.turret_rest,CannonTransform(hull,yaw)};
+}
+
+void Tank::Draw(const DrawContext& context) const
+{
+	if (!armor) return;
+	const auto matrices = PartTransforms(context.interpolation);
+	const auto tint = TeamColor(team);
+	context.DrawMesh(mesh,matrices[0],tint);
+	context.DrawMesh(parts.turret,matrices[1],tint);
+	context.DrawMesh(parts.cannon,matrices[2],tint);
 }
