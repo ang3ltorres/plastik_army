@@ -7,7 +7,7 @@
 #include "multiplayer.hpp"
 
 #include <simplegl/audio.hpp>
-#include <simplegl/font.hpp>
+#include "hud_font.hpp"
 
 #include <array>
 #include <optional>
@@ -77,10 +77,10 @@ public:
 	simplegl::Texture overview;
 	Player player;
 	std::optional<Mission> mission;
-	simplegl::Font label;
+	HudFont label;
 	std::array<std::optional<simplegl::Character>, Multiplayer::capacity> remote_characters;
 	std::array<SoldierAnimation, Multiplayer::capacity> remote_animations;
-	simplegl::Font hud_font;
+	HudFont hud_font;
 	SDL_Window* window;
 	simplegl::Sound music;
 	SpatialEffect gunshot;

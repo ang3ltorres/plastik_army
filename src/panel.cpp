@@ -50,19 +50,19 @@ void Game::DrawPanel(const simplegl::Mat4& projection)
 	constexpr Color colors[]{lime,amber,{114,190,255},{212,209,217}};
 	const char* teams[]{"GREEN","TAN","BLUE","GRAY"};
 	const float width = Width(), mid = width/2;
-	renderer.set_view({0,0,width,640});
+	const float s = label.scale;
 	renderer.set_blend(simplegl::Blend::alpha);
 	const auto rect = [&](float x,float y,float w,float h,Color c) {
-		if (w > 0 && h > 0) renderer.fill_rect({x,y,w,h},c);
+		if (w > 0 && h > 0) renderer.fill_rect({x*s,y*s,w*s,h*s},c);
 	};
 	const auto outline = [&](float x,float y,float w,float h,Color c) {
 		rect(x,y,w,2,c); rect(x,y+h-2,w,2,c); rect(x,y,2,h,c); rect(x+w-2,y,2,h,c);
 	};
 	const auto text = [&](float x,float y,std::string_view line,Color c = paper) {
-		label.draw(renderer,line,{x-label.measure(line).size.x/2,y},c);
+		label.draw(renderer,line,{x-label.Width(line)/2,y},c);
 	};
 	const auto title = [&](float x,float y,std::string_view line,Color c) {
-		hud_font.draw(renderer,line,{x-hud_font.measure(line).size.x/2,y},c);
+		hud_font.draw(renderer,line,{x-hud_font.Width(line)/2,y},c);
 	};
 	char buf[128];
 	if (m.Strategic())
@@ -125,7 +125,7 @@ void Game::DrawPanel(const simplegl::Mat4& projection)
 				if (length > 12)
 				{
 					const float angle = std::atan2(goal.y-p.y,goal.x-p.x);
-					renderer.fill_rect({p.x,p.y,length,1.5f},{205,255,203,140},{.rotation=angle});
+					renderer.fill_rect({p.x*s,p.y*s,length*s,1.5f*s},{205,255,203,140},{.rotation=angle});
 					outline(goal.x-4,goal.y-4,8,8,lime);
 				}
 			}
@@ -276,7 +276,7 @@ void Game::DrawPanel(const simplegl::Mat4& projection)
 	text(width-79,29,buf);
 	if (m.noticeTime > 0)
 	{
-		const float w = label.measure(m.notice).size.x+28;
+		const float w = label.Width(m.notice)+28;
 		rect(mid-w/2,62,w,28,ink);
 		text(mid,64,m.notice,gold);
 	}

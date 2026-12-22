@@ -25,9 +25,8 @@ Game::Game(const MultiplayerOptions& options, bool desktop, bool mute) :
 	scene(renderer),
 	map(scene, asset_directory(), multiplayer.base_teams, desktop),
 	player(map.Physics(), scene, (asset_directory() + "rifle.glb").c_str(), desktop ? simplegl::Vec3{} : map.PlayerSpawn(0)),
-	label(renderer, (asset_directory() + "comic.ttf").c_str(), {.pixel_size = 16}),
-	hud_font(renderer, (asset_directory() + "comic.ttf").c_str(),
-		{.pixel_size = 24, .characters = U"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz:0123456789./-", .atlas_width = 256}),
+	label{asset_directory(),19,1,{},{}},
+	hud_font{asset_directory(),28,1,{},{}},
 	window(SDL_GetWindowFromID(renderer.window_id()))
 {
 	// Reuse the navigation samples for the overview. Upload once per map.
@@ -371,6 +370,9 @@ void Game::Draw()
 
 	renderer.begin(sky);
 	const auto size = renderer.framebuffer_size();
+	const float density = float(size.height)/640;
+	label.Resize(renderer,density);
+	hud_font.Resize(renderer,density);
 	const float aspect = static_cast<float>(size.width) / static_cast<float>(size.height);
 	const bool command = mission && mission->Strategic();
 	if (mission) plastic.specular = 0.30f;
@@ -414,9 +416,8 @@ void Game::Draw()
 void Game::DrawOverview(simplegl::Vec3 feet)
 {
 	const auto& grid = map.navigation;
-	const auto size = renderer.framebuffer_size();
-	const float width = std::min(210.f, float(size.width)*0.21f);
-	const float left = float(size.width)-width-12;
+	const float width = std::min(210.f,Width()*0.21f);
+	const float left = Width()-width-12;
 	const float scale = width / float(grid.width);
 	renderer.draw(overview, {left,12,width,scale*float(grid.height)});
 	const auto mark = [&](simplegl::Vec3 point, float diameter, simplegl::Color color) {
@@ -449,7 +450,9 @@ void Game::DrawHud(simplegl::Vec3 feet)
 	renderer.set_blend(simplegl::Blend::alpha);
 	hud_font.draw(renderer, hud_text.data(), {17, 17}, {0, 0, 0, 255});
 	hud_font.draw(renderer, hud_text.data(), {16, 16});
+	renderer.set_view({0,0,Width(),640});
 	DrawOverview(feet);
+	renderer.reset_view();
 	constexpr std::array labels{"GREEN", "TAN", "BLUE", "GRAY"};
 	for (std::size_t i = 0; i < map.flags.size(); ++i)
 	{
@@ -457,7 +460,7 @@ void Game::DrawHud(simplegl::Vec3 feet)
 		std::snprintf(text, sizeof(text), "%s %u", labels[i], unsigned(map.flags[i]->score));
 		const float x = 16 + float(i)*142;
 		const float y = 16 + 3*hud_font.line_height();
-		renderer.fill_rect({x-4,y,138,hud_font.line_height()}, {10,15,22,185});
+		renderer.fill_rect({(x-4)*hud_font.scale,y*hud_font.scale,138*hud_font.scale,hud_font.line_height()*hud_font.scale}, {10,15,22,185});
 		hud_font.draw(renderer, text, {x+2,y+2}, {0,0,0,255});
 		hud_font.draw(renderer, text, {x,y}, team_colors[i]);
 	}

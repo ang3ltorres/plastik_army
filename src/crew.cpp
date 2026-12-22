@@ -234,11 +234,12 @@ PlayerView Game::Camera(float interpolation) const
 
 void Game::DrawStatus()
 {
-	const float y = float(renderer.framebuffer_size().height)-104;
-	renderer.fill_rect({12,y,610,92},{9,15,21,215});
+	constexpr float y = 640-104;
+	const float s = hud_font.scale;
+	renderer.fill_rect({12*s,y*s,610*s,92*s},{9,15,21,215});
 	const auto bar = [&](float x, float fraction, simplegl::Color tint) {
-		renderer.fill_rect({x,y+36,156,6},{62,68,74});
-		renderer.fill_rect({x,y+36,156*fraction,6},tint);
+		renderer.fill_rect({x*s,(y+36)*s,156*s,6*s},{62,68,74});
+		renderer.fill_rect({x*s,(y+36)*s,156*fraction*s,6*s},tint);
 	};
 	char line[96];
 	std::snprintf(line,sizeof line,"HP %d",player.health*100/ArmyMen::full_health);
