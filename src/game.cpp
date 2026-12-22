@@ -19,7 +19,7 @@ static std::string asset_directory()
 	return std::string(SDL_GetBasePath()) + "assets/";
 }
 
-Game::Game(const MultiplayerOptions& options, bool desktop) :
+Game::Game(const MultiplayerOptions& options, bool desktop, bool mute) :
 	multiplayer(options),
 	renderer({.title = "Plastik Army", .size = {960, 640}, .batch_capacity = 1024, .depth_buffer = true}),
 	scene(renderer),
@@ -40,6 +40,8 @@ Game::Game(const MultiplayerOptions& options, bool desktop) :
 	if (desktop) mission.emplace(map,player);
 	SDL_SetWindowRelativeMouseMode(window, !desktop);
 
+	// Empty voice pools make Play a no-op. Never open a device on test runs.
+	if (mute) return;
 	// The loaded sound keeps the audio engine state alive after setup.
 	simplegl::AudioEngine audio;
 	gunshot.Load(audio, (asset_directory() + "sfx_gunshot.wav").c_str());

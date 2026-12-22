@@ -69,7 +69,8 @@ static void checks(Game& game)
 
 int main(int argc, char** argv)
 {
-	Game game({},true);
+	Game game({},true,true);
+	assert(!game.music && game.gunshot.clear.empty() && game.impacts[0].clear.empty());
 	auto& m = *game.mission;
 	m.phase = Mission::Phase::Live;
 	game.map.rifle_random.seed(100);

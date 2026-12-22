@@ -15,7 +15,7 @@
 class Game
 {
 public:
-	explicit Game(const MultiplayerOptions& options = {}, bool desktop = false);
+	explicit Game(const MultiplayerOptions& options = {}, bool desktop = false, bool mute = false);
 	void Run();
 
 	[[nodiscard]] bool Update();
