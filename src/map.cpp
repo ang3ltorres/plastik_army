@@ -70,6 +70,7 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets, const simple
 		models[0].emplace(renderer,(assets+"jeep.glb").c_str());
 		models[1].emplace(renderer,(assets+"huey.glb").c_str());
 		models[2].emplace(renderer,(assets+"plane.glb").c_str());
+		barracks = renderer.create_mesh(simplegl::load_gltf((assets+"barracks.glb").c_str(),{.load_normals=true,.load_textures=true}));
 		Deploy();
 	}
 	else Populate();

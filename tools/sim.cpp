@@ -16,14 +16,26 @@ static void checks(Game& game)
 		const auto& field = game.map.navigation.Distances(game.map.navigation.Index(flag->home));
 		for (auto& u : m.roster) assert(field[unsigned(game.map.navigation.Index(u.soldier->spawn))]<300);
 	}
-	assert(game.map.tanks.size()==16);
-	for (unsigned i=0;i<4;++i)
+	assert(game.map.tanks.empty() && m.buildings.size()==4);
+	for (unsigned i=0;i<m.roster.size();++i)
 	{
-		auto* tank = game.map.tanks[i].actor;
-		assert(tank->driver && unsigned(tank->kind)==i);
-		assert(tank->AimCannon(0,0,true,false));
-		assert(tank->shells==tank->spec.capacity-1);
+		const auto& member = m.roster[i];
+		const auto slot = i%Mission::squad;
+		assert(member.enlisted==(slot<3) && member.soldier->sarge==(slot==0));
+		assert(member.soldier->health==(slot ? 4 : 12));
+		if (!slot)
+		{
+			const auto side = i/Mission::squad;
+			assert(m.armies[side].strength==3 && m.armies[side].plants==1);
+			assert(m.buildings[side].type==Structure::Generator && unsigned(m.buildings[side].side)==side);
+			assert(member.soldier->equipped_weapon==Weapon::M60);
+		}
 	}
+	game.ToggleControl(0);
+	assert(game.player.sarge && game.player.health==12);
+	game.player.Hit();
+	game.ToggleControl();
+	assert(m.roster[0].soldier->health==11);
 	game.SelectGroup(1,false);
 	game.OrderAt({0,0,-36});
 	auto& unit = *m.roster[1].soldier;
@@ -51,13 +63,6 @@ static void checks(Game& game)
 	assert(other.character.feet()!=start);
 	game.ToggleControl();
 	assert(unit.Active() && unit.rounds==8 && unit.health==3 && m.Strategic());
-	game.ToggleControl(0);
-	assert(game.vehicle && game.vehicle->driver);
-	m.Board();
-	assert(!game.vehicle->driver && !game.player.mounted);
-	m.Board();
-	assert(game.vehicle->driver && game.player.mounted);
-	game.ToggleControl();
 	m.Take(1);
 	for (int i=0;i<4;++i) game.player.Hit();
 	game.MissionStep(1.f/60);
@@ -66,12 +71,14 @@ static void checks(Game& game)
 	m.Recruit(0);
 	assert(m.armies[0].plastik==60);
 	for (int i=0;i<750;++i) game.MissionStep(1.f/60);
-	assert(unit.Active() && m.armies[0].strength==11);
+	assert(!unit.Active() && m.armies[0].strength==4);
+	for (int i=0;i<1120;++i) game.MissionStep(1.f/60);
+	assert(unit.Active() && unit.health==4);
 	m.armies[0].plastik = 85;
 	assert(!m.Build(0,{140,0,100}) && !m.Build(0,{-121,0,100}));
 	assert(!m.Buy(0,{0,0,0}) && !m.Buy(0,{-150,0,100}));
 	assert(m.Buy(0,{-150,0,60}) && !m.Buy(1,{-150,0,60}));
-	assert(m.Build(0,{-150,0,60}) && m.armies[0].plastik==0 && m.buildings.size()==1);
+	assert(m.Build(0,{-150,0,60}) && m.armies[0].plastik==0 && m.buildings.size()==5);
 	m.armies[0].plastik = 45;
 	assert(!m.Build(0,{0,0,0},Structure::Depot));
 	assert(m.Build(0,{-140,0,100},Structure::Depot) && !m.armies[0].plastik);
@@ -119,73 +126,73 @@ static void checks(Game& game)
 	enter.key.scancode = SDL_SCANCODE_RETURN;
 	game.MissionEvent(enter);
 	assert(game.restart);
-	std::puts("routes, possession, shots, simultaneous orders, seats, recovery, casting, land, depots, flags, draw, defeat, victory and restart passed");
+	std::puts("routes, possession, shots, simultaneous orders, Sarge, recovery, casting, land, depots, flags, draw, defeat, victory and restart passed");
 }
 
 static void vehicleShop(Game& game)
 {
 	auto& m = *game.mission;
 	auto& force = m.armies[0];
-	const simplegl::Vec3 first{-150,0,100};
-	for (unsigned type=0; type<std::size(fleet); ++type)
-		assert(m.Purchase(0,VehicleKind(type),first,true));
-	assert(force.plastik==100 && force.purchases==0 && game.map.tanks.size()==16);
-	assert(!m.Purchase(0,VehicleKind::Jeep,{150,0,100}));
-	assert(!m.Purchase(0,VehicleKind::Jeep,game.map.flags[0]->home));
-	assert(m.Purchase(0,VehicleKind::Plane,first));
-	assert(!force.plastik && !m.Purchase(0,VehicleKind::Jeep,{-130,0,100}));
+	const simplegl::Vec3 rally{-80,0,78};
+	assert(m.Purchase(0,VehicleKind::Plane,rally,true));
+	assert(!m.Purchase(0,VehicleKind::Jeep,Map::Barracks(Team::Green)));
+	assert(!m.Purchase(0,VehicleKind::Jeep,{161,0,0}));
+	assert(force.plastik==100 && !force.production && game.map.tanks.empty());
 	force.plastik=1000;
-	assert(!m.Purchase(0,VehicleKind::Tank,first));
-	assert(!m.Build(0,first));
-	m.Recruit(0);
-	assert(m.Buy(0,{-150,0,60}));
-	assert(m.Buy(0,{-150,0,40}));
-	assert(m.Buy(0,{-150,0,20}));
-	for (unsigned type=0; type<3; ++type)
+	for (unsigned type=0; type<std::size(fleet); ++type)
 	{
 		const int before = force.plastik;
-		assert(m.Purchase(0,VehicleKind(type),{-150,0,60-20*float(type)}));
+		assert(m.Purchase(0,VehicleKind(type),rally));
+		m.Recruit(0);
 		assert(force.plastik==before-fleet[type].price);
-		auto& member = m.roster[unsigned(force.strength-1)];
-		assert(member.selected && member.Alive() && member.tank->driver==member.soldier);
-		game.ToggleControl();
+		m.Produce(0,15);
+		assert(game.map.tanks.size()==type);
+		m.Produce(0,10);
+		if (type)
+		{
+			// An occupied exit delays delivery without charging a second time.
+			assert(force.production>0 && game.map.tanks.size()==type);
+			auto& path = game.map.tanks.back().actor->patrol;
+			path.position = path.previous = path.target = {-90,0,20*float(type)};
+			m.Produce(0,2);
+		}
+		auto& member = m.roster[3+type];
+		assert(member.Alive() && member.tank && member.tank->driver==member.soldier);
+		assert(member.Position()==Map::Yard(Team::Green) && member.tank->kind==VehicleKind(type));
+		assert(member.tank->AimCannon(0,0,true,false));
+		game.ToggleControl(int(3+type));
 		assert(game.vehicle==member.tank);
+		m.Board();
+		assert(!game.vehicle->driver && !game.player.mounted);
+		m.Board();
+		assert(game.vehicle->driver && game.player.mounted);
 		game.Draw();
 		game.ToggleControl();
 	}
-	assert(force.purchases==4 && !m.Purchase(0,VehicleKind::Jeep,{-130,0,100}));
-	game.SelectGroup(4,false);
-	game.OrderAt({-80,0,40});
-	assert(m.roster[0].selected && m.roster[11].selected);
-	assert(m.roster[0].order.goal!=m.roster[11].order.goal);
-	// Fast-forward strategic spending to the first eligible wave.
+	assert(force.purchases==4 && !m.Purchase(0,VehicleKind::Jeep,rally));
+	m.Recruit(0);
+	m.Produce(0,13);
+	assert(force.strength==8 && m.roster[7].Alive() && !m.roster[7].tank);
 	for (int side=1; side<4; ++side)
 	{
-		auto& enemy = m.armies[unsigned(side)];
-		enemy.plastik = 500;
-		enemy.plants = 2;
-		m.Recruit(side);
-		enemy.production = .01f;
-		game.MissionStep(1.f/60);
-		m.Recruit(side);
-		enemy.production = .01f;
-		game.MissionStep(1.f/60);
+		m.armies[unsigned(side)].plastik = 500;
+		for (int i=0;i<2;++i)
+		{
+			m.Recruit(side);
+			m.Produce(unsigned(side),13);
+		}
 	}
 	m.ticks = m.nextWave*60-1;
 	game.MissionStep(1.f/60);
 	for (unsigned side=1; side<4; ++side)
 	{
-		const auto& crew = m.roster[side*Mission::squad+12];
+		assert(m.armies[side].vehicle);
+		m.Produce(side,25);
+		const auto& crew = m.roster[side*Mission::squad+5];
 		assert(m.armies[side].purchases==1 && crew.tank && crew.order.goal!=crew.Position());
 	}
-	for (int tick=0; tick<500; ++tick) game.MissionStep(1.f/60);
-	assert(force.strength==15 && !m.roster[14].tank);
-	m.Recruit(0);
-	for (int tick=0; tick<500; ++tick) game.MissionStep(1.f/60);
-	assert(force.strength==Mission::squad);
-	assert(game.map.tanks.size()==23);
 	game.Draw();
-	std::puts("vehicle prices, ownership, crews, formations, AI orders and independent recruitment passed");
+	std::puts("barracks queue, vehicle prices, blocked exit, crews, seats, AI orders and recruitment passed");
 }
 
 static void arsenalChecks(Game& game)
@@ -217,16 +224,19 @@ static void arsenalChecks(Game& game)
 	game.MissionStep(1.f/60);
 	assert(m.armies[0].kills==1 && m.armies[0].plastik==103);
 
-	for (int i : {7,8,9})
+	m.armies[0].plastik=999;
+	for (int i : {3,4,5})
 	{
+		assert(m.Purchase(0,VehicleKind(i-2),{-90,0,78}));
+		m.Produce(0,25);
 		game.ToggleControl(i);
-		assert(game.vehicle && game.vehicle==map.tanks[unsigned(i-6)].actor);
+		assert(game.vehicle && game.vehicle==map.tanks[unsigned(i-3)].actor);
 		const auto start = game.vehicle->patrol.position;
 		game.ReadControls(1,0);
 		for (int tick=0; tick<130; ++tick) game.DriveTank(1.f/60);
 		const auto now = game.vehicle->patrol.position;
 		assert(now.x>start.x+10);
-		if (i!=7)
+		if (i!=3)
 		{
 			assert(now.y>=game.vehicle->spec.altitude);
 			m.Board();
@@ -235,11 +245,11 @@ static void arsenalChecks(Game& game)
 		game.Draw();
 		game.ToggleControl();
 	}
-	auto* heli = map.tanks[2].actor;
-	auto* plane = map.tanks[3].actor;
+	auto* heli = map.tanks[1].actor;
+	auto* plane = map.tanks[2].actor;
 	for (auto* air : {heli,plane})
 	{
-		for (int i=0; i<600; ++i) air->Approach({},1.f/60);
+		for (int i=0; i<1400; ++i) air->Approach({},1.f/60);
 		const auto start = air->patrol.position;
 		for (int i=0; i<60; ++i) air->Approach({},1.f/60);
 		const auto delta = air->patrol.position-start;
@@ -251,6 +261,8 @@ static void arsenalChecks(Game& game)
 static void destruction(Game& game)
 {
 	auto& map = game.map;
+	assert(game.mission->Purchase(0,VehicleKind::Tank,{-90,0,78}));
+	game.mission->Produce(0,25);
 	map.debrisRandom.seed(177);
 	auto* tank = map.tanks.front().actor;
 	auto* victim = map.units[1];
@@ -316,23 +328,33 @@ int main(int argc, char** argv)
 	if (std::string_view(argv[1])=="destruction") { destruction(game); return 0; }
 	if (std::string_view(argv[1])=="traffic")
 	{
+		m.armies[0].plastik=300;
+		assert(m.Purchase(0,VehicleKind::Tank,{-90,0,78}));
+		m.Produce(0,25);
+		m.Recruit(0);
+		m.Produce(0,13);
+		auto& tank = *m.roster[3].tank;
+		tank.patrol.previous = tank.patrol.position = tank.patrol.target = {-119,0,94};
+		m.roster[3].order = {tank.patrol.position};
+		tank.wrecked = true;
+		game.map.UpdateCollisions(true);
 		// Keep combat away from the route so casualties cannot mask a blockage.
 		for (unsigned i=Mission::squad; i<m.roster.size(); ++i)
 			m.roster[i].order = {m.roster[i].Position()};
 		game.SelectGroup(1,false);
-		for (int i=1; i<=3; ++i)
+		for (int i=1; i<=2; ++i)
 			m.roster[unsigned(i)].soldier->character.respawn({-132,0,90+float(i)*2});
 		game.OrderAt({-86,0,94});
-		const auto guard = m.roster[0].order.goal;
+		const auto guard = m.roster[3].order.goal;
 		float clearance = 0;
-		for (int tick=0; tick<480; ++tick)
+		for (int tick=0; tick<1100; ++tick)
 		{
 			game.MissionStep(1.f/60);
-			clearance = std::max(clearance,std::abs(m.Position(0).z-guard.z));
+			clearance = std::max(clearance,std::abs(m.Position(3).z-guard.z));
 		}
-		assert(clearance>7 && m.roster[0].order.goal==guard);
-		assert(!m.roster[0].order.yieldUntil && std::abs(m.Position(0).z-guard.z)<1);
-		for (int i=1; i<=3; ++i)
+		assert(clearance>7 && m.roster[3].order.goal==guard);
+		assert(!m.roster[3].order.yieldUntil && std::abs(m.Position(3).z-guard.z)<1);
+		for (int i=1; i<=2; ++i)
 		{
 			const auto gap = m.Position(i)-m.roster[unsigned(i)].order.goal;
 			assert(simplegl::dot(gap,gap)<1);
@@ -369,7 +391,7 @@ int main(int argc, char** argv)
 			for (unsigned i=0; i<Mission::squad; ++i)
 			{
 				auto& u = m.roster[i];
-				if (!u.enlisted || m.Carrying(int(i))) continue;
+				if (!i || !u.enlisted || m.Carrying(int(i))) continue;
 				for (auto& member : m.roster) member.selected=false;
 				u.selected=true;
 				auto goal = game.map.flags[i==6 ? 0 : i==2 || i==8 || i==4 ? 3 : 1]->home;

@@ -15,8 +15,11 @@ struct Force
 {
 	int score{}, plastik = 100, kills{};
 	static constexpr int vehicleSlots = 4;
-	int strength = 10, plants{}, purchases{};
+	int strength = 3, plants = 1, purchases{};
 	float production{}, boost{};
+	std::optional<VehicleKind> vehicle;
+	simplegl::Vec3 rally{};
+	bool CanRecruit() const { return strength-purchases < Map::teamSize-vehicleSlots; }
 };
 
 struct Order
@@ -42,7 +45,7 @@ struct SquadMember
 // Roster indices are stable for a whole round, including casualties and production.
 struct Mission
 {
-	static constexpr int limit = 720, target = 30;
+	static constexpr int limit = 720, target = 8;
 	static constexpr int squad = Map::teamSize;
 	enum class Phase { Briefing, Live, Paused, Victory, Defeat, Draw };
 	Phase phase = Phase::Briefing;
@@ -62,7 +65,7 @@ struct Mission
 	Map& map;
 	Player& player;
 	NavigationGrid tracks;
-	int controlled = -1, ticks{}, nextWave = 30;
+	int controlled = -1, ticks{}, nextWave = 45;
 	float noticeTime{};
 	std::string notice;
 
@@ -74,6 +77,7 @@ struct Mission
 	void ClearLane(int index, simplegl::Vec3 travel);
 	void Notify(std::string message);
 	void Recruit(int side);
+	void Produce(unsigned side, float dt);
 	bool Purchase(int side, VehicleKind kind, simplegl::Vec3 point, bool preview = false);
 	bool Reinforce(int side);
 	void Supply(int side);

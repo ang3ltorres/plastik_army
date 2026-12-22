@@ -49,6 +49,18 @@ simplegl::MeshData Desktop()
 	return mesh;
 }
 
+Vec3 Map::Barracks(Team team)
+{
+	return {unsigned(team)<2 ? -146.f : 146.f,0,team==Team::Green || team==Team::Gray ? 78.f : -78.f};
+}
+
+Vec3 Map::Yard(Team team)
+{
+	auto point = Barracks(team);
+	point.x += point.x < 0 ? 16.f : -16.f;
+	return point;
+}
+
 void Map::Deploy()
 {
 	for (auto team : default_teams)
@@ -59,15 +71,20 @@ void Map::Deploy()
 		auto flag = std::make_unique<Flag>(team,home,cube);
 		flags[index] = flag.get();
 		entities.push_back(std::move(flag));
+		const auto base = Barracks(team);
+		(void)physics.add_kinematic_box(base+Vec3{0,2,0},{5.5f,2,5.5f});
+		for (int cell=0; cell<navigation.width*navigation.height; ++cell)
+		{
+			const auto offset = navigation.Position(cell)-base;
+			if (std::abs(offset.x)<=6 && std::abs(offset.z)<=6) navigation.blocked[unsigned(cell)]=1;
+		}
 		for (int i = 0; i < teamSize; ++i)
 		{
-			const Vec3 spawn{(146-5*float(i/4))*x,0.05f,(84-4*float(i%4))*z};
+			const Vec3 spawn{138*x,.05f,(72+float(i%3)*6)*z};
 			auto unit = std::make_unique<Marksman>(physics,soldier,team,spawn);
 			units.push_back(unit.get());
 			entities.push_back(std::move(unit));
 		}
-		for (unsigned k=0; k<4; ++k)
-			SpawnVehicle(team,VehicleKind(k),{119*x,0,(94-15*float(k))*z});
 	}
 }
 
@@ -77,6 +94,7 @@ Tank& Map::SpawnVehicle(Team team, VehicleKind kind, Vec3 start)
 	auto vehicle = std::make_unique<Tank>(rig,start,start,kind);
 	vehicle->team = team;
 	vehicle->manual = true;
+	vehicle->patrol.speed *= .52f;
 	auto& path = vehicle->patrol;
 	path.previous_heading = path.heading = start.x > 0 ? -std::numbers::pi_v<float>/2 : std::numbers::pi_v<float>/2;
 	const auto center = [&](Vec3 offset) {

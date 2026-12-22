@@ -108,9 +108,9 @@ void ArmyMen::Tick(float seconds)
 {
 	if (recovery > 0 && (recovery -= seconds) <= 0)
 	{
-		health = full_health;
+		health = MaxHealth();
 		inventory = {};
-		equipped_weapon = Weapon::Rifle;
+		equipped_weapon = sarge ? Weapon::M60 : Weapon::Rifle;
 		rounds = Spec(equipped_weapon).capacity;
 		magazines = reserves;
 		cooldown = recoil = reload = recovery = 0;
@@ -213,7 +213,7 @@ void Player::Move(float advance, float strafe, bool running)
 	const simplegl::Vec3 right{-forward.z, 0, forward.x};
 	const auto direction = forward * advance + right * strafe;
 	const float length_squared = simplegl::dot(direction, direction);
-	const float speed = StanceFor(motion).move_speed;
+	const float speed = StanceFor(motion).move_speed * (motion==Motion::Running ? pace : 1.f);
 	walk_velocity = length_squared > 0 ? direction * (speed / std::sqrt(length_squared)) : simplegl::Vec3{};
 }
 
@@ -318,7 +318,8 @@ void Marksman::Draw(const DrawContext& context) const
 	if (!Active()) return;
 	const auto body = simplegl::translation(character.feet(context.interpolation))
 		* simplegl::rotation_y(heading + std::numbers::pi_v<float>);
-	animation.Draw(context, model, body, TeamColor(team), equipped_weapon, motion, recoil);
+	animation.Draw(context, model, sarge ? body*simplegl::scaling({1.12f,1.12f,1.12f}) : body,
+		TeamColor(team), equipped_weapon, motion, recoil);
 }
 
 ActorPose Marksman::NetworkPose() const

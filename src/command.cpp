@@ -80,7 +80,7 @@ void Game::OrderAt(Vec3 point, int focus)
 	{
 		auto& u = m.roster[unsigned(i)];
 		if (!u.selected || !u.enlisted) continue;
-		if (n > 1 && m.Carrying(i)) continue;
+		if (i!=0 && n > 1 && m.Carrying(i)) continue;
 		Vec3 offset{};
 		if (n > 1)
 		{
@@ -225,6 +225,10 @@ bool Game::MissionEvent(const SDL_Event& event)
 	switch (code)
 	{
 	case SDL_SCANCODE_V: Action(7); break;
+	case SDL_SCANCODE_C:
+		if (m.roster[0].Alive()) ToggleControl(0);
+		else m.Notify("Sarge recovering at the barracks");
+		break;
 	case SDL_SCANCODE_Q: SelectGroup(0,false); break;
 	case SDL_SCANCODE_HOME: center = {}; zoom = 284; break;
 	case SDL_SCANCODE_R: Action(0); break;
@@ -263,7 +267,8 @@ bool Game::MissionEvent(const SDL_Event& event)
 		else
 		{
 			placement = Placement::None;
-			if (m.armies[0].purchases >= Force::vehicleSlots) m.Notify("Vehicle slots full");
+			if (m.armies[0].production>0) m.Notify("Barracks busy");
+			else if (m.armies[0].purchases >= Force::vehicleSlots) m.Notify("Vehicle slots full");
 			else if (m.armies[0].plastik < fleet[button].price)
 				m.Notify("Need "+std::to_string(fleet[button].price)+" PLASTIK");
 			else
@@ -280,7 +285,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 		if (event.button.button == SDL_BUTTON_LEFT && placement == Placement::Vehicle &&
 			!m.Purchase(0,purchaseKind,Unproject(mouse)))
 		{
-			m.Notify("Choose clear owned land away from troops, parking and flags");
+			m.Notify("Choose an open rally point on the map");
 			return true;
 		}
 		garage = false;

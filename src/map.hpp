@@ -46,6 +46,8 @@ public:
 	Map(simplegl::Renderer3D& renderer, const std::string& asset_directory, const simplegl::MeshData& terrain_data, bool desktop = false);
 	static constexpr int teamSize = 16;
 	void Deploy();
+	static simplegl::Vec3 Barracks(Team team);
+	static simplegl::Vec3 Yard(Team team);
 	Tank& SpawnVehicle(Team team, VehicleKind kind, simplegl::Vec3 start);
 	void Populate();
 	void AssignTeams(const BaseTeams& teams);
@@ -60,7 +62,7 @@ public:
 	std::array<Flag*, 4> flags{};
 	void UpdateCollisions(bool simulate_world);
 
-	simplegl::Mesh3D terrain, paint, ring;
+	simplegl::Mesh3D terrain, paint, ring, barracks;
 	simplegl::PhysicsWorld physics;
 	std::vector<Remains> remains;
 	std::minstd_rand debrisRandom{std::random_device{}()};

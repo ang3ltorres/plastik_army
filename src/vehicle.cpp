@@ -117,7 +117,7 @@ void Tank::Damage(int amount)
 {
 	if (!armor) return;
 	armor = std::max(0, armor-amount);
-	if (!armor) repair = manual ? 24.f : 12.f;
+	if (!armor) repair = manual ? 45.f : 12.f;
 }
 
 ActorPose Tank::NetworkPose() const

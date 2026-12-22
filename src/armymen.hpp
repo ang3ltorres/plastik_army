@@ -49,6 +49,9 @@ public:
 	simplegl::Character character;
 	Team team;
 	Team attacker{};
+	bool sarge{};
+	float pace = 1;
+	int MaxHealth() const { return sarge ? 3*full_health : full_health; }
 	struct Ammo { int rounds = -1, magazines = 4; };
 	std::array<Ammo,std::size(arsenal)> inventory{};
 	void Equip(Weapon weapon);
