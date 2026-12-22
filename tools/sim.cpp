@@ -79,6 +79,47 @@ int main(int argc, char** argv)
 		checks(game);
 		return 0;
 	}
+	if (std::string_view(argv[1])=="traffic")
+	{
+		// Keep combat away from the route so casualties cannot mask a blockage.
+		for (unsigned i=Mission::squad; i<m.roster.size(); ++i)
+			m.roster[i].order = {m.roster[i].Position()};
+		game.SelectGroup(1,false);
+		game.OrderAt({-24,0,0});
+		const auto guard = m.roster[0].order.goal;
+		float clearance = 0;
+		for (int tick=0; tick<480; ++tick)
+		{
+			game.MissionStep(1.f/60);
+			clearance = std::max(clearance,std::abs(m.Position(0).z));
+		}
+		assert(clearance>7 && m.roster[0].order.goal==guard);
+		assert(!m.roster[0].order.yieldUntil && std::abs(m.Position(0).z)<1);
+		for (int i=1; i<=3; ++i)
+		{
+			const auto gap = m.Position(i)-m.roster[unsigned(i)].order.goal;
+			assert(simplegl::dot(gap,gap)<1);
+		}
+		game.Draw();
+
+		// Recreate a queue on foot. A fresh order must cancel the sidestep.
+		auto& blocker = m.roster[4];
+		m.roster[1].soldier->character.respawn({-23.5f,0,-2});
+		m.roster[1].order = {{-16,0,-2}};
+		blocker.order = {{-22,0,-2}};
+		blocker.soldier->character.respawn(blocker.order.goal);
+		blocker.selected = true;
+		m.ClearLane(1,{1,0,0});
+		assert(!blocker.order.yieldUntil);
+		blocker.selected = false;
+		m.ClearLane(1,{1,0,0});
+		assert(blocker.order.yieldUntil>m.ticks);
+		game.SelectGroup(2,false);
+		game.OrderAt({-36,0,0});
+		assert(!blocker.order.yieldUntil);
+		std::puts("squad passage, tank return, infantry yield, selection and command priority passed");
+		return 0;
+	}
 	const bool attack = std::string_view(argv[1])=="attack";
 	while (!m.Finished())
 	{

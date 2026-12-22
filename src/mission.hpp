@@ -24,6 +24,8 @@ struct Order
 	simplegl::Vec3 goal{}, anchor{};
 	int focus = -1;
 	bool patrol{};
+	simplegl::Vec3 yieldPoint{};
+	int yieldUntil{};
 };
 
 struct SquadMember
@@ -61,6 +63,7 @@ struct Mission
 	void Capture(float dt);
 	void Plan();
 	void Act(int index);
+	void ClearLane(int index, simplegl::Vec3 travel);
 	void Notify(std::string message);
 	void Recruit(int side);
 	void Build();

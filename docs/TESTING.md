@@ -17,6 +17,7 @@ The optional Python script links the existing GCC Unix Makefiles objects with a 
 ```sh
 export SDL_VIDEO_DRIVER=x11
 xvfb-run -a python3 tools/check_mission.py
+xvfb-run -a build/mission_check traffic
 xvfb-run -a build/mission_check idle
 xvfb-run -a build/mission_check attack
 ```

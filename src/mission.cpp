@@ -287,7 +287,60 @@ void Mission::Plan()
 		auto& member = roster[squad+i];
 		const unsigned lane = i && i <= 6 ? (i-1)%3 : assault;
 		const Vec3 offset = i ? Vec3{float(i%3)*3-2,0,i <= 3 ? -5.f : i <= 6 ? 5.f : float(i)-8} : Vec3{7,0,0};
-		member.order.goal = Ground(presses[lane].point+offset,member.tank != nullptr);
+		member.order = {Ground(presses[lane].point+offset,member.tank != nullptr)};
+	}
+}
+
+// Look down the next stretch of a route, not toward the final destination.
+// A stationary ally can vacate the lane without replacing its guard order.
+void Mission::ClearLane(int index, Vec3 travel)
+{
+	const float length = std::hypot(travel.x,travel.z);
+	if (length < 0.01f) return;
+	const auto& mover = roster[unsigned(index)];
+	const auto from = mover.Position();
+	const float remaining = Range(from,mover.order.goal);
+	const Vec3 forward{travel.x/length,0,travel.z/length};
+	const Vec3 side{-forward.z,0,forward.x};
+	const int first = index/squad*squad;
+	for (int i = first; i < first+squad; ++i)
+	{
+		auto& ally = roster[unsigned(i)];
+		auto& order = ally.order;
+		if (i == index || i == controlled || !ally.Alive() || ally.selected ||
+			order.patrol || order.yieldUntil) continue;
+		const auto at = ally.Position();
+		const auto delta = at-from;
+		const float ahead = simplegl::dot(delta,forward);
+		const float across = simplegl::dot(delta,side);
+		const bool large = ally.tank || mover.tank;
+		if (ahead <= 0 || ahead > (large ? 10.f : 2.f) || ahead > remaining + (large ? 5.5f : 0.6f) ||
+			std::abs(across) > (ally.tank ? 6.f : mover.tank ? 3.f : 0.85f) || Range(at,order.goal) > 1.f) continue;
+
+		// Test the oriented hull, so troops walking alongside it leave it alone.
+		if (ally.tank)
+		{
+			const auto& body = map.tanks[unsigned(first/squad)];
+			std::optional<std::size_t> hit;
+			(void)map.physics.cast_ray(from+Vec3{0,0.85f,0},forward*4.f,&hit);
+			if (hit != body.hull && hit != body.turret) continue;
+		}
+		const auto& grid = ally.tank ? tracks : map.navigation;
+		const float step = large ? 10.f : 2.f;
+		const float preferred = across >= 0 ? step : -step;
+		for (float offset : {preferred,-preferred})
+		{
+			const auto point = at+side*offset;
+			const auto goal = grid.Position(grid.Index(point));
+			if (Range(point,goal) > 1.5f) continue;
+			bool clear = true;
+			for (float d = 1; d <= step; d += 1)
+				if (grid.blocked[unsigned(grid.Index(at+(goal-at)*(d/step)))]) clear = false;
+			if (!clear) continue;
+			order.yieldPoint = goal;
+			order.yieldUntil = ticks + (large ? 240 : 90);
+			break;
+		}
 	}
 }
 
@@ -299,7 +352,24 @@ void Mission::Act(int index)
 	auto* tank = member.tank;
 	const auto feet = member.Position();
 	const auto eye = feet + Vec3{0,tank ? 3.4f : ArmyMen::StanceFor(unit.motion).eye_height,0};
-	const auto distance = Range(feet,order.goal);
+	if (order.yieldUntil && ticks >= order.yieldUntil)
+	{
+		order.yieldUntil = 0;
+		// Wait for the last squad member before pulling back into the lane.
+		const int first = index/squad*squad;
+		for (int i = first; i < first+squad; ++i)
+		{
+			const auto& other = roster[unsigned(i)];
+			if (i == index || !other.Alive()) continue;
+			if (Range(Position(i),order.goal) < (tank || other.tank ? 7.f : 1.f))
+			{
+				order.yieldUntil = ticks+30;
+				break;
+			}
+		}
+	}
+	const auto& goal = order.yieldUntil ? order.yieldPoint : order.goal;
+	const auto distance = Range(feet,goal);
 	if (order.focus >= 0 && !roster[unsigned(order.focus)].Alive()) order.focus = -1;
 	if (order.patrol && distance < 2) std::swap(order.anchor,order.goal);
 	if (tank)
@@ -310,7 +380,8 @@ void Mission::Act(int index)
 		{
 			// A human driver can park closer to the wall than AI turn clearance.
 			path.target = tracks.blocked[unsigned(tracks.Index(feet))] ?
-				Ground(feet,true) : tracks.Next(feet, order.goal);
+				Ground(feet,true) : tracks.Next(feet, goal);
+			if (!order.yieldUntil) ClearLane(index,path.target-feet);
 		}
 	}
 	else
@@ -322,8 +393,9 @@ void Mission::Act(int index)
 		if (motion == Motion::Standing) unit.brain.velocity = {};
 		else
 		{
-			unit.brain.Navigate(map.navigation,feet,order.goal,ArmyMen::StanceFor(motion).move_speed);
+			unit.brain.Navigate(map.navigation,feet,goal,ArmyMen::StanceFor(motion).move_speed);
 			const auto v = unit.brain.velocity;
+			if (!order.yieldUntil) ClearLane(index,v);
 			unit.heading = std::atan2(v.x,v.z);
 		}
 	}
@@ -418,6 +490,7 @@ void Mission::Tick(float dt)
 			if (!member.lost)
 			{
 				member.lost = true;
+				member.order.yieldUntil = 0;
 				auto& foe = armies[unsigned(1-i/squad)];
 				foe.plastik += tank ? 10 : 3;
 				++foe.kills;
