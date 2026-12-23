@@ -69,12 +69,12 @@ public:
 	simplegl::Vec2 dragStart{}, mouse{};
 	StrategyCamera strategy;
 	CameraFlight flight;
-	enum class Placement { None, Land, Generator, Depot, Garage, Airfield, Barracks };
+	enum class Placement { None, Land, Generator, Depot, Turret, Tower, Pillbox, Garage, Airfield, Barracks };
 	std::optional<Facility> selectedSite;
 	// Support buildings are append-only. Indices survive vector reallocation.
 	std::optional<std::size_t> selectedBuilding;
 	Structure PlacementType() const { return Structure(unsigned(placement)-unsigned(Placement::Generator)); }
-	int ActionCount() { return !selectedSite ? (mission.Builder(mission.Side()) ? 7 : 5) :
+	int ActionCount() { return !selectedSite ? (mission.Builder(mission.Side()) ? 10 : 5) :
 		*selectedSite==Facility::Barracks || *selectedSite==Facility::HQ ? 1 : 2; }
 	Recruitment TrainingOption(int button) const;
 	Placement placement{};

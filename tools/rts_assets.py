@@ -265,6 +265,37 @@ def export_helicopter(heli, output):
     mesh.save(output/'huey.glb')
 
 
+def export_defenses(source, output):
+    gun = Model(source/'army_aa_gun.god')
+    # Strip the helper geometry and seated operator from the automatic gun.
+    # Seat the post on the carriage and omit the unused operator tray.
+    gun.v[gun.group==1,1] *= 1.35
+    mesh = Mesh()
+    for name, groups in [('base',[1]), ('mount',[2,4]), ('gun',[5]), ('second',[7])]:
+        mesh.add(name,gun,groups,lambda x,y,z: (.7*(x-.025),.7*y,.7*z))
+    mesh.save(output/'turret.glb')
+
+    for name, scale, split in [('guard_tower',.48,11.5), ('pillbox',.68,2.25)]:
+        model = Model(source/('army_'+name+'.god'))
+        mesh = Mesh()
+        # Keep complete triangles on either side of the deck or roof joint.
+        faces = model.faces
+        high = model.v[faces[:,1:4],1].min(axis=1) >= split
+        for part, mask in [('base',~high), ('mount',high)]:
+            model.faces = faces[mask]
+            mesh.add(part,model,[0],lambda x,y,z: (scale*x,scale*y,scale*z))
+        model.faces = faces
+        if name=='guard_tower':
+            # Clear the railing with the barrel while keeping the shield inside.
+            model.v[(model.group==2) & (model.v[:,2]>3),2] = 5.4
+            mesh.add('gun',model,[1,2],lambda x,y,z: (scale*x,scale*y,scale*z))
+        else:
+            # The pillbox only contains an invisible muzzle marker. Fit a
+            # single scaled barrel from the twin gun through the firing slot.
+            mesh.add('gun',gun,[5],lambda x,y,z: (.42*(x+.48),1.82+.42*(y-4.05),.62*z))
+        mesh.save(output/(name+'.glb'))
+
+
 def convert(source, output):
     output.mkdir(parents=True,exist_ok=True)
     def army(name):
@@ -279,6 +310,8 @@ def convert(source, output):
     mesh = Mesh()
     mesh.add('base',depot,np.unique(depot.group),lambda *p:(np.array(p)-origin)*scale)
     mesh.save(output/'generator.glb')
+
+    export_defenses(source/'army/art',output)
 
     tank = army('tank')
     mesh = Mesh()

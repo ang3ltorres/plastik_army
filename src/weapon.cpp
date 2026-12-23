@@ -8,11 +8,12 @@
 
 // Chase sight and live bullets must agree on cover, crew and friendly fire.
 static std::optional<float> Trace(Mission& mission, simplegl::Vec3 origin, simplegl::Vec3 step,
-	Team team, const Tank* source, ArmyMen*& target, std::optional<std::size_t>* body)
+	Team team, const Tank* source, std::optional<std::size_t> emplacement,
+	ArmyMen*& target, std::optional<std::size_t>* body)
 {
 	auto& map = mission.map;
 	const auto excluded = source ? std::span<const std::size_t>(source->colliders) :
-		std::span<const std::size_t>{};
+		emplacement ? std::span<const std::size_t>{&*emplacement,1} : std::span<const std::size_t>{};
 	auto hit = map.Physics().cast_ray(origin, step, body, excluded);
 	// Clip the swept bullet against the nearest opposing soldier.
 	const auto intersect = [&](Team other, simplegl::Vec3 feet, float height) {
@@ -45,12 +46,12 @@ simplegl::Vec3 Shot::AimPoint(Mission& mission) const
 {
 	const auto ray = direction*Range();
 	ArmyMen* target = nullptr;
-	return origin+ray*Trace(mission,origin,ray,team,source,target,nullptr).value_or(1.f);
+	return origin+ray*Trace(mission,origin,ray,team,source,emplacement,target,nullptr).value_or(1.f);
 }
 
 void ShotEffects::Add(const Shot& shot)
 {
-	projectiles[next] = {shot.origin, shot.origin, shot.direction, shot.Range(), 0, shot.team, shot.shell, shot.weapon, shot.source};
+	projectiles[next] = {shot.origin, shot.origin, shot.direction, shot.Range(), 0, shot.team, shot.shell, shot.weapon, shot.source, shot.emplacement};
 	next = (next + 1) % projectiles.size();
 }
 
@@ -79,7 +80,7 @@ void ShotEffects::Update(Mission& mission, float seconds)
 		// Sweep only this tick's travel so thin walls still stop the projectile.
 		std::optional<std::size_t> body;
 		ArmyMen* target = nullptr;
-		auto hit = Trace(mission,projectile.position,step,projectile.team,projectile.source,target,&body);
+		auto hit = Trace(mission,projectile.position,step,projectile.team,projectile.source,projectile.emplacement,target,&body);
 		const bool hurt = target!=nullptr;
 		if (!hit && spec.blast && projectile.remaining <= distance) hit = 1.f;
 		if (hit)

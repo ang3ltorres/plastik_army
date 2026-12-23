@@ -2,7 +2,7 @@
 
 #include "armymen.hpp"
 
-enum class Structure { Generator, Depot, Garage, Airfield, Barracks, HQ };
+enum class Structure { Generator, Depot, Turret, Tower, Pillbox, Garage, Airfield, Barracks, HQ };
 
 // Clockwise quarter-turns from east. Each army starts facing inward.
 constexpr unsigned Facing(unsigned side, unsigned turns) { return (turns+(side>=2 ? 2u : 0u))%4; }
@@ -12,10 +12,34 @@ constexpr simplegl::Vec3 Front(unsigned facing)
 	return axes[facing%4];
 }
 
+struct DefenseSpec
+{
+	const char* name;
+	int price, health, interval;
+	float range, height, muzzleHeight, barrel;
+};
+
+inline const DefenseSpec* Defense(Structure type)
+{
+	static constexpr DefenseSpec guns[]{
+		{"AA gun",85,55,10,48,3.3f,2.83f,4.07f},
+		{"Guard tower",75,40,30,42,10,7.9f,2.59f},
+		{"Pillbox",65,85,16,26,2.4f,1.82f,3.6f}
+	};
+	return type>=Structure::Turret && type<=Structure::Pillbox ? &guns[unsigned(type)-unsigned(Structure::Turret)] : nullptr;
+}
+
+struct GunPose
+{
+	float yaw{}, pitch{};
+};
+
 // Rigid mesh islands share one GPU mesh and its original texture set.
 struct BuildingModel
 {
 	simplegl::Mesh3D mesh;
+	Structure structure{};
+	simplegl::Mat4 PartPose(unsigned part, GunPose gun) const;
 	std::array<simplegl::Bounds3D,7> bounds{};
 	unsigned islands{};
 	struct Block
@@ -26,7 +50,7 @@ struct BuildingModel
 	std::vector<Block> blocks;
 	void Load(simplegl::Renderer3D& renderer, const std::string& path, Structure type);
 	void Draw(const DrawContext& context, const simplegl::Mesh3D& cube, simplegl::Vec3 point,
-		simplegl::Color color, unsigned facing, bool ghost) const;
+		simplegl::Color color, unsigned facing, bool ghost, GunPose gun = {}) const;
 };
 
 class Map;

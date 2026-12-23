@@ -235,6 +235,9 @@ void Game::CommandAction(int button)
 	case 6: placement = Placement::Garage; break;
 	case 7: placement = Placement::Airfield; break;
 	case 8: placement = Placement::Barracks; break;
+	case 9: placement = Placement::Turret; break;
+	case 11: placement = Placement::Tower; break;
+	case 12: placement = Placement::Pillbox; break;
 	case 10:
 		SelectGroup(64,false);
 		if (!mission.armies[mission.Side()].builders) mission.Notify("Select HQ and train a bulldozer");
@@ -371,6 +374,9 @@ bool Game::MissionEvent(const SDL_Event& event)
 		else Train({});
 		break;
 	case SDL_SCANCODE_T: CommandAction(1); break;
+	case SDL_SCANCODE_U: CommandAction(9); break;
+	case SDL_SCANCODE_I: CommandAction(11); break;
+	case SDL_SCANCODE_O: CommandAction(12); break;
 	case SDL_SCANCODE_B: CommandAction(2); break;
 	case SDL_SCANCODE_G: CommandAction(0); break;
 	case SDL_SCANCODE_F: CommandAction(3); break;
@@ -471,12 +477,14 @@ bool Game::MissionEvent(const SDL_Event& event)
 	if (activate && mouse.y >= 565)
 	{
 		if (event.button.button != SDL_BUTTON_LEFT) { ClearBuildingSelection(); placement = Placement::None; return true; }
-		const int button = int(mouse.x*float(ActionCount())/Width());
+		const int count = ActionCount();
+		const int button = count==10 ? int(mouse.x*5/Width()) + (mouse.y>=600 ? 5 : 0) :
+			int(mouse.x*float(count)/Width());
 		if (button<0 || button>=ActionCount()) return true;
 		if (selectedSite) Train(TrainingOption(button));
 		else if (m.Builder(m.Side()))
 		{
-			constexpr int actions[]{0,1,2,6,7,8,5};
+			constexpr int actions[]{0,1,2,6,7,8,9,11,12,5};
 			CommandAction(actions[button]);
 		}
 		else

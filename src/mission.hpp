@@ -12,9 +12,10 @@ inline constexpr Facility Factory(VehicleKind kind)
 	if (kind==VehicleKind::Bulldozer) return Facility::HQ;
 	return kind==VehicleKind::Tank || kind==VehicleKind::Jeep ? Facility::Garage : Facility::Airfield;
 }
-inline constexpr int Cost(Structure type)
+inline int Cost(Structure type)
 {
 	if (type==Structure::HQ) return 0;
+	if (const auto* gun = Defense(type)) return gun->price;
 	return type==Structure::Depot ? 45 : type==Structure::Garage ? 70 : type==Structure::Airfield ? 90 : 60;
 }
 inline constexpr Facility SiteType(Structure type)
@@ -29,6 +30,9 @@ constexpr int Cells(Structure type)
 	switch (type)
 	{
 	case Structure::Generator: return 1;
+	case Structure::Tower:
+	case Structure::Pillbox:
+	case Structure::Turret:
 	case Structure::Depot: return 2;
 	case Structure::Garage:
 	case Structure::Barracks: return 3;
@@ -48,10 +52,23 @@ struct Building
 	unsigned facing{};
 	int health{};
 	std::size_t body{};
+	GunPose gun{};
 	bool Production() const { return type>=Structure::Garage; }
-	int MaxHealth() const { return type==Structure::HQ ? 150 : type==Structure::Barracks ? 100 : Production() ? 75 : 36; }
-	float Radius() const { return type>=Structure::Barracks ? 5.5f : Production() ? 4.7f : 2.f; }
-	float Height() const { return type==Structure::Airfield ? 1.f : Production() ? 4.f : type==Structure::Generator ? 4.5f : 2.3f; }
+	int MaxHealth() const
+	{
+		if (const auto* spec = Defense(type)) return spec->health;
+		return type==Structure::HQ ? 150 : type==Structure::Barracks ? 100 : Production() ? 75 : 36;
+	}
+	float Radius() const
+	{
+		if (type==Structure::Pillbox) return 2.8f;
+		return type>=Structure::Barracks ? 5.5f : Production() ? 4.7f : 2.f;
+	}
+	float Height() const
+	{
+		if (const auto* spec = Defense(type)) return spec->height;
+		return type==Structure::Airfield ? 1.f : Production() ? 4.f : type==Structure::Generator ? 4.5f : 2.3f;
+	}
 };
 
 // Orders reserve one roster slot. Bulldozers use theirs for remote control.
@@ -147,6 +164,7 @@ struct Mission
 	void DamageBuilding(std::size_t index, int damage);
 	void Strike(Team attacker, std::optional<std::size_t> body, simplegl::Vec3 hit, int damage, float blast);
 	void Rebuild(unsigned side);
+	void Defend(Building& turret);
 	void Eliminate(unsigned side);
 	void Casualty(unsigned id);
 	bool CanBuild(int side, simplegl::Vec3 point, Structure type, const SquadMember* worker = nullptr, unsigned turns = 0) const;

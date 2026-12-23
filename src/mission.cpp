@@ -766,11 +766,69 @@ void Mission::Act(int index)
 	}
 }
 
+// Acquire only on a firing tick. Stagger batteries so a wall of defenses
+// doesn't perform every visibility query on the same frame.
+void Mission::Defend(Building& b)
+{
+	const auto& spec = *Defense(b.type);
+	const auto eye = b.point+Vec3{0,spec.muzzleHeight,0};
+	const bool antiAir = b.type==Structure::Turret;
+	float best = spec.range*spec.range;
+	Vec3 aim{};
+	for (const auto& enemy : roster)
+	{
+		if (!enemy.Alive() || enemy.Passenger() || int(enemy.soldier->team)==b.side) continue;
+		const auto* vehicle = enemy.tank;
+		const auto position = enemy.Position();
+		if (antiAir != (vehicle && vehicle->Airborne() && position.y>1.f)) continue;
+		const auto offset = position-eye;
+		const float distance = offset.x*offset.x+offset.z*offset.z;
+		if (distance>best) continue;
+
+		const float height = vehicle ? vehicle->parts.hull_center.y :
+			ArmyMen::StanceFor(enemy.Actor().motion).capsule.height*.55f;
+		auto delta = offset+Vec3{0,height,0};
+		if (simplegl::dot(delta,delta)<.001f) continue;
+		std::optional<std::size_t> body;
+		if (map.physics.cast_ray(eye,delta,&body,{&b.body,1}) &&
+			(!vehicle || !body || (*body!=vehicle->colliders[0] && *body!=vehicle->colliders[1]))) continue;
+
+		// Lead moving targets by their recent displacement, capped to avoid
+		// extrapolating a teleport when a player changes seats.
+		const auto previous = vehicle ? vehicle->patrol.previous : enemy.Actor().character.feet(0);
+		const auto travel = position-previous;
+		if (simplegl::dot(travel,travel)<1.f)
+		{
+			const float seconds = std::max(0.f,std::sqrt(simplegl::dot(delta,delta))-spec.barrel)/Shot::speed;
+			delta = delta+travel*(seconds*60);
+		}
+		best = distance;
+		aim = delta;
+	}
+	const float length = std::sqrt(simplegl::dot(aim,aim));
+	if (length<.01f) return;
+	const auto axis = aim*(1.f/length);
+	b.gun.yaw = std::atan2(-axis.x,-axis.z)+float(b.facing+1)*pi*.5f;
+	b.gun.pitch = std::atan2(axis.y,std::hypot(axis.x,axis.z));
+	auto muzzle = eye+axis*std::min(spec.barrel,length*.8f);
+	if (antiAir)
+	{
+		const float barrel = (ticks/spec.interval)%2 ? .35f : -.35f;
+		const float yaw = b.gun.yaw-float(b.facing+1)*pi*.5f;
+		muzzle = muzzle+Vec3{std::cos(yaw)*barrel,0,-std::sin(yaw)*barrel};
+	}
+	const auto line = eye+aim-muzzle;
+	map.shots.push_back({muzzle,line*(1.f/std::sqrt(simplegl::dot(line,line))),Team(b.side),false,Weapon::Auto,nullptr,b.body});
+}
+
 void Mission::Tick(float dt)
 {
 	++ticks;
 	noticeTime -= dt;
 	map.shots.clear();
+	for (auto& building : buildings)
+		if (const auto* spec = Defense(building.type); spec && building.health &&
+			(ticks+int(building.body))%spec->interval==0) Defend(building);
 	for (unsigned side = 0; side < 4; ++side)
 	{
 		auto& force = armies[side];

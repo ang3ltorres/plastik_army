@@ -170,8 +170,58 @@ static std::vector<BarracksPart> BarracksParts(const MeshData& mesh)
 	return parts;
 }
 
+// Preserve the indexed vertices and share identical textures across all parts.
+// Each root doubles as a rigid joint during aiming and a fragment on destruction.
+static MeshData DefenseMesh(BuildingModel& model, const std::string& path)
+{
+	MeshData data;
+	for (auto root : {"base","mount","gun","second"})
+	{
+		if (model.islands==3 && model.structure!=Structure::Turret) break;
+		auto part = load_gltf(path.c_str(),{.load_normals=true,.load_textures=true,.root_node=root});
+		if (part.textures.size()!=1) throw std::runtime_error("Expected one texture per defense part");
+		if (!model.islands) data.bounds = part.bounds;
+		const unsigned joint = model.islands++;
+		model.bounds[joint] = part.bounds;
+		auto& box = data.bounds;
+		const auto low = part.bounds.min, high = part.bounds.max;
+		box.min = {std::min(box.min.x,low.x),std::min(box.min.y,low.y),std::min(box.min.z,low.z)};
+		box.max = {std::max(box.max.x,high.x),std::max(box.max.y,high.y),std::max(box.max.z,high.z)};
+		if (data.textures.empty() || data.textures.back().image!=part.textures.front().image)
+		{
+			data.textures.push_back(std::move(part.textures.front()));
+			data.draw_ranges.push_back({data.indices.size(),0,data.textures.size()-1});
+		}
+		data.draw_ranges.back().index_count += part.indices.size();
+		for (auto index : part.indices) data.indices.push_back(unsigned(data.vertices.size())+index);
+		data.vertices.insert(data.vertices.end(),part.vertices.begin(),part.vertices.end());
+		data.normals.insert(data.normals.end(),part.normals.begin(),part.normals.end());
+		data.texture_coordinates.insert(data.texture_coordinates.end(),part.texture_coordinates.begin(),part.texture_coordinates.end());
+		data.skin.resize(data.vertices.size(),SkinVertex{{std::uint8_t(joint)},{1.f}});
+	}
+	return data;
+}
+
+Mat4 BuildingModel::PartPose(unsigned part, GunPose gun) const
+{
+	const auto* spec = Defense(structure);
+	if (!spec || !part) return {};
+	const auto turn = rotation_y(gun.yaw);
+	if (part==1) return structure==Structure::Turret ? turn : Mat4{};
+	if (structure==Structure::Tower) return turn;
+	const Vec3 pivot{0,spec->muzzleHeight,0};
+	return turn*translation(pivot)*rotation_x(gun.pitch)*translation(pivot*-1);
+}
+
 void BuildingModel::Load(Renderer3D& renderer, const std::string& path, Structure type)
 {
+	structure = type;
+	if (Defense(type))
+	{
+		auto data = DefenseMesh(*this,path);
+		mesh = CreateTeamMesh(renderer,data);
+		return;
+	}
 	auto source = load_gltf(path.c_str(),{.load_normals=true,.load_textures=true});
 	MeshData data;
 	data.textures = std::move(source.textures);
@@ -232,12 +282,14 @@ static Mat4 Orientation(unsigned facing)
 }
 
 void BuildingModel::Draw(const DrawContext& context, const Mesh3D& cube, Vec3 point, Color color,
-	unsigned facing, bool ghost) const
+	unsigned facing, bool ghost, GunPose gun) const
 {
 	const float fade = ghost ? .375f : 0.f;
 	if (islands)
 	{
-		static constexpr std::array<Mat4,7> bind{};
+		std::array<Mat4,7> bind{};
+		if (Defense(structure))
+			for (unsigned i=1;i<islands;++i) bind[i] = PartPose(i,gun);
 		context.renderer.draw_lit(mesh,translation(point)*Orientation(facing),context.view_projection,context.eye,
 			context.light,color,true,context.fog,bind,fade);
 	}
@@ -296,7 +348,7 @@ static void RotateLaunch(DebrisPart& part, unsigned heading)
 	part.spin = rotate(part.spin);
 }
 
-void Map::Shatter(Vec3 point, Team team, Structure type, unsigned facing)
+void Map::Shatter(Vec3 point, Team team, Structure type, unsigned facing, GunPose gun)
 {
 	const auto& model = structures[unsigned(type)];
 	Remains effect;
@@ -312,7 +364,7 @@ void Map::Shatter(Vec3 point, Team team, Structure type, unsigned facing)
 		{
 			const auto& box = model.bounds[i];
 			const auto center = (box.min+box.max)*.5f;
-			part.pose = translation(point)*Orientation(facing)*translation(center);
+			part.pose = translation(point)*Orientation(facing)*model.PartPose(i,gun)*translation(center);
 			part.half_extent = (box.max-box.min)*.5f;
 			for (auto* extent : {&part.half_extent.x,&part.half_extent.y,&part.half_extent.z})
 				*extent = std::max(.08f,*extent);

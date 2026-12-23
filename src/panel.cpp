@@ -13,9 +13,9 @@ constexpr Color ink{17,30,38}, paper{248,242,211}, lime{143,240,126}, gold{255,1
 
 // Built structures and their cursor previews share the same geometry and pose.
 static void DrawBuilding(const DrawContext& context, const Map& map, Structure type, Vec3 p,
-	Color tint, unsigned facing, bool ghost = false)
+	Color tint, unsigned facing, bool ghost = false, GunPose gun = {})
 {
-	map.structures[unsigned(type)].Draw(context,map.cube,p,tint,facing,ghost);
+	map.structures[unsigned(type)].Draw(context,map.cube,p,tint,facing,ghost,gun);
 	if (type==Structure::Depot)
 		context.renderer.draw_lit(map.ring,simplegl::translation(p),context.view_projection,context.eye,
 			context.light,tint,true,context.fog,{},ghost ? .375f : 0.f);
@@ -46,7 +46,7 @@ void Game::DrawMission(const DrawContext& context)
 			DrawBuilding(context,map,job.type,job.point,TeamColor(member.soldier->team),Facing(unsigned(member.soldier->team),job.turns),true);
 		}
 	for (const auto& plant : m.buildings)
-		if (plant.health) DrawBuilding(context,map,plant.type,plant.point,TeamColor(Team(plant.side)),plant.facing);
+		if (plant.health) DrawBuilding(context,map,plant.type,plant.point,TeamColor(Team(plant.side)),plant.facing,false,plant.gun);
 }
 
 void Game::DrawPanel(const DrawContext& context)
@@ -61,6 +61,16 @@ void Game::DrawPanel(const DrawContext& context)
 	const auto facing = Facing(m.Side(),rotation);
 	const bool valid = preview && (land ? m.Buy(int(m.Side()),at,true) : m.Build(int(m.Side()),at,type,true,{},rotation));
 	const Color previewColor = valid ? Color{82,255,102} : Color{255,55,38};
+	if (m.Strategic() && (preview || selectedBuilding))
+	{
+		const auto* spec = Defense(preview ? type : m.buildings[*selectedBuilding].type);
+		if (spec)
+		{
+			const auto center = preview ? at : m.buildings[*selectedBuilding].point;
+			const float r = spec->range/11.f;
+			context.DrawMesh(map.ring,simplegl::translation(center)*simplegl::scaling({r,1,r}),preview ? previewColor : lime);
+		}
+	}
 	if (preview && !land)
 	{
 		// Last 3D pass. Keep invalid previews visible even over an occupied plot.
@@ -251,7 +261,14 @@ void Game::DrawPanel(const DrawContext& context)
 		}
 		else if (selectedBuilding)
 		{
-			if (selectedBuilding && m.buildings[*selectedBuilding].type==Structure::Depot)
+			const auto& b = m.buildings[*selectedBuilding];
+			if (const auto* gun = Defense(b.type))
+			{
+				std::snprintf(buf,sizeof buf,"%s   /   %s   /   %.0f m   /   %d HP",gun->name,
+					b.type==Structure::Turret ? "Air targets" : "Ground targets",double(gun->range),b.health);
+				text(mid,539,buf,gold);
+			}
+			else if (b.type==Structure::Depot)
 				text(mid,539,"Field depot   /   Repairs and resupplies nearby units every 5s",gold);
 			else
 			{
@@ -265,8 +282,9 @@ void Game::DrawPanel(const DrawContext& context)
 			"Buy a neighboring plot  /  Left click confirm  /  Right click cancel" :
 			"Build on your land  /  Left click confirm  /  Right click cancel",gold);
 		else text(mid,539,buf,patrolOrder ? gold : paper);
-		const char* construction[]{"G   Generator","T   Depot","B   Buy land","V   Garage","Y   Airfield","N   Barracks","Tab   Drive"};
-		const char* prices[]{"60 PLASTIK","45 PLASTIK","25 PLASTIK","70 PLASTIK","90 PLASTIK","60 PLASTIK","Direct"};
+		const char* construction[]{"G Generator","T Depot","B Buy land","V Garage","Y Airfield",
+			"N Barracks","U AA gun","I Tower","O Pillbox","Tab Drive"};
+		const int prices[]{60,45,25,70,90,60,Cost(Structure::Turret),Cost(Structure::Tower),Cost(Structure::Pillbox),0};
 		const char* commands[]{"B   Buy land","F   Resupply","P   Patrol","Tab   Possess","7   Builders"};
 		const char* hints[]{"25 PLASTIK","30 PLASTIK","Right click","Double click","Train at HQ"};
 		const bool building = m.Builder(m.Side())!=nullptr;
@@ -276,8 +294,18 @@ void Game::DrawPanel(const DrawContext& context)
 			const float w = width/float(count), x = w*float(i);
 			const bool hover = mouse.y >= 565 && mouse.x>=x && mouse.x<x+w;
 			Color color = i<4 ? gold : lime;
-			const char* name = building ? construction[i] : commands[i];
-			const char* tip = building ? prices[i] : hints[i];
+			if (building && !selectedSite)
+			{
+				const float cell = width/5, left = float(i%5)*cell, top = i<5 ? 565.f : 600.f;
+				const bool over = mouse.x>=left && mouse.x<left+cell && mouse.y>=top && mouse.y<top+35;
+				rect(left+2,top+1,cell-4,33,over ? Color{63,89,99} : Color{34,54,63});
+				const auto tint = prices[i]>army.plastik ? Color{170,176,177} : i>=6 && i<=8 ? lime : paper;
+				if (prices[i]) std::snprintf(buf,sizeof buf,"%s   %d",construction[i],prices[i]);
+				text(left+cell/2,top+5,prices[i] ? buf : construction[i],tint);
+				continue;
+			}
+			const char* name = commands[i];
+			const char* tip = hints[i];
 			if (selectedSite)
 			{
 				const auto& site = army.sites[unsigned(*selectedSite)];

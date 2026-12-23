@@ -2,6 +2,7 @@
 #include "game.hpp"
 
 #include <SDL3/SDL.h>
+#include <algorithm>
 #include <cassert>
 #include <cstdio>
 #include <cstdlib>
@@ -43,6 +44,22 @@ static void Commands(Game& game)
 	case 2300:
 		assert(m.armies[m.Side()].sites[0].built);
 		if (leader) game.Submit({Action::Train});
+		break;
+	case 4300:
+		if (leader)
+		{
+			game.SelectGroup(64,false);
+			const auto type = m.Side()==0 ? Structure::Turret : m.Side()==1 ? Structure::Tower : Structure::Pillbox;
+			// Let the departing squad clear the front of the base first.
+			const simplegl::Vec3 p{home.x<0 ? -124.f : 124.f,0,home.z<0 ? -74.f : 74.f};
+			assert(m.Build(int(m.Side()),p,type,true));
+			game.Submit({Action::Build,int(type),0,0,p.x,p.z});
+		}
+		break;
+	case 6360:
+		assert(std::ranges::any_of(m.buildings,[&](const auto& b) {
+			return b.health && unsigned(b.side)==m.Side() && Defense(b.type);
+		}));
 		break;
 	case 6700:
 		// Losing the host's HQ must leave the shared clock running.

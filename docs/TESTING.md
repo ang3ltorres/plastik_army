@@ -33,6 +33,7 @@ xvfb-run -a build/mission_check full
 xvfb-run -a build/mission_check limits
 xvfb-run -a build/mission_check crew
 xvfb-run -a build/mission_check sights
+xvfb-run -a build/mission_check defenses
 xvfb-run -a build/mission_check camera
 xvfb-run -a build/mission_check debug
 xvfb-run -a build/mission_check controls
@@ -49,6 +50,8 @@ xvfb-run -a build/mission_check attack
 The short exercise checks routes to every corner, possession, all weapon selections, continuing orders, driver seats, retraining, production, land purchase, footprint rejection, both structures, flag delivery, carrier death, time expiry, result drawing and restart. The arsenal exercise tests explosive damage, friendly exclusion, projectile arcs, fire range, all new vehicles, airborne dismount refusal, hover and orbit. Traffic tests squad passage and yielding. Controls checks HQ selection, bulldozer training and travel, delayed construction, rally orders, AI builders, cancellation and builder loss. Demolition tests Supr, enemy fire, plot release and repurchase, the generator limit, collision removal and actual mesh debris through physics freeze. It verifies five HQ components and checks that the can rises above the platform. Colors reads back the first-person and held rifle pixels for all four teams. The shop exercise checks building requirements, prices, blocked exits, permanent wrecks, driver possession and AI spending. The formation check orders 41 infantry around two books, verifies one shared field, checks arrival at each slot and exercises blocked destinations, eviction and invalidation. The full exercise measures 60 simulation steps with four full armies and renders 256 simultaneous casualties. This excludes rendering time from the live tick average. The limits exercise fills all 64 slots, verifies orders and deletion in the upper half of the selection mask, checks Sarge after a crew loss and exercises HQ elimination, flag cleanup and last-team victory.
 
 Full runs omit frame pacing. Idle should lose. Attack issues orders every five seconds and invests in production and supply. Both log all four scores and carrier IDs, with -1 for a flag at home. Inspect results for stalemates and pacing. The scripts do not require any specific team to win.
+
+The defenses check clicks the bulldozer menu, checks ownership, prices and completion, screens enemies with a temporary wall, and runs the firing tick and projectile contacts for each model. It also checks the number of wreck parts. The eight-player LAN scenario builds all three defense types across the four teams.
 
 The sights check fires each mounted weapon at physical targets in two directions, checks the contact against the optical axis and returns to chase view. It compares the chase prediction with actual projectile contacts at 12 and 74 units and checks the tabletop seam at z = -70. The crew check also verifies that a split driver has observation optics.
 
@@ -96,7 +99,17 @@ The private GOG 2.0.0.2 installer was unpacked with innoextract into assets/ripp
 python3 tools/rts_assets.py assets/ripp/army_men_rts --extract
 ```
 
-Review converted/ under that directory before copying the ten GLBs to assets/. Include generator.glb and the corrected hq.glb on every LAN peer. Keep the backups in original/. The local [Army Rust font](https://www.dafont.com/army-rust.font) is staged as army_rust.ttf with comic.ttf for punctuation. Check the font author's commercial terms and obtain asset rights before distribution. F11 should switch window sizes without blurry labels. During a muted game, check C and Tab, building selection, rally placement and queue progress after resizing.
+Review converted/ under that directory before copying the thirteen GLBs to assets/. Include generator.glb and the corrected hq.glb on every LAN peer. Keep the backups in original/. The local [Army Rust font](https://www.dafont.com/army-rust.font) is staged as army_rust.ttf with comic.ttf for punctuation. Check the font author's commercial terms and obtain asset rights before distribution. F11 should switch window sizes without blurry labels. During a muted game, check C and Tab, building selection, rally placement and queue progress after resizing.
+
+The three private defense exports use army_aa_gun.god, army_guard_tower.god and army_pillbox.god from the same extract. The pillbox borrows one barrel from the AA model. Run this from the project root to update just those three assets before rebuilding.
+
+```sh
+python3 - <<'PYTHON'
+from pathlib import Path
+from tools.rts_assets import export_defenses
+export_defenses(Path("assets/ripp/army_men_rts/extracted/base.x/objects/army/art"), Path("assets"))
+PYTHON
+```
 
 The shop scenario verifies crew assignment, parked controls and firing. It compares the rendered jeep before exiting, while empty and after reboarding, and casts a ray forward from the depressed muzzle. The controls scenario checks unmanned bulldozer deployment. The crew exercise checks two-seat vehicle limits, firing authority, reassignment, shared loss and remote driving. PLASTIK_TEST_CREW runs two four-player helicopter crews and checks independent door ammunition, release and role promotion. To inspect manually, train a jeep at the garage, zoom in with Space and orbit to see the seat. Possess it, press E to dismount and Tab to inspect the empty cab. Possess the nearby soldier and press E to board again.
 

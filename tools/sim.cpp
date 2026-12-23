@@ -1,6 +1,7 @@
 // Exercise the real fixed-step loop with no render pacing. See docs/TESTING.md.
 #include "game.hpp"
 #include <SDL3/SDL.h>
+#include <algorithm>
 #include <cassert>
 #include <cstdio>
 #include <cmath>
@@ -339,6 +340,85 @@ static void demolition(Game& game)
 	for (const auto& effect : game.map.remains) assert(!effect.bodies);
 	game.Draw();
 	std::puts("Supr, shared plots, generator limit, collision removal, AI gunfire and explosive damage passed");
+}
+
+static void defenses(Game& game)
+{
+	using simplegl::Vec3;
+	auto& m = game.mission;
+	const Vec3 site{-100,0,2}, yard{-100,0,12};
+	game.strategy.center = site;
+	game.strategy.zoom = 75;
+	m.Deploy(0,{VehicleKind::Bulldozer},yard,yard);
+	auto& worker = m.roster[3];
+	int i=0;
+	for (auto type : {Structure::Turret,Structure::Tower,Structure::Pillbox})
+	{
+		game.SelectGroup(64,false);
+		assert(worker.selected && game.ActionCount()==10);
+		int w,h;
+		SDL_GetWindowSize(game.window,&w,&h);
+		SDL_Event e{};
+		e.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+		e.button.button = SDL_BUTTON_LEFT;
+		e.button.x = float(w)*(.3f+.2f*float(i++));
+		e.button.y = float(h)*.96f;
+		game.MissionEvent(e);
+		assert(game.PlacementType()==type && Cells(type)==2);
+		game.mouse = game.Project(site);
+		assert(!m.Build(0,site,type,true));
+		for (float x : {-101.f,-99.f}) m.owners[unsigned(m.Tile({x,0,2}))]=0;
+		game.Draw();
+		const int before = m.armies[0].plastik;
+		assert(m.Build(0,site,type));
+		assert(m.armies[0].plastik==before-Cost(type));
+		worker.tank->patrol.position = worker.order.goal;
+		m.Work(worker,8.f);
+		assert(!worker.work && m.buildings.back().type==type);
+		game.placement = Game::Placement::None;
+		const auto index = m.buildings.size()-1;
+		auto& b = m.buildings.back();
+		game.selectedBuilding = index;
+		game.Draw();
+		m.map.shots.clear();
+		if (type==Structure::Turret)
+		{
+			m.Defend(b);
+			assert(m.map.shots.empty());
+			const Vec3 foot{-100,0,-14}, air{-100,12,-20};
+			m.Deploy(1,{},foot,foot);
+			m.Defend(b);
+			assert(m.map.shots.empty());
+			m.Deploy(1,{VehicleKind::Huey},air,air);
+			game.map.UpdateCollisions();
+		}
+		auto& soldier = m.roster[Mission::squad+3].Actor();
+		auto& aircraft = *m.roster[Mission::squad+4].tank;
+		const int hp = soldier.health, armor = aircraft.armor;
+		const auto wall = game.map.physics.add_kinematic_box({-100,6,-6},{4,6,1});
+		m.Defend(b);
+		assert(m.map.shots.empty());
+		game.map.physics.remove_kinematic_box(wall);
+		// Exercise the normal firing schedule without allowing a target to
+		// leave the fixture between the cover check and the first volley.
+		const int interval = Defense(type)->interval;
+		m.ticks = 1200-int(b.body)%interval-1;
+		m.Tick(1.f/60);
+		const auto round = std::ranges::find(m.map.shots,b.body,&Shot::emplacement);
+		assert(round!=m.map.shots.end());
+		ShotEffects test;
+		test.Add(*round);
+		for (int t=0;t<40 && !test.impact_count;++t) test.Update(m,1.f/60);
+		assert(test.impact_count);
+		assert(aircraft.armor==armor-(type==Structure::Turret));
+		assert(soldier.health==hp-(type!=Structure::Turret));
+		game.Draw();
+		m.DamageBuilding(index,999);
+		assert(!b.health && game.map.remains.back().partCount==(type==Structure::Turret ? 4u : 3u));
+		game.ClearBuildingSelection();
+		game.Draw();
+	}
+	std::puts("Defense placement, cost, cover, ground and air damage and destruction passed");
 }
 
 static void vehicleSights(Game& game)
@@ -1125,6 +1205,7 @@ int main(int argc, char** argv)
 		checks(game);
 		return 0;
 	}
+	if (std::string_view(argv[1])=="defenses") { defenses(game); return 0; }
 	if (std::string_view(argv[1])=="sights") { vehicleSights(game); return 0; }
 	if (std::string_view(argv[1])=="formation") { formation(game); return 0; }
 	if (std::string_view(argv[1])=="full") { fullArmies(game); return 0; }

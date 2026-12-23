@@ -42,6 +42,7 @@ struct Shot
 	bool shell{};
 	Weapon weapon = Weapon::Rifle;
 	const Tank* source{};
+	std::optional<std::size_t> emplacement{};
 
 	[[nodiscard]] float Range() const { return shell ? 300.f : Spec(weapon).range; }
 	[[nodiscard]] simplegl::Vec3 AimPoint(Mission& mission) const;
@@ -73,6 +74,7 @@ struct ShotEffects
 		bool shell{};
 		Weapon weapon = Weapon::Rifle;
 		const Tank* source{};
+		std::optional<std::size_t> emplacement{};
 	};
 	static constexpr std::size_t capacity = 192;
 	std::array<Projectile, capacity> projectiles{};

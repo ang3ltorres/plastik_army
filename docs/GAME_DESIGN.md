@@ -40,6 +40,7 @@ For a solo opening, click the green HQ, then Bulldozer. After 12 seconds press 7
 | 7 | Select bulldozers |
 | G, T | Order generator or depot construction |
 | N | Order barracks construction |
+| U, I, O | AA gun, guard tower, pillbox |
 | Supr / Delete | Kill selected units or demolish a selected building in command view |
 | C, F | Possess Sarge, resupply |
 | V, Y | Place garage, place airfield |
@@ -66,7 +67,21 @@ Only Sarge respawns. He returns on foot at HQ after 30 seconds with full health 
 
 ## Construction and demolition
 
-Select an idle bulldozer to open construction commands. A green ghost indicates a potential site. Red indicates a blocked, unaffordable or unowned site. A confirmed order reserves the PLASTIK. The bulldozer drives into position and spends 8 seconds building a generator or depot, or 14 seconds on a production building. H, a new move order, loss of the builder or invalidation of the site cancels work and refunds the cost.
+Select an idle bulldozer to open construction commands. A green ghost indicates a potential site. Red indicates a blocked, unaffordable or unowned site. A confirmed order reserves the PLASTIK. The bulldozer drives into position and spends 8 seconds building a generator, depot or defense, or 14 seconds on a production building. H, a new move order, loss of the builder or invalidation of the site cancels work and refunds the cost.
+
+### Automatic defenses
+
+Select an idle bulldozer with 7. The bottom row shows three defenses and their PLASTIK prices. Each occupies 2 × 2 cells. The ring shows horizontal reach during placement and when selected. Cover still blocks shots.
+
+| Key | Building | PLASTIK | Health | Range | Role |
+|---|---|---:|---:|---:|---|
+| U | AA gun | 85 | 55 | 48 m | Alternating twin barrels against airborne helicopters and planes |
+| I | Guard tower | 75 | 40 | 42 m | Elevated, slower shots over low cover |
+| O | Pillbox | 65 | 85 | 26 m | Fast ground defense at close range |
+
+These emplacements work automatically without a crew or a roster slot. Ground defenses also engage landed aircraft. They fire traveling rounds and can miss a target that changes direction. Computer commanders retain their existing construction priorities.
+
+### Demolition
 
 Right-click an enemy structure with troops selected to attack it. Enemy forces can also attack your buildings. Destruction removes the collider and services immediately. Pending training orders are refunded. Destroying the last building centered in a plot releases it for purchase. Units and buildings destroyed with Supr give no enemy kill credit.
 
