@@ -35,8 +35,8 @@ static void Drive(Map& map, Tank& tank, unsigned keys, float seconds)
 		return;
 	}
 	// Probe just outside the hull to avoid hitting its own Jolt body.
-	const float length = tank.kind==VehicleKind::Jeep ? 2.25f : tank.Builder() ? 2.7f : 5.5f;
-	const float width = tank.kind==VehicleKind::Jeep ? 1.4f : tank.Builder() ? 1.7f : 2.5f;
+	const float length = tank.kind==VehicleKind::Jeep ? 2.25f : tank.Collector() ? 3.1f : tank.Builder() ? 2.7f : 5.5f;
+	const float width = tank.kind==VehicleKind::Jeep ? 1.4f : tank.Collector() ? 1.9f : tank.Builder() ? 1.7f : 2.5f;
 	for (float end : {-1.f,1.f})
 	{
 		if (!steering && throttle*end < 0) continue;
@@ -57,13 +57,13 @@ static void Drive(Map& map, Tank& tank, unsigned keys, float seconds)
 
 bool Game::UsingOptic() const
 {
-	return (vehicle || mission.Local().defense) && !mission.Strategic() && (mission.Local().buttons & Player::Aim);
+	return ((vehicle && vehicle->Armed()) || mission.Local().defense) && !mission.Strategic() && (mission.Local().buttons & Player::Aim);
 }
 
 bool Game::HasGunControl() const
 {
 	if (mission.Local().defense) return true;
-	if (!vehicle || vehicle->Builder() || mission.Strategic()) return false;
+	if (!vehicle || !vehicle->Armed() || mission.Strategic()) return false;
 	const auto seat = mission.roster[unsigned(mission.Local().controlled)].Seat();
 	if (seat>=2) return mission.Local().equipped_weapon!=Weapon::None;
 	return seat==1 || !vehicle->crew[1] || !vehicle->crew[1]->pilot;
@@ -150,7 +150,7 @@ void Game::DriveTank(Player& pilot, Tank& tank, float dt)
 		const bool climb = (keys & Climb) || ((keys & ForwardKey) && p.y < tank.spec.altitude);
 		tank.Fly(dt,(keys & Land) && clear ? -1.f : climb ? 1.f : 0.f,map.yard.Surface(p).y);
 	}
-	if (tank.Builder()) return;
+	if (!tank.Armed()) return;
 	auto* gunner = tank.crew[1] ? tank.crew[1]->pilot : nullptr;
 	auto& aim = gunner ? *gunner : pilot;
 	if (auto shell = tank.AimCannon(std::numbers::pi_v<float>-aim.yaw,aim.pitch,

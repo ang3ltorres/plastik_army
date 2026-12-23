@@ -46,12 +46,12 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets) :
 	navigation(yard.field, {-200,0,-200},201,201,2.f),
 	cube(renderer.create_mesh(make_unit_cube())),
 	soldier(renderer, (assets + "sarge.glb").c_str()),
-	tank(renderer, (assets + "tank.glb").c_str())
+	tank(renderer, (assets + "tank.glb").c_str(),DriveType::Tracks)
 {
 	yard.Load(renderer,physics,assets);
 	for (auto& box : yard.scenery) navigation.Block(box.center,box.half,1.1f);
 	ring = renderer.create_mesh(CaptureRing());
-	auto& jeep = models[0].emplace(renderer,(assets+"jeep.glb").c_str());
+	auto& jeep = models[0].emplace(renderer,(assets+"jeep.glb").c_str(),DriveType::Wheels);
 	const auto helicopter = assets+"huey.glb";
 	auto& huey = models[1].emplace(renderer,helicopter.c_str());
 	auto gun = simplegl::load_gltf(helicopter.c_str(),{.load_normals=true,.load_textures=true,.root_node="gun"});
@@ -63,7 +63,8 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets) :
 	huey.cannon_pivot = {};
 	huey.muzzle = {0,0,gun.bounds.min.z};
 	models[2].emplace(renderer,(assets+"plane.glb").c_str());
-	models[3].emplace(renderer,(assets+"bulldozer.glb").c_str());
+	models[3].emplace(renderer,(assets+"bulldozer.glb").c_str(),DriveType::Tracks);
+	models[4].emplace(renderer,(assets+"dumptruck.glb").c_str(),DriveType::Hauler);
 	// The open windshield frame isn't a solid roof. End the hull box at
 	// the seat back so depressed shots can pass over the hood.
 	const float trim = (jeep.hull_center.y+jeep.half_extent.y-2.f)*.5f;

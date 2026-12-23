@@ -9,7 +9,7 @@ enum class Facility { Barracks, Garage, Airfield, HQ };
 inline constexpr const char* siteNames[]{"Barracks","Garage","Airfield","HQ"};
 inline constexpr Facility Factory(VehicleKind kind)
 {
-	if (kind==VehicleKind::Bulldozer) return Facility::HQ;
+	if (kind==VehicleKind::Bulldozer || kind==VehicleKind::Truck) return Facility::HQ;
 	return kind==VehicleKind::Tank || kind==VehicleKind::Jeep ? Facility::Garage : Facility::Airfield;
 }
 inline int Cost(Structure type)
@@ -80,7 +80,7 @@ struct Recruitment
 {
 	std::optional<VehicleKind> vehicle;
 	int Cost() const { return vehicle ? fleet[unsigned(*vehicle)].price : 40; }
-	int Seconds() const { return !vehicle || *vehicle==VehicleKind::Bulldozer ? 12 : *vehicle==VehicleKind::Jeep ? 16 : 24; }
+	int Seconds() const { return !vehicle || Factory(*vehicle)==Facility::HQ ? 12 : *vehicle==VehicleKind::Jeep ? 16 : 24; }
 	const char* Name() const { return vehicle ? fleet[unsigned(*vehicle)].name : "Rifleman"; }
 };
 

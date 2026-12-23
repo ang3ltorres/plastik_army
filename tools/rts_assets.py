@@ -185,10 +185,13 @@ class Mesh:
 def export_jeep(jeep, mount, output):
     mesh = Mesh()
     # Discard the mine launcher and replace the solid windscreen with open rails.
-    chassis = np.isin(jeep.group[jeep.faces[:,1]], [5,7,10,12,13,14])
+    def place(x,y,z):
+        return (.772*(x+.08),.772*(y+.03),.772*(z-.12))
+    mesh.add('wheels',jeep,[5,7,10,12],place)
+    chassis = np.isin(jeep.group[jeep.faces[:,1]], [13,14])
     jeep.components()
     jeep.faces = jeep.faces[chassis & (jeep.group[jeep.faces[:,1]] != 3)]
-    mesh.add('base',jeep,np.unique(jeep.group),lambda x,y,z: (.772*(x+.08),.772*(y+.03),.772*(z-.12)))
+    mesh.add('base',jeep,np.unique(jeep.group),place)
 
     # Half-track group 3 is a seated gunner. Only keep the yoke and gun.
     # Center the yoke over the cargo bed and clear the windshield at full depression.
@@ -326,7 +329,7 @@ def convert(source, output):
 
     tank = army('tank')
     mesh = Mesh()
-    for part, groups in [('base',[1,2,3]),('turret',[8]),('cannon',[7])]:
+    for part, groups in [('base',[1]),('tracks',[2,3]),('turret',[8]),('cannon',[7])]:
         mesh.add(part,tank,groups,lambda x,y,z:(x,y+.19,z))
     mesh.save(output/'tank.glb')
 
@@ -341,10 +344,19 @@ def convert(source, output):
     mesh.add('base',army('hq_1'),[0],lambda x,y,z:(x*.345,y*.345,z*.345))
     mesh.save(output/'hq.glb')
 
+    # Keep the bucket and axle independent of the cab. The roof gun
+    # belongs to a different loadout, the collector is unarmed.
+    truck = army('dumptruck')
+    mesh = Mesh()
+    for part, groups in [('base',[3]),('turret',[16]),('cannon',[5]),('wheels',[7,9,12,14])]:
+        mesh.add(part,truck,groups,lambda x,y,z:(.83*(x-.1),.83*(y+.17),.83*(z-.1)))
+    mesh.add('cargo',army('dumptruck_plastic'),[0],lambda x,y,z:(.83*(x-.1),.83*(y+2.74),.83*(z-.1)))
+    mesh.save(output/'dumptruck.glb')
+
     dozer = army('bulldozer')
     mesh = Mesh()
     # Hull, blade arms and blade fit the existing three-piece vehicle rig.
-    for part,groups in [('base',[1,2,3,4,5]),('turret',[6]),('cannon',[7])]:
+    for part,groups in [('base',[1,2,3]),('tracks',[4,5]),('turret',[6]),('cannon',[7])]:
         mesh.add(part,dozer,groups,lambda x,y,z:(.72*x,.72*y,.72*(z-.8)))
     mesh.save(output/'bulldozer.glb')
 

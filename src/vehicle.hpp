@@ -13,9 +13,11 @@ public:
 	Team team = Team::Green;
 };
 
+enum class DriveType { Fixed, Wheels, Tracks, Hauler };
+
 struct TankModel
 {
-	TankModel(simplegl::Renderer3D& renderer, const char* path);
+	TankModel(simplegl::Renderer3D& renderer, const char* path, DriveType drive = DriveType::Fixed);
 
 	static constexpr float scale = 1.0f;
 	simplegl::Vec3 hull_center;
@@ -24,7 +26,9 @@ struct TankModel
 	simplegl::Vec3 turret_half_extent;
 	simplegl::Mesh3D base;
 	simplegl::Mesh3D turret;
-	simplegl::Mesh3D cannon, chinGun;
+	simplegl::Mesh3D cannon, chinGun, wheels, tracks, load;
+	std::array<simplegl::Vec3,4> hub{};
+	float wheelRadius{};
 	simplegl::Mat4 turret_rest;
 	simplegl::Mat4 cannon_rest;
 	simplegl::Vec3 turret_pivot;
@@ -32,7 +36,7 @@ struct TankModel
 	std::array<simplegl::Bounds3D,3> bounds;
 };
 
-enum class VehicleKind { Tank, Jeep, Huey, Plane, Bulldozer };
+enum class VehicleKind { Tank, Jeep, Huey, Plane, Bulldozer, Truck };
 struct VehicleSpec
 {
 	const char* name;
@@ -45,7 +49,7 @@ struct VehicleSpec
 inline constexpr VehicleSpec fleet[]{
 	{"Tank",12,0,20,12,1.2f,90,6}, {"Jeep",20,0,9,50,.13f,55,3},
 	{"Helicopter",24,12,12,48,.17f,85,8}, {"Plane",38,18,10,36,.10f,100,6},
-	{"Bulldozer",14,0,14,0,0,50,3}
+	{"Bulldozer",14,0,14,0,0,50,3}, {"Dump truck",16,0,12,0,0,45,3.5f}
 };
 
 class Tank final : public Vehicle
@@ -55,11 +59,18 @@ public:
 	VehicleKind kind;
 	const VehicleSpec& spec;
 	float rotor{};
+	float roll{}, previousRoll{}, steering{};
+	int cargo{};
+	static constexpr int capacity = 40;
+	float tipping{};
+	std::array<simplegl::Mat4,4> WheelPose(float interpolation) const;
 	// Occupied slots form a prefix. Human pilots take precedence over bots.
 	std::array<SquadMember*,4> crew{};
-	unsigned Seats() const { return Builder() ? 0u : kind==VehicleKind::Huey ? 4u : 2u; }
+	unsigned Seats() const { return Builder() ? 0u : Collector() ? 1u : kind==VehicleKind::Huey ? 4u : 2u; }
 	void ArrangeCrew();
 	bool Builder() const { return kind==VehicleKind::Bulldozer; }
+	bool Collector() const { return kind==VehicleKind::Truck; }
+	bool Armed() const { return spec.capacity>0; }
 	bool Airborne() const { return spec.altitude > 0; }
 	float MinPitch() const;
 	void Fly(float seconds, float climb, float floor);

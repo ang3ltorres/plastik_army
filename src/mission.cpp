@@ -562,7 +562,7 @@ void Mission::Plan()
 		{
 			const auto id = side*squad+slot;
 			auto& u = roster[id];
-			if (!u.Alive() || u.Passenger() || Carrying(int(id)) || (u.tank && u.tank->Builder())) continue;
+			if (!u.Alive() || u.Passenger() || Carrying(int(id)) || (u.tank && !u.tank->Armed())) continue;
 			const unsigned step = slot%2 ? 1 : 3;
 			unsigned enemy = (side+step)%4;
 			while (enemy!=side && armies[enemy].eliminated) enemy = (enemy+step)%4;
@@ -744,7 +744,7 @@ void Mission::Act(int index)
 	}
 
 	// A human captain only fires at an explicit focus target or under direct control.
-	if ((tank && tank->Builder()) || (Captain(index) && order.focus<0 && !firing)) return;
+	if ((tank && !tank->Armed()) || (Captain(index) && order.focus<0 && !firing)) return;
 	// Focus orders take priority only with a clear shot. A hull hit is valid
 	// when the target is the tank itself, never through cover.
 	for (int i = 0; !firing && i < int(roster.size()); ++i)
@@ -975,7 +975,7 @@ void Mission::Tick(float dt)
 		{
 			if (body.actor->crew[0]) body.actor->crew = {};
 		}
-		else if (!body.actor->Builder()) ++armies[unsigned(body.actor->team)].purchases;
+		else if (body.actor->Armed()) ++armies[unsigned(body.actor->team)].purchases;
 	}
 	Capture();
 	int high = -1, leaders = 0, survivors = 0;
@@ -1043,10 +1043,10 @@ void Mission::Deploy(unsigned side, Recruitment order, Vec3 point, Vec3 rally)
 		// Builders use the roster slot for orders only. Its soldier stays in reserve.
 		if (vehicle.Builder()) member.tank = &vehicle;
 		else SetCrew(member,&vehicle);
-		member.groups = 4u << unsigned(kind);
+		member.groups = vehicle.Collector() ? 256u : 4u << unsigned(kind);
 		member.order = {rally};
 		if (vehicle.Builder()) ++force.builders;
-		else ++force.purchases;
+		else if (vehicle.Armed()) ++force.purchases;
 		if (unsigned(side)==Side()) Notify(std::string(vehicle.spec.name)+" ready   /   Group "+std::to_string(3+int(kind)));
 	}
 	else

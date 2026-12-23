@@ -57,7 +57,7 @@ public:
 	simplegl::Mesh3D cube;
 	SoldierModel soldier;
 	TankModel tank;
-	std::array<std::optional<TankModel>,4> models;
+	std::array<std::optional<TankModel>,std::size(fleet)-1> models;
 	std::vector<std::unique_ptr<WorldEntity>> entities;
 
 	// Non-owning views into entities, grouped once when the map is populated.

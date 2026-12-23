@@ -462,6 +462,13 @@ void Remains::Draw(const Map& map, const DrawContext& context) const
 	}
 	else
 	{
+		if (vehicle->wheels)
+		{
+			const std::array<Mat4,4> rest{};
+			context.renderer.draw_lit(vehicle->wheels,Pose(0,context.interpolation),context.view_projection,
+				context.eye,context.light,{60,57,53},false,context.fog,rest);
+		}
+		if (vehicle->tracks) context.DrawMesh(vehicle->tracks,Pose(0,context.interpolation),{60,57,53},false);
 		const Mesh3D* parts[]{&vehicle->base,&vehicle->turret,&vehicle->cannon};
 		const Color scorched{std::uint8_t(32+tint.r/4),std::uint8_t(30+tint.g/4),std::uint8_t(30+tint.b/4)};
 		for (unsigned i=0;i<3;++i)

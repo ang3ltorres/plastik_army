@@ -190,7 +190,7 @@ void Game::DrawPanel(const DrawContext& context)
 			if (u.tank && zoom > 95)
 			{
 				rect(p.x-8,p.y-10,16,19,ink);
-				text(p.x,p.y-13,std::string_view("TJHPD"+unsigned(u.tank->kind),1),color);
+				text(p.x,p.y-13,std::string_view("TJHPDU"+unsigned(u.tank->kind),1),color);
 			}
 			if (u.pilot) text(p.x,p.y-34,"FPS",color);
 			if (u.selected)
