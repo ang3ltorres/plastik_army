@@ -33,7 +33,7 @@ def extract(archive, output):
         path = Path(paths[folder])/filename
         if path.is_absolute() or '..' in path.parts or start+size > len(data):
             raise ValueError(path)
-        if path.suffix.lower() not in ('.god', '.tga', '.bmp', '.cfg', '.fpd'):
+        if path.suffix.lower() not in ('.god', '.tga', '.bmp', '.cfg', '.fpd', '.blk', '.wav'):
             continue
         dest = output/path
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -47,6 +47,10 @@ class Model:
         if data[:4] != b'DOCB':
             raise ValueError(path)
         offset = 146 + struct.unpack_from('<H',data,52)[0]
+
+        # Early yard props predate the extra four-byte header field.
+        if struct.unpack_from('<I',data,offset)[0] > 65535:
+            offset -= 4
 
         def table(fmt):
             nonlocal offset
@@ -126,7 +130,7 @@ class Mesh:
                 tri.reverse()
             self.parts[part][texture].extend(tri)
 
-    def save(self, path, scale=1):
+    def save(self, path, scale=1, cutouts=False):
         blob = bytearray()
         doc = dict(asset={'version':'2.0'}, scene=0, scenes=[dict(nodes=list(range(len(self.parts))))],
                    nodes=[], meshes=[], accessors=[], bufferViews=[], images=[], materials=[], textures=[])
@@ -151,16 +155,23 @@ class Mesh:
                 if texture not in materials:
                     png = BytesIO()
                     with load_texture(texture) as image:
-                        image.convert('RGB').save(png,'PNG')
+                        alpha = cutouts and ('A' in image.getbands() or 'transparency' in image.info)
+                        image.convert('RGBA' if alpha else 'RGB').save(png,'PNG')
                     i = len(materials)
                     materials[texture] = i
                     doc['images'].append(dict(bufferView=view(png.getvalue()),mimeType='image/png'))
                     doc['textures'].append(dict(source=i))
                     doc['materials'].append(dict(name=texture.stem,pbrMetallicRoughness=dict(baseColorTexture=dict(index=i))))
+                    if alpha:
+                        doc['materials'][-1].update(alphaMode='MASK',alphaCutoff=0.48)
                 rows, indices = np.unique(np.array(corners,dtype='<f4'),axis=0,return_inverse=True)
+                if len(rows)>65535:
+                    raise ValueError(f'Too many vertices in {name} / {texture.name}')
                 xyz = rows[:,:3]*scale
                 pos = accessor(xyz,'VEC3',min=xyz.min(0).tolist(),max=xyz.max(0).tolist())
-                attrs = dict(POSITION=pos,NORMAL=accessor(rows[:,3:6],'VEC3'),TEXCOORD_0=accessor(rows[:,6:],'VEC2'))
+                attrs = dict(POSITION=pos,NORMAL=accessor(rows[:,3:6],'VEC3'),TEXCOORD_0=accessor(rows[:,6:8],'VEC2'))
+                if rows.shape[1]==11:
+                    attrs['COLOR_0'] = accessor(rows[:,8:],'VEC3')
                 primitives.append(dict(attributes=attrs,material=materials[texture],indices=accessor(indices.ravel(),'SCALAR')))
             doc['nodes'].append(dict(name=name,mesh=len(doc['meshes'])))
             doc['meshes'].append(dict(primitives=primitives))
