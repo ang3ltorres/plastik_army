@@ -219,7 +219,12 @@ bool Game::MissionEvent(const SDL_Event& event)
 	}
 	if (m.phase != Phase::Live)
 	{
-		if (code == SDL_SCANCODE_ESCAPE) return false;
+		if (code == SDL_SCANCODE_ESCAPE)
+		{
+			if (m.phase!=Phase::Paused) return false;
+			m.phase = Phase::Live;
+			return true;
+		}
 		if (code == SDL_SCANCODE_RETURN || (click && event.button.button == SDL_BUTTON_LEFT))
 		{
 			if (multiplayer.Client()) return true;

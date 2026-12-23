@@ -82,3 +82,9 @@ Four Flags uses host-ordered inputs and fixed simulation ticks. Each team has up
 The first eight-process exercise exposed a mouse capture stall when several windows tried to possess at once. Moving SDL capture out of simulation and into focused frame handling resolved it. Eight muted processes then passed 7,201 ticks including competing requests for the same captain, firing, ownership checks, construction and production. A separate rendered X11 run put Green and Tan side by side. Green queued a bulldozer, Tan ordered infantry and fired as Sarge, and Blue joined at tick 836 and disconnected at tick 1086. Loopback testing leaves cross-machine determinism and network jitter unverified.
 
 The GCC build and all eight short simulation and rendering checks passed. The CLI rejects --skirmish. The full idle simulation ended at 419 seconds with Green/Tan/Blue/Gray scores of 0/2/1/8. The scripted attack reached the 720-second limit at 3/3/3/7. Gray won both runs.
+
+## Solo pause and generator study
+
+Escape resumes a paused solo game. Enter still resumes and F5 resets. The muted GCC simulation exercised the SDL event queue. An X11 run verified the updated prompt and returning to command and first-person play. LAN exit behavior is unchanged.
+
+Compared the existing generator against two local Army Men RTS models through BuildingModel::Draw. The 544-triangle army_resource_depot.god with all rigid groups and original textures fits 4 × 4.43 × 3.94 units after centering X/Z, grounding Y and uniformly scaling by 0.164285. The standing 9V battery looks like a pickup. The private comparison is under assets/ripp/army_men_rts/generator_preview. No runtime model changed.

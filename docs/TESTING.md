@@ -32,7 +32,7 @@ The short exercise checks routes to every corner, possession, all weapon selecti
 
 Full runs omit frame pacing. Idle should lose. Attack issues orders every five seconds and invests in production and supply. Both log all four scores and carrier IDs, with 99 for a flag at home. Inspect results for stalemates and pacing. The scripts do not require any specific team to win.
 
-For manual checks, try drag and Shift selection, Ctrl+4 then 4, patrol, zoom and Home. Double click a soldier, fire, reload and return with Tab. Select the HQ, train a bulldozer, wait 12 seconds, then press 7. Use B to buy the next plot north of the northeast corner of Green territory. With the bulldozer selected, place a garage there with V. Wait for completion. Select the garage, order a tank once you have 90 PLASTIK and wait 24 seconds. Select 3 and press Tab to drive. Fire, dismount, reboard and press Tab again. In solo play, pause with Escape and restart with F5.
+For manual checks, try drag and Shift selection, Ctrl+4 then 4, patrol, zoom and Home. Double click a soldier, fire, reload and return with Tab. Select the HQ, train a bulldozer, wait 12 seconds, then press 7. Use B to buy the next plot north of the northeast corner of Green territory. With the bulldozer selected, place a garage there with V. Wait for completion. Select the garage, order a tank once you have 90 PLASTIK and wait 24 seconds. Select 3 and press Tab to drive. Fire, dismount, reboard and press Tab again. In solo play, press Escape twice to pause and resume in command view and direct control. Pause again and restart with F5.
 
 ## LAN
 

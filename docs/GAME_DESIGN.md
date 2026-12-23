@@ -20,7 +20,7 @@ For a solo opening, click the green HQ, then Bulldozer. After 12 seconds press 7
 
 | Input | Action |
 | --- | --- |
-| Enter, Esc, F5 | Solo start or resume, pause, restart from pause |
+| Enter, Esc, F5 | Solo start or resume, toggle pause, restart from pause |
 | WASD, wheel, Home | Pan, zoom toward cursor, reset |
 | Click or drag, Shift | Select, box select, toggle additional units |
 | Q, 1, 2 | All, first squad, second squad with recruits |

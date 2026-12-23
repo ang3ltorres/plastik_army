@@ -420,7 +420,7 @@ void Game::DrawPanel(const DrawContext& context)
 			text(mid,380,"Click HQ to train a bulldozer. Select it with 7 to build.",gold);
 		}
 		rect(mid-195,429,390,44,lime);
-		text(mid,439,multiplayer.Online() ? multiplayer.Status(*this) : m.Finished() ? "Enter   /   Play again" : m.phase == Phase::Paused ? "Enter resume   /   F5 reset   /   Esc quit" : "Enter   /   Start mission",ink);
+		text(mid,439,multiplayer.Online() ? multiplayer.Status(*this) : m.Finished() ? "Enter   /   Play again" : m.phase == Phase::Paused ? "Esc or Enter resume   /   F5 reset" : "Enter   /   Start mission",ink);
 	}
 	renderer.reset_view();
 }

@@ -76,8 +76,8 @@ bool Game::PollEvents()
 		case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
 			return false;
 		case SDL_EVENT_KEY_DOWN:
-			if (event.key.scancode == SDL_SCANCODE_ESCAPE) return false;
 			if (event.key.repeat) break;
+			if (event.key.scancode == SDL_SCANCODE_ESCAPE) return false;
 			switch (event.key.scancode)
 			{
 			case SDL_SCANCODE_R: Submit({Action::Reload}); break;

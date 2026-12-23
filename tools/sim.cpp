@@ -9,6 +9,15 @@
 static void checks(Game& game)
 {
 	auto& m = game.mission;
+	SDL_Event escape{};
+	escape.type = SDL_EVENT_KEY_DOWN;
+	escape.key.scancode = SDL_SCANCODE_ESCAPE;
+	for (bool paused : {true,false})
+	{
+		assert(SDL_PushEvent(&escape));
+		assert(game.PollEvents() && !game.restart);
+		assert(m.phase==(paused ? Mission::Phase::Paused : Mission::Phase::Live));
+	}
 	for (auto& flag : game.map.flags)
 	{
 		const auto point = game.Unproject(game.Project(flag.home));
