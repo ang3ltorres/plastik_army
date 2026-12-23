@@ -1,8 +1,13 @@
-# Milestones
+# Roadmap
 
-Four Flags is the default Linux demo. Each army starts with an HQ, generator, two riflemen, Sarge and 400 PLASTIK. Independent production queues support bulldozers, infantry, garage and airfield units. Solo and LAN share all Four Flags rules and the same map.
+## Playable now
 
-1. Playtest the routes with first-time players. Compare the shorter north/south flag runs against the longer east/west routes. Watch how often players recover their own flag.
-2. Improve strategic vehicle boarding, landing clearance and traffic around empty hulls. Test rally congestion, queue cancellation and exit congestion after rotating production buildings.
-3. Balance HQ defense, replacement costs and the 30-second Sarge timer against a human commander. Preserve footprint validation and avoid blocking routes.
-4. Secure rights or replace the private prototype assets before distribution. Test on different LAN hardware before considering other platforms.
+One Linux King of the Hill mission with a 20-minute limit. Four armies share finite supplies. The player can command a squad, operate a building, ride or drive a vehicle, and take direct control of infantry. The backyard, units, effects and audio use privately converted prototype content. The demo supports solo play with five AI settings and eight players over LAN. See [game design](GAME_DESIGN.md) for the actual rules and controls.
+
+## Next milestones
+
+1. **Human playtesting.** Observe first-time players through their first collector loss, first ramp assault and one restart. Measure how soon they can field a dozer, understand the objective and recover from setbacks. Rebalance only after comparing several starts and seeds.
+2. **Movement and battlefield feedback.** Evaluate choke points with several haulers and opposing vehicle columns. Inspect close terrain, slope clearance, camera obstruction and hover labels at small window sizes. Track time spent stuck and the number of cancelled jobs.
+3. **Stronger opponents.** Compare reserve policies, escort survival, mine responses and anti-air purchases over a wider seed matrix. Reduce repeated unsuccessful assaults and improve vehicle formation spacing without granting opponents additional income.
+4. **Network hardening.** Exercise mid-round joining, reconnection and command history on separate PCs. Bound replay cost with state snapshots if measurements justify it. Keep command validation and checksums covered.
+5. **Art and delivery.** Replace or secure rights to every restricted prototype asset. Finish native seated, crouch and prone animation coverage. Profile actual GPUs before changing the renderer. Other operating systems and touch input remain future work.

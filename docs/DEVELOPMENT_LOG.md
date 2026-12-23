@@ -218,3 +218,19 @@ Jeep drivers can plant a 15 PLASTIK mine with X, including from command mode. Th
 Release measurements here used GCC and muted Xvfb fixtures. A 128-entry cache of 201 × 201 route fields dropped from 19.73 to 9.86 MiB per grid. Over 806 destinations, the median of three samples fell from 817 to 229 microseconds per infantry field and 617 to 178 for vehicles. The routes test compares complete fields against a reference flood before and after gate opening.
 
 Jolt's virtual character checks were recalculating the bounds of every other registered capsule, including parked units. simplegl now caches those bounds and passes nearby candidates to Jolt in the same order. An early version differed at frame 198 in a 256-character test. Including movement validation padding in the sweep fixed that and the oblique case is in the library regression tests. All 53,760 poses matched, as did 2,100 further randomized ticks. Four full teams went from 6.70 to 2.57 ms per simulation tick in one Release comparison. Five seed 1979 matches before and after both optimizations had identical team scores, deliveries, production counts and durations. Three ended by a full hold and two by timeout. These measurements exclude rendering.
+
+### Ballistic sights and support
+
+The grenade and mortar sight samples the same trajectory and swept contact routines as live shots. Tested cover, invalid throws, ammo spent, flight duration and world impact. A medic jeep from the local RTS set now repairs the most damaged visible friendly in reach. It uses the same steering, crew, damage and possession rules as other vehicles. Right-clicking a friend assigns an escort that follows moving trucks or armor. Verified a moving escort, occluded and enemy cases, structure repairs and direct control.
+
+### Economy and AI experiments
+
+With a previous commander profile Green won all four sampled Normal matches. Added low-supply spending, medic deployment for established armies and caution before replacing a last truck at an overrun HQ. Ran 15 full matches across Normal, Hard and Very hard with seeds 123, 333, 731, 2468 and 1979. On that revision 54 of 60 armies still had an active truck at the finish. The five Normal winners included three different sides. These are small regression samples, not balance guarantees.
+
+### Long-match costs, controls and library integration
+
+- Measured 500,000 alternating terrain and platform rays per trial in Release. After 2,502 historical handles, the median fell from about 975 ns to 315 ns on this machine. Jolt slots now resolve stable handles directly and deduplicate movement submissions. Added 1,024 platform create/move/remove cycles with old ray exclusions.
+- Destroyed vehicle actors are released independently from their five-second wrecks. Firing platforms supply stable box handles to projectiles. Verified a shell continues moving after its source leaves both entity views.
+- The queue UI shows copy marks and progress. Right click refunds the newest matching item. Duplicate orders, head removal, upgrade refund, invalid codes and host/client queue agreement were checked. Eight peers finished 7,201 ticks. The new command changes the protocol to 0x4b4f540a.
+- Focus orders follow moving enemies in formation and stop with a clear shot. Tested a moving enemy stepping into and out of range and casualty invalidation. Seed 123 finished by timeout on Very easy and Easy and by full hold on Normal, Hard and Very hard.
+- Rebuilt 58 files in a separate directory from the supplied RTS material and compared them byte for byte to local game inputs. All matched. The complete library build exposed a missing matrix link for physics-only clients. Moved terrain and matrices into the shared core for configurations using either feature. Standalone Release CTest passed five tests with rendering and two with 3D disabled.

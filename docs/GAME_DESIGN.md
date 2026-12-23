@@ -1,131 +1,103 @@
-# Four Flags
+# King of the Hill
 
-The default mission takes place on a 320 × 220 desk. Green starts southwest, Tan northwest, Blue northeast and Gray southeast. In solo play you command Green. Each team begins with a flag, an HQ, one generator, two riflemen, Sarge and 400 PLASTIK. No vehicles start on the field. AI teams train bulldozers and build their own barracks. The AI plans its first offensive after 45 seconds and reviews orders every 45 seconds.
+Four armies fight over a raised backyard patio. From the strategy view you can run production, manage the supply route and direct a combined push. Take a unit yourself for a difficult fight. Your other units keep their orders and an exposed base can still fall.
 
-Sarge has 12 health, triple a rifleman's four, and starts with an M-60. The gold S marks your captain. Press C in command view to take control. He follows explicit player orders and never automatically selects a target or runs home with a flag. The other teams command their own captains.
+## The first match
 
-## LAN play
+1. Choose Very easy, Easy, Normal, Hard or Very hard with the arrows or mouse. Enter starts the match. Green starts in the south, Tan in the north, Blue in the west and Gray in the east. The minimap keeps north at the top.
+2. You start with 400 plastik, a home HQ, a resource depot, Sarge, two grunts and a crewed dump truck. The truck immediately looks for a reachable load. Buy a bulldozer at HQ for 50. A second truck costs 45.
+3. Select your bulldozer with **7**. Press **N**, check the ghost and build barracks on your land. Click the finished building to train troops. A garage adds tanks, jeeps and mobile repair. Leave a clear factory exit and a lane for trucks.
+4. Guard the ramp, put a squad beside the collector or raid a rival's supplies. Keep at least 75 plastik and a free dozer for the hill. A second dozer can keep working at home.
+5. At **5:00 elapsed**, the four ramp gates open. Press **M** to see the summit. Select a free dozer and press **K** or right-click the central ring. The dozer drives there and spends 14 seconds building. Multiple teams can race to the same foundation. The first completed HQ wins the site.
+6. Defend the hill HQ for **4:00 continuously**. Destroy an enemy hill HQ to reopen the site. A replacement starts a fresh clock. The central HQ has 400 health and no factory. Losing the home HQ, which has 150 health, eliminates the whole team.
+7. The last surviving team also wins. At **20:00 elapsed**, surviving teams compare their best uninterrupted hold in whole seconds. Equal best scores draw. Enter on the result screen starts another round in solo play.
 
-By default the host takes Green. The next three slots command Tan, Blue and Gray. Slots five through eight are a second commander on each team in the same order. Each team shares its army, production queues and PLASTIK. Selections, control groups, cameras and possession are individual. A soldier or vehicle under direct control shows an FPS label and cannot be commandeered by a teammate.
-
-For shared vehicles, host with `./build/plastik_army --lan --coop`. Slots 1–4 share Green and 5–8 share Tan. Blue and Gray remain AI-controlled. Join with `./build/plastik_army --lan HOST_IP` in either layout.
-
-The host presses Enter to start. Players may join during the round. Computers run unoccupied factions. Esc leaves a LAN match immediately. Leaving as host ends the session for everyone. A new hosted round requires clients to reconnect.
-
-## Scoring
-
-Send a soldier into an opposing base's dashed ring. One runner picks up the flag and heads home. A carried flag has a gold outline in command view. In direct control follow the HOME bearing. Returning it to your own ring scores one point and awards 25 PLASTIK, even when your own flag is away. Carriers cannot board. Killing a carrier instantly returns the flag. Win by keeping the last HQ standing, capturing eight flags or leading the surviving teams after 12 minutes. Tied leaders draw. Enter restarts after the result in solo play.
-
-For a solo opening, click the green HQ, then Bulldozer. After 12 seconds press 7, then N and click a green preview near the southeast of your starting plots. Wait for the bulldozer to arrive and finish the barracks. Send squad 1 north to Tan and train reinforcements for squad 2. Keep Sarge at home or lead a raid toward Gray. Take over a runner with Tab. A second Tab returns to command. Ordinary riflemen resume the flag run. A group movement order leaves the carrier heading home. Select just the carrier to reroute them.
-
-## Command
+## Strategy controls
 
 | Input | Action |
 | --- | --- |
-| Enter, Esc, F5 | Solo start or resume, toggle pause, restart from pause |
-| WASD, wheel, Home | Pan, zoom toward cursor, reset |
-| Middle drag or arrows | Orbit and tilt |
-| Right drag or Shift + middle drag | Pan across the ground |
-| Middle + right drag | Steer horizontally and travel forward or backward vertically |
-| Space | Center on the selection |
-| R or Shift + R during placement | Turn the ghost 90 degrees clockwise or counterclockwise |
-| Click or drag, Shift | Select, box select, toggle additional units |
-| Q, 1, 2 | All, first squad, second squad with recruits |
-| 3, 4, 5, 6 | Tank, turret jeep, helicopter, plane |
-| Ctrl + 1 through 7 | Save selected group |
-| Right click | Move in formation, run for a flag or focus an enemy unit or building |
-| P then right click, H | Patrol, hold |
-| Double click, Tab | Possess clicked unit, toggle first selected live unit |
-| B | Buy land |
-| 7 | Select bulldozers |
-| G, T | Order generator or depot construction |
-| N | Order barracks construction |
-| U, I, O | AA gun, guard tower, pillbox |
-| Supr / Delete | Kill selected units or demolish a selected building in command view |
-| C, F | Possess Sarge, resupply |
-| V, Y | Place garage, place airfield |
-| R with barracks selected | Train rifleman |
+| WASD, wheel | Pan and zoom toward the cursor |
+| Middle drag or arrows | Orbit and tilt the perspective camera |
+| Right drag or Shift + middle drag | Pan along the ground |
+| Middle + right drag | Turn and travel at the same time |
+| Home, Space, M | Reset view, frame the selection, view summit |
+| F4 | Toggle minimap. Click or drag to look, wheel to zoom, right-click to order |
+| Left click or drag, Shift | Pick a unit or building, box select, toggle units in the selection |
+| Q | Select infantry and combat vehicles, leaving support vehicles at work |
+| 1, 2 | Starting grunts, new infantry |
+| 3, 4, 5, 6 | Tanks, armed jeeps, helicopters, planes |
+| 7, 8, 9 | Bulldozers, dump trucks, medic jeeps |
+| Ctrl + 1 through 9 | Replace the corresponding selection group |
+| Right click ground | Move in formation, then guard. At a selected factory, set its rally point |
+| Right click enemy | Attack. Pursue moving targets and stop with a clear shot. Amber lines mark attacks |
+| Right click unselected friend | Escort the moving ally with a squad or medic |
+| P then right click, H | Patrol a route, hold position |
+| Double click, Tab, C | Possess clicked unit or defense, toggle direct control, take Sarge |
+| Delete / Supr | Destroy the selected units or building. Demolishing home HQ eliminates your team |
+| F | Spend 30 plastik to heal and resupply troops and repair up to 8 armor. Cooldown 35 seconds |
+| F11 | Toggle fullscreen |
+| Esc, F5 | Solo pause or resume, restart from pause. Esc leaves an active LAN match |
 
-Possession dives from the command view to eye level in 1.15 seconds. Tab reverses the flight. The battle continues throughout.
+Sarge on a human team waits for your orders. Other infantry engage visible enemies on their own. Only Sarge returns after death, after 30 seconds with the home HQ still standing. The team cap is 64, including queued units and a reserved slot for Sarge.
 
-Each owned plot contains 5×5 cells. Generators occupy 1×1, depots 2×2, barracks and garages 3×3, and HQs and airfields 4×4. Every cell must be owned and free. Rotate to point the exit arrow into clear space. Left-click a green preview to dispatch a builder or right-click to cancel.
+## How plastik moves
 
-## Production
+There are 20 finite objects, including toy guns, robots, watches and dog bowls. Broken soldiers, vehicles, buildings and spilled cargo can also be reclaimed. After five seconds of flying parts, the material becomes a small pile. Nearby piles merge without losing value. Anyone can collect them.
 
-Click the friendly production building and choose a unit along the bottom. Right-click open ground with that building selected to set its rally point. Each building can train up to five queued orders, one at a time. Spending and slot reservations happen immediately. Select troops or click open ground to return to command. Production continues in the background.
+Only a dump truck unloading at an accepting depot or HQ brings new plastik into the treasury. Kills, land and elapsed time pay nothing. Green rays show loading and gold rays show unloading. A truck holds 40. Select trucks with **8** and right-click an object, pile or unloading building. **J** returns to automatic hauling and **H** stops it. You can also possess a truck and stop beside a source and then a depot. The load is still at risk on the return trip. Protect trucks and keep enough to replace one.
 
-| Building | Construction cost | Orders and training time |
-| --- | --- | --- |
-| HQ | Included, irreplaceable | Bulldozer 50 PLASTIK, 12 seconds |
-| Barracks | 60 PLASTIK | Rifleman 40 PLASTIK, 12 seconds |
-| Garage | 70 PLASTIK | Tank 90, 24 seconds or jeep 55, 16 seconds |
-| Airfield | 90 PLASTIK | Helicopter 85 or plane 100, both 24 seconds |
+## Construction
 
-Each team can operate all four production lines concurrently with one of each production building. Leave a clear departure lane along the arrow. Each team has 64 slots shared across infantry, crewed vehicles and unmanned bulldozers. A new vehicle and its starting driver take one slot together. Extra passengers keep their infantry slots. The HUD shows active units. Queued orders and a recovering Sarge also reserve space.
+Buy adjacent free plots with **B** for 25 plastik. Each 20 × 20 plot has 25 cells. The footprint must be on owned ground with space for the exit. The summit is the one shared exception. Select an idle bulldozer, choose a building and place its ghost. **R** turns it clockwise, **Shift + R** turns it back. Right click cancels the preview. An assigned dozer has to reach the job before the building rises out of a pool of plastik. Changing orders or losing a dozer refunds unfinished work.
 
-Only Sarge respawns. He returns on foot at HQ after 30 seconds with full health and his M-60, including after dying aboard a vehicle. Other casualties free their slots permanently. Train replacements at the corresponding production building.
+| Key | Building | Cells | Plastik | Purpose |
+| --- | --- | --- | ---: | --- |
+| G | Depot | 1 × 1 | 60 | Shorter unloading route. Four per plot at most |
+| L | Sandbag wall | 1 × 1 | 12 each | Click one or drag a straight line of up to 16. The dozer builds it section by section |
+| T | Clinic | 2 × 2 | 45 | Health, armor and ammunition every five seconds nearby |
+| U | AA gun | 2 × 2 | 85 | Automatic air defense out to 48 |
+| I | Guard tower | 2 × 2 | 75 | Elevated ground defense out to 42 |
+| O | Pillbox | 2 × 2 | 65 | Rapid ground fire out to 26 |
+| N | Barracks | 3 × 3 | 60 | Infantry and specialist training |
+| V | Garage | 3 × 3 | 70 | Armor and support vehicles |
+| Y | Airfield | 4 × 4 | 90 | Aircraft |
+| K | Hill HQ | 4 × 4 | 75 | Summit objective |
 
-## Construction and demolition
+One production building of each kind is available per side. Automatic defenses need no soldier. You can possess them with Tab or double click and shoot manually. Their normal cooldowns still apply. Destroyed buildings lose their collision and services immediately. Empty affected plots return to neutral ownership.
 
-Select an idle bulldozer to open construction commands. A green ghost indicates a potential site. Red indicates a blocked, unaffordable or unowned site. A confirmed order reserves the PLASTIK. The bulldozer drives into position and spends 8 seconds building a generator, depot or defense, or 14 seconds on a production building. H, a new move order, loss of the builder or invalidation of the site cancels work and refunds the cost.
+## Training
 
-### Defensive buildings
+Select the corresponding building. Left-click a card to order and right-click it to refund the newest matching unfinished order. Dots show how many copies are queued. The active card fills a progress bar. A queue holds five entries. A blocked vehicle exit pauses delivery. Losing the building refunds pending orders.
 
-Select an idle bulldozer with 7. The bottom row shows three defenses and their PLASTIK prices. Each occupies 2 × 2 cells. The ring shows horizontal reach during placement and when selected. Cover still blocks shots.
+| Producer | Unit or upgrade | Plastik | Seconds |
+| --- | --- | ---: | ---: |
+| HQ | Bulldozer / dump truck | 50 / 45 | 12 / 12 |
+| Barracks | Grunt / grenadier / mine sweeper | 40 / 50 / 35 | 10 / 12 / 9 |
+| Barracks | Super barracks upgrade | 125 | 25 |
+| Super barracks | Bazooka man / machine gunner | 75 / 70 | 16 / 15 |
+| Super barracks | Sniper / mortar man | 80 / 90 | 17 / 18 |
+| Garage | Tank / jeep / medic jeep | 90 / 55 / 75 | 24 / 16 / 24 |
+| Airfield | Helicopter / plane | 85 / 100 | 24 / 24 |
 
-| Key | Building | PLASTIK | Health | Range | Role |
-|---|---|---:|---:|---:|---|
-| U | AA gun | 85 | 55 | 48 m | Alternating twin barrels against airborne helicopters and planes |
-| I | Guard tower | 75 | 40 | 42 m | Elevated, slower shots over low cover |
-| O | Pillbox | 65 | 85 | 26 m | Fast ground defense at close range |
-
-These emplacements work automatically without a crew or a roster slot. Ground defenses also engage landed aircraft. They fire traveling rounds and can miss a target that changes direction. Computer commanders retain their existing construction priorities.
-
-Double-click a friendly AA gun, guard tower or pillbox to operate it. You can also select it and press Tab or click Possess. Move the mouse to aim, hold left mouse to fire, and hold right mouse for the 2× sight. Tab hands control back to the automatic gunner. Manual control uses no soldier or additional roster slot. Only one teammate can operate a defense at a time.
-
-The range ring and target categories govern automatic acquisition. In manual control you can aim freely at air or ground targets. The same gun cooldown applies and rounds still travel through the world. Destroying the defense returns its operator to command.
-
-### Demolition
-
-Right-click an enemy structure with troops selected to attack it. Enemy forces can also attack your buildings. Destruction removes the collider and services immediately. Pending training orders are refunded. Destroying the last building centered in a plot releases it for purchase. Units and buildings destroyed with Supr give no enemy kill credit.
-
-Destroying an HQ, including with Supr, immediately eliminates the team. Its army, buildings, queues, income and flag leave play. Occupied plots become neutral. Any enemy flags held by that team return home. Solo play ends in defeat if Green loses its HQ. Eliminated LAN players spectate until the match ends. Keep the host connected.
-
-## Territory and PLASTIK
-
-Each team starts with 400 PLASTIK and four 20 × 20 plots around its base. B buys a free plot sharing an edge with owned land for 25. Place anywhere on clear owned ground. The entire foundation must fit. Left click confirms a green preview and right click cancels. Buildings block routes and take damage. Up to four generators can occupy a plot, counted by the position of their centers.
-
-- A generator costs 60. Each adds three to the base income of two every five seconds.
-- A depot costs 45. Its ring restores one health and one spare magazine to nearby friendly infantry every five seconds. Grounded vehicles gain two armor and one spare. Overlapping zones never stack.
-- Infantry knockouts pay three and crewed vehicle kills pay ten. A recruit costs 40 and takes 12 seconds. A full field resupply costs 30 with a 35-second cooldown.
+Select or drive an armed jeep and press **X** to drop a mine behind it. It costs 15 plastik, arms after two seconds and needs eight seconds to reload. Mine sweepers reveal enemy mines within 21 units and disarm them within seven. Medic jeeps assist one wounded ally or damaged structure at a time within about 15 units and require line of sight. They cannot repair themselves. Right-click your lead tank with a medic selected to keep it nearby.
 
 ## Direct control
 
-WASD moves, Shift sprints, Space jumps, C crouches, Z goes prone, left click fires, right click aims and R reloads. Reloading discards the partial magazine. Each weapon retains its ammunition when switching or returning to command. Switching waits for a reload to finish.
+On foot, use WASD, Shift to sprint, Space to jump, C to crouch and Z to go prone. Left mouse fires, right mouse aims with reduced sensitivity, and R reloads. A reload discards the partial magazine. Aiming a grenade or mortar displays a ballistic path, time and landing point. Check for obstructions and watch moving targets. Shots take time to travel.
 
-| Key | Weapon |
+| Key | Loadout |
 | --- | --- |
-| 0 | Empty hands |
-| 1 | M16 Semi-Rifle, one shot per click |
-| 2 | M16 Auto-Rifle, hold to fire |
-| 3 | M1 Bazooka, explosive anti-armor rocket |
-| 4 | FRAG Grenade, short arc |
-| 5 | Flamethrower, short continuous burst |
-| 6 | Mortar, high arc |
-| 7 | M-60, heavier automatic rounds |
+| 0 | Empty hands or the sweeper's detector |
+| 1, 2 | M16 semi-auto and automatic |
+| 3, 4, 5 | M1 bazooka, frag grenade, flamethrower |
+| 6, 7, 8, 9 | Mortar, M-60, sniper rifle, Sarge pistol |
 
-Combat vehicles arrive with a soldier driving. Select the vehicle and press Tab to take control. Teammates can possess nearby infantry and press E within seven units of a grounded friendly vehicle with a free seat. E also dismounts. Tab returns to command and leaves the soldier aboard. A teammate can take over a seated soldier with Tab.
+**E** boards or exits a grounded friendly vehicle. **Tab** returns to command, leaving the soldier aboard. W/S drives, A/D steers and the mouse aims. Hold right mouse for the sight. Use Space to climb and left Ctrl to descend. Land before leaving an aircraft.
 
-The jeep, tank and plane seat two. The first player drives and fires until a second takes over the gun. The helicopter also has left and right door seats. Door shooters use their own weapons, magazines and reloads within an outward arc. Active players move up in boarding order when someone leaves direct control. The last player gets both controls. The bulldozer alone operates remotely with no seats. Use Tab to control it and Tab to return.
+The driver also controls the gun when alone in a tank, jeep, plane or helicopter. A second player takes the gun. The helicopter has two extra door seats with individual weapons and ammunition. A truck and a medic jeep each have one driver. The bulldozer is operated remotely. Every other vehicle starts with a driver.
 
-W/S controls speed, A/D steers and the mouse aims the gun. W or Space launches aircraft, Space climbs and left Ctrl descends over clear ground. The helicopter hovers while the plane cruises and circles its order. Land before exiting. Losing the unit returns you to command.
+## Opponents and sandbox
 
-Soldier bodies and wreck parts simulate for ten seconds, freeze and dissolve between 60 and 63 seconds. They never block movement or shots.
+The five settings change how soon commanders react, save, expand and attack. Higher levels protect collectors, counter air and mine threats, raid neighboring bases and regroup before a new push. AI players use the same queues and finite economy. A human player taking a team over LAN replaces that team's strategic planner.
 
-## Direct view and sandbox controls
-
-On foot, look down to see the animated uniform and boots. Hands follow the weapon through recoil and aiming. Boarding with E or possessing a crewed vehicle gives a third-person view. Mouse look orbits independently of driving. The chase reticle marks the first obstruction or enemy on the firing line. In open space it marks maximum range, 80 units for mounted machine guns and 300 for tank shells. It disappears when that point leaves the playable view. The jeep driver is visible in the open cab.
-
-Hold right mouse for a 2× gun sight in a tank, jeep, helicopter or plane. Left mouse fires. Release right mouse to return to chase view. The gold dot follows the mounted gun even at its elevation limits. Lead moving targets because rounds take time to arrive. Helicopter door seats keep the spread and drop of their own weapons. A driver with a human gunner and a bulldozer operator get observation optics without a firing dot.
-
-Launch with `--cheats` for solo testing. In command view press F3, click Rifleman or a vehicle, then click clear ground to deploy it for free. Click again to deploy more. The +500 PLASTIK button works repeatedly. Esc, F3 or a right click closes the panel. Normal army limits and reserved production slots still apply.
+Launch solo with `--cheats` and press F3 in command view to place units or add 500 plastik. Right click, Esc or F3 closes the panel. Normal population limits still apply.

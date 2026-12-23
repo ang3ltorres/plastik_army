@@ -1,2 +1,10 @@
-Read docs/GAME_DESIGN.md, ROADMAP.md, DEVELOPMENT_LOG.md, ARCHITECTURE.md, TESTING.md and NEXT_STEPS.md in docs before development. Check both game and sibling simplegl Git branches, status and history. Preserve user edits. Use GCC C++20, CMake Unix Makefiles and simplegl's existing dependency management. Keep gameplay in this repository, public members and clear names without trailing underscores. Keep assets, ROMs and decoded content local. Verify changes in simulation and in the rendered game. Update the log and next steps with findings before handoff.
-Always pass --mute to the game during development testing. The simulation harness already disables audio.
+# Working on Plastik Army
+
+Before editing, read `docs/GAME_DESIGN.md`, `docs/ROADMAP.md`, `docs/DEVELOPMENT_LOG.md`, `docs/ARCHITECTURE.md`, `docs/TESTING.md` and `docs/NEXT_STEPS.md`. Check the branch, status and recent history here and in `../simplegl`. Preserve existing user changes. Read the latest dated log entries first. The earlier Four Flags experiment is historical.
+
+- Use GCC, C++20 and CMake Unix Makefiles. Keep the dependency graph under simplegl. Avoid Clang, Ninja, IDE presets and extra game test targets.
+- Gameplay rules, command authority, resource accounting and models belong here. Keep simplegl generic. Use readable names, public members without trailing underscores, and short comments explaining constraints. Measure hot path changes.
+- Keep the 60 Hz mission deterministic across LAN peers. Update the network protocol when command interpretation changes. Run the appropriate simulation cases, both LAN exercises for networking changes and a rendered check for visual changes.
+- Always run the game with `--mute` when testing. The simulation and LAN harnesses use muted games. The audio check mixes into memory.
+- All source and converted third-party media, ROMs, extracted audio, captures and binaries stay local and outside Git. Do not publish them. Keep the conversion procedures and provenance in the testing guide.
+- Commit verified milestones separately in the affected repositories. Update the development log, relevant guides and precise next steps before handing off.
