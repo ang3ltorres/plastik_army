@@ -99,8 +99,6 @@ static void checks(Game& game)
 	assert(unit.Active() && unit.health==4);
 	m.armies[0].plastik = 85;
 	assert(!m.Build(0,{140,0,100}) && !m.Build(0,{-10,0,118}));
-	assert(!m.Buy(0,{0,0,0}) && !m.Buy(0,{0,0,110}));
-	assert(m.Buy(0,{-10,0,90}) && !m.Buy(1,{-10,0,90}));
 	assert(m.CanBuild(0,{-10,0,90},Structure::Depot));
 	m.armies[0].plastik = 45;
 	assert(!m.Build(0,{0,0,0},Structure::Clinic));
@@ -136,7 +134,7 @@ static void checks(Game& game)
 	enter.key.scancode = SDL_SCANCODE_RETURN;
 	game.MissionEvent(enter);
 	assert(game.restart);
-	std::puts("routes, possession, shots, simultaneous orders, Sarge, recovery, casting, land, clinics, hill, draw, defeat, victory and restart passed");
+	std::puts("routes, possession, shots, simultaneous orders, Sarge, recovery, casting, placement, clinics, hill, draw, defeat, victory and restart passed");
 }
 
 static void teamColors(Game& game)
@@ -234,14 +232,12 @@ static void demolition(Game& game)
 	select(plant);
 	assert(game.selectedBuilding==0);
 	game.MissionEvent(del);
-	assert(!m.buildings[0].health && !force.depotsBuilt && !m.DepotCount(plant));
-	assert(m.owners[unsigned(m.Tile(plant))]==-1 && m.Buy(0,plant));
+	assert(!m.buildings[0].health && !force.depotsBuilt);
 	const auto& generator = game.map.structures[unsigned(Structure::Depot)];
 	const auto& debris = game.map.remains.back();
 	assert(debris.building==&generator && debris.bodies);
 	assert(generator.blocks.empty() && generator.islands>1 && debris.partCount==generator.islands);
 	force.plastik=2000;
-	assert(m.Buy(0,{-10,0,90}));
 	for (float x : {-18.f,-10.f})
 		for (float z : {82.f,90.f})
 		{
@@ -250,14 +246,14 @@ static void demolition(Game& game)
 		}
 	m.RefreshRoutes();
 	const simplegl::Vec3 extra{-2,0,90};
-	assert(m.DepotCount(extra)==4 && m.CanBuild(0,extra,Structure::Depot));
+	assert(force.depotsBuilt==4 && m.CanBuild(0,extra,Structure::Depot));
 	m.Construct(0,Structure::Depot,extra);
 	m.RefreshRoutes();
-	assert(m.DepotCount(extra)==5 && force.depotsBuilt==5);
+	assert(force.depotsBuilt==5);
 	select({-18,0,82});
 	assert(game.selectedBuilding);
 	game.MissionEvent(del);
-	assert(m.DepotCount(extra)==4 && m.owners[unsigned(m.Tile(extra))]==0);
+	assert(force.depotsBuilt==4 && m.CanBuild(1,{-18,0,82},Structure::Depot));
 	assert(!m.CanBuild(0,extra,Structure::Depot));
 	// A distant AI unit has no infantry target and attacks the depot.
 	auto& attacker = m.roster[Mission::squad+1];
@@ -271,7 +267,7 @@ static void demolition(Game& game)
 	assert(target.health<before);
 	for (int i=0;i<3;++i) game.shot_effects.Add({{9,1,90},{-1,0,0},Team::Tan,false,Weapon::Bazooka});
 	for (int i=0;i<30;++i) game.MissionStep(1.f/60);
-	assert(!target.health && m.DepotCount(extra)==3);
+	assert(!target.health && force.depotsBuilt==3);
 	// Exercise all original building meshes through the active physics and salvage paths.
 	for (auto type : {Structure::Garage,Structure::Airfield,Structure::Barracks,Structure::Clinic,Structure::AmmoTent})
 	{
@@ -313,7 +309,7 @@ static void demolition(Game& game)
 	assert(!game.factories.empty());
 	const auto beforeHQ = game.map.remains.size();
 	game.MissionEvent(del);
-	assert(!force.sites[3].built && m.owners[unsigned(m.Tile(Map::Headquarters(Team::Green)))]==-1);
+	assert(!force.sites[3].built);
 	const auto hqIndex = beforeHQ;
 	const auto& hq = *game.map.remains[hqIndex].building;
 	assert(hq.islands==5);
@@ -333,7 +329,7 @@ static void demolition(Game& game)
 	for (int i=0;i<Remains::freeze;++i) game.map.Step(game.mission.pilots);
 	for (const auto& effect : game.map.remains) assert(!effect.bodies);
 	game.Draw();
-	std::puts("Supr, shared plots, five depots, collision removal, AI gunfire and explosive damage passed");
+	std::puts("Supr, cell reuse, five depots, collision removal, AI gunfire and explosive damage passed");
 }
 
 static void defenses(Game& game)
@@ -349,7 +345,7 @@ static void defenses(Game& game)
 	for (auto type : {Structure::Turret,Structure::Tower,Structure::Pillbox})
 	{
 		game.SelectGroup(64,false);
-		assert(worker.selected && game.ActionCount()==13);
+		assert(worker.selected && game.ActionCount()==12);
 		int w,h;
 		SDL_GetWindowSize(game.window,&w,&h);
 		SDL_Event e{};
@@ -360,8 +356,7 @@ static void defenses(Game& game)
 		game.MissionEvent(e);
 		assert(game.PlacementType()==type && Cells(type)==2);
 		game.mouse = game.Project(site);
-		assert(!m.Build(0,site,type,true));
-		for (float x : {-1.f,1.f}) m.owners[unsigned(m.Tile({x,0,96}))]=0;
+		assert(m.Build(0,site,type,true));
 		game.Draw();
 		const int before = m.armies[0].plastik;
 		assert(m.Build(0,site,type));
@@ -889,29 +884,28 @@ static void barracksControls(Game& game)
 
 	game.SelectGroup(64,false);
 	green.plastik=500;
-	assert(m.Buy(0,{30,0,130}));
 	game.CommandAction(6);
 	game.MissionEvent(r);
 	click(game.Project({30,0,130}));
 	assert(dozer.work && m.projects.at(dozer.work).turns==1);
 	const auto garage = dozer.work;
 	game.OrderAt({10,0,100});
-	assert(!dozer.work && green.plastik==405 && m.projects.contains(garage));
+	assert(!dozer.work && green.plastik==430 && m.projects.contains(garage));
 	assert(!m.Build(0,{30,0,130},Structure::Garage));
 	click(game.Project({30,0,130}),SDL_BUTTON_RIGHT);
-	assert(dozer.work==garage && green.plastik==405);
+	assert(dozer.work==garage && green.plastik==430);
 	SDL_Event del{};
 	del.type=SDL_EVENT_KEY_DOWN;
 	del.key.scancode=SDL_SCANCODE_DELETE;
 	game.MissionEvent(del);
 	game.MissionStep(1.f/60);
-	assert(!dozer.Alive() && !dozer.work && !green.sites[1].built && green.plastik==405);
+	assert(!dozer.Alive() && !dozer.work && !green.sites[1].built && green.plastik==430);
 	click(game.Project({30,0,130}));
 	assert(game.selectedProject==garage);
 	game.MissionEvent(del);
-	assert(!m.projects.contains(garage) && green.plastik==475);
+	assert(!m.projects.contains(garage) && green.plastik==500);
 	game.Submit({Action::CancelSite,garage});
-	assert(green.plastik==475);
+	assert(green.plastik==500);
 	std::puts("HQ, bulldozer travel, construction, production, cancellation and builder loss passed");
 }
 
@@ -1310,7 +1304,6 @@ static void limits(Game& game)
 	m.DamageBuilding(tan.sites[3].building,999);
 	m.Tick(60);
 	assert(!captain.Active() && !tan.sargeWait && !tan.strength && !tan.plastik);
-	for (auto owner : m.owners) assert(owner!=1);
 	for (const auto& b : m.buildings) assert(b.side!=1 || !b.health);
 	for (const auto& site : tan.sites) assert(!site.built && site.queue.empty());
 	for (unsigned i=2;i<4;++i) m.DamageBuilding(m.armies[i].sites[3].building,999);

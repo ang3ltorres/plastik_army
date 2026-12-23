@@ -157,7 +157,7 @@ void Game::ExecuteProduction(unsigned slot, Command command)
 		const Vec3 point{command.x,0,command.z};
 		const auto cell = m.tracks.Index(point);
 		unsigned changed = 0;
-		if (Mission::Tile(point)>=0 && !m.tracks.blocked[unsigned(cell)])
+		if (Yard::Contains(point) && !m.tracks.blocked[unsigned(cell)])
 			for (auto& site : army.sites)
 				if (selected(site) && (command.target<0 || site.type==Facility(command.arg)))
 				{

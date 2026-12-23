@@ -7,14 +7,13 @@ using simplegl::Vec2;
 using simplegl::Vec3;
 using simplegl::Color;
 
-void Game::DrawGrid(bool preview, Vec3 point, Structure type, Color color)
+void Game::DrawGrid(const Construction& plan, Color color)
 {
 	const auto width = Width();
 	const float s = label.scale;
-	const bool building = placement>=Placement::Depot;
-	const int tile = Mission::Tile(point);
-	const float half = building ? HalfFootprint(type) : 10.f;
-	if (!building && tile>=0) point = Mission::Center(tile);
+	const auto point = plan.point;
+	const auto type = plan.type;
+	const float half = HalfFootprint(type);
 
 	// At the shallowest tilt a near edge can fall behind the camera. Clip
 	// before perspective division so it cannot wrap across the viewport.
@@ -54,36 +53,30 @@ void Game::DrawGrid(bool preview, Vec3 point, Structure type, Color color)
 			line(p+Vec3{-r,0,t},p+Vec3{r,0,t},tint,weight);
 		}
 	};
-	constexpr Color colors[]{{143,240,126},{255,155,83},{114,190,255},{212,209,217}};
-	const auto& owners = mission.owners;
-	for (unsigned i=0;i<owners.size();++i)
+	// Align the guide to cell edges for both odd and even footprints.
+	// Follow the terrain one cell at a time, including along long walls.
+	const auto end = plan.Section(plan.sections-1);
+	const float margin = half+4*cellSize;
+	const float left = std::max(-Yard::extent,std::min(point.x,end.x)-margin);
+	const float right = std::min(Yard::extent,std::max(point.x,end.x)+margin);
+	const float top = std::max(-Yard::extent,std::min(point.z,end.z)-margin);
+	const float bottom = std::min(Yard::extent,std::max(point.z,end.z)+margin);
+	constexpr Color guide{245,255,236,100};
+	for (float z=top;z<=bottom;z+=cellSize)
+		for (float x=left;x<=right;x+=cellSize)
+		{
+			if (x<right) line({x,0,z},{x+cellSize,0,z},guide,1);
+			if (z<bottom) line({x,0,z},{x,0,z+cellSize},guide,1);
+		}
+	auto fill = color;
+	fill.a = 60;
+	for (unsigned i=0;i<plan.sections;++i)
 	{
-		if (owners[i]<0) continue;
-		auto tint = colors[owners[i]];
-		tint.a = placement==Placement::None ? 36 : 72;
-		square(Mission::Center(int(i)),10,tint);
+		square(plan.Section(i),half,fill);
+		grid(plan.Section(i),half,Cells(type),color,2);
 	}
-	const auto plan = type==Structure::Wall ? WallPlan(point) : Construction{type,point,rotation};
-	if (preview)
-	{
-		auto fill = color;
-		fill.a = 60;
-		for (unsigned i=0;i<plan.sections;++i) square(plan.Section(i),half,fill);
-	}
-	for (unsigned i=0;i<owners.size();++i)
-	{
-		const int owner = owners[i];
-		if (owner<0 && placement==Placement::None) continue;
-		const auto p = Mission::Center(int(i));
-		auto tint = owner<0 ? Color{248,242,211,60} : colors[owner];
-		if (owner>=0) tint.a = 140;
-		grid(p,10,1,tint,1.5f);
-		if (building && owner==int(mission.Side())) grid(p,10,20/cellSize,{245,255,236,100},1);
-	}
-	if (!preview) return;
-	for (unsigned i=0;i<plan.sections;++i) grid(plan.Section(i),half,building ? Cells(type) : 1,color,2);
-	if (!building || type==Structure::Wall) return;
-	const auto facing = Facing(mission.Side(),rotation);
+	if (type==Structure::Wall) return;
+	const auto facing = Facing(mission.Side(),plan.turns);
 	const auto front = Front(facing), side = Front(facing+1);
 	const float reach = type>=Structure::Garage ? 14.f : half+2;
 	const auto tip = point+front*reach;

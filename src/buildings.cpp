@@ -11,39 +11,6 @@ static float Range(Vec3 a, Vec3 b)
 	return std::hypot(a.x-b.x,a.z-b.z);
 }
 
-int Mission::Tile(Vec3 p)
-{
-	if (p.x < -200 || p.x >= 200 || p.z < -200 || p.z >= 200) return -1;
-	return int((p.x+200)/20)+columns*int((p.z+200)/20);
-}
-
-Vec3 Mission::Center(int tile)
-{
-	return {float(tile%columns*20-190),0,float(tile/columns*20-190)};
-}
-
-bool Mission::Buy(int side, Vec3 p, bool preview)
-{
-	const int tile = Tile(p);
-	if (tile<0 || (std::abs(Center(tile).x)<20 && std::abs(Center(tile).z)<20) || owners[unsigned(tile)] >= 0 || armies[unsigned(side)].plastik < 25) return false;
-	for (int neighbor : {tile-1,tile+1,tile-columns,tile+columns})
-	{
-		if (neighbor < 0 || neighbor >= int(owners.size()) || std::abs(neighbor%columns-tile%columns)>1 ||
-			owners[unsigned(neighbor)] != side) continue;
-		if (preview) return true;
-		owners[unsigned(tile)] = side;
-		armies[unsigned(side)].plastik -= 25;
-		return true;
-	}
-	return false;
-}
-
-unsigned Mission::DepotCount(Vec3 point) const
-{
-	const int tile = Tile(point);
-	return tile<0 ? 0 : depots[unsigned(tile)];
-}
-
 Vec3 Snap(Vec3 point, Structure type)
 {
 	// Snap the lower corner, keeping even footprints on grid intersections.
@@ -51,24 +18,12 @@ Vec3 Snap(Vec3 point, Structure type)
 	const auto axis = [half](float value, float origin) {
 		return origin+half+cellSize*std::floor((value-origin-half)/cellSize+.5f);
 	};
-	return {axis(point.x,-200),0,axis(point.z,-200)};
+	return {axis(point.x,-Yard::extent),0,axis(point.z,-Yard::extent)};
 }
 
 static bool Overlap(Vec3 a, float ra, Vec3 b, float rb)
 {
 	return std::abs(a.x-b.x)<ra+rb && std::abs(a.z-b.z)<ra+rb;
-}
-
-// Even the largest footprint spans at most two plots on each axis.
-static bool OwnsFootprint(const Mission& m, unsigned side, Vec3 p, Structure type)
-{
-	const float offset = HalfFootprint(type)-2;
-	for (float x : {-offset,offset}) for (float z : {-offset,offset})
-	{
-		const int tile = Mission::Tile(p+Vec3{x,0,z});
-		if (tile<0 || m.owners[unsigned(tile)]!=int(side)) return false;
-	}
-	return true;
 }
 
 const char* Mission::FootprintError(int side, Vec3 point, Structure type,
@@ -91,7 +46,10 @@ const char* Mission::FootprintError(int side, Vec3 point, Structure type,
 	}
 	const float radius = HalfFootprint(type);
 
-	if (!OwnsFootprint(*this,unsigned(side),p,type)) return "Buy all plots under the building first";
+	if (!Yard::Contains(p,radius)) return "Outside the map";
+	// Keep the objective playable even before the first HQ is ordered.
+	if (Overlap(p,radius,Yard::summit,HalfFootprint(Structure::HQ))) return "Reserved for the hill HQ";
+	if (map.yard.TouchesFence(p,radius)) return "The ramps are still closed";
 	for (int x=0;x<Cells(type);++x) for (int z=0;z<Cells(type);++z)
 	{
 		const auto at = p+Vec3{float(x*cellSize+2)-radius,0,float(z*cellSize+2)-radius};
@@ -104,7 +62,7 @@ const char* Mission::FootprintError(int side, Vec3 point, Structure type,
 		if (resource.remaining && std::abs(p.x-box.center.x)<radius+box.half.x &&
 			std::abs(p.z-box.center.z)<radius+box.half.z) return "Collect the PLASTIK on this site first";
 	}
-	// Only real footprints reserve land. Units clear out when a dozer
+	// Only real footprints reserve cells. Units clear out when a dozer
 	// starts the job and factories can use a different side for delivery.
 	for (const auto& b : buildings)
 		if (b.Ready() && Overlap(b.point,HalfFootprint(b.type),p,radius)) return "Building in the way";
@@ -155,7 +113,7 @@ bool Mission::ApproachSite(SquadMember& worker, const Construction& job, bool pr
 	constexpr float occupied = 1000.f; // More than the diagonal of the map.
 	bool sharing = false;
 	// Prefer distinct positions along the nearest face. Keep a fallback for
-	// tight plots where only one side is accessible.
+	// tight spaces where only one side is accessible.
 	for (float offset : {0.f,6.f,-6.f})
 	{
 		if (offset && !sharing && shortest<occupied) break;
@@ -529,11 +487,7 @@ void Mission::Activate(int index)
 		force.footAmmo.version = 0;
 		force.groundAmmo.version = 0;
 	}
-	if (type==Structure::Depot)
-	{
-		++depots[unsigned(Tile(p))];
-		++force.depotsBuilt;
-	}
+	if (type==Structure::Depot) ++force.depotsBuilt;
 	if (building.OnHill())
 	{
 		hill = index;
@@ -618,12 +572,7 @@ void Mission::DamageBuilding(std::size_t index, int damage)
 	auto& force = armies[unsigned(b.side)];
 	map.physics.remove_kinematic_box(b.body);
 	map.Shatter(b.point,Team(b.side),b.type,b.facing,b.gun);
-	const int tile = Tile(b.point);
-	if (b.type==Structure::Depot)
-	{
-		--force.depotsBuilt;
-		--depots[unsigned(tile)];
-	}
+	if (b.type==Structure::Depot) --force.depotsBuilt;
 	if (b.Production())
 	{
 		auto& site = *force.FindSite(index);
@@ -644,30 +593,8 @@ void Mission::DamageBuilding(std::size_t index, int damage)
 		Eliminate(unsigned(b.side));
 		return;
 	}
-	bool empty = false;
-	for (int i=0;i<int(owners.size());++i)
-	{
-		if (owners[unsigned(i)]!=b.side || !Overlap(Center(i),10,b.point,HalfFootprint(b.type))) continue;
-		const bool occupied = std::ranges::any_of(buildings,[i](const Building& other) {
-			return other.Ready() && Overlap(Center(i),10,other.point,HalfFootprint(other.type));
-		});
-		if (!occupied) { owners[unsigned(i)] = -1; empty = true; }
-	}
 	RefreshRoutes();
-	// Losing any reserved plot invalidates the unfinished part of a project.
-	if (empty)
-		for (auto it=projects.begin();it!=projects.end();)
-		{
-			const auto& [id,job] = *it++;
-			if (job.side!=unsigned(b.side) || job.type==Structure::HQ) continue;
-			for (unsigned n=0;n<job.sections;++n)
-				if (!OwnsFootprint(*this,job.side,job.Section(n),job.type))
-				{
-					EndProject(id,true);
-					break;
-				}
-		}
-	if (unsigned(b.side)==Side()) Notify(empty ? "Building lost   /   Plot now neutral" : "Building lost");
+	if (unsigned(b.side)==Side()) Notify("Building lost");
 }
 
 void Mission::Warn(unsigned side, Alarm::Kind kind, Vec3 point)
@@ -739,9 +666,7 @@ void Mission::Eliminate(unsigned side)
 		map.physics.remove_kinematic_box(b.body);
 		if (b.project) { b.project = 0; continue; }
 		map.Shatter(b.point,Team(side),b.type,b.facing,b.gun);
-		if (b.type==Structure::Depot) --depots[unsigned(Tile(b.point))];
 	}
-	for (auto& owner : owners) if (owner==int(side)) owner = -1;
 	if (King()==int(side)) { hill = -1; holdTicks = 0; }
 	for (auto& site : force.sites) site = {site.type};
 	force.sargeWait = 0;

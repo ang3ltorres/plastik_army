@@ -68,6 +68,15 @@ static std::array<Obstacle,12> Fences()
 	return walls;
 }
 
+bool Yard::TouchesFence(simplegl::Vec3 point, float half) const
+{
+	if (barriers.empty()) return false;
+	for (const auto& wall : Fences())
+		if (std::abs(point.x-wall.center.x)<half+wall.half.x &&
+			std::abs(point.z-wall.center.z)<half+wall.half.z) return true;
+	return false;
+}
+
 void Yard::Load(simplegl::Renderer3D& renderer, simplegl::PhysicsWorld& physics, const std::string& directory)
 {
 	const auto mesh = [&](const char* name) {

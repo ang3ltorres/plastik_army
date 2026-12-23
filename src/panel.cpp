@@ -165,13 +165,11 @@ void Game::DrawPanel(const DrawContext& context)
 	const auto& player = m.Local();
 	const bool preview = m.Strategic() && m.phase==Phase::Live && placement!=Placement::None &&
 		mouse.y>=57 && mouse.y<536;
-	const bool land = placement==Placement::Land;
-	const auto type = preview && !land ? PlacementType() : Structure::Depot;
-	const auto at = preview && !land ? map.yard.Surface(Snap(Unproject(mouse),type)) : Unproject(mouse);
+	const auto type = preview ? PlacementType() : Structure::Depot;
+	const auto at = preview ? map.yard.Surface(Snap(Unproject(mouse),type)) : Vec3{};
 	const auto plan = type==Structure::Wall ? WallPlan(at) : Construction{type,at,rotation};
 	const auto facing = Facing(m.Side(),plan.turns);
-	const bool valid = preview && (land ? m.Buy(int(m.Side()),at,true) :
-		m.Build(int(m.Side()),plan.point,type,true,{},plan.turns,plan.sections));
+	const bool valid = preview && m.Build(int(m.Side()),plan.point,type,true,{},plan.turns,plan.sections);
 	const Color previewColor = valid ? Color{82,255,102} : Color{255,55,38};
 	if (m.Strategic() && (preview || selectedBuilding))
 	{
@@ -190,9 +188,9 @@ void Game::DrawPanel(const DrawContext& context)
 				const float r = Tank::serviceRadius/ringRadius;
 				context.DrawMesh(map.ring,simplegl::translation(u.Position())*simplegl::scaling({r,1,r}),{130,255,253});
 			}
-	if (preview && !land)
+	if (preview)
 	{
-		// Last 3D pass. Keep invalid previews visible even over an occupied plot.
+		// Last 3D pass. Keep invalid previews visible even over occupied cells.
 		renderer.clear_depth();
 		for (unsigned i=0;i<plan.sections;++i)
 			DrawBuilding(context,map,type,map.yard.Surface(plan.Section(i)),previewColor,facing,true);
@@ -218,7 +216,7 @@ void Game::DrawPanel(const DrawContext& context)
 	char buf[128];
 	if (m.Strategic())
 	{
-		DrawGrid(preview,at,type,previewColor);
+		if (preview) DrawGrid(plan,previewColor);
 		const float zoom = strategy.zoom;
 		const auto worker = std::ranges::find_if(m.roster,[](const auto& u){ return u.selected && u.work; });
 		for (const auto& [id,job] : m.projects)
@@ -470,7 +468,7 @@ void Game::DrawPanel(const DrawContext& context)
 					plan.sections,int(plan.sections)*Cost(Structure::Wall));
 				text(mid,539,buf,valid ? lime : gold);
 			}
-			else if (placement>=Placement::Depot)
+			else if (placement!=Placement::None)
 			{
 				const auto size = Cells(PlacementType());
 				std::snprintf(buf,sizeof buf,"%dx%d   /   R rotate   /   Left place   /   Shift queue   /   Right cancel",size,size);
@@ -495,23 +493,20 @@ void Game::DrawPanel(const DrawContext& context)
 					text(mid,539,"Field clinic   /   Repairs and resupplies nearby units every 5s",gold);
 				else
 				{
-					std::snprintf(buf,sizeof buf,"Resource depot   /   Truck drop off   /   %u on this plot",m.DepotCount(b.point));
+					std::snprintf(buf,sizeof buf,"Resource depot   /   Truck drop off   /   %d active",army.depotsBuilt);
 					text(mid,539,buf,gold);
 				}
 			}
-			else if (placement != Placement::None) text(mid,539,placement == Placement::Land ?
-				"Buy a neighboring plot  /  Left click confirm  /  Right click cancel" :
-				"Build on your land  /  Left click confirm  /  Right click cancel",gold);
 			else text(mid,539,buf,patrolOrder ? gold : paper);
-			const char* commands[]{"B   Buy land","P   Patrol","Tab   Possess","7   Builders"};
-			const char* hints[]{"25 PLASTIK","Right click","Double click","Train at HQ"};
+			const char* commands[]{"P   Patrol","Tab   Possess","7   Builders"};
+			const char* hints[]{"Right click","Double click","Train at HQ"};
 			const bool building = m.Builder(m.Side())!=nullptr;
 			const int count = ActionCount();
 			for (int i = 0; i < count; ++i)
 			{
 				const float w = width/float(count), x = w*float(i);
 				const bool hover = mouse.y >= 565 && mouse.x>=x && mouse.x<x+w;
-				const Color color = i==3 ? lime : gold;
+				const Color color = i==2 ? lime : gold;
 				if (building)
 				{
 					const auto [left,top,cell,height] = ActionBox(count,i,width);

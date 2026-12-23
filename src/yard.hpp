@@ -30,6 +30,12 @@ struct Resource
 struct Yard
 {
 	static constexpr float extent = 200;
+	static bool Contains(simplegl::Vec3 point, float half = 0)
+	{
+		return point.x>=-extent+half && point.x<=extent-half &&
+			point.z>=-extent+half && point.z<=extent-half;
+	}
+	bool TouchesFence(simplegl::Vec3 point, float half) const;
 	static constexpr simplegl::Vec3 summit{0,5,0};
 	explicit Yard(const std::string& directory);
 	void Load(simplegl::Renderer3D& renderer, simplegl::PhysicsWorld& physics, const std::string& directory);

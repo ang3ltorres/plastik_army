@@ -87,10 +87,6 @@ Mission::Mission(Map& world, unsigned count) :
 			}
 	terrainCells = map.navigation.blocked;
 	vehicleCells = tracks.blocked;
-	owners.fill(-1);
-	for (unsigned side=0;side<armies.size();++side)
-		for (float x : {-19.f,0.f,19.f}) for (float z : {-19.f,0.f,19.f})
-			owners[unsigned(Tile(Map::Home(side)+Vec3{x,0,z}))] = int(side);
 	for (auto team : default_teams)
 	{
 		const auto home = Map::Home(unsigned(team));
@@ -422,7 +418,7 @@ bool Mission::Purchase(int side, VehicleKind kind, Vec3 point, bool preview)
 	auto& site = force.Site(Factory(kind));
 	if (!site.built || !force.HasSlot() || force.plastik < spec.price) return false;
 
-	if (Tile(point)<0 || tracks.blocked[unsigned(tracks.Index(point))]) return false;
+	if (!Yard::Contains(point) || tracks.blocked[unsigned(tracks.Index(point))]) return false;
 	if (preview) return true;
 	site.rally = tracks.Position(tracks.Index(point));
 	force.Enqueue(site,{kind});
@@ -458,7 +454,7 @@ std::optional<Vec3> Mission::ExitPoint(const ProductionSite& site, std::optional
 			const auto door = site.point+front*8+right*std::clamp(offset,-4.f,4.f);
 			const auto pad = map.yard.Surface(site.point+front*reach+right*offset);
 			const auto cell = unsigned(grid.Index(pad));
-			if (Tile(pad)<0 || grid.blocked[cell] || map.navigation.blocked[unsigned(map.navigation.Index(door))] ||
+			if (!Yard::Contains(pad) || grid.blocked[cell] || map.navigation.blocked[unsigned(map.navigation.Index(door))] ||
 				!map.navigation.ClearSegment(door,pad) || !YardClear(pad,clearance)) continue;
 			if (!flying && !grid.ClearSegment(pad,site.rally))
 			{

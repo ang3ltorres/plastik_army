@@ -114,10 +114,6 @@ static bool Place(Mission& m, unsigned side, Structure type, float lateral, floa
 	const auto facing = Facing(side,0);
 	const auto f = Front(facing), r = Front(facing+1);
 	const auto target = Snap(Map::Home(side)+f*advance+r*lateral,type);
-	const int tile = Mission::Tile(target);
-	if (tile<0) return false;
-	if (m.owners[unsigned(tile)]<0 && force.plastik>=Cost(type)+25)
-		m.Buy(int(side),target);
 	for (int radius=0;radius<=8;++radius)
 		for (int x=-radius;x<=radius;++x)
 			for (int z=-radius;z<=radius;++z)

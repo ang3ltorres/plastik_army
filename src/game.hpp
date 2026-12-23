@@ -44,7 +44,7 @@ public:
 	void ToggleControl(int index = -1);
 	void DrawMission(const DrawContext& context);
 	void DrawPanel(const DrawContext& context);
-	void DrawGrid(bool preview, simplegl::Vec3 point, Structure type, simplegl::Color color);
+	void DrawGrid(const Construction& plan, simplegl::Color color);
 	static Shot WindowAim(const Tank& tank, const Player& player, unsigned seat);
 	void DriveTank(Player& pilot, Tank& tank, float dt);
 	bool UsingOptic() const;
@@ -94,7 +94,7 @@ public:
 	simplegl::Vec2 dragStart{}, mouse{};
 	StrategyCamera strategy;
 	CameraFlight flight;
-	enum class Placement { None, Land, Depot, Clinic, AmmoTent, Wall, Turret, Tower, Pillbox, Garage, Airfield, Barracks };
+	enum class Placement { None, Depot, Clinic, AmmoTent, Wall, Turret, Tower, Pillbox, Garage, Airfield, Barracks };
 	int selectedProject{};
 	std::vector<const ProductionSite*> factories;
 	// Received building IDs are independent of the local player's selection.
@@ -104,7 +104,7 @@ public:
 	Structure PlacementType() const { return Structure(unsigned(placement)-unsigned(Placement::Depot)); }
 	int ActionCount()
 	{
-		if (factories.empty()) return mission.Builder(mission.Side()) ? int(std::size(buildMenu)) : 4;
+		if (factories.empty()) return mission.Builder(mission.Side()) ? int(std::size(buildMenu)) : 3;
 		return ProductionMenu(factories).count;
 	}
 	Recruitment TrainingOption(int button) const { return ProductionMenu(factories).cards[unsigned(button)].order; }

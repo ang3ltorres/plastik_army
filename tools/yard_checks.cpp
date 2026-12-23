@@ -187,7 +187,7 @@ static void Walls(Game& game)
 	auto& worker = TrainBuilder(game);
 	auto& force = m.armies[0];
 	int budget = force.plastik;
-	assert(!m.Build(0,{18,0,106},Structure::Wall,false,{},0,4) && force.plastik==budget);
+	assert(!m.Build(0,{198,0,106},Structure::Wall,false,{},0,4) && force.plastik==budget);
 	game.strategy.center = {0,0,110};
 	game.strategy.zoom = game.strategy.targetZoom = 60;
 	game.strategy.Clamp();
@@ -218,7 +218,7 @@ static void Walls(Game& game)
 	auto clear = [&] { return m.map.navigation.ClearSegment({0,0,100},{0,0,112}); };
 	assert(!clear());
 	for (auto i=before;i<before+8;++i) m.DamageBuilding(i,100);
-	assert(clear() && m.Buy(0,{-14,0,106}));
+	assert(clear());
 	budget = force.plastik;
 	drag({-6,0,106},{-6,0,118});
 	assert(m.projects.at(worker.work).sections==4 && force.plastik==budget-4*12);
@@ -270,7 +270,7 @@ static void Tents(Game& game)
 	SDL_Event button{};
 	button.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
 	button.button.button = SDL_BUTTON_LEFT;
-	button.button.x = float(w)*2.5f/7;
+	button.button.x = float(w)*2.5f/6;
 	button.button.y = float(h)*.91f;
 	game.MissionEvent(button);
 	assert(game.placement==Game::Placement::AmmoTent);
@@ -422,7 +422,7 @@ static void AmmoRuns(Game& game)
 	key.type = SDL_EVENT_KEY_DOWN;
 	key.key.scancode = SDL_SCANCODE_F;
 	game.MissionEvent(key);
-	assert(game.ActionCount()==4 && !grunt.magazines && grunt.health==2 && budget==m.armies[0].plastik);
+	assert(game.ActionCount()==3 && !grunt.magazines && grunt.health==2 && budget==m.armies[0].plastik);
 
 	// A commander can replace a lost tent even on a tight budget.
 	m.participants &= ~1u;
@@ -438,6 +438,46 @@ static void AmmoRuns(Game& game)
 	assert(m.projects.empty() && m.buildings.back().type==Structure::AmmoTent && m.buildings.back().Ready());
 	Step(game,12);
 	assert(runner.ammoGoal || grunt.reload>0 || grunt.magazines>0);
+}
+
+static void OpenGrid(Game& game)
+{
+	auto& m = game.mission;
+	m.roster[3].tank->haul.automatic = false;
+	const Vec3 yard{-16,0,100}, site{-10,0,90};
+	m.Deploy(0,{VehicleKind::Bulldozer},yard,yard);
+	game.SelectGroup(64,false);
+	game.strategy.center = site;
+	game.strategy.zoom = game.strategy.targetZoom = 48;
+	game.strategy.Clamp();
+	SDL_Event key{.type=SDL_EVENT_KEY_DOWN};
+	key.key.scancode = SDL_SCANCODE_B;
+	game.MissionEvent(key);
+	assert(game.placement==Game::Placement::None);
+	// A rival can use empty cells beside Green's base. The hill HQ,
+	// closed gates and map edge still have physical footprints.
+	assert(m.CanBuild(1,{-14,0,106},Structure::Depot));
+	assert(!m.CanBuild(0,Yard::summit,Structure::Wall));
+	assert(!m.CanBuild(0,{2,0,70},Structure::Wall));
+	assert(!m.CanBuild(0,{198,0,90},Structure::Barracks));
+	for (int side=0;side<4;++side) assert(m.CanBuild(side,site,Structure::Depot));
+
+	// Only the building price is needed. One reservation excludes all teams.
+	auto& budget = m.armies[0].plastik;
+	budget = Cost(Structure::Depot);
+	game.CommandAction(0);
+	game.mouse = game.Project(site);
+	game.Draw();
+	ClickAt(game,site);
+	const int id = m.roster[4].work;
+	assert(id && !budget && m.projects.at(id).point==m.map.yard.Surface(site));
+	assert(!m.CanBuild(1,site,Structure::Depot));
+	for (int i=0;i<1000 && m.projects.contains(id);++i) Step(game,1);
+	const auto& depot = m.buildings.back();
+	assert(depot.Ready() && depot.type==Structure::Depot && depot.point==m.map.yard.Surface(site));
+	assert(!m.CanBuild(1,site,Structure::Depot));
+	m.DamageBuilding(m.buildings.size()-1,100);
+	assert(m.CanBuild(1,site,Structure::Depot));
 }
 
 // Use real SDL placement, modifier state and vehicle travel. The second dozer
@@ -463,7 +503,7 @@ static void Builders(Game& game)
 	ClickAt(game,a);
 	const int id = first.work;
 	assert(id && id==second.work && first.order.goal!=second.order.goal);
-	assert(game.ActionCount()==13 && game.placement==Game::Placement::Depot);
+	assert(game.ActionCount()==12 && game.placement==Game::Placement::Depot);
 	ClickAt(game,b);
 	ClickAt(game,b); // Already reserved. No second charge or duplicate queue entry.
 	assert(game.placement==Game::Placement::Depot && first.buildQueue.size()==1);
@@ -518,7 +558,7 @@ static void Builders(Game& game)
 	game.Draw();
 
 	// A second crew finishes the queued wall before the first reaches it.
-	// Losing the last finished building on the plot invalidates the paused site.
+	// Losing a nearby building leaves the paid site intact.
 	force.plastik = 120;
 	second.selected = false;
 	game.CommandAction(0);
@@ -541,8 +581,8 @@ static void Builders(Game& game)
 	game.Submit({Action::Hold});
 	m.Construct(0,Structure::Wall,{6,0,106});
 	m.DamageBuilding(m.buildings.size()-1,100);
-	assert(!m.projects.contains(depot) && force.plastik==108);
-	assert(!m.Assign(0,depot,1ULL<<4));
+	assert(m.projects.contains(depot) && force.plastik==48);
+	assert(m.Assign(0,depot,1ULL<<4) && first.work==depot && force.plastik==48);
 }
 
 static void Clearance(Game& game)
@@ -661,10 +701,10 @@ static void Clearance(Game& game)
 	Step(game,1);
 	assert(!idle.work && idle.order.clearing==queued && !m.projects.at(queued).progress);
 	for (int i=0;i<600 && m.projects.contains(queued);++i) Step(game,1);
-	assert(!m.projects.contains(queued) && m.DepotCount(later)>0 && !idle.order.clearing);
+	assert(!m.projects.contains(queued) && m.buildings.back().Ready() && m.buildings.back().point==m.map.yard.Surface(later) && !idle.order.clearing);
 }
 
-// Green's southwest 3x3 plot beside the long salvage toy. The first
+// Green's southwest 3x3 footprint beside the long salvage toy. The first
 // barracks and garage are already operating on the north edge.
 static void Factories(Game& game)
 {
@@ -943,8 +983,7 @@ static void Exits(Game& game)
 	assert(sarge.Alive() && sarge.Position()!=spawn);
 	assert(!m.map.navigation.blocked[unsigned(m.map.navigation.Index(sarge.Position()))]);
 
-	// A wall drag can cross multiple plots without stopping at 16 cells.
-	for (float x : {-10.f,10.f,-30.f,30.f}) assert(m.Buy(0,{x,0,90}));
+	// One drag can reserve a continuous 20-cell wall.
 	m.Deploy(0,{VehicleKind::Bulldozer},{-30,0,76},{-30,0,76});
 	game.SelectGroup(64,false);
 	game.wallStart = Vec3{-38,0,90};
@@ -968,6 +1007,7 @@ static void Foundations(Game& game)
 		while (ticks--) m.Work();
 	};
 	const auto initial = m.buildings.size();
+	const int depots = force.depotsBuilt;
 	assert(m.Build(0,site,Structure::Depot));
 	const int id = worker.work;
 	const auto& job = m.projects.at(id);
@@ -983,7 +1023,7 @@ static void Foundations(Game& game)
 		game.shot_effects.Add(shot);
 		for (int i=0;i<12;++i) game.shot_effects.Update(m,1.f/60);
 	};
-	assert(job.Health()==1 && !m.buildings[index].Ready() && !m.DepotCount(at));
+	assert(job.Health()==1 && !m.buildings[index].Ready() && force.depotsBuilt==depots);
 	assert(m.tracks.blocked[unsigned(m.tracks.Index(at))]);
 	shoot(Team::Green,Weapon::Rifle);
 	assert(job.Health()==1);
@@ -1017,7 +1057,7 @@ static void Foundations(Game& game)
 	assert(worker.work==id && !m.buildings[index].Ready());
 	work(1);
 	assert(!worker.work && m.buildings[index].Ready() && m.buildings[index].body==body);
-	assert(m.buildings[index].health==36 && m.DepotCount(at)==1);
+	assert(m.buildings[index].health==36 && force.depotsBuilt==depots+1);
 
 	// Destruction frees the target, skips the lost job and retains the paid queue.
 	const Vec3 tower{12,0,108};
@@ -1527,6 +1567,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="routes") Routes(game);
 	else if (name=="minimap") Chart(game);
 	else if (name=="walls") Walls(game);
+	else if (name=="grid") OpenGrid(game);
 	else if (name=="builders") Builders(game);
 	else if (name=="tents") Tents(game);
 	else if (name=="ammo") AmmoRuns(game);

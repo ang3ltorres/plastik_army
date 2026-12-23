@@ -172,7 +172,7 @@ void Game::DebugSpawn(Vec3 point)
 	const auto& grid = order.vehicle ? m.tracks : map.navigation;
 	const int cell = grid.Index(point);
 	const auto at = grid.Position(cell);
-	if (Mission::Tile(point)<0 || grid.blocked[unsigned(cell)] ||
+	if (!Yard::Contains(point) || grid.blocked[unsigned(cell)] ||
 		!m.YardClear(at,order.vehicle ? fleet[unsigned(*order.vehicle)].clearance : 1.f))
 	{
 		m.Notify("Choose clear ground");
@@ -336,7 +336,6 @@ void Game::CommandAction(int button, bool append)
 	case 0: placement = Placement::Depot; break;
 	case 1: placement = Placement::Clinic; break;
 	case 15: placement = Placement::AmmoTent; break;
-	case 2: placement = Placement::Land; break;
 	case 4: patrolOrder = !patrolOrder; break;
 	case 6: placement = Placement::Garage; break;
 	case 7: placement = Placement::Airfield; break;
@@ -351,7 +350,7 @@ void Game::CommandAction(int button, bool append)
 		if (!mission.armies[mission.Side()].builders) mission.Notify("Select HQ and train a bulldozer");
 		break;
 	}
-	if (placement>=Placement::Depot && !mission.Builder(mission.Side()))
+	if (placement!=Placement::None && !mission.Builder(mission.Side()))
 	{
 		placement = Placement::None;
 		mission.Notify("Train a bulldozer at HQ and select it to build");
@@ -527,7 +526,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 	case SDL_SCANCODE_HOME: strategy = {}; strategy.field = &map.yard.field; strategy.Clamp(); dragging = false; break;
 	case SDL_SCANCODE_SPACE: FocusSelection(); break;
 	case SDL_SCANCODE_R:
-		if (placement>=Placement::Depot) rotation = (rotation+((mods & SDL_KMOD_SHIFT) ? 3u : 1u))%4;
+		if (placement!=Placement::None) rotation = (rotation+((mods & SDL_KMOD_SHIFT) ? 3u : 1u))%4;
 		else Train({});
 		break;
 	case SDL_SCANCODE_T: CommandAction(1); break;
@@ -535,7 +534,6 @@ bool Game::MissionEvent(const SDL_Event& event)
 	case SDL_SCANCODE_U: CommandAction(9); break;
 	case SDL_SCANCODE_I: CommandAction(11); break;
 	case SDL_SCANCODE_O: CommandAction(12); break;
-	case SDL_SCANCODE_B: CommandAction(2); break;
 	case SDL_SCANCODE_G: CommandAction(0); break;
 	case SDL_SCANCODE_P: CommandAction(4); break;
 	case SDL_SCANCODE_H: Submit({Action::Hold}); break;
@@ -703,7 +701,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 		}
 		else
 		{
-			constexpr int actions[]{2,4,5,10};
+			constexpr int actions[]{4,5,10};
 			CommandAction(actions[button],mods & SDL_KMOD_SHIFT);
 		}
 		return true;
@@ -718,16 +716,15 @@ bool Game::MissionEvent(const SDL_Event& event)
 				wallStart = Snap(point,Structure::Wall);
 				return true;
 			}
-			const bool land = placement == Placement::Land;
-			const auto type = land ? Structure::Depot : PlacementType();
-			if (!land && !m.Build(int(m.Side()),point,type,true,{},rotation))
+			const auto type = PlacementType();
+			if (!m.Build(int(m.Side()),point,type,true,{},rotation))
 			{
 				const auto* reason = m.FootprintError(int(m.Side()),point,type);
 				m.Notify(reason ? reason : "No open position for a bulldozer");
 				return true;
 			}
-			const bool append = !land && (mods & SDL_KMOD_SHIFT);
-			Submit({land ? Action::Buy : append ? Action::QueueBuild : Action::Build,int(type),int(rotation),0,point.x,point.z});
+			const bool append = mods & SDL_KMOD_SHIFT;
+			Submit({append ? Action::QueueBuild : Action::Build,int(type),int(rotation),0,point.x,point.z});
 			if (append) return true;
 		}
 		placement = Placement::None;

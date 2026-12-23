@@ -11,12 +11,12 @@ struct BuildCard
 	const char* label;
 	int action;
 	std::optional<Structure> type{};
-	int Price() const { return type ? Cost(*type) : action==2 ? 25 : 0; }
+	int Price() const { return type ? Cost(*type) : 0; }
 };
 
 inline constexpr BuildCard buildMenu[]{
 	{"G Depot",0,Structure::Depot}, {"T Clinic",1,Structure::Clinic}, {"E Ammo",15,Structure::AmmoTent},
-	{"B Land",2}, {"V Garage",6,Structure::Garage}, {"Y Airfield",7,Structure::Airfield},
+	{"V Garage",6,Structure::Garage}, {"Y Airfield",7,Structure::Airfield},
 	{"N Barracks",8,Structure::Barracks}, {"U AA gun",9,Structure::Turret}, {"I Tower",11,Structure::Tower},
 	{"O Pillbox",12,Structure::Pillbox}, {"L Wall",13,Structure::Wall}, {"K Hill HQ",14,Structure::HQ},
 	{"Tab Drive",5}

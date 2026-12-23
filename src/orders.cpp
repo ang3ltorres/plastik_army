@@ -141,9 +141,6 @@ static void StrategicOrder(Game& game, int side, Command command)
 		m.Notify(m.Escort(unsigned(side),command.Mask(),arg) ? "Escorting friendly unit" : "Select an escort first");
 		break;
 	case Action::Haul: m.Dispatch(unsigned(side),command.Mask(),arg,command.target); break;
-	case Action::Buy:
-		m.Notify(m.Buy(side,point) ? "Plot purchased" : "Need 25 PLASTIK and a neighboring free plot");
-		break;
 	case Action::CancelSite:
 		if (auto site=m.projects.find(arg); site!=m.projects.end() && site->second.side==unsigned(side))
 		{
@@ -161,7 +158,7 @@ static void StrategicOrder(Game& game, int side, Command command)
 	case Action::Wall:
 		if (m.Build(side,point,Structure::Wall,false,command.Mask(),unsigned(command.target),unsigned(arg),command.action==Action::QueueWall))
 			m.Notify(std::to_string(arg)+" sandbag sections ordered");
-		else m.Notify("Wall needs clear owned land, a bulldozer and PLASTIK");
+		else m.Notify("Wall needs clear cells, a bulldozer and PLASTIK");
 		break;
 	case Action::QueueBuild:
 	case Action::Build:

@@ -29,7 +29,6 @@ inline constexpr Facility SiteType(Structure type)
 	if (type==Structure::HQ) return Facility::HQ;
 	return type==Structure::Garage ? Facility::Garage : type==Structure::Airfield ? Facility::Airfield : Facility::Barracks;
 }
-// Five four-unit cells fit each edge of a territory plot.
 inline constexpr int cellSize = 4;
 constexpr int Cells(Structure type)
 {
@@ -213,7 +212,7 @@ struct Construction
 	Blocker blocker{};
 	bool assigned{};
 	int Value() const { return Cost(type)*int(sections); }
-	static constexpr unsigned mapCells = 400/cellSize;
+	static constexpr unsigned mapCells = unsigned(2*Yard::extent)/cellSize;
 	// Fixed point keeps both a worker tick and one hit point exact, even
 	// when construction time is not divisible by the building's HP.
 	int Duration() const { return type==Structure::Wall ? 144 : type>=Structure::Garage ? 840 : 480; }
@@ -272,10 +271,6 @@ struct Mission
 	Phase phase = Phase::Briefing;
 	bool Strategic() const { return !Local().InControl(); }
 	bool Finished() const { return phase >= Phase::Victory; }
-	static constexpr int columns = 20, rows = 20;
-	std::array<int,columns*rows> owners;
-	std::array<unsigned,columns*rows> depots{};
-	unsigned DepotCount(simplegl::Vec3 point) const;
 	void KillSelected(unsigned side, std::uint64_t mask);
 	std::vector<Building> buildings;
 	std::vector<Mine> mines;
@@ -315,9 +310,6 @@ struct Mission
 	void Work();
 	std::array<Force,4> armies{};
 	std::array<SquadMember,squad*4> roster{};
-	static int Tile(simplegl::Vec3 point);
-	static simplegl::Vec3 Center(int tile);
-	bool Buy(int side, simplegl::Vec3 point, bool preview = false);
 	bool Build(int side, simplegl::Vec3 point, Structure type = Structure::Depot, bool preview = false,
 		std::optional<std::uint64_t> mask = {}, unsigned turns = 0, unsigned sections = 1, bool append = false);
 	bool ApproachSite(SquadMember& worker, const Construction& job, bool preview, int id = 0);
