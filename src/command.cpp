@@ -725,7 +725,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 			const auto type = land ? Structure::Depot : PlacementType();
 			if (!land && !m.Build(int(m.Side()),point,type,true,{},rotation))
 			{
-				m.Notify("Check the footprint, exit and PLASTIK cost");
+				m.Notify("Check the footprint and PLASTIK cost");
 				return true;
 			}
 			const bool append = !land && (mods & SDL_KMOD_SHIFT);

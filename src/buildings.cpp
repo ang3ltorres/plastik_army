@@ -71,8 +71,8 @@ static bool OwnsFootprint(const Mission& m, unsigned side, Vec3 p, Structure typ
 	return true;
 }
 
-bool Mission::CanBuild(int side, Vec3 point, Structure type, unsigned turns,
-	const Construction* paid, std::uint64_t departing) const
+bool Mission::CanBuild(int side, Vec3 point, Structure type,
+	const Construction* paid) const
 {
 	const Vec3 p = map.yard.Surface(Snap(point,type));
 	const auto& force = armies[unsigned(side)];
@@ -92,8 +92,6 @@ bool Mission::CanBuild(int side, Vec3 point, Structure type, unsigned turns,
 	const bool factory = type>=Structure::Garage;
 	const float radius = HalfFootprint(type);
 	if (factory && force.sites[unsigned(SiteType(type))].built) return false;
-	const auto yard = p+Front(Facing(unsigned(side),turns))*14;
-	if (factory && (Tile(yard)<0 || tracks.blocked[unsigned(tracks.Index(yard))])) return false;
 
 	if (!OwnsFootprint(*this,unsigned(side),p,type)) return false;
 	for (int x=0;x<Cells(type);++x) for (int z=0;z<Cells(type);++z)
@@ -104,27 +102,10 @@ bool Mission::CanBuild(int side, Vec3 point, Structure type, unsigned turns,
 	}
 	for (const auto& resource : map.yard.resources)
 		if (resource.remaining && Overlap(p,radius,resource.point,std::max(resource.shape.half.x,resource.shape.half.z))) return false;
-	for (const auto& army : armies)
-		for (const auto& site : army.sites)
-			if (site.built && (Overlap(site.yard,4,p,radius) || (factory && Range(site.yard,yard)<16))) return false;
+	// Only real footprints reserve land. Units clear out when a dozer
+	// starts the job and factories can use a different side for delivery.
 	for (const auto& b : buildings)
-		if (b.Ready() && (Overlap(b.point,HalfFootprint(b.type),p,radius) ||
-			(factory && Overlap(b.point,HalfFootprint(b.type),yard,4)))) return false;
-	for (const auto& unit : roster)
-		if (unit.Alive() && !unit.tank && Overlap(unit.Position(),.4f,p,radius)) return false;
-	for (const auto& body : map.tanks)
-	{
-		const auto at = body.actor->patrol.position;
-		if (!body.actor->armor || at.y-p.y>=4 || !Overlap(at,body.actor->spec.clearance,p,radius)) continue;
-		// A selected dozer will drive to the perimeter. Recheck every hull
-		// at completion, when there is no longer a departing crew.
-		if (!departing || !body.actor->Builder()) return false;
-		bool movingOut = false;
-		for (auto bits=departing;bits;bits &= bits-1)
-			if (roster[unsigned(side)*squad+unsigned(std::countr_zero(bits))].tank==body.actor)
-				{ movingOut = true; break; }
-		if (!movingOut) return false;
-	}
+		if (b.Ready() && Overlap(b.point,HalfFootprint(b.type),p,radius)) return false;
 	unsigned pending = 0;
 	for (const auto& [id,job] : projects)
 	{
@@ -133,12 +114,6 @@ bool Mission::CanBuild(int side, Vec3 point, Structure type, unsigned turns,
 		{
 			const auto reserved = job.Section(i);
 			if (Overlap(p,radius,reserved,HalfFootprint(job.type))) return false;
-			if (factory && Overlap(yard,4,reserved,HalfFootprint(job.type))) return false;
-		}
-		if (job.type>=Structure::Garage)
-		{
-			const auto exit = job.point+Front(Facing(job.side,job.turns))*14;
-			if (Overlap(p,radius,exit,4) || (factory && Range(yard,exit)<16)) return false;
 		}
 		if (job.type!=type || int(job.side)!=side) continue;
 		if (factory) return false;
@@ -252,7 +227,7 @@ bool Mission::Build(int side, Vec3 p, Structure type, bool preview, std::optiona
 	auto& force = armies[team];
 	if (force.plastik<job.Value()) return false;
 	for (unsigned i=0;i<sections;++i)
-		if (!CanBuild(side,job.Section(i),type,turns,nullptr,builders)) return false;
+		if (!CanBuild(side,job.Section(i),type)) return false;
 	if (!ApproachSite(roster[team*squad+unsigned(std::countr_zero(builders))],job,true)) return false;
 	if (preview) return true;
 	projects.emplace(nextProject,job);
@@ -352,15 +327,117 @@ void Mission::NextSection(int id)
 		if (u.work==id && u.Alive() && !ApproachSite(u,job,false,id)) AdvanceQueue(u);
 }
 
+// Pick a nearby open cell beyond the footprint. Prefer a straight walk and
+// keep separate destinations for a group leaving together.
+static std::optional<Vec3> StepAside(Mission& mission, const SquadMember& unit, const Construction& job)
+{
+	auto& grid = unit.tank ? mission.tracks : mission.map.navigation;
+	const auto from = unit.Position();
+	const float size = unit.tank ? unit.tank->spec.clearance : .4f;
+	const float edge = HalfFootprint(job.type)+size+1.5f;
+	const float start = std::ceil(edge/grid.step)*grid.step;
+	// Search straight exits first. Only a boxed-in unit needs a route field.
+	auto findExit = [&](std::span<const NavigationGrid::Distance> routes) {
+		std::optional<Vec3> best;
+		float score = 1e9f;
+		for (float r=start;r<=start+8;r+=grid.step)
+		{
+			for (unsigned side=0;side<4;++side)
+				for (float offset=-r;offset<r;offset+=grid.step)
+				{
+					const auto cell = grid.Index(job.point+Front(side)*r+Front(side+1)*offset);
+					if (grid.blocked[unsigned(cell)]) continue;
+					const auto point = grid.Position(cell);
+					if (Overlap(point,size+1.f,job.point,HalfFootprint(job.type))) continue;
+					const auto delta = point-from;
+					float cost = simplegl::dot(delta,delta);
+					if (cost>=score) continue;
+					if (routes.empty())
+					{
+						if (!grid.ClearSegment(from,point)) continue;
+					}
+					else
+					{
+						const float distance = float(routes[unsigned(cell)])*grid.step;
+						if (distance>60) continue;
+						cost += distance*distance;
+					}
+					for (const auto& other : std::span(mission.roster).subspan(job.side*Mission::squad,Mission::squad))
+					{
+						if (&other==&unit || !other.Alive() || other.Passenger()) continue;
+						const auto at = other.order.clearing ? other.order.yieldPoint :
+							other.work ? other.order.goal : other.Position();
+						if (Overlap(at,other.tank ? other.tank->spec.clearance : .6f,point,size+.6f))
+							cost += 1000;
+					}
+					if (cost<score) { best = point; score = cost; }
+				}
+			if (score<1000) break;
+		}
+		return best;
+	};
+	if (auto direct = findExit({})) return direct;
+	return findExit(grid.Distances(grid.Index(grid.NearestOpen(from))));
+}
+
+void Mission::ClearFootprint(int id, Construction& job)
+{
+	using Blocker = Construction::Blocker;
+	const float half = HalfFootprint(job.type);
+	for (auto& unit : roster)
+	{
+		if (!unit.Alive() || unit.Passenger()) continue;
+		const auto at = unit.Position();
+		const auto* vehicle = unit.tank;
+		if (vehicle && at.y-job.point.y>=4) continue;
+		if (!Overlap(at,vehicle ? vehicle->spec.clearance : .4f,job.point,half)) continue;
+		// Possessed allies keep their controls. A driver represents the whole
+		// vehicle, so passengers never receive competing steering orders.
+		if (unsigned(unit.soldier->team)!=job.side) { job.blocker = Blocker::Enemy; continue; }
+		if (unit.pilot) { job.blocker = std::max(job.blocker,Blocker::Manual); continue; }
+		job.blocker = std::max(job.blocker,Blocker::Ally);
+		// A dozer already driving to an outside work position can keep going.
+		if (unit.work && !Overlap(unit.order.goal,vehicle->spec.clearance,job.point,half)) continue;
+		if (unit.order.clearing)
+		{
+			const auto& grid = vehicle ? tracks : map.navigation;
+			if (!grid.blocked[unsigned(grid.Index(unit.order.yieldPoint))]) continue;
+		}
+		if (const auto exit = StepAside(*this,unit,job))
+		{
+			unit.order.yieldUntil = 0;
+			unit.order.yieldPoint = *exit;
+			unit.order.clearing = id;
+		}
+	}
+	// A vehicle with no driver still occupies space. Remotely operated
+	// dozers have their own roster slots and were already checked above.
+	for (const auto& body : map.tanks)
+	{
+		const auto& tank = *body.actor;
+		if (!tank.armor || tank.Builder() || tank.crew[0]) continue;
+		const auto at = tank.patrol.position;
+		if (at.y-job.point.y<4 && Overlap(at,tank.spec.clearance,job.point,half))
+			job.blocker = std::max(job.blocker,unsigned(tank.team)==job.side ? Blocker::Manual : Blocker::Enemy);
+	}
+}
+
 void Mission::Work()
 {
 	// Count arrivals before resolving any completions. Each dozer contributes
 	// exactly one tick, even if the next queued site is within reach.
-	for (auto& [id,job] : projects) job.builders = 0;
+	for (auto& [id,job] : projects)
+	{
+		job.builders = 0;
+		job.assigned = false;
+		job.blocker = Construction::Blocker::None;
+	}
 	for (auto& u : roster)
 	{
 		if (!u.work || !u.Alive()) continue;
 		auto& job = projects.at(u.work);
+		job.assigned = true;
+		if (u.order.clearing) continue;
 		if (tracks.blocked[unsigned(tracks.Index(u.order.goal))])
 		{
 			if (!ApproachSite(u,job,false,u.work)) AdvanceQueue(u);
@@ -371,12 +448,15 @@ void Mission::Work()
 	for (auto it=projects.begin();it!=projects.end();)
 	{
 		auto& [id,job] = *it++;
-		if (!job.builders || (job.type==Structure::HQ && hill>=0)) continue;
+		if (!job.assigned || (job.type==Structure::HQ && hill>=0)) continue;
+		if (!job.progress) ClearFootprint(id,job);
+		if (job.blocker!=Construction::Blocker::None) job.builders = 0;
+		if (!job.builders) continue;
 		// Queued ghosts are reservations. Start blocking the footprint only
 		// when the first dozer pours plastik, after crossing units are clear.
 		if (!job.progress && job.type!=Structure::HQ)
 		{
-			if (!CanBuild(int(job.side),job.point,job.type,job.turns,&job)) continue;
+			if (!CanBuild(int(job.side),job.point,job.type,&job)) continue;
 			job.building = Place(job.side,job.type,job.point,job.turns);
 			buildings[unsigned(job.building)].project = id;
 			RefreshRoutes();

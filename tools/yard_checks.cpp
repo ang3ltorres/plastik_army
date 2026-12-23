@@ -233,6 +233,21 @@ static void Walls(Game& game)
 	assert(force.plastik==budget-12 && !worker.work && m.projects.empty());
 }
 
+static void ClickAt(Game& game, Vec3 point, Uint8 button = SDL_BUTTON_LEFT)
+{
+	int w,h;
+	SDL_GetWindowSize(game.window,&w,&h);
+	const auto p = game.Project(game.map.yard.Surface(point));
+	SDL_Event e{};
+	e.button.button = button;
+	e.button.x = p.x*float(w)/game.Width();
+	e.button.y = p.y*float(h)/640;
+	e.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+	game.MissionEvent(e);
+	e.type = SDL_EVENT_MOUSE_BUTTON_UP;
+	game.MissionEvent(e);
+}
+
 // Use real SDL placement, modifier state and vehicle travel. The second dozer
 // arrives independently and only adds work once it reaches its own position.
 static void Builders(Game& game)
@@ -248,35 +263,22 @@ static void Builders(Game& game)
 	game.strategy.center = {0,0,110};
 	game.strategy.zoom = game.strategy.targetZoom = 65;
 	game.strategy.Clamp();
-	int w,h;
-	SDL_GetWindowSize(game.window,&w,&h);
-	auto click = [&](Vec3 point, Uint8 button = SDL_BUTTON_LEFT) {
-		const auto p = game.Project(m.map.yard.Surface(point));
-		SDL_Event e{};
-		e.button.button = button;
-		e.button.x = p.x*float(w)/game.Width();
-		e.button.y = p.y*float(h)/640;
-		e.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
-		game.MissionEvent(e);
-		e.type = SDL_EVENT_MOUSE_BUTTON_UP;
-		game.MissionEvent(e);
-	};
 	const Vec3 a{-14,0,106}, b{14,0,106}, c{-4,0,116};
 	const int budget = force.plastik;
 	const auto before = m.buildings.size();
 	game.CommandAction(0);
 	SDL_SetModState(SDL_KMOD_LSHIFT);
-	click(a);
+	ClickAt(game,a);
 	const int id = first.work;
 	assert(id && id==second.work && first.order.goal!=second.order.goal);
 	assert(game.ActionCount()==12 && game.placement==Game::Placement::Depot);
-	click(b);
-	click(b); // Already reserved. No second charge or duplicate queue entry.
+	ClickAt(game,b);
+	ClickAt(game,b); // Already reserved. No second charge or duplicate queue entry.
 	assert(game.placement==Game::Placement::Depot && first.buildQueue.size()==1);
 	game.CommandAction(1);
-	click(c);
+	ClickAt(game,c);
 	SDL_SetModState(SDL_KMOD_NONE);
-	click(c,SDL_BUTTON_RIGHT);
+	ClickAt(game,c,SDL_BUTTON_RIGHT);
 	assert(game.placement==Game::Placement::None && m.projects.size()==3);
 	assert(first.buildQueue.size()==2 && first.buildQueue==second.buildQueue);
 	assert(force.plastik==budget-165);
@@ -307,10 +309,10 @@ static void Builders(Game& game)
 	// Resume with no available funds. Queue a paid site by right click,
 	// cancel the middle one, then let both workers finish the other two.
 	force.plastik = 0;
-	click(a,SDL_BUTTON_RIGHT);
+	ClickAt(game,a,SDL_BUTTON_RIGHT);
 	assert(first.work==id && second.work==id);
 	SDL_SetModState(SDL_KMOD_LSHIFT);
-	for (auto point : {b,c,c}) click(point,SDL_BUTTON_RIGHT);
+	for (auto point : {b,c,c}) ClickAt(game,point,SDL_BUTTON_RIGHT);
 	SDL_SetModState(SDL_KMOD_NONE);
 	assert(first.buildQueue.size()==2 && first.buildQueue==second.buildQueue);
 	game.Submit({Action::CancelSite,next});
@@ -328,15 +330,15 @@ static void Builders(Game& game)
 	force.plastik = 120;
 	second.selected = false;
 	game.CommandAction(0);
-	click(b);
+	ClickAt(game,b);
 	const auto depot = first.work;
 	assert(depot);
 	game.CommandAction(13);
 	SDL_SetModState(SDL_KMOD_LSHIFT);
-	click({-6,0,106});
+	ClickAt(game,{-6,0,106});
 	SDL_SetModState(SDL_KMOD_NONE);
 	assert(first.buildQueue.size()==1 && game.placement==Game::Placement::Wall);
-	click(b,SDL_BUTTON_RIGHT);
+	ClickAt(game,b,SDL_BUTTON_RIGHT);
 	const auto wall = first.buildQueue.front();
 	assert(m.Assign(0,wall,1ULL<<5));
 	for (int i=0;i<420 && second.work;++i) Step(game,1);
@@ -349,6 +351,125 @@ static void Builders(Game& game)
 	m.DamageBuilding(m.buildings.size()-1,100);
 	assert(!m.projects.contains(depot) && force.plastik==108);
 	assert(!m.Assign(0,depot,1ULL<<4));
+}
+
+static void Clearance(Game& game)
+{
+	auto& m = game.mission;
+	auto& army = m.armies[0];
+	auto& worker = m.roster[4];
+	auto& sarge = m.roster[0];
+	auto& grunt = m.roster[1];
+	auto& jeep = m.roster[5];
+	const Vec3 site{-14,0,106}, start{-14,0,94};
+	auto stand = [](SquadMember& u,Vec3 point) {
+		u.soldier->character.respawn(point);
+		u.order = {point};
+	};
+	// Three neighboring factories. The airfield's preferred departure pad
+	// falls inside the new garage even though none of their cells overlap.
+	m.roster[3].tank->haul.automatic = false;
+	m.Construct(0,Structure::Barracks,{2,0,114});
+	m.Construct(0,Structure::Airfield,{-12,0,124});
+	m.RefreshRoutes();
+	m.Deploy(0,{VehicleKind::Bulldozer},start,start);
+	const Vec3 parked{-11,0,108};
+	m.Deploy(0,{VehicleKind::Jeep},parked,parked);
+	stand(sarge,{-17,0,104});
+	stand(grunt,{-16,0,106});
+	game.SelectGroup(64,false);
+	game.strategy.center = site;
+	game.strategy.zoom = game.strategy.targetZoom = 54;
+	game.strategy.Clamp();
+	game.CommandAction(6);
+	game.rotation = 3;
+	game.mouse = game.Project(site);
+	const auto funds = army.plastik;
+	assert(m.Build(0,site,Structure::Garage,true,{},3));
+	game.Draw();
+	assert(!grunt.order.clearing && !jeep.order.clearing && !worker.work && funds==army.plastik);
+	assert(!m.CanBuild(0,{2,0,114},Structure::Depot));
+	ClickAt(game,site);
+	assert(game.placement==Game::Placement::None);
+	const int id = worker.work;
+	assert(id && army.plastik==funds-Cost(Structure::Garage));
+	auto& job = m.projects.at(id);
+	Step(game,1);
+	assert(!job.progress && job.blocker==Construction::Blocker::Ally);
+	assert(sarge.order.clearing==id && grunt.order.clearing==id && jeep.order.clearing==id);
+	assert(sarge.order.yieldPoint!=grunt.order.yieldPoint);
+	assert(!m.CanBuild(0,site,Structure::Depot));
+	game.Draw();
+	for (int i=0;i<600 && !job.progress;++i) Step(game,1);
+	assert(job.progress && job.blocker==Construction::Blocker::None);
+	auto outside = [&](const SquadMember& u,float radius) {
+		const auto d = u.Position()-site;
+		return std::max(std::abs(d.x),std::abs(d.z))>=6+radius;
+	};
+	assert(outside(grunt,.4f) && outside(sarge,.4f) && outside(jeep,3));
+	assert(!grunt.order.clearing && !jeep.order.clearing);
+	Step(game,850);
+	assert(army.Site(Facility::Garage).built && !worker.work);
+	assert(outside(sarge,.4f) && simplegl::dot(sarge.soldier->brain.velocity,sarge.soldier->brain.velocity)==0);
+	game.Draw();
+	auto& airfield = army.Site(Facility::Airfield);
+	assert(m.tracks.blocked[unsigned(m.tracks.Index(airfield.yard))]);
+	assert(m.Purchase(0,VehicleKind::Huey,{-38,0,108}));
+	m.Produce(0,26);
+	assert(m.roster[6].tank && m.roster[6].Position()!=airfield.yard);
+
+	// Preview and placement leave hostile orders untouched. Workers wait
+	// until the blocker leaves. A possessed friendly also keeps control.
+	const Vec3 point{14,0,106};
+	auto& enemy = m.roster[Mission::squad];
+	stand(enemy,point);
+	worker.tank->patrol.position = {14,0,96};
+	assert(m.Build(0,point,Structure::Depot));
+	const int waiting = worker.work;
+	const Vec3 later{14,0,114};
+	auto& guard = m.roster[2];
+	stand(guard,later);
+	assert(m.Build(0,later,Structure::Depot,false,{},0,1,true));
+	worker.tank->patrol.position = worker.order.goal;
+	m.Work();
+	assert(m.projects.at(waiting).blocker==Construction::Blocker::Enemy);
+	assert(!enemy.order.Yielding() && enemy.order.goal==point && !m.projects.at(waiting).progress);
+	stand(enemy,enemy.soldier->spawn);
+	stand(grunt,point);
+	m.Take(m.Local(),1);
+	m.Work();
+	assert(m.projects.at(waiting).blocker==Construction::Blocker::Manual);
+	assert(!grunt.order.Yielding() && !m.projects.at(waiting).progress);
+	m.Release(m.Local());
+	m.Work();
+	assert(grunt.order.clearing==waiting);
+	Step(game,180);
+	assert(m.projects.at(waiting).progress);
+	assert(!guard.order.Yielding() && guard.order.goal==later);
+	const int queued = worker.buildQueue.front();
+	m.EndProject(waiting,true);
+	m.Work();
+	assert(guard.order.clearing==queued);
+	worker.LeaveWork();
+	Step(game,1);
+	assert(!guard.order.clearing && !m.projects.at(queued).progress);
+
+	// Resume with three dozers. One starts on the site, another idle
+	// dozer also overlaps the edge and must clear it without joining in.
+	m.Deploy(0,{VehicleKind::Bulldozer},later,later);
+	m.Deploy(0,{VehicleKind::Bulldozer},{28,0,102},{28,0,102});
+	game.SelectGroup(64,false);
+	const Vec3 edge = later+Vec3{4,0,0};
+	m.Deploy(0,{VehicleKind::Bulldozer},edge,edge);
+	auto& idle = m.roster[9];
+	game.strategy.center = later;
+	game.strategy.Clamp();
+	ClickAt(game,later,SDL_BUTTON_RIGHT);
+	assert(worker.work==queued && m.roster[7].work==queued && m.roster[8].work==queued);
+	Step(game,1);
+	assert(!idle.work && idle.order.clearing==queued && !m.projects.at(queued).progress);
+	for (int i=0;i<600 && m.projects.contains(queued);++i) Step(game,1);
+	assert(!m.projects.contains(queued) && m.DepotCount(later)>0 && !idle.order.clearing);
 }
 
 static void Foundations(Game& game)
@@ -920,6 +1041,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="minimap") Chart(game);
 	else if (name=="walls") Walls(game);
 	else if (name=="builders") Builders(game);
+	else if (name=="clearance") Clearance(game);
 	else if (name=="foundations") Foundations(game);
 	else if (name=="salvage") Salvage(game);
 	else if (name=="hauling") Hauling(game);

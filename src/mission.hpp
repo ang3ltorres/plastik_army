@@ -175,6 +175,8 @@ struct Order
 	// Grid cells shared with other formation slots on the same side of cover.
 	int approach = -1, returnApproach = -1;
 	int escort = -1;
+	int clearing{}; // Temporary detour for this active construction project.
+	bool Yielding() const { return yieldUntil || clearing; }
 };
 
 struct Construction
@@ -186,6 +188,9 @@ struct Construction
 	unsigned sections = 1;
 	unsigned side{}, builders{};
 	int building = -1;
+	enum class Blocker { None, Ally, Manual, Enemy };
+	Blocker blocker{};
+	bool assigned{};
 	int Value() const { return Cost(type)*int(sections); }
 	static constexpr unsigned wallLimit = 16;
 	// Fixed point keeps both a worker tick and one hit point exact, even
@@ -266,8 +271,8 @@ struct Mission
 	void Defend(Building& turret);
 	void Eliminate(unsigned side);
 	void Casualty(unsigned id);
-	bool CanBuild(int side, simplegl::Vec3 point, Structure type, unsigned turns = 0,
-		const Construction* paid = nullptr, std::uint64_t departing = 0) const;
+	bool CanBuild(int side, simplegl::Vec3 point, Structure type,
+		const Construction* paid = nullptr) const;
 	SquadMember* Builder(unsigned side, std::optional<std::uint64_t> mask = {});
 	std::map<int,Construction> projects;
 	int nextProject = 1;
@@ -279,6 +284,7 @@ struct Mission
 	void NextSection(int id);
 	int LeadingClaim() const;
 	void SyncHillSite();
+	void ClearFootprint(int id, Construction& job);
 	void Work();
 	std::array<Force,4> armies{};
 	std::array<SquadMember,squad*4> roster{};

@@ -11,6 +11,19 @@ using simplegl::Vec2;
 using Phase = Mission::Phase;
 constexpr Color ink{17,30,38}, paper{248,242,211}, lime{143,240,126}, gold{255,197,80}, amber{255,155,83};
 
+static const char* SiteStatus(const Construction& job)
+{
+	switch (job.blocker)
+	{
+		case Construction::Blocker::Enemy: return "Enemy on site";
+		case Construction::Blocker::Manual: return "Move unit off site";
+		case Construction::Blocker::Ally: return "Clearing site";
+		case Construction::Blocker::None: break;
+	}
+	if (!job.assigned) return "Paused";
+	return job.builders ? "Building" : "Driving";
+}
+
 // Built structures and their cursor previews share the same geometry and pose.
 static void DrawBuilding(const DrawContext& context, const Map& map, Structure type, Vec3 p,
 	Color tint, unsigned facing, bool ghost = false, GunPose gun = {})
@@ -425,16 +438,15 @@ void Game::DrawPanel(const DrawContext& context)
 		else if (selectedProject)
 		{
 			const auto& job = m.projects.at(selectedProject);
-			std::snprintf(buf,sizeof buf,"Site   %d%%   HP %d/%d   /   %u working   /   Delete refunds %d PLASTIK   /   Right click to assist",
-				int(job.Fraction()*100),job.Health(),job.MaxHealth(),job.builders,job.Value());
+			std::snprintf(buf,sizeof buf,"%s   %d%%   HP %d/%d   /   %u working   /   Delete refunds %d PLASTIK   /   Right click to assist",
+				SiteStatus(job),int(job.Fraction()*100),job.Health(),job.MaxHealth(),job.builders,job.Value());
 			text(mid,539,buf,gold);
 		}
 		else if (worker!=m.roster.end() && placement==Placement::None)
 		{
 			const auto& job = m.projects.at(worker->work);
-			const char* status = !job.builders ? "Driving" : job.progress ? "Building" : "Clear footprint";
 			std::snprintf(buf,sizeof buf,"%s   %d%%   HP %d/%d   /   %u working   /   %zu queued   /   Shift queue   /   H stop",
-				status,int(job.Fraction()*100),job.Health(),job.MaxHealth(),job.builders,worker->buildQueue.size());
+				SiteStatus(job),int(job.Fraction()*100),job.Health(),job.MaxHealth(),job.builders,worker->buildQueue.size());
 			text(mid,539,buf,gold);
 		}
 		else if (placement==Placement::None && m.Builder(m.Side()))

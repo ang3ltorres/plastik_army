@@ -419,13 +419,30 @@ void Mission::Deliver(unsigned side, ProductionSite& site, float dt)
 	auto& force = armies[side];
 	if (site.production<=0 || (site.production-=dt)>0) return;
 	const auto order = site.queue.front();
-	if (order.vehicle && !YardClear(site.yard,*order.vehicle))
+	// Try another side of the factory if construction blocks the preferred exit.
+	auto exit = site.yard;
+	if (order.vehicle && tracks.blocked[unsigned(tracks.Index(exit))])
+	{
+		const unsigned front = buildings[site.building].facing;
+		for (unsigned turn : {0u,1u,3u,2u})
+		{
+			for (float offset : {0.f,6.f,-6.f,12.f,-12.f})
+			{
+				const auto pad = site.point+Front(front+turn)*14+Front(front+turn+1)*offset;
+				if (Tile(pad)<0 || tracks.blocked[unsigned(tracks.Index(pad))] || !YardClear(pad,*order.vehicle)) continue;
+				exit = pad;
+				break;
+			}
+			if (exit!=site.yard) break;
+		}
+	}
+	if (order.vehicle && (tracks.blocked[unsigned(tracks.Index(exit))] || !YardClear(exit,*order.vehicle)))
 	{
 		site.production = 1.f;
 		if (side==Side()) Notify("Clear the vehicle exit");
 		return;
 	}
-	auto point = map.yard.Surface(site.yard);
+	auto point = map.yard.Surface(exit);
 	if (!order.vehicle && !order.upgrade)
 	{
 		const auto facing = buildings[site.building].facing;
@@ -577,7 +594,7 @@ void Mission::ClearLane(int index, Vec3 travel)
 		// passenger walking up to board can make it take off to yield.
 		if (ally.tank && ally.tank->Airborne()) continue;
 		if (ally.Passenger() || ally.work || (Captain(i) && !mover.tank) || i == index || ally.pilot || !ally.Alive() || (pilots.size()==1 && ally.selected) ||
-			order.patrol || order.yieldUntil) continue;
+			order.patrol || order.Yielding()) continue;
 		const auto at = ally.Position();
 		const auto delta = at-from;
 		const float ahead = simplegl::dot(delta,forward);
@@ -660,7 +677,7 @@ void Mission::Act(int index)
 			if (Range(destination,order.goal)>3.f) order.goal = Ground(destination,tank!=nullptr);
 		}
 	}
-	const auto& goal = order.yieldUntil ? order.yieldPoint : order.goal;
+	const auto& goal = order.Yielding() ? order.yieldPoint : order.goal;
 	// Explicit attacks stop at firing range. Other troops fire on visible
 	// structures opportunistically while carrying out their original order.
 	const auto excluded = tank ? std::span<const std::size_t>(tank->colliders) : std::span<const std::size_t>{};
@@ -703,9 +720,9 @@ void Mission::Act(int index)
 		if (!structure.health || structure.side==index/squad) order.structure = -1;
 	}
 	if (order.focus>=0 && !roster[unsigned(order.focus)].Alive()) order.focus = -1;
-	const bool firing = order.structure>=0 && sight(buildings[unsigned(order.structure)]);
+	const bool firing = !order.clearing && order.structure>=0 && sight(buildings[unsigned(order.structure)]);
 	const bool focused = !firing && order.focus>=0 && visible(order.focus);
-	const bool chase = order.focus>=0 && order.commanded && !order.patrol && !order.yieldUntil;
+	const bool chase = order.focus>=0 && order.commanded && !order.patrol && !order.Yielding();
 	// Reuse a shared approach cell until the target moves a few meters.
 	// When the shot opens up, hold our firing position instead of charging.
 	if (chase && !focused)
@@ -719,12 +736,12 @@ void Mission::Act(int index)
 		}
 	}
 	const auto distance = firing || (focused && chase) ? 0.f : Range(feet,goal);
-	if (order.patrol && distance < 2)
+	if (order.patrol && !order.Yielding() && distance < 2)
 	{
 		std::swap(order.anchor,order.goal);
 		std::swap(order.approach,order.returnApproach);
 	}
-	const int approach = order.yieldUntil ? -1 : order.approach;
+	const int approach = order.Yielding() ? -1 : order.approach;
 	if (Captain(index) && !order.patrol && order.escort<0 && order.focus<0 && order.structure<0 && distance<.9f && !(tank && tank->Airborne()))
 		order.commanded = false;
 	if (tank)
@@ -740,7 +757,7 @@ void Mission::Act(int index)
 				Ground(feet,true) : tracks.Waypoint(feet,goal,approach);
 			path.routeGoal = goal;
 		}
-		if (!tank->Airborne() && !order.yieldUntil && distance>=1) ClearLane(index,path.target-feet);
+		if (!tank->Airborne() && !order.Yielding() && distance>=1) ClearLane(index,path.target-feet);
 	}
 	else
 	{
@@ -755,7 +772,7 @@ void Mission::Act(int index)
 			const float speed = ArmyMen::StanceFor(motion).move_speed;
 			unit.brain.Navigate(map.navigation,feet,goal,motion==Motion::Running ? speed*unit.pace : speed,approach);
 			const auto v = unit.brain.velocity;
-			if (!order.yieldUntil) ClearLane(index,v);
+			if (!order.Yielding()) ClearLane(index,v);
 			if (simplegl::dot(v,v)>.0001f)
 			{
 				unit.brain.facing = std::atan2(v.x,v.z);
@@ -932,11 +949,26 @@ void Mission::Tick(float dt)
 			Casualty(unsigned(i));
 			continue;
 		}
-		if (tank && tank->Collector()) Haul(member);
+		// Keep the original task through a short detour. A guard whose
+		// post became a building stays outside instead of walking back in.
+		auto& order = member.order;
+		if (order.clearing)
+		{
+			const auto it = projects.find(order.clearing);
+			if (member.pilot || it==projects.end() || !it->second.assigned || it->second.progress)
+			{
+				order.clearing = 0;
+				if (Captain(i)) order.commanded = true;
+				const auto& grid = tank ? tracks : map.navigation;
+				if (!member.work && grid.blocked[unsigned(grid.Index(order.goal))])
+					order.goal = order.yieldPoint;
+			}
+		}
+		if (tank && tank->Collector() && !order.clearing) Haul(member);
 		if (tank && tank->Medic() && (ticks+i)%90==0) Assist(*tank);
 		if (member.pilot || member.Passenger()) continue;
 		// The human captain keeps the player's stance and loadout while idle.
-		if (Captain(i) && !member.order.commanded && !member.order.yieldUntil && !(tank && tank->Collector())) continue;
+		if (Captain(i) && !member.order.commanded && !member.order.Yielding() && !(tank && tank->Collector())) continue;
 		unit.brain.cooldown -= dt;
 		if ((ticks+i)%6 == 0) Act(i);
 		if (tank)
