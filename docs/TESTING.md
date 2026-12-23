@@ -27,6 +27,7 @@ xvfb-run -a python3 tools/check_mission.py factories
 xvfb-run -a python3 tools/check_mission.py groups
 xvfb-run -a python3 tools/check_mission.py exits
 xvfb-run -a python3 tools/check_mission.py foundations
+xvfb-run -a python3 tools/check_mission.py conservation
 xvfb-run -a python3 tools/check_mission.py pursuit
 xvfb-run -a python3 tools/check_mission.py battle 2 123
 ```
@@ -48,6 +49,7 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | groups | Three barracks and two airfields, Shift selection and batches, Ctrl-drag, queue balancing, mixed upgrades, refunds, rally on terrain and minimap, destruction, sparse building IDs, all 15 cards, limited funds and camera centering |
 | factories | A second barracks at the southwest edge of Green’s base, resource bounds, simultaneous training, separate rallies and upgrades, cancellations, destruction refunds, stale orders and additional vehicle factories |
 | exits | Nine queued recruits, sealed barracks and garage, side and rear delivery after demolition, blocked Sarge spawn and a paid 20-cell wall |
+| conservation | Count the opening 12,720 plastik, kill and respawn Sarge four times, hit a two-dozer site 144 times, exhaust funds, recycle lost material, resume, cancel and eliminate an army carrying cargo and orders |
 | foundations | Full-height projectile hits, friendly fire protection, focus fire, paused splash damage, exact rebuild time, intact collider on completion, queue advancement, wall gaps and rival hill claims |
 | hill, routes, minimap, walls | Gate opening, construction race, win condition, reference BFS, map clicks, sandbag lines |
 | specialists | Train each role, try every weapon key and replicated equip command, compare rendered portraits across possession, then switch Sarge to the bazooka |
@@ -56,9 +58,21 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | priority | A one-plastik stain by the depot wins over 500 plastik at the truck. Check a second depot, explicit pickup and drop-off commands, destruction and fallback |
 | topup | Three piles fill one truck, the remaining four return alone, and a closed ramp or depleted source ends a detour |
 | depots | HQ and enemy rejection, loss mid-unload, manual control, topping up from a yard object, replacement depot and AI recovery |
-| spill | Destroy a full truck, recover its 115 plastik in two trips, then check a partial wreck merging into an existing pile |
+| spill | Destroy a full truck, recover its 145 plastik in two trips, then check a partial wreck merging into an existing pile |
 | hauling, recovery, mines, medic | Finite collection, danger and replacement, upgrades, mine detection, following and repair |
 | recoil, arcs, effects, audio | Jolt impulse response, aim, impact lifetime, effect cleanup and offline sample mixing |
+
+The `battle`, `idle` and `attack` modes print a breakdown at launch and finish. Each checks the total after every 60 Hz step and aborts with both counts on the first change. The dedicated `conservation` case pins the initial values to this yard. For a longer run, link once with the conservation command above, then reuse the resulting executable from its build directory.
+
+```sh
+cd "${PLASTIK_BUILD_DIR:-build}"
+xvfb-run -a sh -ec '
+  for difficulty in 0 1 2 3 4; do
+    for seed in 123 333 731 2468 1979; do
+      ./mission_check battle "$difficulty" "$seed"
+    done
+  done'
+```
 
 `battle` runs four AI teams. `idle` and `attack` exercise a human side with scripted behavior. The numeric difficulty is 0 through 4, followed by the seed. Use several seeds and record the winner, best hold, time, trucks left and deliveries. A timeout with a unique leader is a valid outcome. Simulation throughput excludes normal frame presentation.
 

@@ -43,7 +43,19 @@ Sarge on a human team waits for your orders. Other infantry engage visible enemi
 
 ## How plastik moves
 
-There are 20 finite objects, including toy guns, robots, watches and dog bowls. Broken soldiers, vehicles, buildings and spilled cargo can also be reclaimed. After five seconds of flying parts, the material becomes a small pile. Nearby piles merge without losing value. Anyone can collect them.
+The demo starts with **12,720 plastik**. Each team owns 660, including 400 in the bank, a 75-plastik HQ, a 60-plastik depot, two 40-plastik grunts and a 45-plastik truck. Sarge drops zero plastik and respawns for free.
+
+| Map object | Count | Plastik each | Total |
+| --- | ---: | ---: | ---: |
+| Water gun | 2 | 600 | 1,200 |
+| Robot | 2 | 600 | 1,200 |
+| Walkie-talkie | 4 | 400 | 1,600 |
+| Dog bowl | 4 | 800 | 3,200 |
+| Battery | 4 | 240 | 960 |
+| Watches, both models | 4 | 480 | 1,920 |
+| **Map stock** | **20** | | **10,080** |
+
+There are 20 finite objects, including toy guns, robots, watches and dog bowls. Broken soldiers, vehicles, buildings and spilled cargo can also be reclaimed. After five seconds of flying parts, the material becomes a small pile. Nearby piles merge without losing value. Anyone can collect them. Vehicles retain the price of their bundled driver even if the driver gets out. A separately trained passenger still carries their own value. Spent and disarmed mines leave their full 15 plastik. A defeated team's remaining money and orders become salvage at its base and factories. Debug grants are the only exception to the fixed supply.
 
 Only a completed friendly resource depot can unload a dump truck and credit your treasury. Neither HQ accepts deliveries. Green rays show loading and gold rays show unloading. If your last depot falls, loaded trucks keep their cargo and wait for another reachable depot. Keep 60 plastik and a bulldozer available to rebuild.
 
@@ -51,23 +63,23 @@ A truck holds **100 plastik**. It extracts 10 plastik per second from both objec
 
 Automatic trucks choose the safe, reachable source closest to their unloading depot, regardless of how much plastik it contains. If you have several depots, a truck uses the nearest reachable friendly one unless you chose a specific depot. With no reachable depot it searches from its own position.
 
-After a partial pickup, an automatic truck checks for another safe object or salvage pile within six cells (24 m). It repeats this after each pickup until full, out of nearby sources or under fire. Long detours around obstacles do not qualify. If destroyed, a truck leaves 15 plastik from its chassis plus every unit still in its bed. A full truck leaves 115, enough for two trips.
+After a partial pickup, an automatic truck checks for another safe object or salvage pile within six cells (24 m). It repeats this after each pickup until full, out of nearby sources or under fire. Long detours around obstacles do not qualify. If destroyed, a truck leaves 45 plastik from its chassis plus every unit still in its bed. A full truck leaves 145, enough for two trips.
 
 Select trucks with **8**. The order line connects each truck to the object or pile it is collecting, then to its delivery depot. Right-click an object or pile to collect it, or a depot to immediately return a partial load. **J** resumes automatic hauling and **H** stops it. You can also possess a truck and park beside a source or a depot.
 
 ## Construction
 
-All four teams can build on any accessible, clear ground, even beside a rival base. Pay only the listed building price. The guide around the preview shows four-metre cells. The entire footprint must fit on suitable terrain inside the map, clear of resources, closed gates, other buildings and reserved construction sites. The central 4 × 4 cells are reserved for the hill HQ.
+All four teams can build on any accessible, clear ground, even beside a rival base. Placing a site reserves its listed price. Protect the build to avoid paying for replacements. The guide around the preview shows four-metre cells. The entire footprint must fit on suitable terrain inside the map, clear of resources, closed gates, other buildings and reserved construction sites. The central 4 × 4 cells are reserved for the hill HQ.
 
 Select one or more bulldozers, choose a building and left-click to place it. **R** rotates the preview clockwise and **Shift + R** turns it back.
 
 - **Clear the site.** You can place a ghost over units. Friendly troops and vehicles move aside when a dozer starts the assignment. A queued order waits its turn. Construction stays at 0% until the footprint is empty. Move possessed units and driverless vehicles yourself. An enemy on the site keeps its orders and can delay your build until it moves or dies.
 - **Build together.** Every selected dozer drives to a work position. Their order lines meet at the current building or wall section. Each one that arrives adds its full build speed. The team pays once when placing the site. The building rises from a pool of plastik as work progresses.
-- **Protect construction.** The first pour of plastik creates the finished building’s full hitbox. A depot at 50% has 18 of its 36 HP. Losing 9 HP sends it back to 25%. Dozers rebuild the lost progress. Even a paused site can be attacked. Right-click an enemy site to focus fire. At zero health the site is lost without a refund and its dozers move on to queued jobs. A wall loses only the section hit. At the summit, fire hits the visible leading claim.
+- **Protect construction.** The first pour of plastik creates the finished building’s full hitbox. A depot at 50% has 18 of its 36 HP. Losing 9 HP sends it back to 25%. That damage knocks 15 plastik into collectible clumps around the site. An active dozer spends from your bank to replace the lost material. Small hits accumulate. A paused site costs nothing until workers return. When replacement funds run out, the crew waits for more plastik and resumes automatically. Even a paused site can be attacked. Right-click an enemy site to focus fire. At zero health the site is lost without a refund and its dozers move on to queued jobs. A wall loses only the section hit. At the summit, fire hits the visible leading claim.
 - **Queue sites.** Hold **Shift** while placing each building or releasing a wall drag. Choose another building with a hotkey or card as needed. Right-click to close the preview. The numbered markers show the first selected working dozer's route. Each dozer keeps its own queue.
 - **Automatic help.** When a dozer finishes its last queued job, it heads to the nearest reachable friendly site within eight cells (32 m). It can pick up a paused foundation, start a paid ghost or join another crew. Each completion triggers another search. A wall drag counts as one project. If there is no nearby work, the dozer parks.
 - **Interrupt and resume.** Moving, pressing **H**, taking control or losing a dozer clears its assignments. Paid sites keep their footprints and progress. Right-click an unfinished site with dozers selected to resume or help. **Shift + right-click** adds it after existing jobs. For a wall, click any unfinished section. **K** also rejoins your team's hill project.
-- **Cancel.** Left-click the unfinished site and press **Delete / Supr** to refund it. Completed wall sections stay built. Losing the hill race refunds unfinished work on the summit. Demolishing a nearby building leaves your other projects intact. Unstarted ghosts are passable.
+- **Cancel.** Left-click the unfinished site and press **Delete / Supr** to refund only its remaining reservation. Completed wall sections stay built. Losing the hill race refunds unfinished work on the summit. Demolishing a nearby building leaves your other projects intact. Unstarted ghosts are passable.
 
 | Key | Building | Cells | Plastik | Purpose |
 | --- | --- | --- | ---: | --- |
