@@ -59,6 +59,8 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets) :
 	for (auto& box : yard.scenery) navigation.Block(box.center,box.half,1.1f);
 	ring = renderer.create_mesh(CaptureRing());
 	puddle = renderer.create_mesh(Puddle());
+	auto trap = simplegl::load_gltf((assets+"mine.glb").c_str(),{.load_normals=true,.load_textures=true});
+	mine = CreateTeamMesh(renderer,trap);
 	auto& jeep = models[0].emplace(renderer,(assets+"jeep.glb").c_str(),DriveType::Wheels);
 	const auto helicopter = assets+"huey.glb";
 	auto& huey = models[1].emplace(renderer,helicopter.c_str());

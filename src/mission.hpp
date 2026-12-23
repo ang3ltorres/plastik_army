@@ -119,11 +119,22 @@ struct Pickup
 	float Distance(simplegl::Vec3 from) const;
 };
 
+struct Mine
+{
+	static constexpr int price = 15;
+	static constexpr int armTicks = 120;
+	static constexpr float detection = 21.f, sweep = 7.f;
+	simplegl::Vec3 point;
+	unsigned side, seen;
+	int armed;
+	bool Visible(unsigned viewer) const { return seen & (1u<<viewer); }
+};
+
 struct Force
 {
 	int score{}, plastik = 400, kills{}, delivered{}, recycled{}, trips{};
 	bool eliminated{};
-	int trained{};
+	int trained{}, mineAlert{};
 	float sargeWait{};
 	int strength = 3, depotsBuilt{}, purchases{}, builders{};
 	float boost{};
@@ -196,6 +207,10 @@ struct Mission
 	unsigned DepotCount(simplegl::Vec3 point) const;
 	void KillSelected(unsigned side, std::uint64_t mask);
 	std::vector<Building> buildings;
+	std::vector<Mine> mines;
+	bool Plant(SquadMember& driver);
+	void Sweep();
+	void Splash(Team side, simplegl::Vec3 point, float radius, int damage, int armorDamage);
 	std::vector<unsigned char> terrainCells, vehicleCells;
 	void Construct(unsigned side, Structure type, simplegl::Vec3 point, unsigned turns = 0);
 	void RefreshRoutes();
@@ -245,7 +260,7 @@ struct Mission
 	void Collect(Tank& truck);
 	struct SoundEvent
 	{
-		enum Type { Gather, Deposit, Complete, Explosion, Gates } type;
+		enum Type { Gather, Deposit, Complete, Explosion, Gates, Plant, Detect } type;
 		simplegl::Vec3 point;
 	};
 	std::vector<SoundEvent> sounds;

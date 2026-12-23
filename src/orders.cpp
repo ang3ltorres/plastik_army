@@ -189,6 +189,19 @@ void Game::Execute(unsigned slot, Command command)
 	auto& player = *m.pilots[slot];
 	const unsigned side = unsigned(player.team);
 	if (m.armies[side].eliminated) return;
+	if (command.action==Action::Plant)
+	{
+		bool placed = false;
+		if (player.controlled>=0) placed = m.Plant(m.roster[unsigned(player.controlled)]);
+		else if (!player.InControl())
+			for (unsigned i=0;i<Mission::squad;++i)
+			{
+				auto& member = m.roster[side*Mission::squad+i];
+				if ((command.Mask() & (1ULL<<i)) && !member.pilot) placed |= m.Plant(member);
+			}
+		if (local) m.Notify(placed ? "Mine planted   /   Arms in 2s" : "Jeep needs clear ground, 15 PLASTIK and 8s to reload");
+		return;
+	}
 	if (command.action==Action::TakeDefense)
 	{
 		if (m.TakeDefense(player,unsigned(command.arg)))

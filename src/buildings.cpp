@@ -364,6 +364,7 @@ void Mission::Eliminate(unsigned side)
 {
 	auto& force = armies[side];
 	force.eliminated = true;
+	std::erase_if(mines,[side](const Mine& mine) { return mine.side==side; });
 	for (auto& body : map.tanks)
 		if (unsigned(body.actor->team)==side) body.actor->Damage(body.actor->armor);
 	for (unsigned i=side*squad;i<(side+1)*squad;++i)

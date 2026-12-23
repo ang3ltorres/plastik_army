@@ -78,7 +78,7 @@ public:
 	const VehicleSpec& spec;
 	float rotor{};
 	float roll{}, previousRoll{}, steering{};
-	int cargo{};
+	int cargo{}, nextMine{};
 	static constexpr int capacity = 40;
 	float tipping{};
 	struct Haul

@@ -104,6 +104,18 @@ void Game::DrawMission(const DrawContext& context)
 		Flow(context,map.cube,dump ? bed : v.haul.beam,dump ? v.haul.beam : bed,
 			dump ? gold : lime,float(v.haul.progress)/60);
 	}
+	for (const auto& mine : m.mines)
+	{
+		if (!mine.Visible(m.Side())) continue;
+		const auto model = simplegl::translation(mine.point+Vec3{0,.05f,0});
+		context.DrawMesh(map.mine,model,TeamColor(Team(mine.side)),false);
+		if (m.Strategic() || mine.side!=m.Side())
+		{
+			const float radius = .17f+.02f*std::sin(float(m.ticks)*.1f);
+			const auto color = mine.side!=m.Side() ? Color{255,78,45} : mine.armed>m.ticks ? gold : lime;
+			context.DrawMesh(map.ring,model*simplegl::scaling({radius,1,radius}),color,false);
+		}
+	}
 	// Hide the local roof and shield only for the last part of the camera flight.
 	const auto hidden = flight.Active() ? (flight.progress>.86f ? flight.defense : std::nullopt) : m.Local().defense;
 	for (std::size_t i=0;i<m.buildings.size();++i)
@@ -331,10 +343,18 @@ void Game::DrawPanel(const DrawContext& context)
 		{
 			auto& v = *driver->tank;
 			const char* status = !v.haul.automatic ? "Stopped" : v.haul.returning ? "Returning" :
-				v.haul.progress ? "Loading" : v.haul.source ? "Collecting" : "Searching";
+				v.haul.progress ? "Loading" : v.haul.source ? "Collecting" : v.haul.escort ? "Need escort" : "Searching";
 			std::snprintf(buf,sizeof buf,"%s   %d/%d PLASTIK   /   Right click salvage   /   J auto   /   H stop   /   Tab drive",status,v.cargo,Tank::capacity);
 			text(mid,539,buf,gold);
 		}
+		else if (placement==Placement::None && selected==1 && std::ranges::any_of(m.roster,[](const auto& u){
+			return u.selected && u.tank && u.tank->kind==VehicleKind::Jeep;
+		}))
+			text(mid,539,"Jeep   /   X drop mine   /   15 PLASTIK   /   Arms in 2s   /   Tab drive",gold);
+		else if (placement==Placement::None && selected==1 && std::ranges::any_of(m.roster,[](const auto& u){
+			return u.selected && !u.tank && u.soldier->rank==Rank::Sweeper;
+		}))
+			text(mid,539,"Mine Sweeper   /   Detect within 21 m   /   Approach within 7 m to disarm",gold);
 		else if (worker!=m.roster.end() && placement==Placement::None)
 		{
 			const auto& job = *worker->work;
@@ -562,9 +582,11 @@ void Game::DrawPanel(const DrawContext& context)
 			seat==1 ? "Right sight   Left fire   R reload   E exit   Tab command" :
 			vehicle && vehicle->Collector() ? "WASD drive   /   Park beside an object or depot   /   E exit   /   Tab auto" :
 			vehicle && vehicle->Builder() ? "Remote control   /   WASD drive   /   Tab command" :
+			vehicle && vehicle->kind==VehicleKind::Jeep ? "WASD drive   X drop mine 15 PLASTIK   E exit   Tab command" :
 			driverOnly && !vehicle->Airborne() ? "W/S drive   A/D turn   E dismount   Tab command" :
 			vehicle ? (vehicle->Airborne() ? "WASD fly   Right sight   Space climb   Ctrl land   E exit" :
 			"W/S drive    A/D turn    Right sight    E dismount    Tab command") :
+			player.rank==Rank::Sweeper ? "Detect within 21 m   Approach within 7 m to disarm   Tab command" :
 			player.rank==Rank::Sarge ? "9 pistol   1-8 weapons   Shift run   R reload   E board   Tab command" :
 			"1-8 weapons   Shift run   R reload   Right aim   E board   Tab command");
 	}

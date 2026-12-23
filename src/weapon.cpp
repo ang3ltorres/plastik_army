@@ -127,32 +127,8 @@ void ShotEffects::Update(Mission& mission, float seconds)
 					projectile.position-projectile.direction*.08f,damage,radius);
 			}
 			if (radius)
-			{
-				const auto blast = projectile.position - projectile.direction*.08f;
-				const auto splash = [&](ArmyMen& unit) {
-					if (!unit.health || unit.team == projectile.team) return;
-					const auto delta = unit.character.feet()+simplegl::Vec3{0,.8f,0}-blast;
-					const float d = std::sqrt(simplegl::dot(delta,delta));
-					if (d >= radius || map.Physics().cast_ray(blast,delta)) return;
-					unit.attacker = projectile.team;
-					unit.lastHit = delta*(5.f/std::max(d,.1f));
-					const int damage = projectile.weapon == Weapon::Flame ? 1 : int(6*(1-d/radius))+1;
-					for (int i=0; i<damage; ++i) unit.Hit();
-				};
-				for (auto* unit : map.units) if (unit->Active()) splash(*unit);
-				for (auto& pilot : mission.pilots) if (!pilot->mounted) splash(*pilot);
-				for (auto& vehicle : map.tanks)
-				{
-					auto& actor = *vehicle.actor;
-					if (!actor.armor || actor.team == projectile.team || radius < 2) continue;
-					const auto delta = actor.patrol.position+simplegl::Vec3{0,1,0}-blast;
-					if (simplegl::dot(delta,delta) > radius*radius) continue;
-					std::optional<std::size_t> blocker;
-					if (map.Physics().cast_ray(blast,delta,&blocker) && blocker != vehicle.hull && blocker != vehicle.turret) continue;
-					actor.attacker = projectile.team;
-					actor.Damage(4);
-				}
-			}
+				mission.Splash(projectile.team,projectile.position-projectile.direction*.08f,
+					radius,projectile.weapon==Weapon::Flame ? 0 : 6,radius>=2 ? 4 : 0);
 			projectile.remaining = 0.0f;
 			const auto point = projectile.position - projectile.direction*.08f;
 			if (radius>=2.f) Explode({point,radius});
@@ -191,4 +167,38 @@ void WeaponView::DrawHeld(const DrawContext& context, Weapon equipped, simplegl:
 	static const auto mount = simplegl::translation({0.043f, 1.28f, -0.37f})
 		* simplegl::rotation_y(0.41f) * simplegl::scaling({0.85f, 0.85f, 0.85f});
 	context.DrawMesh(meshes[unsigned(equipped == Weapon::Auto || equipped == Weapon::Sniper || equipped==Weapon::Sidearm ? Weapon::Rifle : equipped)], body * mount, tint, false);
+}
+
+// An obstruction absorbs the splash. A vehicle's own collider is a valid
+// hit, so the ray may stop on either hull or turret. Flying aircraft clear
+// a ground blast by altitude without a separate immunity rule.
+void Mission::Splash(Team side, simplegl::Vec3 point, float radius, int damage, int armorDamage)
+{
+	const auto hit = [&](ArmyMen& unit) {
+		if (!unit.health || unit.team==side) return;
+		const auto delta = unit.character.feet()+simplegl::Vec3{0,.8f,0}-point;
+		const float d2 = dot(delta,delta);
+		if (d2>=radius*radius || map.physics.cast_ray(point,delta)) return;
+		const float d = std::sqrt(d2);
+		unit.attacker = side;
+		unit.lastHit = delta*(5.f/std::max(d,.1f));
+		const int wounds = int(float(damage)*(1-d/radius))+1;
+		for (int i=0;i<wounds;++i) unit.Hit();
+	};
+	for (auto* unit : map.units) if (unit->Active()) hit(*unit);
+	for (auto& pilot : pilots) if (!pilot->mounted) hit(*pilot);
+	if (!armorDamage) return;
+	for (auto& vehicle : map.tanks)
+	{
+		auto& actor = *vehicle.actor;
+		if (!actor.armor || actor.team==side) continue;
+		const auto delta = actor.patrol.position+simplegl::Vec3{0,1,0}-point;
+		if (dot(delta,delta)>radius*radius) continue;
+		std::optional<std::size_t> blocker;
+		if (map.physics.cast_ray(point,delta,&blocker) && blocker!=vehicle.hull && blocker!=vehicle.turret) continue;
+		actor.attacker = side;
+		actor.Damage(armorDamage);
+		if (actor.armor && armorDamage>4)
+			actor.Impulse({0,2100,0},point);
+	}
 }

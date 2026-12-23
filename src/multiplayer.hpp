@@ -21,7 +21,7 @@ struct MultiplayerOptions
 // costs, ownership, range, occupancy and cooldowns on the assigned tick.
 enum class Action : std::uint32_t
 {
-	Move, Patrol, Hold, Delete, Demolish, Supply, Haul, Train, Upgrade, Rally, Buy, Build, Wall,
+	Move, Patrol, Hold, Delete, Demolish, Supply, Haul, Plant, Train, Upgrade, Rally, Buy, Build, Wall,
 	Take, TakeDefense, Release, Board, Equip, Jump, Crouch, Prone, Reload, Input, Shoot,
 	// Host-only messages.
 	Participants, Check, Welcome, Advance

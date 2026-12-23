@@ -284,6 +284,54 @@ static void Effects(Game& game)
 	assert(fx.bursts[0].blast.radius==0);
 }
 
+static void Mines(Game& game)
+{
+	auto& m = game.mission;
+	auto& force = m.armies[0];
+	const Vec3 start{0,0,92};
+	m.Deploy(0,{VehicleKind::Jeep},start,start);
+	game.SelectGroup(8,false);
+	assert(m.roster[4].selected);
+	SDL_Event key{.type=SDL_EVENT_KEY_DOWN};
+	key.key.scancode = SDL_SCANCODE_X;
+	game.MissionEvent(key);
+	game.MissionEvent(key);
+	assert(m.mines.size()==1 && force.plastik==400-Mine::price);
+	const auto target = m.mines[0].point;
+	assert(m.mines[0].Visible(0) && !m.mines[0].Visible(1));
+	auto& enemy = *m.roster[Mission::squad+1].soldier;
+	enemy.character.respawn(target);
+	m.Sweep();
+	assert(m.mines.size()==1 && enemy.health==4);
+	m.ticks = Mine::armTicks;
+	enemy.character.respawn(target+Vec3{8,0,0});
+	m.Deploy(1,{.rank=Rank::Sweeper},target+Vec3{15,0,0},target);
+	auto& scout = *m.roster[Mission::squad+4].soldier;
+	m.Sweep();
+	assert(m.mines.size()==1 && m.mines[0].Visible(1) && !m.mines[0].Visible(2));
+	enemy.character.respawn(target);
+	scout.character.respawn(target+Vec3{6,0,0});
+	m.Sweep();
+	assert(m.mines.empty() && enemy.health==4);
+	scout.character.respawn(target+Vec3{50,0,0});
+	m.ticks = 480;
+	game.ToggleControl(4);
+	game.MissionEvent(key);
+	assert(m.mines.size()==1 && force.plastik==400-Mine::price*2);
+	m.ticks += Mine::armTicks;
+	m.roster[1].soldier->character.respawn(target+Vec3{0,0,1});
+	enemy.character.respawn(target+Vec3{10,0,0});
+	m.Sweep();
+	assert(m.mines.size()==1);
+	enemy.character.respawn(target);
+	m.Sweep();
+	assert(m.mines.empty() && !enemy.health && m.roster[1].Actor().health==4);
+	assert(m.armies[1].mineAlert>m.ticks && m.map.explosions.size()==1);
+	Step(game,1);
+	assert(game.shot_effects.nextBurst==1 && force.plastik==400-Mine::price*2);
+	game.Draw();
+}
+
 static void Audio(Game& game)
 {
 	simplegl::AudioEngine offline({.device=false});
@@ -326,6 +374,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="hauling") Hauling(game);
 	else if (name=="recovery") Recovery(game);
 	else if (name=="specialists") Specialists(game);
+	else if (name=="mines") Mines(game);
 	else if (name=="recoil") Recoil(game);
 	else if (name=="effects") Effects(game);
 	else if (name=="audio") Audio(game);

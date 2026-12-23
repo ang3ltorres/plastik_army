@@ -866,6 +866,7 @@ void Mission::Tick(float dt)
 		Produce(side,dt);
 	}
 	if (ticks%300 == 0) ServiceClinics();
+	if (!mines.empty() && ticks%4==0) Sweep();
 	for (unsigned side=0;side<armies.size();++side)
 		if (!Human(side) && !armies[side].eliminated && ticks>=commanders[side].nextThink)
 			commanders[side].Update(*this,side);

@@ -38,7 +38,7 @@ public:
 	void UpdateCollisions();
 
 	Yard yard;
-	simplegl::Mesh3D ring, puddle;
+	simplegl::Mesh3D ring, puddle, mine;
 	std::array<BuildingModel,unsigned(Structure::HQ)+1> structures;
 	simplegl::PhysicsWorld physics;
 	std::vector<Remains> remains;

@@ -407,6 +407,11 @@ bool Game::MissionEvent(const SDL_Event& event)
 	}
 	const bool spectating = m.armies[m.Side()].eliminated;
 	if (spectating && key && code!=SDL_SCANCODE_HOME) return true;
+	if (code==SDL_SCANCODE_X && !debugMenu && !flight.Active())
+	{
+		Submit({Action::Plant});
+		return true;
+	}
 	if (code == SDL_SCANCODE_TAB) { debugMenu=false; ToggleControl(); return true; }
 	if (!m.Strategic())
 	{

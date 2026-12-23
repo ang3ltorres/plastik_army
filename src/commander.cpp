@@ -33,7 +33,7 @@ struct Report
 {
 	int trucks{}, dozers{}, guns{}, fighters{}, air{}, heavy{}, wounded{}, empty{};
 	int invaders{}, threat = -1, nearHill{}, siege{}, enemyAir{}, escort{};
-	bool building{}, claiming{};
+	bool building{}, claiming{}, enemyJeep{};
 	std::array<int,unsigned(Structure::HQ)+1> bases{};
 	std::array<int,std::size(infantry)> roles{};
 
@@ -65,6 +65,7 @@ struct Report
 				if (u.tank && !u.tank->Armed()) continue;
 				const float range = Distance(at,home);
 				if (u.tank && u.tank->Airborne() && range<125) ++enemyAir;
+				if (u.tank && u.tank->kind==VehicleKind::Jeep) enemyJeep = true;
 				if (range<60) ++invaders;
 				if (range<nearest) { nearest = range; threat = int(i); }
 				continue;
@@ -251,6 +252,9 @@ static void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strateg
 	}
 	if (m.ticks<bot.nextRecruit || !barracks.queue.empty()) return;
 	auto role = ChooseRecruit(bot,report,barracks.upgraded,attack);
+	if (!report.roles[unsigned(Rank::Sweeper)] && report.fighters>=4 &&
+		(force.mineAlert>m.ticks || (report.enemyJeep && m.difficulty>=Difficulty::Hard)))
+		role = Rank::Sweeper;
 	const int budget = force.plastik-(report.fighters<4 ? replacement : reserve);
 	if (Spec(role).price>budget) role = Rank::Grunt;
 	if (Spec(role).price<=budget && m.Recruit(id,role))
@@ -289,6 +293,28 @@ static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy
 		auto& u = m.roster[side*Mission::squad+slot];
 		if (!u.Alive() || u.pilot || u.Passenger() || (u.tank && !u.tank->Armed())) continue;
 		const bool vehicle = u.tank;
+		if (vehicle && u.tank->kind==VehicleKind::Jeep && m.difficulty>=Difficulty::Normal &&
+			m.ticks>=bot.nextTrap && m.armies[side].plastik>=plan.reserve+90)
+		{
+			const auto at = u.Position();
+			const auto radius = Distance(at,Yard::summit);
+			if (((radius<90 && radius>64) || (holding && radius>17 && radius<44)) && m.Plant(u))
+				bot.nextTrap = m.ticks+60*30;
+		}
+		if (!vehicle && u.soldier->rank==Rank::Sweeper)
+		{
+			const Mine* detected = nullptr;
+			float nearest = 80;
+			for (const auto& mine : m.mines)
+			{
+				if (mine.side==side || !mine.Visible(side)) continue;
+				const float d = Distance(mine.point,u.Position());
+				if (d<nearest) { nearest=d; detected=&mine; }
+			}
+			const auto destination = detected ? detected->point : f*(m.Open() ? -36.f : -78.f);
+			u.order = {m.Ground(destination)};
+			continue;
+		}
 		const auto lane = r*((count%2 ? -1.f : 1.f)*(4+4*float((count/2)%4)));
 		const bool guard = count<defend && (slot!=0 || threatened || !m.Open());
 		Vec3 anchor{};
