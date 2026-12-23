@@ -50,9 +50,17 @@ Single-site commands carry a permanent building index. For a group, `Game::Facto
 
 ## Opponents and victory
 
-`commander.cpp` takes one report per planning decision. It counts queued and deployed forces, checks enemy pressure, selects construction sites in a team-relative coordinate frame and reserves funds for a replacement collector and summit attempt. A second pass assigns guards, escorts, raids, assembly positions and siege formations. The five strategies vary cadence, reserves and composition. Bot orders go through the same production, construction and supply methods as player orders. No OpenRA code or runtime is used.
+`commander.cpp` takes one report per planning decision. It counts queued and deployed forces, checks enemy pressure, selects construction sites in a team-relative coordinate frame and reserves funds for a replacement collector and summit attempt. A second pass assigns guards, escorts, raids, assembly positions and siege formations. The five strategies vary cadence, reserves and composition. Bot orders go through the same production and construction methods as player orders. No OpenRA code or runtime is used.
 
 `Mission::Capture` opens the gates after 300 seconds and records the owner's continuous hold. Demolition resets the active clock. The longest completed whole-second hold remains for timeout scoring. Eliminated teams cannot win. Solo defeat ends the local round. An eliminated LAN host continues simulating and serving other players.
+
+## Tent support and routing
+
+`Mission::ServiceTents` in `support.cpp` runs every 30 simulation ticks. Clinics participate every tenth pulse. Coverage is collected per roster slot before applying health and ammo. Crew members receive personal ammo, and only the driver slot services the vehicle weapon. The nearest refill event per listener uses the existing spatial audio pool. The tent models share the team material pipeline. A separate mesh holds the roof markings.
+
+`Mission::SeekAmmo` builds a multi-source distance search on demand. Each team has one lazy table for infantry and one for ground vehicles. A table stores one 16-bit destination per cell. The search starts on open cells within 10 m of each finished friendly tent to allow for arrival tolerance inside the 11 m ring. Grid changes invalidate the tables. Completing an existing foundation also invalidates them. Aircraft select the closest tent by horizontal distance. Fighters tighten their orbit to 8.5 m while resupplying.
+
+A temporary movement order preserves the original focus, escort, patrol and formation data. Returning units skip combat and new AI squad assignments. Possession clears the detour. Destroyed sites lose coverage and routes are recomputed on the next staggered unit update.
 
 ## Combat and rendering
 
@@ -64,4 +72,4 @@ Single-site commands carry a permanent building index. For a group, `Game::Facto
 
 ## LAN
 
-`multiplayer.cpp` runs host-ordered input replication over simplegl's ENet transport. The host assigns slots, shares seed, participants, difficulty and team layout, and releases commands for fixed ticks. Clients replay the history on late joins. The host checks mission state every 120 ticks. Protocol `0x4b4f5411` adds grouped factory targets and the one-per-factory training command. Checksums include building ownership, project IDs, clearance assignments, factory queues and rally points, equipped weapons, the next construction ID, paid projects, progress and individual queues. Bump it when changing the wire format or command meanings. Use matching Linux builds and local content on a trusted LAN. State checks detect divergence. There is no snapshot correction, platform-independent physics guarantee or public matchmaking.
+`multiplayer.cpp` runs host-ordered input replication over simplegl's ENet transport. The host assigns slots, shares seed, participants, difficulty and team layout, and releases commands for fixed ticks. Clients replay the history on late joins. The host checks mission state every 120 ticks. Protocol `0x4b4f5413` includes the new tent building type and removes the global supply action. Checksums include building ownership, project IDs, clearance assignments, factory queues and rally points, equipped weapons, reserves, ammo destinations, the next construction ID, paid projects, progress and individual queues. Bump it when changing the wire format or command meanings. Use matching Linux builds and local content on a trusted LAN. State checks detect divergence. There is no snapshot correction, platform-independent physics guarantee or public matchmaking.

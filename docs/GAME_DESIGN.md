@@ -36,7 +36,6 @@ Four armies fight over a raised backyard patio. From the strategy view you can r
 | P then right click, H | Patrol a route, hold position |
 | Double click, Tab, C | Possess clicked unit or defense, toggle direct control, take Sarge |
 | Delete / Supr | Destroy selected units or a single building. Select one building before demolition. Demolishing home HQ eliminates your team |
-| F | Spend 30 plastik to heal and resupply troops and repair up to 8 armor. Cooldown 35 seconds |
 | F11 | Toggle fullscreen |
 | Esc, F5 | Solo pause or resume, restart from pause. Esc leaves an active LAN match |
 
@@ -63,7 +62,8 @@ Buy adjacent free plots with **B** for 25 plastik. Each 20 × 20 plot has 25 cel
 | --- | --- | --- | ---: | --- |
 | G | Depot | 1 × 1 | 60 | Shorter unloading route |
 | L | Sandbag wall | 1 × 1 | 12 each | Click one or drag a straight line across owned plots. The dozer builds it section by section |
-| T | Clinic | 2 × 2 | 45 | Health, armor and ammunition every five seconds nearby |
+| T | Field clinic | 2 × 2 | 45 | Restore 1 health or 2 armor and one spare magazine every five seconds |
+| E | Ammo tent | 1 × 1 | 35 | Restore one spare magazine per weapon every half second |
 | U | AA gun | 2 × 2 | 85 | Automatic air defense out to 48 |
 | I | Guard tower | 2 × 2 | 75 | Elevated ground defense out to 42 |
 | O | Pillbox | 2 × 2 | 65 | Rapid ground fire out to 26 |
@@ -73,6 +73,14 @@ Buy adjacent free plots with **B** for 25 plastik. Each 20 × 20 plot has 25 cel
 | K | Hill HQ | 4 × 4 | 75 | Summit objective |
 
 Automatic defenses need no soldier. You can possess them with Tab or double click and shoot manually. Their normal cooldowns still apply. Destroyed buildings lose their collision and services immediately. Empty affected plots return to neutral ownership.
+
+## Field support
+
+Select a bulldozer and press **E** for the small tent with brass markings or **T** for the large tent with white crosses. Both have an 11 m radius. E still boards or leaves a vehicle during direct control. The gold ring covers friendly troops, armed vehicles, crews and aircraft overhead. Clinics serve troops and vehicles near the ground. Only finished structures provide service. Overlapping zones never double the refill rate.
+
+A gold magazine icon flashes when supplies arrive. The nearest delivery produces one positional sound per pulse. An empty weapon starts a normal reload. A partially used magazine stays in the gun. Sarge can also replenish stowed weapons.
+
+When the last round and all reserves are gone, autonomous troops and armed vehicles seek the nearest reachable friendly ammo tent. Select a returning unit to see its gold route. A detour preserves its orders until its weapon is loaded and reserves are full. Take direct control to steer it yourself. Your idle Sarge stays under your command. Keep a tent close to the front so units spend less time walking back. Each team must build and protect its own support buildings.
 
 ## Training
 
@@ -120,6 +128,6 @@ The driver also controls the gun when alone in a tank, jeep, plane or helicopter
 
 ## Opponents and sandbox
 
-The five settings change how soon commanders react, save, expand and attack. Higher levels protect collectors, counter air and mine threats, raid neighboring bases and regroup before a new push. AI players use the same queues and finite economy. A human player taking a team over LAN replaces that team's strategic planner.
+The five settings change how soon commanders react, save, expand and attack. Higher levels protect collectors, counter air and mine threats, raid neighboring bases and regroup before a new push. AI players use the same queues and finite economy. They build an ammo tent near their departure road as they mobilize. A team with empty weapons can prioritize a replacement while saving enough for a new dump truck. A human player taking a team over LAN replaces that team's strategic planner.
 
 Launch solo with `--cheats` and press F3 in command view. Select a team swatch, then Troops or Fleet. Click a card and place that unit on clear ground as often as needed. The +500 button funds the chosen side. Sarge remains unique. Right click, Esc or F3 closes the panel. Normal population limits still apply.
