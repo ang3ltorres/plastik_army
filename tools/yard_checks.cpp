@@ -20,7 +20,7 @@ static void Step(Game& game, int count)
 
 static SquadMember& TrainBuilder(Game& game)
 {
-	game.selectedSite = Facility::HQ;
+	game.selectedSite = &game.mission.armies[0].Site(Facility::HQ);
 	game.Train({VehicleKind::Bulldozer});
 	Step(game,750);
 	game.SelectGroup(64,false);
@@ -171,7 +171,7 @@ static void Chart(Game& game)
 	const auto& site = game.map.yard.resources.front();
 	command(site.shape.center);
 	assert(m.roster[3].tank->haul.assigned==1);
-	game.selectedSite = Facility::HQ;
+	game.selectedSite = &game.mission.armies[0].Site(Facility::HQ);
 	command({12,0,115});
 	assert(std::abs(m.armies[0].Site(Facility::HQ).rally.x-12)<=2);
 	SDL_Event key{.type=SDL_EVENT_KEY_DOWN};
@@ -472,6 +472,98 @@ static void Clearance(Game& game)
 	assert(!m.projects.contains(queued) && m.DepotCount(later)>0 && !idle.order.clearing);
 }
 
+// Green's southwest 3x3 plot beside the long salvage toy. The first
+// barracks and garage are already operating on the north edge.
+static void Factories(Game& game)
+{
+	auto& m = game.mission;
+	auto& army = m.armies[0];
+	auto& truck = *m.roster[3].tank;
+	truck.haul.automatic = false;
+	army.plastik = 710;
+	const Vec3 point{-10,0,150}, start{-14,0,118};
+	m.Construct(0,Structure::Garage,{-14,0,106},2);
+	m.Construct(0,Structure::Barracks,{14,0,106},2);
+	m.RefreshRoutes();
+	auto& first = army.Site(Facility::Barracks);
+	m.Deploy(0,{VehicleKind::Bulldozer},start,start);
+	game.SelectGroup(64,false);
+	assert(m.Build(0,point,Structure::Barracks,true,{},2));
+	assert(!m.CanBuild(0,{-10,0,154},Structure::Barracks));
+	for (auto& toy : m.map.yard.resources)
+		if (toy.point.x==-14 && toy.point.z==160)
+		{
+			truck.haul.source = 1+int(&toy-m.map.yard.resources.data());
+			toy.remaining = Tank::capacity;
+			m.Collect(truck);
+		}
+	assert(m.CanBuild(0,{-10,0,154},Structure::Barracks));
+	game.strategy.center = {-6,0,132};
+	game.strategy.zoom = game.strategy.targetZoom = 76;
+	game.strategy.Clamp();
+	game.CommandAction(8);
+	game.rotation = 2;
+	game.mouse = game.Project(point);
+	game.Draw();
+	ClickAt(game,point);
+	assert(m.roster[4].work && army.plastik==650);
+	assert(!m.CanBuild(0,point,Structure::Barracks));
+	assert(m.CanBuild(0,{2,0,118},Structure::Barracks));
+	for (int i=0;i<1500 && m.roster[4].work;++i) Step(game,1);
+	assert(!m.roster[4].work && first.built);
+	ClickAt(game,point);
+	const auto* second = game.selectedSite;
+	assert(second && second!=&first && second->type==Facility::Barracks && second->point==point);
+	const auto oldRally = first.rally;
+	ClickAt(game,{-32,0,136},SDL_BUTTON_RIGHT);
+	assert(first.rally==oldRally && second->rally!=oldRally);
+	game.Train({});
+	ClickAt(game,first.point);
+	assert(game.selectedSite==&first);
+	game.Train({});
+	assert(first.queue.size()==1 && second->queue.size()==1);
+	m.Produce(0,11);
+	assert(m.roster[5].order.goal==oldRally && m.roster[6].order.goal==second->rally);
+
+	ClickAt(game,point);
+	game.Train(game.TrainingOption(3));
+	assert(second->Upgrading() && !first.Upgrading());
+	m.Produce(0,26);
+	assert(second->upgraded && !first.upgraded && game.ActionCount()==7);
+	game.Train({.rank=Rank::Bazooka});
+	game.Draw();
+	const int id = int(first.building);
+	game.Submit({Action::Train,-1,id});
+	game.Submit({Action::Train,-1,int(army.Site(Facility::Garage).building)});
+	game.Submit({Action::Cancel,-1,int(second->building)});
+	assert(first.queue.size()==1 && second->queue.size()==1 && army.Site(Facility::Garage).queue.empty());
+	const int funds = army.plastik;
+	m.DamageBuilding(first.building,999);
+	assert(army.plastik==funds+Spec(Rank::Grunt).price && second->queue.size()==1);
+	assert(&army.Site(Facility::Barracks)==second);
+	m.Construct(0,Structure::Barracks,{14,0,106});
+	game.Submit({Action::Train,-1,id}); // Late command for the destroyed building.
+	assert(first.built && first.queue.empty() && !first.upgraded && second->upgraded);
+	m.Produce(0,26);
+	assert(m.roster[7].soldier->rank==Rank::Bazooka && m.roster[7].order.goal==second->rally);
+
+	// Extra vehicle factories receive the right cards and separate queues.
+	for (auto type : {Structure::Garage,Structure::Airfield})
+	{
+		auto& original = army.Site(SiteType(type));
+		if (!original.built) m.Construct(0,type,{34,0,132});
+		m.Construct(0,type,type==Structure::Garage ? Vec3{-32,0,108} : Vec3{-36,0,144});
+		auto& extra = army.sites.back();
+		game.selectedSite = &extra;
+		const auto order = game.TrainingOption(0);
+		assert(order.Site()==extra.type && order.vehicle);
+		game.Train(order);
+		assert(extra.queue.size()==1 && original.queue.empty());
+		game.Submit({Action::Cancel,order.Code(),int(extra.building)});
+		assert(extra.queue.empty());
+	}
+}
+
 static void Foundations(Game& game)
 {
 	auto& m = game.mission;
@@ -694,7 +786,7 @@ static void Specialists(Game& game)
 	m.Construct(0,Structure::Barracks,{-10,0,110});
 	m.RefreshRoutes();
 	force.plastik = 1100;
-	game.selectedSite = Facility::Barracks;
+	game.selectedSite = &game.mission.armies[0].Site(Facility::Barracks);
 	assert(!m.Recruit(0,Rank::Bazooka) && !m.Recruit(0,Rank::Sarge) && game.ActionCount()==4);
 	game.Train(game.TrainingOption(3));
 	assert(barracks.Upgrading() && force.plastik==975 && !m.Upgrade(0));
@@ -705,7 +797,7 @@ static void Specialists(Game& game)
 	{
 		const auto rank = Rank(i);
 		const auto& spec = Spec(rank);
-		game.selectedSite = Facility::Barracks;
+		game.selectedSite = &game.mission.armies[0].Site(Facility::Barracks);
 		game.Train(game.TrainingOption(int(i)));
 		budget -= spec.price;
 		assert(force.plastik==budget);
@@ -802,7 +894,7 @@ static void Medic(Game& game)
 	auto& map = game.map;
 	m.Construct(0,Structure::Garage,{30,0,134});
 	m.RefreshRoutes();
-	game.selectedSite = Facility::Garage;
+	game.selectedSite = &game.mission.armies[0].Site(Facility::Garage);
 	assert(game.ActionCount()==3);
 	game.Train(game.TrainingOption(2));
 	auto& garage = force.Site(Facility::Garage);
@@ -1042,6 +1134,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="walls") Walls(game);
 	else if (name=="builders") Builders(game);
 	else if (name=="clearance") Clearance(game);
+	else if (name=="factories") Factories(game);
 	else if (name=="foundations") Foundations(game);
 	else if (name=="salvage") Salvage(game);
 	else if (name=="hauling") Hauling(game);

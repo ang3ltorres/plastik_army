@@ -64,7 +64,7 @@ public:
 	void Train(Recruitment order);
 	void ClearBuildingSelection();
 	std::optional<std::size_t> PickBuilding(simplegl::Vec2 cursor, bool enemy = false) const;
-	std::optional<Facility> PickSite(simplegl::Vec2 cursor) const;
+	const ProductionSite* PickSite(simplegl::Vec2 cursor) const;
 	[[nodiscard]] simplegl::Vec2 Project(simplegl::Vec3 p) const;
 	[[nodiscard]] simplegl::Vec3 Unproject(simplegl::Vec2 p) const;
 	[[nodiscard]] int Pick(simplegl::Vec2 p, int side) const;
@@ -72,7 +72,7 @@ public:
 	void FocusSelection();
 	void UpdateCamera(float dt);
 	[[nodiscard]] simplegl::Rect BuildingBox(const Building& building) const;
-	[[nodiscard]] simplegl::Rect SiteLabel(unsigned id) const;
+	[[nodiscard]] simplegl::Rect SiteLabel(const ProductionSite& site) const;
 	bool restart{}, dragging{}, patrolOrder{};
 	bool cheats{}, debugMenu{};
 	unsigned debugSide{};
@@ -90,15 +90,15 @@ public:
 	CameraFlight flight;
 	enum class Placement { None, Land, Depot, Clinic, Wall, Turret, Tower, Pillbox, Garage, Airfield, Barracks };
 	int selectedProject{};
-	std::optional<Facility> selectedSite;
+	const ProductionSite* selectedSite{};
 	// Support buildings are append-only. Indices survive vector reallocation.
 	std::optional<std::size_t> selectedBuilding;
 	Structure PlacementType() const { return Structure(unsigned(placement)-unsigned(Placement::Depot)); }
 	int ActionCount()
 	{
 		if (!selectedSite) return mission.Builder(mission.Side()) ? 12 : 5;
-		if (*selectedSite!=Facility::Barracks) return *selectedSite==Facility::Garage ? 3 : 2;
-		return mission.armies[mission.Side()].Site(*selectedSite).upgraded ? int(Rank::Sarge) : 4;
+		if (selectedSite->type!=Facility::Barracks) return selectedSite->type==Facility::Garage ? 3 : 2;
+		return selectedSite->upgraded ? int(Rank::Sarge) : 4;
 	}
 	Recruitment TrainingOption(int button) const;
 	Placement placement{};

@@ -38,7 +38,7 @@ void Game::ChartOrder(Vec2 cursor)
 	const auto point = map.yard.Surface(Minimap::World(cursor));
 	if (selectedSite)
 	{
-		Submit({Action::Rally,int(*selectedSite),-1,0,point.x,point.z});
+		Submit({Action::Rally,int(selectedSite->type),int(selectedSite->building),0,point.x,point.z});
 		return;
 	}
 	if (selectedBuilding || mission.armies[mission.Side()].eliminated) return;

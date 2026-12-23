@@ -796,7 +796,7 @@ static void barracksControls(Game& game)
 	click(game.Project(Map::Headquarters(Team::Tan)));
 	assert(!game.selectedSite);
 	click(game.Project(home));
-	assert(game.selectedSite==Facility::HQ && game.ActionCount()==2);
+	assert(game.selectedSite==&green.Site(Facility::HQ) && game.ActionCount()==2);
 	game.MissionEvent(r);
 	assert(green.plastik==400);
 	click({game.Width()/4,600});
@@ -812,7 +812,7 @@ static void barracksControls(Game& game)
 	assert(hq.queue.size()==1 && hq.production==12 && green.plastik==355);
 	click({game.Width()*3/4,600},SDL_BUTTON_RIGHT);
 	click({game.Width()*3/4,600},SDL_BUTTON_RIGHT);
-	assert(hq.queue.empty() && !hq.production && green.plastik==400 && game.selectedSite==Facility::HQ);
+	assert(hq.queue.empty() && !hq.production && green.plastik==400 && game.selectedSite==&green.Site(Facility::HQ));
 	click({game.Width()/4,600});
 	for (int t=0;t<745;++t) game.MissionStep(1.f/60);
 	game.SelectGroup(64,false);
@@ -864,7 +864,7 @@ static void barracksControls(Game& game)
 	for (int i=0;i<2700 && !barracks.built;++i) game.MissionStep(1.f/60);
 	assert(barracks.built && !dozer.work && start!=dozer.Position());
 	click(game.Project(foundation));
-	assert(game.selectedSite==Facility::Barracks && !dozer.selected);
+	assert(game.selectedSite==&barracks && !dozer.selected);
 	const simplegl::Vec3 rally{2,0,102};
 	click(game.Project(rally),SDL_BUTTON_RIGHT);
 	game.Train({VehicleKind::Plane});
@@ -874,8 +874,8 @@ static void barracksControls(Game& game)
 	assert(barracks.Upgrading() && green.plastik==budget-125);
 	click({game.Width()*7/8,600},SDL_BUTTON_RIGHT);
 	assert(!barracks.Upgrading() && green.plastik==budget);
-	assert((!Command{Action::Cancel,Recruitment::upgradeCode-1}.Valid()));
-	assert((!Command{Action::Cancel,int(std::size(fleet))}.Valid()));
+	assert((!Command{Action::Cancel,Recruitment::upgradeCode-1,0}.Valid()));
+	assert((!Command{Action::Cancel,int(std::size(fleet)),0}.Valid()));
 	game.MissionEvent(r);
 	assert(barracks.production==10);
 	game.SelectGroup(1,false);

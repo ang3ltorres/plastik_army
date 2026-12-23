@@ -20,6 +20,7 @@ export SDL_VIDEO_DRIVER=x11 LP_NUM_THREADS=2
 xvfb-run -a python3 tools/check_mission.py all
 xvfb-run -a python3 tools/check_mission.py builders
 xvfb-run -a python3 tools/check_mission.py clearance
+xvfb-run -a python3 tools/check_mission.py factories
 xvfb-run -a python3 tools/check_mission.py foundations
 xvfb-run -a python3 tools/check_mission.py pursuit
 xvfb-run -a python3 tools/check_mission.py battle 2 123
@@ -35,6 +36,7 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | destruction, demolition, salvage | Projectiles outliving vehicles, part motion, physics release, merging, value and building loss |
 | builders | SDL Shift placement and assistance, additive work, selective interruption, reservations, no-cost resume, queue progression and plot loss |
 | clearance | Garage placement over Sarge, a grunt and a jeep, alternate airfield delivery, hostile and possessed blockers, postponed clearance, pause and resume with three selected dozers and one idle dozer |
+| factories | A second barracks at Green’s southwest plot, resource bounds, simultaneous training, separate rallies and upgrades, cancellations, destruction refunds, stale orders and additional vehicle factories |
 | foundations | Full-height projectile hits, friendly fire protection, focus fire, paused splash damage, exact rebuild time, intact collider on completion, queue advancement, wall gaps and rival hill claims |
 | hill, routes, minimap, walls | Gate opening, construction race, win condition, reference BFS, map clicks, sandbag lines |
 | specialists | Train each role, try every weapon key and replicated equip command, compare rendered portraits across possession, then switch Sarge to the bazooka |
@@ -59,7 +61,7 @@ SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_lan.py
 PLASTIK_TEST_CREW=1 SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_lan.py
 ```
 
-These run eight independent muted processes on loopback. The 7,201-tick match includes order ownership, cancellation, competing requests, combat, shared dozer sites, simulated fire against four unfinished barracks, enemy cancellation rejection, queued wall refunds, defense control and elimination of the host team. The 1,081-tick crew test uses two helicopters with four occupants each and checks that door grunts still fire rifles after requesting bazookas. Test physical machines independently. Late join cost grows with the length of command history.
+These run eight independent muted processes on loopback. The 7,201-tick match includes order ownership, cancellation, competing requests, combat, shared dozer sites, simulated fire against four unfinished barracks, enemy cancellation rejection, queued wall refunds, a teammate training from the second barracks, defense control and elimination of the host team. The 1,081-tick crew test uses two helicopters with four occupants each and checks that door grunts still fire rifles after requesting bazookas. Test physical machines independently. Late join cost grows with the length of command history.
 
 ## Render and interaction checks
 

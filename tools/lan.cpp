@@ -32,9 +32,10 @@ static void Commands(Game& game)
 	case 20:
 		if (leader)
 		{
-			game.Submit({Action::Train,int(VehicleKind::Bulldozer)});
-			game.Submit({Action::Train,int(VehicleKind::Truck)});
-			game.Submit({Action::Cancel,int(VehicleKind::Truck)});
+			const int hq = int(m.armies[m.Side()].Site(Facility::HQ).building);
+			game.Submit({Action::Train,int(VehicleKind::Bulldozer),hq});
+			game.Submit({Action::Train,int(VehicleKind::Truck),hq});
+			game.Submit({Action::Cancel,int(VehicleKind::Truck),hq});
 		}
 		// A commander cannot possess another team or demolish its depot.
 		game.Submit({Action::Take,(first+Mission::squad)%int(m.roster.size())});
@@ -104,9 +105,21 @@ static void Commands(Game& game)
 	case 2300:
 		assert(m.projects.empty());
 		assert(m.armies[m.Side()].sites[0].built);
-		if (leader) game.Submit({Action::Train});
+		if (leader) game.Submit({Action::Train,-1,int(m.armies[m.Side()].Site(Facility::Barracks).building)});
 		break;
+	case 2440:
+		if (leader) construct(Structure::Barracks);
+		break;
+	case 4180:
+	{
+		const auto& sites = m.armies[m.Side()].sites;
+		assert(sites.size()==5 && sites.back().built && sites.back().type==Facility::Barracks);
+		if (!leader) game.Submit({Action::Train,-1,int(sites.back().building)});
+		break;
+	}
 	case 4300:
+		assert(m.armies[m.Side()].sites.back().queue.size()==1);
+		assert(m.armies[m.Side()].sites.front().queue.empty());
 		if (leader)
 		{
 			construct(m.Side()==0 ? Structure::Turret : m.Side()==1 ? Structure::Tower : Structure::Pillbox);

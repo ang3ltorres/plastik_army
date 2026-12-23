@@ -71,41 +71,43 @@ static bool OwnsFootprint(const Mission& m, unsigned side, Vec3 p, Structure typ
 	return true;
 }
 
-bool Mission::CanBuild(int side, Vec3 point, Structure type,
+const char* Mission::FootprintError(int side, Vec3 point, Structure type,
 	const Construction* paid) const
 {
 	const Vec3 p = map.yard.Surface(Snap(point,type));
 	const auto& force = armies[unsigned(side)];
-	if (force.eliminated) return false;
-	if (!paid && force.plastik < Cost(type)) return false;
+	if (force.eliminated) return "Team eliminated";
+	if (!paid && force.plastik < Cost(type)) return "Not enough PLASTIK";
 	if (type==Structure::HQ)
 	{
 		// The summit is neutral. Several rival dozers can race to pour a
 		// foundation. Only the first completed post controls the clock.
-		if (!Open() || hill>=0 || p.x!=0 || p.z!=0) return false;
-		return !std::ranges::any_of(projects,[&](const auto& entry) {
-			const auto& job = entry.second;
-			return &job!=paid && job.type==Structure::HQ && job.side==unsigned(side);
-		});
+		if (!Open()) return "The ramps are still closed";
+		if (hill>=0) return "A hill HQ already stands";
+		if (p.x!=0 || p.z!=0) return "Build the hill HQ at the summit";
+		for (const auto& [id,job] : projects)
+			if (&job!=paid && job.type==type && job.side==unsigned(side)) return "Hill HQ already ordered";
+		return nullptr;
 	}
-	if (type==Structure::Depot && DepotCount(p)>=depotLimit) return false;
-	const bool factory = type>=Structure::Garage;
 	const float radius = HalfFootprint(type);
-	if (factory && force.sites[unsigned(SiteType(type))].built) return false;
 
-	if (!OwnsFootprint(*this,unsigned(side),p,type)) return false;
+	if (!OwnsFootprint(*this,unsigned(side),p,type)) return "Buy all plots under the building first";
 	for (int x=0;x<Cells(type);++x) for (int z=0;z<Cells(type);++z)
 	{
 		const auto at = p+Vec3{float(x*cellSize+2)-radius,0,float(z*cellSize+2)-radius};
 		if (terrainCells[unsigned(tracks.Index(at))] ||
-			std::abs(map.yard.Surface(at).y-p.y)>.85f) return false;
+			std::abs(map.yard.Surface(at).y-p.y)>.85f) return "Terrain is too steep or blocked";
 	}
 	for (const auto& resource : map.yard.resources)
-		if (resource.remaining && Overlap(p,radius,resource.point,std::max(resource.shape.half.x,resource.shape.half.z))) return false;
+	{
+		const auto& box = resource.shape;
+		if (resource.remaining && std::abs(p.x-box.center.x)<radius+box.half.x &&
+			std::abs(p.z-box.center.z)<radius+box.half.z) return "Collect the PLASTIK on this site first";
+	}
 	// Only real footprints reserve land. Units clear out when a dozer
 	// starts the job and factories can use a different side for delivery.
 	for (const auto& b : buildings)
-		if (b.Ready() && Overlap(b.point,HalfFootprint(b.type),p,radius)) return false;
+		if (b.Ready() && Overlap(b.point,HalfFootprint(b.type),p,radius)) return "Building in the way";
 	unsigned pending = 0;
 	for (const auto& [id,job] : projects)
 	{
@@ -113,13 +115,13 @@ bool Mission::CanBuild(int side, Vec3 point, Structure type,
 		for (unsigned i=0;i<job.sections;++i)
 		{
 			const auto reserved = job.Section(i);
-			if (Overlap(p,radius,reserved,HalfFootprint(job.type))) return false;
+			if (Overlap(p,radius,reserved,HalfFootprint(job.type))) return "Cells already reserved";
 		}
 		if (job.type!=type || int(job.side)!=side) continue;
-		if (factory) return false;
 		if (Tile(p)==Tile(job.point)) ++pending;
 	}
-	return type!=Structure::Depot || DepotCount(p)+pending<depotLimit;
+	if (type==Structure::Depot && DepotCount(p)+pending>=depotLimit) return "This plot already has four depots";
+	return nullptr;
 }
 
 // Explicit LAN masks always win over local selection. AI development assigns
@@ -456,7 +458,7 @@ void Mission::Work()
 		// when the first dozer pours plastik, after crossing units are clear.
 		if (!job.progress && job.type!=Structure::HQ)
 		{
-			if (!CanBuild(int(job.side),job.point,job.type,&job)) continue;
+			if (FootprintError(int(job.side),job.point,job.type,&job)) continue;
 			job.building = Place(job.side,job.type,job.point,job.turns);
 			buildings[unsigned(job.building)].project = id;
 			RefreshRoutes();
@@ -534,7 +536,7 @@ void Mission::Activate(int index)
 		return;
 	}
 	if (!building.Production()) return;
-	auto& site = force.Site(SiteType(type));
+	auto& site = force.OpenSite(SiteType(type));
 	site.built = true;
 	site.building = unsigned(index);
 	site.point = p;
@@ -618,9 +620,9 @@ void Mission::DamageBuilding(std::size_t index, int damage)
 	}
 	if (b.Production())
 	{
-		auto& site = force.Site(SiteType(b.type));
+		auto& site = *force.FindSite(index);
 		for (const auto& order : site.queue) force.plastik += order.Cost();
-		site = {};
+		site = {site.type};
 	}
 	if (b.OnHill())
 	{
@@ -735,7 +737,7 @@ void Mission::Eliminate(unsigned side)
 	}
 	for (auto& owner : owners) if (owner==int(side)) owner = -1;
 	if (King()==int(side)) { hill = -1; holdTicks = 0; }
-	force.sites = {};
+	for (auto& site : force.sites) site = {site.type};
 	force.sargeWait = force.boost = 0;
 	force.strength = force.builders = force.purchases = force.depotsBuilt = force.plastik = 0;
 	RefreshRoutes();

@@ -252,7 +252,7 @@ void Game::DrawPanel(const DrawContext& context)
 		{
 			const auto& b = m.buildings[i];
 			if (!b.Ready() || (b.health==b.MaxHealth() && enemy!=i && selectedBuilding!=i &&
-				!(selectedSite && army.sites[unsigned(*selectedSite)].building==i))) continue;
+				!(selectedSite && selectedSite->building==i))) continue;
 			const auto box = BuildingBox(b);
 			const float w = std::max(24.f,box.width);
 			const float x = box.x+(box.width-w)*.5f;
@@ -268,14 +268,13 @@ void Game::DrawPanel(const DrawContext& context)
 			if (box.width) outline(box.x,box.y,box.width,box.height,selectedBuilding ? lime : gold);
 		}
 		const auto hoverSite = PickSite(mouse);
-		for (unsigned i=0;i<army.sites.size();++i)
+		for (const auto& site : army.sites)
 		{
-			const auto& site = army.sites[i];
 			if (!site.built) continue;
 			const auto base = Project(site.point);
 			const auto box = BuildingBox(m.buildings[site.building]);
 			if (!box.width) continue;
-			const bool active = selectedSite==Facility(i);
+			const bool active = selectedSite==&site;
 			outline(box.x,box.y,box.width,box.height,active ? lime : Color{230,230,190,120});
 			if (active && strategy.Scale(site.rally))
 			{
@@ -293,11 +292,11 @@ void Game::DrawPanel(const DrawContext& context)
 				rect(box.x,box.y-5,box.width,4,ink);
 				rect(box.x,box.y-5,box.width*(1-site.production/total),4,lime);
 			}
-			if (hoverSite==Facility(i) || zoom<100 || (i==3 && !army.sites[0].built))
+			if (hoverSite==&site || zoom<100 || (site.type==Facility::HQ && !army.HasBarracks()))
 			{
-				const auto tag = SiteLabel(i);
+				const auto tag = SiteLabel(site);
 				rect(tag.x,tag.y,tag.width,tag.height,ink);
-				text(tag.x+55,tag.y+1,siteNames[i],gold);
+				text(tag.x+55,tag.y+1,siteNames[unsigned(site.type)],gold);
 			}
 		}
 		const auto driver = std::ranges::find_if(m.roster,[](const auto& u) {
@@ -453,8 +452,8 @@ void Game::DrawPanel(const DrawContext& context)
 			text(mid,539,"Bulldozers   /   Right click a site to build   /   Shift queues sites   /   H stop",gold);
 		else if (selectedSite)
 		{
-			const auto& site = army.sites[unsigned(*selectedSite)];
-			const auto* name = site.upgraded ? "Super barracks" : siteNames[unsigned(*selectedSite)];
+			const auto& site = *selectedSite;
+			const auto* name = site.upgraded ? "Super barracks" : siteNames[unsigned(site.type)];
 			if (!site.queue.empty())
 				std::snprintf(buf,sizeof buf,"%s   /   %s   %.1fs   /   %zu of %u   /   Right click card to cancel",
 					name,site.queue.front().Name(),double(site.production),site.queue.size(),ProductionSite::queueLimit);
@@ -527,7 +526,7 @@ void Game::DrawPanel(const DrawContext& context)
 			const char* tip = selectedSite ? "" : hints[i];
 			if (selectedSite)
 			{
-				const auto& site = army.sites[unsigned(*selectedSite)];
+				const auto& site = *selectedSite;
 				const auto order = TrainingOption(i);
 				name = order.Name();
 				const bool full = !order.upgrade && !army.HasSlot();
@@ -547,7 +546,7 @@ void Game::DrawPanel(const DrawContext& context)
 			text(x+w/2,603,tip,color);
 			if (selectedSite)
 			{
-				const auto& site = army.sites[unsigned(*selectedSite)];
+				const auto& site = *selectedSite;
 				const int code = TrainingOption(i).Code();
 				const int copies = int(std::ranges::count(site.queue,code,&Recruitment::Code));
 				for (int j=0; j<copies; ++j) rect(x+w/2+10*float(j)-5*float(copies),571,7,4,lime);

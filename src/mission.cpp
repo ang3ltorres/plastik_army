@@ -346,6 +346,29 @@ void Mission::Board(Player& player)
 	else Notify("Approach a grounded friendly vehicle with a free seat");
 }
 
+// AI and setup code can request the first live factory of a given type.
+// Each type has a permanent starting slot, even before it is built.
+ProductionSite& Force::Site(Facility type)
+{
+	for (auto& site : sites)
+		if (site.built && site.type==type) return site;
+	return sites[unsigned(type)];
+}
+
+ProductionSite& Force::OpenSite(Facility type)
+{
+	for (auto& site : sites)
+		if (!site.built && site.type==type) return site;
+	return sites.emplace_back(type);
+}
+
+ProductionSite* Force::FindSite(std::size_t building)
+{
+	for (auto& site : sites)
+		if (site.built && site.building==building) return &site;
+	return nullptr;
+}
+
 bool Force::HasSlot() const
 {
 	int reserved = strength + (sargeWait>0);
@@ -353,9 +376,8 @@ bool Force::HasSlot() const
 	return !eliminated && reserved<Map::teamSize;
 }
 
-void Force::Enqueue(Recruitment order)
+void Force::Enqueue(ProductionSite& site, Recruitment order)
 {
-	auto& site = Site(order.Site());
 	if (site.queue.empty()) site.production = float(order.Seconds());
 	site.queue.push_back(order);
 	plastik -= order.Cost();
@@ -363,10 +385,9 @@ void Force::Enqueue(Recruitment order)
 
 // Remove the newest matching card so a repeated click cannot reset the
 // progress of an identical unit already being trained.
-bool Force::Cancel(Recruitment order)
+bool Force::Cancel(ProductionSite& site, Recruitment order)
 {
-	auto& site = Site(order.Site());
-	if (!site.built) return false;
+	if (!site.built || site.type!=order.Site()) return false;
 	auto& queue = site.queue;
 	for (auto it=queue.end(); it!=queue.begin();)
 	{
@@ -403,7 +424,7 @@ bool Mission::Purchase(int side, VehicleKind kind, Vec3 point, bool preview)
 	if (Tile(point)<0 || tracks.blocked[unsigned(tracks.Index(point))]) return false;
 	if (preview) return true;
 	site.rally = tracks.Position(tracks.Index(point));
-	force.Enqueue({kind});
+	force.Enqueue(site,{kind});
 	if (unsigned(side)==Side()) Notify(std::string(spec.name)+" ordered");
 	return true;
 }
@@ -460,31 +481,37 @@ void Mission::Deliver(unsigned side, ProductionSite& site, float dt)
 	commanders[side].nextSquads = 0;
 }
 
+bool Mission::Train(unsigned side, ProductionSite& site, Recruitment order)
+{
+	auto& force = armies[side];
+	if (!site.built || site.type!=order.Site() || site.Full() || force.plastik<order.Cost()) return false;
+	if (order.upgrade)
+	{
+		if (site.upgraded || site.Upgrading()) return false;
+	}
+	else
+	{
+		if (!force.HasSlot() || order.rank>=Rank::Sarge) return false;
+		if (order.vehicle && tracks.blocked[unsigned(tracks.Index(site.rally))]) return false;
+		if (order.rank>=Rank::Bazooka && !site.upgraded)
+		{
+			if (side==Side()) Notify("Upgrade to Super barracks first");
+			return false;
+		}
+	}
+	force.Enqueue(site,order);
+	if (side==Side()) Notify(order.upgrade ? "Super barracks upgrade queued" : std::string(order.Name())+" ordered");
+	return true;
+}
+
 bool Mission::Recruit(int side, Rank rank)
 {
-	auto& force = armies[unsigned(side)];
-	auto& site = force.Site(Facility::Barracks);
-	const Recruitment order{.rank=rank};
-	if (rank>=Rank::Sarge || !site.built || !force.HasSlot() || site.Full() || force.plastik<order.Cost()) return false;
-	if (rank>=Rank::Bazooka && !site.upgraded)
-	{
-		if (unsigned(side)==Side()) Notify("Upgrade to Super barracks first");
-		return false;
-	}
-	force.Enqueue(order);
-	if (unsigned(side)==Side()) Notify(std::string(order.Name())+" ordered");
-	return true;
+	return Train(unsigned(side),armies[unsigned(side)].Site(Facility::Barracks),{.rank=rank});
 }
 
 bool Mission::Upgrade(unsigned side)
 {
-	auto& force = armies[side];
-	auto& site = force.Site(Facility::Barracks);
-	const Recruitment upgrade{.upgrade=true};
-	if (!site.built || site.upgraded || site.Upgrading() || site.Full() || force.plastik<upgrade.Cost()) return false;
-	force.Enqueue(upgrade);
-	if (side==Side()) Notify("Super barracks upgrade queued");
-	return true;
+	return Train(side,armies[side].Site(Facility::Barracks),{.upgrade=true});
 }
 
 // Overlapping service zones never stack. A clinic replaces one spare per pulse.

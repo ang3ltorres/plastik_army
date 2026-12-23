@@ -274,3 +274,9 @@ Reproduced the tight garage placement beside the barracks and airfield. The old 
 The muted clearance scenario placed a west-facing garage over Sarge, a grunt and a jeep. They moved outside before the first tick of progress. The neighboring airfield deployed a helicopter from another pad. Checked enemy and player control, waiting in the queue, stopping a dozer and resuming by right-click with three dozers selected while a fourth moved aside. Inspected the preview, waiting HUD and completed layout under Xvfb. Local captures and logs are in `build/clearance-checks/`.
 
 All 35 muted scenarios passed in GCC Debug and Release. Repeated builders and clearance in both builds after extending the mouse input checks. Both eight-process loopback runs passed for 7,201 and 1,081 ticks. The four-AI Normal match at seed 123 reached the 1,200 second limit with Gray holding the hill for 230 seconds. No simplegl changes.
+
+## 2026-12-23 — Independent factories
+
+Recreated the Green layout at x = −10, z = 150 with a garage and barracks on the north edge. Even after clearing the nearby toy, adding the first barracks turned a valid preview red. Removed the one-per-type rule from completed and pending factories. Placement now uses each resource's horizontal collision bounds and reports the specific reason for rejected clicks. Production, upgrades, cancellation and rallies belong to the selected building. Protocol `0x4b4f540f` identifies each by its building index.
+
+All 36 muted scenarios passed in GCC Debug and Release under Xvfb. Checked the green preview, two completed barracks, parallel deliveries, separate upgrades, refunds and stale commands after replacement. Captures and logs are in `build/repeat-checks/`. Both eight-process LAN runs passed on loopback, including one teammate training troops at a second barracks built by the other. A Normal four-AI game at seed 123 ended at 774 seconds with Green holding the summit for 240 seconds.

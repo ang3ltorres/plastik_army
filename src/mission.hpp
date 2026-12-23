@@ -4,6 +4,7 @@
 #include "commander.hpp"
 #include <algorithm>
 #include <cstdint>
+#include <deque>
 #include <map>
 #include <string>
 #include <vector>
@@ -116,6 +117,8 @@ struct Recruitment
 
 struct ProductionSite
 {
+	ProductionSite(Facility kind) : type(kind) {}
+	Facility type;
 	bool built{}, upgraded{};
 	bool Upgrading() const { return std::ranges::any_of(queue,&Recruitment::upgrade); }
 	std::size_t building{};
@@ -157,11 +160,19 @@ struct Force
 	float sargeWait{};
 	int strength = 3, depotsBuilt{}, purchases{}, builders{};
 	float boost{};
-	std::array<ProductionSite,4> sites{};
-	ProductionSite& Site(Facility id) { return sites[unsigned(id)]; }
+	// Keep references stable as more factories open. Vacant slots are reused
+	// for the same type. Only the building ID travels in a command.
+	std::deque<ProductionSite> sites{{Facility::Barracks},{Facility::Garage},{Facility::Airfield},{Facility::HQ}};
+	ProductionSite& Site(Facility type);
+	ProductionSite& OpenSite(Facility type);
+	ProductionSite* FindSite(std::size_t building);
+	bool HasBarracks() const
+	{
+		return std::ranges::any_of(sites,[](const auto& site){ return site.built && site.type==Facility::Barracks; });
+	}
 	bool HasSlot() const;
-	void Enqueue(Recruitment order);
-	bool Cancel(Recruitment order);
+	void Enqueue(ProductionSite& site, Recruitment order);
+	bool Cancel(ProductionSite& site, Recruitment order);
 };
 
 struct Order
@@ -271,8 +282,12 @@ struct Mission
 	void Defend(Building& turret);
 	void Eliminate(unsigned side);
 	void Casualty(unsigned id);
-	bool CanBuild(int side, simplegl::Vec3 point, Structure type,
+	const char* FootprintError(int side, simplegl::Vec3 point, Structure type,
 		const Construction* paid = nullptr) const;
+	bool CanBuild(int side, simplegl::Vec3 point, Structure type) const
+	{
+		return !FootprintError(side,point,type);
+	}
 	SquadMember* Builder(unsigned side, std::optional<std::uint64_t> mask = {});
 	std::map<int,Construction> projects;
 	int nextProject = 1;
@@ -334,6 +349,7 @@ struct Mission
 	void Act(int index);
 	void ClearLane(int index, simplegl::Vec3 travel);
 	void Notify(std::string message);
+	bool Train(unsigned side, ProductionSite& site, Recruitment order);
 	bool Recruit(int side, Rank rank = Rank::Grunt);
 	bool Upgrade(unsigned side);
 	void Produce(unsigned side, float dt);

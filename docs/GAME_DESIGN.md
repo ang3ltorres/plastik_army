@@ -71,11 +71,13 @@ Buy adjacent free plots with **B** for 25 plastik. Each 20 × 20 plot has 25 cel
 | Y | Airfield | 4 × 4 | 90 | Aircraft |
 | K | Hill HQ | 4 × 4 | 75 | Summit objective |
 
-One production building of each kind is available per side. Automatic defenses need no soldier. You can possess them with Tab or double click and shoot manually. Their normal cooldowns still apply. Destroyed buildings lose their collision and services immediately. Empty affected plots return to neutral ownership.
+Automatic defenses need no soldier. You can possess them with Tab or double click and shoot manually. Their normal cooldowns still apply. Destroyed buildings lose their collision and services immediately. Empty affected plots return to neutral ownership.
 
 ## Training
 
-Select the corresponding building. Left-click a card to order and right-click it to refund the newest matching unfinished order. Dots show how many copies are queued. The active card fills a progress bar. A queue holds five entries. If construction blocks the preferred vehicle exit, the factory tries nearby pads on all four sides. Delivery waits if none is clear or a unit is parked on the usual exit. Losing the building refunds pending orders.
+You can build multiple barracks, garages and airfields. They produce units in parallel. Each has its own rally point and five queue slots. Upgrading a barracks unlocks specialists there. All buildings draw from the same team supply of plastik and share the 64-unit limit.
+
+Select the building you want to use. Left-click a card to order and right-click it to refund the newest matching unfinished order. Dots show how many copies are queued. The active card fills a progress bar. If construction blocks the preferred vehicle exit, the factory tries nearby pads on all four sides. Delivery waits if none is clear or a unit is parked on the usual exit. Losing a building refunds only its own pending orders.
 
 | Producer | Unit or upgrade | Plastik | Seconds |
 | --- | --- | ---: | ---: |
