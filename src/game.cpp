@@ -138,16 +138,10 @@ bool Game::Update()
 	}
 	const auto elapsed = std::min(double(frame_elapsed_ns)*1e-9,.1);
 	const bool focused = flags & SDL_WINDOW_INPUT_FOCUS;
-	const bool capture = focused && !mission.Strategic() && !Replaying();
+	const bool capture = focused && (!mission.Strategic() || strategy.drag==StrategyCamera::Drag::Orbit) && !Replaying();
 	if (SDL_GetWindowRelativeMouseMode(window)!=capture) SDL_SetWindowRelativeMouseMode(window,capture);
 	if (!mission.Strategic() && !Replaying()) ReadInput(focused);
-	else if (focused && !Replaying())
-	{
-		const auto* keys = SDL_GetKeyboardState(nullptr);
-		const float speed = float(elapsed)*zoom*.85f;
-		center.x = std::clamp(center.x+speed*float(keys[SDL_SCANCODE_D]-keys[SDL_SCANCODE_A]),-152.f,152.f);
-		center.z = std::clamp(center.z+speed*float(keys[SDL_SCANCODE_S]-keys[SDL_SCANCODE_W]),-102.f,102.f);
-	}
+	else if (focused && !Replaying() && !flight.Active()) UpdateCamera(float(elapsed));
 
 	// Clients consume only committed ticks. Bound catch-up so SDL and ENet
 	// still get serviced when replaying a match joined in progress.
@@ -161,6 +155,7 @@ bool Game::Update()
 		if (!client) accumulated -= physics_step;
 	}
 	if (client) accumulated = physics_step;
+	if (!Replaying()) flight.Update(float(elapsed),strategy,mission.Local().controlled,Camera(1));
 	multiplayer.Publish(*this);
 	return true;
 }
@@ -194,7 +189,7 @@ PlayerView Game::Listener() const
 {
 	if (!mission.Strategic()) return Camera(1.f);
 	// The orthographic camera is far outside the audible range of small arms.
-	return {center,center+simplegl::Vec3{0,zoom*0.16f,0},{0,0,-1}};
+	return {strategy.center,strategy.center+simplegl::Vec3{0,strategy.zoom*.16f,0},strategy.forward};
 }
 
 void Game::PlayImpact(const Impact& impact)
@@ -222,7 +217,7 @@ void Game::Draw()
 	if (minimized) return;
 
 	constexpr simplegl::Color sky{73, 89, 113};
-	constexpr simplegl::DistanceFog fog{.color = sky, .start_distance = 125.0f, .end_distance = 150.0f};
+	simplegl::DistanceFog fog{.color = sky, .start_distance = 125.0f, .end_distance = 150.0f};
 	simplegl::PhongLighting plastic{
 		.toward_light = {-0.65f, 0.80f, -0.55f},
 		.light_color = {255, 244, 219},
@@ -233,7 +228,8 @@ void Game::Draw()
 	};
 	const float interpolation = float(std::min(1.,accumulated / physics_step));
 	const auto& player = mission.Local();
-	const auto view = Camera(interpolation);
+	const bool flying = flight.Active() && mission.phase==Mission::Phase::Live;
+	const auto view = flying ? flight.View(strategy) : Camera(interpolation);
 	const bool aiming = IsAiming();
 
 	renderer.begin(sky);
@@ -244,27 +240,36 @@ void Game::Draw()
 	const float aspect = static_cast<float>(size.width) / static_cast<float>(size.height);
 	const bool command = mission.Strategic();
 
-	const auto view_projection = command ? CommandProjection() : simplegl::perspective(aiming ? 0.86f : 1.13f, aspect, 0.1f, fog.end_distance)
+	const float fov = aiming ? .86f : 1.13f;
+	if (flying)
+	{
+		const float lift = 1-flight.progress;
+		fog.start_distance += 850*lift*lift;
+		fog.end_distance += 850*lift*lift;
+	}
+	const auto view_projection = command && !flying ? strategy.Projection(Width()) :
+		simplegl::perspective(flying ? flight.Lens(fov) : fov,aspect,.1f,fog.end_distance)
 		* simplegl::look_at(view.eye, view.eye + view.direction);
-	const DrawContext context{scene, view_projection, view.eye, plastic, interpolation, command ? std::nullopt : std::optional{fog}, player.weapon_view,
+	const DrawContext context{scene, view_projection, view.eye, plastic, interpolation, command && !flying ? std::nullopt : std::optional{fog}, player.weapon_view,
 		static_cast<double>(frame_start) * 1e-9};
 	map.Draw(context);
 	player.Draw(context);
 	for (const auto& entity : map.Entities())
 	{
-		if (vehicle && entity.get()==vehicle && vehicle->kind != VehicleKind::Tank) continue;
+		if (flying && command && flight.progress>.86f && entity.get()==mission.roster[unsigned(flight.actor)].soldier) continue;
+		if ((!flying || flight.progress>.86f) && vehicle && entity.get()==vehicle && vehicle->kind != VehicleKind::Tank) continue;
 		entity->Draw(context);
 	}
 	for (auto& pilot : mission.pilots)
 	{
-		if (pilot.get()==&player || pilot->mounted || !pilot->health) continue;
+		if ((pilot.get()==&player && (!flying || flight.progress>.86f)) || pilot->mounted || !pilot->health) continue;
 		auto body = simplegl::translation(pilot->character.feet(interpolation))*simplegl::rotation_y(-pilot->yaw);
 		if (pilot->sarge) body = body*simplegl::scaling({1.12f,1.12f,1.12f});
 		pilot->animation.Draw(context,map.soldier,body,TeamColor(pilot->team),pilot->equipped_weapon,pilot->motion,pilot->recoil);
 	}
 	shot_effects.Draw(context, map.cube);
 	DrawMission(context);
-	if (!command && !vehicle) player.DrawFirstPerson(renderer, scene, aspect, aiming);
-	DrawPanel(context);
+	if (!flying && !command && !vehicle) player.DrawFirstPerson(renderer, scene, aspect, aiming);
+	if (!flying) DrawPanel(context);
 	renderer.end();
 }

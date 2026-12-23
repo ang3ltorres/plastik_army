@@ -8,7 +8,7 @@ bool Command::Valid() const
 	switch (action)
 	{
 	case Action::Train: return arg>=-1 && arg<int(std::size(fleet));
-	case Action::Build: return arg>=0 && arg<=int(Structure::HQ);
+	case Action::Build: return target>=0 && target<4 && arg>=0 && arg<=int(Structure::HQ);
 	case Action::Equip: return arg>=0 && arg<int(std::size(arsenal));
 	case Action::Rally: return arg>=0 && arg<=int(Facility::HQ);
 	case Action::Input: return arg>=0 && arg<512 && std::abs(z)<=1.5f;
@@ -133,7 +133,7 @@ static void StrategicOrder(Game& game, int side, Command command)
 	case Action::Build:
 	{
 		const auto type = Structure(arg);
-		if (m.Build(side,point,type,false,command.selection)) m.Notify("Bulldozer dispatched");
+		if (m.Build(side,point,type,false,command.selection,unsigned(command.target))) m.Notify("Bulldozer dispatched");
 		else if (type==Structure::Generator && m.GeneratorCount(point)>=Mission::generatorLimit)
 			m.Notify("This plot already has four generators");
 		else if (type>=Structure::Garage && army.Site(SiteType(type)).built) m.Notify("You already have this building");
@@ -169,8 +169,11 @@ void Game::Execute(unsigned slot, Command command)
 		case Action::Release:
 			if (local)
 			{
-				center = zoom>=245 ? simplegl::Vec3{} : m.Position(player.controlled);
-				center.y = 0;
+				if (flight.progress==1 && strategy.zoom<245)
+				{
+					strategy.center = m.Position(player.controlled);
+					strategy.Clamp();
+				}
 			}
 			m.Release(player);
 			if (local) SyncControl();

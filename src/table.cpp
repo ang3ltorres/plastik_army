@@ -51,7 +51,7 @@ simplegl::MeshData Desktop()
 
 Vec3 Map::Headquarters(Team team)
 {
-	return {unsigned(team)<2 ? -146.f : 146.f,0,team==Team::Green || team==Team::Gray ? 78.f : -78.f};
+	return {unsigned(team)<2 ? -148.f : 148.f,0,team==Team::Green || team==Team::Gray ? 78.f : -78.f};
 }
 
 void Map::Deploy()

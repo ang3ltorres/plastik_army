@@ -53,7 +53,7 @@ static void Drive(Map& map, Tank& tank, unsigned keys, float seconds)
 
 PlayerView Game::Camera(float interpolation) const
 {
-	if (mission.Strategic()) return CommandView();
+	if (mission.Strategic()) return strategy.View();
 	const auto& player = mission.Local();
 	if (!vehicle)
 	{

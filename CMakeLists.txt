@@ -26,6 +26,8 @@ add_executable(plastik_army
     src/table.cpp
     src/mission.cpp
     src/buildings.cpp
+    src/camera.cpp
+    src/grid.cpp
     src/command.cpp
     src/orders.cpp
     src/panel.cpp

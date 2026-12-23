@@ -1,0 +1,152 @@
+#include "camera.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+
+using simplegl::Vec2;
+using simplegl::Vec3;
+
+StrategyCamera::StrategyCamera()
+{
+	Orbit(0,0);
+}
+
+void StrategyCamera::Orbit(float horizontal, float vertical)
+{
+	yaw = std::remainder(yaw+horizontal,2*std::numbers::pi_v<float>);
+	// Stay clear of the look-at singularity and keep the top ray below the horizon.
+	pitch = std::clamp(pitch+vertical,.54f,1.47f);
+	right = {std::cos(yaw),0,std::sin(yaw)};
+	forward = {right.z,0,-right.x};
+	direction = forward*std::cos(pitch)-Vec3{0,std::sin(pitch),0};
+	up = simplegl::cross(right,direction);
+}
+
+PlayerView StrategyCamera::View() const
+{
+	return {center,center-direction*(zoom*lens*.5f),direction};
+}
+
+simplegl::Mat4 StrategyCamera::Projection(float width) const
+{
+	return simplegl::perspective(std::numbers::pi_v<float>/4,width/640,1,1000)
+		* simplegl::look_at(View().eye,center);
+}
+
+float StrategyCamera::Depth(Vec3 point) const
+{
+	return zoom*lens*.5f+simplegl::dot(point-center,direction);
+}
+
+float StrategyCamera::Scale(Vec3 point) const
+{
+	const auto depth = Depth(point);
+	return depth>=1 ? focal/depth : 0;
+}
+
+Vec2 StrategyCamera::Project(Vec3 point, float width) const
+{
+	const float scale = Scale(point);
+	if (!scale) return {-100000,-100000};
+	const auto delta = point-center;
+	return {width*.5f+simplegl::dot(delta,right)*scale,320-simplegl::dot(delta,up)*scale};
+}
+
+// Screen offsets use the HUD's 640-unit height, relative to the viewport center.
+Vec3 StrategyCamera::Ground(Vec2 offset) const
+{
+	const auto ray = direction*focal+right*offset.x-up*offset.y;
+	const auto eye = View().eye;
+	const auto hit = eye-ray*(eye.y/std::min(ray.y,-1.f));
+	return {hit.x,0,hit.z};
+}
+
+void StrategyCamera::Clamp()
+{
+	center.x = std::clamp(center.x,-156.f,156.f);
+	center.z = std::clamp(center.z,-106.f,106.f);
+	center.y = 0;
+}
+
+void StrategyCamera::Grab(Vec2 from, Vec2 to)
+{
+	center = center+(Ground(from)-Ground(to));
+	Clamp();
+}
+
+void StrategyCamera::Wheel(float steps, Vec2 cursor)
+{
+	anchor = cursor;
+	targetZoom = std::clamp(targetZoom*std::pow(.83f,steps),16.f,420.f);
+}
+
+void StrategyCamera::Stop()
+{
+	drag = Drag::None;
+	rightDown = rightDragged = false;
+	velocity = {};
+	targetZoom = zoom;
+}
+
+void StrategyCamera::Update(float dt, Vec2 movement)
+{
+	if (zoom!=targetZoom)
+	{
+		// Preserve the world point under the wheel for every intermediate frame.
+		const auto before = Ground(anchor);
+		zoom += (targetZoom-zoom)*(1-std::exp(-16*dt));
+		if (std::abs(targetZoom-zoom)<.01f) zoom = targetZoom;
+		center = center+(before-Ground(anchor));
+	}
+	const auto target = (right*movement.x+forward*movement.y)
+		*(zoom*.85f/std::max(1.f,std::hypot(movement.x,movement.y)));
+	const auto change = (target-velocity)*(1-std::exp(-18*dt));
+	center = center+target*dt-change*(1.f/18);
+	velocity = velocity+change;
+	Clamp();
+}
+
+// Zero velocity and acceleration at both ends, even for a long dive.
+static float Ease(float t)
+{
+	t = std::clamp(t,0.f,1.f);
+	return t*t*t*(10+t*(6*t-15));
+}
+
+void CameraFlight::Update(float dt, const StrategyCamera& camera, int controlled, PlayerView view)
+{
+	if (controlled<0)
+	{
+		progress = std::max(0.f,progress-dt/.9f);
+		return;
+	}
+	destination = view;
+	actor = controlled;
+	// Unwrap mouse look across north while the camera is turning.
+	const auto yaw = std::atan2(view.direction.x,-view.direction.z);
+	if (progress==0 || progress==1) turn = 0;
+	turn += std::remainder(yaw-camera.yaw-turn,2*std::numbers::pi_v<float>);
+	progress = std::min(1.f,progress+dt/1.15f);
+}
+
+PlayerView CameraFlight::View(const StrategyCamera& camera) const
+{
+	const float t = progress;
+	const float yaw = camera.yaw+turn*Ease((t-.26f)/.54f);
+	const float steep = std::lerp(camera.pitch,1.50f,Ease(t/.58f));
+	const float pitch = std::lerp(steep,-std::asin(std::clamp(destination.direction.y,-1.f,1.f)),Ease((t-.62f)/.38f));
+	const auto axis = [yaw](float angle) {
+		return Vec3{std::sin(yaw)*std::cos(angle),-std::sin(angle),-std::cos(yaw)*std::cos(angle)};
+	};
+	// Cross the battlefield at altitude, then drop vertically while looking up.
+	const auto focus = camera.center+(destination.eye-camera.center)*Ease(t/.68f);
+	const float distance = camera.zoom*camera.lens*.5f*Ease(1-t);
+	return {focus,focus-axis(steep)*distance,axis(pitch)};
+}
+
+float CameraFlight::Lens(float directFov) const
+{
+	const float t = Ease(progress);
+	return std::lerp(std::numbers::pi_v<float>/4,directFov,t)+.72f*t*(1-t);
+}

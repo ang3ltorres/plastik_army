@@ -15,30 +15,44 @@ float Game::Width() const
 	return 640.f*float(size.width)/float(size.height);
 }
 
-constexpr float down = 0.8660254f;
-PlayerView Game::CommandView() const
-{
-	const Vec3 direction{0,-down,-0.5f};
-	return {center,center-direction*160.f,direction};
-}
-
-simplegl::Mat4 Game::CommandProjection() const
-{
-	const auto view = CommandView();
-	const simplegl::Mat4 ortho{{1280.f/(Width()*zoom),0,0,0, 0,2/zoom,0,0,
-		0,0,-2.f/320,0, 0,0,-1,1}};
-	return ortho*simplegl::look_at(view.eye,center);
-}
-
 Vec2 Game::Project(Vec3 p) const
 {
-	const auto local = (p-center)*(640/zoom);
-	return {Width()/2+local.x,320+down*local.z-0.5f*local.y};
+	return strategy.Project(p,Width());
 }
 
 Vec3 Game::Unproject(Vec2 p) const
 {
-	return center+Vec3{p.x-Width()/2,0,(p.y-320)/down}*(zoom/640);
+	return strategy.Ground({p.x-Width()/2,p.y-320});
+}
+
+void Game::FocusSelection()
+{
+	Vec3 sum{};
+	int count = 0;
+	if (selectedSite) sum = mission.armies[mission.Side()].Site(*selectedSite).point;
+	else if (selectedBuilding) sum = mission.buildings[*selectedBuilding].point;
+	else
+	{
+		for (const auto& u : mission.roster)
+			if (u.selected && u.Alive()) { sum = sum+u.Position(); ++count; }
+		if (!count) return;
+		sum = sum*(1.f/float(count));
+	}
+	strategy.Stop();
+	strategy.center = sum;
+	strategy.Clamp();
+	strategy.targetZoom = std::min(65.f,strategy.zoom);
+	strategy.anchor = {};
+}
+
+void Game::UpdateCamera(float dt)
+{
+	if (dragging || strategy.drag==StrategyCamera::Drag::Pan) return;
+	const bool* keys = SDL_GetKeyboardState(nullptr);
+	auto axis = [&](int a,int b) { return float(keys[a]-keys[b]); };
+	strategy.Orbit(axis(SDL_SCANCODE_RIGHT,SDL_SCANCODE_LEFT)*dt*2,
+		axis(SDL_SCANCODE_UP,SDL_SCANCODE_DOWN)*dt);
+	strategy.Update(dt,{axis(SDL_SCANCODE_D,SDL_SCANCODE_A),axis(SDL_SCANCODE_W,SDL_SCANCODE_S)});
 }
 
 int Game::Pick(Vec2 p, int side) const
@@ -50,8 +64,10 @@ int Game::Pick(Vec2 p, int side) const
 		if ((unsigned(i/Mission::squad)!=mission.Side())!=bool(side)) continue;
 		const auto& member = mission.roster[unsigned(i)];
 		if (!member.Alive()) continue;
-		const auto pos = Project(member.Position());
-		const float d = std::hypot(p.x-pos.x,p.y-pos.y+4)/std::max(12.f,(member.tank ? 3200.f : 700.f)/zoom);
+		const auto point = member.Position();
+		const auto pos = Project(point);
+		const auto scale = strategy.Scale(point);
+		const float d = std::hypot(p.x-pos.x,p.y-pos.y+4)/std::max(12.f,(member.tank ? 5.f : 1.2f)*scale);
 		if (d < best) { picked = i; best = d; }
 	}
 	return picked;
@@ -63,6 +79,7 @@ void Game::OrderAt(Vec3 point, int focus, int structure)
 	{
 		if (focus >= 0 || structure>=0) break;
 		const auto p = Project(flag.home);
+		if (!strategy.Scale(flag.home)) continue;
 		const auto cursor = Project(point);
 		const float y = p.y+(flag.home.z < 0 ? -24.f : 0.f);
 		if (std::hypot(flag.home.x-point.x,flag.home.z-point.z)<9 ||
@@ -115,6 +132,7 @@ void Game::SyncControl()
 	placement = Placement::None;
 	ClearBuildingSelection();
 	dragging = patrolOrder = shotRequested = false;
+	strategy.Stop();
 }
 
 void Game::ClearBuildingSelection()
@@ -123,44 +141,67 @@ void Game::ClearBuildingSelection()
 	selectedBuilding.reset();
 }
 
+// Project all eight corners so the highlight includes the roof at shallow angles.
+simplegl::Rect Game::BuildingBox(const Building& b) const
+{
+	const float r = b.Radius();
+	Vec2 low{1e6f,1e6f}, high{-1e6f,-1e6f};
+	for (float x : {-r,r}) for (float z : {-r,r}) for (float y : {0.f,b.Height()})
+	{
+		const auto p = b.point+Vec3{x,y,z};
+		if (strategy.Depth(p)<1) return {};
+		const auto screen = Project(p);
+		low = {std::min(low.x,screen.x),std::min(low.y,screen.y)};
+		high = {std::max(high.x,screen.x),std::max(high.y,screen.y)};
+	}
+	return {low.x-2,low.y-2,high.x-low.x+4,high.y-low.y+4};
+}
+
+static bool Contains(simplegl::Rect box, Vec2 p)
+{
+	return box.width>0 && p.x>=box.x && p.x<=box.x+box.width && p.y>=box.y && p.y<=box.y+box.height;
+}
+
 std::optional<std::size_t> Game::PickBuilding(Vec2 cursor, bool enemy) const
 {
 	std::optional<std::size_t> picked;
-	const float scale = 640/zoom;
-	float best = 1;
+	float best = 1e6f;
 	for (std::size_t i=0; i<mission.buildings.size(); ++i)
 	{
-		const auto& building = mission.buildings[i];
-		if (!building.health || (enemy ? building.side==int(mission.Side()) : building.side!=int(mission.Side()) || building.Production())) continue;
-		const auto p = Project(building.point);
-		const float height = building.Height()*.5f;
-		const float dy = std::clamp(cursor.y-p.y,-height*scale,0.f);
-		const float distance = std::hypot(cursor.x-p.x,cursor.y-p.y-dy)/std::max(8.f,(building.Radius()+.7f)*scale);
-		if (distance<best) { picked = i; best = distance; }
+		const auto& b = mission.buildings[i];
+		if (!b.health || (enemy ? b.side==int(mission.Side()) : b.side!=int(mission.Side()) || b.Production())) continue;
+		const auto box = BuildingBox(b);
+		if (!Contains(box,cursor)) continue;
+		const auto p = Project(b.point);
+		const float d = std::hypot(cursor.x-p.x,cursor.y-p.y);
+		if (d<best) { picked = i; best = d; }
 	}
 	return picked;
+}
+
+simplegl::Rect Game::SiteLabel(unsigned id) const
+{
+	const auto& sites = mission.armies[mission.Side()].sites;
+	const auto box = BuildingBox(mission.buildings[sites[id].building]);
+	if (!box.width) return {};
+	const float shift = strategy.zoom<100 ? 0.f : id==3 ? -42.f : 50.f;
+	return {box.x+box.width*.5f+shift-55,box.y-29,110,24};
 }
 
 std::optional<Facility> Game::PickSite(Vec2 cursor) const
 {
 	const auto& sites = mission.armies[mission.Side()].sites;
-	for (unsigned i=0; i<sites.size(); ++i)
-	{
-		if (!sites[i].built) continue;
-		const auto base = Project(sites[i].point);
-		const Vec2 d{cursor.x-base.x,cursor.y-base.y};
-		const float r = (i==0 || i==3 ? 3840.f : 3200.f)/zoom;
-		if (std::abs(d.x)<=r && d.y>=-1.25f*r && d.y<=down*r) return Facility(i);
-		const bool labelVisible = zoom<100 || (i==3 && !sites[0].built);
-		const float offset = zoom>=100 ? 42.f : 0.f;
-		if (labelVisible && std::abs(d.x+offset)<=55 && d.y>=-1.25f*r-30 && d.y<=-1.25f*r-6)
+	for (unsigned i=0;i<sites.size();++i)
+		if (sites[i].built && Contains(BuildingBox(mission.buildings[sites[i].building]),cursor)) return Facility(i);
+	for (unsigned i=0;i<sites.size();++i)
+		if (sites[i].built && (strategy.zoom<100 || (i==3 && !sites[0].built)) && Contains(SiteLabel(i),cursor))
 			return Facility(i);
-	}
 	return {};
 }
 
 void Game::CommandAction(int button)
 {
+	rotation = 0;
 	ClearBuildingSelection();
 	placement = Placement::None;
 	switch (button)
@@ -211,9 +252,15 @@ bool Game::MissionEvent(const SDL_Event& event)
 	if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED || code == SDL_SCANCODE_F11)
 		return false;
 	if (code == SDL_SCANCODE_F5 && m.phase == Phase::Paused) { restart = true; return true; }
+	if (event.type==SDL_EVENT_WINDOW_FOCUS_LOST)
+	{
+		strategy.Stop();
+		dragging = false;
+	}
 	if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST && !multiplayer.Online() && m.phase == Phase::Live)
 	{
 		m.phase = Phase::Paused;
+		strategy.Stop();
 		dragging = false;
 		SDL_SetWindowRelativeMouseMode(window,false);
 	}
@@ -241,6 +288,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 	{
 		if (multiplayer.Online()) return false;
 		m.phase = Phase::Paused;
+		strategy.Stop();
 		dragging = false;
 		SDL_SetWindowRelativeMouseMode(window,false);
 		return true;
@@ -260,6 +308,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 		}
 		return code == SDL_SCANCODE_F1 || code == SDL_SCANCODE_F2;
 	}
+	if (flight.Active()) return true;
 	const auto mods = key ? event.key.mod : SDL_GetModState();
 	if (code >= SDL_SCANCODE_1 && code <= SDL_SCANCODE_7)
 		SelectGroup(1u << unsigned(code-SDL_SCANCODE_1),mods & SDL_KMOD_CTRL);
@@ -284,8 +333,12 @@ bool Game::MissionEvent(const SDL_Event& event)
 		else m.Notify("Sarge recovering at the barracks");
 		break;
 	case SDL_SCANCODE_Q: SelectGroup(0,false); break;
-	case SDL_SCANCODE_HOME: center = {}; zoom = 284; break;
-	case SDL_SCANCODE_R: Train({}); break;
+	case SDL_SCANCODE_HOME: strategy = {}; dragging = false; break;
+	case SDL_SCANCODE_SPACE: FocusSelection(); break;
+	case SDL_SCANCODE_R:
+		if (placement>=Placement::Generator) rotation = (rotation+((mods & SDL_KMOD_SHIFT) ? 3u : 1u))%4;
+		else Train({});
+		break;
 	case SDL_SCANCODE_T: CommandAction(1); break;
 	case SDL_SCANCODE_B: CommandAction(2); break;
 	case SDL_SCANCODE_G: CommandAction(0); break;
@@ -297,18 +350,75 @@ bool Game::MissionEvent(const SDL_Event& event)
 	int w,h;
 	SDL_GetWindowSize(window,&w,&h);
 	if (h <= 0 || w <= 0) return true;
+	using Drag = StrategyCamera::Drag;
 	if (event.type == SDL_EVENT_MOUSE_MOTION)
-		mouse = {event.motion.x*Width()/float(w),event.motion.y*640/float(h)};
-	if (event.type == SDL_EVENT_MOUSE_WHEEL)
 	{
-		const auto old = Unproject(mouse);
-		zoom = std::clamp(zoom*std::pow(0.84f,event.wheel.y),22.f,345.f);
-		center = center+(old-Unproject(mouse));
+		if (strategy.drag==Drag::Orbit)
+		{
+			// Two-button steering splits the axes between yaw and travel.
+			strategy.Orbit(event.motion.xrel*4.f/float(h),strategy.rightDown ? 0 : -event.motion.yrel*2.f/float(h));
+			if (strategy.rightDown)
+			{
+				strategy.center = strategy.center-strategy.forward*(strategy.zoom*event.motion.yrel/float(h));
+				strategy.Clamp();
+			}
+			return true;
+		}
+		auto prior = mouse;
+		mouse = {event.motion.x*Width()/float(w),event.motion.y*640/float(h)};
+		if (strategy.rightDown && !strategy.rightDragged)
+		{
+			prior = strategy.rightStart;
+			strategy.rightDragged = std::hypot(mouse.x-prior.x,mouse.y-prior.y)>5;
+		}
+		if (strategy.drag==Drag::Pan || strategy.rightDragged)
+			strategy.Grab({prior.x-Width()/2,prior.y-320},{mouse.x-Width()/2,mouse.y-320});
+		return true;
+	}
+	if (event.type == SDL_EVENT_MOUSE_WHEEL && !dragging && strategy.drag==Drag::None)
+	{
+		mouse = {event.wheel.mouse_x*Width()/float(w),event.wheel.mouse_y*640/float(h)};
+		const float steps = event.wheel.direction==SDL_MOUSEWHEEL_FLIPPED ? -event.wheel.y : event.wheel.y;
+		strategy.Wheel(steps,mouse.y>=57 && mouse.y<536 ? Vec2{mouse.x-Width()/2,mouse.y-320} : Vec2{});
+		return true;
 	}
 	if (!click && event.type != SDL_EVENT_MOUSE_BUTTON_UP) return true;
-	mouse = {event.button.x*Width()/float(w),event.button.y*640/float(h)};
-	if (click && (mouse.y < 57 || (mouse.y >= 536 && mouse.y < 565))) return true;
-	if (click && mouse.y >= 565)
+	const Vec2 cursor{event.button.x*Width()/float(w),event.button.y*640/float(h)};
+	if (event.button.button==SDL_BUTTON_MIDDLE)
+	{
+		if (dragging) return true;
+		strategy.velocity = {};
+		strategy.targetZoom = strategy.zoom;
+		strategy.rightDragged = strategy.rightDown;
+		mouse = cursor;
+		strategy.drag = !click ? Drag::None : (mods & SDL_KMOD_SHIFT) ? Drag::Pan : Drag::Orbit;
+		return true;
+	}
+	// Defer the order until release so dragging never sends a command.
+	const bool right = event.button.button==SDL_BUTTON_RIGHT;
+	if (right)
+	{
+		if (click)
+		{
+			if (dragging) return true;
+			strategy.rightDown = true;
+			strategy.rightDragged = strategy.drag!=Drag::None;
+			strategy.rightStart = mouse = cursor;
+			return true;
+		}
+		if (!strategy.rightDown) return true;
+		strategy.rightDown = false;
+		if (strategy.rightDragged)
+		{
+			strategy.rightDragged = false;
+			return true;
+		}
+	}
+	if (strategy.drag!=Drag::None || strategy.rightDown) return true;
+	mouse = right ? strategy.rightStart : cursor;
+	const bool activate = click || right;
+	if (activate && (mouse.y < 57 || (mouse.y >= 536 && mouse.y < 565))) return true;
+	if (activate && mouse.y >= 565)
 	{
 		if (event.button.button != SDL_BUTTON_LEFT) { ClearBuildingSelection(); placement = Placement::None; return true; }
 		const int button = int(mouse.x*float(ActionCount())/Width());
@@ -326,19 +436,24 @@ bool Game::MissionEvent(const SDL_Event& event)
 		}
 		return true;
 	}
-	if (click && placement != Placement::None)
+	if (activate && placement != Placement::None)
 	{
 		if (event.button.button == SDL_BUTTON_LEFT)
 		{
 			const auto point = Unproject(mouse);
 			const bool land = placement == Placement::Land;
 			const auto type = land ? Structure::Generator : PlacementType();
-			Submit({land ? Action::Buy : Action::Build,int(type),-1,0,point.x,point.z});
+			if (!land && !m.Build(int(m.Side()),point,type,true,{},rotation))
+			{
+				m.Notify("Check the footprint, exit and PLASTIK cost");
+				return true;
+			}
+			Submit({land ? Action::Buy : Action::Build,int(type),int(rotation),0,point.x,point.z});
 		}
 		placement = Placement::None;
 		return true;
 	}
-	if (click && event.button.button == SDL_BUTTON_RIGHT)
+	if (right)
 	{
 		if (selectedSite)
 		{
@@ -356,7 +471,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 	{
 		const int id = Pick(mouse,0);
 		if (event.button.clicks >= 2 && id >= 0 && !PickSite(mouse) && !PickBuilding(mouse)) ToggleControl(id);
-		else { dragStart = mouse; dragging = true; }
+		else { strategy.Stop(); dragStart = mouse; dragging = true; }
 	}
 	else if (dragging)
 	{

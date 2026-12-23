@@ -21,11 +21,30 @@ inline constexpr Facility SiteType(Structure type)
 	if (type==Structure::HQ) return Facility::HQ;
 	return type==Structure::Garage ? Facility::Garage : type==Structure::Airfield ? Facility::Airfield : Facility::Barracks;
 }
+// Five four-unit cells fit each edge of a territory plot.
+inline constexpr int cellSize = 4;
+constexpr int Cells(Structure type)
+{
+	switch (type)
+	{
+	case Structure::Generator: return 1;
+	case Structure::Depot: return 2;
+	case Structure::Garage:
+	case Structure::Barracks: return 3;
+	case Structure::HQ:
+	case Structure::Airfield: return 4;
+	}
+	return 0;
+}
+constexpr float HalfFootprint(Structure type) { return float(Cells(type)*cellSize)/2; }
+simplegl::Vec3 Snap(simplegl::Vec3 point, Structure type);
+
 struct Building
 {
 	simplegl::Vec3 point;
 	int side;
 	Structure type;
+	unsigned facing{};
 	int health{};
 	std::size_t body{};
 	bool Production() const { return type>=Structure::Garage; }
@@ -81,6 +100,7 @@ struct Construction
 {
 	Structure type;
 	simplegl::Vec3 point;
+	unsigned turns{};
 	float elapsed{};
 	float Duration() const { return type>=Structure::Garage ? 14.f : 8.f; }
 };
@@ -116,12 +136,12 @@ struct Mission
 	void KillSelected(unsigned side, unsigned mask);
 	std::vector<Building> buildings;
 	std::vector<unsigned char> terrainCells, vehicleCells;
-	void Construct(unsigned side, Structure type, simplegl::Vec3 point);
+	void Construct(unsigned side, Structure type, simplegl::Vec3 point, unsigned turns = 0);
 	void RefreshRoutes();
 	void DamageBuilding(std::size_t index, int damage);
 	void Strike(Team attacker, std::optional<std::size_t> body, simplegl::Vec3 hit, int damage, float blast);
 	void Rebuild(unsigned side);
-	bool CanBuild(int side, simplegl::Vec3 point, Structure type, const SquadMember* worker = nullptr) const;
+	bool CanBuild(int side, simplegl::Vec3 point, Structure type, const SquadMember* worker = nullptr, unsigned turns = 0) const;
 	SquadMember* Builder(unsigned side, std::optional<unsigned> mask = {});
 	void Work(SquadMember& member, float dt);
 	void CancelWork(SquadMember& member);
@@ -131,7 +151,7 @@ struct Mission
 	static simplegl::Vec3 Center(int tile);
 	bool Buy(int side, simplegl::Vec3 point, bool preview = false);
 	bool Build(int side, simplegl::Vec3 point, Structure type = Structure::Generator, bool preview = false,
-		std::optional<unsigned> mask = {});
+		std::optional<unsigned> mask = {}, unsigned turns = 0);
 	void ServiceDepots();
 	bool Carrying(int index) const;
 	Map& map;

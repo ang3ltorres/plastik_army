@@ -22,6 +22,11 @@ For a solo opening, click the green HQ, then Bulldozer. After 12 seconds press 7
 | --- | --- |
 | Enter, Esc, F5 | Solo start or resume, toggle pause, restart from pause |
 | WASD, wheel, Home | Pan, zoom toward cursor, reset |
+| Middle drag or arrows | Orbit and tilt |
+| Right drag or Shift + middle drag | Pan across the ground |
+| Middle + right drag | Steer horizontally and travel forward or backward vertically |
+| Space | Center on the selection |
+| R or Shift + R during placement | Turn the ghost 90 degrees clockwise or counterclockwise |
 | Click or drag, Shift | Select, box select, toggle additional units |
 | Q, 1, 2 | All, first squad, second squad with recruits |
 | 3, 4, 5, 6 | Tank, turret jeep, helicopter, plane |
@@ -38,6 +43,10 @@ For a solo opening, click the green HQ, then Bulldozer. After 12 seconds press 7
 | V, Y | Place garage, place airfield |
 | R with barracks selected | Train rifleman |
 
+Possession dives from the command view to eye level in 1.15 seconds. Tab reverses the flight. The battle continues throughout.
+
+Each owned plot contains 5×5 cells. Generators occupy 1×1, depots 2×2, barracks and garages 3×3, and HQs and airfields 4×4. Every cell must be owned and free. Rotate to point the exit arrow into clear space. Left-click a green preview to dispatch a builder or right-click to cancel.
+
 ## Production
 
 Click the friendly production building and choose a unit along the bottom. Right-click open ground with that building selected to set its rally point. Each building can train up to five queued orders, one at a time. Spending and slot reservations happen immediately. Select troops or click open ground to return to command. Production continues in the background.
@@ -49,7 +58,7 @@ Click the friendly production building and choose a unit along the bottom. Right
 | Garage | 70 PLASTIK | Tank 90, 24 seconds or jeep 55, 16 seconds |
 | Airfield | 90 PLASTIK | Helicopter 85 or plane 100, both 24 seconds |
 
-Each team can operate all four production lines concurrently with one of each production building. Leave a clear departure lane toward the middle of the map. Each team can field 12 infantry including Sarge, four combat vehicles with crews and two bulldozers with crews.
+Each team can operate all four production lines concurrently with one of each production building. Leave a clear departure lane along the arrow. Each team can field 12 infantry including Sarge, four combat vehicles with crews and two bulldozers with crews.
 
 ## Construction and demolition
 

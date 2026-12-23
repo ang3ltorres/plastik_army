@@ -4,6 +4,14 @@
 
 enum class Structure { Generator, Depot, Garage, Airfield, Barracks, HQ };
 
+// Clockwise quarter-turns from east. Each army starts facing inward.
+constexpr unsigned Facing(unsigned side, unsigned turns) { return (turns+(side>=2 ? 2u : 0u))%4; }
+constexpr simplegl::Vec3 Front(unsigned facing)
+{
+	constexpr simplegl::Vec3 axes[]{{1,0,0},{0,0,1},{-1,0,0},{0,0,-1}};
+	return axes[facing%4];
+}
+
 // Rigid mesh islands share one GPU mesh and its original texture set.
 struct BuildingModel
 {
@@ -18,7 +26,7 @@ struct BuildingModel
 	std::vector<Block> blocks;
 	void Load(simplegl::Renderer3D& renderer, const std::string& path, Structure type);
 	void Draw(const DrawContext& context, const simplegl::Mesh3D& cube, simplegl::Vec3 point,
-		simplegl::Color color, bool ghost) const;
+		simplegl::Color color, unsigned facing, bool ghost) const;
 };
 
 class Map;

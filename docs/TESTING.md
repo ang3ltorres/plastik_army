@@ -17,6 +17,7 @@ The optional Python script links the existing GCC Unix Makefiles objects with a 
 ```sh
 export SDL_VIDEO_DRIVER=x11
 xvfb-run -a python3 tools/check_mission.py
+xvfb-run -a build/mission_check camera
 xvfb-run -a build/mission_check controls
 xvfb-run -a build/mission_check demolition
 xvfb-run -a build/mission_check colors
@@ -31,6 +32,8 @@ xvfb-run -a build/mission_check attack
 The short exercise checks routes to every corner, possession, all weapon selections, continuing orders, driver seats, recovery, production, land purchase, footprint rejection, both structures, flag delivery, carrier death, time expiry, result drawing and restart. The arsenal exercise tests explosive damage, friendly exclusion, projectile arcs, fire range, all new vehicles, airborne dismount refusal, hover and orbit. Traffic tests squad passage and yielding. Controls checks HQ selection, bulldozer training and travel, delayed construction, rally orders, AI builders, cancellation and builder loss. Demolition tests Supr, enemy fire, plot release and repurchase, the generator limit, collision removal and actual mesh debris through physics freeze. It verifies five HQ components and checks that the can rises above the platform. Colors reads back the first-person and held rifle pixels for all four teams. The shop exercise checks building requirements, prices, blocked exits, simultaneous repairs, driver possession, vehicle limits and AI spending.
 
 Full runs omit frame pacing. Idle should lose. Attack issues orders every five seconds and invests in production and supply. Both log all four scores and carrier IDs, with 99 for a flag at home. Inspect results for stalemates and pacing. The scripts do not require any specific team to win.
+
+The camera check covers projection round trips, wheel anchoring, both mouse button orders and flight endpoints. The controls check turns a barracks toward the map edge, verifies rejection, rotates back and confirms from an oblique view.
 
 For manual checks, try drag and Shift selection, Ctrl+4 then 4, patrol, zoom and Home. Double click a soldier, fire, reload and return with Tab. Select the HQ, train a bulldozer, wait 12 seconds, then press 7. Use B to buy the next plot north of the northeast corner of Green territory. With the bulldozer selected, place a garage there with V. Wait for completion. Select the garage, order a tank once you have 90 PLASTIK and wait 24 seconds. Select 3 and press Tab to drive. Fire, dismount, reboard and press Tab again. In solo play, press Escape twice to pause and resume in command view and direct control. Pause again and restart with F5.
 

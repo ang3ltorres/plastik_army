@@ -64,7 +64,7 @@ Mission::Mission(Map& world, WeaponView& weapons, unsigned count) :
 	for (auto team : default_teams)
 	{
 		const auto home = map.flags[unsigned(team)].home;
-		Construct(unsigned(team),Structure::Generator,{home.x<0 ? -152.f : 152.f,0,home.z<0 ? -100.f : 100.f});
+		Construct(unsigned(team),Structure::Generator,{home.x<0 ? -154.f : 154.f,0,home.z<0 ? -100.f : 100.f});
 	}
 	for (auto team : default_teams) Construct(unsigned(team),Structure::HQ,Map::Headquarters(team));
 	RefreshRoutes();

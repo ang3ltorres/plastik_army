@@ -1,6 +1,7 @@
 #pragma once
 
 #include "armymen.hpp"
+#include "camera.hpp"
 #include "map.hpp"
 #include "mission.hpp"
 #include "sfx.hpp"
@@ -39,6 +40,7 @@ public:
 	void ToggleControl(int index = -1);
 	void DrawMission(const DrawContext& context);
 	void DrawPanel(const DrawContext& context);
+	void DrawGrid(bool preview, simplegl::Vec3 point, Structure type, simplegl::Color color);
 	void DriveTank(Player& pilot, Tank& tank, float dt);
 	void OrderAt(simplegl::Vec3 point, int focus = -1, int structure = -1);
 	int First() const { return int(mission.Side())*Mission::squad; }
@@ -52,11 +54,14 @@ public:
 	[[nodiscard]] simplegl::Vec3 Unproject(simplegl::Vec2 p) const;
 	[[nodiscard]] int Pick(simplegl::Vec2 p, int side) const;
 	[[nodiscard]] float Width() const;
-	[[nodiscard]] PlayerView CommandView() const;
-	[[nodiscard]] simplegl::Mat4 CommandProjection() const;
+	void FocusSelection();
+	void UpdateCamera(float dt);
+	[[nodiscard]] simplegl::Rect BuildingBox(const Building& building) const;
+	[[nodiscard]] simplegl::Rect SiteLabel(unsigned id) const;
 	bool restart{}, dragging{}, patrolOrder{};
 	simplegl::Vec2 dragStart{}, mouse{};
-	simplegl::Vec3 center{};
+	StrategyCamera strategy;
+	CameraFlight flight;
 	enum class Placement { None, Land, Generator, Depot, Garage, Airfield, Barracks, HQ };
 	std::optional<Facility> selectedSite;
 	// Support buildings are append-only. Indices survive vector reallocation.
@@ -66,7 +71,8 @@ public:
 		*selectedSite==Facility::Barracks || *selectedSite==Facility::HQ ? 1 : 2; }
 	Recruitment TrainingOption(int button) const;
 	Placement placement{};
-	float zoom = 284, damageFlash{};
+	unsigned rotation{};
+	float damageFlash{};
 	[[nodiscard]] PlayerView Listener() const;
 	Tank* vehicle{};
 	float lookYaw{}, lookPitch{};

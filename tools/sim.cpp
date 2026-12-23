@@ -275,6 +275,65 @@ static void demolition(Game& game)
 	std::puts("Supr, shared plots, generator limit, collision removal, AI gunfire and explosive damage passed");
 }
 
+static void cameraControls(Game& game)
+{
+	auto& camera = game.strategy;
+	for (float yaw : {-3.f,-.81f,0.f,1.47f,3.f})
+	for (float pitch : {.54f,1.f,1.47f})
+	{
+		camera.Orbit(yaw-camera.yaw,pitch-camera.pitch);
+		const simplegl::Vec2 cursor{game.Width()*.58f,366};
+		auto at = game.Unproject(cursor);
+		const auto screen = game.Project(at);
+		assert(std::hypot(screen.x-cursor.x,screen.y-cursor.y)<.001f);
+		camera.Wheel(1,{cursor.x-game.Width()/2,cursor.y-320});
+		for (int i=0;i<40;++i) camera.Update(.016f,{});
+		const auto diff = game.Unproject(cursor)-at;
+		assert(simplegl::dot(diff,diff)<.001f);
+	}
+	for (bool middleFirst : {false,true})
+	{
+		camera = {};
+		auto button = [&](bool down,bool middle) {
+			SDL_Event e{};
+			e.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
+			e.button.button = middle ? SDL_BUTTON_MIDDLE : SDL_BUTTON_RIGHT;
+			game.MissionEvent(e);
+		};
+		button(true,middleFirst);
+		button(true,!middleFirst);
+		SDL_Event move{};
+		move.type = SDL_EVENT_MOUSE_MOTION;
+		move.motion.xrel=46;
+		move.motion.yrel=-30;
+		game.MissionEvent(move);
+		assert(camera.yaw>0 && camera.center.z<16);
+		button(false,middleFirst);
+		button(false,!middleFirst);
+		assert(!camera.rightDown && !camera.rightDragged && camera.drag==StrategyCamera::Drag::None);
+	}
+	game.ToggleControl(0);
+	auto& flight = game.flight;
+	const auto end = game.Camera(1);
+	flight.Update(0,camera,0,end);
+	auto near = [](auto a, auto b){return simplegl::dot(a-b,a-b)<.0001f;};
+	assert(near(flight.View(camera).eye,camera.View().eye));
+	for (int i=0;i<60;++i)
+	{
+		flight.Update(.02f,camera,0,end);
+		assert(flight.View(camera).eye.y>=end.eye.y-.001f);
+		if (!(i%10)) game.Draw();
+	}
+	assert(near(flight.View(camera).eye,end.eye) && near(flight.View(camera).direction,end.direction));
+	game.ToggleControl();
+	flight.Update(.45f,camera,-1,{});
+	assert(flight.Active());
+	game.Draw();
+	flight.Update(.46f,camera,-1,{});
+	assert(!flight.Active() && near(flight.View(camera).eye,camera.View().eye));
+	std::puts("Perspective picking, anchored zoom, combined steering and camera flights passed");
+}
+
 static void barracksControls(Game& game)
 {
 	auto& m = game.mission;
@@ -337,7 +396,20 @@ static void barracksControls(Game& game)
 		game.mouse = game.Project(foundation);
 		game.Draw();
 	}
+	game.MissionEvent(r);
+	assert(game.rotation==1);
+	click(game.Project(foundation)); // Facing off the table. Keep the ghost.
+	assert(!dozer.work && game.placement==Game::Placement::Barracks);
+	r.key.mod = SDL_KMOD_SHIFT;
+	game.MissionEvent(r);
+	r.key.mod = 0;
+	assert(!game.rotation);
+	game.strategy.center = {-130,0,90};
+	game.strategy.zoom = 65;
+	game.strategy.Orbit(.68f,-.34f);
 	click(game.Project(foundation));
+	assert(dozer.work && dozer.work->point==Snap(foundation,Structure::Barracks));
+	game.strategy = {};
 	assert(dozer.work && !barracks.built);
 	const auto start = dozer.Position();
 	for (int i=0;i<2700 && !barracks.built;++i) game.MissionStep(1.f/60);
@@ -360,7 +432,11 @@ static void barracksControls(Game& game)
 	game.SelectGroup(64,false);
 	green.plastik=500;
 	assert(m.Buy(0,{-130,0,60}));
-	assert(m.Build(0,{-126,0,58},Structure::Garage));
+	game.CommandAction(6);
+	r.key.mod = SDL_KMOD_SHIFT;
+	game.MissionEvent(r);
+	click(game.Project({-126,0,58}));
+	assert(dozer.work && dozer.work->turns==3);
 	game.OrderAt({-105,0,60});
 	assert(!dozer.work && green.plastik==475);
 	assert(m.Build(0,{-126,0,58},Structure::Garage));
@@ -535,8 +611,8 @@ static void destruction(Game& game)
 	assert(!victim->health && map.remains.size()==2 && tank->wrecked);
 	assert(!map.physics.cast_ray(tank->patrol.start+simplegl::Vec3{0,6,0},{0,-5,0}));
 	assert(map.remains.front().vehicle);
-	game.center = {-51,0,-3};
-	game.zoom = 27;
+	game.strategy.center = {-51,0,-3};
+	game.strategy.zoom = game.strategy.targetZoom = 27;
 	game.Draw();
 	// Follow the same lifetime clock as MissionStep, with no further combat.
 	auto& wreck = map.remains[0];
@@ -584,6 +660,7 @@ int main(int argc, char** argv)
 		checks(game);
 		return 0;
 	}
+	if (std::string_view(argv[1])=="camera") { cameraControls(game); return 0; }
 	if (std::string_view(argv[1])=="colors") { weaponColors(game); return 0; }
 	if (std::string_view(argv[1])=="demolition") { demolition(game); return 0; }
 	if (std::string_view(argv[1])=="controls") { barracksControls(game); return 0; }

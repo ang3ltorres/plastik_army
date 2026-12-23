@@ -37,7 +37,7 @@ static void Commands(Game& game)
 		if (leader)
 		{
 			game.SelectGroup(64,false);
-			game.Submit({Action::Build,int(Structure::Barracks),-1,0,home.x<0 ? -127.f : 127.f,home.z<0 ? -99.f : 99.f});
+			game.Submit({Action::Build,int(Structure::Barracks),0,0,home.x<0 ? -127.f : 127.f,home.z<0 ? -99.f : 99.f});
 		}
 		break;
 	case 2300:

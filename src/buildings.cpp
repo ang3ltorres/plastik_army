@@ -49,56 +49,68 @@ unsigned Mission::GeneratorCount(Vec3 point) const
 	return tile<0 ? 0 : generators[unsigned(tile)];
 }
 
-bool Mission::CanBuild(int side, Vec3 p, Structure type, const SquadMember* worker) const
+Vec3 Snap(Vec3 point, Structure type)
 {
-	auto& force = armies[unsigned(side)];
+	// Snap the lower corner, keeping even footprints on grid intersections.
+	const float half = HalfFootprint(type);
+	const auto axis = [half](float value, float origin) {
+		return origin+half+cellSize*std::floor((value-origin-half)/cellSize+.5f);
+	};
+	return {axis(point.x,-160),0,axis(point.z,-110)};
+}
+
+static bool Overlap(Vec3 a, float ra, Vec3 b, float rb)
+{
+	return std::abs(a.x-b.x)<ra+rb && std::abs(a.z-b.z)<ra+rb;
+}
+
+bool Mission::CanBuild(int side, Vec3 point, Structure type, const SquadMember* worker, unsigned turns) const
+{
+	const Vec3 p = Snap(point,type);
+	const auto& force = armies[unsigned(side)];
 	const bool paid = worker && worker->work;
 	if (!paid && force.plastik < Cost(type)) return false;
-	// The plot containing the center owns the generator, even across a seam.
 	if (type==Structure::Generator && GeneratorCount(p)>=generatorLimit) return false;
 	const bool factory = type>=Structure::Garage;
-	const float radius = type>=Structure::Barracks ? 6.f : factory ? 5.f : 2.f;
-	const auto id = SiteType(type);
-	if (factory && force.sites[unsigned(id)].built) return false;
-	// The exit faces the center of the table, clear of the foundation.
-	const float direction = p.x<0 ? 1.f : -1.f;
-	const auto yard = p+Vec3{14*direction,0,0};
+	const float radius = HalfFootprint(type);
+	if (factory && force.sites[unsigned(SiteType(type))].built) return false;
+	const auto yard = p+Front(Facing(unsigned(side),turns))*14;
 	if (factory && (Tile(yard)<0 || tracks.blocked[unsigned(tracks.Index(yard))])) return false;
-	for (float x : {-radius,0.f,radius}) for (float z : {-radius,0.f,radius})
+
+	// Ownership is checked cell by cell, including footprints crossing plot seams.
+	for (int x=0;x<Cells(type);++x) for (int z=0;z<Cells(type);++z)
 	{
-		const auto at = p+Vec3{x,0,z};
+		const auto at = p+Vec3{float(x*cellSize+2)-radius,0,float(z*cellSize+2)-radius};
 		const int tile = Tile(at);
-		if (tile < 0 || owners[unsigned(tile)] != side || map.navigation.blocked[unsigned(map.navigation.Index(at))]) return false;
+		if (tile<0 || owners[unsigned(tile)]!=side || terrainCells[unsigned(tracks.Index(at))]) return false;
 	}
-	for (auto& flag : map.flags)
+	for (const auto& flag : map.flags)
 		if (Range(flag.home,p)<radius+5) return false;
-	for (auto& army : armies)
-		for (unsigned i=0;i<army.sites.size();++i)
-		{
-			auto& site = army.sites[i];
-			if (!site.built) continue;
-			if (Range(site.point,p)<radius+6 || Range(site.yard,p)<radius+4) return false;
-			if (factory && (Range(site.point,yard)<13 || Range(site.yard,yard)<16)) return false;
-		}
-	for (auto& plant : buildings)
+	for (const auto& army : armies)
+		for (const auto& site : army.sites)
+			if (site.built && (Overlap(site.yard,4,p,radius) || (factory && Range(site.yard,yard)<16))) return false;
+	for (const auto& b : buildings)
+		if (b.health && (Overlap(b.point,HalfFootprint(b.type),p,radius) ||
+			(factory && Overlap(b.point,HalfFootprint(b.type),yard,4)))) return false;
+	for (const auto& unit : roster)
+		if (&unit!=worker && unit.Alive() && !unit.tank && Overlap(unit.Position(),.4f,p,radius)) return false;
+	for (const auto& body : map.tanks)
 	{
-		if (!plant.health) continue;
-		if (Range(plant.point,p)<radius+plant.Radius()+2 || (factory && Range(plant.point,yard)<10)) return false;
-	}
-	for (int i=0; i<int(roster.size()); ++i)
-		if (&roster[unsigned(i)]!=worker && roster[unsigned(i)].Alive() && Range(Position(i),p)<radius+1) return false;
-	for (auto& body : map.tanks)
-	{
-		const auto& path = body.actor->patrol;
-		const float gap = body.actor->spec.clearance+radius+1;
-		if (body.actor->armor && path.position.y<4 && Range(path.position,p)<gap) return false;
+		const auto at = body.actor->patrol.position;
+		if (body.actor->armor && at.y<4 && Overlap(at,body.actor->spec.clearance,p,radius)) return false;
 	}
 	unsigned pending = 0;
 	for (const auto& other : roster)
 	{
 		if (&other==worker || !other.work) continue;
 		const auto& job = *other.work;
-		if (Range(p,job.point)<radius+(job.type>=Structure::Garage ? 8 : 4)) return false;
+		if (Overlap(p,radius,job.point,HalfFootprint(job.type))) return false;
+		if (factory && Overlap(yard,4,job.point,HalfFootprint(job.type))) return false;
+		if (job.type>=Structure::Garage)
+		{
+			const auto exit = job.point+Front(Facing(unsigned(other.soldier->team),job.turns))*14;
+			if (Overlap(p,radius,exit,4) || (factory && Range(yard,exit)<16)) return false;
+		}
 		if (job.type!=type || int(other.soldier->team)!=side) continue;
 		if (factory) return false;
 		if (Tile(p)==Tile(job.point)) ++pending;
@@ -118,12 +130,13 @@ SquadMember* Mission::Builder(unsigned side, std::optional<unsigned> mask)
 	return nullptr;
 }
 
-bool Mission::Build(int side, Vec3 p, Structure type, bool preview, std::optional<unsigned> mask)
+bool Mission::Build(int side, Vec3 p, Structure type, bool preview, std::optional<unsigned> mask, unsigned turns)
 {
+	p = Snap(p,type);
 	auto* worker = Builder(unsigned(side),mask);
-	if (!worker || !CanBuild(side,p,type,worker)) return false;
+	if (!worker || !CanBuild(side,p,type,worker,turns)) return false;
 	// Work from the edge. Check connectivity once on confirmation, not every frame.
-	const float reach = type>=Structure::Garage ? 12.f : 7.f;
+	const float reach = HalfFootprint(type)+6;
 	const auto start = worker->Position();
 	Vec3 approach{};
 	float shortest = 1e6f;
@@ -138,7 +151,7 @@ bool Mission::Build(int side, Vec3 p, Structure type, bool preview, std::optiona
 	if (shortest==1e6f) return false;
 	if (preview) return true;
 	armies[unsigned(side)].plastik -= Cost(type);
-	worker->work = Construction{type,p};
+	worker->work = Construction{type,p,turns};
 	worker->order = {approach};
 	worker->tank->patrol.target = start;
 	return true;
@@ -160,17 +173,19 @@ void Mission::Work(SquadMember& member, float dt)
 	if (Range(member.Position(),member.order.goal)>1.1f) return;
 	job.elapsed += dt;
 	if (job.elapsed<job.Duration()) return;
-	if (!CanBuild(int(side),job.point,job.type,&member)) { CancelWork(member); return; }
-	Construct(side,job.type,job.point);
+	const auto turns = job.turns;
+	if (!CanBuild(int(side),job.point,job.type,&member,turns)) { CancelWork(member); return; }
+	Construct(side,job.type,job.point,turns);
 	member.work.reset();
 	RefreshRoutes();
 	if (side==Side()) Notify("Construction complete");
 }
 
-void Mission::Construct(unsigned side, Structure type, Vec3 p)
+void Mission::Construct(unsigned side, Structure type, Vec3 p, unsigned turns)
 {
+	p = Snap(p,type);
 	auto& force = armies[side];
-	auto& building = buildings.emplace_back(p,int(side),type);
+	auto& building = buildings.emplace_back(p,int(side),type,Facing(side,turns));
 	building.health = building.MaxHealth();
 	const float h = building.Height()/2, r = building.Radius();
 	building.body = map.physics.add_kinematic_box(p+Vec3{0,h,0},{r,h,r});
@@ -184,17 +199,17 @@ void Mission::Construct(unsigned side, Structure type, Vec3 p)
 	site.built = true;
 	site.building = buildings.size()-1;
 	site.point = p;
-	const float direction = p.x<0 ? 1.f : -1.f;
-	site.yard = p+Vec3{14*direction,0,0};
-	site.rally = site.yard+Vec3{19*direction,0,0};
+	const auto direction = Front(building.facing);
+	site.yard = p+direction*14;
+	site.rally = Ground(site.yard+direction*19,true);
 	if (type==Structure::Barracks)
 	{
 		// Move reserve and recovery positions with the new barracks.
 		for (unsigned slot=0;slot<squad;++slot)
 		{
 			const float lane = slot==0 ? -10.f : slot==1 ? -1.f : slot==2 ? 8.f : -7.f+2.f*float((slot-3)%7);
-			map.units[side*squad+slot]->spawn = p+Vec3{direction*(slot>=10 ? 10.f : 8.f),.05f,
-				p.z<0 ? -lane : lane};
+			const auto spawn = p+direction*(slot>=10 ? 10.f : 8.f)+Front(building.facing+1)*lane;
+			map.units[side*squad+slot]->spawn = Ground(spawn)+Vec3{0,.05f,0};
 		}
 		for (auto& player : pilots)
 			if (player->controlled>=0 && player->team==Team(side))
@@ -239,7 +254,7 @@ void Mission::DamageBuilding(std::size_t index, int damage)
 	if (b.health) return;
 	auto& force = armies[unsigned(b.side)];
 	map.physics.remove_kinematic_box(b.body);
-	map.Shatter(b.point,Team(b.side),b.type);
+	map.Shatter(b.point,Team(b.side),b.type,b.facing);
 	const int tile = Tile(b.point);
 	if (b.type==Structure::Generator)
 	{
@@ -252,10 +267,15 @@ void Mission::DamageBuilding(std::size_t index, int damage)
 		for (const auto& order : site.queue) force.plastik += order.Cost();
 		site = {};
 	}
-	const bool empty = std::ranges::none_of(buildings,[tile](const Building& other) {
-		return other.health && Tile(other.point)==tile;
-	});
-	if (empty) owners[unsigned(tile)] = -1;
+	bool empty = false;
+	for (int i=0;i<int(owners.size());++i)
+	{
+		if (owners[unsigned(i)]!=b.side || !Overlap(Center(i),10,b.point,HalfFootprint(b.type))) continue;
+		const bool occupied = std::ranges::any_of(buildings,[i](const Building& other) {
+			return other.health && Overlap(Center(i),10,other.point,HalfFootprint(other.type));
+		});
+		if (!occupied) { owners[unsigned(i)] = -1; empty = true; }
+	}
 	RefreshRoutes();
 	if (unsigned(b.side)==Side()) Notify(empty ? "Building lost   /   Plot now neutral" : "Building lost");
 }
@@ -296,7 +316,7 @@ void Mission::Rebuild(unsigned side)
 	if (type==Structure::Depot) return;
 	const auto preferred = type==Structure::HQ ? Map::Headquarters(Team(side)) :
 		type==Structure::Barracks ? Vec3{home.x<0 ? -127.f : 127.f,0,home.z<0 ? -99.f : 99.f} :
-		Vec3{home.x<0 ? -152.f : 152.f,0,home.z<0 ? -100.f : 100.f};
+		Vec3{home.x<0 ? -154.f : 154.f,0,home.z<0 ? -100.f : 100.f};
 	if (owners[unsigned(Tile(preferred))]<0) Buy(int(side),preferred);
 	if (std::ranges::find(owners,int(side))==owners.end()) Buy(int(side),home);
 	if (Build(int(side),preferred,type)) return;

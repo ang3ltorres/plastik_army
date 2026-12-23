@@ -171,33 +171,33 @@ void BuildingModel::Load(Renderer3D& renderer, const std::string& path, Structur
 	mesh = renderer.create_mesh(data);
 }
 
-static Mat4 Facing(Vec3 p)
+static Mat4 Orientation(unsigned facing)
 {
-	return rotation_y(p.x<0 ? -1.57079633f : 1.57079633f);
+	return rotation_y(-float(facing+1)*std::numbers::pi_v<float>*.5f);
 }
 
 void BuildingModel::Draw(const DrawContext& context, const Mesh3D& cube, Vec3 point, Color color,
-	bool ghost) const
+	unsigned facing, bool ghost) const
 {
 	const float fade = ghost ? .375f : 0.f;
 	if (islands)
 	{
 		static constexpr std::array<Mat4,7> bind{};
-		context.renderer.draw_lit(mesh,translation(point)*Facing(point),context.view_projection,context.eye,
+		context.renderer.draw_lit(mesh,translation(point)*Orientation(facing),context.view_projection,context.eye,
 			context.light,color,true,context.fog,bind,fade);
 	}
 	for (const auto& block : blocks)
 	{
-		const auto pose = translation(point+block.offset)*scaling(block.size);
+		const auto pose = translation(point)*Orientation(facing)*translation(block.offset)*scaling(block.size);
 		context.renderer.draw_lit(cube,pose,context.view_projection,context.eye,context.light,
 			ghost || block.tint==Color{} ? color : block.tint,true,context.fog,{},fade);
 	}
 }
 
-static void LaunchHQPart(DebrisPart& part, HQPart id, Vec3 point, std::minstd_rand& random)
+static void LaunchHQPart(DebrisPart& part, HQPart id, unsigned heading, std::minstd_rand& random)
 {
-	// The can lies along local Z. Both base orientations face the board center.
-	const float facing = point.x<0 ? -1.f : 1.f;
+	// The can lies along local Z. Launch in building space, then rotate into the world.
+	constexpr float facing = -1.f;
 	switch (id)
 	{
 	case HQPart::Platform:
@@ -218,9 +218,14 @@ static void LaunchHQPart(DebrisPart& part, HQPart id, Vec3 point, std::minstd_ra
 		part.velocity = {facing*(id==HQPart::SmallPanel ? 4.f : -3.f),Roll(random,8.f,12.f),-facing*4.f};
 		part.spin = Scatter(random,5.f);
 	}
+	const auto rotate = [heading](Vec3 v) {
+		return Front(heading)*v.x+Front(heading+1)*v.z+Vec3{0,v.y,0};
+	};
+	part.velocity = rotate(part.velocity);
+	part.spin = rotate(part.spin);
 }
 
-void Map::Shatter(Vec3 point, Team team, Structure type)
+void Map::Shatter(Vec3 point, Team team, Structure type, unsigned facing)
 {
 	const auto& model = structures[unsigned(type)];
 	Remains effect;
@@ -236,7 +241,7 @@ void Map::Shatter(Vec3 point, Team team, Structure type)
 		{
 			const auto& box = model.bounds[i];
 			const auto center = (box.min+box.max)*.5f;
-			part.pose = translation(point)*Facing(point)*translation(center);
+			part.pose = translation(point)*Orientation(facing)*translation(center);
 			part.half_extent = (box.max-box.min)*.5f;
 			for (auto* extent : {&part.half_extent.x,&part.half_extent.y,&part.half_extent.z})
 				*extent = std::max(.08f,*extent);
@@ -246,13 +251,13 @@ void Map::Shatter(Vec3 point, Team team, Structure type)
 		{
 			const auto& block = model.blocks[i-model.islands];
 			part.half_extent = block.size*.5f;
-			const auto center = point+block.offset+Vec3{0,part.half_extent.y,0};
-			part.pose = translation(center);
+			const auto center = block.offset+Vec3{0,part.half_extent.y,0};
+			part.pose = translation(point)*Orientation(facing)*translation(center);
 			effect.transforms[i] = scaling(block.size)*translation({0,-.5f,0});
 		}
 		if (type==Structure::HQ)
 		{
-			LaunchHQPart(part,HQPart(i),point,debrisRandom);
+			LaunchHQPart(part,HQPart(i),facing,debrisRandom);
 			continue;
 		}
 		const auto out = Offset(part.pose)-point;

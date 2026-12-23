@@ -13,9 +13,9 @@ constexpr Color ink{17,30,38}, paper{248,242,211}, lime{143,240,126}, gold{255,1
 
 // Built structures and their cursor previews share the same geometry and pose.
 static void DrawBuilding(const DrawContext& context, const Map& map, Structure type, Vec3 p,
-	Color tint, bool ghost = false)
+	Color tint, unsigned facing, bool ghost = false)
 {
-	map.structures[unsigned(type)].Draw(context,map.cube,p,tint,ghost);
+	map.structures[unsigned(type)].Draw(context,map.cube,p,tint,facing,ghost);
 	if (type==Structure::Depot)
 		context.renderer.draw_lit(map.ring,simplegl::translation(p),context.view_projection,context.eye,
 			context.light,tint,true,context.fog,{},ghost ? .375f : 0.f);
@@ -42,10 +42,10 @@ void Game::DrawMission(const DrawContext& context)
 		if (member.work)
 		{
 			const auto& job = *member.work;
-			DrawBuilding(context,map,job.type,job.point,TeamColor(member.soldier->team),true);
+			DrawBuilding(context,map,job.type,job.point,TeamColor(member.soldier->team),Facing(unsigned(member.soldier->team),job.turns),true);
 		}
 	for (const auto& plant : m.buildings)
-		if (plant.health) DrawBuilding(context,map,plant.type,plant.point,TeamColor(Team(plant.side)));
+		if (plant.health) DrawBuilding(context,map,plant.type,plant.point,TeamColor(Team(plant.side)),plant.facing);
 }
 
 void Game::DrawPanel(const DrawContext& context)
@@ -55,15 +55,16 @@ void Game::DrawPanel(const DrawContext& context)
 	const bool preview = m.Strategic() && m.phase==Phase::Live && placement!=Placement::None &&
 		mouse.y>=57 && mouse.y<536;
 	const bool land = placement==Placement::Land;
-	const auto at = Unproject(mouse);
 	const auto type = preview && !land ? PlacementType() : Structure::Generator;
-	const bool valid = preview && (land ? m.Buy(int(m.Side()),at,true) : m.Build(int(m.Side()),at,type,true));
+	const auto at = preview && !land ? Snap(Unproject(mouse),type) : Unproject(mouse);
+	const auto facing = Facing(m.Side(),rotation);
+	const bool valid = preview && (land ? m.Buy(int(m.Side()),at,true) : m.Build(int(m.Side()),at,type,true,{},rotation));
 	const Color previewColor = valid ? Color{82,255,102} : Color{255,55,38};
 	if (preview && !land)
 	{
 		// Last 3D pass. Keep invalid previews visible even over an occupied plot.
 		renderer.clear_depth();
-		DrawBuilding(context,map,type,at,previewColor,true);
+		DrawBuilding(context,map,type,at,previewColor,facing,true);
 	}
 	const auto& army = m.armies[m.Side()];
 	constexpr Color colors[]{lime,amber,{114,190,255},{212,209,217}};
@@ -86,29 +87,8 @@ void Game::DrawPanel(const DrawContext& context)
 	char buf[128];
 	if (m.Strategic())
 	{
-		for (int i=0; i<int(m.owners.size()); ++i)
-		{
-			const int owner = m.owners[unsigned(i)];
-			if (owner < 0 && placement == Placement::None) continue;
-			const auto p = Project(m.Center(i)-Vec3{10,0,10});
-			const float w = 12800/zoom, h = w*.8660254f;
-			auto shade = owner < 0 ? paper : colors[owner];
-			if (owner >= 0)
-			{
-				shade.a = placement == Placement::None ? 36 : 80;
-				rect(p.x,p.y,w,h,shade);
-			}
-			shade.a = owner < 0 ? 60 : 133;
-			outline(p.x,p.y,w,h,shade);
-
-		}
-		if (preview)
-		{
-			const int tile = m.Tile(at);
-			const auto p = land && tile>=0 ? Project(m.Center(tile)) : mouse;
-			const float r = (land ? 10.f : type>=Structure::Barracks ? 6.f : type>=Structure::Garage ? 5.f : 2.f)*640/zoom;
-			outline(p.x-r,p.y-.866f*r,2*r,1.732f*r,previewColor);
-		}
+		DrawGrid(preview,at,type,previewColor);
+		const float zoom = strategy.zoom;
 		for (const auto& member : m.roster)
 		{
 			if (!member.work) continue;
@@ -123,21 +103,19 @@ void Game::DrawPanel(const DrawContext& context)
 			const auto& b = m.buildings[i];
 			if (!b.health || (b.health==b.MaxHealth() && enemy!=i && selectedBuilding!=i &&
 				!(selectedSite && army.sites[unsigned(*selectedSite)].building==i))) continue;
-			const auto p = Project(b.point);
-			const float w = std::max(24.f,2*b.Radius()*640/zoom);
-			const float y = p.y-std::max(16.f,(b.Radius()+b.Height()*.5f)*640/zoom)-9;
-			rect(p.x-w/2-1,y-1,w+2,6,ink);
-			rect(p.x-w/2,y,w*float(b.health)/float(b.MaxHealth()),4,colors[unsigned(b.side)]);
+			const auto box = BuildingBox(b);
+			const float w = std::max(24.f,box.width);
+			const float x = box.x+(box.width-w)*.5f;
+			rect(x,box.y-8,w,4,ink);
+			rect(x,box.y-8,w*float(b.health)/float(b.MaxHealth()),4,colors[unsigned(b.side)]);
 		}
 		const auto hoverBuilding = PickBuilding(mouse);
 		const auto marked = selectedBuilding ? selectedBuilding : hoverBuilding;
 		if (marked && placement==Placement::None)
 		{
 			const auto& building = m.buildings[*marked];
-			const auto p = Project(building.point);
-			const float r = std::max(7.f,1600.f/zoom);
-			const float top = building.type==Structure::Generator ? 2*r : 1.4f*r;
-			outline(p.x-r,p.y-top,2*r,top+r,selectedBuilding ? lime : gold);
+			const auto box = BuildingBox(building);
+			if (box.width) outline(box.x,box.y,box.width,box.height,selectedBuilding ? lime : gold);
 		}
 		const auto hoverSite = PickSite(mouse);
 		for (unsigned i=0;i<army.sites.size();++i)
@@ -145,10 +123,11 @@ void Game::DrawPanel(const DrawContext& context)
 			const auto& site = army.sites[i];
 			if (!site.built) continue;
 			const auto base = Project(site.point);
-			const float radius = (i==0 || i==3 ? 3840.f : 3200.f)/zoom;
+			const auto box = BuildingBox(m.buildings[site.building]);
+			if (!box.width) continue;
 			const bool active = selectedSite==Facility(i);
-			outline(base.x-radius,base.y-radius*1.25f,2*radius,2.12f*radius,active ? lime : Color{230,230,190,120});
-			if (active)
+			outline(box.x,box.y,box.width,box.height,active ? lime : Color{230,230,190,120});
+			if (active && strategy.Scale(site.rally))
 			{
 				const auto rally = Project(site.rally);
 				const Vec2 delta{rally.x-base.x,rally.y-base.y};
@@ -161,14 +140,14 @@ void Game::DrawPanel(const DrawContext& context)
 			if (!site.queue.empty())
 			{
 				const float total = float(site.queue.front().Seconds());
-				rect(base.x-radius,base.y-radius*1.25f-5,2*radius,4,ink);
-				rect(base.x-radius,base.y-radius*1.25f-5,2*radius*(1-site.production/total),4,lime);
+				rect(box.x,box.y-5,box.width,4,ink);
+				rect(box.x,box.y-5,box.width*(1-site.production/total),4,lime);
 			}
 			if (hoverSite==Facility(i) || zoom<100 || (i==3 && !army.sites[0].built))
 			{
-				const float x = base.x+(zoom<100 ? 0.f : i==3 ? -42.f : 50.f);
-				rect(x-55,base.y-radius*1.25f-30,110,24,ink);
-				text(x,base.y-radius*1.25f-29,siteNames[i],gold);
+				const auto tag = SiteLabel(i);
+				rect(tag.x,tag.y,tag.width,tag.height,ink);
+				text(tag.x+55,tag.y+1,siteNames[i],gold);
 			}
 		}
 		int selected = 0;
@@ -177,7 +156,9 @@ void Game::DrawPanel(const DrawContext& context)
 			if (!u.Alive()) continue;
 			const Color color = colors[unsigned(u.soldier->team)];
 			const auto p = Project(u.Position());
-			const float r = u.tank ? std::max(9.f,3000/zoom) : std::max(6.f,480/zoom);
+			const float scale = strategy.Scale(u.Position());
+			if (!scale) { if (u.selected) ++selected; continue; }
+			const float r = u.tank ? std::max(9.f,4.7f*scale) : std::max(6.f,.75f*scale);
 			// At table scale the infantry meshes are only a few pixels tall.
 			if (!u.tank && u.soldier->sarge)
 			{
@@ -202,7 +183,7 @@ void Game::DrawPanel(const DrawContext& context)
 				outline(p.x-r,p.y-r-4,2*r,2*r,{255,255,255});
 				const auto goal = Project(u.order.goal);
 				const float length = std::hypot(goal.x-p.x,goal.y-p.y);
-				if (length > 12)
+				if (length > 12 && strategy.Scale(u.order.goal))
 				{
 					const float angle = std::atan2(goal.y-p.y,goal.x-p.x);
 					renderer.fill_rect({p.x*s,p.y*s,length*s,1.5f*s},{205,255,203,140},{.rotation=angle});
@@ -260,7 +241,13 @@ void Game::DrawPanel(const DrawContext& context)
 				std::snprintf(buf,sizeof buf,"%s   /   Choose a unit   /   Right click to set rally",name);
 			text(mid,539,buf,gold);
 		}
-		else if (selectedBuilding || placement==Placement::Generator)
+		else if (placement>=Placement::Generator)
+		{
+			const auto size = Cells(PlacementType());
+			std::snprintf(buf,sizeof buf,"%dx%d   /   R rotate   /   Shift + R reverse   /   Left place   /   Right cancel",size,size);
+			text(mid,539,buf,gold);
+		}
+		else if (selectedBuilding)
 		{
 			if (selectedBuilding && m.buildings[*selectedBuilding].type==Structure::Depot)
 				text(mid,539,"Field depot   /   Repairs and resupplies nearby units every 5s",gold);
@@ -414,7 +401,7 @@ void Game::DrawPanel(const DrawContext& context)
 		{
 			text(mid,218,"Steal enemy flags on foot. Bring each back to your HQ for 1 point.",paper);
 			text(mid,249,"First to 8 flags or lead after 12 minutes. Defend your corner!",lime);
-			text(mid,293,"WASD pan   /   Wheel zoom   /   Home reset   /   Shift add to selection");
+			text(mid,293,"Right drag pan   /   Middle orbit   /   Both steer   /   Wheel zoom");
 			text(mid,322,"Right click to move or attack   /   H hold   /   Ctrl + 1-6 save squads");
 			text(mid,351,"C to play as Sarge   /   Double click any unit   /   Tab returns");
 			text(mid,380,"Click HQ to train a bulldozer. Select it with 7 to build.",gold);

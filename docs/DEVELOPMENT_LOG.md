@@ -94,3 +94,7 @@ Compared the existing generator against two local Army Men RTS models through Bu
 Converted army_resource_depot.god into the live generator.glb and verified it matches the private preview. The existing footprint and economy remain unchanged. Removed the old rotor and its timing parameters. Bumped the LAN protocol because the debris count affects the shared simulation. Keep both converted models local.
 
 Inspected connected components of army_hq_1.god. The can shell, end caps and inset door stay together. The platform, mast and two panels each have separate Jolt bodies. The hollow can tips away with a small randomized roll. Fixed the HQ material offset that hid the landing ramp. Rebuilt with GCC and ran muted mission, controls, demolition and eight-process LAN checks. Rendered the generator placement ghost, finished model, generator debris and HQ before and during separation. The final demolition test checks dimensions and relative launch heights.
+
+## 2026-12-22 • Perspective command view
+
+Added combined mouse steering, anchored zoom, orbit, perspective picking and reversible possession flights. Building footprints snap to owned cells with rotated exits. The simulation enforces placement for solo, AI and LAN. Updated simplegl to draw projected highlights. GCC build, nine muted checks and eight LAN peers through tick 7201 passed. Inspected X11 captures of steering, flight, zoomed grids and rejected exits.

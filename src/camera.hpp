@@ -1,0 +1,50 @@
+#pragma once
+
+#include "armymen.hpp"
+
+// The ground under the screen center is the orbit pivot. Zoom is the
+// vertical span (world units) at that depth, so pan speed scales with view.
+struct StrategyCamera
+{
+	using Vec2 = simplegl::Vec2;
+	using Vec3 = simplegl::Vec3;
+	static constexpr float lens = 2.41421356f; // cot(45 degrees / 2)
+	static constexpr float focal = 320* lens;
+	Vec3 center{0,0,16}, velocity{};
+	float zoom = 290, targetZoom = zoom;
+	float yaw{}, pitch = 1.065f;
+	Vec2 anchor{};
+	enum class Drag { None, Orbit, Pan };
+	Drag drag{};
+	bool rightDown{}, rightDragged{};
+	Vec2 rightStart{};
+
+	StrategyCamera();
+	void Orbit(float horizontal, float vertical);
+	void Wheel(float steps, Vec2 cursor);
+	void Update(float seconds, Vec2 movement);
+	void Stop();
+	void Clamp();
+	void Grab(Vec2 from, Vec2 to);
+
+	PlayerView View() const;
+	simplegl::Mat4 Projection(float width) const;
+	float Depth(Vec3 point) const;
+	float Scale(Vec3 point) const;
+	Vec2 Project(Vec3 point, float width) const;
+	Vec3 Ground(Vec2 offset) const;
+	Vec3 right, forward, direction, up;
+};
+
+// A single reversible timeline keeps rapid Tab presses continuous.
+struct CameraFlight
+{
+	float progress{}, turn{};
+	PlayerView destination{};
+	int actor = -1;
+
+	bool Active() const { return progress>0 && progress<1; }
+	void Update(float dt, const StrategyCamera& camera, int controlled, PlayerView view);
+	PlayerView View(const StrategyCamera& camera) const;
+	float Lens(float directFov) const;
+};
