@@ -12,7 +12,7 @@ static bool BlocksExit(const Building& site, const Building& obstacle)
 {
 	const auto front = Front(site.facing), right = Front(site.facing+1);
 	const bool onFoot = site.type==Structure::Barracks;
-	const float clearance = obstacle.Radius()+(onFoot ? 1.f : 5.f);
+	const float clearance = onFoot ? obstacle.Radius()+.9f : obstacle.TrackRadius();
 	const auto blocked = [&](Vec3 pad) {
 		const auto d = obstacle.point-pad;
 		return std::max(std::abs(d.x),std::abs(d.z))<clearance;
@@ -47,14 +47,78 @@ static bool LeavesRoadsOpen(const Mission& m, const Building& candidate)
 	return true;
 }
 
+// A legal footprint can still close the last gap around its own dozer.
+// Flood inward from the edge of a small window on the vehicle grid. An
+// enclosed pocket created by this placement must touch its perimeter.
+// Do this only for shortlisted sites, without invalidating live route fields.
+static bool EnclosesRoad(const Mission& m, const Construction& site)
+{
+	const auto& grid = m.tracks;
+	constexpr int radius = 14, width = radius*2+1;
+	const int center = grid.Index(site.point);
+	const int column = center%grid.width, row = center/grid.width;
+	enum Tile : unsigned char { Blocked, Open, NewSite };
+	std::array<Tile,width*width> tiles{};
+	std::array<unsigned,width*width> queue;
+	unsigned head = 0, tail = 0;
+	const auto visit = [&](unsigned cell) {
+		if (tiles[cell]==Open)
+		{
+			tiles[cell] = Blocked;
+			queue[tail++] = cell;
+		}
+	};
+	for (int z=0;z<width;++z)
+		for (int x=0;x<width;++x)
+		{
+			const int gx = column+x-radius, gz = row+z-radius;
+			if (gx>=0 && gx<grid.width && gz>=0 && gz<grid.height && !grid.blocked[unsigned(gz*grid.width+gx)])
+				tiles[unsigned(z*width+x)] = Open;
+		}
+	const auto block = [&](const Construction& job, Tile mark) {
+		const int half = int(Building{job.point,int(job.side),job.type}.TrackRadius()/grid.step);
+		for (unsigned i=0;i<job.sections;++i)
+		{
+			const int cell = grid.Index(job.Section(i));
+			const int x = radius+cell%grid.width-column, z = radius+cell/grid.width-row;
+			for (int j=std::max(0,z-half);j<=std::min(width-1,z+half);++j)
+				for (int k=std::max(0,x-half);k<=std::min(width-1,x+half);++k)
+					tiles[unsigned(j*width+k)] = mark;
+		}
+	};
+	for (const auto& [id,job] : m.projects)
+		if (job.side==site.side && (!job.progress || job.sections>1)) block(job,Blocked);
+	block(site,NewSite);
+	for (unsigned i=0;i<width;++i)
+	{
+		visit(i); visit(width*(width-1)+i);
+		visit(i*width); visit(i*width+width-1);
+	}
+	while (head<tail)
+	{
+		const unsigned cell = queue[head++];
+		if (cell>=width) visit(cell-width);
+		if (cell+width<tiles.size()) visit(cell+width);
+		if (cell%width) visit(cell-1);
+		if (cell%width+1<width) visit(cell+1);
+	}
+	// Only the unvisited interior cells can belong to a sealed pocket.
+	for (unsigned i=width+1;i<tiles.size()-width-1;++i)
+		if (tiles[i]==Open && (tiles[i-1]==NewSite || tiles[i+1]==NewSite ||
+			tiles[i-width]==NewSite || tiles[i+width]==NewSite)) return true;
+	return false;
+}
+
 // Search outward from an intended function of the base. Production faces
 // the battlefield, defenses cover the mouth of the road, and logistics stay
 // behind it. Rotate this layout into each of the four different home frames.
-static bool Place(Mission& m, unsigned side, Structure type, float lateral, float advance)
+static bool Place(Mission& m, unsigned side, Structure type, float lateral, float advance,
+	unsigned turns = 0, unsigned sections = 1)
 {
 	auto& force = m.armies[side];
-	if (force.plastik<Cost(type)) return false;
+	if (force.plastik<Cost(type)*int(sections)) return false;
 	const auto facing = Facing(side,0);
+	const auto rotation = Facing(side,turns);
 	const auto f = Front(facing), r = Front(facing+1);
 	const auto target = Snap(Map::Home(side)+f*advance+r*lateral,type);
 	for (int radius=0;radius<=8;++radius)
@@ -63,55 +127,103 @@ static bool Place(Mission& m, unsigned side, Structure type, float lateral, floa
 			{
 				if (std::max(std::abs(x),std::abs(z))!=radius) continue;
 				const auto p = target+r*float(4*x)+f*float(4*z);
-				if (!LeavesRoadsOpen(m,{p,int(side),type,facing})) continue;
-				if (m.Build(int(side),p,type)) return true;
+				bool open = true;
+				for (unsigned i=0;i<sections && open;++i)
+				{
+					const auto point = p+Front(rotation+1)*float(i*cellSize);
+					open = LeavesRoadsOpen(m,{point,int(side),type,rotation}) && m.CanBuild(int(side),point,type);
+				}
+				if (open && !EnclosesRoad(m,{type,p,turns,0,sections,side}) && m.Build(int(side),p,type,false,{},turns,sections)) return true;
 			}
+	return false;
+}
+
+// Towers cover the approach roads. Short-range pillboxes protect the
+// flanks, where a raider can get between a factory and its unloading ramp.
+static bool GuardFlank(Mission& m, unsigned side, Structure type, unsigned flank)
+{
+	const float sign = flank ? 1.f : -1.f;
+	switch (type)
+	{
+	case Structure::Tower: return Place(m,side,type,sign*26,26);
+	case Structure::Pillbox: return Place(m,side,type,sign*44,8);
+	case Structure::Turret: return Place(m,side,type,sign*20,-14);
+	case Structure::Wall: return Place(m,side,type,sign*52,12,3,3);
+	default: return false;
+	}
+}
+
+// Cover the threatened approach first. A tower cannot hit aircraft and an
+// AA gun cannot stop a jeep, even when they guard the same stretch of road.
+static bool RespondToRaid(Mission& m, unsigned side, const ArmyReport& report, int spare)
+{
+	const auto& flank = report.flanks;
+	const unsigned sky = unsigned(flank[1].air>flank[0].air);
+	if (flank[sky].air && !flank[sky].aa && spare>=Cost(Structure::Turret))
+		if (GuardFlank(m,side,Structure::Turret,sky)) return true;
+	const unsigned road = unsigned(flank[1].danger>flank[0].danger);
+	if (!flank[road].danger) return false;
+	if (!flank[road].tower && spare>=Cost(Structure::Tower))
+		return GuardFlank(m,side,Structure::Tower,road);
+	if (!flank[road].pillbox && spare>=Cost(Structure::Pillbox))
+		return GuardFlank(m,side,Structure::Pillbox,road);
 	return false;
 }
 
 static bool Develop(Mission& m, unsigned side, const ArmyReport& report, const Strategy& plan, int age, int spare)
 {
 	const auto skill = m.difficulty;
-	if (!report.Has(Structure::Barracks)) return Place(m,side,Structure::Barracks,-18,14);
-	// Every difficulty can answer a shortage. Stock the road to the
-	// ramp preemptively once the first wave is ready to march.
-	const bool mobilized = report.fighters>=4 && age>=plan.advance && spare>=95;
-	if (mobilized && !report.Has(Structure::AmmoTent))
-		if (Place(m,side,Structure::AmmoTent,-12,32)) return true;
-	// Extra factories pay for themselves only when we can feed their
-	// queues as well. Leave room for trucks on both sides of the depot.
+	const auto& left = report.flanks[0];
+	const auto& right = report.flanks[1];
+	const int towers = left.tower+right.tower;
 	const int barracks = report.Planned(Structure::Barracks);
 	const int garages = report.Planned(Structure::Garage);
+	if (!barracks) return Place(m,side,Structure::Barracks,-18,14);
+
+	// Stagger fortifications with production. Guard the depot first, then
+	// the opposite approach. Replace the lost side even after a rebuild.
+	if (!towers && age>=55 && spare>=Cost(Structure::Tower))
+		if (GuardFlank(m,side,Structure::Tower,0)) return true;
+	if (report.fighters>=4 && age>=plan.advance && spare>=65 && !report.Has(Structure::AmmoTent))
+		if (Place(m,side,Structure::AmmoTent,-12,32)) return true;
 	if (barracks==1 && spare>=(skill<Difficulty::Normal ? 330 : 180) && age>=35)
 		if (Place(m,side,Structure::Barracks,14,18)) return true;
 	if (!garages && spare>=95 && age>(skill==Difficulty::VeryEasy ? 145 : 38))
 		if (Place(m,side,Structure::Garage,34,-4)) return true;
+
+	// Surplus income funds more parallel lines without crowding out their
+	// first orders. The higher levels also cover both roads on a lean budget.
+	if (towers<2 && age>=95 && spare>=(skill<Difficulty::Normal ? 180 : 85))
+		if (GuardFlank(m,side,Structure::Tower,unsigned(left.tower>0))) return true;
 	if (garages==1 && skill>=Difficulty::Easy && spare>=360 && age>=64)
 		if (Place(m,side,Structure::Garage,-46,-6)) return true;
 	if (barracks==2 && skill>=Difficulty::Normal && spare>=480 && age>=80)
 		if (Place(m,side,Structure::Barracks,-34,14)) return true;
-	if (!report.Has(Structure::Tower) && spare>=75 && (age>80 || report.invaders))
-		if (Place(m,side,Structure::Tower,24,26)) return true;
-	if (skill<Difficulty::Normal && spare<300) return false;
-	// A second unloading point near the ramp cuts the salvage round trip.
-	if (report.Planned(Structure::Depot)<2 && report.trucks>=2 && age>=185 && spare>=180)
-		if (Place(m,side,Structure::Depot,18,40)) return true;
-	if (!report.Has(Structure::Turret) && report.enemyAir && spare>=85)
-		if (Place(m,side,Structure::Turret,-14,26)) return true;
+	if (skill<Difficulty::Normal && spare<220) return false;
 	if (!report.Has(Structure::Airfield) && spare>=115 && age>105)
 		if (Place(m,side,Structure::Airfield,52,-6)) return true;
-	if (skill>=Difficulty::Normal && report.Planned(Structure::Airfield)==1 && spare>=580 && age>=140)
-		if (Place(m,side,Structure::Airfield,-64,-6)) return true;
 	if (!report.Has(Structure::Clinic) && spare>=100 && age>140)
 		if (Place(m,side,Structure::Clinic,28,16)) return true;
-	if (!report.Has(Structure::Wall) && age>165 && age<235 && spare>=90)
+
+	if (m.King()==int(side) && !report.hillGuns && spare>=125 && report.fighters>=6)
+		if (Place(m,side,Structure::Tower,18,124)) return true;
+	if (age>=140 && !left.pillbox && spare>=90)
+		if (GuardFlank(m,side,Structure::Pillbox,0)) return true;
+	if (age>=155 && !report.Has(Structure::Turret) && spare>=135)
+		if (GuardFlank(m,side,Structure::Turret,1)) return true;
+	if (skill>=Difficulty::Normal && report.Planned(Structure::Airfield)==1 && spare>=400 && age>=135)
+		if (Place(m,side,Structure::Airfield,-64,-6)) return true;
+	if (report.Planned(Structure::Depot)<2 && report.trucks>=2 && age>=185 && spare>=180)
+		if (Place(m,side,Structure::Depot,18,40)) return true;
+	if (age>=175 && !right.pillbox && spare>=150)
+		if (GuardFlank(m,side,Structure::Pillbox,1)) return true;
+	// Short runs parallel to the road shelter each gun without sealing
+	// the lane used to leave the base.
+	if (age>=180 && spare>=105 && report.fighters>=8)
 	{
-		const unsigned facing = Facing(side,0);
-		const auto corner = Map::Home(side)+Front(facing)*28-Front(facing+1)*18;
-		if (m.Build(int(side),corner,Structure::Wall,false,{},0,3)) return true;
+		if (left.pillbox && !left.wall && GuardFlank(m,side,Structure::Wall,0)) return true;
+		if (right.pillbox && !right.wall && GuardFlank(m,side,Structure::Wall,1)) return true;
 	}
-	if (skill>=Difficulty::Hard && !report.Has(Structure::Pillbox) && age>165 && spare>=100)
-		return Place(m,side,Structure::Pillbox,-26,24);
 	return false;
 }
 
@@ -251,9 +363,10 @@ void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strategy& plan
 			if (force.plastik>=dozer+replacement) m.Purchase(id,VehicleKind::Bulldozer,hq.rally);
 			return;
 		}
-		if (report.trucks<plan.trucks && (age<540 || report.trucks==1) && !report.escort && force.plastik>125)
+		const bool threatened = report.invaders || report.flanks[0].air || report.flanks[1].air;
+		if (!threatened && report.trucks<plan.trucks && (age<540 || report.trucks==1) && !report.escort && force.plastik>125)
 			m.Purchase(id,VehicleKind::Truck,hq.rally);
-		else if (report.dozers==1 && age>=35 && (force.plastik>=360 ||
+		else if (!threatened && report.dozers==1 && age>=35 && (force.plastik>=360 ||
 			(m.difficulty>=Difficulty::Normal && age>=175 && force.plastik>=240)))
 			m.Purchase(id,VehicleKind::Bulldozer,hq.rally);
 	}
@@ -280,6 +393,8 @@ void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strategy& plan
 		{
 			if (m.Build(id,Yard::summit,Structure::HQ)) bot.nextSquads = 0;
 		}
+		else if (RespondToRaid(m,side,report,force.plastik-replacement))
+			bot.nextBuild = m.ticks+plan.reaction*60;
 		// All difficulties react to casualties before discretionary expansion.
 		// One clinic can treat the entire squad. Keep a replacement truck fund.
 		else if (report.wounded && !report.Has(Structure::Clinic) &&

@@ -22,13 +22,28 @@ static float Distance(Vec3 a, Vec3 b)
 ArmyReport::ArmyReport(const Mission& m, unsigned side)
 {
 	const auto home = Map::Home(side);
-	float nearest = 60;
+	const auto right = Front(Facing(side,1));
+	const auto sector = [&](Vec3 at) -> Flank& { return flanks[unsigned(dot(at-home,right)>0)]; };
+	const auto record = [&](Structure type, Vec3 at, int count) {
+		bases[unsigned(type)] += count;
+		if (Distance(at,Yard::summit)<48)
+		{
+			if (Defense(type)) ++hillGuns;
+			return;
+		}
+		auto& flank = sector(at);
+		if (type==Structure::Tower) ++flank.tower;
+		if (type==Structure::Pillbox) ++flank.pillbox;
+		if (type==Structure::Turret) ++flank.aa;
+		if (type==Structure::Wall) flank.wall += count;
+	};
 	for (const auto& b : m.buildings)
-		if (b.Ready() && unsigned(b.side)==side) ++bases[unsigned(b.type)];
+		if (b.Ready() && unsigned(b.side)==side) record(b.type,b.point,1);
 	// An unfinished site is already paid for. A second dozer can open
 	// another line without ordering a duplicate replacement.
 	for (const auto& [id,job] : m.projects)
-		if (job.side==side) bases[unsigned(job.type)] += int(job.sections);
+		if (job.side==side) record(job.type,job.point,int(job.sections));
+	float nearest = 60;
 	for (unsigned i=0;i<m.roster.size();++i)
 	{
 		const auto& u = m.roster[i];
@@ -38,7 +53,11 @@ ArmyReport::ArmyReport(const Mission& m, unsigned side)
 		{
 			if (u.tank && !u.tank->Armed()) continue;
 			const float range = Distance(at,home);
-			if (u.tank && u.tank->Airborne() && range<125) ++enemyAir;
+			if (u.tank && u.tank->Airborne())
+			{
+				if (range<125) ++sector(at).air;
+			}
+			else if (range<75) sector(at).danger += u.tank ? 2 : 1;
 			if (u.tank && u.tank->kind==VehicleKind::Jeep) enemyJeep = true;
 			if (range<60) ++invaders;
 			if (range<nearest) { nearest = range; threat = int(i); }

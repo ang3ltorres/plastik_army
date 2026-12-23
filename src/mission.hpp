@@ -99,6 +99,7 @@ struct Building
 		if (type==Structure::Pillbox) return 2.8f;
 		return type==Structure::Depot || type>=Structure::Barracks ? 5.5f : Production() ? 4.7f : 2.f;
 	}
+	float TrackRadius() const { return Radius()+.9f+4; }
 	float Height() const
 	{
 		if (type==Structure::Clinic) return 3.6f;

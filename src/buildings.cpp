@@ -643,9 +643,9 @@ void Mission::RefreshRoutes()
 	for (const auto& building : buildings)
 	{
 		if (!building.health) continue;
-		const float radius = building.Radius()+.9f;
+		const float radius = building.Radius()+.9f, trackRadius = building.TrackRadius();
 		const int center = tracks.Index(building.point);
-		const int span = int(std::ceil((radius+4)/tracks.step));
+		const int span = int(std::ceil(trackRadius/tracks.step));
 		for (int z=-span; z<=span; ++z)
 			for (int x=-span; x<=span; ++x)
 			{
@@ -654,7 +654,7 @@ void Mission::RefreshRoutes()
 				const auto offset = tracks.Position(int(cell))-building.point;
 				const float d = std::max(std::abs(offset.x),std::abs(offset.z));
 				if (d<radius) map.navigation.blocked[cell]=1;
-				if (d<radius+4) tracks.blocked[cell]=1;
+				if (d<trackRadius) tracks.blocked[cell]=1;
 			}
 	}
 	++map.navigation.version;

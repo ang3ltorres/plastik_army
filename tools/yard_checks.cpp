@@ -2236,6 +2236,61 @@ static void Expansion(Game& game)
 	assert(army.trained>=22 && army.trips>=7 && army.plastik<1000);
 }
 
+// A helicopter approaching from the right and infantry on the left need
+// different guns. Count paid sites before they acquire collision boxes.
+static void Perimeter(Game& game)
+{
+	auto& m = game.mission;
+	Plastik balance(m);
+	m.participants = 14;
+	m.difficulty = Difficulty::Normal;
+	m.ticks = 100*60;
+	auto& bank = m.armies[0].plastik;
+	for (const auto post : {Vec3{-6,0,86},Vec3{6,0,86}})
+	{
+		assert(m.Deploy(0,{VehicleKind::Bulldozer},post,post));
+		bank -= Recruitment{VehicleKind::Bulldozer}.Cost();
+	}
+	auto& infantryman = m.roster[Mission::squad+1];
+	const auto spawn = infantryman.Position();
+	infantryman.Actor().character.respawn({-54,0,130});
+	const Vec3 patrol{94,12,130};
+	auto& aircraft = *m.Deploy(1,{VehicleKind::Huey},patrol,patrol);
+	m.armies[1].plastik -= Recruitment{VehicleKind::Huey}.Cost();
+	const int truck = Recruitment{VehicleKind::Truck}.Cost();
+	const int budget = truck+Cost(Structure::Turret)+Cost(Structure::Tower);
+	m.armies[2].plastik += bank-budget;
+	bank = budget;
+	auto& bot = m.commanders[0];
+	bot.nextBuild = m.ticks+60*60;
+	bot.Update(m,0);
+	assert(m.projects.size()==1 && bank==budget-Cost(Structure::Turret));
+	const auto& gun = m.projects.begin()->second;
+	assert(gun.type==Structure::Turret && gun.point.x>0);
+	bot.Update(m,0);
+	assert(m.projects.size()==2 && bank==truck);
+	const auto& tower = m.projects.rbegin()->second;
+	assert(tower.type==Structure::Tower && tower.point.x<0);
+	balance.Check(m);
+
+	// Withdraw the raiders and verify both crews can still reach the road.
+	m.participants = 15;
+	infantryman.Actor().character.respawn(spawn);
+	aircraft.order = {{18,12,-122}};
+	for (int i=0;i<60*45 && !m.projects.empty();++i)
+	{
+		Step(game,1);
+		balance.Check(m);
+	}
+	assert(m.projects.empty());
+	const auto& routes = m.tracks.Distances(m.tracks.Index(m.Ground({0,0,82},true)));
+	for (int slot : {4,5})
+	{
+		const auto cell = m.tracks.Index(m.Ground(m.Position(slot),true));
+		assert(routes[unsigned(cell)]<10000);
+	}
+}
+
 static void CommanderCare(Game& game)
 {
 	auto& m = game.mission;
@@ -2587,6 +2642,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="mines") Mines(game);
 	else if (name=="recoil") Recoil(game);
 	else if (name=="expansion") Expansion(game);
+	else if (name=="perimeter") Perimeter(game);
 	else if (name=="care") CommanderCare(game);
 	else if (name=="medic") Medic(game);
 	else if (name=="arcs") ArcFire(game);

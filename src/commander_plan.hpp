@@ -15,7 +15,12 @@ struct Strategy
 struct ArmyReport
 {
 	int trucks{}, dozers{}, medics{}, guns{}, fighters{}, air{}, heavy{}, empty{}, wounded{};
-	int invaders{}, threat = -1, nearHill{}, upgrades{}, enemyAir{}, escort{};
+	int invaders{}, threat = -1, nearHill{}, upgrades{}, hillGuns{}, escort{};
+	struct Flank
+	{
+		int danger{}, air{}, tower{}, pillbox{}, aa{}, wall{};
+	};
+	std::array<Flank,2> flanks{};
 	bool claiming{}, enemyJeep{};
 	std::array<int,unsigned(Structure::HQ)+1> bases{};
 	std::array<int,std::size(infantry)> roles{};
