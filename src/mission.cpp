@@ -37,7 +37,7 @@ static void Park(Marksman& unit)
 
 unsigned SquadMember::Seat() const
 {
-	if (!tank || tank->Builder()) return 0;
+	if (!tank || tank->Remote()) return 0;
 	return unsigned(std::ranges::find(tank->crew,this)-tank->crew.begin());
 }
 
@@ -307,14 +307,14 @@ void Mission::Board(Player& player)
 	auto& member = roster[unsigned(controlled)];
 	if (member.soldier->facility>=0) return;
 	auto* tank = member.tank;
-	if (tank && tank->Builder()) { Notify("Remote bulldozer   /   Tab returns to command"); return; }
+	if (tank && tank->Remote()) { Notify("Remote control   /   Tab returns to command"); return; }
 	if (!tank)
 	{
 		float nearest = 7;
 		for (auto& body : map.tanks)
 		{
 			auto* candidate = body.actor;
-			if (candidate->team!=player.team || !candidate->armor || candidate->Builder() ||
+			if (candidate->team!=player.team || !candidate->armor || candidate->Remote() ||
 				(candidate->crew[0] && candidate->crew[0]->soldier->facility>=0) ||
 				candidate->crew[candidate->Seats()-1] || candidate->patrol.position.y-map.yard.Surface(candidate->patrol.position).y>1) continue;
 			const float distance = Range(player.character.feet(),candidate->patrol.position);
@@ -422,15 +422,14 @@ bool Mission::Purchase(int side, VehicleKind kind, Vec3 point, bool preview)
 {
 	auto& force = armies[unsigned(side)];
 	const auto& spec = fleet[unsigned(kind)];
-	auto& site = force.Site(Factory(kind));
-	if (!site.built || !force.HasSlot() || force.plastik < spec.price) return false;
+	const auto line = std::ranges::find_if(force.sites,[&](const auto& site) { return site.Offers({kind}); });
+	if (line==force.sites.end() || !force.HasSlot() || force.plastik < spec.price) return false;
+	if (kind==VehicleKind::Huey && !force.SuperGarage()) return false;
 
 	if (!Yard::Contains(point) || tracks.blocked[unsigned(tracks.Index(point))]) return false;
 	if (preview) return true;
-	site.rally = tracks.Position(tracks.Index(point));
-	force.Enqueue(site,{kind});
-	if (unsigned(side)==Side()) Notify(std::string(spec.name)+" ordered");
-	return true;
+	line->rally = tracks.Position(tracks.Index(point));
+	return Train(unsigned(side),*line,{kind});
 }
 
 void Mission::Produce(unsigned side, float dt)
@@ -493,7 +492,9 @@ void Mission::Deliver(unsigned side, ProductionSite& site, float dt)
 	{
 		site.upgraded = true;
 		sounds.push_back({SoundEvent::Complete,site.point});
-		if (side==Side()) Notify("Super barracks ready   /   Specialists unlocked");
+		if (side==Side()) Notify(site.type==Facility::Garage ?
+			"Super garage ready   /   Dumdum and helicopters unlocked" :
+			"Super barracks ready   /   Specialists unlocked");
 	}
 	else if (buildings[site.building].passage.slot>=0) { site.production = .1f; return; }
 	else if (const auto point = ExitPoint(site,order.vehicle))
@@ -523,23 +524,19 @@ void Mission::Deliver(unsigned side, ProductionSite& site, float dt)
 bool Mission::Train(unsigned side, ProductionSite& site, Recruitment order)
 {
 	auto& force = armies[side];
-	if (!site.built || site.type!=order.Site() || force.plastik<order.Cost()) return false;
+	if (!site.Offers(order) || force.plastik<order.Cost()) return false;
+	if (order.vehicle==VehicleKind::Huey && !force.SuperGarage()) return false;
 	if (order.upgrade)
 	{
-		if (site.upgraded || site.Upgrading()) return false;
+		if (site.Upgrading()) return false;
 	}
 	else
 	{
-		if (!force.HasSlot() || order.rank>=Rank::Sarge) return false;
+		if (!force.HasSlot()) return false;
 		if (order.vehicle && tracks.blocked[unsigned(tracks.Index(site.rally))]) return false;
-		if (order.rank>=Rank::Bazooka && !site.upgraded)
-		{
-			if (side==Side()) Notify("Upgrade to Super barracks first");
-			return false;
-		}
 	}
 	force.Enqueue(site,order);
-	if (side==Side()) Notify(order.upgrade ? "Super barracks upgrade queued" : std::string(order.Name())+" ordered");
+	if (side==Side()) Notify(std::string(order.Name())+(order.upgrade ? " upgrade queued" : " ordered"));
 	return true;
 }
 
@@ -657,7 +654,7 @@ void Mission::Act(int index)
 		eye = feet+Vec3{std::sin(tank->patrol.heading)*forward,tank->parts.turret_pivot.y,
 			std::cos(tank->patrol.heading)*forward};
 	}
-	if (tank && tank->kind==VehicleKind::Jeep)
+	if (tank && (tank->kind==VehicleKind::Jeep || tank->kind==VehicleKind::Halftrack))
 	{
 		// The gun turns over the cargo bed, well behind the vehicle center.
 		const float heading = tank->patrol.heading;
@@ -694,7 +691,7 @@ void Mission::Act(int index)
 	// Explicit attacks stop at firing range. Other troops fire on visible
 	// structures opportunistically while carrying out their original order.
 	const auto excluded = tank ? std::span<const std::size_t>(tank->colliders) : std::span<const std::size_t>{};
-	const float reach = tank ? 56.f : Spec(unit.rank).reach;
+	const float reach = tank ? (tank->Armed() ? 56.f : 0.f) : Spec(unit.rank).reach;
 	Vec3 aim{};
 	float best = reach;
 	const auto sight = [&](const Building& b) {
@@ -798,7 +795,12 @@ void Mission::Act(int index)
 	if (service) return;
 	// A human captain only fires at an explicit focus target or under direct control.
 	if ((!tank && !reach) || (tank && !tank->Armed()) || (Captain(index) && order.focus<0 && !firing)) return;
-	if (!firing && !focused && !Captain(index))
+	// Explicit targets win. Otherwise a Half-track screens its column
+	// against aircraft first and turns on ground targets between flyovers.
+	if (!firing && !focused && tank && tank->kind==VehicleKind::Halftrack)
+		for (int i=0;i<int(roster.size());++i)
+			if (i/squad!=index/squad && roster[unsigned(i)].tank && roster[unsigned(i)].tank->Airborne()) visible(i);
+	if (aim==Vec3{} && !Captain(index))
 		for (int i=0; i<int(roster.size()); ++i)
 			if (i/squad!=index/squad && i!=order.focus) visible(i);
 	if (!Captain(index) && aim==Vec3{})
@@ -959,6 +961,7 @@ void Mission::Tick(float dt)
 		if (!Human(side) && !armies[side].eliminated && ticks>=commanders[side].nextThink)
 			commanders[side].Update(*this,side);
 	if (!projects.empty()) Work();
+	Fuses();
 	for (auto& pilot : pilots) if (pilot->controlled>=0) pilot->Tick(dt);
 	for (int i = 0; i < int(roster.size()); ++i)
 	{
@@ -1035,7 +1038,7 @@ void Mission::Tick(float dt)
 		{
 			if (body.actor->crew[0]) body.actor->crew = {};
 		}
-		else if (body.actor->Armed()) ++armies[unsigned(body.actor->team)].purchases;
+		else if (body.actor->Combat()) ++armies[unsigned(body.actor->team)].purchases;
 	}
 	Capture();
 	int high = -1, leaders = 0, survivors = 0;
@@ -1114,14 +1117,17 @@ SquadMember* Mission::Deploy(unsigned side, Recruitment order, Vec3 point, Vec3 
 	{
 		const auto kind = *order.vehicle;
 		auto& vehicle = map.SpawnVehicle(Team(side),kind,point);
-		// Builders use the roster slot for orders only. Its soldier stays in reserve.
-		if (vehicle.Builder()) member.tank = &vehicle;
+		// Remote vehicles use a roster slot for orders, without a dismountable driver.
+		if (vehicle.Remote()) { member.tank = &vehicle; Park(unit); }
 		else SetCrew(member,&vehicle);
-		member.groups = vehicle.Medic() ? 512u : vehicle.Collector() ? 256u : 4u << unsigned(kind);
+		const int group = vehicle.Medic() ? 9 : vehicle.Collector() ? 8 :
+			kind==VehicleKind::Halftrack || vehicle.Robot() ? 4 : 3+int(kind);
+		// Bit seven is Sarge's dedicated shortcut.
+		member.groups = 1u << (group>=8 ? group : group-1);
 		member.order = {rally};
 		if (vehicle.Builder()) ++force.builders;
-		else if (vehicle.Armed()) ++force.purchases;
-		if (unsigned(side)==Side()) Notify(std::string(vehicle.spec.name)+" ready   /   Group "+std::to_string(vehicle.Medic() ? 9 : vehicle.Collector() ? 8 : 3+int(kind)));
+		else if (vehicle.Combat()) ++force.purchases;
+		if (unsigned(side)==Side()) Notify(std::string(vehicle.spec.name)+" ready   /   Group "+std::to_string(group));
 	}
 	else
 	{

@@ -15,7 +15,7 @@ public:
 	Team team = Team::Green;
 };
 
-enum class DriveType { Fixed, Wheels, Tracks, Hauler };
+enum class DriveType { Fixed, Wheels, Tracks, Hauler, HalfTrack };
 
 struct TankModel
 {
@@ -38,7 +38,7 @@ struct TankModel
 	std::array<simplegl::Bounds3D,3> bounds;
 };
 
-enum class VehicleKind { Tank, Jeep, Huey, Plane, Bulldozer, Truck, Medic };
+enum class VehicleKind { Tank, Jeep, Huey, Plane, Bulldozer, Truck, Medic, Halftrack, Dumdum };
 struct VehicleSpec
 {
 	const char* name;
@@ -52,7 +52,8 @@ inline constexpr VehicleSpec fleet[]{
 	{"Tank",12,0,20,12,1.2f,90,6}, {"Jeep",20,0,9,50,.13f,55,3},
 	{"Helicopter",24,12,12,48,.17f,85,8}, {"Plane",38,18,10,36,.10f,100,6},
 	{"Bulldozer",14,0,14,0,0,50,3}, {"Dump truck",16,0,12,0,0,45,3.5f},
-	{"Medic jeep",18,0,11,0,0,75,3}
+	{"Medic jeep",18,0,11,0,0,75,3}, {"Half-track",16,0,15,64,.115f,80,4},
+	{"Dumdum",22,0,7,0,0,50,2}
 };
 
 class Tank final : public Vehicle
@@ -79,7 +80,7 @@ public:
 	const VehicleSpec& spec;
 	float rotor{};
 	float roll{}, previousRoll{}, steering{};
-	int cargo{}, nextMine{};
+	int cargo{}, nextMine{}, fuse{};
 	static constexpr int capacity = 100;
 	float tipping{};
 	struct Haul
@@ -96,9 +97,12 @@ public:
 	std::array<simplegl::Mat4,4> WheelPose(float interpolation) const;
 	// Occupied slots form a prefix. Human pilots take precedence over bots.
 	std::array<SquadMember*,4> crew{};
-	unsigned Seats() const { return Builder() ? 0u : Collector() || Medic() ? 1u : kind==VehicleKind::Huey ? 4u : 2u; }
+	unsigned Seats() const { return Remote() ? 0u : Collector() || Medic() ? 1u : kind==VehicleKind::Huey ? 4u : 2u; }
 	void ArrangeCrew();
 	bool Builder() const { return kind==VehicleKind::Bulldozer; }
+	bool Robot() const { return kind==VehicleKind::Dumdum; }
+	bool Remote() const { return Builder() || Robot(); }
+	bool Combat() const { return Armed() || Robot(); }
 	bool Collector() const { return kind==VehicleKind::Truck; }
 	bool Medic() const { return kind==VehicleKind::Medic; }
 	static constexpr float serviceRadius = 15;
@@ -107,6 +111,7 @@ public:
 	bool Armed() const { return spec.capacity>0; }
 	bool Airborne() const { return spec.altitude > 0; }
 	float MinPitch() const;
+	float MaxPitch() const { return kind==VehicleKind::Halftrack ? 1.38f : .95f; }
 	void Fly(float seconds, float climb, float floor);
 	void Approach(simplegl::Vec3 goal, float seconds, float floor = 0, bool rearming = false, bool landing = false);
 	void Update(float seconds) override;

@@ -77,7 +77,7 @@ class Model:
         self.textures = [path.parent/n.decode().lower() for n in names]
         if len(names) != data[materials]:
             # HQ's untextured helpers follow the pistons. Slot 3 is its landing ramp.
-            helper = len(names) if path.name=='army_hq_1.god' else 3
+            helper = {'army_hq_1.god':len(names), 'army_dum_dum.god':0}.get(path.name,3)
             self.textures.insert(helper, None)
         if skinned:
             self.read_skin(data,offset)
@@ -198,6 +198,26 @@ class Mesh:
         header += b' '*(-len(header)%4)
         path.write_bytes(struct.pack('<4s4I',b'glTF',2,28+len(header)+len(blob),len(header),0x4e4f534a)
                          +header+struct.pack('<I4s',len(blob),b'BIN\0')+blob)
+
+
+def export_reinforcements(art, output):
+    # Separate tire tread and sidewalls share one axle. Omit the baked gunner. The
+    # driver's real roster slot and moving gun belong to the simulation.
+    half = Model(art/'army_halftrack.god')
+    mesh = Mesh()
+    for part, groups in [('base',[1,11,13]),('turret',[2]),('cannon',[5]),
+                         ('wheels',[7,8,9,10]),('tracks',[12,14])]:
+        lift = .55 if part in ('turret','cannon') else 0
+        mesh.add(part,half,groups,lambda x,y,z:(x+.405,y-.01+lift,z))
+    mesh.save(output/'halftrack.glb',scale=.76)
+
+    # The toy robot's first material is a helper, before its face and fuse
+    # textures. Keep the boots independent for walking and wreck physics.
+    robot = Model(art/'army_dum_dum.god')
+    mesh = Mesh()
+    for part, groups in [('base',[1,2,3,4,6]),('turret',[7]),('cannon',[8])]:
+        mesh.add(part,robot,groups,lambda x,y,z:(x+.045,y,z))
+    mesh.save(output/'dumdum.glb',scale=.4)
 
 
 def export_jeep(jeep, mount, output):
@@ -397,6 +417,7 @@ def convert(source, output):
         mesh.add(part,tank,groups,lambda x,y,z:(x,y+.19,z))
     mesh.save(output/'tank.glb')
 
+    export_reinforcements(source/'army/art',output)
     export_jeep(army('minejeep'),army('halftrack'),output)
 
     # Keep the first-aid cabin and panniers as detachable parts, in the

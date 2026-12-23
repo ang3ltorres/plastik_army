@@ -80,7 +80,7 @@ void Map::Fall(Vec3 feet, float yaw, Motion motion, Team team, Vec3 hit, Rank ra
 
 void Map::Wreck(const Tank& vehicle)
 {
-	explosions.push_back({vehicle.patrol.position+Vec3{0,.68f,0},4.4f});
+	explosions.push_back({vehicle.patrol.position+Vec3{0,.68f,0},vehicle.fuse<0 ? 11.f : 4.4f});
 	Remains effect;
 	effect.vehicle = &vehicle.parts;
 	effect.worth = vehicle.spec.price + vehicle.cargo;

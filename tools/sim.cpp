@@ -658,7 +658,7 @@ static void debugControls(Game& game)
 	{
 		if (i==1) click({164,190});
 		click({96,Game::debugTop+12+Game::debugRow*float(std::max(0,i-1))});
-		const auto cursor = game.Project({-15.f+15*float(i%4),0,92+16.f*float(i/4)});
+		const auto cursor = game.Project({-15.f+15*float(i%4),0,i<8 ? 92+16.f*float(i/4) : 78.f});
 		click(cursor);
 		click(cursor);
 		assert(m.armies[0].strength==5+i);
@@ -873,7 +873,7 @@ static void barracksControls(Game& game)
 	assert(barracks.Upgrading() && green.plastik==budget-125);
 	click({game.Width()*7/8,600},SDL_BUTTON_RIGHT);
 	assert(!barracks.Upgrading() && green.plastik==budget);
-	assert((!Command{Action::Cancel,Recruitment::upgradeCode-1,0}.Valid()));
+	assert((!Command{Action::Cancel,Recruitment::garageCode-1,0}.Valid()));
 	assert((!Command{Action::Cancel,int(std::size(fleet)),0}.Valid()));
 	game.MissionEvent(r);
 	assert(barracks.production==10);
@@ -916,6 +916,7 @@ static void factories(Mission& m)
 	assert(!m.Purchase(0,VehicleKind::Tank,{-90,0,78}));
 	m.Construct(0,Structure::Garage,{30,0,134});
 	m.Construct(0,Structure::Airfield,{-28,0,132});
+	m.armies[0].Site(Facility::Garage).upgraded = true;
 	m.Construct(0,Structure::Barracks,{-10,0,118});
 	m.RefreshRoutes();
 	m.armies[0].plastik=100;
@@ -1018,6 +1019,11 @@ static void vehicleShop(Game& game)
 		const auto kind = VehicleKind(side);
 		m.Construct(side,SiteType(Structure::Garage)==Factory(kind) ? Structure::Garage : Structure::Airfield,
 			Map::Home(side)+Front(Facing(side,1))*30);
+		if (kind==VehicleKind::Huey)
+		{
+			m.Construct(side,Structure::Garage,Map::Home(side)-Front(Facing(side,1))*30);
+			m.armies[side].Site(Facility::Garage).upgraded = true;
+		}
 		m.RefreshRoutes();
 		assert(m.Purchase(int(side),kind,m.armies[side].Site(Factory(kind)).rally));
 		FastProduce(m,side,25);

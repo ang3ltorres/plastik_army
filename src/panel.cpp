@@ -765,6 +765,8 @@ void Game::DrawPanel(const DrawContext& context)
 		}
 		else if (vehicle && vehicle->Medic()) std::snprintf(buf,sizeof buf,"Medic jeep   /   HP %d   /   %s",
 			vehicle->armor,vehicle->aidUntil>m.ticks ? "Repairing" : "Unit repair within 15 m");
+		else if (vehicle && vehicle->Robot()) std::snprintf(buf,sizeof buf,"Dumdum   /   HP %d   /   %s",vehicle->armor,
+			vehicle->fuse ? "Fuse lit!" : "Left click to detonate");
 		else if (vehicle && vehicle->Builder()) std::snprintf(buf,sizeof buf,"Bulldozer   /   HP %d   /   Tab to issue construction orders",vehicle->armor);
 		else if (vehicle)
 		{
@@ -787,7 +789,7 @@ void Game::DrawPanel(const DrawContext& context)
 			seat==1 ? "Right sight   Left fire   R reload   E exit   Tab command" :
 			vehicle && vehicle->Collector() ? "WASD drive   /   Stop by a resource or ramp   /   E exit   /   Tab auto" :
 			vehicle && vehicle->Medic() ? "WASD drive   /   Heal friendly troops or buildings   /   E exit   /   Tab command" :
-			vehicle && vehicle->Builder() ? "Remote control   /   WASD drive   /   Tab command" :
+			vehicle && vehicle->Remote() ? "Remote control   /   WASD drive   /   Tab command" :
 			vehicle && vehicle->kind==VehicleKind::Jeep ? "WASD drive   X drop mine 15 PLASTIK   E exit   Tab command" :
 			driverOnly && !vehicle->Airborne() ? "W/S drive   A/D turn   E dismount   Tab command" :
 			vehicle ? (vehicle->Airborne() ? "WASD fly   Right sight   Space climb   Ctrl land   E exit" :
@@ -942,13 +944,19 @@ void Game::DrawProduction(const ProductionMenu& menu)
 	{
 		const auto& card = menu.cards[unsigned(hover)];
 		const auto& order = card.order;
-		std::snprintf(buf,sizeof buf,"%s   %d PLASTIK   %ds   /   %u eligible   /   %u active   /   %u queued   /   Shift all   /   Right cancel",
+		if (order.vehicle==VehicleKind::Huey && !army.SuperGarage())
+			std::snprintf(buf,sizeof buf,"Helicopter   /   Requires a completed Super garage");
+		else if (order.upgrade)
+			std::snprintf(buf,sizeof buf,"%s   %d PLASTIK   %ds   /   Unlocks %s   /   %u queued",order.Name(),
+				order.Cost(),order.Seconds(),order.Site()==Facility::Garage ? "Dumdum and helicopter" : "Bazooka, M60, sniper, mortar",card.queued);
+		else std::snprintf(buf,sizeof buf,"%s   %d PLASTIK   %ds   /   %u eligible   /   %u active   /   %u queued   /   Shift all   /   Right cancel",
 			order.Name(),order.Cost(),order.Seconds(),card.eligible,card.active,card.queued);
 	}
 	else if (factories.size()==1)
 	{
 		const auto& site = *factories.front();
-		const auto* name = site.upgraded ? "Super barracks" : siteNames[unsigned(site.type)];
+		const auto* name = site.upgraded ? (site.type==Facility::Garage ? "Super garage" : "Super barracks") :
+			siteNames[unsigned(site.type)];
 		if (!site.queue.empty())
 			std::snprintf(buf,sizeof buf,"%s   /   %s   %.1fs   /   %zu queued   /   Right click card to cancel",
 				name,site.queue.front().Name(),double(site.production),site.queue.size());
@@ -978,7 +986,8 @@ void Game::DrawProduction(const ProductionMenu& menu)
 		const auto& order = card.order;
 		const auto [x,y,w,h] = menu.Box(i,width);
 		const bool full = !order.upgrade && !room;
-		const auto tint = full || !card.eligible || army.plastik<order.Cost() ? Color{170,176,177} : gold;
+		const bool locked = order.vehicle==VehicleKind::Huey && !army.SuperGarage();
+		const auto tint = locked || full || !card.eligible || army.plastik<order.Cost() ? Color{170,176,177} : gold;
 		rect(x+2,y+1,w-4,h-3,hover==i ? Color{63,89,99} : Color{34,54,63});
 		rect(x+2,y+1,w-4,2,card.queued ? lime : tint);
 		if (card.active) rect(x+2,y+h-5,(w-4)*card.progress,3,lime);
@@ -988,8 +997,8 @@ void Game::DrawProduction(const ProductionMenu& menu)
 		if (label.Width(name)>w-6)
 		{
 			static constexpr const char* troops[]{"Grunt","Grenade","Sweeper","Bazooka","M60","Sniper","Mortar"};
-			static constexpr const char* vehicles[]{"Tank","Jeep","Heli","Plane","Dozer","Truck","Medic"};
-			const char* shortName = order.upgrade ? "Upgrade" :
+			static constexpr const char* vehicles[]{"Tank","Jeep","Heli","Plane","Dozer","Truck","Medic","Halftrack","Dumdum"};
+			const char* shortName = order.upgrade ? (order.Site()==Facility::Garage ? "Garage +" : "Bks +") :
 				order.vehicle ? vehicles[unsigned(*order.vehicle)] : troops[unsigned(order.rank)];
 			std::snprintf(buf,sizeof buf,"%s  x%u",shortName,card.queued);
 			name = card.queued ? buf : shortName;
@@ -997,6 +1006,6 @@ void Game::DrawProduction(const ProductionMenu& menu)
 		center(middle,y+(compact ? 6.f : 12.f),name,card.queued ? lime : paper);
 		if (compact) continue;
 		std::snprintf(buf,sizeof buf,menu.count>5 ? "%d P  /  %ds" : "%d PLASTIK  /  %ds",order.Cost(),order.Seconds());
-		center(middle,y+38,!card.eligible ? "Upgrading" : full ? "Slots full" : buf,tint);
+		center(middle,y+38,locked ? "Super garage" : !card.eligible ? "Upgrading" : full ? "Slots full" : buf,tint);
 	}
 }

@@ -29,7 +29,7 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["all"]:
         modes = ("core camera controls debug colors crew shop manual sights defenses arsenal "
                  "formation traffic limits destruction demolition full hill pursuit routes minimap walls grid builders repair autobuild tents retreat ammo clearance factories groups exits foundations conservation clumps salvage lines hauling extraction priority topup passages lane depots spill "
-                 "recovery specialists mines medic care expansion perimeter raid recoil arcs effects audio")
+                 "recovery specialists workshop dumdum mines medic care expansion perimeter raid recoil arcs effects audio")
         for mode in modes.split():
             subprocess.run([binary,mode],cwd=build,check=True)
     else:

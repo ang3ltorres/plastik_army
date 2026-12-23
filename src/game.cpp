@@ -103,7 +103,7 @@ bool Game::PollEvents()
 				const auto& player = mission.Local();
 				const bool door = vehicle && mission.roster[unsigned(player.controlled)].Seat()>=2;
 				const float low = player.defense || door ? -1.45f : vehicle ? vehicle->MinPitch() : -1.4835f;
-				const float high = player.defense ? 1.45f : vehicle ? .95f : 1.4835f;
+				const float high = player.defense ? 1.45f : vehicle ? vehicle->MaxPitch() : 1.4835f;
 				lookPitch = std::clamp(lookPitch-event.motion.yrel*speed,low,high);
 			}
 			break;

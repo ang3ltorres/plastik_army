@@ -273,6 +273,12 @@ static void TrainForces(Mission& m, Commander& bot, unsigned side, const Strateg
 			if (site.type==Facility::Barracks && site.built && !site.upgraded && site.queue.empty() &&
 				train(site,{.upgrade=true})) break;
 
+	if (m.difficulty>=Difficulty::Easy && age>=100 && report.fighters>=5 && report.guns &&
+		spare()>=(report.superGarages ? 800 : 175))
+		for (auto& site : force.sites)
+			if (site.type==Facility::Garage && site.built && !site.upgraded && site.queue.empty() &&
+				train(site,{.upgrade=true,.upgradeSite=Facility::Garage})) break;
+
 	// At low income follow the difficulty's ordinary recruitment rhythm.
 	// When flush, run all idle production lines and grow past the usual
 	// standing force. The same 64 slots and actual training times still apply.
@@ -293,8 +299,12 @@ static void TrainForces(Mission& m, Commander& bot, unsigned side, const Strateg
 			if (type==Facility::Airfield)
 			{
 				if (report.air>report.guns/2) continue;
-				kind = cycle%2 ? VehicleKind::Huey : VehicleKind::Plane;
+				kind = cycle%2 && force.SuperGarage() ? VehicleKind::Huey : VehicleKind::Plane;
 			}
+			else if (!report.halftracks && (report.flanks[0].air || report.flanks[1].air || cycle%4==2))
+				kind = VehicleKind::Halftrack;
+			else if (site.upgraded && !report.robots && (attacking || bot.raid.units) && report.guns>=2)
+				kind = VehicleKind::Dumdum;
 			else kind = (report.guns && cycle%3==0) || spare()<fleet[unsigned(VehicleKind::Tank)].price ?
 				VehicleKind::Jeep : VehicleKind::Tank;
 			if (train(site,{kind}))

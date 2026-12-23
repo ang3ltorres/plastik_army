@@ -928,6 +928,8 @@ static void Clearance(Game& game)
 	game.Draw();
 	auto& airfield = army.Site(Facility::Airfield);
 	assert(m.tracks.blocked[unsigned(m.tracks.Index(airfield.yard))]);
+	assert(!m.Purchase(0,VehicleKind::Huey,{-38,0,108}));
+	army.Site(Facility::Garage).upgraded = true;
 	assert(m.Purchase(0,VehicleKind::Huey,{-38,0,108}));
 	FastProduce(m,0,26);
 	assert(m.roster[6].tank && m.roster[6].Position()!=airfield.yard);
@@ -1069,7 +1071,7 @@ static void Factories(Game& game)
 		m.Construct(0,type,type==Structure::Garage ? Vec3{-32,0,108} : Vec3{-36,0,144});
 		auto& extra = army.sites.back();
 		game.factories = {&extra};
-		const auto order = game.TrainingOption(0);
+		const auto order = game.TrainingOption(type==Structure::Airfield ? 1 : 0);
 		assert(order.Site()==extra.type && order.vehicle);
 		game.Train(order);
 		assert(extra.queue.size()==1 && original.queue.empty());
@@ -1087,6 +1089,8 @@ static void FactoryGroups(Game& game)
 	game.strategy.center = {0,0,118};
 	game.strategy.zoom = game.strategy.targetZoom = 91;
 	game.strategy.Clamp();
+	m.Construct(0,Structure::Garage,{-58,0,116});
+	army.Site(Facility::Garage).upgraded = true;
 	const Vec3 bases[]{{-22,0,106},{-2,0,106},{18,0,106},{-32,0,128},{32,0,128}};
 	for (int i=0;i<5;++i) m.Construct(0,i<3 ? Structure::Barracks : Structure::Airfield,bases[i]);
 	m.RefreshRoutes();
@@ -1177,7 +1181,8 @@ static void FactoryGroups(Game& game)
 	m.Construct(0,Structure::Airfield,{32,0,128});
 	m.RefreshRoutes();
 	assert(game.factories.size()==4);
-	game.factories.push_back(&army.Site(Facility::Garage));
+	for (const auto& line : army.sites)
+		if (line.type==Facility::Garage && line.built) game.factories.push_back(&line);
 	game.factories.push_back(&hq);
 	assert(game.ActionCount()==ProductionMenu::capacity);
 	game.FactoryOrder(Action::Rally,0,{0,0,86});
@@ -2152,6 +2157,110 @@ static void Specialists(Game& game)
 	assert(Portrait(game,sarge)!=pistol);
 }
 
+// Real production commands, including grouped orders and out-of-date LAN
+// selections. A completed upgrade belongs only to the surviving factory.
+static void Workshop(Game& game)
+{
+	auto& m = game.mission;
+	m.participants = 15;
+	auto& army = m.armies[0];
+	m.Construct(0,Structure::Garage,{30,0,134});
+	m.Construct(0,Structure::Airfield,{-28,0,132});
+	m.Construct(0,Structure::Barracks,{-10,0,118});
+	m.Construct(0,Structure::Garage,{-36,0,108});
+	m.RefreshRoutes();
+	auto& basic = army.Site(Facility::Garage);
+	auto& garage = army.sites.back();
+	auto& strip = army.Site(Facility::Airfield);
+	auto& barracks = army.Site(Facility::Barracks);
+	assert(&basic!=&garage && garage.type==Facility::Garage);
+	const Recruitment upgrade{.upgrade=true,.upgradeSite=Facility::Garage};
+	const Recruitment bot{VehicleKind::Dumdum}, half{VehicleKind::Halftrack}, heli{VehicleKind::Huey};
+	const Recruitment specialist{.rank=Rank::Bazooka};
+	army.plastik = 1500;
+	Plastik budget(m);
+	game.factories = {&garage};
+	assert(game.TrainingOption(4).Code()==upgrade.Code());
+	assert(!m.Train(0,garage,bot) && !m.Train(0,strip,heli) && !m.Train(0,barracks,upgrade));
+	assert(!m.Purchase(0,VehicleKind::Dumdum,basic.rally,true));
+	assert(!m.Purchase(0,VehicleKind::Huey,strip.rally,true));
+	assert(!m.Train(0,barracks,specialist));
+	game.Train(upgrade);
+	assert(garage.Upgrading() && !m.Train(0,garage,upgrade) && !m.Train(0,garage,bot));
+	game.FactoryOrder(Action::Cancel,upgrade.Code());
+	assert(!garage.Upgrading() && army.plastik==1500);
+	game.Train(upgrade);
+	FastProduce(m,0,24);
+	assert(!army.SuperGarage() && !m.Train(0,strip,heli));
+	FastProduce(m,0,1);
+	assert(army.SuperGarage() && !basic.upgraded && !m.Train(0,basic,bot));
+	assert(m.Purchase(0,VehicleKind::Dumdum,garage.rally,true));
+	assert(!m.Train(0,barracks,specialist) && m.Train(0,strip,heli));
+	assert(army.Cancel(strip,heli));
+	game.factories = {&basic,&garage,&barracks,&strip};
+	game.Train(bot,true);
+	assert(garage.queue.size()==1 && basic.queue.empty());
+	assert(m.Train(0,basic,half));
+	budget.Check(m);
+	FastProduce(m,0,22);
+	auto& gun = m.roster[4];
+	auto& robot = m.roster[5];
+	assert(gun.tank && gun.tank->kind==VehicleKind::Halftrack && gun.tank->Seats()==2);
+	assert(gun.tank->parts.tracks && gun.tank->parts.wheels && gun.tank->parts.wheelRadius>.5f);
+	assert(robot.tank && robot.tank->Robot() && !robot.tank->Seats() && robot.soldier->parked);
+	game.Draw();
+	game.ToggleControl(5);
+	assert(game.vehicle==robot.tank && !game.HasGunControl());
+	m.Board(m.Local());
+	assert(m.Local().mounted);
+	m.Local().trigger = true;
+	Step(game,1);
+	assert(robot.tank->fuse>0 && robot.Alive());
+	Step(game,18);
+	assert(m.Strategic() && !game.vehicle && !robot.enlisted && gun.Alive());
+	budget.Check(m);
+
+	// Orders paid before the last Super garage falls can still be cancelled.
+	assert(m.Train(0,strip,heli));
+	m.DamageBuilding(garage.building,999);
+	assert(!army.SuperGarage() && !m.Train(0,strip,heli) && army.Cancel(strip,heli));
+	assert(!m.Train(0,garage,bot));
+	budget.Check(m);
+}
+
+static void DemolitionRobot(Game& game)
+{
+	auto& m = game.mission;
+	m.participants = 15;
+	// Isolate blast damage from small arms at the nearby human base.
+	for (auto& u : m.roster) if (u.enlisted) u.soldier->brain.cooldown = 3;
+	// Ground defenses, armor and a friendly vehicle share the blast zone.
+	const Vec3 at{0,0,98};
+	auto& bot = *m.Deploy(0,{VehicleKind::Dumdum},at,at);
+	auto& friendTruck = *m.Deploy(0,{VehicleKind::Truck},at+Vec3{-6,0,0},at);
+	auto& enemy = *m.Deploy(1,{VehicleKind::Tank},at+Vec3{6,0,0},at);
+	auto& air = *m.Deploy(1,{VehicleKind::Huey},at+Vec3{0,9,2},at);
+	// Keep the two targets from destroying the bot during the fuse.
+	enemy.tank->cooldown = air.tank->cooldown = 2;
+	m.Construct(1,Structure::Garage,at+Vec3{0,0,11});
+	auto& building = m.buildings.back();
+	m.RefreshRoutes();
+	Plastik budget(m);
+	Step(game,6);
+	assert(bot.Alive() && bot.tank->fuse);
+	Step(game,18);
+	assert(!bot.enlisted && building.health==building.MaxHealth()-55);
+	assert(enemy.Alive() && enemy.tank->armor==4 && air.Alive() && air.tank->armor==air.tank->spec.armor);
+	assert(friendTruck.tank->armor==friendTruck.tank->spec.armor);
+	assert(m.armies[0].kills==0);
+	budget.Check(m);
+	// Auto-targeting prioritizes an aircraft even when armor is closer.
+	const Vec3 p{0,0,82};
+	auto& half = *m.Deploy(0,{VehicleKind::Halftrack},p,p);
+	m.Act(int(&half-m.roster.data()));
+	assert(!m.map.shots.empty() && half.tank->pitch>.2f);
+}
+
 static void Recoil(Game& game)
 {
 	auto& m = game.mission;
@@ -2163,12 +2272,12 @@ static void Recoil(Game& game)
 		const auto v = (matrix*simplegl::translation(p)).values;
 		return Vec3{v[12],v[13],v[14]};
 	};
-	for (auto kind : {VehicleKind::Tank,VehicleKind::Jeep,VehicleKind::Huey})
+	unsigned index = 0;
+	for (auto kind : {VehicleKind::Tank,VehicleKind::Jeep,VehicleKind::Huey,VehicleKind::Halftrack})
 	{
-		auto origin = map.yard.Surface({8.f+13*float(kind),0,54});
+		auto origin = map.yard.Surface({8.f+13*float(index++),0,54});
 		if (kind==VehicleKind::Huey) origin.y += 12;
-		m.Deploy(0,{kind},origin,origin);
-		auto& tank = *m.roster[4+unsigned(kind)].tank;
+		auto& tank = *m.Deploy(0,{kind},origin,origin)->tank;
 		for (float angle : {0.f,std::numbers::pi_v<float>*.5f})
 		{
 			for (int i=0;i<40;++i) tank.Update(1.f/60);
@@ -2396,7 +2505,7 @@ static void Medic(Game& game)
 	m.Construct(0,Structure::Garage,{30,0,134});
 	m.RefreshRoutes();
 	game.factories = {&game.mission.armies[0].Site(Facility::Garage)};
-	assert(game.ActionCount()==3);
+	assert(game.ActionCount()==5);
 	game.Train(game.TrainingOption(2));
 	auto& garage = force.Site(Facility::Garage);
 	assert(garage.queue.size()==1 && garage.queue[0].vehicle==VehicleKind::Medic);
@@ -2675,6 +2784,8 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="recovery") Recovery(game);
 	else if (name=="specialists") Specialists(game);
 	else if (name=="mines") Mines(game);
+	else if (name=="workshop") Workshop(game);
+	else if (name=="dumdum") DemolitionRobot(game);
 	else if (name=="recoil") Recoil(game);
 	else if (name=="expansion") Expansion(game);
 	else if (name=="perimeter") Perimeter(game);

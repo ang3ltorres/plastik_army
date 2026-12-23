@@ -6,13 +6,6 @@
 
 using simplegl::Vec3;
 
-static bool Offers(const ProductionSite& site, Recruitment order)
-{
-	if (site.type!=order.Site()) return false;
-	if (order.upgrade) return !site.upgraded;
-	return order.vehicle || order.rank<Rank::Bazooka || site.upgraded;
-}
-
 ProductionMenu::ProductionMenu(std::span<const ProductionSite* const> sites)
 {
 	// Keep card order independent of click order. A regular barracks can
@@ -21,7 +14,7 @@ ProductionMenu::ProductionMenu(std::span<const ProductionSite* const> sites)
 		ProductionCard card{order};
 		for (const auto* site : sites)
 		{
-			if (!Offers(*site,order)) continue;
+			if (!site->Offers(order)) continue;
 			if (!order.upgrade || !site->Upgrading()) ++card.eligible;
 			card.queued += unsigned(std::ranges::count(site->queue,order.Code(),&Recruitment::Code));
 			if (site->queue.empty() || site->queue.front().Code()!=order.Code()) continue;
@@ -41,9 +34,11 @@ ProductionMenu::ProductionMenu(std::span<const ProductionSite* const> sites)
 		for (unsigned i=0;i<unsigned(Rank::Sarge);++i) add({.rank=Rank(i)});
 		add({.upgrade=true});
 	}
-	for (auto kind : {VehicleKind::Tank,VehicleKind::Jeep,VehicleKind::Medic,VehicleKind::Huey,
+	for (auto kind : {VehicleKind::Tank,VehicleKind::Jeep,VehicleKind::Medic,VehicleKind::Halftrack,
+		VehicleKind::Dumdum,VehicleKind::Huey,
 		VehicleKind::Plane,VehicleKind::Bulldozer,VehicleKind::Truck})
 		if (buildings[unsigned(Factory(kind))]) add({kind});
+	if (buildings[unsigned(Facility::Garage)]) add({.upgrade=true,.upgradeSite=Facility::Garage});
 }
 
 simplegl::Rect ActionBox(int count, int index, float width)
@@ -94,7 +89,7 @@ bool Game::SelectFactories(bool box, SDL_Keymod mods)
 
 void Game::Train(Recruitment order, bool each)
 {
-	if (!std::ranges::any_of(factories,[&](const auto* site){ return Offers(*site,order); }))
+	if (!std::ranges::any_of(factories,[&](const auto* site){ return site->Offers(order); }))
 	{
 		mission.Notify(std::string("Select your ")+siteNames[unsigned(order.Site())]);
 		return;
@@ -171,12 +166,18 @@ void Game::ExecuteProduction(unsigned slot, Command command)
 
 	const auto order = Recruitment::Decode(command.arg);
 	const bool cancel = command.action==Action::Cancel;
+	if (!cancel && order.vehicle==VehicleKind::Huey && !army.SuperGarage())
+	{
+		ids.clear();
+		m.Notify("Upgrade a garage before ordering helicopters");
+		return;
+	}
 	ProductionSite* best = nullptr;
 	float score = -1e9f;
 	unsigned placed = 0;
 	for (auto& site : army.sites)
 	{
-		if (!selected(site) || !Offers(site,order)) continue;
+		if (!selected(site) || !site.Offers(order)) continue;
 		if (!cancel && order.upgrade && site.Upgrading()) continue;
 		if (!cancel && order.vehicle && m.tracks.blocked[unsigned(m.tracks.Index(site.rally))]) continue;
 		if (command.action==Action::TrainEach)

@@ -67,3 +67,64 @@ void Mission::Sweep()
 		return true;
 	});
 }
+
+// Resolve demolition before the casualty pass. A blast can remove both an
+// earlier roster slot and its pilot, regardless of who deployed first.
+void Mission::Fuses()
+{
+	for (const auto& body : map.tanks)
+	{
+		auto& bot = *body.actor;
+		if (!bot.Robot() || !bot.armor) continue;
+		const auto at = bot.patrol.position+Vec3{0,1.45f,0};
+		if (bot.fuse>1) { --bot.fuse; continue; }
+		const bool explode = bot.fuse==1;
+		const auto driver = std::ranges::find(roster,&bot,&SquadMember::tank);
+		if (driver==roster.end() || driver->soldier->facility>=0) continue;
+		const auto* pilot = driver->pilot;
+		if (!explode && (pilot ? !pilot->trigger : ticks%6!=0)) continue;
+
+		// Measure from the closest visible wall. Vehicle routing deliberately
+		// leaves room outside the footprint for the turn onto the final tile.
+		std::optional<std::size_t> direct;
+		float nearest = 8.f*8.f;
+		for (const auto& b : buildings)
+		{
+			if (!b.health || b.side==int(bot.team)) continue;
+			const auto delta = b.point-at;
+			const float r = b.Radius();
+			const Vec3 edge{delta.x-std::clamp(delta.x,-r,r),delta.y+std::min(1.45f,b.Height()*.6f),
+				delta.z-std::clamp(delta.z,-r,r)};
+			const auto d2 = dot(edge,edge);
+			if (d2>nearest) continue;
+			std::optional<std::size_t> hit;
+			if (map.physics.cast_ray(at,edge,&hit,bot.colliders) && hit!=b.body) continue;
+			nearest = d2;
+			direct = b.body;
+		}
+		if (!explode)
+		{
+			if (!pilot && !direct)
+			{
+				const auto close = [&](const SquadMember& enemy) {
+					if (!enemy.Alive() || enemy.soldier->team==bot.team || enemy.Passenger() ||
+						(enemy.tank && enemy.tank->Airborne())) return false;
+					const auto delta = enemy.Position()+Vec3{0,1,0}-at;
+					if (dot(delta,delta)>36) return false;
+					std::optional<std::size_t> hit;
+					return !map.physics.cast_ray(at,delta,&hit,bot.colliders) ||
+						(enemy.tank && (hit==enemy.tank->colliders[0] || hit==enemy.tank->colliders[1]));
+				};
+				if (std::ranges::none_of(roster,close)) continue;
+			}
+			bot.fuse = 18;
+			sounds.push_back({SoundEvent::Plant,at});
+			continue;
+		}
+		Splash(bot.team,at,13.f,14,16,bot.colliders);
+		Strike(bot.team,direct,at,55,13.f,bot.colliders);
+		bot.attacker = bot.team;
+		bot.fuse = -1;
+		bot.Damage(bot.armor);
+	}
+}

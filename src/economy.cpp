@@ -67,7 +67,7 @@ static int Danger(const Mission& m, const Tank& truck, const Pickup& target)
 	int danger = 0, guards = 0;
 	for (const auto& u : m.roster)
 	{
-		if (!u.Alive() || u.Passenger() || (u.tank && !u.tank->Armed())) continue;
+		if (!u.Alive() || u.Passenger() || (u.tank && !u.tank->Combat())) continue;
 		const auto point = u.Position();
 		const int power = u.tank ? 2 : 1;
 		if (truck.team==u.Actor().team)

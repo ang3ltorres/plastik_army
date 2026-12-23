@@ -467,7 +467,7 @@ void Mission::ClearFootprint(int id, Construction& job)
 	for (const auto& body : map.tanks)
 	{
 		const auto& tank = *body.actor;
-		if (!tank.armor || tank.Builder() || tank.crew[0]) continue;
+		if (!tank.armor || tank.Remote() || tank.crew[0]) continue;
 		const auto at = tank.patrol.position;
 		if (at.y-job.point.y<4 && Overlap(at,tank.spec.clearance,job.point,half))
 			job.blocker = std::max(job.blocker,unsigned(tank.team)==job.side ? Blocker::Manual : Blocker::Enemy);
@@ -757,7 +757,8 @@ void Mission::Warn(unsigned side, Alarm::Kind kind, Vec3 point)
 	alarm.until = ticks+8*60;
 }
 
-void Mission::Strike(Team attacker, std::optional<std::size_t> body, Vec3 hit, int damage, float blast)
+void Mission::Strike(Team attacker, std::optional<std::size_t> body, Vec3 hit, int damage, float blast,
+	std::span<const std::size_t> excluded)
 {
 	for (std::size_t i=0;i<buildings.size();++i)
 	{
@@ -776,7 +777,7 @@ void Mission::Strike(Team attacker, std::optional<std::size_t> body, Vec3 hit, i
 		const float d2 = simplegl::dot(delta,delta);
 		if (d2>blast*blast) continue;
 		std::optional<std::size_t> blocker;
-		if (d2>.001f && map.physics.cast_ray(hit,delta,&blocker) && blocker!=b.body) continue;
+		if (d2>.001f && map.physics.cast_ray(hit,delta,&blocker,excluded) && blocker!=b.body) continue;
 		strike(6);
 	}
 }

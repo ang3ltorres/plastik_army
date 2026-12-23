@@ -86,7 +86,7 @@ public:
 	bool cheats{}, debugMenu{};
 	unsigned debugSide{};
 	Recruitment debugOrder{};
-	static constexpr float debugTop = 211, debugRow = 35;
+	static constexpr float debugTop = 211, debugRow = 27;
 	int DebugCount() const { return debugOrder.vehicle ? int(std::size(fleet)) : int(Rank::Sarge); }
 	Recruitment DebugOption(int i) const
 	{

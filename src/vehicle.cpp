@@ -52,6 +52,11 @@ TankModel::TankModel(simplegl::Renderer3D& renderer, const char* path, DriveType
 				hub[i] = (tires[i].min+tires[i].max)*.5f;
 			wheelRadius = (tires[0].max.y-tires[0].min.y)*.5f;
 			wheels = CreateTeamMesh(renderer,gear);
+			if (drive==DriveType::HalfTrack)
+			{
+				auto belts = simplegl::load_gltf(path,{.load_normals=true,.load_textures=true,.root_node="tracks"});
+				tracks = CreateTeamMesh(renderer,belts);
+			}
 			if (drive==DriveType::Hauler)
 				load = renderer.create_mesh(simplegl::load_gltf(path,{.load_normals=true,.load_textures=true,.root_node="cargo"}));
 		}
@@ -92,8 +97,8 @@ TankModel::TankModel(simplegl::Renderer3D& renderer, const char* path, DriveType
 }
 
 Tank::Tank(simplegl::PhysicsWorld& world, const simplegl::HeightField& field, const TankModel& model, simplegl::Vec3 position, VehicleKind type) :
-	Vehicle(position, fleet[unsigned(type)].speed * (type==VehicleKind::Bulldozer ? .8f : .52f),
-		type==VehicleKind::Bulldozer || type==VehicleKind::Truck ? 3.5f : 1.5f),
+	Vehicle(position, fleet[unsigned(type)].speed * (type==VehicleKind::Bulldozer || type==VehicleKind::Dumdum ? .8f : .52f),
+		type==VehicleKind::Bulldozer || type==VehicleKind::Truck || type==VehicleKind::Dumdum ? 3.5f : 1.5f),
 	physics(world), terrain(field), kind(type), spec(fleet[unsigned(type)]), armor(spec.armor), shells(spec.capacity),
 	parts(model)
 {
@@ -184,7 +189,7 @@ void Tank::Update(float seconds)
 	if (armor && Airborne() && crew[0]) rotor = std::remainder(rotor+seconds*20,full_turn);
 	if (!armor || Airborne()) return;
 	previousRoll = roll;
-	if (crew[0] || Builder())
+	if (crew[0] || Remote())
 	{
 		const auto delta = patrol.position-patrol.previous;
 		const float turn = std::remainder(patrol.heading-patrol.previous_heading,full_turn);
@@ -242,7 +247,7 @@ std::optional<Shot> Tank::AimCannon(float yaw, float elevation, bool fire, bool 
 		turret_yaw = std::atan2(-axis(0),-axis(8));
 		elevation = std::asin(std::clamp(axis(4),-1.f,1.f));
 	}
-	pitch = std::clamp(elevation,MinPitch(),.95f);
+	pitch = std::clamp(elevation,MinPitch(),MaxPitch());
 	if (!shells || reload_requested) Reload();
 	if (!fire || cooldown > 0 || !shells) return {};
 	--shells;
@@ -342,6 +347,19 @@ Shot Tank::Shell() const
 std::array<simplegl::Mat4,3> Tank::PartTransforms(float interpolation) const
 {
 	const auto hull = Hull(interpolation);
+	if (Robot())
+	{
+		// Drive the toy's opposing steps from actual travel. Reversing the
+		// motor also reverses the gait, even during a steering correction.
+		const float phase = previousRoll+std::remainder(roll-previousRoll,full_turn)*interpolation;
+		const float swing = .64f*std::sin(phase*3);
+		const auto boot = [&](unsigned i,float angle) {
+			const auto& box = parts.bounds[i];
+			const simplegl::Vec3 hip{0,box.max.y,(box.min.z+box.max.z)*.5f};
+			return hull*simplegl::translation(hip)*simplegl::rotation_x(angle)*simplegl::translation(hip*-1);
+		};
+		return {hull,boot(1,swing),boot(2,-swing)};
+	}
 	if (Collector())
 	{
 		const simplegl::Vec3 hinge{0,2.15f,2.25f};

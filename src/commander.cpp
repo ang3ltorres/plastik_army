@@ -52,7 +52,7 @@ ArmyReport::ArmyReport(const Mission& m, unsigned side)
 		const auto at = u.Position();
 		if (i/Mission::squad!=side)
 		{
-			if (u.tank && !u.tank->Armed()) continue;
+			if (u.tank && !u.tank->Combat()) continue;
 			const float range = Distance(at,home);
 			if (u.tank && u.tank->Airborne())
 			{
@@ -73,7 +73,7 @@ ArmyReport::ArmyReport(const Mission& m, unsigned side)
 			Count(u.tank->kind);
 			if (u.tank->Collector() && u.tank->haul.escort) escort = u.tank->haul.escort;
 			if (u.work && m.projects.at(u.work).type==Structure::HQ) claiming = true;
-			if (!u.tank->Armed()) continue;
+			if (!u.tank->Combat()) continue;
 		}
 		else Count({.rank=u.Actor().rank});
 		if (u.pilot || u.ServiceGoal() || u.order.clearing || u.soldier->facility>=0 || u.OutOfAmmo() ||
@@ -83,7 +83,7 @@ ArmyReport::ArmyReport(const Mission& m, unsigned side)
 	}
 	for (const auto& site : m.armies[side].sites)
 	{
-		if (site.upgraded) ++upgrades;
+		if (site.built && site.upgraded) Count({.upgrade=true,.upgradeSite=site.type});
 		for (const auto& item : site.queue) Count(item);
 	}
 }
@@ -129,7 +129,7 @@ static void SendMedic(Mission& m, unsigned side, unsigned slot)
 		if (!other.Alive() || other.Passenger() || other.order.escort>=0 || &other==&medic) continue;
 		const bool claiming = other.work && m.projects.at(other.work).type==Structure::HQ;
 		if (other.tank && (other.tank->Airborne() || other.tank->Medic())) continue;
-		const float importance = other.tank ? other.tank->Armed() ? 25.f : -20.f : 0.f;
+		const float importance = other.tank ? other.tank->Combat() ? 25.f : -20.f : 0.f;
 		const int hp = other.tank ? other.tank->armor : other.Actor().health;
 		const int full = other.tank ? other.tank->spec.armor : other.Actor().MaxHealth();
 		const float loss = 1.f-float(hp)/float(full);
@@ -185,7 +185,7 @@ static unsigned RaidSide(const Mission& m, unsigned side, const Commander& bot)
 		for (const auto& u : std::span(m.roster).subspan(enemy*Mission::squad,Mission::squad))
 		{
 			if (!u.Alive() || u.Passenger() || Distance(u.Position(),edge)>55) continue;
-			score += u.tank ? (u.tank->Armed() ? 2 : 0) : 1;
+			score += u.tank ? (u.tank->Combat() ? 2 : 0) : 1;
 		}
 		return score;
 	};
@@ -297,7 +297,7 @@ static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy
 	{
 		auto& u = m.roster[side*Mission::squad+slot];
 		if (!u.Alive() || u.pilot || u.Passenger() || u.ServiceGoal() || u.order.clearing || u.soldier->facility>=0) continue;
-		if (u.tank && !u.tank->Armed())
+		if (u.tank && !u.tank->Combat())
 		{
 			if (u.tank->Medic()) SendMedic(m,side,slot);
 			continue;
@@ -359,6 +359,11 @@ static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy
 		}
 		auto target = anchor+lane;
 		if (vehicle && u.tank->Airborne()) target = anchor+lane*1.5f;
+		if (vehicle && u.tank->Robot())
+		{
+			if (building>=0) target = m.buildings[unsigned(building)].point;
+			else if (focus>=0) target = m.Position(focus);
+		}
 		const auto goal = m.Ground(target,vehicle);
 		const auto& grid = vehicle ? m.tracks : m.map.navigation;
 		if (u.order.goal!=goal || u.order.structure!=building || u.order.focus!=focus)

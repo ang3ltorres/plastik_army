@@ -182,15 +182,16 @@ void ShotEffects::Update(Mission& mission, float seconds)
 }
 
 // An obstruction absorbs the splash. A vehicle's own collider is a valid
-// hit, so the ray may stop on either hull or turret. Flying aircraft clear
-// a ground blast by altitude without a separate immunity rule.
-void Mission::Splash(Team side, simplegl::Vec3 point, float radius, int damage, int armorDamage)
+// hit, so the ray may stop on either hull or turret. A demolition robot
+// ignores its own hull and only affects ground targets.
+void Mission::Splash(Team side, simplegl::Vec3 point, float radius, int damage, int armorDamage,
+	std::span<const std::size_t> groundSource)
 {
 	const auto hit = [&](ArmyMen& unit) {
 		if (!unit.health || unit.team==side) return;
 		const auto delta = unit.character.feet()+simplegl::Vec3{0,.8f,0}-point;
 		const float d2 = dot(delta,delta);
-		if (d2>=radius*radius || map.physics.cast_ray(point,delta)) return;
+		if (d2>=radius*radius || map.physics.cast_ray(point,delta,nullptr,groundSource)) return;
 		const float d = std::sqrt(d2);
 		unit.attacker = side;
 		unit.lastHit = delta*(5.f/std::max(d,.1f));
@@ -203,11 +204,11 @@ void Mission::Splash(Team side, simplegl::Vec3 point, float radius, int damage, 
 	for (auto& vehicle : map.tanks)
 	{
 		auto& actor = *vehicle.actor;
-		if (!actor.armor || actor.team==side) continue;
+		if (!actor.armor || actor.team==side || (!groundSource.empty() && actor.Airborne())) continue;
 		const auto delta = actor.patrol.position+simplegl::Vec3{0,1,0}-point;
 		if (dot(delta,delta)>radius*radius) continue;
 		std::optional<std::size_t> blocker;
-		if (map.physics.cast_ray(point,delta,&blocker) && blocker!=vehicle.hull && blocker!=vehicle.turret) continue;
+		if (map.physics.cast_ray(point,delta,&blocker,groundSource) && blocker!=vehicle.hull && blocker!=vehicle.turret) continue;
 		HitVehicle(actor,side,armorDamage);
 		if (actor.armor && armorDamage>4)
 			actor.Impulse({0,2100,0},point);

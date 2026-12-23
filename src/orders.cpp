@@ -13,7 +13,7 @@ bool Command::Valid() const
 	case Action::FactoryMask: return target>=0 && (arg==0 || arg==1) && Mask()!=0;
 	case Action::TrainEach:
 	case Action::Train:
-	case Action::Cancel: return target!=-1 && arg>=Recruitment::upgradeCode && arg<int(std::size(fleet));
+	case Action::Cancel: return target!=-1 && arg>=Recruitment::garageCode && arg<int(std::size(fleet));
 	case Action::Assist:
 	case Action::QueueAssist:
 	case Action::CancelSite: return arg>0;
@@ -96,7 +96,10 @@ void Game::Formation(int side, Command command)
 		u.LeaveWork();
 		if (u.tank && u.tank->Collector()) u.tank->haul = {.automatic=false};
 		const bool tank = u.tank != nullptr;
-		u.order = {m.Ground(point+offset,tank),patrol ? m.Ground(u.Position(),tank) : u.Position(),focus,patrol,true};
+		const bool contact = tank && u.tank->Robot() && (structure>=0 || focus>=0);
+		if (contact) offset = {};
+		const auto target = contact && structure>=0 ? m.buildings[unsigned(structure)].point : point+offset;
+		u.order = {m.Ground(target,tank),patrol ? m.Ground(u.Position(),tank) : u.Position(),focus,patrol,true};
 		// Preserve the formation while chasing a moving focus target.
 		if (focus>=0 && !patrol) u.order.anchor = offset;
 		if (n>1 && (!tank || !u.tank->Airborne()))

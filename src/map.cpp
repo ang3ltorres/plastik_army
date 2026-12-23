@@ -76,6 +76,12 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets) :
 	models[3].emplace(renderer,(assets+"bulldozer.glb").c_str(),DriveType::Tracks);
 	models[4].emplace(renderer,(assets+"dumptruck.glb").c_str(),DriveType::Hauler);
 	models[5].emplace(renderer,(assets+"medic.glb").c_str(),DriveType::Wheels);
+	models[6].emplace(renderer,(assets+"halftrack.glb").c_str(),DriveType::HalfTrack);
+	auto& robot = models[7].emplace(renderer,(assets+"dumdum.glb").c_str());
+	// Its hull begins at the hips. Include the boots in the collision volume.
+	const float leg = robot.bounds[0].min.y*.5f;
+	robot.hull_center.y -= leg;
+	robot.half_extent.y += leg;
 	// The open windshield frame isn't a solid roof. End the hull box at
 	// the seat back so depressed shots can pass over the hood.
 	const float trim = (jeep.hull_center.y+jeep.half_extent.y-2.f)*.5f;

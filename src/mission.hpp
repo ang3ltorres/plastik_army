@@ -14,7 +14,7 @@ inline constexpr const char* siteNames[]{"Barracks","Garage","Airfield","HQ"};
 inline constexpr Facility Factory(VehicleKind kind)
 {
 	if (kind==VehicleKind::Bulldozer || kind==VehicleKind::Truck) return Facility::HQ;
-	return kind==VehicleKind::Tank || kind==VehicleKind::Jeep || kind==VehicleKind::Medic ? Facility::Garage : Facility::Airfield;
+	return kind==VehicleKind::Huey || kind==VehicleKind::Plane ? Facility::Airfield : Facility::Garage;
 }
 inline int Cost(Structure type)
 {
@@ -117,13 +117,20 @@ struct Recruitment
 	std::optional<VehicleKind> vehicle{};
 	Rank rank{};
 	bool upgrade{};
-	Facility Site() const { return vehicle ? Factory(*vehicle) : Facility::Barracks; }
+	Facility upgradeSite = Facility::Barracks;
+	Facility Site() const { return upgrade ? upgradeSite : vehicle ? Factory(*vehicle) : Facility::Barracks; }
 	// Stable across the training and cancellation commands. Sarge has no
 	// production card, leaving the next negative code for the upgrade.
 	static constexpr int upgradeCode = -1-int(Rank::Sarge);
-	int Code() const { return upgrade ? upgradeCode : vehicle ? int(*vehicle) : -1-int(rank); }
+	static constexpr int garageCode = upgradeCode-1;
+	int Code() const
+	{
+		if (upgrade) return upgradeSite==Facility::Garage ? garageCode : upgradeCode;
+		return vehicle ? int(*vehicle) : -1-int(rank);
+	}
 	static Recruitment Decode(int code)
 	{
+		if (code==garageCode) return {.upgrade=true,.upgradeSite=Facility::Garage};
 		if (code==upgradeCode) return {.upgrade=true};
 		if (code<0) return {.rank=Rank(-1-code)};
 		return {VehicleKind(code)};
@@ -133,9 +140,15 @@ struct Recruitment
 	{
 		if (upgrade) return 25;
 		if (!vehicle) return Spec(rank).seconds;
+		if (*vehicle==VehicleKind::Dumdum) return 15;
+		if (*vehicle==VehicleKind::Halftrack) return 21;
 		return Factory(*vehicle)==Facility::HQ ? 12 : *vehicle==VehicleKind::Jeep ? 16 : 24;
 	}
-	const char* Name() const { return upgrade ? "Super barracks" : vehicle ? fleet[unsigned(*vehicle)].name : Spec(rank).name; }
+	const char* Name() const
+	{
+		if (upgrade) return upgradeSite==Facility::Garage ? "Super garage" : "Super barracks";
+		return vehicle ? fleet[unsigned(*vehicle)].name : Spec(rank).name;
+	}
 };
 
 struct ProductionSite
@@ -143,6 +156,15 @@ struct ProductionSite
 	ProductionSite(Facility kind) : type(kind) {}
 	Facility type;
 	bool built{}, upgraded{};
+	// The upgrade belongs to this production line. Selecting an upgraded
+	// building alongside a basic one never grants its neighbor better units.
+	bool Offers(Recruitment order) const
+	{
+		if (!built || type!=order.Site()) return false;
+		if (order.upgrade) return !upgraded && (type==Facility::Barracks || type==Facility::Garage);
+		if (order.vehicle) return *order.vehicle!=VehicleKind::Dumdum || upgraded;
+		return type==Facility::Barracks && order.rank<Rank::Sarge && (order.rank<Rank::Bazooka || upgraded);
+	}
 	bool Upgrading() const { return std::ranges::any_of(queue,&Recruitment::upgrade); }
 	std::size_t building{};
 	simplegl::Vec3 point{}, yard{}, rally{};
@@ -191,6 +213,12 @@ struct Force
 	// Keep references stable as more factories open. Vacant slots are reused
 	// for the same type. Only the building ID travels in a command.
 	std::deque<ProductionSite> sites{{Facility::Barracks},{Facility::Garage},{Facility::Airfield},{Facility::HQ}};
+	bool SuperGarage() const
+	{
+		return std::ranges::any_of(sites,[](const auto& site) {
+			return site.built && site.type==Facility::Garage && site.upgraded;
+		});
+	}
 	ProductionSite& Site(Facility type);
 	ProductionSite& OpenSite(Facility type);
 	ProductionSite* FindSite(std::size_t building);
@@ -309,9 +337,11 @@ struct Mission
 	std::vector<Mine> mines;
 	bool Plant(SquadMember& driver);
 	void Sweep();
+	void Fuses();
 	void Assist(Tank& jeep);
 	bool Escort(unsigned side, std::uint64_t mask, int leader);
-	void Splash(Team side, simplegl::Vec3 point, float radius, int damage, int armorDamage);
+	void Splash(Team side, simplegl::Vec3 point, float radius, int damage, int armorDamage,
+		std::span<const std::size_t> groundSource = {});
 	std::vector<unsigned char> terrainCells, vehicleCells;
 	int Place(unsigned side, Structure type, simplegl::Vec3 point, unsigned turns);
 	void Activate(int index);
@@ -319,7 +349,8 @@ struct Mission
 	void RefreshRoutes();
 	void DamageBuilding(std::size_t index, int damage, std::optional<simplegl::Vec3> hit = {});
 	void ScatterPlastik(const Building& building, std::optional<simplegl::Vec3> hit, int worth);
-	void Strike(Team attacker, std::optional<std::size_t> body, simplegl::Vec3 hit, int damage, float blast);
+	void Strike(Team attacker, std::optional<std::size_t> body, simplegl::Vec3 hit, int damage, float blast,
+		std::span<const std::size_t> excluded = {});
 	void Defend(Building& turret);
 	void Eliminate(unsigned side);
 	void Casualty(unsigned id);

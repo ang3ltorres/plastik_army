@@ -35,8 +35,10 @@ static void Drive(Map& map, Tank& tank, unsigned keys, float seconds)
 		return;
 	}
 	// Probe just outside the hull to avoid hitting its own Jolt body.
-	const float length = tank.Medic() ? 2.45f : tank.kind==VehicleKind::Jeep ? 2.25f : tank.Collector() ? 3.1f : tank.Builder() ? 2.7f : 5.5f;
-	const float width = tank.kind==VehicleKind::Jeep || tank.Medic() ? 1.4f : tank.Collector() ? 1.9f : tank.Builder() ? 1.7f : 2.5f;
+	const float length = tank.Robot() ? 1.3f : tank.kind==VehicleKind::Halftrack ? 3.3f :
+		tank.Medic() ? 2.45f : tank.kind==VehicleKind::Jeep ? 2.25f : tank.Collector() ? 3.1f : tank.Builder() ? 2.7f : 5.5f;
+	const float width = tank.Robot() ? .85f : tank.kind==VehicleKind::Halftrack ? 1.65f :
+		tank.kind==VehicleKind::Jeep || tank.Medic() ? 1.4f : tank.Collector() ? 1.9f : tank.Builder() ? 1.7f : 2.5f;
 	for (float end : {-1.f,1.f})
 	{
 		if (!steering && throttle*end < 0) continue;
@@ -136,7 +138,7 @@ PlayerView Game::Camera(float interpolation) const
 
 void Game::DriveTank(Player& pilot, Tank& tank, float dt)
 {
-	if (!tank.armor || (!tank.Builder() && (!tank.crew[0] || tank.crew[0]->pilot!=&pilot))) return;
+	if (!tank.armor || (!tank.Remote() && (!tank.crew[0] || tank.crew[0]->pilot!=&pilot))) return;
 	const float heading = tank.patrol.heading;
 	const auto keys = pilot.buttons;
 	Drive(map,tank,keys,dt);

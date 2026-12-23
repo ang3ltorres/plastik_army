@@ -165,7 +165,7 @@ void Game::SelectGroup(unsigned group, bool save)
 			if (u.selected) u.groups |= group;
 			else u.groups &= ~group;
 		}
-		else u.selected = u.Alive() && !u.Passenger() && (group ? (u.groups & group)!=0 : !u.tank || u.tank->Armed());
+		else u.selected = u.Alive() && !u.Passenger() && (group ? (u.groups & group)!=0 : !u.tank || u.tank->Combat());
 	}
 	if (save) mission.Notify("Group saved");
 }

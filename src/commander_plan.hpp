@@ -15,6 +15,7 @@ struct Strategy
 struct ArmyReport
 {
 	std::uint64_t ready{};
+	int robots{}, halftracks{}, superGarages{};
 	int trucks{}, dozers{}, medics{}, guns{}, fighters{}, air{}, heavy{}, empty{}, wounded{};
 	int invaders{}, threat = -1, nearHill{}, upgrades{}, hillGuns{}, escort{};
 	struct Flank
@@ -35,13 +36,19 @@ struct ArmyReport
 		{
 			++fighters;
 			++guns;
+			if (kind==VehicleKind::Dumdum) ++robots;
+			if (kind==VehicleKind::Halftrack) ++halftracks;
 			if (kind==VehicleKind::Huey || kind==VehicleKind::Plane) ++air;
 		}
 	}
 
 	void Count(Recruitment card)
 	{
-		if (card.upgrade) ++upgrades;
+		if (card.upgrade)
+		{
+			if (card.Site()==Facility::Garage) ++superGarages;
+			else ++upgrades;
+		}
 		else if (card.vehicle) Count(*card.vehicle);
 		else
 		{
