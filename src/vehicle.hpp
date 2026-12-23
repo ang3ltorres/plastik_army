@@ -107,7 +107,7 @@ public:
 	bool Airborne() const { return spec.altitude > 0; }
 	float MinPitch() const;
 	void Fly(float seconds, float climb, float floor);
-	void Approach(simplegl::Vec3 goal, float seconds, float floor = 0);
+	void Approach(simplegl::Vec3 goal, float seconds, float floor = 0, bool rearming = false);
 	void Update(float seconds) override;
 	void Draw(const DrawContext& context) const override;
 

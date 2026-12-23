@@ -229,6 +229,7 @@ void Mission::Take(Player& player, int index)
 	const auto point = member.Position();
 	Park(unit);
 	member.LeaveWork();
+	member.ammoGoal.reset();
 	controlled = index;
 	member.pilot = &player;
 	if (member.tank)
@@ -535,34 +536,6 @@ bool Mission::Upgrade(unsigned side)
 	return Train(side,armies[side].Site(Facility::Barracks),{.upgrade=true});
 }
 
-void Mission::Supply(int side)
-{
-	auto& force = armies[unsigned(side)];
-	if (force.plastik < 30 || force.boost > 0)
-	{
-		if (unsigned(side)==Side()) Notify(force.boost > 0 ? "Supply crew busy" : "Need 30 PLASTIK");
-		return;
-	}
-	force.plastik -= 30;
-	force.boost = 35;
-	for (int i = side*squad; i < (side+1)*squad; ++i)
-	{
-		auto& member = roster[unsigned(i)];
-		if (!member.Alive()) continue;
-		auto& unit = member.Actor();
-		unit.health = unit.MaxHealth();
-		unit.magazines = ArmyMen::reserves;
-		for (auto& ammo : unit.inventory) ammo.magazines = ArmyMen::reserves;
-		if (!unit.rounds) unit.Reload();
-		if (auto* tank = member.tank; tank && !member.Passenger())
-		{
-			tank->armor = std::min(tank->spec.armor,tank->armor+8);
-			tank->magazines = Tank::reserves;
-		}
-	}
-	if (unsigned(side)==Side()) Notify("Field repair  /  troops healed and resupplied");
-}
-
 void Mission::Capture()
 {
 	if (ticks>=openTime*60 && !Open())
@@ -600,7 +573,7 @@ void Mission::ClearLane(int index, Vec3 travel)
 	if (length < 0.01f) return;
 	const auto& mover = roster[unsigned(index)];
 	const auto from = mover.Position();
-	const float remaining = Range(from,mover.order.goal);
+	const float remaining = Range(from,mover.ammoGoal.value_or(mover.order.goal));
 	const Vec3 forward{travel.x/length,0,travel.z/length};
 	const Vec3 side{-forward.z,0,forward.x};
 	const int first = index/squad*squad;
@@ -652,9 +625,14 @@ void Mission::Act(int index)
 {
 	auto& member = roster[unsigned(index)];
 	auto& unit = *member.soldier;
-	auto& order = member.order;
 	auto* tank = member.tank;
 	const auto feet = member.Position();
+	// Keep patrol, escort and attack orders intact through the supply trip.
+	// A construction clearance or a short traffic detour still takes priority.
+	SeekAmmo(member);
+	const bool rearming = member.ammoGoal && !member.order.Yielding();
+	Order detour{member.ammoGoal.value_or(feet)};
+	auto& order = rearming ? detour : member.order;
 	auto eye = feet + Vec3{0,tank ? (tank->Airborne() ? 1.45f : 3.4f) : ArmyMen::StanceFor(unit.motion).eye_height,0};
 	if (tank && tank->kind==VehicleKind::Huey)
 	{
@@ -799,6 +777,7 @@ void Mission::Act(int index)
 		}
 	}
 
+	if (member.ammoGoal) return;
 	// A human captain only fires at an explicit focus target or under direct control.
 	if ((!tank && !reach) || (tank && !tank->Armed()) || (Captain(index) && order.focus<0 && !firing)) return;
 	if (!firing && !focused && !Captain(index))
@@ -954,7 +933,6 @@ void Mission::Tick(float dt)
 			}
 			else force.sargeWait = 1.f;
 		}
-		force.boost = std::max(0.f,force.boost-dt);
 		Produce(side,dt);
 	}
 	if (ticks%30==0) ServiceTents();
@@ -999,7 +977,7 @@ void Mission::Tick(float dt)
 		if ((ticks+i)%6 == 0) Act(i);
 		if (tank)
 		{
-			if (tank->Airborne()) tank->Approach(tank->patrol.target,dt,map.yard.Surface(tank->patrol.position).y);
+			if (tank->Airborne()) tank->Approach(tank->patrol.target,dt,map.yard.Surface(tank->patrol.position).y,member.ammoGoal.has_value());
 			else
 			{
 				tank->patrol.Update(dt);

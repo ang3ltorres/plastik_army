@@ -324,10 +324,11 @@ void Game::DrawPanel(const DrawContext& context)
 		}
 		for (const auto& scrap : map.deposits)
 			marker(scrap.scrapId,scrap.origin,scrap.worth);
-		int selected = 0;
+		int selected = 0, rearming = 0;
 		for (auto& u : m.roster)
 		{
 			if (!u.Alive() || u.Passenger()) continue;
+			if (u.selected && u.ammoGoal) ++rearming;
 			const Color color = colors[unsigned(u.soldier->team)];
 			const auto p = Project(u.Position());
 			const float scale = strategy.Scale(u.Position());
@@ -372,17 +373,17 @@ void Game::DrawPanel(const DrawContext& context)
 					rect(x-1,b,2,cap,paper);
 				}
 				const auto& order = u.order;
-				const bool attack = order.focus>=0 || order.structure>=0;
-				const auto destination = order.focus>=0 ? m.Position(order.focus) :
+				const bool attack = !u.ammoGoal && (order.focus>=0 || order.structure>=0);
+				const auto destination = u.ammoGoal ? *u.ammoGoal : order.focus>=0 ? m.Position(order.focus) :
 					order.structure>=0 ? m.buildings[unsigned(order.structure)].point : order.goal;
 				const auto goal = Project(destination);
 				const float length = std::hypot(goal.x-p.x,goal.y-p.y);
 				if (length > 12 && strategy.Scale(destination))
 				{
 					const float angle = std::atan2(goal.y-p.y,goal.x-p.x);
-					const Color line = attack ? Color{255,109,56,145} : Color{205,255,203,140};
+					const Color line = u.ammoGoal ? gold : attack ? Color{255,109,56,145} : Color{205,255,203,140};
 					renderer.fill_rect({p.x*s,p.y*s,length*s,1.5f*s},line,{.rotation=angle});
-					outline(goal.x-4,goal.y-4,8,8,attack ? amber : lime);
+					outline(goal.x-4,goal.y-4,8,8,u.ammoGoal ? gold : attack ? amber : lime);
 				}
 			}
 			const float hp = u.tank ? float(u.tank->armor)/float(u.tank->spec.armor) : float(u.Actor().health)/float(u.soldier->MaxHealth());
@@ -422,6 +423,11 @@ void Game::DrawPanel(const DrawContext& context)
 				selected,patrolOrder ? "patrol" : "order");
 			if (ChartVisible() && !dragging && (minimap.dragging || Minimap::Contains(mouse)))
 				text(mid,539,"Map   /   Drag to look   /   Right click order   /   Gold is PLASTIK   /   F4 hide",gold);
+			else if (rearming && !preview)
+			{
+				std::snprintf(buf,sizeof buf,"%d selected   /   %d returning for ammo   /   Orders resume after refill",selected,rearming);
+				text(mid,539,buf,gold);
+			}
 			else if (selected==1 && !preview && std::ranges::any_of(m.roster,[](const auto& u){
 				return u.selected && u.tank && u.tank->Medic();
 			}))
@@ -497,15 +503,15 @@ void Game::DrawPanel(const DrawContext& context)
 				"Buy a neighboring plot  /  Left click confirm  /  Right click cancel" :
 				"Build on your land  /  Left click confirm  /  Right click cancel",gold);
 			else text(mid,539,buf,patrolOrder ? gold : paper);
-			const char* commands[]{"B   Buy land","F   Resupply","P   Patrol","Tab   Possess","7   Builders"};
-			const char* hints[]{"25 PLASTIK","30 PLASTIK","Right click","Double click","Train at HQ"};
+			const char* commands[]{"B   Buy land","P   Patrol","Tab   Possess","7   Builders"};
+			const char* hints[]{"25 PLASTIK","Right click","Double click","Train at HQ"};
 			const bool building = m.Builder(m.Side())!=nullptr;
 			const int count = ActionCount();
 			for (int i = 0; i < count; ++i)
 			{
 				const float w = width/float(count), x = w*float(i);
 				const bool hover = mouse.y >= 565 && mouse.x>=x && mouse.x<x+w;
-				Color color = i<4 ? gold : lime;
+				const Color color = i==3 ? lime : gold;
 				if (building)
 				{
 					const auto [left,top,cell,height] = ActionBox(count,i,width);
@@ -518,16 +524,10 @@ void Game::DrawPanel(const DrawContext& context)
 					text(left+cell/2,top+5,price ? buf : card.label,tint);
 					continue;
 				}
-				const char* tip = hints[i];
-				if (i==1 && army.boost>0)
-				{
-					std::snprintf(buf,sizeof buf,"Ready in %.0fs",double(army.boost));
-					tip = buf;
-				}
 				rect(x+3,566,w-6,69,hover ? Color{63,89,99} : Color{34,54,63});
 				rect(x+3,566,w-6,3,color);
 				text(x+w/2,576,commands[i]);
-				text(x+w/2,603,tip,color);
+				text(x+w/2,603,hints[i],color);
 			}
 		}
 	}
@@ -833,7 +833,7 @@ void Game::DrawPanel(const DrawContext& context)
 					text(x+58,387,difficulties[i],chosen ? ink : paper);
 				}
 			}
-			else text(mid,384,"F2 last attack   /   F resupply   /   H stop");
+			else text(mid,384,"F2 last attack   /   E ammo tent   /   H stop");
 
 		}
 		rect(mid-195,429,390,44,lime);

@@ -337,7 +337,6 @@ void Game::CommandAction(int button, bool append)
 	case 1: placement = Placement::Clinic; break;
 	case 15: placement = Placement::AmmoTent; break;
 	case 2: placement = Placement::Land; break;
-	case 3: Submit({Action::Supply}); break;
 	case 4: patrolOrder = !patrolOrder; break;
 	case 6: placement = Placement::Garage; break;
 	case 7: placement = Placement::Airfield; break;
@@ -538,7 +537,6 @@ bool Game::MissionEvent(const SDL_Event& event)
 	case SDL_SCANCODE_O: CommandAction(12); break;
 	case SDL_SCANCODE_B: CommandAction(2); break;
 	case SDL_SCANCODE_G: CommandAction(0); break;
-	case SDL_SCANCODE_F: CommandAction(3); break;
 	case SDL_SCANCODE_P: CommandAction(4); break;
 	case SDL_SCANCODE_H: Submit({Action::Hold}); break;
 	default: break;
@@ -705,7 +703,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 		}
 		else
 		{
-			constexpr int actions[]{2,3,4,5,10};
+			constexpr int actions[]{2,4,5,10};
 			CommandAction(actions[button],mods & SDL_KMOD_SHIFT);
 		}
 		return true;

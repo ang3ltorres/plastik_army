@@ -197,6 +197,7 @@ static void CrewCommands(Game& game)
 		// Waiting passengers must not trigger an automatic takeoff.
 		assert(heli.patrol.position==heli.patrol.start);
 		assert(heli.magazines==1);
+		assert(m.roster[unsigned(first+5)].ammoGoal);
 		for (int i=0;i<3;++i) assert(m.roster[unsigned(first+i)].Actor().magazines==1);
 		game.ToggleControl(first+(role ? int(role)-1 : 4));
 	}
@@ -229,6 +230,8 @@ static void CrewCommands(Game& game)
 	if (m.ticks==860 && role==1) game.Submit({Action::Shoot});
 	if (m.ticks==960)
 	{
+		const auto& runner = m.roster[unsigned(first+5)];
+		assert(!runner.ammoGoal && runner.Actor().magazines==ArmyMen::reserves);
 		if (heli.shells!=heli.spec.capacity-2)
 		{
 			std::fprintf(stderr,"Slot %u saw %d shells at tick %d\n",m.localSlot,heli.shells,m.ticks);
@@ -258,6 +261,11 @@ int main(int argc,char** argv)
 			m.Deploy(side,{VehicleKind::Huey},yard,yard);
 			m.roster[side*Mission::squad+4].tank->magazines = 0;
 			m.Construct(side,Structure::AmmoTent,yard+simplegl::Vec3{6,0,2});
+			// The north post is on a bank almost a meter above the yard.
+			const auto post = m.map.yard.Surface(yard+simplegl::Vec3{26,0,2});
+			m.Deploy(side,{},post,post);
+			auto& runner = m.roster[side*Mission::squad+5].Actor();
+			runner.rounds = runner.magazines = 0;
 			for (unsigned i=0;i<3;++i)
 			{
 				auto& member = m.roster[side*Mission::squad+i];

@@ -31,7 +31,7 @@ static float Distance(Vec3 a, Vec3 b)
 // cannot independently order the same last truck or construction crew.
 struct Report
 {
-	int trucks{}, dozers{}, medics{}, guns{}, fighters{}, air{}, heavy{}, wounded{}, empty{};
+	int trucks{}, dozers{}, medics{}, guns{}, fighters{}, air{}, heavy{}, empty{};
 	int invaders{}, threat = -1, nearHill{}, siege{}, enemyAir{}, escort{};
 	bool building{}, claiming{}, enemyJeep{};
 	std::array<int,unsigned(Structure::HQ)+1> bases{};
@@ -71,6 +71,7 @@ struct Report
 				if (range<nearest) { nearest = range; threat = int(i); }
 				continue;
 			}
+			if (u.OutOfAmmo() && !u.ammoGoal) ++empty;
 			if (u.tank)
 			{
 				Count(u.tank->kind);
@@ -80,17 +81,13 @@ struct Report
 					building = true;
 					claiming |= m.projects.at(u.work).type==Structure::HQ;
 				}
-				if (u.tank->armor*2<u.tank->spec.armor) ++wounded;
 				if (!u.tank->Armed()) continue;
-				if (!u.tank->magazines && !u.tank->shells && !u.tank->reload) ++empty;
 			}
 			else
 			{
 				const auto& soldier = u.Actor();
 				++roles[unsigned(soldier.rank)];
 				++fighters;
-				if (soldier.health*2<=soldier.MaxHealth()) ++wounded;
-				if (!soldier.rounds && !soldier.magazines && !soldier.reload) ++empty;
 			}
 			if (Distance(at,Yard::summit)<48) ++nearHill;
 		}
@@ -140,6 +137,11 @@ static bool Develop(Mission& m, unsigned side, const Report& report, int age, in
 	const auto& force = m.armies[side];
 	if (!report.Has(Structure::Barracks)) return Place(m,side,Structure::Barracks,-12,12);
 	if (!force.depotsBuilt) return Place(m,side,Structure::Depot,-16,-8);
+	// Every difficulty can answer a shortage. Stock the road to the
+	// ramp preemptively once the first wave is ready to march.
+	const bool mobilized = report.fighters>=4 && age>=plans[unsigned(skill)].advance && spare>=95;
+	if (mobilized && !report.Has(Structure::AmmoTent))
+		if (Place(m,side,Structure::AmmoTent,-6,28)) return true;
 	if (skill==Difficulty::VeryEasy) return false;
 	if (!report.Has(Structure::Garage) && spare>=95 && age>38)
 		if (Place(m,side,Structure::Garage,30,-2)) return true;
@@ -155,9 +157,6 @@ static bool Develop(Mission& m, unsigned side, const Report& report, int age, in
 		if (Place(m,side,Structure::Airfield,-30,-2)) return true;
 	if (!report.Has(Structure::Clinic) && spare>=100 && age>140)
 		if (Place(m,side,Structure::Clinic,28,16)) return true;
-	// Cover the road out of base once there is a squad to supply.
-	if (!report.Has(Structure::AmmoTent) && report.fighters>=4 && age>150 && spare>=95)
-		if (Place(m,side,Structure::AmmoTent,-6,28)) return true;
 	if (!report.Has(Structure::Wall) && age>165 && age<235 && spare>=90)
 	{
 		const unsigned facing = Facing(side,0);
@@ -235,6 +234,14 @@ static void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strateg
 		{
 			if (m.Build(id,Yard::summit,Structure::HQ)) bot.nextSquads = 0;
 		}
+		// An exhausted army can afford a tent before it can afford the
+		// usual expansion budget. Keep the replacement truck fund intact.
+		else if (report.empty && !report.Has(Structure::AmmoTent) && !report.building &&
+			m.ticks>=bot.nextBuild && force.plastik>=replacement+Cost(Structure::AmmoTent))
+		{
+			const bool built = Place(m,side,Structure::AmmoTent,-6,28);
+			bot.nextBuild = m.ticks+60*(built ? plan.construction : std::max(plan.reaction,5));
+		}
 		else if (!m.Open() && age>=Mission::openTime-32 && m.difficulty>=Difficulty::Normal)
 		{
 			const auto post = m.Ground(Front(Facing(side,0))*-78+Front(Facing(side,1))*6,true);
@@ -247,8 +254,6 @@ static void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strateg
 		}
 	}
 
-	if (force.boost<=0 && force.plastik>=reserve+30 && (report.empty || report.wounded>=(report.medics ? 4 : 2)))
-		m.Supply(id);
 	if (!barracks.built) return;
 	if (m.difficulty>=Difficulty::Easy && !barracks.upgraded && barracks.queue.empty() &&
 		report.fighters>=4 && age>=(m.difficulty==Difficulty::Easy ? 175 : 73) && force.plastik>=reserve+125)
@@ -351,7 +356,7 @@ static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy
 	for (unsigned slot=0;slot<Mission::squad;++slot)
 	{
 		auto& u = m.roster[side*Mission::squad+slot];
-		if (!u.Alive() || u.pilot || u.Passenger()) continue;
+		if (!u.Alive() || u.pilot || u.Passenger() || u.ammoGoal) continue;
 		if (u.tank && !u.tank->Armed())
 		{
 			if (u.tank->Medic()) SendMedic(m,side,slot);

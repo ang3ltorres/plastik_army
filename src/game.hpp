@@ -104,7 +104,7 @@ public:
 	Structure PlacementType() const { return Structure(unsigned(placement)-unsigned(Placement::Depot)); }
 	int ActionCount()
 	{
-		if (factories.empty()) return mission.Builder(mission.Side()) ? int(std::size(buildMenu)) : 5;
+		if (factories.empty()) return mission.Builder(mission.Side()) ? int(std::size(buildMenu)) : 4;
 		return ProductionMenu(factories).count;
 	}
 	Recruitment TrainingOption(int button) const { return ProductionMenu(factories).cards[unsigned(button)].order; }

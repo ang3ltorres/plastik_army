@@ -155,14 +155,21 @@ struct Mine
 	bool Visible(unsigned viewer) const { return seen & (1u<<viewer); }
 };
 
+// A single reverse search serves every dry unit of the same movement class.
+struct AmmoField
+{
+	unsigned version{};
+	std::vector<std::uint16_t> destination;
+};
+
 struct Force
 {
+	AmmoField footAmmo, groundAmmo;
 	int score{}, plastik = 400, kills{}, delivered{}, recycled{}, trips{};
 	bool eliminated{};
 	int trained{}, mineAlert{};
 	float sargeWait{};
 	int strength = 3, depotsBuilt{}, purchases{}, builders{};
-	float boost{};
 	// Keep references stable as more factories open. Vacant slots are reused
 	// for the same type. Only the building ID travels in a command.
 	std::deque<ProductionSite> sites{{Facility::Barracks},{Facility::Garage},{Facility::Airfield},{Facility::HQ}};
@@ -230,6 +237,8 @@ struct SquadMember
 	// Only IDs cross orders or frames. A completed site cannot alias a later one.
 	int work{};
 	std::vector<int> buildQueue;
+	std::optional<simplegl::Vec3> ammoGoal;
+	bool OutOfAmmo() const;
 	int refillUntil{}; // Local HUD feedback only.
 	void LeaveWork() { work = 0; buildQueue.clear(); }
 	bool enlisted{}, selected{};
@@ -313,6 +322,7 @@ struct Mission
 		std::optional<std::uint64_t> mask = {}, unsigned turns = 0, unsigned sections = 1, bool append = false);
 	bool ApproachSite(SquadMember& worker, const Construction& job, bool preview, int id = 0);
 	void ServiceTents();
+	void SeekAmmo(SquadMember& member);
 	Map& map;
 	std::vector<std::unique_ptr<Player>> pilots;
 	unsigned localSlot{}, participants = 1;
@@ -361,7 +371,6 @@ struct Mission
 	bool YardClear(simplegl::Vec3 yard, float clearance) const;
 	std::optional<simplegl::Vec3> ExitPoint(const ProductionSite& site, std::optional<VehicleKind> vehicle);
 	bool Purchase(int side, VehicleKind kind, simplegl::Vec3 point, bool preview = false);
-	void Supply(int side);
 	void Take(Player& player, int index);
 	bool TakeDefense(Player& player, std::size_t index);
 	const Building* LocalDefense() const { return Local().defense ? &buildings[*Local().defense] : nullptr; }

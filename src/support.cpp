@@ -2,8 +2,87 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 using simplegl::Vec3;
+
+bool SquadMember::OutOfAmmo() const
+{
+	if (tank) return tank->Armed() && !tank->shells && !tank->magazines && tank->reload<=0;
+	const auto& unit = Actor();
+	return unit.equipped_weapon!=Weapon::None && !unit.rounds && !unit.magazines && unit.reload<=0;
+}
+
+// Start at every open cell inside a friendly supply ring, leaving room for
+// the movement stop tolerance. Spread its destination to reachable cells
+// in increasing route length. A sealed outpost never attracts a squad.
+static void RefreshAmmoField(const Mission& mission, int side, NavigationGrid& grid, AmmoField& field)
+{
+	constexpr auto unreachable = std::numeric_limits<std::uint16_t>::max();
+	field.version = grid.version;
+	auto& dest = field.destination;
+	dest.assign(grid.blocked.size(),unreachable);
+	unsigned tail = 0;
+	constexpr float radius = ringRadius-1.f;
+	const Vec3 span{radius,0,radius};
+	for (const auto& tent : mission.buildings)
+	{
+		if (tent.type!=Structure::AmmoTent || tent.side!=side || !tent.Ready()) continue;
+		const int lo = grid.Index(tent.point-span), hi = grid.Index(tent.point+span);
+		for (int z=lo/grid.width;z<=hi/grid.width;++z)
+			for (int x=lo%grid.width;x<=hi%grid.width;++x)
+			{
+				const unsigned cell = unsigned(z*grid.width+x);
+				if (grid.blocked[cell] || dest[cell]!=unreachable) continue;
+				const auto d = grid.Position(int(cell))-tent.point;
+				if (d.x*d.x+d.z*d.z>radius*radius) continue;
+				dest[cell] = std::uint16_t(cell);
+				grid.queue[tail++] = dest[cell];
+			}
+	}
+	// NavigationGrid keeps its outer border blocked and owns a reusable queue.
+	const auto stride = unsigned(grid.width);
+	for (unsigned head=0;head<tail;++head)
+	{
+		const unsigned cell = grid.queue[head];
+		for (unsigned next : {cell-1,cell+1,cell-stride,cell+stride})
+		{
+			if (grid.blocked[next] || dest[next]!=unreachable) continue;
+			dest[next] = dest[cell];
+			grid.queue[tail++] = std::uint16_t(next);
+		}
+	}
+}
+
+void Mission::SeekAmmo(SquadMember& member)
+{
+	auto* tank = member.tank;
+	if (!member.ammoGoal && !member.OutOfAmmo()) return;
+	const bool ready = tank ? tank->shells && tank->magazines==Tank::reserves :
+		member.Actor().rounds && member.Actor().magazines==ArmyMen::reserves;
+	member.ammoGoal.reset();
+	if (ready) return;
+
+	const auto here = member.Position();
+	const auto side = unsigned(member.soldier->team);
+	if (tank && tank->Airborne())
+	{
+		float best = std::numeric_limits<float>::max();
+		for (const auto& tent : buildings)
+		{
+			if (tent.type!=Structure::AmmoTent || unsigned(tent.side)!=side || !tent.Ready()) continue;
+			const auto d = here-tent.point;
+			const float distance = d.x*d.x+d.z*d.z;
+			if (distance<best) { best = distance; member.ammoGoal = tent.point; }
+		}
+		return;
+	}
+	auto& grid = tank ? tracks : map.navigation;
+	auto& field = tank ? armies[side].groundAmmo : armies[side].footAmmo;
+	if (field.version!=grid.version || field.destination.empty()) RefreshAmmoField(*this,int(side),grid,field);
+	const auto goal = field.destination[unsigned(grid.Index(grid.NearestOpen(here)))];
+	if (goal<grid.blocked.size()) member.ammoGoal = grid.Position(goal);
+}
 
 // Add one spare without discarding a partly used magazine. An empty
 // weapon still goes through its normal reload before it can fire again.

@@ -137,7 +137,6 @@ static void StrategicOrder(Game& game, int side, Command command)
 		if (unsigned(arg)<m.buildings.size() && m.buildings[unsigned(arg)].side==side && m.buildings[unsigned(arg)].Ready())
 			m.DamageBuilding(unsigned(arg),m.buildings[unsigned(arg)].health);
 		break;
-	case Action::Supply: m.Supply(side); break;
 	case Action::Escort:
 		m.Notify(m.Escort(unsigned(side),command.Mask(),arg) ? "Escorting friendly unit" : "Select an escort first");
 		break;

@@ -344,6 +344,102 @@ static void Tents(Game& game)
 	assert(!pilot.magazines && !tank.magazines);
 }
 
+static void AmmoRuns(Game& game)
+{
+	auto& m = game.mission;
+	m.roster[3].tank->haul.automatic = false;
+	const Vec3 post{0,0,100}, near{-22,0,106}, far{30,0,106};
+	const auto inside = [](Vec3 a, Vec3 b) { return std::hypot(a.x-b.x,a.z-b.z)<=ringRadius; };
+	auto& runner = m.roster[1];
+	auto& grunt = runner.Actor();
+	grunt.character.respawn(post);
+	grunt.rounds = grunt.magazines = 0;
+	runner.order = {post};
+	m.SeekAmmo(runner);
+	assert(!runner.ammoGoal);
+
+	const auto index = m.buildings.size();
+	m.Construct(0,Structure::AmmoTent,near);
+	m.Construct(0,Structure::AmmoTent,far);
+	m.RefreshRoutes();
+	m.SeekAmmo(runner);
+	assert(runner.ammoGoal && inside(*runner.ammoGoal,near));
+	// Close every foot approach to the closer tent, then reopen it.
+	auto& grid = game.map.navigation;
+	grid.Block(near,{12,0,12},0);
+	++grid.version;
+	m.SeekAmmo(runner);
+	assert(runner.ammoGoal && inside(*runner.ammoGoal,far));
+	m.RefreshRoutes();
+	Step(game,18);
+	assert(runner.ammoGoal && inside(*runner.ammoGoal,near));
+	m.Take(m.Local(),1);
+	assert(!runner.ammoGoal && runner.pilot);
+	m.Release(m.Local());
+	runner.order = {post};
+	Step(game,24);
+	assert(runner.ammoGoal && runner.Position().x<0);
+	m.DamageBuilding(index,999);
+	Step(game,6);
+	assert(runner.ammoGoal && inside(*runner.ammoGoal,far) && runner.order.goal==post);
+	game.strategy.center = {6,0,106};
+	game.strategy.zoom = game.strategy.targetZoom = 66;
+	game.strategy.Clamp();
+	game.Draw();
+	for (int i=0;i<1200 && runner.ammoGoal;++i) Step(game,1);
+	assert(!runner.ammoGoal && grunt.magazines==ArmyMen::reserves && grunt.rounds==ArmyMen::capacity);
+	assert(inside(runner.Position(),far));
+	Step(game,950);
+	assert(std::hypot(runner.Position().x-post.x,runner.Position().z-post.z)<1.5f);
+
+	// The ordinary fighter orbit is wider than the ring. All three chassis
+	// must finish the reload and return to their original objectives.
+	for (auto kind : {VehicleKind::Tank,VehicleKind::Huey,VehicleKind::Plane})
+	{
+		const Vec3 start{4,0,94};
+		m.Deploy(0,{kind},start,start);
+		auto& driver = m.roster[unsigned(m.armies[0].strength-1)];
+		auto& vehicle = *driver.tank;
+		vehicle.shells = vehicle.magazines = 0;
+		Step(game,12);
+		assert(driver.ammoGoal && inside(*driver.ammoGoal,far));
+		for (int i=0;i<1500 && driver.ammoGoal;++i) Step(game,1);
+		assert(!driver.ammoGoal && vehicle.shells==vehicle.spec.capacity && vehicle.magazines==Tank::reserves);
+		assert(driver.order.goal==start);
+		Step(game,480);
+		assert(!inside(driver.Position(),far));
+	}
+
+	m.DamageBuilding(index+1,999);
+	grunt.magazines = grunt.rounds = 0;
+	Step(game,18);
+	assert(!runner.ammoGoal && !grunt.magazines && !grunt.rounds);
+
+	// The old shortcut cannot spend team funds, heal or replace ammo.
+	const auto budget = m.armies[0].plastik;
+	grunt.health = 2;
+	SDL_Event key{};
+	key.type = SDL_EVENT_KEY_DOWN;
+	key.key.scancode = SDL_SCANCODE_F;
+	game.MissionEvent(key);
+	assert(game.ActionCount()==4 && !grunt.magazines && grunt.health==2 && budget==m.armies[0].plastik);
+
+	// A commander can replace a lost tent even on a tight budget.
+	m.participants &= ~1u;
+	m.Construct(0,Structure::Barracks,{14,0,118});
+	m.Deploy(0,{VehicleKind::Bulldozer},{-18,0,100},{-18,0,100});
+	auto& force = m.armies[0];
+	force.plastik = 80;
+	m.ticks = 160*60;
+	auto& bot = m.commanders[0];
+	bot.Update(m,0);
+	assert(m.projects.size()==1 && m.projects.begin()->second.type==Structure::AmmoTent);
+	for (int i=0;i<1500 && !m.projects.empty();++i) Step(game,1);
+	assert(m.projects.empty() && m.buildings.back().type==Structure::AmmoTent && m.buildings.back().Ready());
+	Step(game,12);
+	assert(runner.ammoGoal || grunt.reload>0 || grunt.magazines>0);
+}
+
 // Use real SDL placement, modifier state and vehicle travel. The second dozer
 // arrives independently and only adds work once it reaches its own position.
 static void Builders(Game& game)
@@ -1433,6 +1529,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="walls") Walls(game);
 	else if (name=="builders") Builders(game);
 	else if (name=="tents") Tents(game);
+	else if (name=="ammo") AmmoRuns(game);
 	else if (name=="clearance") Clearance(game);
 	else if (name=="factories") Factories(game);
 	else if (name=="groups") FactoryGroups(game);

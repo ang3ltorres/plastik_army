@@ -522,6 +522,13 @@ void Mission::Activate(int index)
 	const auto side = unsigned(building.side);
 	const auto p = building.point;
 	auto& force = armies[side];
+	// The foundation already changed the navigation grid. Completion
+	// adds a supply destination even though its collision stays the same.
+	if (type==Structure::AmmoTent)
+	{
+		force.footAmmo.version = 0;
+		force.groundAmmo.version = 0;
+	}
 	if (type==Structure::Depot)
 	{
 		++depots[unsigned(Tile(p))];
@@ -737,7 +744,7 @@ void Mission::Eliminate(unsigned side)
 	for (auto& owner : owners) if (owner==int(side)) owner = -1;
 	if (King()==int(side)) { hill = -1; holdTicks = 0; }
 	for (auto& site : force.sites) site = {site.type};
-	force.sargeWait = force.boost = 0;
+	force.sargeWait = 0;
 	force.strength = force.builders = force.purchases = force.depotsBuilt = force.plastik = 0;
 	RefreshRoutes();
 	Plan();
