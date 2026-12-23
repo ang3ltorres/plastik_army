@@ -192,3 +192,7 @@ Converted the local straight sandbag prop. Select an idle bulldozer, press L and
 ### Commander baseline
 
 Replaced timed purchases and tabletop coordinates with a per-side economy report, rebuilding priorities, construction search, specialist and vehicle production, home reserves and assaults. The five host-selectable levels share the human economy. Left/right or the briefing buttons choose the level. Played a full 20-minute simulation per level at seed 123. At gate opening Normal had 16–20 units per side and all four teams had a garage, upgraded barracks and airfield. Found late-match issues with trucks trying to reach isolated depot approaches and the last reserves being spent too soon. These are the next tuning targets.
+
+### Salvage follows the latest five-second melt rule
+
+Four converted resource blob meshes replace long-lived poses. After exactly 300 ticks the original ragdoll, vehicle or structure releases its bodies. Nearby deposits within 5.5 units on the same level can absorb the material, preserving the older position and ID for incoming trucks. A deposit costs 24 bytes here versus 704 bytes per earlier frozen pose. Twenty soldiers merged into one 240 PLASTIK pool. A barracks added 15 while a driver was assigned, and all 255 were collected and delivered. Empty deposits are removed. Building debris now contributes a quarter of construction cost when hauled.

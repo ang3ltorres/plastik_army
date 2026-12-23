@@ -89,8 +89,8 @@ int Game::PickStock(Vec2 cursor) const
 		const auto& site = map.yard.resources[i];
 		if (site.remaining) test(int(i+1),site.shape.center,std::max(site.shape.half.x,site.shape.half.z));
 	}
-	for (const auto& scrap : map.remains)
-		if (scrap.Recyclable()) test(scrap.scrapId,scrap.origin,scrap.vehicle ? 3.f : 1.f);
+	for (const auto& scrap : map.deposits)
+		test(scrap.scrapId,scrap.origin,scrap.Width()*.55f);
 	return found;
 }
 

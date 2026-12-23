@@ -43,7 +43,7 @@ struct Uniform
 	std::array<unsigned,4> actions{};
 	void Load(simplegl::Renderer3D& renderer, const char* path);
 	void DrawPose(const DrawContext& context, const simplegl::Mat4& root, simplegl::Color tint,
-		std::span<const simplegl::Mat4,10> physics) const;
+		std::span<const simplegl::Mat4,10> physics, float dissolve = 0) const;
 };
 
 struct SoldierModel

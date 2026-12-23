@@ -211,7 +211,7 @@ static unsigned Checksum(const Mission& m)
 	for (const auto& pilot : m.pilots) add(unsigned(pilot->defense.value_or(m.buildings.size())));
 	add(unsigned(m.hill)); add(unsigned(m.holdTicks));
 	for (const auto& resource : m.map.yard.resources) add(unsigned(resource.remaining));
-	for (const auto& remains : m.map.remains) { add(unsigned(remains.scrapId)); add(unsigned(remains.worth)); }
+	for (const auto& remains : m.map.deposits) { add(unsigned(remains.scrapId)); add(unsigned(remains.worth)); }
 	for (int owner : m.owners) add(unsigned(owner));
 	return sum;
 }

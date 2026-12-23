@@ -326,6 +326,20 @@ def export_defenses(source, output):
         mesh.save(output/(name+'.glb'))
 
 
+def deposits(source, output):
+    # Four low-poly sizes from the original harvestable resource family.
+    mesh = Mesh()
+    for i in range(2,6):
+        model = Model(source/'resource/art/blob'/f'resource_blob{i}.god')
+        low, high = model.v.min(0), model.v.max(0)
+        origin = (low+high)*.5
+        origin[1] = 0
+        width = max(high[0]-low[0],high[2]-low[2])
+        scale = np.array([1/width,.23/high[1],1/width])
+        mesh.add(f'blob{i}',model,np.unique(model.group),lambda *p:(np.array(p)-origin)*scale)
+    mesh.save(output/'salvage.glb')
+
+
 def fieldworks(art, output):
     # One sandbag emplacement spans the width of a four-unit building cell.
     for source, name, size in [('props/army_sandbag_wall_straight','wall',(4.12,1.65,1.95)),
@@ -357,6 +371,7 @@ def convert(source, output):
 
     export_defenses(source/'army/art',output)
     fieldworks(source/'army/art',output)
+    deposits(source,output)
 
     tank = army('tank')
     mesh = Mesh()

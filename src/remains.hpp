@@ -56,13 +56,23 @@ struct BuildingModel
 class Map;
 struct TankModel;
 
-// The mesh outlives its actor's respawn. Only the first five seconds need Jolt.
+// The persistent resource needs neither physics nor a skinning palette.
+// Existing IDs stay valid when other wrecks melt into the same deposit.
+struct Deposit
+{
+	int scrapId, worth;
+	simplegl::Vec3 origin;
+	simplegl::Color tint;
+	float Width() const;
+	unsigned Model() const;
+};
+
+// The detailed mesh and rigid bodies live for the first five seconds only.
 struct Remains
 {
 	static constexpr int rate = simplegl::PhysicsWorld::ticks_per_second;
-	static constexpr int freeze = 5*rate, fade = 60*rate, expire = 63*rate;
-	int age{}, scrapId{}, worth{};
-	bool Recyclable() const { return !bodies && worth>0; }
+	static constexpr int freeze = 5*rate;
+	int age{}, worth{};
 	Rank rank{};
 	const TankModel* vehicle{};
 	const BuildingModel* building{};
@@ -70,11 +80,9 @@ struct Remains
 	simplegl::Color tint;
 	simplegl::Vec3 origin;
 	std::unique_ptr<simplegl::Debris> bodies;
-	// While moving these map mesh coordinates into rigid body space. Once
-	// frozen they contain final skin matrices or individual part transforms.
+	// Bind-space transforms for the active Jolt parts.
 	std::array<simplegl::Mat4,10> transforms;
 
-	void Update();
 	void Draw(const Map& map, const DrawContext& context) const;
 	[[nodiscard]] float Dissolve() const;
 	[[nodiscard]] simplegl::Mat4 Pose(unsigned part, float interpolation) const;

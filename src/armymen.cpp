@@ -39,14 +39,14 @@ static simplegl::Color UniformTint(simplegl::Color team)
 }
 
 void Uniform::DrawPose(const DrawContext& context, const simplegl::Mat4& root, simplegl::Color tint,
-	std::span<const simplegl::Mat4,10> physics) const
+	std::span<const simplegl::Mat4,10> physics, float dissolve) const
 {
 	// Remap by joint name once on load. No per-instance skeleton or dynamic mesh.
 	const auto& bind = asset.clips[actions[0]].frames;
 	std::array<simplegl::Mat4,simplegl::max_skin_joints> skin;
 	for (unsigned i=0;i<asset.joints.size();++i) skin[i] = physics[bones[i]]*bind[i];
 	context.renderer.draw_lit(asset.mesh,root,context.view_projection,context.eye,context.light,UniformTint(tint),false,
-		context.fog,std::span(skin).first(asset.joints.size()));
+		context.fog,std::span(skin).first(asset.joints.size()),dissolve);
 }
 
 SoldierModel::SoldierModel(simplegl::Renderer3D& renderer, const char* path)

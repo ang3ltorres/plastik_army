@@ -252,8 +252,8 @@ void Game::DrawPanel(const DrawContext& context)
 			const auto& site = map.yard.resources[i];
 			if (site.remaining) marker(int(i)+1,site.shape.center,site.remaining);
 		}
-		for (const auto& scrap : map.remains)
-			if (scrap.Recyclable()) marker(scrap.scrapId,scrap.origin,scrap.worth);
+		for (const auto& scrap : map.deposits)
+			marker(scrap.scrapId,scrap.origin,scrap.worth);
 		int selected = 0;
 		for (auto& u : m.roster)
 		{

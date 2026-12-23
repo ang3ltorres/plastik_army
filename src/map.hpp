@@ -40,6 +40,10 @@ public:
 	std::array<BuildingModel,unsigned(Structure::HQ)+1> structures;
 	simplegl::PhysicsWorld physics;
 	std::vector<Remains> remains;
+	std::vector<Deposit> deposits;
+	std::array<simplegl::Mesh3D,4> blobs;
+	void Melt(const Remains& effect);
+	void DrawDeposits(const DrawContext& context) const;
 	int nextScrap = -1;
 	std::minstd_rand debrisRandom{std::random_device{}()};
 	void Fall(simplegl::Vec3 feet, float yaw, Motion motion, Team team, simplegl::Vec3 hit, Rank rank = Rank::Grunt);

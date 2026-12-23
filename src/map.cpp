@@ -49,6 +49,12 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets) :
 	tank(renderer, (assets + "tank.glb").c_str(),DriveType::Tracks)
 {
 	yard.Load(renderer,physics,assets);
+	for (unsigned i=0;i<blobs.size();++i)
+	{
+		auto data = simplegl::load_gltf((assets+"salvage.glb").c_str(),
+			{.load_normals=true,.load_textures=true,.root_node="blob"+std::to_string(i+2)});
+		blobs[i] = CreateTeamMesh(renderer,data);
+	}
 	for (auto& box : yard.scenery) navigation.Block(box.center,box.half,1.1f);
 	ring = renderer.create_mesh(CaptureRing());
 	puddle = renderer.create_mesh(Puddle());
@@ -96,6 +102,7 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets) :
 void Map::Draw(const DrawContext& context) const
 {
 	yard.Draw(context);
+	DrawDeposits(context);
 	for (const auto& effect : remains) effect.Draw(*this,context);
 }
 

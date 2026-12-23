@@ -23,8 +23,8 @@ Pickup Mission::Stock(int id) const
 		return {id,site.remaining,site.shape.center,site.shape.half};
 	}
 	if (id<0)
-		for (const auto& scrap : map.remains)
-			if (scrap.scrapId==id && scrap.Recyclable()) return {id,scrap.worth,scrap.origin,{}};
+		for (const auto& scrap : map.deposits)
+			if (scrap.scrapId==id) return {id,scrap.worth,scrap.origin,{}};
 	return {};
 }
 
@@ -78,8 +78,8 @@ Pickup Mission::FindPickup(const Tank& truck, bool manual)
 		result = candidate;
 	};
 	for (unsigned i=0;i<map.yard.resources.size();++i) consider(Stock(int(i)+1));
-	for (auto& scrap : map.remains)
-		if (scrap.Recyclable()) consider({scrap.scrapId,scrap.worth,scrap.origin,{}});
+	for (auto& scrap : map.deposits)
+		consider({scrap.scrapId,scrap.worth,scrap.origin,{}});
 	return result;
 }
 
@@ -119,8 +119,9 @@ void Mission::Collect(Tank& truck)
 	}
 	else
 	{
-		auto& scrap = *std::ranges::find(map.remains,h.source,&Remains::scrapId);
-		scrap.worth -= amount;
+		auto scrap = std::ranges::find(map.deposits,h.source,&Deposit::scrapId);
+		scrap->worth -= amount;
+		if (!scrap->worth) map.deposits.erase(scrap);
 		armies[unsigned(truck.team)].recycled += amount;
 	}
 	h.returning = true;
