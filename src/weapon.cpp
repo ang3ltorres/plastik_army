@@ -98,6 +98,9 @@ void ShotEffects::Update(Mission& mission, float seconds)
 					if ((*body == tank.hull || *body == tank.turret) && projectile.team != tank.actor->team)
 						{
 							tank.actor->attacker = projectile.team;
+							if (projectile.shell || projectile.weapon==Weapon::Bazooka)
+								tank.actor->Impulse(projectile.direction*(projectile.shell ? 2900.f : 1700.f),
+									projectile.position+step*(*hit));
 							tank.actor->Damage(projectile.shell ? 5 : projectile.weapon == Weapon::Bazooka ? 10 : 1);
 						}
 			}

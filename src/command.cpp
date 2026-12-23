@@ -618,6 +618,7 @@ void Game::MissionStep(float dt)
 	const auto health = [&] { return defense ? m.buildings[*defense].health : vehicle ? vehicle->armor : player.health; };
 	const int hp = health();
 	damageFlash = std::max(0.f,damageFlash-dt);
+	for (auto& body : map.tanks) body.actor->previous_yaw = body.actor->turret_yaw;
 	shot_effects.Update(m,dt);
 	if ((selectedSite && !m.armies[m.Side()].Site(*selectedSite).built) ||
 		(selectedBuilding && !m.buildings[*selectedBuilding].health)) ClearBuildingSelection();

@@ -91,16 +91,94 @@ TankModel::TankModel(simplegl::Renderer3D& renderer, const char* path, DriveType
 	muzzle = {cannon_pivot.x, cannon_pivot.y, barrel.min.z};
 }
 
-Tank::Tank(const TankModel& model, simplegl::Vec3 position, VehicleKind type) :
+Tank::Tank(simplegl::PhysicsWorld& world, const simplegl::HeightField& field, const TankModel& model, simplegl::Vec3 position, VehicleKind type) :
 	Vehicle(position, fleet[unsigned(type)].speed * (type==VehicleKind::Bulldozer ? .8f : .52f),
 		type==VehicleKind::Bulldozer || type==VehicleKind::Truck ? 3.5f : 1.5f),
-	kind(type), spec(fleet[unsigned(type)]), armor(spec.armor), shells(spec.capacity),
+	physics(world), terrain(field), kind(type), spec(fleet[unsigned(type)]), armor(spec.armor), shells(spec.capacity),
 	parts(model)
 {
+	FollowTerrain();
+}
+
+// Sample the axle and track contacts, so an uphill vehicle follows the ramp
+// without turning the steering controller or the route into a 3D simulation.
+void Tank::FollowTerrain()
+{
+	previousSlope = slope;
+	if (Airborne() || !armor) return;
+	const float c = std::cos(patrol.heading), s = std::sin(patrol.heading);
+	const auto along = [&](simplegl::Vec3 axis, float span) {
+		const auto a = patrol.position + axis*span, b = patrol.position-axis*span;
+		const float high = terrain.height(a.x,a.z), low = terrain.height(b.x,b.z);
+		const float rise = std::clamp((high-low)/(2*span),-.48f,.48f);
+		return std::pair{std::atan(rise),.5f*(high+low)-patrol.position.y};
+	};
+	const auto [pitchAngle,lift] = along({s,0,c},parts.half_extent.z*.78f);
+	const auto [bank,edge] = along({-c,0,s},parts.half_extent.x*.82f);
+	const simplegl::Vec3 target{pitchAngle,std::clamp(std::max(lift,edge),0.f,.7f),bank};
+	slope = slope+(target-slope)*.32f;
+	if (simplegl::dot(target-slope,target-slope)<.000001f) slope = target;
+}
+
+simplegl::Mat4 Tank::Tilt(float interpolation) const
+{
+	const auto tilt = previousSlope+(slope-previousSlope)*interpolation;
+	if (tilt==simplegl::Vec3{}) return {};
+	const float s = std::sin(tilt.z), c = std::cos(tilt.z);
+	const simplegl::Mat4 bank{{c,s,0,0,-s,c,0,0,0,0,1,0,0,0,0,1}};
+	auto pose = simplegl::rotation_x(tilt.x)*bank;
+	pose.values[13] = tilt.y;
+	return pose;
+}
+
+void Tank::Impulse(simplegl::Vec3 impulse, simplegl::Vec3 contact)
+{
+	if (!armor || kind==VehicleKind::Plane) return;
+	const bool heavy = kind==VehicleKind::Tank;
+	if (!mount)
+	{
+		const float mass = heavy ? 1800.f : kind==VehicleKind::Jeep ? 650.f : 1100.f;
+		mount = std::make_unique<Suspension>(physics,parts.half_extent,mass,heavy ? 2.7f : 3.6f);
+	}
+	// Convert a world-space push and moment arm into the moving hull frame.
+	// A broadside rotates around the tracks, a straight shot pitches the nose.
+	const float c = -std::cos(patrol.heading), s = -std::sin(patrol.heading);
+	const auto local = [c,s](simplegl::Vec3 v) -> simplegl::Vec3 {
+		return {c*v.x-s*v.z,v.y,s*v.x+c*v.z};
+	};
+	const auto& h = parts.hull_center;
+	mount->spring.apply_impulse(local(impulse),local(contact-patrol.position)-simplegl::Vec3{-h.x,h.y,-h.z});
+}
+
+simplegl::Mat4 Tank::Hull(float interpolation) const
+{
+	auto frame = patrol.Transform(interpolation,{1,1,1})*simplegl::rotation_y(std::numbers::pi_v<float>);
+	if (slope!=simplegl::Vec3{} || previousSlope!=simplegl::Vec3{}) frame = frame*Tilt(interpolation);
+	if (!mount) return frame;
+	auto pose = mount->current;
+	if (interpolation!=1)
+		for (unsigned i=0;i<16;++i)
+			pose.values[i] = std::lerp(mount->previous.values[i],pose.values[i],interpolation);
+	const auto& h = parts.hull_center;
+	const simplegl::Vec3 pivot{-h.x,h.y,-h.z};
+	return frame*simplegl::translation(pivot)*pose*simplegl::translation(pivot*-1);
 }
 
 void Tank::Update(float seconds)
 {
+	if (patrol.position!=patrol.previous || patrol.previous_heading!=patrol.heading || previousSlope!=slope)
+		FollowTerrain();
+	if (mount)
+	{
+		// Sample the completed Jolt tick once. Collision, sights and projectiles
+		// all use that exact transform until the next fixed simulation tick.
+		if (!armor || !mount->spring.active()) mount.reset();
+		else
+		{
+			mount->previous = mount->current;
+			mount->current = mount->spring.transform();
+		}
+	}
 	if (reload > 0 && (reload -= seconds) <= 0) { shells = spec.capacity; reload = 0; }
 	cooldown = std::max(0.f, cooldown-seconds);
 	if (armor && Airborne() && crew[0]) rotor = std::remainder(rotor+seconds*20,full_turn);
@@ -146,6 +224,16 @@ std::optional<Shot> Tank::AimCannon(float yaw, float elevation, bool fire, bool 
 	if (!crew[0] || !armor || !Armed()) return {};
 	previous_yaw = turret_yaw;
 	turret_yaw = std::remainder(yaw-patrol.heading,full_turn);
+	if (slope!=simplegl::Vec3{})
+	{
+		// Stabilize the sight against terrain grade. Recoil still reaches the
+		// optic, barrel and reticle together through the common hull transform.
+		const auto& m = Tilt(1).values;
+		const simplegl::Vec3 d{-std::sin(turret_yaw)*std::cos(elevation),std::sin(elevation),-std::cos(turret_yaw)*std::cos(elevation)};
+		const auto axis = [&](unsigned j){ return d.x*m[j]+d.y*m[j+1]+d.z*m[j+2]; };
+		turret_yaw = std::atan2(-axis(0),-axis(8));
+		elevation = std::asin(std::clamp(axis(4),-1.f,1.f));
+	}
 	pitch = std::clamp(elevation,MinPitch(),.95f);
 	if ((!shells || reload_requested) && shells < spec.capacity && magazines && reload <= 0)
 	{
@@ -155,8 +243,11 @@ std::optional<Shot> Tank::AimCannon(float yaw, float elevation, bool fire, bool 
 	}
 	if (!fire || cooldown > 0 || !shells) return {};
 	--shells;
+	const auto shot = Shell();
 	cooldown = spec.interval;
-	return Shell();
+	const float kick = kind==VehicleKind::Tank ? 9400.f : kind==VehicleKind::Jeep ? 510.f : 620.f;
+	Impulse(shot.direction*-kick,shot.origin);
+	return shot;
 }
 
 void Tank::Damage(int amount)
@@ -169,8 +260,16 @@ simplegl::Mat4 Tank::CannonTransform(const simplegl::Mat4& hull, float yaw) cons
 {
 	const auto sweep = hull * simplegl::translation(parts.turret_pivot) * simplegl::rotation_y(yaw)
 		* simplegl::translation(parts.turret_pivot * -1.0f);
-	return sweep * parts.cannon_rest * simplegl::translation(parts.cannon_pivot)
+	auto barrel = sweep * parts.cannon_rest * simplegl::translation(parts.cannon_pivot)
 		* simplegl::rotation_x(pitch) * simplegl::translation(parts.cannon_pivot * -1.0f);
+	if (kind==VehicleKind::Tank && cooldown>spec.interval-.48f)
+	{
+		// The barrel slides in its cradle. Rapid compression, slower return.
+		const float t = spec.interval-cooldown;
+		const float stroke = std::clamp(std::min(t/.055f,(.48f-t)/.425f),0.f,1.f);
+		barrel = barrel*simplegl::translation({0,0,.56f*stroke*stroke});
+	}
+	return barrel;
 }
 
 void Tank::Fly(float seconds, float climb, float floor)
@@ -222,7 +321,7 @@ Shot Tank::Shell() const
 		const auto eye = patrol.position+simplegl::Vec3{0,1.45f,0};
 		return {eye+direction*.2f,direction,team,false,Weapon::Auto,this};
 	}
-	const auto hull = patrol.Transform(1, {1,1,1}) * simplegl::rotation_y(std::numbers::pi_v<float>);
+	const auto hull = Hull(1);
 	const auto transform = CannonTransform(hull, turret_yaw);
 	const auto tip = transform_point(transform, parts.muzzle);
 	const auto axis = tip - transform_point(transform, parts.cannon_pivot);
@@ -232,9 +331,7 @@ Shot Tank::Shell() const
 
 std::array<simplegl::Mat4,3> Tank::PartTransforms(float interpolation) const
 {
-	constexpr float scale = TankModel::scale;
-	const auto hull = patrol.Transform(interpolation, {scale,scale,scale})
-		* simplegl::rotation_y(std::numbers::pi_v<float>);
+	const auto hull = Hull(interpolation);
 	if (Collector())
 	{
 		const simplegl::Vec3 hinge{0,2.15f,2.25f};

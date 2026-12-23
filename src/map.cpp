@@ -113,6 +113,15 @@ void Map::UpdateCollisions()
 			}
 			continue;
 		}
+		if (vehicle->mount || vehicle->slope!=simplegl::Vec3{})
+		{
+			// The boxes use forward +Z, the render mesh faces -Z.
+			const auto frame = vehicle->Hull(1)*simplegl::rotation_y(std::numbers::pi_v<float>);
+			physics.move_kinematic_box(hull_body,frame*simplegl::translation(vehicle->parts.hull_center));
+			const auto gun = frame*simplegl::translation(vehicle->parts.turret_center);
+			physics.move_kinematic_box(turret_body,vehicle->Airborne() ? gun : gun*simplegl::rotation_y(vehicle->turret_yaw));
+			continue;
+		}
 		const auto& patrol = vehicle->patrol;
 		const float c = std::cos(patrol.heading), s = std::sin(patrol.heading);
 		const simplegl::Vec3 right{c, 0, -s}, forward{s, 0, c};

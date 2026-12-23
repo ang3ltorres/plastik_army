@@ -1,6 +1,8 @@
 #pragma once
 
 #include "world.hpp"
+#include <simplegl/physics.hpp>
+#include <simplegl/height_field.hpp>
 
 struct SquadMember;
 
@@ -55,7 +57,23 @@ inline constexpr VehicleSpec fleet[]{
 class Tank final : public Vehicle
 {
 public:
-	Tank(const TankModel& parts, simplegl::Vec3 position, VehicleKind type = VehicleKind::Tank);
+	Tank(simplegl::PhysicsWorld& physics, const simplegl::HeightField& terrain, const TankModel& parts, simplegl::Vec3 position, VehicleKind type = VehicleKind::Tank);
+	simplegl::PhysicsWorld& physics;
+	const simplegl::HeightField& terrain;
+	simplegl::Vec3 slope{}, previousSlope{}; // nose pitch, suspension height, side roll
+	void FollowTerrain();
+	[[nodiscard]] simplegl::Mat4 Tilt(float interpolation) const;
+	struct Suspension
+	{
+		Suspension(simplegl::PhysicsWorld& world, simplegl::Vec3 extent, float mass, float frequency) :
+			spring(world,extent,mass,frequency,.44f) {}
+		simplegl::SpringBody spring;
+		simplegl::Mat4 previous, current;
+	};
+	// A parked or cruising vehicle has no dynamic body. The first kick wakes it.
+	std::unique_ptr<Suspension> mount;
+	void Impulse(simplegl::Vec3 impulse, simplegl::Vec3 contact);
+	[[nodiscard]] simplegl::Mat4 Hull(float interpolation) const;
 	VehicleKind kind;
 	const VehicleSpec& spec;
 	float rotor{};

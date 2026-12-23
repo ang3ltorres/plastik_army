@@ -32,7 +32,7 @@ void Map::Deploy()
 Tank& Map::SpawnVehicle(Team team, VehicleKind kind, Vec3 start)
 {
 	const auto& rig = kind == VehicleKind::Tank ? tank : *models[unsigned(kind)-1];
-	auto vehicle = std::make_unique<Tank>(rig,start,kind);
+	auto vehicle = std::make_unique<Tank>(physics,yard.field,rig,start,kind);
 	vehicle->team = team;
 	auto& path = vehicle->patrol;
 	const auto forward = Front(Facing(unsigned(team),0)), right = Front(Facing(unsigned(team),1));
