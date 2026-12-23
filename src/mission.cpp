@@ -640,6 +640,19 @@ void Mission::ClearLane(int index, Vec3 travel)
 	}
 }
 
+// A foundation has a physical body as soon as construction starts.
+// Requiring that exact body to be the first hit keeps terrain, passing
+// vehicles and friendly structures between the muzzle and the target solid.
+static bool BuildingSight(const Map& map, Vec3 eye, const Building& target,
+	std::span<const std::size_t> excluded, Vec3& aim)
+{
+	const auto delta = target.point+Vec3{0,target.Height()*.6f,0}-eye;
+	std::optional<std::size_t> body;
+	if (!map.physics.cast_ray(eye,delta,&body,excluded) || body!=target.body) return false;
+	aim = delta;
+	return true;
+}
+
 void Mission::Act(int index)
 {
 	auto& member = roster[unsigned(index)];
@@ -702,13 +715,9 @@ void Mission::Act(int index)
 	float best = reach;
 	const auto sight = [&](const Building& b) {
 		if (!b.health || b.side==index/squad) return false;
-		const auto delta = b.point+Vec3{0,b.Height()*.6f,0}-eye;
 		const float range = Range(eye,b.point);
-		if (range>best || range<.2f) return false;
-		std::optional<std::size_t> body;
-		if (!map.physics.cast_ray(eye,delta,&body,excluded) || body!=b.body) return false;
+		if (range>best || range<.2f || !BuildingSight(map,eye,b,excluded,aim)) return false;
 		best = range;
-		aim = delta;
 		return true;
 	};
 	const auto visible = [&](int i) {
@@ -882,16 +891,15 @@ void Mission::Operate(Building& b)
 	if (simplegl::dot(aim,aim)>.0001f) map.shots.push_back(GunRound(b,aim,ticks));
 }
 
-// Acquire only on a firing tick. Stagger batteries so a wall of defenses
-// doesn't perform every visibility query on the same frame.
-void Mission::Defend(Building& b)
+static Vec3 TrackMobileThreat(const Mission& mission, const Building& b)
 {
+	const auto& map = mission.map;
 	const auto& spec = *Defense(b.type);
 	const auto eye = b.SightOrigin();
 	const bool antiAir = b.type==Structure::Turret;
 	float best = spec.range*spec.range;
 	Vec3 aim{};
-	for (const auto& enemy : roster)
+	for (const auto& enemy : mission.roster)
 	{
 		if (!enemy.Alive() || enemy.Passenger() || int(enemy.soldier->team)==b.side) continue;
 		const auto* vehicle = enemy.tank;
@@ -921,6 +929,37 @@ void Mission::Defend(Building& b)
 		best = distance;
 		aim = delta;
 	}
+	return aim;
+}
+
+// Acquire only on a firing tick. Stagger batteries so a wall of defenses
+// doesn't perform every visibility query on the same frame.
+void Mission::Defend(Building& b)
+{
+	const auto& spec = *Defense(b.type);
+	const auto eye = b.SightOrigin();
+	float best = spec.range*spec.range;
+	Vec3 aim{};
+	const auto acquire = [&](const Building& site) {
+		if (!site.health || site.side==b.side) return;
+		const auto delta = site.point-eye;
+		const float distance = delta.x*delta.x+delta.z*delta.z;
+		if (distance>best || !BuildingSight(map,eye,site,{&b.body,1},aim)) return;
+		best = distance;
+	};
+	// A passing truck can briefly hide a designated target. Keep the
+	// order and engage other visible threats until the line opens again.
+	if (b.fireTarget>=0)
+	{
+		const auto& site = buildings[unsigned(b.fireTarget)];
+		if (!site.health || site.side==b.side) b.fireTarget = -1;
+		else acquire(site);
+	}
+	if (aim==Vec3{}) aim = TrackMobileThreat(*this,b);
+	// AA batteries still cover aircraft first. Towers and pillboxes
+	// defend against ground units first. Any idle gun can lay siege.
+	if (aim==Vec3{})
+		for (const auto& site : buildings) acquire(site);
 	const float length = std::sqrt(simplegl::dot(aim,aim));
 	if (length<.01f) return;
 	const auto axis = aim*(1.f/length);

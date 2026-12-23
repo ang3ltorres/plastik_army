@@ -628,7 +628,8 @@ static void sharedSeats(Game& game)
 	std::puts("Two-seat driving, turret ownership, promotion, shared knockout and remote bulldozer passed");
 }
 
-static void debugClick(Game& game, simplegl::Vec2 p, std::optional<simplegl::Vec2> release = {})
+static void pointerClick(Game& game, simplegl::Vec2 p, std::optional<simplegl::Vec2> release = {},
+	Uint8 button = SDL_BUTTON_LEFT)
 {
 	int w,h;
 	SDL_GetWindowSize(game.window,&w,&h);
@@ -637,11 +638,116 @@ static void debugClick(Game& game, simplegl::Vec2 p, std::optional<simplegl::Vec
 		if (!pressed && release) p = *release;
 		SDL_Event e{};
 		e.type = pressed ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
-		e.button.button = SDL_BUTTON_LEFT;
+		e.button.button = button;
 		e.button.x = p.x*float(w)/game.Width();
 		e.button.y = p.y*float(h)/640;
 		game.MissionEvent(e);
 	}
+}
+
+static void siege(Game& game)
+{
+	using simplegl::Vec3;
+	auto& m = game.mission;
+	auto& map = game.map;
+	const Vec3 pad{0,0,92};
+	game.strategy.center = pad;
+	game.strategy.zoom = game.strategy.targetZoom = 62;
+	const auto near = m.buildings.size();
+	m.Construct(1,Structure::Barracks,{14,0,94});
+	const auto far = m.buildings.size();
+	m.Construct(2,Structure::Garage,{-22,0,94});
+	const auto friendly = m.buildings.size();
+	m.Construct(0,Structure::Clinic,{0,0,104});
+	assert((!Command{Action::FocusDefense,-1,int(far)}.Valid()));
+	assert((!Command{Action::FocusDefense,0,-2}.Valid()));
+	for (auto type : {Structure::Turret,Structure::Tower,Structure::Pillbox})
+	{
+		const auto index = m.buildings.size();
+		m.Construct(0,type,pad);
+		auto& b = m.buildings[index];
+		game.selectedBuilding = index;
+		const auto hit = [&](std::size_t victim) {
+			const int hp = m.buildings[victim].health;
+			map.shots.clear();
+			m.Defend(b);
+			assert(map.shots.size()==1 && map.shots.back().source==ShotSource(b.body));
+			assert(hp==m.buildings[victim].health);
+			ShotEffects flight;
+			flight.Add(map.shots.back());
+			for (int i=0;i<40 && !flight.impact_count;++i) flight.Update(m,1.f/60);
+			assert(flight.impact_count && m.buildings[victim].health==hp-1);
+		};
+		hit(near);
+		for (int bad : {int(friendly),int(m.armies[1].Site(Facility::HQ).building),999999})
+		{
+			game.Submit({Action::FocusDefense,int(index),bad});
+			assert(b.fireTarget<0);
+		}
+		pointerClick(game,game.Project(m.buildings[far].point),{},SDL_BUTTON_RIGHT);
+		assert(b.fireTarget==int(far) && game.selectedBuilding==index);
+		hit(far);
+		game.Draw();
+		// Cover interrupts this shot, but the designated building remains
+		// marked until destroyed, cancelled or replaced by another order.
+		const auto wall = map.physics.add_kinematic_box({-9,5,93},{1,6,5});
+		hit(near);
+		assert(b.fireTarget==int(far));
+		map.physics.remove_kinematic_box(wall);
+		hit(far);
+		SDL_Event key{.type=SDL_EVENT_KEY_DOWN};
+		key.key.scancode = SDL_SCANCODE_H;
+		game.MissionEvent(key);
+		assert(b.fireTarget<0);
+		hit(near);
+		game.ChartOrder(Minimap::Plot(m.buildings[far].point));
+		assert(b.fireTarget==int(far));
+		assert(m.TakeDefense(m.Local(),index));
+		game.Submit({Action::FocusDefense,int(index),int(near)});
+		assert(b.fireTarget==int(far));
+		m.Release(m.Local());
+		if (type==Structure::Pillbox)
+		{
+			m.DamageBuilding(far,999);
+			hit(near);
+			assert(b.fireTarget<0);
+		}
+		m.DamageBuilding(index,999);
+	}
+	game.ClearBuildingSelection();
+	assert(m.buildings[friendly].health==m.buildings[friendly].MaxHealth());
+	// An enemy gun must also damage paid, partly built structures, using
+	// their live HP and preserving the material released by each hit.
+	m.DamageBuilding(near,999);
+	const Vec3 site{14,0,-94}, yard{30,0,-94};
+	auto& builder = *m.Deploy(0,{VehicleKind::Bulldozer},yard,yard);
+	m.Construct(1,Structure::Turret,{0,0,-92});
+	const auto gun = m.buildings.size()-1;
+	m.RefreshRoutes();
+	assert(m.Build(0,site,Structure::Barracks,false,1ULL<<4));
+	builder.tank->patrol.position = builder.order.goal;
+	for (int i=0;i<210;++i) m.Work();
+	const int job = builder.work;
+	assert(m.projects.at(job).Health()==25);
+	builder.LeaveWork();
+	builder.tank->patrol.position = {62,0,-99};
+	map.UpdateCollisions();
+	const int foundation = m.projects.at(job).building;
+	game.Execute(0,{Action::FocusDefense,int(gun),int(friendly)});
+	assert(m.buildings[gun].fireTarget<0);
+	Plastik balance(m);
+	for (int i=0;i<2;++i)
+	{
+		map.shots.clear();
+		m.Defend(m.buildings[gun]);
+		assert(!map.shots.empty());
+		ShotEffects flight;
+		flight.Add(map.shots.front());
+		for (int k=0;k<32 && !flight.impact_count;++k) flight.Update(m,1.f/60);
+		balance.Check(m);
+	}
+	assert(m.buildings[unsigned(foundation)].health==23 && m.projects.at(job).missing==1);
+	std::puts("Automatic siege, focus orders, cover, manual control and foundation damage passed");
 }
 
 static void debugBuildings(Game& game)
@@ -657,15 +763,15 @@ static void debugBuildings(Game& game)
 	assert(!game.debug.open);
 	game.multiplayer.mode = Multiplayer::Mode::Offline;
 	game.MissionEvent(key);
-	debugClick(game,{108,152});
-	debugClick(game,{244,192});
+	pointerClick(game,{108,152});
+	pointerClick(game,{244,192});
 	assert(game.debug.Building() && game.debug.side==1);
 	key.key.scancode = SDL_SCANCODE_R;
 	game.MissionEvent(key);
 	assert(game.rotation==1);
 	const auto pick = [&](unsigned i){
 		const auto [x,y,w,h] = game.debug.Box(i);
-		debugClick(game,{x+w/2,y+h/2});
+		pointerClick(game,{x+w/2,y+h/2});
 		assert(game.debug.index==i);
 	};
 	const auto cursor = [&](simplegl::Vec3 p){
@@ -675,8 +781,8 @@ static void debugBuildings(Game& game)
 	};
 	const auto before = m.buildings.size();
 	const auto unit = m.roster[1].Position();
-	debugClick(game,cursor(unit));
-	debugClick(game,cursor(m.roster[3].Position()));
+	pointerClick(game,cursor(unit));
+	pointerClick(game,cursor(m.roster[3].Position()));
 	assert(m.buildings.size()==before);
 	// Place every card using the same SDL press and release as the player.
 	// Double clicking occupied ground must never duplicate a structure.
@@ -687,21 +793,21 @@ static void debugBuildings(Game& game)
 		const auto n = m.buildings.size();
 		if (card.type==Structure::HQ)
 		{
-			debugClick(game,cursor(Yard::summit));
+			pointerClick(game,cursor(Yard::summit));
 			assert(m.hill<0 && m.buildings.size()==n);
 			game.map.yard.Open(game.map.physics);
 			m.RefreshRoutes();
-			debugClick(game,cursor(Yard::summit));
+			pointerClick(game,cursor(Yard::summit));
 			assert(m.King()==1 && m.hill==int(n));
 		}
 		else if (card.type==Structure::Wall)
 		{
 			const auto start = cursor({-10,0,94});
 			const auto end = game.Project(game.map.yard.Surface({10,0,94}));
-			debugClick(game,start,end);
+			pointerClick(game,start,end);
 			assert(m.buildings.size()==n+6 && !game.wallStart);
 			const auto blocked = cursor({-22,0,94});
-			debugClick(game,blocked,game.Project(game.map.yard.Surface({2,0,94})));
+			pointerClick(game,blocked,game.Project(game.map.yard.Surface({2,0,94})));
 			assert(m.buildings.size()==n+6);
 			continue;
 		}
@@ -715,8 +821,8 @@ static void debugBuildings(Game& game)
 					const auto plan = game.PlacementPlan({float(x),0,float(z)});
 					if (m.InstantBuildError(plan)) continue;
 					const auto p = cursor(plan.point);
-					debugClick(game,p);
-					debugClick(game,p);
+					pointerClick(game,p);
+					pointerClick(game,p);
 				}
 		}
 		assert(m.buildings.size()==n+1);
@@ -753,7 +859,7 @@ static void debugControls(Game& game)
 	game.MissionEvent(key);
 	assert(game.debug.open);
 	game.Draw();
-	const auto click = [&](simplegl::Vec2 p) { debugClick(game,p); };
+	const auto click = [&](simplegl::Vec2 p) { pointerClick(game,p); };
 	click({96,478});
 	assert(m.armies[0].plastik==900);
 	constexpr int count = int(std::size(fleet))+1;
@@ -1477,6 +1583,7 @@ int main(int argc, char** argv)
 		return 0;
 	}
 	if (YardCheck(game,argv[1])) return 0;
+	if (std::string_view(argv[1])=="siege") { siege(game); return 0; }
 	if (std::string_view(argv[1])=="defenses") { defenses(game); return 0; }
 	if (std::string_view(argv[1])=="manual") { manualDefenses(game); return 0; }
 	if (std::string_view(argv[1])=="sights") { vehicleSights(game); return 0; }

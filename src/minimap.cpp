@@ -41,7 +41,8 @@ void Game::ChartOrder(Vec2 cursor)
 		FactoryOrder(Action::Rally,int(factories.front()->type),point);
 		return;
 	}
-	if (selectedBuilding || mission.armies[mission.Side()].eliminated) return;
+	if (mission.armies[mission.Side()].eliminated) return;
+	if (selectedBuilding && !Defense(mission.buildings[*selectedBuilding].type)) return;
 	// Snap to dots in map space. Sources can be behind the camera and
 	// several hundred world units away from its current center.
 	int focus = -1, building = -1;
@@ -52,9 +53,9 @@ void Game::ChartOrder(Vec2 cursor)
 		nearest = d;
 		return true;
 	};
-	if (!patrolOrder)
+	if (!patrolOrder || selectedBuilding)
 	{
-		const bool truck = std::ranges::any_of(mission.roster,[](const auto& u) {
+		const bool truck = !selectedBuilding && std::ranges::any_of(mission.roster,[](const auto& u) {
 			return u.selected && u.Alive() && u.tank && u.tank->Collector();
 		});
 		if (truck)
@@ -73,6 +74,11 @@ void Game::ChartOrder(Vec2 cursor)
 		{
 			const auto& b = mission.buildings[i];
 			if (b.health && b.side!=int(mission.Side()) && closer(b.point)) building = int(i);
+		}
+		if (selectedBuilding)
+		{
+			if (building>=0) Submit({Action::FocusDefense,int(*selectedBuilding),building});
+			return;
 		}
 		for (unsigned i=0;i<mission.roster.size();++i)
 		{

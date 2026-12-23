@@ -74,6 +74,7 @@ struct Building
 	GunPose gun{};
 	Player* gunner{};
 	int nextShot{};
+	int fireTarget = -1; // Stable building index. -1 lets the gun choose.
 	int project{}; // Active foundations are targets but provide no services.
 	Passage passage{};
 	bool Ready() const { return health>0 && !project; }

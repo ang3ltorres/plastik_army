@@ -8,6 +8,7 @@ bool Command::Valid() const
 	if (!std::isfinite(x) || !std::isfinite(z) || std::abs(x)>512 || std::abs(z)>512) return false;
 	switch (action)
 	{
+	case Action::FocusDefense: return arg>=0 && target>=-1;
 	case Action::AutoRepair: return arg==0 || arg==1;
 	case Action::Escort: return arg>=0 && arg<4*Mission::squad;
 	case Action::FactoryMask: return target>=0 && (arg==0 || arg==1) && Mask()!=0;
@@ -275,6 +276,29 @@ void Game::Execute(unsigned slot, Command command)
 	}
 	if (command.action>=Action::Take) return;
 
+	if (command.action==Action::FocusDefense)
+	{
+		if (unsigned(command.arg)>=m.buildings.size()) return;
+		auto& gun = m.buildings[unsigned(command.arg)];
+		const auto* spec = Defense(gun.type);
+		if (unsigned(gun.side)!=side || !spec || !gun.Ready()) return;
+		if (gun.gunner) { if (local) m.Notify("Gun under direct control"); return; }
+		if (command.target>=0)
+		{
+			if (unsigned(command.target)>=m.buildings.size()) return;
+			const auto& target = m.buildings[unsigned(command.target)];
+			if (!target.health || target.side==gun.side) return;
+			const auto d = target.point-gun.point;
+			if (d.x*d.x+d.z*d.z>spec->range*spec->range)
+			{
+				if (local) m.Notify("Building outside gun range");
+				return;
+			}
+		}
+		gun.fireTarget = command.target;
+		if (local) m.Notify(gun.fireTarget<0 ? "Automatic targeting" : "Focus fire on building");
+		return;
+	}
 	if (command.action>=Action::FactoryMask && command.action<=Action::Rally)
 		ExecuteProduction(slot,command);
 	else StrategicOrder(*this,int(side),command);

@@ -349,6 +349,12 @@ void Game::DrawPanel(const DrawContext& context)
 			const auto& building = m.buildings[*marked];
 			const auto box = BuildingBox(building);
 			if (box.width) outline(box.x,box.y,box.width,box.height,selectedBuilding ? lime : gold);
+			if (selectedBuilding && building.fireTarget>=0)
+			{
+				const auto& target = m.buildings[unsigned(building.fireTarget)];
+				const auto hit = BuildingBox(target);
+				if (target.health && hit.width) outline(hit.x,hit.y,hit.width,hit.height,{255,90,58});
+			}
 		}
 		const auto hoverSite = PickSite(mouse);
 		for (const auto& site : army.sites)
@@ -585,9 +591,10 @@ void Game::DrawPanel(const DrawContext& context)
 				const auto& b = m.buildings[*selectedBuilding];
 				if (const auto* gun = Defense(b.type))
 				{
+					const auto* order = b.fireTarget>=0 ? "Focused   /   H auto" : "Right click enemy building";
 					std::snprintf(buf,sizeof buf,"%s   /   %s   /   %.0f m   /   %d HP   /   %s",gun->name,
-						b.type==Structure::Turret ? "Air targets" : "Ground targets",double(gun->range),b.health,
-						b.gunner ? "Occupied" : "Tab to operate");
+						b.type==Structure::Turret ? "Air first" : "Ground first",double(gun->range),b.health,
+						b.gunner ? "Occupied" : order);
 					text(mid,539,buf,gold);
 				}
 				else if (b.OnHill()) text(mid,539,"Hill headquarters   /   Keep it standing for 4 minutes",gold);
@@ -604,8 +611,9 @@ void Game::DrawPanel(const DrawContext& context)
 				}
 			}
 			else text(mid,539,buf,patrolOrder ? gold : paper);
-			const char* commands[]{"P   Patrol","Tab   Possess","7   Builders"};
-			const char* hints[]{"Right click","Double click","Train at HQ"};
+			const bool gun = selectedBuilding && Defense(m.buildings[*selectedBuilding].type);
+			const char* commands[]{gun ? "H   Auto fire" : "P   Patrol","Tab   Possess","7   Builders"};
+			const char* hints[]{gun ? "Clear focus" : "Right click","Double click","Train at HQ"};
 			const bool building = m.Builder(m.Side())!=nullptr;
 			const int count = ActionCount();
 			for (int i = 0; i < count; ++i)

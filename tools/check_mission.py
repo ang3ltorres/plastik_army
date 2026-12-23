@@ -27,7 +27,7 @@ def link(source):
 if __name__ == "__main__":
     binary = link("sim")
     if sys.argv[1:] == ["all"]:
-        modes = ("core camera controls debug debugbuild colors crew shop manual sights defenses arsenal "
+        modes = ("core camera controls debug debugbuild colors crew shop manual sights defenses siege arsenal "
                  "formation traffic limits destruction demolition full hill pursuit routes minimap walls grid builders repair autobuild tents retreat ammo clearance factories groups exits foundations conservation clumps salvage lines hauling extraction priority topup passages lane depots spill "
                  "recovery rescue specialists scorch workshop dumdum mines medic care expansion perimeter raid recoil arcs effects audio")
         for mode in modes.split():

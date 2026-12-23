@@ -630,7 +630,11 @@ bool Game::MissionEvent(const SDL_Event& event)
 	case SDL_SCANCODE_O: CommandAction(12); break;
 	case SDL_SCANCODE_G: CommandAction(0); break;
 	case SDL_SCANCODE_P: CommandAction(4); break;
-	case SDL_SCANCODE_H: Submit({Action::Hold}); break;
+	case SDL_SCANCODE_H:
+		if (selectedBuilding && Defense(m.buildings[*selectedBuilding].type))
+			Submit({Action::FocusDefense,int(*selectedBuilding)});
+		else Submit({Action::Hold});
+		break;
 	default: break;
 	}
 	int w,h;
@@ -778,7 +782,9 @@ bool Game::MissionEvent(const SDL_Event& event)
 		else
 		{
 			constexpr int actions[]{4,5,10};
-			CommandAction(actions[button],mods & SDL_KMOD_SHIFT);
+			if (!button && selectedBuilding && Defense(m.buildings[*selectedBuilding].type))
+				Submit({Action::FocusDefense,int(*selectedBuilding)});
+			else CommandAction(actions[button],mods & SDL_KMOD_SHIFT);
 		}
 		return true;
 	}
@@ -809,6 +815,12 @@ bool Game::MissionEvent(const SDL_Event& event)
 	if (right)
 	{
 		if (!factories.empty()) FactoryOrder(Action::Rally,int(factories.front()->type),Unproject(mouse));
+		else if (selectedBuilding && Defense(m.buildings[*selectedBuilding].type))
+		{
+			if (const auto target = PickBuilding(mouse,true))
+				Submit({Action::FocusDefense,int(*selectedBuilding),int(*target)});
+			else ClearBuildingSelection();
+		}
 		else if (selectedBuilding || selectedProject) ClearBuildingSelection();
 		else if (const int id=PickProject(mouse); id && !patrolOrder && m.Builder(m.Side()))
 			Submit({mods & SDL_KMOD_SHIFT ? Action::QueueAssist : Action::Assist,id});

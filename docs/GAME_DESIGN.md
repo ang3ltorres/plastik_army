@@ -102,7 +102,7 @@ Select one or more bulldozers, choose a building and left-click to place it. **R
 | Y | Airfield | 4 × 4 | 90 | Aircraft |
 | K | Hill HQ | 4 × 4 | 75 | Summit objective |
 
-Automatic defenses need no soldier. You can possess them with Tab or double click and shoot manually. Their normal cooldowns still apply. Destroyed buildings lose their collision and services immediately. Any team can reuse the freed cells.
+Automatic defenses need no soldier. AA guns engage aircraft first. Guard towers and pillboxes engage ground units first. With no eligible unit in view, all three fire on the nearest visible enemy building in range, including active foundations. Select a gun and right-click an enemy building on the battlefield or minimap to focus on it. A red outline marks the target. While cover blocks it, the gun engages other threats. Press **H** or click **Auto fire** to clear the order. You can possess them with Tab or double click and shoot manually. Their normal cooldowns still apply. Destroyed buildings lose their collision and services immediately. Any team can reuse the freed cells.
 
 ## Field support
 

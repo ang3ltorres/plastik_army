@@ -199,12 +199,16 @@ static void Commands(Game& game)
 	}
 }
 
+// The fixture adds two pillboxes immediately after the eight home sites.
+constexpr int firstPillbox = 8;
+
 // Two four-player crews in a deterministic fixture. Only the host sets
 // the team layout. The clients learn it through the welcome record.
 static void CrewCommands(Game& game)
 {
 	auto& m = game.mission;
 	const unsigned role = m.localSlot%4;
+	const int ours = firstPillbox+int(m.Side()), theirs = firstPillbox+1-int(m.Side());
 	assert(m.Side()==m.localSlot/4);
 	const int first = game.First();
 	auto& heli = *m.roster[unsigned(first+4)].tank;
@@ -255,6 +259,7 @@ static void CrewCommands(Game& game)
 		if (role>=2) game.Submit({Action::Release});
 		if (!role)
 		{
+			game.Submit({Action::FocusDefense,ours,theirs});
 			const auto garage = int(m.armies[m.Side()].Site(Facility::Garage).building);
 			game.Submit({Action::Train,Recruitment::garageCode,garage});
 			// Neither a duplicate upgrade nor an early Dumdum can slip through.
@@ -267,9 +272,13 @@ static void CrewCommands(Game& game)
 		}
 	}
 	if (m.ticks==860 && role==1) game.Submit({Action::Shoot});
+	if (m.ticks==860 && !role) game.Submit({Action::FocusDefense,theirs,-1});
 	if (m.ticks==960)
 	{
 		const auto& line = m.armies[m.Side()].Site(Facility::Garage);
+		const auto& gun = m.buildings[unsigned(ours)];
+		assert(gun.fireTarget==theirs && gun.health>0 && gun.health<gun.MaxHealth());
+		if (!role) game.Submit({Action::FocusDefense,ours,-1});
 		assert(!line.upgraded && line.queue.size()==2 && line.queue[0].Code()==Recruitment::garageCode);
 		assert(line.queue[1].vehicle==VehicleKind::Halftrack);
 		const auto& infantry = m.armies[m.Side()].Site(Facility::Barracks).queue;
@@ -291,6 +300,7 @@ static void CrewCommands(Game& game)
 	// takes a freshly trained specialist while both production lines run.
 	if (m.ticks==1920)
 	{
+		assert(!m.buildings[unsigned(ours)].health || !m.buildings[unsigned(theirs)].health);
 		const auto& scorch = m.roster[unsigned(first+7)];
 		assert(scorch.Alive() && scorch.Actor().rank==Rank::Scorch && scorch.Actor().equipped_weapon==Weapon::Flame);
 		if (!role) game.Submit({Action::Take,first+7});
@@ -339,6 +349,10 @@ int main(int argc,char** argv)
 	auto& lan = game.multiplayer;
 	auto& m = game.mission;
 	if (crew)
+	{
+		assert(m.buildings.size()==firstPillbox);
+		m.Construct(0,Structure::Pillbox,{-12,0,0});
+		m.Construct(1,Structure::Pillbox,{12,0,0});
 		for (unsigned side=0;side<2;++side)
 		{
 			// Two salvage piles per truck. Only the first is explicitly ordered.
@@ -373,6 +387,7 @@ int main(int argc,char** argv)
 				member.order = {at};
 			}
 		}
+	}
 	if (!lan.Client())
 	{
 		std::printf("%u\n",unsigned(lan.transport->port()));
