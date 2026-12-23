@@ -946,6 +946,19 @@ void Game::DrawPanel(const DrawContext& context)
 	renderer.reset_view();
 }
 
+// Teach the counters while the player weighs cost against queue time.
+static const char* RoleHint(Recruitment order)
+{
+	static constexpr const char* troops[]{
+		"Rifle infantry", "Lob grenades over cover", "Detect and disarm mines", "Anti armor",
+		"Automatic fire", "Long range", "High arc siege", "Flamethrower   14 m"};
+	static constexpr const char* vehicles[]{
+		"Heavy cannon", "Fast scout   X mines", "Four seats", "Air support", "Build and repair",
+		"Haul 100 PLASTIK", "Heal nearby units", "Prioritizes aircraft", "Remote bomb   0.3s fuse"};
+	static_assert(std::size(troops)==unsigned(Rank::Sarge) && std::size(vehicles)==std::size(fleet));
+	return order.vehicle ? vehicles[unsigned(*order.vehicle)] : troops[unsigned(order.rank)];
+}
+
 void Game::DrawProduction(const ProductionMenu& menu)
 {
 	const auto& army = mission.armies[mission.Side()];
@@ -963,12 +976,19 @@ void Game::DrawProduction(const ProductionMenu& menu)
 		const auto& card = menu.cards[unsigned(hover)];
 		const auto& order = card.order;
 		if (order.vehicle==VehicleKind::Huey && !army.SuperGarage())
-			std::snprintf(buf,sizeof buf,"Helicopter   /   Requires a completed Super garage");
+			std::snprintf(buf,sizeof buf,"Helicopter   /   Requires a completed Super garage%s",
+				card.queued ? "   /   Right click cancels a paid order" : "");
 		else if (order.upgrade)
 			std::snprintf(buf,sizeof buf,"%s   %d PLASTIK   %ds   /   Unlocks %s   /   %u queued",order.Name(),
 				order.Cost(),order.Seconds(),order.Site()==Facility::Garage ? "Dumdum and helicopter" : "Bazooka, M60, sniper, mortar, Scorch",card.queued);
-		else std::snprintf(buf,sizeof buf,"%s   %d PLASTIK   %ds   /   %u eligible   /   %u active   /   %u queued   /   Shift all   /   Right cancel",
-			order.Name(),order.Cost(),order.Seconds(),card.eligible,card.active,card.queued);
+		else
+		{
+			std::snprintf(buf,sizeof buf,"%s   %d PLASTIK   %ds   /   %s   /   %u eligible   %u active   %u queued   /   Shift all   Right cancel",
+				order.Name(),order.Cost(),order.Seconds(),RoleHint(order),card.eligible,card.active,card.queued);
+			if (label.Width(buf)>width-8)
+				std::snprintf(buf,sizeof buf,"%s   %d PLASTIK   %ds   /   %s   /   %u eligible   %u active   %u queued",
+					order.Name(),order.Cost(),order.Seconds(),RoleHint(order),card.eligible,card.active,card.queued);
+		}
 	}
 	else if (factories.size()==1)
 	{
@@ -1021,8 +1041,24 @@ void Game::DrawProduction(const ProductionMenu& menu)
 			std::snprintf(buf,sizeof buf,"%s  x%u",shortName,card.queued);
 			name = card.queued ? buf : shortName;
 		}
-		center(middle,y+(compact ? 6.f : 12.f),name,card.queued ? lime : paper);
-		if (compact) continue;
+		const auto color = card.queued ? lime : paper;
+		if (compact)
+		{
+			// Keep prices visible on a full Super barracks panel. A wide
+			// selection may leave room for just the name and queue length.
+			char price[16];
+			std::snprintf(price,sizeof price,"%d",order.Cost());
+			const char* cost = locked ? "Locked" : price;
+			const float left = label.Width(name), right = label.Width(cost);
+			if (left+right+24<=w)
+			{
+				center(middle-right*.5f-6,y+6,name,color);
+				center(middle+left*.5f+6,y+6,cost,tint);
+			}
+			else center(middle,y+6,name,color);
+			continue;
+		}
+		center(middle,y+12,name,color);
 		std::snprintf(buf,sizeof buf,menu.count>5 ? "%d P  /  %ds" : "%d PLASTIK  /  %ds",order.Cost(),order.Seconds());
 		center(middle,y+38,locked ? "Super garage" : !card.eligible ? "Upgrading" : full ? "Slots full" : buf,tint);
 	}
