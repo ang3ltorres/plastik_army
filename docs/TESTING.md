@@ -21,6 +21,7 @@ xvfb-run -a python3 tools/check_mission.py all
 xvfb-run -a python3 tools/check_mission.py builders
 xvfb-run -a python3 tools/check_mission.py clearance
 xvfb-run -a python3 tools/check_mission.py factories
+xvfb-run -a python3 tools/check_mission.py groups
 xvfb-run -a python3 tools/check_mission.py exits
 xvfb-run -a python3 tools/check_mission.py foundations
 xvfb-run -a python3 tools/check_mission.py pursuit
@@ -37,6 +38,7 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | destruction, demolition, salvage | Projectiles outliving vehicles, part motion, physics release, merging, five depots in one plot, value and building loss |
 | builders | SDL Shift placement and assistance, additive work, selective interruption, reservations, no-cost resume, queue progression and plot loss |
 | clearance | Garage placement over Sarge, a grunt and a jeep, alternate airfield delivery, hostile and possessed blockers, postponed clearance, pause and resume with three selected dozers and one idle dozer |
+| groups | Three barracks and two airfields, Shift selection and batches, Ctrl-drag, queue balancing, mixed upgrades, refunds, rally on terrain and minimap, destruction, sparse building IDs, all 15 cards, limited funds and camera centering |
 | factories | A second barracks at Green’s southwest plot, resource bounds, simultaneous training, separate rallies and upgrades, cancellations, destruction refunds, stale orders and additional vehicle factories |
 | exits | Nine queued recruits, sealed barracks and garage, side and rear delivery after demolition, blocked Sarge spawn and a paid 20-cell wall across plots |
 | foundations | Full-height projectile hits, friendly fire protection, focus fire, paused splash damage, exact rebuild time, intact collider on completion, queue advancement, wall gaps and rival hill claims |
@@ -63,7 +65,7 @@ SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_lan.py
 PLASTIK_TEST_CREW=1 SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_lan.py
 ```
 
-These run eight independent muted processes on loopback. The 7,201-tick match includes order ownership, cancellation, competing requests, combat, shared dozer sites, simulated fire against four unfinished barracks, enemy cancellation rejection, queued wall refunds, a teammate training from the second barracks, defense control and elimination of the host team. The 1,081-tick crew test uses two helicopters with four occupants each and checks that door grunts still fire rifles after requesting bazookas. Test physical machines independently. Late join cost grows with the length of command history.
+These run eight independent muted processes on loopback. The 7,201-tick match includes order ownership, cancellation, competing requests, combat, shared dozer sites, simulated fire against four unfinished barracks, enemy cancellation rejection, queued wall refunds, a teammate training from the second barracks, a shared rally across two barracks and HQ, rapid grouped orders and cancellation, defense control and elimination of the host team. The 1,081-tick crew test uses two helicopters with four occupants each and checks that door grunts still fire rifles after requesting bazookas. Test physical machines independently. Late join cost grows with the length of command history.
 
 ## Render and interaction checks
 
@@ -72,6 +74,7 @@ These run eight independent muted processes on loopback. The 7,201-tick match in
 3. Use F3 in command view to deploy units. Test group selection, formations around a prop, right-click escort, mine placement and sweeping. Trigger an attack on a truck or base and use F2 to locate it. Check the minimap and camera frustum while orbiting and zooming.
 4. Possess a grunt, try keys 0 through 9, crouch with C, go prone with Z and return with Tab. Check the uniform, weapon and ammunition. Repeat on Sarge and try both ballistic sights. E boards a nearby friendly vehicle with an open seat. Compare a ground or wall impact against the reticle. Check the turret kick from the side. Death should return control, launch the model pieces and leave one collectible pile after five seconds.
 5. Check a complete round including the gate opening, hill construction, assault, loss, replacement and restart. A scripted win does not measure human pacing or input feel.
+6. Shift-click three barracks and two airfields. Set a rally on open ground and check five lines. Shift-click Grunt and Helicopter with sufficient funds. Expect five busy factories, three grunts and two helicopters. Right-click Helicopter to cancel one. Upgrade one barracks and check that both specialists and the upgrade are available. Ctrl-drag across nearby soldiers and factories, press Space and check the group center.
 
 ## Local prototype media
 

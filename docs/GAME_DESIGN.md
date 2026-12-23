@@ -23,18 +23,19 @@ Four armies fight over a raised backyard patio. From the strategy view you can r
 | Home, Space, M | Reset view, frame the selection, view summit |
 | F2 | Locate the last attack on your base, bulldozer or collector. A flashing square lasts eight seconds. Use Tab first when in direct control |
 | F4 | Toggle minimap. Click or drag to look, wheel to zoom, right-click to order |
-| Left click or drag, Shift | Pick a unit or building, box select, toggle units in the selection |
+| Left click or drag, Shift | Pick a unit or building. Shift-click toggles individual units or factories |
+| Ctrl + drag | Select completed friendly factories even among troops. Shift-drag adds to a factory selection |
 | Q | Select infantry and combat vehicles, leaving support vehicles at work |
 | 1, 2 | Starting grunts, new infantry |
 | 3, 4, 5, 6 | Tanks, armed jeeps, helicopters, planes |
 | 7, 8, 9 | Bulldozers, dump trucks, medic jeeps |
 | Ctrl + 1 through 9 | Replace the corresponding selection group |
-| Right click ground | Move in formation, then guard. At a selected factory, set its rally point |
+| Right click ground | Move in formation, then guard. Set one rally point for all selected factories on the field or minimap |
 | Right click enemy | Attack. Pursue moving targets and stop with a clear shot. Amber lines mark attacks |
 | Right click unselected friend | Escort the moving ally with a squad or medic |
 | P then right click, H | Patrol a route, hold position |
 | Double click, Tab, C | Possess clicked unit or defense, toggle direct control, take Sarge |
-| Delete / Supr | Destroy the selected units or building. Demolishing home HQ eliminates your team |
+| Delete / Supr | Destroy selected units or a single building. Select one building before demolition. Demolishing home HQ eliminates your team |
 | F | Spend 30 plastik to heal and resupply troops and repair up to 8 armor. Cooldown 35 seconds |
 | F11 | Toggle fullscreen |
 | Esc, F5 | Solo pause or resume, restart from pause. Esc leaves an active LAN match |
@@ -77,7 +78,16 @@ Automatic defenses need no soldier. You can possess them with Tab or double clic
 
 You can build multiple barracks, garages and airfields. They produce units in parallel. Each has its own rally point and queue. Any one factory can use all available team slots. Upgrading a barracks unlocks specialists there. All buildings draw from the same team supply of plastik and share the 64-unit limit.
 
-Select the building you want to use. Left-click a card to order and right-click it to refund the newest matching unfinished order. Dots show up to five copies of an order. Larger groups display a count. The active card fills a progress bar. If the front exit is blocked, infantry and vehicles try nearby lanes on all four sides. Ground units need a route to their rally. If every lane is blocked, the factory keeps the paid order and retries once a second. Open a gap or change the rally point to resume delivery. Losing a building refunds only its own pending orders.
+Select a finished barracks, garage, airfield or home HQ, then Shift-click others to add or remove them. Dragging a box picks units first and picks factories when no units are inside. Ctrl-drag always targets factories. Press Space to center the camera on the group.
+
+The panel combines every available unit and upgrade into one set of cards. The summary counts buildings by type, busy factories and all queued orders including work in progress. Each card shows the total for that type and progress toward the next completion. Hover to see the price, training time and number of eligible and active factories. With a mix of regular and Super barracks, you can train specialists at the upgraded sites and order upgrades at the others.
+
+- **Click** a card to spend once at the eligible factory with the least training time left in its queue.
+- **Shift-click** a card to order one per eligible factory, up to your remaining plastik and team slots. For example, with three barracks and two airfields, Shift-click Grunt and then Helicopter to start five orders in parallel.
+- **Right-click a card** to refund one matching order. Waiting orders go first. If every matching order is active, the least advanced one is cancelled.
+- **Right-click open ground** on the field or minimap to send new units from every selected factory to that point. Select an individual building to give it a separate rally again.
+
+If the front exit is blocked, infantry and vehicles try nearby lanes on all four sides. Ground units need a route to their rally. If every lane is blocked, the factory keeps the paid order and retries once a second. Open a gap or change the rally point to resume delivery. Losing a building refunds only its own pending orders.
 
 | Producer | Unit or upgrade | Plastik | Seconds |
 | --- | --- | ---: | ---: |

@@ -290,3 +290,11 @@ Exit selection checks all four sides, the strip of ground from the building to t
 The new exits scenario queued nine grunts inside a walled base and removed only the western wall. One grunt left through the opening and eight remained queued. A sealed garage delivered one tank through the reopened rear at no extra cost. The same scenario verified a blocked Sarge spawn and a paid 20-cell wall. Demolition coverage includes five depots on one plot. Captures and logs stay in `build/exit-checks/`.
 
 All 37 muted scenarios passed in GCC Debug and Release under Xvfb. Both eight-process Release LAN exercises passed on loopback at 7,201 and 1,081 ticks. The Normal seed 123 four-AI game ended at 1,048 seconds with Blue completing the 240-second hold. No simplegl changes.
+
+## 2026-12-23 — Mixed factory groups
+
+Added Shift-click and box selection for completed production buildings. A combined panel lists the unit types and upgrades available across the group. It reports total orders, work in progress and counts per card. A click chooses the shortest queue in seconds. Shift-click orders one per eligible site while funds and slots last. Right-click refunds one matching order on a card or assigns a shared rally on the field or minimap. Demolition still requires an individual building selection.
+
+The new groups exercise selected three barracks and two airfields through SDL events. Three rapid grunt orders and a helicopter batch filled all five lines. We checked an unselected HQ, both rally inputs, cancellations, upgrades, loss of a selected site, targets across multiple ID masks, partial spending and a full 15-card panel. Review caught Space framing the sum of building coordinates. The camera now uses the mean and the exercise verifies that position. Local 960×640 captures and logs are in `build/group-checks/`.
+
+All 38 muted scenarios passed in GCC Debug and Release under Xvfb. After the camera correction the full Release run and the Debug groups, controls, camera, factories and minimap checks passed again. Both eight-process Release LAN exercises passed on loopback at 7,201 and 1,081 ticks. The longer run includes a teammate changing two barracks and HQ to a shared rally and submitting rapid training and cancellation orders. Peers need protocol `0x4b4f5411`. No simplegl changes.
