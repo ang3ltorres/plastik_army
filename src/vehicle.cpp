@@ -283,7 +283,7 @@ void Tank::Fly(float seconds, float climb, float floor)
 }
 
 // A helicopter hovers at its order. A fighter keeps flying a circuit over it.
-void Tank::Approach(simplegl::Vec3 goal, float seconds, float floor, bool rearming)
+void Tank::Approach(simplegl::Vec3 goal, float seconds, float floor, bool rearming, bool landing)
 {
 	if (!crew[0] || !armor) return;
 	auto& path = patrol;
@@ -293,9 +293,14 @@ void Tank::Approach(simplegl::Vec3 goal, float seconds, float floor, bool rearmi
 	if (path.position.y<=floor && distance < 1) return;
 	path.previous = path.position;
 	path.previous_heading = path.heading;
+	if (landing && distance<1)
+	{
+		Fly(seconds,-1,floor);
+		return;
+	}
 	if (path.position.y >= 8)
 	{
-		if (kind == VehicleKind::Plane)
+		if (kind == VehicleKind::Plane && !landing)
 		{
 			const float bearing = std::atan2(delta.x,delta.z);
 			// The normal 14 m orbit stays outside the 11 m resupply ring.

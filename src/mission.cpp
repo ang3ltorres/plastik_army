@@ -229,6 +229,7 @@ void Mission::Take(Player& player, int index)
 	Park(unit);
 	member.LeaveWork();
 	member.ammoGoal.reset();
+	member.clinicGoal.reset();
 	controlled = index;
 	member.pilot = &player;
 	if (member.tank)
@@ -588,7 +589,7 @@ void Mission::ClearLane(int index, Vec3 travel)
 	if (length < 0.01f) return;
 	const auto& mover = roster[unsigned(index)];
 	const auto from = mover.Position();
-	const float remaining = Range(from,mover.ammoGoal.value_or(mover.order.goal));
+	const float remaining = Range(from,mover.ServiceGoal().value_or(mover.order.goal));
 	const Vec3 forward{travel.x/length,0,travel.z/length};
 	const Vec3 side{-forward.z,0,forward.x};
 	const int first = index/squad*squad;
@@ -644,10 +645,10 @@ void Mission::Act(int index)
 	const auto feet = member.Position();
 	// Keep patrol, escort and attack orders intact through the supply trip.
 	// A construction clearance or a short traffic detour still takes priority.
-	SeekAmmo(member);
-	const bool rearming = member.ammoGoal && !member.order.Yielding();
-	Order detour{member.ammoGoal.value_or(feet)};
-	auto& order = rearming ? detour : member.order;
+	if (!member.clinicGoal) SeekAmmo(member);
+	const auto service = member.ServiceGoal();
+	Order detour{service.value_or(feet)};
+	auto& order = service && !member.order.Yielding() ? detour : member.order;
 	auto eye = feet + Vec3{0,tank ? (tank->Airborne() ? 1.45f : 3.4f) : ArmyMen::StanceFor(unit.motion).eye_height,0};
 	if (tank && tank->kind==VehicleKind::Huey)
 	{
@@ -775,7 +776,8 @@ void Mission::Act(int index)
 		if (!ArmyMen::StanceFor(unit.motion).upright) (void)unit.TrySetMotion(Motion::Standing);
 		if (unit.rank==Rank::Sarge && unit.equipped_weapon==Weapon::None)
 			unit.Equip(Spec(unit.rank).weapon);
-		const auto motion = distance < 0.9f ? Motion::Standing : distance < 12 ? Motion::Walking : Motion::Running;
+		const bool sprint = member.clinicGoal || distance>=12;
+		const auto motion = distance<.9f ? Motion::Standing : sprint ? Motion::Running : Motion::Walking;
 		unit.motion = motion;
 		if (motion == Motion::Standing) unit.brain.velocity = {};
 		else
@@ -792,7 +794,7 @@ void Mission::Act(int index)
 		}
 	}
 
-	if (member.ammoGoal) return;
+	if (service) return;
 	// A human captain only fires at an explicit focus target or under direct control.
 	if ((!tank && !reach) || (tank && !tank->Armed()) || (Captain(index) && order.focus<0 && !firing)) return;
 	if (!firing && !focused && !Captain(index))
@@ -983,7 +985,18 @@ void Mission::Tick(float dt)
 					order.goal = order.yieldPoint;
 			}
 		}
-		if (unit.facility<0 && tank && tank->Collector() && !order.clearing) Haul(member);
+		const bool decide = (ticks+i)%6==0;
+		if (decide && unit.facility<0 && !member.pilot && !member.Passenger())
+		{
+			const bool returning = member.clinicGoal.has_value();
+			SeekClinic(member);
+			if (returning && !member.clinicGoal && Captain(i) && !order.commanded && !tank)
+			{
+				unit.brain.velocity = {};
+				unit.motion = Motion::Standing;
+			}
+		}
+		if (!member.clinicGoal && unit.facility<0 && tank && tank->Collector() && !order.clearing) Haul(member);
 		if (unit.facility>=0)
 		{
 			AdvancePassage(member);
@@ -991,17 +1004,21 @@ void Mission::Tick(float dt)
 		}
 		// Stagger searches and payments across the roster. Construction,
 		// direct control and temporary clearance always take precedence.
-		if (tank && tank->Builder() && member.autoRepair && !member.work && !member.pilot &&
+		if (tank && tank->Builder() && member.autoRepair && !member.clinicGoal && !member.work && !member.pilot &&
 			!order.Yielding() && (ticks+i)%15==0) Repair(member);
 		if (tank && tank->Medic() && (ticks+i)%90==0) Assist(*tank);
 		if (member.pilot || member.Passenger()) continue;
 		// The human captain keeps the player's stance and loadout while idle.
-		if (Captain(i) && !member.order.commanded && !member.order.Yielding() && !(tank && tank->Collector())) continue;
+		if (Captain(i) && !member.clinicGoal && !member.order.commanded && !member.order.Yielding() && !(tank && tank->Collector())) continue;
 		unit.brain.cooldown -= dt;
-		if ((ticks+i)%6 == 0) Act(i);
+		if (decide) Act(i);
 		if (tank)
 		{
-			if (tank->Airborne()) tank->Approach(tank->patrol.target,dt,map.yard.Surface(tank->patrol.position).y,member.ammoGoal.has_value());
+			if (tank->Airborne())
+			{
+				const auto floor = map.yard.Surface(tank->patrol.position).y;
+				tank->Approach(tank->patrol.target,dt,floor,member.ammoGoal.has_value(),member.clinicGoal && !order.Yielding());
+			}
 			else
 			{
 				tank->patrol.Update(dt);

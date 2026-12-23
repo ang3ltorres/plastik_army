@@ -13,33 +13,43 @@ bool SquadMember::OutOfAmmo() const
 	return unit.equipped_weapon!=Weapon::None && !unit.rounds && !unit.magazines && unit.reload<=0;
 }
 
-// Start at every open cell inside a friendly supply ring, leaving room for
-// the movement stop tolerance. Spread its destination to reachable cells
-// in increasing route length. A sealed outpost never attracts a squad.
-static void RefreshAmmoField(const Mission& mission, int side, NavigationGrid& grid, AmmoField& field)
+// Leave a metre inside the ring for the movement stop tolerance. These
+// are valid stopping points for vehicles, infantry and landing aircraft.
+template<class Visit>
+static void VisitTentCells(const Mission& mission, int side, Structure type, const NavigationGrid& grid, Visit visit)
 {
-	constexpr auto unreachable = std::numeric_limits<std::uint16_t>::max();
-	field.version = grid.version;
-	auto& dest = field.destination;
-	dest.assign(grid.blocked.size(),unreachable);
-	unsigned tail = 0;
 	constexpr float radius = ringRadius-1.f;
 	const Vec3 span{radius,0,radius};
 	for (const auto& tent : mission.buildings)
 	{
-		if (tent.type!=Structure::AmmoTent || tent.side!=side || !tent.Ready()) continue;
+		if (tent.type!=type || tent.side!=side || !tent.Ready()) continue;
 		const int lo = grid.Index(tent.point-span), hi = grid.Index(tent.point+span);
 		for (int z=lo/grid.width;z<=hi/grid.width;++z)
 			for (int x=lo%grid.width;x<=hi%grid.width;++x)
 			{
 				const unsigned cell = unsigned(z*grid.width+x);
-				if (grid.blocked[cell] || dest[cell]!=unreachable) continue;
+				if (grid.blocked[cell]) continue;
 				const auto d = grid.Position(int(cell))-tent.point;
-				if (d.x*d.x+d.z*d.z>radius*radius) continue;
-				dest[cell] = std::uint16_t(cell);
-				grid.queue[tail++] = dest[cell];
+				if (d.x*d.x+d.z*d.z<=radius*radius) visit(cell);
 			}
 	}
+}
+
+// Spread destinations outward in route order. An empty field also caches
+// the absence of a usable tent until construction or destruction changes it.
+static void RefreshTentField(const Mission& mission, int side, Structure type, NavigationGrid& grid, TentField& field)
+{
+	constexpr auto unreachable = std::numeric_limits<std::uint16_t>::max();
+	field.version = grid.version;
+	auto& dest = field.destination;
+	dest.clear();
+	unsigned tail = 0;
+	VisitTentCells(mission,side,type,grid,[&](unsigned cell) {
+		if (dest.empty()) dest.assign(grid.blocked.size(),unreachable);
+		if (dest[cell]!=unreachable) return;
+		dest[cell] = std::uint16_t(cell);
+		grid.queue[tail++] = dest[cell];
+	});
 	// NavigationGrid keeps its outer border blocked and owns a reusable queue.
 	const auto stride = unsigned(grid.width);
 	for (unsigned head=0;head<tail;++head)
@@ -52,6 +62,51 @@ static void RefreshAmmoField(const Mission& mission, int side, NavigationGrid& g
 			grid.queue[tail++] = std::uint16_t(next);
 		}
 	}
+}
+
+static std::optional<Vec3> GroundGoal(Mission& m, SquadMember& member, Structure type)
+{
+	const auto side = unsigned(member.soldier->team);
+	auto& force = m.armies[side];
+	auto& grid = member.tank ? m.tracks : m.map.navigation;
+	auto& field = type==Structure::Clinic ? (member.tank ? force.groundClinic : force.footClinic) :
+		(member.tank ? force.groundAmmo : force.footAmmo);
+	if (field.version!=grid.version) RefreshTentField(m,int(side),type,grid,field);
+	if (field.destination.empty()) return {};
+	const auto from = grid.Index(grid.NearestOpen(member.Position()));
+	const auto goal = field.destination[unsigned(from)];
+	if (goal>=grid.blocked.size()) return {};
+	return grid.Position(goal);
+}
+
+// Aircraft can cross walls, but clinics only service units near the ground.
+// Choose a clear landing cell in the ring, away from the tent itself.
+static std::optional<Vec3> LandingSpot(const Mission& m, const SquadMember& member)
+{
+	const auto here = member.Position();
+	const auto& grid = m.tracks;
+	std::optional<Vec3> spot;
+	float best = std::numeric_limits<float>::max();
+	VisitTentCells(m,int(member.soldier->team),Structure::Clinic,grid,[&](unsigned cell) {
+		const auto p = grid.Position(int(cell));
+		const auto delta = p-here;
+		const float distance = delta.x*delta.x+delta.z*delta.z;
+		if (distance<best) { best = distance; spot = p; }
+	});
+	return spot;
+}
+
+void Mission::SeekClinic(SquadMember& member)
+{
+	const auto* tank = member.tank;
+	const int hp = tank ? tank->armor : member.Actor().health;
+	const int full = tank ? tank->spec.armor : member.Actor().MaxHealth();
+	// Most infantry only have 3-5 HP. Their last point is the only
+	// opportunity to run. Stay for a full recovery once a trip begins.
+	if (!member.clinicGoal && hp>1 && hp*5>=full) return;
+	if (hp>=full) member.clinicGoal.reset();
+	else member.clinicGoal = tank && tank->Airborne() ? LandingSpot(*this,member) :
+		GroundGoal(*this,member,Structure::Clinic);
 }
 
 void Mission::SeekAmmo(SquadMember& member)
@@ -77,11 +132,7 @@ void Mission::SeekAmmo(SquadMember& member)
 		}
 		return;
 	}
-	auto& grid = tank ? tracks : map.navigation;
-	auto& field = tank ? armies[side].groundAmmo : armies[side].footAmmo;
-	if (field.version!=grid.version || field.destination.empty()) RefreshAmmoField(*this,int(side),grid,field);
-	const auto goal = field.destination[unsigned(grid.Index(grid.NearestOpen(here)))];
-	if (goal<grid.blocked.size()) member.ammoGoal = grid.Position(goal);
+	member.ammoGoal = GroundGoal(*this,member,Structure::AmmoTent);
 }
 
 // Add one spare without discarding a partly used magazine. An empty

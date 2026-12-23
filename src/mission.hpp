@@ -172,16 +172,16 @@ struct Mine
 	bool Visible(unsigned viewer) const { return seen & (1u<<viewer); }
 };
 
-// A single reverse search serves every dry unit of the same movement class.
-struct AmmoField
+// Share the closest reachable tent across a team and movement class.
+struct TentField
 {
-	unsigned version{};
+	std::optional<unsigned> version;
 	std::vector<std::uint16_t> destination;
 };
 
 struct Force
 {
-	AmmoField footAmmo, groundAmmo;
+	TentField footAmmo, groundAmmo, footClinic, groundClinic;
 	int score{}, plastik = 400, kills{}, delivered{}, recycled{}, trips{};
 	bool eliminated{};
 	int trained{}, mineAlert{};
@@ -267,7 +267,8 @@ struct SquadMember
 		tank->patrol.target = order.goal;
 	}
 	std::vector<int> buildQueue;
-	std::optional<simplegl::Vec3> ammoGoal;
+	std::optional<simplegl::Vec3> ammoGoal, clinicGoal;
+	std::optional<simplegl::Vec3> ServiceGoal() const { return clinicGoal ? clinicGoal : ammoGoal; }
 	bool OutOfAmmo() const;
 	int refillUntil{}; // Local HUD feedback only.
 	void LeaveWork() { work = 0; buildQueue.clear(); }
@@ -350,6 +351,7 @@ struct Mission
 	bool ApproachSite(SquadMember& worker, const Construction& job, bool preview, int id = 0, int repair = -1);
 	void ServiceTents();
 	void SeekAmmo(SquadMember& member);
+	void SeekClinic(SquadMember& member);
 	Map& map;
 	std::vector<std::unique_ptr<Player>> pilots;
 	unsigned localSlot{}, participants = 1;

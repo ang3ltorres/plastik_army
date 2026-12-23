@@ -112,6 +112,7 @@ void Game::DrawMission(const DrawContext& context)
 	}
 	for (const auto& member : m.roster)
 	{
+		if (member.clinicGoal) continue;
 		if (member.order.repair>=0 && member.Alive() && !member.order.Yielding())
 		{
 			const auto& b = m.buildings[unsigned(member.order.repair)];
@@ -179,7 +180,7 @@ void Game::DrawMission(const DrawContext& context)
 // stay anchored to the object, even when the vehicle stops to work.
 Vec3 Game::OrderTarget(const SquadMember& unit) const
 {
-	if (unit.ammoGoal) return *unit.ammoGoal;
+	if (auto goal = unit.ServiceGoal()) return *goal;
 	if (unit.order.repair>=0) return mission.buildings[unsigned(unit.order.repair)].point;
 	if (unit.work) return mission.projects.at(unit.work).point;
 	if (unit.tank && unit.tank->Collector() && unit.tank->haul.automatic)
@@ -276,9 +277,10 @@ void Game::DrawPanel(const DrawContext& context)
 			if (length<=12) continue;
 			const bool attack = u.order.focus>=0 || u.order.structure>=0;
 			const float angle = std::atan2(goal.y-p.y,goal.x-p.x);
-			const Color line = u.ammoGoal ? gold : attack ? Color{255,109,56,145} : Color{205,255,203,140};
+			constexpr Color medical{118,250,255};
+			const Color line = u.clinicGoal ? medical : u.ammoGoal ? gold : attack ? Color{255,109,56,145} : Color{205,255,203,140};
 			renderer.fill_rect({p.x*s,p.y*s,length*s,1.5f*s},line,{.rotation=angle});
-			outline(goal.x-4,goal.y-4,8,8,u.ammoGoal ? gold : attack ? amber : lime);
+			outline(goal.x-4,goal.y-4,8,8,u.clinicGoal ? medical : u.ammoGoal ? gold : attack ? amber : lime);
 		}
 		const auto worker = std::ranges::find_if(m.roster,[](const auto& u){ return u.selected && u.work; });
 		for (const auto& [id,job] : m.projects)
@@ -384,11 +386,12 @@ void Game::DrawPanel(const DrawContext& context)
 		}
 		for (const auto& scrap : map.deposits)
 			marker(scrap.scrapId,scrap.origin,scrap.worth);
-		int selected = 0, rearming = 0;
+		int selected = 0, rearming = 0, wounded = 0;
 		for (auto& u : m.roster)
 		{
 			if (!u.Alive() || u.Passenger()) continue;
-			if (u.selected && u.ammoGoal) ++rearming;
+			if (u.selected && u.clinicGoal) ++wounded;
+			else if (u.selected && u.ammoGoal) ++rearming;
 			const Color color = colors[unsigned(u.soldier->team)];
 			const auto p = Project(u.Position());
 			const float scale = strategy.Scale(u.Position());
@@ -469,6 +472,11 @@ void Game::DrawPanel(const DrawContext& context)
 				selected,patrolOrder ? "patrol" : "order");
 			if (ChartVisible() && !dragging && (minimap.dragging || Minimap::Contains(mouse)))
 				text(mid,539,"Map   /   Drag to look   /   Right click order   /   Gold is PLASTIK   /   F4 hide",gold);
+			else if (wounded && !preview)
+			{
+				std::snprintf(buf,sizeof buf,"%d selected   /   %d seeking medical care   /   Orders resume at full health",selected,wounded);
+				text(mid,539,buf,{118,250,255});
+			}
 			else if (rearming && !preview)
 			{
 				std::snprintf(buf,sizeof buf,"%d selected   /   %d returning for ammo   /   Orders resume after refill",selected,rearming);

@@ -349,6 +349,108 @@ static void Tents(Game& game)
 	assert(!pilot.magazines && !tank.magazines);
 }
 
+// Last-hit infantry still fight without a usable clinic. Once they find one,
+// keep their original order through reroutes and every healing pulse.
+static void Retreat(Game& game)
+{
+	auto& m = game.mission;
+	m.participants = 15;
+	for (auto& v : m.map.tanks) v.actor->haul.automatic = false;
+	const Vec3 post{0,0,100}, near{-20,0,104}, far{32,0,104};
+	const auto inside = [](Vec3 a, Vec3 b) { return std::hypot(a.x-b.x,a.z-b.z)<=ringRadius; };
+	auto& runner = m.roster[1];
+	auto& grunt = runner.Actor();
+	grunt.character.respawn(post);
+	grunt.health = 1;
+	runner.order = {post};
+	auto& foe = m.roster[Mission::squad+1];
+	foe.soldier->character.respawn({14,0,100});
+	m.SeekClinic(runner);
+	m.Act(1);
+	assert(!runner.clinicGoal && !m.map.shots.empty());
+	m.map.shots.clear();
+	foe.soldier->character.respawn(foe.soldier->spawn);
+
+	const auto index = m.buildings.size();
+	m.Construct(0,Structure::Clinic,near);
+	m.Construct(0,Structure::Clinic,far);
+	m.RefreshRoutes();
+	grunt.health = 2;
+	Step(game,12);
+	assert(!runner.clinicGoal);
+	grunt.Hit();
+	Step(game,12);
+	assert(runner.clinicGoal && inside(*runner.clinicGoal,near));
+	assert(grunt.motion==Motion::Running && game.OrderTarget(runner)==*runner.clinicGoal);
+	game.strategy.center = {0,0,103};
+	game.strategy.zoom = game.strategy.targetZoom = 61;
+	game.strategy.Clamp();
+	game.Draw();
+	auto& grid = game.map.navigation;
+	grid.Block(near,{12,0,12},0);
+	++grid.version;
+	Step(game,6);
+	assert(runner.clinicGoal && inside(*runner.clinicGoal,far));
+	m.RefreshRoutes();
+	Step(game,6);
+	assert(runner.clinicGoal && inside(*runner.clinicGoal,near));
+	m.Take(m.Local(),1);
+	assert(runner.pilot && !runner.clinicGoal);
+	Step(game,12);
+	assert(!runner.clinicGoal);
+	m.Release(m.Local());
+	runner.order = {post};
+	Step(game,12);
+	assert(runner.clinicGoal);
+	m.DamageBuilding(index,500);
+	Step(game,6);
+	assert(runner.clinicGoal && inside(*runner.clinicGoal,far));
+	for (int i=0;i<1100 && grunt.health==1;++i) Step(game,1);
+	assert(grunt.health==2 && runner.clinicGoal && inside(runner.Position(),far));
+	Step(game,620);
+	assert(!runner.clinicGoal && grunt.health==grunt.MaxHealth() && runner.order.goal==post);
+	Step(game,900);
+	assert(std::hypot(runner.Position().x-post.x,runner.Position().z-post.z)<1.5f);
+
+	// At exactly 20% a tank stays in combat. The next hit sends it back.
+	// Aircraft descend into clinic range instead of orbiting out of reach.
+	for (auto kind : {VehicleKind::Tank,VehicleKind::Huey,VehicleKind::Plane})
+	{
+		const Vec3 start{0,0,88};
+		auto& driver = *m.Deploy(0,{kind},start,start);
+		auto& vehicle = *driver.tank;
+		if (kind==VehicleKind::Tank)
+		{
+			vehicle.armor = 4;
+			Step(game,12);
+			assert(!driver.clinicGoal);
+		}
+		vehicle.armor = vehicle.spec.armor/5-1;
+		Step(game,12);
+		assert(driver.clinicGoal && inside(*driver.clinicGoal,far));
+		for (int i=0;i<3600 && driver.clinicGoal;++i) Step(game,1);
+		assert(!driver.clinicGoal && vehicle.armor==vehicle.spec.armor && driver.order.goal==start);
+		Step(game,480);
+		assert(!inside(driver.Position(),far));
+	}
+
+	// A dry, wounded soldier seeks treatment first. If the final clinic
+	// falls he can still rearm. Enemy tents never accept the detour.
+	m.Construct(0,Structure::AmmoTent,{-22,0,106});
+	m.RefreshRoutes();
+	grunt.rounds = grunt.magazines = 0;
+	Step(game,12);
+	assert(runner.ammoGoal);
+	grunt.health = 1;
+	Step(game,12);
+	assert(runner.clinicGoal && inside(game.OrderTarget(runner),far));
+	m.DamageBuilding(index+1,500);
+	m.Construct(1,Structure::Clinic,near);
+	m.RefreshRoutes();
+	Step(game,12);
+	assert(!runner.clinicGoal && runner.ammoGoal);
+}
+
 static void AmmoRuns(Game& game)
 {
 	auto& m = game.mission;
@@ -2359,6 +2461,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="autobuild") AutoBuild(game);
 	else if (name=="builders") Builders(game);
 	else if (name=="tents") Tents(game);
+	else if (name=="retreat") Retreat(game);
 	else if (name=="ammo") AmmoRuns(game);
 	else if (name=="clearance") Clearance(game);
 	else if (name=="factories") Factories(game);

@@ -503,7 +503,7 @@ void Mission::Work()
 		if (!u.work || !u.Alive()) continue;
 		auto& job = projects.at(u.work);
 		job.assigned = true;
-		if (u.order.clearing) continue;
+		if (u.order.clearing || u.clinicGoal) continue;
 		if (tracks.blocked[unsigned(tracks.Index(u.order.goal))])
 		{
 			if (!ApproachSite(u,job,false,u.work)) AdvanceQueue(u);
@@ -600,8 +600,13 @@ void Mission::Activate(int index)
 	// adds a supply destination even though its collision stays the same.
 	if (type==Structure::AmmoTent)
 	{
-		force.footAmmo.version = 0;
-		force.groundAmmo.version = 0;
+		force.footAmmo.version.reset();
+		force.groundAmmo.version.reset();
+	}
+	if (type==Structure::Clinic)
+	{
+		force.footClinic.version.reset();
+		force.groundClinic.version.reset();
 	}
 	if (type==Structure::Depot) ++force.depotsBuilt;
 	if (building.OnHill())

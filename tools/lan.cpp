@@ -215,6 +215,7 @@ static void CrewCommands(Game& game)
 		assert(heli.patrol.position==heli.patrol.start);
 		assert(heli.magazines==1);
 		assert(m.roster[unsigned(first+5)].ammoGoal);
+		assert(m.roster[unsigned(first+6)].clinicGoal);
 		for (int i=0;i<3;++i) assert(m.roster[unsigned(first+i)].Actor().magazines==1);
 		game.ToggleControl(first+(role ? int(role)-1 : 4));
 	}
@@ -258,6 +259,8 @@ static void CrewCommands(Game& game)
 	{
 		const auto& runner = m.roster[unsigned(first+5)];
 		assert(!runner.ammoGoal && runner.Actor().magazines==ArmyMen::reserves);
+		const auto& patient = m.roster[unsigned(first+6)];
+		assert(!patient.clinicGoal && patient.Actor().health==patient.Actor().MaxHealth());
 		if (heli.shells!=heli.spec.capacity-2)
 		{
 			std::fprintf(stderr,"Slot %u saw %d shells at tick %d\n",m.localSlot,heli.shells,m.ticks);
@@ -298,6 +301,11 @@ int main(int argc,char** argv)
 			m.Deploy(side,{},post,post);
 			auto& runner = m.roster[side*Mission::squad+5].Actor();
 			runner.rounds = runner.magazines = 0;
+			const float z = side ? -104.f : 104.f;
+			m.Construct(side,Structure::Clinic,{-28,0,z});
+			const simplegl::Vec3 guard{-10,0,z};
+			m.Deploy(side,{},guard,guard)->Actor().health = 1;
+			m.RefreshRoutes();
 			for (unsigned i=0;i<3;++i)
 			{
 				auto& member = m.roster[side*Mission::squad+i];

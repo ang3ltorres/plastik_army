@@ -356,7 +356,7 @@ static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy
 	for (unsigned slot=0;slot<Mission::squad;++slot)
 	{
 		auto& u = m.roster[side*Mission::squad+slot];
-		if (!u.Alive() || u.pilot || u.Passenger() || u.ammoGoal) continue;
+		if (!u.Alive() || u.pilot || u.Passenger() || u.ServiceGoal()) continue;
 		if (u.tank && !u.tank->Armed())
 		{
 			if (u.tank->Medic()) SendMedic(m,side,slot);
