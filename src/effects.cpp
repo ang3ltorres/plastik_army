@@ -22,6 +22,30 @@ static MeshData Tracer()
 	return mesh;
 }
 
+// The RTS flame texture tiles horizontally along a beam. Feather both
+// ends so consecutive, independently travelling shots overlap cleanly.
+static MeshData FlameStrip(const char* path)
+{
+	auto mesh = load_gltf(path,{.load_textures=true,.root_node="flamethrower"});
+	mesh.vertices.clear();
+	mesh.texture_coordinates.clear();
+	mesh.indices.clear();
+	mesh.bounds = {{0,-1,0},{1,1,0}};
+	constexpr float stops[]{0,.18f,.72f,1};
+	for (float u : stops)
+	{
+		const auto a = std::uint8_t(u==0 || u==1 ? 0 : 255);
+		const float width = .54f+.46f*u;
+		const auto i = unsigned(mesh.vertices.size());
+		mesh.vertices.push_back({{u,-width,0},{255,196,95,a}});
+		mesh.vertices.push_back({{u, width,0},{255,196,95,a}});
+		mesh.texture_coordinates.insert(mesh.texture_coordinates.end(),{{u,1},{u,0}});
+		if (i) mesh.indices.insert(mesh.indices.end(),{i-2,i,i+1,i-2,i+1,i-1});
+	}
+	mesh.draw_ranges = {{0,mesh.indices.size(),0}};
+	return mesh;
+}
+
 Ordnance::Ordnance(Renderer3D& renderer, const std::string& directory)
 {
 	const auto path = directory+"ordnance.glb";
@@ -37,7 +61,7 @@ Ordnance::Ordnance(Renderer3D& renderer, const std::string& directory)
 	smoke = load("smoke");
 	flame = load("flame_explosion");
 	flare = load("lightflare");
-	jet = load("flamethrower");
+	jet = renderer.create_mesh(FlameStrip(path.c_str()));
 	fireball = load("fireball");
 	spikes = load("spikes");
 	shock = load("shock");
@@ -187,7 +211,29 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 		const float d2 = dot(delta,delta);
 		if (d2<(p.source.count ? 14.f : 1.5f)) continue;
 		if (p.weapon==Weapon::Flame)
-			glow(art.jet,point,.32f+1.8f*p.age,{255,198,115,200});
+		{
+			// Clip the moving ribbon to the nozzle and the actual flight path.
+			// A head-on view sees the hot tip even when the beam is edge-on.
+			const float travel = Spec(Weapon::Flame).range-p.remaining-dot(p.position-point,p.direction);
+			// Leave room for the separately projected hands in first person.
+			const auto source = delta-p.direction*travel;
+			const bool close = dot(source,source)<1.4f;
+			const float span = std::min(travel-(close ? 1.6f : .3f),4.8f);
+			if (span<=0) continue;
+			const auto plume = [&](float back) {
+				const float drop = close ? 0.f : .48f*std::max(0.f,1-(travel-back)*.17f);
+				return point-p.direction*back-Vec3{0,drop,0};
+			};
+			const auto base = plume(span), end = plume(0);
+			const auto beam = end-base;
+			auto side = cross(beam,base-context.eye);
+			const float width = (close ? .43f : 1.f)*(.44f+1.8f*p.age);
+			side = side*(width/std::sqrt(std::max(dot(side,side),1.e-7f)));
+			const Mat4 model{{beam.x,beam.y,beam.z,0, side.x,side.y,side.z,0,
+				0,0,1,0, base.x,base.y,base.z,1}};
+			scene.draw(art.jet,vp*model,Opacity({},(close ? .62f : .95f)-.71f*p.age),false,Blend::additive);
+			glow(art.flame,end,width*.46f,{255,188,77,178});
+		}
 		else if (p.shell || p.weapon==Weapon::Bazooka)
 			glow(art.flame,point-p.direction*(p.shell ? .32f : .61f),.48f,{255,174,84,237});
 		else if (p.weapon!=Weapon::Frag && p.weapon!=Weapon::Mortar)
