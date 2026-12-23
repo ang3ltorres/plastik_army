@@ -145,7 +145,7 @@ static void StrategicOrder(Game& game, int side, Command command)
 		if (auto site=m.projects.find(arg); site!=m.projects.end() && site->second.side==unsigned(side))
 		{
 			const int refund = site->second.Value();
-			m.EndProject(arg,true);
+			m.EndProject(arg,Mission::ProjectEnd::Cancelled);
 			m.Notify("Site cancelled   /   "+std::to_string(refund)+" PLASTIK refunded");
 		}
 		break;

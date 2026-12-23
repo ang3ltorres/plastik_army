@@ -256,19 +256,41 @@ void Mission::SyncHillSite()
 	b.health = job.Health();
 }
 
-void Mission::EndProject(int id, bool refund)
+// Search only at handoff. A dozer can help another crew or resume a paid
+// site with no crew. Break distance ties by project ID on every LAN peer.
+static void HelpNearby(Mission& mission, SquadMember& worker, unsigned side)
 {
-	const auto& job = projects.at(id);
-	if (refund) armies[job.side].plastik += job.Value();
+	constexpr float radius = 8*cellSize;
+	const auto start = worker.Position();
+	std::vector<std::pair<float,int>> nearby;
+	for (const auto& [id,job] : mission.projects)
+	{
+		if (job.side!=side) continue;
+		const float distance = Range(start,job.point);
+		if (distance<=radius) nearby.emplace_back(distance,id);
+	}
+	std::ranges::sort(nearby);
+	for (const auto& [distance,id] : nearby)
+		if (mission.ApproachSite(worker,mission.projects.at(id),false,id)) return;
+}
+
+void Mission::EndProject(int id, ProjectEnd reason)
+{
+	// Remove this site before its crew looks for the next one.
+	const auto ended = projects.extract(id);
+	const auto& job = ended.mapped();
+	if (reason==ProjectEnd::Cancelled) armies[job.side].plastik += job.Value();
 	if (job.building>=0) RemoveFoundation(job.building);
 	// A teammate can finish a site before another crew even starts it.
 	for (unsigned i=job.side*squad;i<(job.side+1)*squad;++i)
 	{
 		auto& u = roster[i];
 		std::erase(u.buildQueue,id);
-		if (u.work==id) AdvanceQueue(u);
+		if (u.work!=id) continue;
+		AdvanceQueue(u);
+		if (reason==ProjectEnd::Completed && !u.work && u.Alive() && !u.pilot)
+			HelpNearby(*this,u,job.side);
 	}
-	projects.erase(id);
 	if (hillSite>=0 && buildings[unsigned(hillSite)].project==id) SyncHillSite();
 }
 
@@ -441,7 +463,7 @@ void Mission::Work()
 		sounds.push_back({SoundEvent::Complete,job.point});
 		if (job.type==Structure::HQ) Plan();
 		else if (job.side==Side()) Notify("Construction complete");
-		EndProject(id,false);
+		EndProject(id,ProjectEnd::Completed);
 	}
 	if (!hillChanged) return;
 	if (hill<0) SyncHillSite();
@@ -449,7 +471,7 @@ void Mission::Work()
 		for (auto it=projects.begin();it!=projects.end();)
 		{
 			const auto& [id,job] = *it++;
-			if (job.type==Structure::HQ) EndProject(id,true);
+			if (job.type==Structure::HQ) EndProject(id,ProjectEnd::Cancelled);
 		}
 }
 
@@ -557,7 +579,7 @@ void Mission::DamageBuilding(std::size_t index, int damage)
 		// debris or production teardown for an unfinished foundation.
 		map.explosions.push_back({b.point,b.type==Structure::Wall ? 2.f : 3.f});
 		if (job.side==Side()) Notify("Construction site destroyed");
-		if (job.sections==1) EndProject(id,false);
+		if (job.sections==1) EndProject(id,ProjectEnd::Destroyed);
 		else
 		{
 			RemoveFoundation(job.building);

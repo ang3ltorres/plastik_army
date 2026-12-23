@@ -573,16 +573,74 @@ static void Builders(Game& game)
 	ClickAt(game,b,SDL_BUTTON_RIGHT);
 	const auto wall = first.buildQueue.front();
 	assert(m.Assign(0,wall,1ULL<<5));
-	for (int i=0;i<420 && second.work;++i) Step(game,1);
-	assert(!second.work && first.work==depot && first.buildQueue.empty());
+	for (int i=0;i<420 && second.work==wall;++i) Step(game,1);
+	assert(second.work==depot && first.work==depot && first.buildQueue.empty());
+	assert(second.order.goal!=first.order.goal);
 	assert(force.plastik==48 && std::ranges::any_of(m.buildings,[](const Building& b) {
 		return b.Ready() && b.type==Structure::Wall;
 	}));
+	game.SelectGroup(64,false);
 	game.Submit({Action::Hold});
+	assert(!first.work && !second.work);
 	m.Construct(0,Structure::Wall,{6,0,106});
 	m.DamageBuilding(m.buildings.size()-1,100);
 	assert(m.projects.contains(depot) && force.plastik==48);
 	assert(m.Assign(0,depot,1ULL<<4) && first.work==depot && force.plastik==48);
+}
+
+static void AutoBuild(Game& game)
+{
+	auto& m = game.mission;
+	m.roster[3].tank->haul.automatic = false;
+	const Vec3 start{-14,0,90};
+	m.Deploy(0,{VehicleKind::Bulldozer},start,start);
+	game.SelectGroup(64,false);
+	auto& worker = m.roster[4];
+	auto wall = [&](Vec3 point,bool append=false) {
+		assert(m.Build(0,point,Structure::Wall,false,{},0,1,append));
+		return append ? worker.buildQueue.back() : worker.work;
+	};
+	auto finish = [&](int id) {
+		assert(worker.work==id);
+		for (int tick=0;tick<900 && worker.work==id;++tick) Step(game,1);
+		assert(!m.projects.contains(id));
+	};
+
+	// Leave both a partly poured wall and an unstarted reservation nearby.
+	const int far = wall({38,0,90});
+	const int paused = wall({-14,0,106});
+	for (int tick=0;tick<360 && !m.projects.at(paused).progress;++tick) Step(game,1);
+	assert(m.projects.at(paused).progress);
+	game.Submit({Action::Hold});
+	Step(game,30);
+	assert(!worker.work);
+	const int next = wall({6,0,106});
+	const int first = wall({-6,0,90});
+	const int queued = wall({14,0,90},true);
+	// A closer enemy reservation must never attract this worker.
+	const int enemy = m.nextProject++;
+	m.projects.emplace(enemy,Construction{Structure::Wall,{6,0,86},0,0,1,1});
+	m.armies[0].plastik = 0;
+	finish(first);
+	finish(queued);
+	assert(worker.work==next && !m.projects.at(next).progress);
+	finish(next);
+	finish(paused);
+	assert(!worker.work && !m.armies[0].plastik);
+	assert(m.projects.size()==2 && !m.projects.at(far).progress && !m.projects.at(enemy).progress);
+
+	// Cancellation and destruction are not successful handoffs.
+	m.armies[0].plastik = 100;
+	const int waiting = wall({-18,0,90});
+	const int cancel = wall({-6,0,106});
+	game.Submit({Action::CancelSite,cancel});
+	assert(!worker.work);
+	const int lost = wall({-6,0,106});
+	for (int tick=0;tick<360 && !m.projects.at(lost).progress;++tick) Step(game,1);
+	assert(m.projects.at(lost).building>=0);
+	m.DamageBuilding(unsigned(m.projects.at(lost).building),100);
+	Step(game,30);
+	assert(!worker.work && !m.projects.at(waiting).progress);
 }
 
 static void Clearance(Game& game)
@@ -679,7 +737,7 @@ static void Clearance(Game& game)
 	assert(m.projects.at(waiting).progress);
 	assert(!guard.order.Yielding() && guard.order.goal==later);
 	const int queued = worker.buildQueue.front();
-	m.EndProject(waiting,true);
+	m.EndProject(waiting,Mission::ProjectEnd::Cancelled);
 	m.Work();
 	assert(guard.order.clearing==queued);
 	worker.LeaveWork();
@@ -1568,6 +1626,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="minimap") Chart(game);
 	else if (name=="walls") Walls(game);
 	else if (name=="grid") OpenGrid(game);
+	else if (name=="autobuild") AutoBuild(game);
 	else if (name=="builders") Builders(game);
 	else if (name=="tents") Tents(game);
 	else if (name=="ammo") AmmoRuns(game);

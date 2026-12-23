@@ -301,7 +301,8 @@ struct Mission
 	std::uint64_t Builders(unsigned side, std::optional<std::uint64_t> mask) const;
 	bool Assign(unsigned side, int id, std::uint64_t mask, bool append = false);
 	void AdvanceQueue(SquadMember& worker);
-	void EndProject(int id, bool refund);
+	enum class ProjectEnd { Completed, Cancelled, Destroyed };
+	void EndProject(int id, ProjectEnd reason);
 	void RemoveFoundation(int index);
 	void NextSection(int id);
 	int LeadingClaim() const;

@@ -86,15 +86,22 @@ static void Commands(Game& game)
 		const auto& dozer = m.roster[unsigned(first+4)];
 		assert(dozer.work && m.projects.at(dozer.work).type==Structure::Barracks);
 		assert(dozer.buildQueue.size()==1 && m.projects.at(dozer.buildQueue.front()).type==Structure::Wall);
-		if (leader) game.Submit({Action::CancelSite,dozer.buildQueue.front()});
+		// Green replaces its queue but leaves the paid wall for automatic help.
+		if (leader && !m.Side()) game.Submit({Action::Assist,dozer.work});
+		else if (leader) game.Submit({Action::CancelSite,dozer.buildQueue.front()});
 		break;
 	}
 	case 1600:
 		// Inject the same incoming fire on every peer. The next checksum
 		// covers the lost work before the barracks finish and train troops.
-		assert(m.projects.size()==4);
+		assert(m.projects.size()==5 && m.roster[4].buildQueue.empty());
 		for (const auto& [id,job] : m.projects)
 		{
+			if (job.type==Structure::Wall)
+			{
+				assert(job.side==0 && !job.assigned && !job.progress);
+				continue;
+			}
 			assert(job.type==Structure::Barracks && job.building>=0 && job.Health()>2);
 			const auto& foundation = m.buildings[unsigned(job.building)];
 			const int before = foundation.health;
@@ -103,6 +110,9 @@ static void Commands(Game& game)
 		}
 		break;
 	case 2300:
+		assert(std::ranges::any_of(m.buildings,[](const auto& b) {
+			return b.side==0 && b.type==Structure::Wall && b.Ready();
+		}));
 		assert(m.projects.empty());
 		assert(m.armies[m.Side()].sites[0].built);
 		if (leader) game.Submit({Action::Train,-1,int(m.armies[m.Side()].Site(Facility::Barracks).building)});
