@@ -106,3 +106,9 @@ Reproduced floating shards from centroid cuts in a muted rendered fixture. Group
 ## 2026-12-22 • Team paint
 
 The plane had baked green paint. Neutralized textures during upload across vehicles, weapons and buildings and removed the vehicle tint offset. Inspected side-by-side renders of all four armies on planes, helicopters, HQs and barracks. The simplegl mesh tests and nine muted checks passed. Extended colors to check infantry, all vehicle types and all buildings under white light and reran it successfully.
+
+## 2026-12-22 • Jeep crew
+
+Removed the fixed 336-face half-track gunner from the local jeep conversion. Replaced the opaque windshield with rails, added cushions, steering wheel and gun pedestal, and reduced the jeep scale by 16 percent after checking side views. Saved the previous mesh privately as original/jeep_with_gunner.glb. All ten converted files reproduced byte for byte. Updated LAN protocol to 0x464c4704 for the revised shot origin and collision bounds.
+
+Verified occupied and empty renders, dismount, reboarding, barrel clearance and factory crew assignments. Nine muted checks passed, the muted executable launched and eight LAN slots passed 7201 ticks.

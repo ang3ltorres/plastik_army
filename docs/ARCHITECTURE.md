@@ -22,7 +22,7 @@ HudFont rasterizes Army Rust at the framebuffer density using FreeType. It reuse
 
 camera.cpp shares the perspective basis between rendering, ground rays and HUD projection. CameraFlight follows a reversible quintic timeline in local frame time. command.cpp handles SDL input and MissionStep. Right-click commits on release after ruling out a camera drag. grid.cpp clips projected cells and uses simplegl Renderer::fill_triangle for fills.
 
-Snap aligns footprint corners with the four-unit lattice. Action::Build sends quarter turns relative to the team front in target. The simulation resolves world facing for the model, exit, spawn and debris. LAN peers require protocol 0x464c4703 and matching builds. The mission tick resolves projectile impacts, economy, AI decisions staggered across six ticks, and flag pickup and delivery, then updates movement and Jolt. panel.cpp renders bases, structures, plot previews and UI in a 640-unit high logical view. The direct camera uses perspective and projects flag markers from the same view matrix. Game owns pause, input mode and sound.
+Snap aligns footprint corners with the four-unit lattice. Action::Build sends quarter turns relative to the team front in target. The simulation resolves world facing for the model, exit, spawn and debris. LAN peers require protocol 0x464c4704 and matching builds. The mission tick resolves projectile impacts, economy, AI decisions staggered across six ticks, and flag pickup and delivery, then updates movement and Jolt. panel.cpp renders bases, structures, plot previews and UI in a 640-unit high logical view. The direct camera uses perspective and projects flag markers from the same view matrix. Game owns pause, input mode and sound.
 
 Mission::Capture uses map-owned flags and stable roster indices, including the possessed slot. A flag's home stays fixed while its position follows its carrier. The 16 × 11 ownership grid is independent of the movement grid. Placement previews check the footprint, price and nearby work positions. Confirmation also checks route connectivity. Generators affect income and replacement timers. Depots pulse every 300 ticks. Per-plot generator counters include the starting generator.
 
@@ -49,3 +49,9 @@ multiplayer.cpp retains ordered changes and periodic checksums for one round. La
 ## Team paint
 
 CreateTeamMesh in world.cpp assigns a simplegl texture upload callback for vehicles, weapons and buildings. NeutralPaint takes the brightest channel and lifts midtones while preserving alpha. The conversion runs before mip generation. The original GLBs stay unchanged. Draw calls supply TeamColor through the existing GLES tint uniform. Infantry already uses an untextured neutral skinned mesh. Keep new team meshes free of baked vertex colors.
+
+## Jeep and crew
+
+Every production vehicle includes a roster soldier. Mission::SetCrew parks the on-foot character while mounted. The open jeep renders that soldier's mesh with a shared seated pose in hull space. The gun and driver rotate independently. Exiting clears the driver and settles the interpolation endpoints so the empty vehicle stays parked. Closed vehicles use the same crew rules.
+
+The jeep GLB contains the chassis, rear yoke and gun. The hull collider ends at seat-back height so the open windshield does not intercept outgoing fire. AI sights from the rear mount and Tank::Shell uses the transformed muzzle for automatic rounds. The local generator in tools/rts_assets.py excludes half-track group 3 and fits the seat and steering wheel to the infantry rig.

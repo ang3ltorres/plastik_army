@@ -35,7 +35,13 @@ static void Park(Marksman& unit)
 
 void Mission::SetCrew(SquadMember& member, Tank* tank)
 {
-	if (member.tank) member.tank->driver = nullptr;
+	if (auto* parked = member.tank)
+	{
+		parked->driver = nullptr;
+		parked->patrol.previous = parked->patrol.target = parked->patrol.position;
+		parked->patrol.previous_heading = parked->patrol.heading;
+		parked->previous_yaw = parked->turret_yaw;
+	}
 	member.tank = tank;
 	if (tank)
 	{
@@ -601,7 +607,14 @@ void Mission::Act(int index)
 	auto& order = member.order;
 	auto* tank = member.tank;
 	const auto feet = member.Position();
-	const auto eye = feet + Vec3{0,tank ? (tank->Airborne() ? -.25f : tank->kind == VehicleKind::Jeep ? 2.55f : 3.4f) : ArmyMen::StanceFor(unit.motion).eye_height,0};
+	auto eye = feet + Vec3{0,tank ? (tank->Airborne() ? -.25f : 3.4f) : ArmyMen::StanceFor(unit.motion).eye_height,0};
+	if (tank && tank->kind==VehicleKind::Jeep)
+	{
+		// The gun turns over the cargo bed, well behind the vehicle center.
+		const float heading = tank->patrol.heading;
+		eye = feet + Vec3{0,tank->parts.cannon_pivot.y,0}
+			- Vec3{std::sin(heading),0,std::cos(heading)}*tank->parts.turret_pivot.z;
+	}
 	if (order.yieldUntil && ticks >= order.yieldUntil)
 	{
 		order.yieldUntil = 0;

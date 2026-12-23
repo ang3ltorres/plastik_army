@@ -432,6 +432,7 @@ static void barracksControls(Game& game)
 	game.SelectGroup(64,false);
 	auto& dozer = m.roster[3];
 	assert(dozer.selected && dozer.tank && dozer.tank->Builder());
+	assert(dozer.tank->driver==dozer.soldier && dozer.soldier->parked);
 	assert(!dozer.tank->AimCannon(0,0,true,false));
 	// Exercise the actual builder steering on clear ground and around a book.
 	auto path = dozer.tank->patrol;
@@ -522,6 +523,22 @@ static void factories(Mission& m)
 	m.armies[0].plastik=100;
 }
 
+// Render perpendicular to the seat so the windshield and gun cannot hide it.
+static auto jeepPixels(Game& game, const Tank& jeep)
+{
+	using namespace simplegl;
+	const auto size = game.renderer.framebuffer_size();
+	const auto target = jeep.patrol.position+Vec3{0,1.9f,0};
+	const auto eye = target+Vec3{0,0,6};
+	const auto view = perspective(.6f,float(size.width)/float(size.height),.1f,15)*look_at(eye,target);
+	std::vector<Color> pixels(std::size_t(size.width)*size.height);
+	game.renderer.begin({0,0,0});
+	jeep.Draw({game.scene,view,eye,{},1,{},game.mission.Local().weapon_view,0});
+	game.renderer.read_pixels(pixels);
+	game.renderer.end();
+	return pixels;
+}
+
 static void vehicleShop(Game& game)
 {
 	auto& m = game.mission;
@@ -547,18 +564,41 @@ static void vehicleShop(Game& game)
 			assert(force.sites[type/2+1].production>0 && game.map.tanks.size()==type);
 			auto& path = game.map.tanks.back().actor->patrol;
 			path.position = path.previous = path.target = {-90,0,20*float(type)};
+			const auto& moved = game.map.tanks.back();
+			game.map.physics.set_kinematic_pose(moved.hull,path.position,0);
+			game.map.physics.set_kinematic_pose(moved.turret,path.position,0);
 			m.Produce(0,2);
 		}
 		auto& member = m.roster[3+type];
 		assert(member.Alive() && member.tank && member.tank->driver==member.soldier);
 		assert(member.Position()==force.sites[type/2+1].yard && member.tank->kind==VehicleKind(type));
-		assert(member.tank->AimCannon(0,0,true,false));
+		auto& vehicle = *member.tank;
+		assert(member.soldier->parked);
+		const auto shot = vehicle.AimCannon(vehicle.patrol.heading,-.32f,true,false);
+		assert(shot);
+		std::vector<simplegl::Color> occupied;
+		if (vehicle.kind==VehicleKind::Jeep)
+		{
+			assert(!shot->shell && shot->weapon==Weapon::Auto);
+			assert(shot->origin.y>2.5f && shot->direction.y<-.3f);
+			assert(!game.map.physics.cast_ray(shot->origin,shot->direction*3));
+			occupied = jeepPixels(game,vehicle);
+		}
 		game.ToggleControl(int(3+type));
 		assert(game.vehicle==member.tank);
 		m.Board(m.Local());
-		assert(!game.vehicle->driver && !game.mission.Local().mounted);
+		assert(!vehicle.driver && !m.Local().mounted);
+		const auto parked = vehicle.patrol.position;
+		vehicle.Update(2);
+		assert(!vehicle.AimCannon(0,0,true,false));
+		m.Local().buttons = Player::ForwardKey;
+		game.DriveTank(m.Local(),vehicle,.1f);
+		m.Local().buttons = 0;
+		assert(vehicle.patrol.position==parked);
+		if (!occupied.empty()) assert(jeepPixels(game,vehicle)!=occupied);
 		m.Board(m.Local());
-		assert(game.vehicle->driver && game.mission.Local().mounted);
+		assert(vehicle.driver==member.soldier && m.Local().mounted);
+		if (!occupied.empty()) assert(jeepPixels(game,vehicle)==occupied);
 		game.Draw();
 		game.ToggleControl();
 	}

@@ -1,4 +1,5 @@
 #include "vehicle.hpp"
+#include "armymen.hpp"
 
 #include <cmath>
 #include <algorithm>
@@ -83,7 +84,7 @@ void Tank::Update(float seconds)
 
 std::optional<Shot> Tank::AimCannon(float yaw, float elevation, bool fire, bool reload_requested)
 {
-	if (!armor || Builder()) return {};
+	if (!driver || !armor || Builder()) return {};
 	previous_yaw = turret_yaw;
 	turret_yaw = std::remainder(yaw-patrol.heading,full_turn);
 	pitch = std::clamp(elevation,Airborne() ? -1.45f : -.32f,.95f);
@@ -124,6 +125,7 @@ void Tank::Fly(float seconds, float climb)
 // A helicopter hovers at its order. A fighter keeps flying a circuit over it.
 void Tank::Approach(simplegl::Vec3 goal, float seconds)
 {
+	if (!driver || !armor) return;
 	auto& path = patrol;
 	goal.y = path.position.y;
 	const auto delta = goal-path.position;
@@ -154,7 +156,7 @@ void Tank::Approach(simplegl::Vec3 goal, float seconds)
 
 Shot Tank::Shell() const
 {
-	if (kind != VehicleKind::Tank)
+	if (Airborne() || Builder())
 	{
 		const float yaw = patrol.heading+turret_yaw;
 		const simplegl::Vec3 direction{std::sin(yaw)*std::cos(pitch),std::sin(pitch),std::cos(yaw)*std::cos(pitch)};
@@ -167,7 +169,9 @@ Shot Tank::Shell() const
 	const auto transform = CannonTransform(hull, turret_yaw);
 	const auto tip = transform_point(transform, parts.muzzle);
 	const auto axis = tip - transform_point(transform, parts.cannon_pivot);
-	return {tip, axis*(1.f/std::sqrt(simplegl::dot(axis,axis))), team, true};
+	const auto direction = axis*(1.f/std::sqrt(simplegl::dot(axis,axis)));
+	if (kind==VehicleKind::Jeep) return {tip,direction,team,false,Weapon::Auto};
+	return {tip,direction,team,true};
 }
 
 std::array<simplegl::Mat4,3> Tank::PartTransforms(float interpolation) const
@@ -202,4 +206,12 @@ void Tank::Draw(const DrawContext& context) const
 	context.DrawMesh(parts.base,matrices[0],tint,kind == VehicleKind::Tank);
 	context.DrawMesh(parts.turret,matrices[1],tint,kind == VehicleKind::Tank);
 	context.DrawMesh(parts.cannon,matrices[2],tint,kind == VehicleKind::Tank);
+	if (kind==VehicleKind::Jeep && driver)
+	{
+		// The occupant follows the hull, independently of the gun traverse.
+		const auto& model = driver->model;
+		const auto body = matrices[0]*simplegl::translation({-.378f,.79f,.435f});
+		context.renderer.draw_lit(model.asset.mesh,body,context.view_projection,context.eye,
+			context.light,TeamColor(driver->team),true,context.fog,model.seated);
+	}
 }

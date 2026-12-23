@@ -15,6 +15,7 @@ struct SoldierModel
 	simplegl::AnimatedMesh asset;
 	std::array<std::size_t, 5> clips;
 	std::size_t grip;
+	std::array<simplegl::Mat4,10> seated;
 };
 
 struct SoldierAnimation

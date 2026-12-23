@@ -13,3 +13,5 @@ Keep source and converted assets private. Run tools/rts_assets.py using the priv
 If the HQ model or conversion scale changes, verify HeadquartersPart against the original component bounds. Run the demolition check and inspect both base orientations.
 
 When adding team assets, run the colors check and compare all four teams at command zoom. Ensure textured additions use CreateTeamMesh. Keep environmental props on the normal upload path.
+
+Use matching jeep.glb and protocol 0x464c4704 on LAN peers. If the infantry rig or jeep changes, recheck the seated hands, boot clearance and gun depression. The shop test renders boarding and dismounting.

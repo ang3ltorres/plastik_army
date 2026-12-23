@@ -126,7 +126,7 @@ class Mesh:
                 tri.reverse()
             self.parts[part][texture].extend(tri)
 
-    def save(self, path):
+    def save(self, path, scale=1):
         blob = bytearray()
         doc = dict(asset={'version':'2.0'}, scene=0, scenes=[dict(nodes=list(range(len(self.parts))))],
                    nodes=[], meshes=[], accessors=[], bufferViews=[], images=[], materials=[], textures=[])
@@ -158,7 +158,7 @@ class Mesh:
                     doc['textures'].append(dict(source=i))
                     doc['materials'].append(dict(name=texture.stem,pbrMetallicRoughness=dict(baseColorTexture=dict(index=i))))
                 rows, indices = np.unique(np.array(corners,dtype='<f4'),axis=0,return_inverse=True)
-                xyz = rows[:,:3]
+                xyz = rows[:,:3]*scale
                 pos = accessor(xyz,'VEC3',min=xyz.min(0).tolist(),max=xyz.max(0).tolist())
                 attrs = dict(POSITION=pos,NORMAL=accessor(rows[:,3:6],'VEC3'),TEXCOORD_0=accessor(rows[:,6:],'VEC2'))
                 primitives.append(dict(attributes=attrs,material=materials[texture],indices=accessor(indices.ravel(),'SCALAR')))
@@ -169,6 +169,60 @@ class Mesh:
         header += b' '*(-len(header)%4)
         path.write_bytes(struct.pack('<4s4I',b'glTF',2,28+len(header)+len(blob),len(header),0x4e4f534a)
                          +header+struct.pack('<I4s',len(blob),b'BIN\0')+blob)
+
+
+def export_jeep(jeep, mount, output):
+    mesh = Mesh()
+    # Discard the mine launcher and replace the solid windscreen with open rails.
+    chassis = np.isin(jeep.group[jeep.faces[:,1]], [5,7,10,12,13,14])
+    jeep.components()
+    jeep.faces = jeep.faces[chassis & (jeep.group[jeep.faces[:,1]] != 3)]
+    mesh.add('base',jeep,np.unique(jeep.group),lambda x,y,z: (.772*(x+.08),.772*(y+.03),.772*(z-.12)))
+
+    # Half-track group 3 is a seated gunner. Only keep the yoke and gun.
+    # Center the yoke over the cargo bed and clear the windshield at full depression.
+    for part, group in [('turret',2),('cannon',5)]:
+        mesh.add(part,mount,[group],lambda x,y,z:(.77*(x+.4),.77*y+.64,.77*(z+.57)))
+
+    # Small fittings in hull space. Sample solid patches of the existing atlas
+    # so the frame and pedestal share the body material and draw call.
+    fittings = mesh.parts['base'][jeep.textures[0]]
+    def rod(start, end, radius, sides=6, dark=False):
+        a,b = np.array(start),np.array(end)
+        axis = (b-a)/np.linalg.norm(b-a)
+        u = np.cross(axis, (0,1,0) if abs(axis[1])<.9 else (1,0,0))
+        u /= np.linalg.norm(u)
+        v = np.cross(axis,u)
+        uv = (17.5/128,107.5/128) if dark else (109.5/128,71.5/128)
+        def triangle(p,q,r):
+            normal = np.cross(q-p,r-p)
+            normal /= np.linalg.norm(normal)
+            fittings.extend((*point,*normal,*uv) for point in (p,q,r))
+        ring = [radius*(u*np.cos(t)+v*np.sin(t)) for t in np.arange(sides)*(2*np.pi/sides)]
+        for p,q in zip(ring,ring[1:]+ring[:1]):
+            triangle(a+p,a+q,b+q)
+            triangle(a+p,b+q,b+p)
+            triangle(a,a+q,a+p)
+            triangle(b,b+p,b+q)
+
+    for x in (-.91,0,.91):
+        rod((x,2.06,-.28),(x,3,-.04),.045)
+    rod((-.94,3,-.04),(.94,3,-.04),.055)
+    rod((-.94,2.13,-.27),(.94,2.13,-.27),.085)
+    rod((0,1.65,1.52),(0,1.86,1.52),.61,12,True)
+    rod((0,1.85,1.52),(0,2.55,1.52),.22,8)
+    rod((0,2.41,1.52),(0,2.61,1.52),.49,12,True)
+    # Bench cushions and steering column.
+    for x in (-.45,.45):
+        rod((x,1.48,.48),(x,1.93,.48),.32,8,True)
+    rod((-.45,2.02,-.28),(-.45,2.49,.04),.046)
+    wheel = [(-.45+.21*np.cos(t),2.49+.17*np.sin(t),.04-.15*np.sin(t))
+             for t in np.arange(10)*np.pi/5]
+    for a,b in zip(wheel,wheel[1:]+wheel[:1]):
+        rod(a,b,.026,4,True)
+    rod(wheel[0],wheel[5],.025,4,True)
+    # Fit the 1.8-unit infantry rig. The finished hull spans 3.86 by 2.2.
+    mesh.save(output/'jeep.glb',scale=.84)
 
 
 def fighter(source, output):
@@ -219,13 +273,7 @@ def convert(source, output):
         mesh.add(part,tank,groups,lambda x,y,z:(x,y+.19,z))
     mesh.save(output/'tank.glb')
 
-    jeep = army('minejeep')
-    mount = army('halftrack')
-    mesh = Mesh()
-    mesh.add('base',jeep,[5,7,10,12,13,14],lambda x,y,z: (.772*(x+.08),.772*(y+.03),.772*(z-.12)))
-    for part, groups in [('turret',[2,3]),('cannon',[5])]:
-        mesh.add(part,mount,groups,lambda x,y,z:(.77*(x+.4),.77*(y-.32),.77*(z+1.6)))
-    mesh.save(output/'jeep.glb')
+    export_jeep(army('minejeep'),army('halftrack'),output)
 
     heli = army('chopper')
     mesh = Mesh()

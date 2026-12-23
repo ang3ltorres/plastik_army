@@ -54,10 +54,15 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets, const simple
 {
 	paint = renderer.create_mesh(DeskPaint());
 	ring = renderer.create_mesh(CaptureRing());
-	models[0].emplace(renderer,(assets+"jeep.glb").c_str());
+	auto& jeep = models[0].emplace(renderer,(assets+"jeep.glb").c_str());
 	models[1].emplace(renderer,(assets+"huey.glb").c_str());
 	models[2].emplace(renderer,(assets+"plane.glb").c_str());
 	models[3].emplace(renderer,(assets+"bulldozer.glb").c_str());
+	// The open windshield frame isn't a solid roof. End the hull box at
+	// the seat back so depressed shots can pass over the hood.
+	const float trim = (jeep.hull_center.y+jeep.half_extent.y-2.f)*.5f;
+	jeep.hull_center.y -= trim;
+	jeep.half_extent.y -= trim;
 	const auto load = [&](Structure type, const char* file) {
 		structures[unsigned(type)].Load(renderer,assets+file,type);
 	};

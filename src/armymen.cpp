@@ -18,6 +18,20 @@ SoldierModel::SoldierModel(simplegl::Renderer3D& renderer, const char* path) :
 	const auto joint = std::ranges::find(asset.joints, "Grip");
 	if (joint == asset.joints.end()) throw std::runtime_error("Missing Sarge rifle grip");
 	grip = static_cast<std::size_t>(joint - asset.joints.begin());
+
+	// Fold each thigh forward at the hip. The shin and boot translate with
+	// the knee but stay vertical. Share this bind-space pose across jeeps.
+	const auto bend = [](float y,float z,float angle) {
+		return simplegl::translation({0,y,z})*simplegl::rotation_x(angle)*simplegl::translation({0,-y,-z});
+	};
+	if (asset.joints.size()!=seated.size() || grip!=3 || asset.joints[4]!="Thigh.L" || asset.joints[7]!="Thigh.R")
+		throw std::runtime_error("Unexpected Sarge driving rig");
+	seated[grip] = bend(1.414f,0,-.20f);
+	for (unsigned thigh : {4u,7u})
+	{
+		seated[thigh] = bend(.93f,.02f,std::numbers::pi_v<float>*.5f);
+		seated[thigh+1] = seated[thigh+2] = simplegl::translation({0,.42f,-.42f});
+	}
 }
 
 void SoldierAnimation::Draw(const DrawContext& context, const SoldierModel& model, const simplegl::Mat4& body,
