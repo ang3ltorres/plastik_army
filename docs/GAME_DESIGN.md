@@ -108,6 +108,10 @@ Automatic defenses need no soldier. You can possess them with Tab or double clic
 
 Select a bulldozer and press **E** for the small tent with brass markings or **T** for the large tent with white crosses. Both have an 11 m radius. E still boards or leaves a vehicle during direct control. The gold ring covers friendly troops, armed vehicles, crews and aircraft overhead. Clinics serve troops and vehicles near the ground. Only finished structures provide service. Overlapping zones never double the refill rate.
 
+Autonomous units seek a clinic below 20% health or armor, or at their last hit point. A grunt runs at 1 of 4 HP. A tank keeps fighting at 4 of 20 armor and retreats at 3. The cyan line shows where the unit is going. Infantry sprint and aircraft land. A directly controlled unit stays under your control.
+
+The closest reachable friendly clinic takes priority over ammo. If it falls, a wounded unit looks for another. Without a reachable clinic, the unit continues its normal orders and combat. Treatment continues until full health, then the previous task resumes.
+
 A gold magazine icon flashes when supplies arrive. The nearest delivery produces one positional sound per pulse. An empty weapon starts a normal reload. A partially used magazine stays in the gun. Sarge can also replenish stowed weapons.
 
 When the last round and all reserves are gone, autonomous troops and armed vehicles seek the nearest reachable friendly ammo tent. Select a returning unit to see its gold route. A detour preserves its orders until its weapon is loaded and reserves are full. Take direct control to steer it yourself. Your idle Sarge stays under your command. Keep a tent close to the front so units spend less time walking back. Each team must build and protect its own support buildings.
@@ -163,5 +167,7 @@ The driver also controls the gun when alone in a tank, jeep, plane or helicopter
 ## Opponents and sandbox
 
 The five settings change how soon commanders react, save, expand and attack. Higher levels protect collectors, counter air and mine threats, raid neighboring bases and regroup before a new push. AI players use the same queues and finite economy. They build an ammo tent near their departure road as they mobilize. A team with empty weapons can prioritize a replacement while saving enough for a new dump truck. A human player taking a team over LAN replaces that team's strategic planner.
+
+On every difficulty, a commander can prioritize building a field clinic after a soldier or vehicle loses at least half its health. A mobile medic favors wounded units. Idle AI bulldozers can be sent beyond their usual eight-cell radius to repair damaged buildings. The HQ and last depot take priority. The cost comes from the same plastik bank as construction.
 
 Launch solo with `--cheats` and press F3 in command view. Select a team swatch, then Troops or Fleet. Click a card and place that unit on clear ground as often as needed. The +500 button funds the chosen side. Sarge remains unique. Right click, Esc or F3 closes the panel. Normal population limits still apply.
