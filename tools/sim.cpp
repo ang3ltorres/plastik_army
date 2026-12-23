@@ -1321,6 +1321,37 @@ static void limits(Game& game)
 	std::puts("64 slots, queue reservations, permanent loss, Sarge, HQ elimination and last team victory passed");
 }
 
+// Sample the actual queues and deployed roster, independently of what
+// the planner believes it has reserved. Never call the planner from a test.
+static void PrintArmy(const Mission& m, unsigned side)
+{
+	const auto& army = m.armies[side];
+	assert(army.plastik>=0 && army.strength<=Mission::squad);
+	unsigned lines[4]{}, upgrades[4]{};
+	int defenses = 0, busy = 0, trucks = 0, halftracks = 0, robots = 0;
+	for (const auto& site : army.sites)
+	{
+		if (!site.built) continue;
+		++lines[unsigned(site.type)];
+		upgrades[unsigned(site.type)] += site.upgraded;
+		busy += !site.queue.empty();
+	}
+	for (const auto& b : m.buildings)
+		if (b.Ready() && unsigned(b.side)==side && Defense(b.type)) ++defenses;
+	for (const auto& u : std::span(m.roster).subspan(side*Mission::squad,Mission::squad))
+		if (u.Alive() && u.tank && !u.Passenger())
+		{
+			trucks += u.tank->Collector();
+			halftracks += u.tank->kind==VehicleKind::Halftrack;
+			robots += u.tank->Robot();
+		}
+	std::printf("  team %u%s  units %d  trained %d  PLASTIK %d  trips %d  KO %d  hold %ds  "
+		"barracks %u (%u super)  garages %u (%u super)  airfields %u  busy %d  defenses %d  "
+		"trucks %d  Half-tracks %d  Dumdums %d\n",
+		side,army.eliminated ? " OUT" : "",army.strength,army.trained,army.plastik,army.trips,army.kills,army.score,
+		lines[0],upgrades[0],lines[1],upgrades[1],lines[2],busy,defenses,trucks,halftracks,robots);
+}
+
 int main(int argc, char** argv)
 {
 	Game game({},true);
@@ -1414,6 +1445,14 @@ int main(int argc, char** argv)
 	if (difficulty<0 || difficulty>=int(std::size(difficulties))) return 2;
 	m.difficulty = Difficulty(difficulty);
 	m.participants = mode=="battle" ? 0 : 1;
+	if (mode=="battle")
+	{
+		// Keep simulating after Green falls, as a spectator on a LAN would.
+		// No slot is human and neither observer has a body in the yard.
+		m.pilots.push_back(std::make_unique<Player>(m.map.physics,Team::Tan));
+		m.pilots.back()->character.set_external_position({0,-120,0});
+		for (auto& u : m.roster) u.selected = false;
+	}
 	Plastik balance(m);
 	balance.Print(m.ticks);
 	std::printf("Simulating %s\n",difficulties[difficulty]);
@@ -1445,13 +1484,8 @@ int main(int argc, char** argv)
 		balance.Check(m);
 		if (m.ticks%3600==0 || m.Finished())
 		{
-			std::printf("%ds hill %d hold %d",m.ticks/60,m.King(),m.holdTicks/60);
-			for (const auto& team : m.armies)
-			{
-				assert(team.plastik>=0 && team.strength<=Mission::squad);
-				std::printf(" | %d units %d PLASTIK %d trips %d KO %ds",team.strength,team.plastik,team.trips,team.kills,team.score);
-			}
-			std::puts("");
+			std::printf("%ds hill %d hold %d\n",m.ticks/60,m.King(),m.holdTicks/60);
+			for (unsigned side=0;side<m.armies.size();++side) PrintArmy(m,side);
 			std::fflush(stdout);
 		}
 	}
