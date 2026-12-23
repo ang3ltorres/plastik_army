@@ -410,3 +410,11 @@ Scorch is a trainable Super barracks specialist here. Reused the supplied rig, i
 The offline F3 menu gained 13 building cards. Previews and placement use a shared snapped plan with the chosen team's orientation. An entire wall drag is checked before any collision boxes are created. Instant construction uses the ordinary factory, support, defense and navigation paths. The special summit card respects gates, existing claims and the victory clock.
 
 The SDL `debugbuild` exercise placed all 13 cards for Tan with zero plastik. It checked supers, collisions, duplicate clicks, an obstructed wall drag and a LAN host's inability to open the menu. Debug and Release passed alongside the existing unit, construction and clearance cases. A muted run of the real executable confirmed that a rotated Super barracks appears immediately.
+
+## 2026-12-23 — Fire support and depot lanes
+
+All three defenses now acquire hostile structures through a clear line of fire and accept focus orders. A controlled duel verified tower hits at 60 m and the tank's first response at 56 m. Possession retains the existing 300 m shell travel and gives a tower round 320 m.
+
+Trucks choose the shortest reachable approach at each depot. Two opposite arrivals credited 115 plastik in two transfers. The infantry clearance grid used to stop drivers before the platform. Direct driving now tests oriented hulls against the motor and posts, follows the ramp and allows unloading from the deck.
+
+The GCC Release run passed 67 mission scenarios and two eight-peer localhost games at 7,201 and 4,801 ticks. Five seeds at every difficulty completed with 12,720 plastik checked each tick. All 100 armies operated multiple barracks. Normal trained 22.9 units by gate opening and averaged 4.2 peak defenses. Earlier garage spending trials weakened Very Hard in paired battles. Keep the current reserve policy and watch expensive upgrades, since just one of 20 Very Hard armies reached a Super garage in this sample.

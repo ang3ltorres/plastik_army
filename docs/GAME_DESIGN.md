@@ -62,7 +62,7 @@ Hits on foundations and finished buildings throw team-colored clumps from the im
 
 Only a completed friendly resource depot can unload a dump truck and credit your treasury. Neither HQ accepts deliveries. Green rays show loading and gold rays show unloading. If your last depot falls, loaded trucks outside the building keep their cargo and wait for another reachable depot. Keep 60 plastik and a bulldozer available to rebuild.
 
-Leave room at both ends of the striped platform. Automatic trucks use the same entrance, line up under the suction head, tip their beds and drive down the far ramp. With one open end they back out. When driving, stop at either open ramp to let the depot take over. The whole crossing takes 5.3 seconds. The bank receives the load when the pump finishes, before the truck leaves.
+Leave room at both ends of the striped platform. A loaded truck compares the routes to both entrances. It lines up under the suction head, tips its bed and drives down the far ramp. Opposing arrivals wait for the crossing to clear. With one open end they back out. When driving, stop at either open ramp or on the lane beneath the nozzle to let the depot take over. The whole crossing takes 5.3 seconds. The bank receives the load when the pump finishes, before the truck leaves.
 
 A truck holds **100 plastik**. It extracts 10 plastik per second from both objects and stains. A 12-plastik stain takes 1.2 seconds. A truck already carrying 85 needs only 1.5 seconds to fill from a larger source. The stock counter drops as the bed fills, and an interrupted truck keeps every unit it has collected.
 
@@ -95,14 +95,14 @@ Select one or more bulldozers, choose a building and left-click to place it. **R
 | T | Field clinic | 2 × 2 | 45 | Restore 1 health or 2 armor and one spare magazine every five seconds |
 | E | Ammo tent | 1 × 1 | 35 | Restore one spare magazine per weapon every half second |
 | U | AA gun | 2 × 2 | 85 | Automatic air defense out to 48 |
-| I | Guard tower | 2 × 2 | 75 | Elevated ground defense out to 42 |
+| I | Guard tower | 2 × 2 | 75 | Elevated ground defense out to 60 m, 4 m beyond tank acquisition |
 | O | Pillbox | 2 × 2 | 65 | Rapid ground fire out to 26 |
 | N | Barracks | 3 × 3 | 60 | Infantry and specialist training |
 | V | Garage | 3 × 3 | 70 | Armor and support vehicles |
 | Y | Airfield | 4 × 4 | 90 | Aircraft |
 | K | Hill HQ | 4 × 4 | 75 | Summit objective |
 
-Automatic defenses need no soldier. AA guns engage aircraft first. Guard towers and pillboxes engage ground units first. With no eligible unit in view, all three fire on the nearest visible enemy building in range, including active foundations. Select a gun and right-click an enemy building on the battlefield or minimap to focus on it. A red outline marks the target. While cover blocks it, the gun engages other threats. Press **H** or click **Auto fire** to clear the order. You can possess them with Tab or double click and shoot manually. Their normal cooldowns still apply. Destroyed buildings lose their collision and services immediately. Any team can reuse the freed cells.
+Automatic defenses need no soldier. AA guns engage aircraft first. Guard towers and pillboxes engage ground units first. With no eligible unit in view, all three fire on the nearest visible enemy building in range, including active foundations. Select a gun and right-click an enemy building on the battlefield or minimap to focus on it. A red outline marks the target. While cover blocks it, the gun engages other threats. Press **H** or click **Auto fire** to clear the order. You can possess them with Tab or double click and shoot manually. Their normal cooldowns still apply. Manual fire has a longer ballistic limit, 320 m for the tower and 300 m for a tank shell. Cover still stops shots. Destroyed buildings lose their collision and services immediately. Any team can reuse the freed cells.
 
 ## Field support
 
@@ -184,8 +184,8 @@ Commanders can run multiple production lines and send a group around the perimet
 | Very easy | 9 s | 3:05 | 11 | 1 |
 | Easy | 6 s | 2:42 | 10 | 2 |
 | Normal | 4 s | 1:54 | 8 | 3 |
-| Hard | 2 s | 1:28 | 7 | 3 |
-| Very hard | 1 s | 1:12 | 6 | 3 |
+| Hard | 2 s | 1:36 | 8 | 3 |
+| Very hard | 1 s | 1:22 | 8 | 3 |
 
 A prosperous commander can run up to three barracks, two garages and two airfields on Normal and above. Towers cover the departure roads. Pillboxes, AA guns and short runs of wall protect exposed approaches. On Normal and above, siege units concentrate on the objective and lighter guns cover them.
 

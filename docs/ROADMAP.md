@@ -6,7 +6,7 @@ One Linux King of the Hill mission with a 20-minute limit. Four armies share fin
 
 Super barracks and Super garages gate specialist orders. Scorch, Half-tracks and Dumdums are playable. The AI can build in parallel, cover both flanks, send an early raid and regroup to assault the summit.
 
-Recruits and vehicles now leave their production buildings in play. Each 3 × 3 depot serves one truck at a time. Attacking a facility while it is occupied can destroy both the building and the unit.
+Recruits and vehicles now leave their production buildings in play. Each 3 × 3 depot serves one truck at a time. Both ramps accept deliveries. Ground vehicles can drive on the platform. Defensive guns attack buildings and accept designated targets, and guard towers outrange tanks. Attacking a facility while it is occupied can destroy both the building and the unit.
 
 ## Next milestones
 

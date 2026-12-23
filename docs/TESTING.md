@@ -74,6 +74,10 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | priority | A one-plastik stain by the depot wins over 500 plastik at the truck. Check a second depot, explicit pickup and drop-off commands, destruction and fallback |
 | topup | Three piles fill one truck, the remaining four return alone, and a closed ramp or depleted source ends a detour |
 | passages | Walk out of the mold, destroy it on the next recruit, destroy a garage during release and hit a loaded truck one tick before credit. Recount plastik after each loss |
+| driving | Drive both ways over the deck, check post and motor contact at four rotations, stop to unload, and repeat the motor approach with every ground chassis |
+| ramps | Both ramps across all four starts, a detour after placing a barrier, reopening the short route and opposing arrivals |
+| tower, siege | Tower versus tank at 61, 60, 58 and 56 m, automatic building damage, command and minimap targeting, cover and foundations |
+| rescue, debugbuild | Restore the last income chain and exercise all offline instant building cards |
 | lane | Two waiting trucks, possession from the far end, collapse after credit, a rotated depot with both ramps blocked and a single-ramp return |
 | depots | HQ and enemy rejection, loss on approach, manual control, topping up from a yard object, replacement depot and AI recovery |
 | spill | Destroy a full truck, recover its 145 plastik in two trips, then check a partial wreck merging into an existing pile |
@@ -110,7 +114,7 @@ SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_lan.py
 PLASTIK_TEST_CREW=1 SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_lan.py
 ```
 
-These run eight independent muted processes on loopback. The 7,201-tick match verifies that teammates can change Auto-Repair without dropping a build queue. It includes order ownership, cancellation, competing requests, combat, shared dozer sites, simulated fire against four unfinished barracks, enemy cancellation rejection, queued wall refunds, automatic completion of an unqueued wall after the Green barracks, a teammate training from the second barracks, a shared rally across two barracks and HQ, rapid grouped orders and cancellation, defense control and elimination of the host team. The 1,081-tick crew test uses two helicopters with four occupants each. It rejects a duplicate Super garage upgrade and an early Dumdum order while accepting the following Half-track. It verifies that both factions also route a wounded soldier into clinic range and restore full HP. It checks that both teams combine piles worth 12 and 88 into one load, with cargo checks at 12, 83 and 100. It also covers crew and helicopter refills, an empty infantryman running to a tent on each side, and door grunts firing rifles after requesting bazookas. Test physical machines independently. Late join cost grows with the length of command history.
+These run eight independent muted processes on loopback. The 7,201-tick match verifies that teammates can change Auto-Repair without dropping a build queue. It includes order ownership, cancellation, competing requests, combat, shared dozer sites, simulated fire against four unfinished barracks, enemy cancellation rejection, queued wall refunds, automatic completion of an unqueued wall after the Green barracks, a teammate training from the second barracks, a shared rally across two barracks and HQ, rapid grouped orders and cancellation, defense control and elimination of the host team. The 4,801-tick crew test covers Scorch, a pair of dueling pillboxes, a Half-track and a Dumdum. It uses two helicopters with four occupants each. It rejects a duplicate Super garage upgrade and an early Dumdum order while accepting the following Half-track. It verifies that both factions also route a wounded soldier into clinic range and restore full HP. It checks that both teams combine piles worth 12 and 88 into one load, with cargo checks at 12, 83 and 100. It also covers crew and helicopter refills, an empty infantryman running to a tent on each side, and door grunts firing rifles after requesting bazookas. Test physical machines independently. Late join cost grows with the length of command history.
 
 ## Render and interaction checks
 
@@ -150,3 +154,13 @@ python3 tools/sounds.py "$root" "$root/converted"
 ## Library tests
 
 Configure the sibling repository separately with `SIMPLEGL_BUILD_TESTS=ON` and `SIMPLEGL_BUILD_EXAMPLES=OFF`. Build it, then run `SDL_VIDEO_DRIVER=x11 xvfb-run -a ctest --test-dir /path/to/library-build --output-on-failure`. Its audio tests use an offline device. See the simplegl README for dependencies.
+
+### Commander comparison
+
+Run against the Release build with the same five seeds on each level. Each match checks the 12,720 plastik balance every simulation tick and records a sample each second.
+
+```sh
+PLASTIK_BUILD_DIR="$PWD/build/construction-checks/release" LP_NUM_THREADS=1 \
+  xvfb-run -a python3 tools/check_commanders.py --levels 0 1 2 3 4 \
+  --seeds 123 333 731 2468 1979 --jobs 5 --out build/commanders.csv
+```
