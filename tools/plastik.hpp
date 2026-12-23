@@ -31,10 +31,11 @@ struct Plastik
 			vehicles += body.actor->spec.price;
 			cargo += body.actor->cargo;
 		}
-		for (const auto& b : m.buildings) if (b.Ready()) buildings += Cost(b.type);
+		for (const auto& b : m.buildings) if (b.Ready()) buildings += b.Salvage();
 		for (const auto& [id,job] : m.projects) projects += job.Value();
 		mines = int(m.mines.size())*Mine::price;
 		for (const auto& effect : m.map.remains) debris += effect.worth;
+		for (const auto& chip : m.map.clumps) clumps += chip.worth;
 		for (const auto& pool : m.map.deposits) clumps += pool.worth;
 	}
 

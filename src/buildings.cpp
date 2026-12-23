@@ -582,7 +582,7 @@ void Mission::RefreshRoutes()
 			if (site.built) site.rally = Ground(site.rally,true);
 }
 
-void Mission::DamageBuilding(std::size_t index, int damage)
+void Mission::DamageBuilding(std::size_t index, int damage, std::optional<Vec3> impact)
 {
 	auto& b = buildings[index];
 	if (!b.health || damage<=0) return;
@@ -599,11 +599,7 @@ void Mission::DamageBuilding(std::size_t index, int damage)
 		const int lost = job.progress ? job.wear/job.MaxHealth() : price-job.missing;
 		job.wear %= job.MaxHealth();
 		job.missing += lost;
-		if (lost)
-		{
-			const auto edge = b.point+Front(b.facing+unsigned(ticks/30))*(HalfFootprint(b.type)+4.f);
-			map.Spill(Ground(edge,true),lost,TeamColor(Team(job.side)));
-		}
+		ScatterPlastik(b,impact,lost);
 		if (job.progress)
 		{
 			b.health = job.Health();
@@ -623,20 +619,25 @@ void Mission::DamageBuilding(std::size_t index, int damage)
 		}
 		return;
 	}
+	int remaining = b.Salvage();
 	b.health = std::max(0,b.health-damage);
-	if (b.health) return;
+	if (b.health)
+	{
+		ScatterPlastik(b,impact,remaining-b.Salvage());
+		return;
+	}
 	if (b.gunner) Release(*b.gunner);
 	auto& force = armies[unsigned(b.side)];
 	map.physics.remove_kinematic_box(b.body);
-	map.Shatter(b.point,Team(b.side),b.type,b.facing,b.gun);
 	if (b.type==Structure::Depot) --force.depotsBuilt;
 	if (b.Production())
 	{
 		auto& site = *force.FindSite(index);
-		if (site.upgraded) map.remains.back().worth += Recruitment{.upgrade=true}.Cost();
+		if (site.upgraded) remaining += Recruitment{.upgrade=true}.Cost();
 		for (const auto& order : site.queue) force.plastik += order.Cost();
 		site = {site.type};
 	}
+	map.Shatter(b.point,Team(b.side),b.type,b.facing,remaining,b.gun);
 	if (b.OnHill())
 	{
 		hill = -1;
@@ -678,7 +679,7 @@ void Mission::Strike(Team attacker, std::optional<std::size_t> body, Vec3 hit, i
 		if (!b.health || Team(b.side)==attacker) continue;
 		const auto strike = [&](int amount) {
 			Warn(unsigned(b.side),b.OnHill() ? Alarm::Hill : b.type==Structure::HQ ? Alarm::Home : Alarm::Base,b.point);
-			DamageBuilding(i,amount);
+			DamageBuilding(i,amount,hit);
 		};
 		if (body==b.body) { strike(damage); continue; }
 		if (blast<2) continue;
@@ -731,11 +732,12 @@ void Mission::Eliminate(unsigned side)
 	for (auto& b : buildings)
 	{
 		if (!b.health || unsigned(b.side)!=side) continue;
+		const int remaining = b.Salvage();
 		b.health = 0;
 		if (b.gunner) Release(*b.gunner);
 		map.physics.remove_kinematic_box(b.body);
 		if (b.project) { b.project = 0; continue; }
-		map.Shatter(b.point,Team(side),b.type,b.facing,b.gun);
+		map.Shatter(b.point,Team(side),b.type,b.facing,remaining,b.gun);
 	}
 	if (King()==int(side)) { hill = -1; holdTicks = 0; }
 	// The bank and outstanding orders become neutral salvage, never an

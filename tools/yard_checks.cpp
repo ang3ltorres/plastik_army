@@ -1238,6 +1238,7 @@ static void Conservation(Game& game)
 			u.tank->patrol.position = u.tank->patrol.target = u.order.goal;
 		}
 		m.Work();
+		map.StepClumps();
 		totals.Check(m);
 	};
 	for (int i=0;i<120;++i) work();
@@ -1262,6 +1263,10 @@ static void Conservation(Game& game)
 	m.Work();
 	assert(!job.assigned && job.missing==5);
 	totals.Check(m);
+
+	for (int i=0;i<100 && !map.clumps.empty();++i) map.StepClumps();
+	totals.Check(m);
+	assert(map.clumps.empty() && !map.deposits.empty() && totals.clumps==245);
 
 	// Haul the lost material through a real unloading cycle. Resume, hit
 	// again and cancel before another dozer tick. Only intact stock returns.
@@ -1312,6 +1317,59 @@ static void Conservation(Game& game)
 	totals.Print(m.ticks);
 }
 
+static void FlyingPlastik(Game& game)
+{
+	auto& m = game.mission;
+	auto& map = m.map;
+	Plastik totals(m);
+	const auto depot = std::ranges::find_if(m.buildings,[](const Building& b) {
+		return b.type==Structure::Depot && b.side==0;
+	});
+	const auto hit = depot->point+Vec3{2,1,0};
+	m.Strike(Team::Green,depot->body,hit,9,0);
+	assert(map.clumps.empty());
+	m.Strike(Team::Tan,depot->body,hit,9,0);
+	totals.Check(m);
+	assert(depot->Salvage()==45 && totals.clumps==15 && map.clumps.size()==3 && map.deposits.empty());
+	assert(map.clumps.front().position==hit && map.clumps[0].velocity!=map.clumps[1].velocity);
+	map.StepClumps();
+	assert(map.clumps.front().position.y>hit.y && map.deposits.empty());
+
+	// Destroy the source in flight. Only the remaining 45 can enter its wreck.
+	m.DamageBuilding(std::size_t(depot-m.buildings.begin()),999);
+	assert(map.remains.back().worth==45);
+	bool rebound = false;
+	for (int tick=0;tick<Remains::freeze;++tick)
+	{
+		map.Step(m.pilots);
+		totals.Check(m);
+		for (const auto& chip : map.clumps)
+			if (chip.bounced && chip.position.y>chip.previous.y) rebound = true;
+	}
+	assert(rebound && map.clumps.empty() && totals.clumps==60 && totals.debris==0);
+
+	// Hits below one whole unit throw a fleck but cannot mint plastik.
+	auto& hq = m.armies[1].Site(Facility::HQ);
+	m.DamageBuilding(hq.building,1);
+	assert(map.clumps.size()==1 && !map.clumps.front().worth);
+	m.DamageBuilding(hq.building,1);
+	totals.Check(m);
+	assert(totals.clumps==61);
+	for (int i=0;i<100;++i) map.StepClumps();
+	totals.Check(m);
+	assert(map.clumps.empty() && totals.clumps==61);
+
+	// A barrage can exceed the visual budget. Overflow must settle
+	// immediately and no material may reappear during elimination.
+	for (int i=0;i<140;++i) m.DamageBuilding(hq.building,1);
+	assert(map.clumps.size()==128);
+	totals.Check(m);
+	m.DamageBuilding(hq.building,100);
+	Step(game,Remains::freeze);
+	totals.Check(m);
+	assert(map.clumps.empty() && m.armies[1].eliminated);
+}
+
 static void Salvage(Game& game)
 {
 	auto& m = game.mission;
@@ -1326,7 +1384,7 @@ static void Salvage(Game& game)
 	Step(game,1);
 	assert(map.remains.empty() && map.deposits.size()==1 && map.deposits[0].worth==240);
 	const auto pile = map.deposits[0];
-	map.Shatter(pile.origin,Team::Tan,Structure::Barracks,0);
+	map.Shatter(pile.origin,Team::Tan,Structure::Barracks,0,Cost(Structure::Barracks));
 	Step(game,298);
 	game.SelectGroup(256,false);
 	game.OrderAt(pile.origin);
@@ -2055,6 +2113,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="exits") Exits(game);
 	else if (name=="foundations") Foundations(game);
 	else if (name=="conservation") Conservation(game);
+	else if (name=="clumps") FlyingPlastik(game);
 	else if (name=="salvage") Salvage(game);
 	else if (name=="lines") OrderLines(game);
 	else if (name=="hauling") Hauling(game);

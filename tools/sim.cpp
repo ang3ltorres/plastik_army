@@ -290,7 +290,7 @@ static void demolition(Game& game)
 	const auto first = game.map.remains.size();
 	for (unsigned facing=0;facing<4;++facing)
 	{
-		game.map.Shatter({float(facing)*20-40,0,106},Team::Green,Structure::Barracks,facing);
+		game.map.Shatter({float(facing)*20-40,0,106},Team::Green,Structure::Barracks,facing,Cost(Structure::Barracks));
 		const auto& model = game.map.remains.back();
 		for (unsigned i=1;i<7;++i)
 			for (unsigned j=0;j<16;++j)

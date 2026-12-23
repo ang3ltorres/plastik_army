@@ -67,6 +67,17 @@ struct Deposit
 	unsigned Model() const;
 };
 
+// Small chips follow a ballistic arc and bounce once. Only settled
+// material gets a pickup ID, so trucks never target a moving object.
+struct FlyingClump
+{
+	simplegl::Vec3 previous, position, velocity;
+	simplegl::Color tint;
+	float size, spin;
+	int worth, age{};
+	bool bounced{};
+};
+
 // The detailed mesh and rigid bodies live for the first five seconds only.
 struct Remains
 {

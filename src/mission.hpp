@@ -64,6 +64,8 @@ struct Building
 	int nextShot{};
 	int project{}; // Active foundations are targets but provide no services.
 	bool Ready() const { return health>0 && !project; }
+	// Round up the intact fraction so small hits accumulate before a drop.
+	int Salvage() const { return (Cost(type)*health+MaxHealth()-1)/MaxHealth(); }
 	bool AcceptsCargo(unsigned team) const { return type==Structure::Depot && unsigned(side)==team && Ready(); }
 	simplegl::Vec3 SightOrigin() const;
 	Shot Sight(float yaw, float pitch) const;
@@ -289,7 +291,8 @@ struct Mission
 	void Activate(int index);
 	void Construct(unsigned side, Structure type, simplegl::Vec3 point, unsigned turns = 0);
 	void RefreshRoutes();
-	void DamageBuilding(std::size_t index, int damage);
+	void DamageBuilding(std::size_t index, int damage, std::optional<simplegl::Vec3> hit = {});
+	void ScatterPlastik(const Building& building, std::optional<simplegl::Vec3> hit, int worth);
 	void Strike(Team attacker, std::optional<std::size_t> body, simplegl::Vec3 hit, int damage, float blast);
 	void Defend(Building& turret);
 	void Eliminate(unsigned side);

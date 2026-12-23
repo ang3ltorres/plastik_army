@@ -352,7 +352,7 @@ static void RotateLaunch(DebrisPart& part, unsigned heading)
 	part.spin = rotate(part.spin);
 }
 
-void Map::Shatter(Vec3 point, Team team, Structure type, unsigned facing, GunPose gun)
+void Map::Shatter(Vec3 point, Team team, Structure type, unsigned facing, int worth, GunPose gun)
 {
 	const auto& model = structures[unsigned(type)];
 	Remains effect;
@@ -360,7 +360,7 @@ void Map::Shatter(Vec3 point, Team team, Structure type, unsigned facing, GunPos
 	effect.origin = point;
 	effect.tint = TeamColor(team);
 	effect.building = &model;
-	effect.worth = Cost(type);
+	effect.worth = worth;
 	effect.partCount = model.islands+unsigned(model.blocks.size());
 	std::array<DebrisPart,10> parts;
 	for (unsigned i=0;i<effect.partCount;++i)
@@ -458,8 +458,85 @@ void Map::Spill(Vec3 point, int worth, Color tint)
 	pool->worth += worth;
 }
 
+static constexpr float gravity = 32.f;
+
+void Mission::ScatterPlastik(const Building& b, std::optional<Vec3> impact, int worth)
+{
+	auto& random = map.clumpRandom;
+	const auto offset = impact.value_or(b.point)-b.point;
+	const bool directed = offset.x*offset.x+offset.z*offset.z>.01f;
+	const float heading = directed ? std::atan2(offset.x,offset.z) : Roll(random,0,6.28f);
+	const float radius = b.Radius();
+	const float height = std::clamp(offset.y,.55f,b.Height());
+	const Vec3 contact{std::clamp(offset.x,-radius,radius),height,std::clamp(offset.z,-radius,radius)};
+	const auto tint = TeamColor(Team(b.side));
+	const int count = std::min(3,1+worth/4);
+	for (int i=0;i<count;++i)
+	{
+		// Spread from the struck face. Hits smaller than one plastik still
+		// throw a tiny fleck, but have no material to deposit yet.
+		const float angle = heading+Roll(random,-1.45f,1.45f);
+		const Vec3 out{std::sin(angle),0,std::cos(angle)};
+		const auto edge = out*(1.f/std::max(std::abs(out.x),std::abs(out.z)));
+		const auto start = b.point+(directed ? contact : edge*radius+Vec3{0,height,0});
+		const auto aim = b.point+edge*(HalfFootprint(b.type)+Roll(random,3.f,6.f));
+		const auto landing = Ground(aim,true);
+		const int share = worth/count+int(i<worth%count);
+		// Bound the draw cost during a barrage without losing any salvage.
+		if (map.clumps.size()>=128)
+		{
+			map.Spill(landing,share,tint);
+			continue;
+		}
+		const float flight = Roll(random,.55f,.82f);
+		// Leave the last part of horizontal travel for the bounce.
+		auto velocity = (landing-start)*(.88f/flight);
+		velocity.y = (landing.y-start.y)/flight+.5f*gravity*flight;
+		const float size = (share ? .72f+.09f*float(std::min(share,6)) : .43f)*Roll(random,.83f,1.17f);
+		map.clumps.push_back({start,start,velocity,tint,size,Roll(random,-17.f,17.f),share});
+	}
+}
+
+void Map::StepClumps()
+{
+	constexpr float dt = 1.f/Remains::rate;
+	std::erase_if(clumps,[&](FlyingClump& chip) {
+		++chip.age;
+		chip.previous = chip.position;
+		chip.velocity.y -= gravity*dt;
+		chip.position = chip.position+chip.velocity*dt;
+		const float floor = yard.Surface(chip.position).y+.28f*chip.size;
+		if (chip.position.y>floor) return false;
+		if (!chip.bounced)
+		{
+			chip.position.y = floor;
+			chip.velocity = chip.velocity*.38f;
+			chip.velocity.y = std::abs(chip.velocity.y);
+			chip.bounced = true;
+			return false;
+		}
+		auto point = chip.position;
+		if (!Yard::Contains(point) || navigation.blocked[unsigned(navigation.Index(point))])
+			point = navigation.NearestOpen(point);
+		Spill(point,chip.worth,chip.tint);
+		return true;
+	});
+}
+
 void Map::DrawDeposits(const DrawContext& context) const
 {
+	for (const auto& chip : clumps)
+	{
+		const auto at = chip.previous+(chip.position-chip.previous)*context.interpolation;
+		const float angle = chip.spin*(float(chip.age)-1+context.interpolation)/Remains::rate;
+		const float s = chip.size;
+		const auto shadow = yard.Surface(at)+Vec3{0,.035f,0};
+		context.DrawMesh(puddle,translation(shadow)*scaling({s*.37f,1,s*.37f}),{99,80,42},false);
+		const auto pose = translation(at)*rotation_y(angle)*rotation_x(angle*1.4f)*
+			scaling({s,2.8f*s,s})*translation({0,-.115f,0});
+		const auto lift = [](int c) { return std::uint8_t(std::min(255,12+c*5/4)); };
+		context.DrawMesh(blobs[0],pose,{lift(chip.tint.r),lift(chip.tint.g),lift(chip.tint.b)},false);
+	}
 	for (const auto& pool : deposits)
 	{
 		const float size = pool.Width();
@@ -482,6 +559,7 @@ void Map::Step(std::span<const std::unique_ptr<Player>> pilots)
 	for (auto* unit : units) check(*unit,unit->heading+std::numbers::pi_v<float>);
 
 	physics.step();
+	StepClumps();
 	for (auto& effect : remains)
 		if (++effect.age==Remains::freeze) Melt(effect);
 	std::erase_if(remains,[](const Remains& effect) { return effect.age>=Remains::freeze; });
