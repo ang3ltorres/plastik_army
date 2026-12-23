@@ -4,6 +4,8 @@
 
 One Linux King of the Hill mission with a 20-minute limit. Four armies share finite supplies and can build on any clear, accessible ground. The player can command a squad, operate a building, ride or drive a vehicle, and take direct control of infantry. The backyard, units, effects and audio use privately converted prototype content. The demo supports solo play with five AI settings and eight players over LAN. See [game design](GAME_DESIGN.md) for the actual rules and controls.
 
+Recruits and vehicles now leave their production buildings in play. Each 3 × 3 depot serves one truck at a time. Attacking a facility while it is occupied can destroy both the building and the unit.
+
 ## Next milestones
 
 1. **Human playtesting.** Observe first-time players through their first collector loss, first ramp assault and one restart. Measure how soon they can field a dozer, understand the objective and recover from setbacks. Rebalance only after comparing several starts and seeds.

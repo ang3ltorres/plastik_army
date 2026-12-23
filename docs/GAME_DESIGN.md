@@ -59,7 +59,9 @@ There are 20 finite objects, including toy guns, robots, watches and dog bowls. 
 
 Hits on foundations and finished buildings throw team-colored clumps from the impact. They tumble and bounce before trucks can pick them up. Small hits may throw a fleck before enough damage has accumulated to release a whole unit of plastik. A completed depot that loses 9 of its 36 HP releases 15 of its original 60 plastik. Destroying it then leaves 45 in the wreck.
 
-Only a completed friendly resource depot can unload a dump truck and credit your treasury. Neither HQ accepts deliveries. Green rays show loading and gold rays show unloading. If your last depot falls, loaded trucks keep their cargo and wait for another reachable depot. Keep 60 plastik and a bulldozer available to rebuild.
+Only a completed friendly resource depot can unload a dump truck and credit your treasury. Neither HQ accepts deliveries. Green rays show loading and gold rays show unloading. If your last depot falls, loaded trucks outside the building keep their cargo and wait for another reachable depot. Keep 60 plastik and a bulldozer available to rebuild.
+
+Leave room at both ends of the striped platform. Automatic trucks use the same entrance, line up under the suction head, tip their beds and drive down the far ramp. With one open end they back out. When driving, stop at either open ramp to let the depot take over. The whole crossing takes 5.3 seconds. The bank receives the load when the pump finishes, before the truck leaves.
 
 A truck holds **100 plastik**. It extracts 10 plastik per second from both objects and stains. A 12-plastik stain takes 1.2 seconds. A truck already carrying 85 needs only 1.5 seconds to fill from a larger source. The stock counter drops as the bed fills, and an interrupted truck keeps every unit it has collected.
 
@@ -67,7 +69,7 @@ Automatic trucks choose the safe, reachable source closest to their unloading de
 
 After a partial pickup, an automatic truck checks for another safe object or salvage pile within six cells (24 m). It repeats this after each pickup until full, out of nearby sources or under fire. Long detours around obstacles do not qualify. If destroyed, a truck leaves 45 plastik from its chassis plus every unit still in its bed. A full truck leaves 145, enough for two trips.
 
-Select trucks with **8**. The order line connects each truck to the object or pile it is collecting, then to its delivery depot. Right-click an object or pile to collect it, or a depot to immediately return a partial load. **J** resumes automatic hauling and **H** stops it. You can also possess a truck and park beside a source or a depot.
+Select trucks with **8**. The order line connects each truck to the object or pile it is collecting, then to its delivery depot. Right-click an object or pile to collect it, or a depot to immediately return a partial load. **J** resumes automatic hauling and **H** stops it. You can also possess a truck and park beside a source or at an open unloading ramp.
 
 ## Construction
 
@@ -85,7 +87,7 @@ Select one or more bulldozers, choose a building and left-click to place it. **R
 
 | Key | Building | Cells | Plastik | Purpose |
 | --- | --- | --- | ---: | --- |
-| G | Depot | 1 × 1 | 60 | Required for unloading. Forward depots shorten the return trip |
+| G | Depot | 3 × 3 | 60 | Required for unloading. Forward depots shorten the return trip |
 | L | Sandbag wall | 1 × 1 | 12 each | Click one or drag a straight line across clear cells. The dozer builds it section by section |
 | T | Field clinic | 2 × 2 | 45 | Restore 1 health or 2 armor and one spare magazine every five seconds |
 | E | Ammo tent | 1 × 1 | 35 | Restore one spare magazine per weapon every half second |
@@ -119,6 +121,10 @@ The panel combines every available unit and upgrade into one set of cards. The s
 - **Shift-click** a card to order one per eligible factory, up to your remaining plastik and team slots. For example, with three barracks and two airfields, Shift-click Grunt and then Helicopter to start five orders in parallel.
 - **Right-click a card** to refund one matching order. Waiting orders go first. If every matching order is active, the least advanced one is cancelled.
 - **Right-click open ground** on the field or minimap to send new units from every selected factory to that point. Select an individual building to give it a separate rally again.
+
+Watch the mold split open as a recruit runs out of the barracks. The garage lifts its press for new vehicles. Give a rally order before delivery or wait until the unit clears the exit to take control.
+
+A collapsing factory or depot kills its occupant while the center of the unit is inside the footprint. Waiting trucks and units already outside survive the collapse. A destroyed truck leaves its chassis value plus any undelivered cargo. Trained units inside the building count as casualties. Orders still in the queue are refunded.
 
 If the front exit is blocked, infantry and vehicles try nearby lanes on all four sides. Ground units need a route to their rally. If every lane is blocked, the factory keeps the paid order and retries once a second. Open a gap or change the rally point to resume delivery. Losing a building refunds only its own pending orders.
 
