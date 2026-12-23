@@ -145,7 +145,7 @@ static void checks(Game& game)
 	std::puts("routes, possession, shots, simultaneous orders, Sarge, recovery, casting, land, depots, flags, draw, defeat, victory and restart passed");
 }
 
-static void weaponColors(Game& game)
+static void teamColors(Game& game)
 {
 	using namespace simplegl;
 	auto& player = game.mission.Local();
@@ -173,7 +173,43 @@ static void weaponColors(Game& game)
 			if (team==Team::Tan) assert(r>g && g>b);
 			if (team==Team::Gray) assert(r==g && g==b);
 		}
-	std::puts("first-person and held rifle pixels match all four teams");
+	// Uniform white light isolates the tint from scene lighting. Allow small
+	// unpainted details such as the helipad markings and depot cross.
+	const Vec3 above{0,18,10};
+	const auto overview = perspective(.88f,aspect,.1f,50)*look_at(above,{});
+	const PhongLighting flat{.ambient=1,.diffuse=0,.specular=0};
+	const DrawContext world{game.scene,overview,above,flat,1,{},player.weapon_view,0};
+	const auto check = [&](Team team, auto draw) {
+		game.renderer.begin({0,0,0});
+		draw();
+		game.renderer.read_pixels(pixels);
+		game.renderer.end();
+		const auto tint = TeamColor(team);
+		int visible=0, matched=0;
+		for (auto c : pixels)
+		{
+			if (c.r+c.g+c.b<30) continue;
+			++visible;
+			// Ratios survive texture shading. Allow rounding to eight bits.
+			if (std::abs(c.r*tint.g-c.g*tint.r)<=255 &&
+				std::abs(c.b*tint.g-c.g*tint.b)<=255) ++matched;
+		}
+		assert(visible>100 && matched*2>visible);
+	};
+	for (auto team : default_teams)
+	{
+		for (unsigned i=0;i<std::size(fleet);++i)
+		{
+			Tank vehicle(i ? *game.map.models[i-1] : game.map.tank,{},VehicleKind(i));
+			vehicle.team = team;
+			check(team,[&]{ vehicle.Draw(world); });
+		}
+		for (auto& building : game.map.structures)
+			check(team,[&]{ building.Draw(world,game.map.cube,{},TeamColor(team),0,false); });
+		SoldierAnimation animation;
+		check(team,[&]{ animation.Draw(world,game.map.soldier,{},TeamColor(team),Weapon::Rifle,Motion::Standing,0); });
+	}
+	std::puts("Soldiers, rifles, all vehicles and buildings match all four teams");
 }
 
 static void demolition(Game& game)
@@ -687,7 +723,7 @@ int main(int argc, char** argv)
 		return 0;
 	}
 	if (std::string_view(argv[1])=="camera") { cameraControls(game); return 0; }
-	if (std::string_view(argv[1])=="colors") { weaponColors(game); return 0; }
+	if (std::string_view(argv[1])=="colors") { teamColors(game); return 0; }
 	if (std::string_view(argv[1])=="demolition") { demolition(game); return 0; }
 	if (std::string_view(argv[1])=="controls") { barracksControls(game); return 0; }
 	if (std::string_view(argv[1])=="shop") { vehicleShop(game); return 0; }

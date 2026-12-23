@@ -24,21 +24,21 @@ Vehicle::Vehicle(simplegl::Vec3 position, float speed, float turn_speed) :
 
 TankModel::TankModel(simplegl::Renderer3D& renderer, const char* path)
 {
-	const auto data = simplegl::load_gltf(path, {.load_normals = true, .load_textures = true, .root_node = "base"});
-	base = renderer.create_mesh(data);
+	auto data = simplegl::load_gltf(path, {.load_normals = true, .load_textures = true, .root_node = "base"});
+	base = CreateTeamMesh(renderer,data);
 	half_extent = (data.bounds.max - data.bounds.min) * (scale * 0.5f);
 	hull_center = (data.bounds.min + data.bounds.max) * (scale * 0.5f);
 	// The rendered hull turns 180 degrees to face patrol forward.
 	hull_center.x = -hull_center.x;
 	hull_center.z = -hull_center.z;
 
-	const auto turret_data = simplegl::load_gltf_root(path, {.load_normals = true, .load_textures = true,
+	auto turret_data = simplegl::load_gltf_root(path, {.load_normals = true, .load_textures = true,
 		.root_node = "turret"});
-	const auto cannon_data = simplegl::load_gltf_root(path, {.load_normals = true, .load_textures = true,
+	auto cannon_data = simplegl::load_gltf_root(path, {.load_normals = true, .load_textures = true,
 		.root_node = "cannon"});
 	bounds = {data.bounds,turret_data.mesh.bounds,cannon_data.mesh.bounds};
-	turret = renderer.create_mesh(turret_data.mesh);
-	cannon = renderer.create_mesh(cannon_data.mesh);
+	turret = CreateTeamMesh(renderer,turret_data.mesh);
+	cannon = CreateTeamMesh(renderer,cannon_data.mesh);
 	turret_rest = turret_data.transform;
 	cannon_rest = cannon_data.transform;
 
@@ -198,11 +198,7 @@ void Tank::Draw(const DrawContext& context) const
 {
 	if (!armor) return;
 	const auto matrices = PartTransforms(context.interpolation);
-	auto tint = TeamColor(team);
-	// RTS textures carry baked shading. Keep team paint readable in shadow.
-	tint.r = std::uint8_t(std::min(255,40+int(tint.r)));
-	tint.g = std::uint8_t(std::min(255,40+int(tint.g)));
-	tint.b = std::uint8_t(std::min(255,40+int(tint.b)));
+	const auto tint = TeamColor(team);
 	context.DrawMesh(parts.base,matrices[0],tint,kind == VehicleKind::Tank);
 	context.DrawMesh(parts.turret,matrices[1],tint,kind == VehicleKind::Tank);
 	context.DrawMesh(parts.cannon,matrices[2],tint,kind == VehicleKind::Tank);

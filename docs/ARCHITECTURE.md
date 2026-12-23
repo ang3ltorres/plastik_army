@@ -45,3 +45,7 @@ The host orders commands and advances the 60 Hz clock. Every peer simulates the 
 orders.cpp converts a local selection to an 18-bit team-relative mask. The host assigns the sender slot from the connection. Game::Execute validates the command against current simulation state, including possession, costs, target team and available units. Every slot has a Player capsule and shares the same weapon meshes. SquadMember::Actor identifies the current combatant for damage, targeting, supply and capture. The pilots run in stable slot order. Local input and drawing must never change gameplay state outside this path.
 
 multiplayer.cpp retains ordered changes and periodic checksums for one round. Late joins receive the seed and replay batches of records up to the committed tick. Input and old sounds are suppressed during catch-up. A disconnect releases the pilot and returns an unoccupied team to AI planning. Every 120 ticks clients compare a sample of gameplay state with the host. A mismatch ends that client with the offending tick. There is no automatic state correction or host migration.
+
+## Team paint
+
+CreateTeamMesh in world.cpp assigns a simplegl texture upload callback for vehicles, weapons and buildings. NeutralPaint takes the brightest channel and lifts midtones while preserving alpha. The conversion runs before mip generation. The original GLBs stay unchanged. Draw calls supply TeamColor through the existing GLES tint uniform. Infantry already uses an untextured neutral skinned mesh. Keep new team meshes free of baked vertex colors.

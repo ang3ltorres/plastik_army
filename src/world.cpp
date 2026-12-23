@@ -4,6 +4,25 @@
 #include <cmath>
 #include <numbers>
 
+// The brightest channel retains the shading of saturated paint (especially
+// the green wings). Lift midtones without clipping rivets or raised edges.
+static void NeutralPaint(std::span<unsigned char> pixels)
+{
+	for (std::size_t i=0;i<pixels.size();i+=4)
+	{
+		const int value = std::max({pixels[i],pixels[i+1],pixels[i+2]});
+		const auto shade = static_cast<unsigned char>(value+value*(255-value)/340);
+		pixels[i] = pixels[i+1] = pixels[i+2] = shade;
+	}
+}
+
+simplegl::Mesh3D CreateTeamMesh(simplegl::Renderer3D& renderer, simplegl::MeshData& data)
+{
+	// One neutral mesh for all armies. The draw call supplies the current owner.
+	for (auto& texture : data.textures) texture.process_rgba = NeutralPaint;
+	return renderer.create_mesh(data);
+}
+
 void DrawContext::DrawMesh(const simplegl::Mesh3D& mesh, const simplegl::Mat4& transform,
 	simplegl::Color tint, bool cull_back_faces) const
 {

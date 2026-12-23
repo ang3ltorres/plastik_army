@@ -223,7 +223,7 @@ void BuildingModel::Load(Renderer3D& renderer, const std::string& path, Structur
 		throw std::runtime_error("HQ mesh is missing a breakaway component");
 	if (barracks && islands!=unsigned(BarracksPart::Count))
 		throw std::runtime_error("Barracks mesh is missing a breakaway component");
-	mesh = renderer.create_mesh(data);
+	mesh = CreateTeamMesh(renderer,data);
 }
 
 static Mat4 Orientation(unsigned facing)

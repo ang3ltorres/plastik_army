@@ -8,6 +8,8 @@
 #include <optional>
 #include <random>
 
+simplegl::Mesh3D CreateTeamMesh(simplegl::Renderer3D& renderer, simplegl::MeshData& data);
+
 struct DrawContext
 {
 	simplegl::Renderer3D& renderer;

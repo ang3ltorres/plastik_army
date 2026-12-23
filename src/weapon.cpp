@@ -174,7 +174,8 @@ WeaponView::WeaponView(simplegl::Renderer3D& scene, const char* rifle_path)
 	{
 		if (i == unsigned(Weapon::Auto)) continue;
 		const auto path = folder / (std::string(arsenal[i].mesh)+".glb");
-		meshes[i] = scene.create_mesh(simplegl::load_gltf(path.c_str(), {.load_normals = true, .load_textures = true}));
+		auto data = simplegl::load_gltf(path.c_str(), {.load_normals = true, .load_textures = true});
+		meshes[i] = CreateTeamMesh(scene,data);
 	}
 }
 

@@ -11,3 +11,5 @@ If barracks.glb changes, inspect the seven assemblies in BarracksParts and rerun
 Keep source and converted assets private. Run tools/rts_assets.py using the private extract to regenerate the ten RTS GLBs. The older tools/arsenal.py vehicle output would overwrite newer models. Keep the backups. Review licensing before distribution.
 
 If the HQ model or conversion scale changes, verify HeadquartersPart against the original component bounds. Run the demolition check and inspect both base orientations.
+
+When adding team assets, run the colors check and compare all four teams at command zoom. Ensure textured additions use CreateTeamMesh. Keep environmental props on the normal upload path.

@@ -102,3 +102,7 @@ Added combined mouse steering, anchored zoom, orbit, perspective picking and rev
 ## 2026-12-22 • Barracks destruction
 
 Reproduced floating shards from centroid cuts in a muted rendered fixture. Grouped complete connected shells of barracks_mold into seven Jolt bodies at load time and rotated local impulses for both HQ and barracks. Captured the intact building, launch and landing. The four-orientation regression checks initial pose agreement, component dimensions, slab and stack height, and lateral separation before freezing. All nine short checks passed.
+
+## 2026-12-22 • Team paint
+
+The plane had baked green paint. Neutralized textures during upload across vehicles, weapons and buildings and removed the vehicle tint offset. Inspected side-by-side renders of all four armies on planes, helicopters, HQs and barracks. The simplegl mesh tests and nine muted checks passed. Extended colors to check infantry, all vehicle types and all buildings under white light and reran it successfully.
