@@ -8,7 +8,7 @@ bool Command::Valid() const
 	if (!std::isfinite(x) || !std::isfinite(z) || std::abs(x)>512 || std::abs(z)>512) return false;
 	switch (action)
 	{
-	case Action::Train: return arg>=-1 && arg<int(std::size(fleet));
+	case Action::Train: return arg>=-int(Rank::Sarge) && arg<int(std::size(fleet));
 	case Action::Build: return target>=0 && target<4 && arg>=0 && arg<=int(Structure::HQ);
 	case Action::Equip: return arg>=0 && arg<int(std::size(arsenal));
 	case Action::Rally: return arg>=0 && arg<=int(Facility::HQ);
@@ -127,16 +127,20 @@ static void StrategicOrder(Game& game, int side, Command command)
 		break;
 	case Action::Supply: m.Supply(side); break;
 	case Action::Haul: m.Dispatch(unsigned(side),command.Mask(),arg,command.target); break;
+	case Action::Upgrade:
+		if (!m.Upgrade(unsigned(side))) m.Notify("Check upgrade queue and PLASTIK");
+		break;
 	case Action::Train:
 	{
 		Recruitment order;
 		if (arg>=0) order.vehicle = VehicleKind(arg);
+		else order.rank = Rank(-arg-1);
 		auto& site = army.Site(order.vehicle ? Factory(*order.vehicle) : Facility::Barracks);
 		if (!site.built) return;
 		if (site.Full()) m.Notify("Production queue full");
 		else if (!army.HasSlot()) m.Notify("Unit slots full");
 		else if (army.plastik<order.Cost()) m.Notify("Need "+std::to_string(order.Cost())+" PLASTIK");
-		else if (!order.vehicle) m.Recruit(side);
+		else if (!order.vehicle) m.Recruit(side,order.rank);
 		else if (!m.Purchase(side,*order.vehicle,site.rally)) m.Notify("Choose a clear rally point");
 		break;
 	}

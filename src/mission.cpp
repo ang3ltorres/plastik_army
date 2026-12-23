@@ -111,16 +111,16 @@ Mission::Mission(Map& world, WeaponView& weapons, unsigned count) :
 		member.enlisted = int(slot) < armies[side].strength;
 		if (!member.enlisted) Park(unit);
 		unit.pace = .45f;
-		unit.sarge = slot==0;
-		if (unit.sarge)
+		unit.rank = slot==0 ? Rank::Sarge : Rank::Grunt;
+		if (unit.rank==Rank::Sarge)
 		{
 			unit.health = unit.MaxHealth();
-			unit.Equip(Weapon::M60);
+			unit.Equip(Spec(unit.rank).weapon);
 		}
 		unit.heading = std::atan2(Front(Facing(side,0)).x,Front(Facing(side,0)).z);
 		member.order.goal = member.Position();
 		member.groups = slot==0 ? 128u : slot <= 2 ? 1u : 2u;
-		member.selected = !side && member.enlisted && !unit.sarge;
+		member.selected = !side && member.enlisted && unit.rank!=Rank::Sarge;
 	}
 	// All sides get one piloted truck, so the economy is working at launch.
 	for (unsigned side=0;side<armies.size();++side)
@@ -196,7 +196,8 @@ Vec3 Mission::Ground(Vec3 point, bool tank) const
 // Control borrows a soldier's combat state. Only one capsule can be live at a time.
 static void Transfer(ArmyMen& from, ArmyMen& to, Vec3 point)
 {
-	to.sarge = from.sarge;
+	to.rank = from.rank;
+	to.shotAge = from.shotAge;
 	to.pace = from.pace;
 	to.health = from.health;
 	to.attacker = from.attacker;
@@ -348,7 +349,7 @@ void Mission::Board(Player& player)
 bool Force::HasSlot() const
 {
 	int reserved = strength + (sargeWait>0);
-	for (const auto& site : sites) reserved += int(site.queue.size());
+	for (const auto& site : sites) reserved += int(site.queue.size()) - site.Upgrading();
 	return !eliminated && reserved<Map::teamSize;
 }
 
@@ -406,13 +407,19 @@ void Mission::Deliver(unsigned side, ProductionSite& site, float dt)
 		return;
 	}
 	auto point = map.yard.Surface(site.yard);
-	if (!order.vehicle)
+	if (!order.vehicle && !order.upgrade)
 	{
 		const auto facing = buildings[site.building].facing;
 		const float lane = -7.f+2.f*float(force.trained%7);
 		point = Ground(site.point+Front(facing)*8.f+Front(facing+1)*lane)+Vec3{0,.05f,0};
 	}
-	Deploy(side,order,point,site.rally);
+	if (order.upgrade)
+	{
+		site.upgraded = true;
+		sounds.push_back({SoundEvent::Complete,site.point});
+		if (side==Side()) Notify("Super barracks ready   /   Specialists unlocked");
+	}
+	else Deploy(side,order,point,site.rally);
 	site.queue.erase(site.queue.begin());
 	site.production = site.queue.empty() ? 0.f : float(site.queue.front().Seconds());
 	if (!Human(side) && ticks>=45*60) Plan();
@@ -444,17 +451,31 @@ bool Mission::Reinforce(int side)
 	return Purchase(side,kind,site.rally);
 }
 
-void Mission::Recruit(int side)
+bool Mission::Recruit(int side, Rank rank)
 {
 	auto& force = armies[unsigned(side)];
-	if (!force.Site(Facility::Barracks).built) return;
-	if (!force.HasSlot() || force.Site(Facility::Barracks).Full() || force.plastik < Recruitment{}.Cost())
+	auto& site = force.Site(Facility::Barracks);
+	const Recruitment order{.rank=rank};
+	if (rank>=Rank::Sarge || !site.built || !force.HasSlot() || site.Full() || force.plastik<order.Cost()) return false;
+	if (rank>=Rank::Bazooka && !site.upgraded)
 	{
-		if (unsigned(side)==Side()) Notify(!force.HasSlot() ? "Team at capacity" : force.Site(Facility::Barracks).Full() ? "Barracks queue full" : "Need 40 PLASTIK");
-		return;
+		if (unsigned(side)==Side()) Notify("Upgrade to Super barracks first");
+		return false;
 	}
-	force.Enqueue({});
-	if (unsigned(side)==Side()) Notify("Rifleman ordered at the barracks");
+	force.Enqueue(order);
+	if (unsigned(side)==Side()) Notify(std::string(order.Name())+" ordered");
+	return true;
+}
+
+bool Mission::Upgrade(unsigned side)
+{
+	auto& force = armies[side];
+	auto& site = force.Site(Facility::Barracks);
+	const Recruitment upgrade{.upgrade=true};
+	if (!site.built || site.upgraded || site.Upgrading() || site.Full() || force.plastik<upgrade.Cost()) return false;
+	force.Enqueue(upgrade);
+	if (side==Side()) Notify("Super barracks upgrade queued");
+	return true;
 }
 
 // Overlapping service zones never stack. A clinic replaces one spare per pulse.
@@ -647,7 +668,7 @@ void Mission::Act(int index)
 	// Explicit attacks stop at firing range. Other troops fire on visible
 	// structures opportunistically while carrying out their original order.
 	const auto excluded = tank ? std::span<const std::size_t>(tank->colliders) : std::span<const std::size_t>{};
-	const float reach = tank ? 56.f : 34.f;
+	const float reach = tank ? 56.f : Spec(unit.rank).reach;
 	Vec3 aim{};
 	float best = reach;
 	const auto sight = [&](const Building& b) {
@@ -690,8 +711,8 @@ void Mission::Act(int index)
 	else
 	{
 		if (!ArmyMen::StanceFor(unit.motion).upright) (void)unit.TrySetMotion(Motion::Standing);
-		if (unit.equipped_weapon == Weapon::None || (!unit.rounds && !unit.magazines && !unit.reload))
-			unit.Equip(Weapon::Rifle);
+		if (unit.equipped_weapon==Weapon::None && unit.rank!=Rank::Sweeper)
+			unit.Equip(Spec(unit.rank).weapon);
 		const auto motion = distance < 0.9f ? Motion::Standing : distance < 12 ? Motion::Walking : Motion::Running;
 		unit.motion = motion;
 		if (motion == Motion::Standing) unit.brain.velocity = {};
@@ -706,7 +727,7 @@ void Mission::Act(int index)
 	}
 
 	// A human captain only fires at an explicit focus target or under direct control.
-	if ((tank && !tank->Armed()) || (Captain(index) && order.focus<0 && !firing)) return;
+	if ((!tank && !reach) || (tank && !tank->Armed()) || (Captain(index) && order.focus<0 && !firing)) return;
 	// Focus orders take priority only with a clear shot. A hull hit is valid
 	// when the target is the tank itself, never through cover.
 	for (int i = 0; !firing && i < int(roster.size()); ++i)
@@ -743,10 +764,11 @@ void Mission::Act(int index)
 	{
 		unit.heading = heading;
 		if (unit.brain.cooldown > 0) return;
-		if (auto shot = unit.FireRifle(eye,aim,true,map.rifle_random))
+		if (auto shot = unit.FireRifle(eye,aim,true,map.rifle_random,true))
 		{
 			map.shots.push_back(*shot);
-			unit.brain.cooldown = unit.rounds%3 ? .32f : 1.5f;
+			const bool rapid = unit.equipped_weapon==Weapon::M60;
+			unit.brain.cooldown = unit.rounds%(rapid ? 7 : 3) ? (rapid ? .14f : .32f) : 1.3f;
 		}
 	}
 }
@@ -973,7 +995,7 @@ void Mission::Casualty(unsigned id)
 	}
 	if (tank && tank->Builder()) --force.builders;
 	--force.strength;
-	if (unit.sarge && force.Site(Facility::HQ).built) force.sargeWait = 30.f;
+	if (unit.rank==Rank::Sarge && force.Site(Facility::HQ).built) force.sargeWait = 30.f;
 	unit.health = 0;
 	unit.brain = {};
 	Park(unit);
@@ -993,9 +1015,11 @@ void Mission::Deploy(unsigned side, Recruitment order, Vec3 point, Vec3 rally)
 	if (free==first+squad) return;
 	auto& member = *free;
 	auto& unit = *member.soldier;
+	unit.rank = order.rank;
 	unit.ResetAt(point);
 	unit.brain = {};
 	unit.animation = {};
+	unit.animation.phase_offset = double(free-roster.begin())*1.367;
 	unit.heading = std::atan2(Front(Facing(side,0)).x,Front(Facing(side,0)).z);
 	member.groups = 2u;
 	if (order.vehicle)
@@ -1015,7 +1039,7 @@ void Mission::Deploy(unsigned side, Recruitment order, Vec3 point, Vec3 rally)
 	{
 		unit.parked = false;
 		member.order = {rally};
-		if (unsigned(side)==Side()) Notify("Rifleman ready   /   Group 2");
+		if (unsigned(side)==Side()) Notify(std::string(order.Name())+" ready   /   Group 2");
 	}
 	member.enlisted = true;
 	++force.strength;

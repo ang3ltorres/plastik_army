@@ -259,7 +259,7 @@ void Game::DrawPanel(const DrawContext& context)
 			if (!scale) { if (u.selected) ++selected; continue; }
 			const float r = u.tank ? std::max(9.f,4.7f*scale) : std::max(6.f,.75f*scale);
 			// At table scale the infantry meshes are only a few pixels tall.
-			if (!u.tank && u.soldier->sarge)
+			if (!u.tank && u.soldier->rank==Rank::Sarge)
 			{
 				rect(p.x-8,p.y-11,16,18,ink);
 				text(p.x,p.y-14,"S",u.soldier->team==Team(m.Side()) ? gold : color);
@@ -297,8 +297,11 @@ void Game::DrawPanel(const DrawContext& context)
 				}
 			}
 			const float hp = u.tank ? float(u.tank->armor)/float(u.tank->spec.armor) : float(u.Actor().health)/float(u.soldier->MaxHealth());
-			rect(p.x-r-1,p.y-r-11,2*r+2,5,ink);
-			rect(p.x-r,p.y-r-10,2*r*hp,3,color);
+			// At low orbit angles a bar tied to the feet would cover the face.
+			const float top = u.tank ? p.y-r : std::min(p.y-r,Project(u.Position()+Vec3{0,2.04f,0}).y);
+			const float bar = std::min(32.f,r);
+			rect(p.x-bar-1,top-11,2*bar+2,5,ink);
+			rect(p.x-bar,top-10,2*bar*hp,3,color);
 		}
 		for (const auto& shot : shot_effects.projectiles)
 		{
@@ -345,7 +348,7 @@ void Game::DrawPanel(const DrawContext& context)
 		else if (selectedSite)
 		{
 			const auto& site = army.sites[unsigned(*selectedSite)];
-			const auto* name = siteNames[unsigned(*selectedSite)];
+			const auto* name = site.upgraded ? "Super barracks" : siteNames[unsigned(*selectedSite)];
 			if (!site.queue.empty())
 				std::snprintf(buf,sizeof buf,"%s   /   %s   %.1fs   /   Queue %zu of %u   /   Right click to set rally",
 					name,site.queue.front().Name(),double(site.production),site.queue.size(),ProductionSite::queueLimit);
@@ -406,17 +409,18 @@ void Game::DrawPanel(const DrawContext& context)
 				text(left+cell/2,top+5,prices[i] ? buf : construction[i],tint);
 				continue;
 			}
-			const char* name = commands[i];
-			const char* tip = hints[i];
+			const char* name = selectedSite ? "" : commands[i];
+			const char* tip = selectedSite ? "" : hints[i];
 			if (selectedSite)
 			{
 				const auto& site = army.sites[unsigned(*selectedSite)];
 				const auto order = TrainingOption(i);
-				name = order.vehicle ? order.Name() : "R   Rifleman";
-				const bool full = !army.HasSlot();
-				color = full || site.Full() || army.plastik<order.Cost() ? Color{170,176,177} : gold;
-				std::snprintf(buf,sizeof buf,"%d PLASTIK  /  %ds",order.Cost(),order.Seconds());
-				tip = full ? "Slots full" : site.Full() ? "Queue full" : buf;
+				name = order.Name();
+				const bool full = !order.upgrade && !army.HasSlot();
+				const bool pending = order.upgrade && site.Upgrading();
+				color = full || pending || site.Full() || army.plastik<order.Cost() ? Color{170,176,177} : gold;
+				std::snprintf(buf,sizeof buf,count>5 ? "%d P  /  %ds" : "%d PLASTIK  /  %ds",order.Cost(),order.Seconds());
+				tip = pending ? "Upgrading" : full ? "Slots full" : site.Full() ? "Queue full" : buf;
 			}
 			else if (!building && i==1 && army.boost>0)
 			{
@@ -546,7 +550,7 @@ void Game::DrawPanel(const DrawContext& context)
 				seat>=2 ? player.rounds : vehicle->shells,seat>=2 ? Spec(player.equipped_weapon).capacity : vehicle->spec.capacity,
 				(seat>=2 ? player.reload : vehicle->reload)>0 ? "RELOAD" : "");
 		}
-		else std::snprintf(buf,sizeof buf,"%s  HP %d/%d    /    %s   %d/%d    MAGS %d   %s",player.sarge ? "Sarge" : "Rifleman",player.health,player.MaxHealth(),
+		else std::snprintf(buf,sizeof buf,"%s  HP %d/%d    /    %s   %d/%d    MAGS %d   %s",Spec(player.rank).name,player.health,player.MaxHealth(),
 			Spec(player.equipped_weapon).name,player.rounds,Spec(player.equipped_weapon).capacity,player.magazines,player.reload>0?"RELOAD":"");
 		title(mid,570,buf,lime);
 		text(mid,607,defense ? "Mouse aim   Left fire   Right sight   Tab command" : seat>=2 ? "1-7 weapons   Mouse aim   R reload   E exit after landing" :
@@ -608,7 +612,7 @@ void Game::DrawPanel(const DrawContext& context)
 			const float y = 148+44*float(i);
 			const bool hover = mouse.x>=16 && mouse.x<212 && mouse.y>=y && mouse.y<y+44;
 			rect(20,y,188,41,hover ? Color{63,89,99} : Color{34,54,63});
-			text(114,y+9,i==7 ? "+500 PLASTIK" : i ? fleet[i-1].name : "Rifleman",
+			text(114,y+9,i==7 ? "+500 PLASTIK" : i ? fleet[i-1].name : "Grunt",
 				i==debugChoice ? lime : i==7 ? gold : paper);
 			if (i==debugChoice) rect(20,y,4,41,lime);
 		}

@@ -25,10 +25,10 @@ static Vec3 Scatter(std::minstd_rand& random, float speed)
 	return {Roll(random,-speed,speed),Roll(random,-speed,speed),Roll(random,-speed,speed)};
 }
 
-void Map::Fall(Vec3 feet, float yaw, Motion motion, Team team, Vec3 hit)
+void Map::Fall(Vec3 feet, float yaw, Motion motion, Team team, Vec3 hit, Rank rank)
 {
 	// Centers and pivots are in the Sarge mesh's bind space. Both arms share
-	// the Grip joint in this rig. The weapon is released when the soldier falls.
+	// the Grip joint in this rig. The weapon follows the arm.
 	struct Bone
 	{
 		const char* name;
@@ -50,6 +50,7 @@ void Map::Fall(Vec3 feet, float yaw, Motion motion, Team team, Vec3 hit)
 	};
 	Remains effect;
 	effect.origin = feet;
+	effect.rank = rank;
 	effect.scrapId = nextScrap--;
 	effect.worth = 12;
 	effect.tint = TeamColor(team);
@@ -429,7 +430,7 @@ void Map::Step(std::span<const std::unique_ptr<Player>> pilots)
 	const auto check = [&](ArmyMen& actor,float yaw) {
 		if (!actor.fallen) return;
 		if (actor.fallen->y < -30) { actor.fallen.reset(); return; }
-		Fall(*actor.fallen,yaw,actor.motion,actor.team,actor.lastHit);
+		Fall(*actor.fallen,yaw,actor.motion,actor.team,actor.lastHit,actor.rank);
 		actor.fallen.reset();
 		actor.lastHit = {};
 	};
@@ -445,16 +446,14 @@ void Remains::Draw(const Map& map, const DrawContext& context) const
 {
 	if (!vehicle && !building)
 	{
-		if (!bodies)
+		const auto& uniform = map.soldier.uniforms[unsigned(rank)];
+		if (!bodies) uniform.DrawPose(context,{},tint,transforms);
+		else
 		{
-			context.renderer.draw_lit(map.soldier.asset.mesh,{},context.view_projection,context.eye,context.light,
-				tint,false,context.fog,transforms,Dissolve());
-			return;
+			std::array<Mat4,10> palette;
+			for (unsigned i=0; i<palette.size(); ++i) palette[i] = Pose(i,context.interpolation);
+			uniform.DrawPose(context,{},tint,palette);
 		}
-		std::array<Mat4,10> palette;
-		for (unsigned i=0; i<palette.size(); ++i) palette[i] = Pose(i,context.interpolation);
-		context.renderer.draw_lit(map.soldier.asset.mesh,{},context.view_projection,context.eye,context.light,
-			tint,false,context.fog,palette,Dissolve());
 		return;
 	}
 

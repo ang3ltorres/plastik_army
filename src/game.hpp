@@ -75,8 +75,12 @@ public:
 	// Support buildings are append-only. Indices survive vector reallocation.
 	std::optional<std::size_t> selectedBuilding;
 	Structure PlacementType() const { return Structure(unsigned(placement)-unsigned(Placement::Depot)); }
-	int ActionCount() { return !selectedSite ? (mission.Builder(mission.Side()) ? 10 : 5) :
-		*selectedSite==Facility::Barracks ? 1 : 2; }
+	int ActionCount()
+	{
+		if (!selectedSite) return mission.Builder(mission.Side()) ? 10 : 5;
+		if (*selectedSite!=Facility::Barracks) return 2;
+		return mission.armies[mission.Side()].Site(*selectedSite).upgraded ? int(Rank::Sarge) : 4;
+	}
 	Recruitment TrainingOption(int button) const;
 	Placement placement{};
 	unsigned rotation{};

@@ -31,7 +31,7 @@ static void checks(Game& game)
 	{
 		const auto& member = m.roster[i];
 		const auto slot = i%Mission::squad;
-		assert(member.enlisted==(slot<3) && member.soldier->sarge==(slot==0));
+		assert(member.enlisted==(slot<3) && (member.soldier->rank==Rank::Sarge)==(slot==0));
 		assert(member.soldier->health==(slot ? 4 : 12));
 		if (!slot)
 		{
@@ -43,7 +43,7 @@ static void checks(Game& game)
 		}
 	}
 	game.ToggleControl(0);
-	assert(game.mission.Local().sarge && game.mission.Local().health==12);
+	assert(game.mission.Local().rank==Rank::Sarge && game.mission.Local().health==12);
 	game.mission.Local().Hit();
 	game.mission.Local().Equip(Weapon::None);
 	game.ToggleControl();

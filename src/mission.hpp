@@ -1,6 +1,7 @@
 #pragma once
 
 #include "map.hpp"
+#include <algorithm>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -76,18 +77,27 @@ struct Building
 	}
 };
 
-// Orders reserve one roster slot. Bulldozers use theirs for remote control.
+// Units reserve a roster slot as soon as they enter the queue. A building
+// upgrade occupies production time but needs no crew or population space.
 struct Recruitment
 {
-	std::optional<VehicleKind> vehicle;
-	int Cost() const { return vehicle ? fleet[unsigned(*vehicle)].price : 40; }
-	int Seconds() const { return !vehicle || Factory(*vehicle)==Facility::HQ ? 12 : *vehicle==VehicleKind::Jeep ? 16 : 24; }
-	const char* Name() const { return vehicle ? fleet[unsigned(*vehicle)].name : "Rifleman"; }
+	std::optional<VehicleKind> vehicle{};
+	Rank rank{};
+	bool upgrade{};
+	int Cost() const { return upgrade ? 125 : vehicle ? fleet[unsigned(*vehicle)].price : Spec(rank).price; }
+	int Seconds() const
+	{
+		if (upgrade) return 25;
+		if (!vehicle) return Spec(rank).seconds;
+		return Factory(*vehicle)==Facility::HQ ? 12 : *vehicle==VehicleKind::Jeep ? 16 : 24;
+	}
+	const char* Name() const { return upgrade ? "Super barracks" : vehicle ? fleet[unsigned(*vehicle)].name : Spec(rank).name; }
 };
 
 struct ProductionSite
 {
-	bool built{};
+	bool built{}, upgraded{};
+	bool Upgrading() const { return std::ranges::any_of(queue,&Recruitment::upgrade); }
 	std::size_t building{};
 	simplegl::Vec3 point{}, yard{}, rally{};
 	float production{};
@@ -229,7 +239,8 @@ struct Mission
 	void Act(int index);
 	void ClearLane(int index, simplegl::Vec3 travel);
 	void Notify(std::string message);
-	void Recruit(int side);
+	bool Recruit(int side, Rank rank = Rank::Grunt);
+	bool Upgrade(unsigned side);
 	void Produce(unsigned side, float dt);
 	void Deliver(unsigned side, ProductionSite& site, float dt);
 	void Deploy(unsigned side, Recruitment order, simplegl::Vec3 point, simplegl::Vec3 rally);

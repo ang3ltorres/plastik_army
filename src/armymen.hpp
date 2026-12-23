@@ -10,11 +10,48 @@
 
 class Tank;
 
+enum class Rank { Grunt, Grenadier, Sweeper, Bazooka, Gunner, Sniper, Mortar, Sarge };
+
+struct InfantrySpec
+{
+	const char* name;
+	const char* asset;
+	Weapon weapon;
+	int price, seconds, health;
+	float reach;
+};
+
+inline constexpr InfantrySpec infantry[]{
+	{"Grunt",          "grunt",         Weapon::Rifle,  40, 10,  4, 34},
+	{"Grenadier",      "grenadier",     Weapon::Frag,   50, 12,  4, 24},
+	{"Mine sweeper",   "minesweeper",   Weapon::None,   35,  9,  5,  0},
+	{"Bazooka man",    "bazooka",       Weapon::Bazooka,75, 16,  5, 51},
+	{"Machine gunner", "machinegunner", Weapon::M60,    70, 15,  6, 38},
+	{"Sniper",         "sniper",        Weapon::Sniper, 80, 17,  3, 76},
+	{"Mortar man",     "mortar",        Weapon::Mortar, 90, 18,  4, 68},
+	{"Sarge",          "sarge",         Weapon::M60,     0,  0, 12, 43}
+};
+constexpr const InfantrySpec& Spec(Rank rank) { return infantry[unsigned(rank)]; }
+static_assert(std::size(infantry)==unsigned(Rank::Sarge)+1);
+
+// Each original model carries its own equipment, skeleton and action clips.
+// Drivers and fallen soldiers follow the same compact ten-body physics rig.
+struct Uniform
+{
+	simplegl::AnimatedMesh asset;
+	std::array<unsigned,simplegl::max_skin_joints> bones{};
+	std::array<unsigned,4> actions{};
+	void Load(simplegl::Renderer3D& renderer, const char* path);
+	void DrawPose(const DrawContext& context, const simplegl::Mat4& root, simplegl::Color tint,
+		std::span<const simplegl::Mat4,10> physics) const;
+};
+
 struct SoldierModel
 {
 	SoldierModel(simplegl::Renderer3D& renderer, const char* path);
 	simplegl::AnimatedMesh asset;
 	simplegl::Mesh3D body, arms;
+	std::array<Uniform,std::size(infantry)> uniforms;
 	std::array<std::size_t, 5> clips;
 	std::size_t grip;
 	std::array<simplegl::Mat4,10> seated;
@@ -23,7 +60,7 @@ struct SoldierModel
 struct SoldierAnimation
 {
 	void Draw(const DrawContext& context, const SoldierModel& model, const simplegl::Mat4& body,
-		simplegl::Color tint, Weapon equipped, Motion motion, float kick, bool local = false);
+		simplegl::Color tint, Weapon equipped, Motion motion, float kick, Rank rank, float shotAge, bool local = false);
 	Motion current = Motion::Standing;
 	Motion previous = Motion::Standing;
 	double changed = -1;
@@ -52,9 +89,10 @@ public:
 	simplegl::Character character;
 	Team team;
 	Team attacker{};
-	bool sarge{};
+	Rank rank{};
+	float shotAge = 10;
 	float pace = 1;
-	int MaxHealth() const { return sarge ? 3*full_health : full_health; }
+	int MaxHealth() const { return Spec(rank).health; }
 	struct Ammo { int rounds = -1, magazines = 4; };
 	std::array<Ammo,std::size(arsenal)> inventory{};
 	void Equip(Weapon weapon);
@@ -75,7 +113,7 @@ public:
 	void ResetAt(simplegl::Vec3 point);
 	void Tick(float seconds);
 	[[nodiscard]] std::optional<Shot> FireRifle(simplegl::Vec3 eye, simplegl::Vec3 aim,
-		bool aiming, std::minstd_rand& random);
+		bool aiming, std::minstd_rand& random, bool solveArc = false);
 };
 
 struct PlayerView

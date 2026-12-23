@@ -8,7 +8,7 @@
 #include <stdexcept>
 
 using Event = simplegl::NetworkEvent;
-static constexpr unsigned protocol = 0x4b4f5402;
+static constexpr unsigned protocol = 0x4b4f5403;
 static constexpr unsigned maxTick = Mission::limit*60;
 
 // Same-build Linux LAN. Fixed-width, padding-free records, never pointers,
@@ -163,7 +163,12 @@ static unsigned Checksum(const Mission& m)
 	{
 		add(army.eliminated); add(unsigned(army.sargeWait*60));
 		add(unsigned(army.score)); add(unsigned(army.plastik)); add(unsigned(army.strength));
-		for (const auto& site : army.sites) add(unsigned(site.queue.size()));
+		for (const auto& site : army.sites)
+		{
+			add(site.upgraded); add(unsigned(site.queue.size()));
+			for (const auto& order : site.queue)
+				add(order.upgrade ? 100u : order.vehicle ? 50u+unsigned(*order.vehicle) : unsigned(order.rank));
+		}
 	}
 	for (const auto& unit : m.roster)
 	{
@@ -171,7 +176,7 @@ static unsigned Checksum(const Mission& m)
 		if (!unit.enlisted) continue;
 		const auto at = unit.Position();
 		add(unsigned(std::lround(at.x*100))); add(unsigned(std::lround(at.z*100)));
-		add(unsigned(unit.Actor().health)); add(unsigned(unit.Actor().rounds));
+		add(unsigned(unit.Actor().rank)); add(unsigned(unit.Actor().health)); add(unsigned(unit.Actor().rounds));
 		if (unit.tank)
 		{
 			add(unsigned(unit.tank->armor));

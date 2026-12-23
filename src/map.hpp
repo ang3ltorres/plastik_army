@@ -42,7 +42,7 @@ public:
 	std::vector<Remains> remains;
 	int nextScrap = -1;
 	std::minstd_rand debrisRandom{std::random_device{}()};
-	void Fall(simplegl::Vec3 feet, float yaw, Motion motion, Team team, simplegl::Vec3 hit);
+	void Fall(simplegl::Vec3 feet, float yaw, Motion motion, Team team, simplegl::Vec3 hit, Rank rank = Rank::Grunt);
 	void Wreck(const Tank& vehicle);
 	void Shatter(simplegl::Vec3 point, Team team, Structure type, unsigned facing, GunPose gun = {});
 	void Step(std::span<const std::unique_ptr<Player>> pilots);

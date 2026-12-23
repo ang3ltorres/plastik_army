@@ -63,6 +63,7 @@ struct Remains
 	static constexpr int freeze = 5*rate, fade = 60*rate, expire = 63*rate;
 	int age{}, scrapId{}, worth{};
 	bool Recyclable() const { return !bodies && worth>0; }
+	Rank rank{};
 	const TankModel* vehicle{};
 	const BuildingModel* building{};
 	unsigned partCount = 10;

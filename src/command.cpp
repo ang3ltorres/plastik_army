@@ -287,7 +287,11 @@ void Game::CommandAction(int button)
 Recruitment Game::TrainingOption(int button) const
 {
 	if (*selectedSite==Facility::HQ) return {button ? VehicleKind::Truck : VehicleKind::Bulldozer};
-	if (*selectedSite==Facility::Barracks) return {};
+	if (*selectedSite==Facility::Barracks)
+	{
+		if (button==3 && !mission.armies[mission.Side()].sites[0].upgraded) return {.upgrade=true};
+		return {.rank=Rank(button)};
+	}
 	return {VehicleKind((*selectedSite==Facility::Garage ? 0 : 2)+button)};
 }
 
@@ -296,7 +300,8 @@ void Game::Train(Recruitment order)
 	auto& m = mission;
 	const auto required = order.vehicle ? Factory(*order.vehicle) : Facility::Barracks;
 	if (selectedSite!=required) { m.Notify(std::string("Select your ")+siteNames[unsigned(required)]); return; }
-	Submit({Action::Train,order.vehicle ? int(*order.vehicle) : -1});
+	if (order.upgrade) Submit({Action::Upgrade});
+	else Submit({Action::Train,order.vehicle ? int(*order.vehicle) : -1-int(order.rank)});
 }
 
 bool Game::MissionEvent(const SDL_Event& event)
@@ -364,7 +369,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 	if (code == SDL_SCANCODE_TAB) { debugMenu=false; ToggleControl(); return true; }
 	if (!m.Strategic())
 	{
-		if (code == SDL_SCANCODE_0 || (code >= SDL_SCANCODE_1 && code <= SDL_SCANCODE_7))
+		if (code == SDL_SCANCODE_0 || (code >= SDL_SCANCODE_1 && code <= SDL_SCANCODE_8))
 		{
 			if (!vehicle || m.roster[unsigned(m.Local().controlled)].Seat()>=2) Submit({Action::Equip,code == SDL_SCANCODE_0 ? 0 : 1+code-SDL_SCANCODE_1});
 			return true;

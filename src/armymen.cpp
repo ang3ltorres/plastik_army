@@ -3,10 +3,57 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <filesystem>
 #include <stdexcept>
+
+void Uniform::Load(simplegl::Renderer3D& renderer, const char* path)
+{
+	asset = simplegl::load_animated_gltf(renderer,path,nullptr,true);
+	constexpr std::array names{"default","move","idle","fire"};
+	for (unsigned i=0;i<names.size();++i)
+	{
+		const auto it = std::ranges::find(asset.clips,names[i],&simplegl::AnimationClip::name);
+		if (it==asset.clips.end() && i!=3) throw std::runtime_error("Missing infantry animation");
+		actions[i] = it==asset.clips.end() ? actions[0] : unsigned(it-asset.clips.begin());
+	}
+	for (unsigned i=0;i<asset.joints.size();++i)
+	{
+		const auto& name = asset.joints[i];
+		const unsigned leg = name.find("_l_")!=std::string::npos ? 7u : 4u;
+		auto& bone = bones[i];
+		if (name.ends_with("_knee")) bone = leg+1;
+		else if (name.ends_with("_ankle")) bone = leg+2;
+		else if (name.ends_with("_thigh") || name.ends_with("_hip")) bone = leg;
+		else if (name.ends_with("_cerv") || name.ends_with("_neck") || name=="leaf") bone = 2;
+		else if (name.ends_with("_mid") || name.ends_with("_chest")) bone = 1;
+		else if (name.ends_with("_root") || name.ends_with("_pelvis")) bone = 0;
+		else bone = 3;
+	}
+}
+
+static simplegl::Color UniformTint(simplegl::Color team)
+{
+	// The cloth and webbing already carry shadows in their diffuse maps.
+	const auto lift = [](int channel) { return std::uint8_t(std::min(255,18+channel*6/5)); };
+	return {lift(team.r),lift(team.g),lift(team.b)};
+}
+
+void Uniform::DrawPose(const DrawContext& context, const simplegl::Mat4& root, simplegl::Color tint,
+	std::span<const simplegl::Mat4,10> physics) const
+{
+	// Remap by joint name once on load. No per-instance skeleton or dynamic mesh.
+	const auto& bind = asset.clips[actions[0]].frames;
+	std::array<simplegl::Mat4,simplegl::max_skin_joints> skin;
+	for (unsigned i=0;i<asset.joints.size();++i) skin[i] = physics[bones[i]]*bind[i];
+	context.renderer.draw_lit(asset.mesh,root,context.view_projection,context.eye,context.light,UniformTint(tint),false,
+		context.fog,std::span(skin).first(asset.joints.size()));
+}
 
 SoldierModel::SoldierModel(simplegl::Renderer3D& renderer, const char* path)
 {
+	const auto folder = std::filesystem::path(path).parent_path();
+	for (unsigned i=0;i<uniforms.size();++i)
+		uniforms[i].Load(renderer,(folder/("unit_"+std::string(infantry[i].asset)+".glb")).c_str());
 	simplegl::MeshData source;
 	asset = simplegl::load_animated_gltf(renderer,path,&source);
 	constexpr std::array names{"standing", "walking", "running", "crouch", "prone"};
@@ -80,13 +127,46 @@ SoldierModel::SoldierModel(simplegl::Renderer3D& renderer, const char* path)
 }
 
 void SoldierAnimation::Draw(const DrawContext& context, const SoldierModel& model, const simplegl::Mat4& body,
-	simplegl::Color tint, Weapon equipped, Motion motion, float kick, bool local)
+	simplegl::Color tint, Weapon equipped, Motion motion, float kick, Rank rank, float shotAge, bool local)
 {
 	if (motion != current)
 	{
 		previous = current;
 		current = motion;
 		changed = context.seconds;
+	}
+	if (!local && motion<=Motion::Running && equipped==Spec(rank).weapon)
+	{
+		const auto& uniform = model.uniforms[unsigned(rank)];
+		const auto& mesh = uniform.asset;
+		std::array<simplegl::Mat4,simplegl::max_skin_joints> palette;
+		auto pose = std::span(palette).first(mesh.joints.size());
+		const double time = context.seconds+phase_offset;
+		const auto animate = [&](Motion state,std::span<simplegl::Mat4> target) {
+			const auto& fire = mesh.clips[uniform.actions[3]];
+			const auto& idle = mesh.clips[uniform.actions[2]];
+			const float rest = float(std::fmod(time,16.0));
+			if (shotAge<fire.duration && equipped!=Weapon::None) fire.sample(shotAge,target);
+			else if (state==Motion::Standing && shotAge>5 && rest<idle.duration) idle.sample(rest,target);
+			else
+			{
+				const auto& clip = mesh.clips[uniform.actions[state==Motion::Walking || state==Motion::Running]];
+				const float rate = state==Motion::Walking ? .74f : state==Motion::Running ? 1.32f : 1.f;
+				clip.sample(float(std::fmod(time*rate,clip.duration)),target);
+			}
+		};
+		animate(current,pose);
+		const float blend = std::clamp(float((context.seconds-changed)/.14),0.f,1.f);
+		if (blend<1 && shotAge>2)
+		{
+			std::array<simplegl::Mat4,simplegl::max_skin_joints> from;
+			animate(previous,std::span(from).first(pose.size()));
+			for (unsigned i=0;i<pose.size();++i)
+				for (unsigned j=0;j<16;++j)
+					pose[i].values[j]=std::lerp(from[i].values[j],pose[i].values[j],blend);
+		}
+		context.renderer.draw_lit(mesh.mesh,body,context.view_projection,context.eye,context.light,UniformTint(tint),false,context.fog,pose);
+		return;
 	}
 	const auto sample = [&](Motion state, std::span<simplegl::Mat4> pose) {
 		const auto& clip = model.asset.clips[model.clips[static_cast<std::size_t>(state)]];
@@ -174,7 +254,8 @@ void ArmyMen::ResetAt(simplegl::Vec3 point)
 	spawn = point;
 	health = MaxHealth();
 	inventory = {};
-	equipped_weapon = sarge ? Weapon::M60 : Weapon::Rifle;
+	equipped_weapon = Spec(rank).weapon;
+	shotAge = 10;
 	rounds = Spec(equipped_weapon).capacity;
 	magazines = reserves;
 	cooldown = recoil = reload = 0;
@@ -192,13 +273,14 @@ void ArmyMen::Tick(float seconds)
 		reload = 0;
 		rounds = Spec(equipped_weapon).capacity;
 	}
+	shotAge += seconds;
 	cooldown = std::max(0.f,cooldown-seconds);
 	recoil *= std::exp(-10.f*seconds);
 	if (recoil < 0.001f) recoil = 0;
 }
 
 std::optional<Shot> ArmyMen::FireRifle(simplegl::Vec3 eye, simplegl::Vec3 aim,
-	bool aiming, std::minstd_rand& random)
+	bool aiming, std::minstd_rand& random, bool solveArc)
 {
 	if (!health || equipped_weapon == Weapon::None || reload > 0 || !rounds || cooldown > 0.0001f)
 		return {};
@@ -214,19 +296,33 @@ std::optional<Shot> ArmyMen::FireRifle(simplegl::Vec3 eye, simplegl::Vec3 aim,
 	// Sample a disk around the sight line. Prior shots lift the next round.
 	const float movement = motion == Motion::Running ? 3.f : motion == Motion::Walking ? 1.6f : 1.f;
 	const float support = motion == Motion::Prone ? 0.55f : motion == Motion::Crouch ? 0.75f : 1.f;
-	const float spread = (aiming ? 0.004f : 0.013f)*support*movement + recoil*0.009f;
+	const float spread = (aiming ? (equipped_weapon==Weapon::Sniper ? .001f : .004f) : .013f)*support*movement + recoil*0.009f;
 	std::uniform_real_distribution<float> uniform(0.f,1.f);
 	const float radius = spread*std::sqrt(uniform(random));
 	const float angle = uniform(random)*2.f*std::numbers::pi_v<float>;
 	const Vec3 delta = aim + eye - origin;
-	const auto direction = delta*(1.f/std::max(length(delta),0.001f))
+	auto direction = delta*(1.f/std::max(length(delta),0.001f))
 		+ right*(radius*std::cos(angle)) + up*(radius*std::sin(angle) + recoil*0.044f);
-	recoil = std::min(1.f, recoil + support*(aiming ? 0.45f : 0.76f));
 	const auto& spec = Spec(equipped_weapon);
+	if (spec.gravity && solveArc)
+	{
+		// Select the low grenade arc or high mortar arc. Don't spend a shell
+		// when the target is beyond the ballistic envelope on an uphill slope.
+		const float horizontal = std::hypot(delta.x,delta.z);
+		const float v2 = spec.speed*spec.speed;
+		const float g = spec.gravity;
+		const float square = v2*v2-g*(g*horizontal*horizontal+2*delta.y*v2);
+		if (square<0 || horizontal<.1f) return {};
+		const float pitch = std::atan2(v2+(equipped_weapon==Weapon::Mortar ? 1.f : -1.f)*std::sqrt(square),g*horizontal);
+		const float scale = std::cos(pitch)/horizontal;
+		direction = {delta.x*scale,std::sin(pitch),delta.z*scale};
+	}
+	recoil = std::min(1.f, recoil + support*(aiming ? 0.45f : 0.76f));
+	shotAge = 0;
 	cooldown = spec.interval;
 	if (--rounds == 0) Reload();
 	auto launch = direction*(1.f/length(direction));
-	if (spec.gravity)
+	if (spec.gravity && !solveArc)
 	{
 		// Add elevation to the sight line, retaining vertical aiming control.
 		const float pitch = std::clamp(std::asin(std::clamp(launch.y,-1.f,1.f)) +
@@ -363,6 +459,6 @@ void Marksman::Draw(const DrawContext& context) const
 	if (!Active()) return;
 	const auto body = simplegl::translation(character.feet(context.interpolation))
 		* simplegl::rotation_y(heading + std::numbers::pi_v<float>);
-	animation.Draw(context, model, sarge ? body*simplegl::scaling({1.12f,1.12f,1.12f}) : body,
-		TeamColor(team), equipped_weapon, motion, recoil);
+	animation.Draw(context, model, body,
+		TeamColor(team), equipped_weapon, motion, recoil, rank, shotAge);
 }

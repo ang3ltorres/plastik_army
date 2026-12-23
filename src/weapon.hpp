@@ -8,7 +8,7 @@ struct DrawContext;
 struct Mission;
 class Tank;
 
-enum class Weapon { None, Rifle, Auto, Bazooka, Frag, Flame, Mortar, M60 };
+enum class Weapon { None, Rifle, Auto, Bazooka, Frag, Flame, Mortar, M60, Sniper };
 
 struct WeaponSpec
 {
@@ -27,7 +27,8 @@ inline constexpr WeaponSpec arsenal[]{
 	{"FRAG Grenade", "frag", 1, false, .6f, 20, 65, 14, 7},
 	{"Flamethrower", "flame", 60, true, .06f, 27, 14, 0, 1.8f},
 	{"Mortar", "mortar", 1, false, 1, 36, 180, 15, 9},
-	{"M-60", "m60", 60, true, .13f, 95, 105}
+	{"M-60", "m60", 60, true, .13f, 95, 105},
+	{"Sniper rifle", "rifle", 5, false, 1.65f, 155, 140}
 };
 
 constexpr const WeaponSpec& Spec(Weapon id) { return arsenal[unsigned(id)]; }

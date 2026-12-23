@@ -89,7 +89,7 @@ void ShotEffects::Update(Mission& mission, float seconds)
 			{
 				target->attacker = projectile.team;
 				target->lastHit = projectile.direction * (projectile.shell ? 6.f : 3.f);
-				const int damage = projectile.shell ? (hurt ? ArmyMen::full_health : 5) : projectile.weapon == Weapon::M60 ? 2 : 1;
+				const int damage = projectile.shell ? (hurt ? ArmyMen::full_health : 5) : projectile.weapon == Weapon::Sniper ? 4 : projectile.weapon == Weapon::M60 ? 2 : 1;
 				for (int i = 0; i < damage; ++i) target->Hit();
 			}
 			else if (body)
@@ -197,7 +197,7 @@ WeaponView::WeaponView(simplegl::Renderer3D& scene, const char* rifle_path)
 	const auto folder = std::filesystem::path(rifle_path).parent_path();
 	for (unsigned i=1; i<meshes.size(); ++i)
 	{
-		if (i == unsigned(Weapon::Auto)) continue;
+		if (i == unsigned(Weapon::Auto) || i == unsigned(Weapon::Sniper)) continue;
 		const auto path = folder / (std::string(arsenal[i].mesh)+".glb");
 		auto data = simplegl::load_gltf(path.c_str(), {.load_normals = true, .load_textures = true});
 		meshes[i] = CreateTeamMesh(scene,data);
@@ -228,7 +228,7 @@ void WeaponView::Draw(simplegl::Renderer& renderer, simplegl::Renderer3D& scene,
 		simplegl::translation(sway+simplegl::Vec3{0,-1.41f,-.20f}) : model*grip;
 	scene.draw_lit(arms,hands,projection,{},light,tint,false);
 	if (equipped==Weapon::None) return;
-	const auto& mesh = meshes[unsigned(equipped == Weapon::Auto ? Weapon::Rifle : equipped)];
+	const auto& mesh = meshes[unsigned(equipped == Weapon::Auto || equipped == Weapon::Sniper ? Weapon::Rifle : equipped)];
 	scene.draw_lit(mesh, model, projection, {}, light, tint, false);
 }
 
@@ -239,5 +239,5 @@ void WeaponView::DrawHeld(const DrawContext& context, Weapon equipped, simplegl:
 	// Match the grip and forearm of the soldier's baked pose.
 	static const auto mount = simplegl::translation({0.043f, 1.28f, -0.37f})
 		* simplegl::rotation_y(0.41f) * simplegl::scaling({0.85f, 0.85f, 0.85f});
-	context.DrawMesh(meshes[unsigned(equipped == Weapon::Auto ? Weapon::Rifle : equipped)], body * mount, tint, false);
+	context.DrawMesh(meshes[unsigned(equipped == Weapon::Auto || equipped == Weapon::Sniper ? Weapon::Rifle : equipped)], body * mount, tint, false);
 }
