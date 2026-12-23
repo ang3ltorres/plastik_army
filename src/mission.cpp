@@ -573,6 +573,9 @@ void Mission::ClearLane(int index, Vec3 travel)
 	{
 		auto& ally = roster[unsigned(i)];
 		auto& order = ally.order;
+		// A parked aircraft must wait for a flight order. Otherwise a
+		// passenger walking up to board can make it take off to yield.
+		if (ally.tank && ally.tank->Airborne()) continue;
 		if (ally.Passenger() || ally.work || (Captain(i) && !mover.tank) || i == index || ally.pilot || !ally.Alive() || (pilots.size()==1 && ally.selected) ||
 			order.patrol || order.yieldUntil) continue;
 		const auto at = ally.Position();
@@ -733,7 +736,7 @@ void Mission::Act(int index)
 				Ground(feet,true) : tracks.Waypoint(feet,goal,approach);
 			path.routeGoal = goal;
 		}
-		if (!order.yieldUntil && distance>=1) ClearLane(index,path.target-feet);
+		if (!tank->Airborne() && !order.yieldUntil && distance>=1) ClearLane(index,path.target-feet);
 	}
 	else
 	{

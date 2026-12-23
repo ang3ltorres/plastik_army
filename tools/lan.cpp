@@ -120,7 +120,12 @@ static void CrewCommands(Game& game)
 	const int first = game.First();
 	auto& heli = *m.roster[unsigned(first+4)].tank;
 	auto& me = m.Local();
-	if (m.ticks==40) game.ToggleControl(first+(role ? int(role)-1 : 4));
+	if (m.ticks==40)
+	{
+		// Waiting passengers must not trigger an automatic takeoff.
+		assert(heli.patrol.position==heli.patrol.start);
+		game.ToggleControl(first+(role ? int(role)-1 : 4));
+	}
 	if (role && m.ticks==100+int(role)*100) game.Submit({Action::Board});
 	if (m.ticks==500)
 	{
