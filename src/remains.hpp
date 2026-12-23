@@ -2,7 +2,7 @@
 
 #include "armymen.hpp"
 
-enum class Structure { Depot, Clinic, Wall, Turret, Tower, Pillbox, Garage, Airfield, Barracks, HQ };
+enum class Structure { Depot, Clinic, AmmoTent, Wall, Turret, Tower, Pillbox, Garage, Airfield, Barracks, HQ };
 
 // Clockwise quarter-turns from east. Each army starts facing inward.
 constexpr unsigned Facing(unsigned side, unsigned turns) { constexpr unsigned inward[]{3,1,0,2}; return (turns+inward[side])%4; }
@@ -37,7 +37,7 @@ struct GunPose
 // Rigid mesh islands share one GPU mesh and its original texture set.
 struct BuildingModel
 {
-	simplegl::Mesh3D mesh;
+	simplegl::Mesh3D mesh, marking;
 	Structure structure{};
 	simplegl::Mat4 PartPose(unsigned part, GunPose gun) const;
 	std::array<simplegl::Bounds3D,7> bounds{};

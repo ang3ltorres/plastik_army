@@ -94,7 +94,7 @@ public:
 	simplegl::Vec2 dragStart{}, mouse{};
 	StrategyCamera strategy;
 	CameraFlight flight;
-	enum class Placement { None, Land, Depot, Clinic, Wall, Turret, Tower, Pillbox, Garage, Airfield, Barracks };
+	enum class Placement { None, Land, Depot, Clinic, AmmoTent, Wall, Turret, Tower, Pillbox, Garage, Airfield, Barracks };
 	int selectedProject{};
 	std::vector<const ProductionSite*> factories;
 	// Received building IDs are independent of the local player's selection.
@@ -104,7 +104,7 @@ public:
 	Structure PlacementType() const { return Structure(unsigned(placement)-unsigned(Placement::Depot)); }
 	int ActionCount()
 	{
-		if (factories.empty()) return mission.Builder(mission.Side()) ? 12 : 5;
+		if (factories.empty()) return mission.Builder(mission.Side()) ? int(std::size(buildMenu)) : 5;
 		return ProductionMenu(factories).count;
 	}
 	Recruitment TrainingOption(int button) const { return ProductionMenu(factories).cards[unsigned(button)].order; }

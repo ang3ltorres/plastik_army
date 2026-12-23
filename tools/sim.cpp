@@ -108,7 +108,10 @@ static void checks(Game& game)
 	unit.character.respawn({-15,0,90});
 	unit.health = 2;
 	unit.magazines = 1;
-	m.ServiceClinics();
+	m.ticks = 2098;
+	game.MissionStep(1.f/60);
+	assert(unit.health==2 && unit.magazines==1);
+	game.MissionStep(1.f/60); // First five-second clinic pulse after construction.
 	assert(unit.health==3 && unit.magazines==2);
 	m.armies[0].score = 1;
 	m.ticks = Mission::limit*60-1;
@@ -270,7 +273,7 @@ static void demolition(Game& game)
 	for (int i=0;i<30;++i) game.MissionStep(1.f/60);
 	assert(!target.health && m.DepotCount(extra)==3);
 	// Exercise all original building meshes through the active physics and salvage paths.
-	for (auto type : {Structure::Garage,Structure::Airfield,Structure::Barracks,Structure::Clinic})
+	for (auto type : {Structure::Garage,Structure::Airfield,Structure::Barracks,Structure::Clinic,Structure::AmmoTent})
 	{
 		const auto point = simplegl::Vec3{-30,0,106};
 		m.Construct(0,type,point);
@@ -278,7 +281,7 @@ static void demolition(Game& game)
 		const auto& wreck = game.map.remains.back();
 		assert(wreck.building==&game.map.structures[unsigned(type)]);
 		assert(wreck.partCount>1 && wreck.partCount<=wreck.transforms.size());
-		if (type!=Structure::Clinic) assert(wreck.building->islands>=2);
+		assert(wreck.building->islands>=2);
 	}
 	const auto& barracks = game.map.structures[unsigned(Structure::Barracks)];
 	assert(barracks.islands==7);
@@ -346,7 +349,7 @@ static void defenses(Game& game)
 	for (auto type : {Structure::Turret,Structure::Tower,Structure::Pillbox})
 	{
 		game.SelectGroup(64,false);
-		assert(worker.selected && game.ActionCount()==12);
+		assert(worker.selected && game.ActionCount()==13);
 		int w,h;
 		SDL_GetWindowSize(game.window,&w,&h);
 		SDL_Event e{};

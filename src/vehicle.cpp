@@ -219,6 +219,14 @@ float Tank::MinPitch() const
 	return depression;
 }
 
+void Tank::Reload()
+{
+	if (shells>=spec.capacity || !magazines || reload>0) return;
+	shells = 0;
+	--magazines;
+	reload = 4.f;
+}
+
 std::optional<Shot> Tank::AimCannon(float yaw, float elevation, bool fire, bool reload_requested)
 {
 	if (!crew[0] || !armor || !Armed()) return {};
@@ -235,12 +243,7 @@ std::optional<Shot> Tank::AimCannon(float yaw, float elevation, bool fire, bool 
 		elevation = std::asin(std::clamp(axis(4),-1.f,1.f));
 	}
 	pitch = std::clamp(elevation,MinPitch(),.95f);
-	if ((!shells || reload_requested) && shells < spec.capacity && magazines && reload <= 0)
-	{
-		shells = 0;
-		--magazines;
-		reload = 4.f;
-	}
+	if (!shells || reload_requested) Reload();
 	if (!fire || cooldown > 0 || !shells) return {};
 	--shells;
 	const auto shot = Shell();

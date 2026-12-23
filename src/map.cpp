@@ -84,6 +84,8 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets) :
 	const auto load = [&](Structure type, const char* file) {
 		structures[unsigned(type)].Load(renderer,assets+file,type);
 	};
+	load(Structure::Clinic,"clinic.glb");
+	load(Structure::AmmoTent,"ammo_tent.glb");
 	load(Structure::Wall,"wall.glb");
 	load(Structure::Tower,"guard_tower.glb");
 	load(Structure::Pillbox,"pillbox.glb");
@@ -97,9 +99,6 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets) :
 	constexpr simplegl::Color white{245,232,165};
 	for (float x : {-1.4f,1.4f}) pad.blocks.push_back({{x,.82f,0},{.6f,.1f,4},white});
 	pad.blocks.push_back({{0,.82f,0},{3,.1f,.6f},white});
-	structures[unsigned(Structure::Clinic)].blocks = {
-		{{},{4,2,4},{}},{{0,2,0},{3,.3f,1},white},{{0,2,0},{1,.3f,3},white},
-		{{0,0,-2.5f},{3,.4f,1},white}};
 	Deploy();
 }
 

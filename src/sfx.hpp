@@ -25,7 +25,7 @@ struct Soundscape
 {
 	enum Cue
 	{
-		Gather, Deposit, Complete, Explosion, Gates, Plant, Detect, Cannon, Rocket, Mortar,
+		Gather, Deposit, Complete, Explosion, Gates, Plant, Detect, Refill, Cannon, Rocket, Mortar,
 		Blast, Chopper, MachineGun, Pistol, Sniper, Flame, Rifle, Count
 	};
 	enum Radio { Move, MoveAlt, Attack, AttackAlt, Sarge, SargeAttack, Haul, Build, Tank, BuilderHit, TruckHit, BaseHit, Channels };

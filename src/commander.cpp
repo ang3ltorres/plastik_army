@@ -155,6 +155,9 @@ static bool Develop(Mission& m, unsigned side, const Report& report, int age, in
 		if (Place(m,side,Structure::Airfield,-30,-2)) return true;
 	if (!report.Has(Structure::Clinic) && spare>=100 && age>140)
 		if (Place(m,side,Structure::Clinic,28,16)) return true;
+	// Cover the road out of base once there is a squad to supply.
+	if (!report.Has(Structure::AmmoTent) && report.fighters>=4 && age>150 && spare>=95)
+		if (Place(m,side,Structure::AmmoTent,-6,28)) return true;
 	if (!report.Has(Structure::Wall) && age>165 && age<235 && spare>=90)
 	{
 		const unsigned facing = Facing(side,0);

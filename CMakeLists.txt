@@ -66,9 +66,10 @@ foreach(config IN LISTS CMAKE_CONFIGURATION_TYPES CMAKE_BUILD_TYPE)
 endforeach()
 
 set(game_assets hill.yard hill_ground.glb hill_scenery.glb hill_gates.glb hill_salvage.glb
-    attack.flac sfx_gunshot.wav army_rust.ttf comic.ttf tank.glb
+    attack.flac sfx_gunshot.wav sfx_019.wav army_rust.ttf comic.ttf tank.glb
     unit_grunt.glb unit_grenadier.glb unit_minesweeper.glb unit_bazooka.glb
     unit_machinegunner.glb unit_sniper.glb unit_mortar.glb unit_sarge.glb unit_scorch.glb
+    clinic.glb ammo_tent.glb
     ordnance.glb mine.glb salvage.glb wall.glb hq.glb turret.glb pillbox.glb guard_tower.glb generator.glb bulldozer.glb dumptruck.glb medic.glb barracks.glb garage.glb airfield.glb huey.glb plane.glb jeep.glb)
 foreach(sound dumptruck_collect unload_plastic barracks_finish tank_death gates mine-construct mine_spotted
     tank_fire bazooka_fire mortar_fire mortar_exp chopper_fire machinegun_fire sarge_fire sniper_fire flame_fire

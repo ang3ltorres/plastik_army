@@ -196,6 +196,8 @@ static void CrewCommands(Game& game)
 	{
 		// Waiting passengers must not trigger an automatic takeoff.
 		assert(heli.patrol.position==heli.patrol.start);
+		assert(heli.magazines==1);
+		for (int i=0;i<3;++i) assert(m.roster[unsigned(first+i)].Actor().magazines==1);
 		game.ToggleControl(first+(role ? int(role)-1 : 4));
 	}
 	if (role && m.ticks==100+int(role)*100) game.Submit({Action::Board});
@@ -203,6 +205,7 @@ static void CrewCommands(Game& game)
 	{
 		assert(me.controlled>=0 && me.mounted);
 		assert(heli.crew[role]->pilot==&me);
+		assert(heli.magazines==Tank::reserves && me.magazines==ArmyMen::reserves);
 		if (role>=2) game.Submit({Action::Equip,int(Weapon::Bazooka)});
 		game.Submit({Action::Input,role==0 ? int(Player::ForwardKey|Player::Fire) : 0,-1,0,me.yaw,0});
 	}
@@ -253,11 +256,14 @@ int main(int argc,char** argv)
 		{
 			const simplegl::Vec3 yard{0,0,side ? -92.f : 92.f};
 			m.Deploy(side,{VehicleKind::Huey},yard,yard);
+			m.roster[side*Mission::squad+4].tank->magazines = 0;
+			m.Construct(side,Structure::AmmoTent,yard+simplegl::Vec3{6,0,2});
 			for (unsigned i=0;i<3;++i)
 			{
 				auto& member = m.roster[side*Mission::squad+i];
 				const auto at = yard+simplegl::Vec3{2*float(i)-2,0,5};
 				member.soldier->character.respawn(at);
+				member.soldier->magazines = 0;
 				member.order = {at};
 			}
 		}

@@ -119,7 +119,9 @@ public:
 
 	Team attacker{};
 	int armor = 20;
-	int shells = 12, magazines = 3;
+	static constexpr int reserves = 3;
+	int shells = 12, magazines = reserves;
+	void Reload();
 	float reload{};
 	float cooldown{};
 	float pitch{}, turret_yaw{}, previous_yaw{};

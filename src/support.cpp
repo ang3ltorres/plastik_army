@@ -5,6 +5,84 @@
 
 using simplegl::Vec3;
 
+// Add one spare without discarding a partly used magazine. An empty
+// weapon still goes through its normal reload before it can fire again.
+static bool Refill(SquadMember& member, bool rapid)
+{
+	bool changed = false;
+	if (auto* tank = member.tank; tank && !member.Passenger() && tank->Armed())
+	{
+		if (tank->magazines<Tank::reserves) { ++tank->magazines; changed = true; }
+		if (!tank->shells) tank->Reload();
+	}
+	if (member.tank && (!rapid || !member.tank->Seats())) return changed;
+	auto& unit = member.Actor();
+	if (!unit.health) return changed;
+	if (unit.equipped_weapon!=Weapon::None && unit.magazines<ArmyMen::reserves)
+	{
+		++unit.magazines;
+		changed = true;
+	}
+	if (!unit.rounds) unit.Reload();
+	if (rapid && unit.rank==Rank::Sarge)
+		for (unsigned i=1;i<unit.inventory.size();++i)
+		{
+			auto& spare = unit.inventory[i];
+			if (i!=unsigned(unit.equipped_weapon) && spare.magazines<ArmyMen::reserves)
+			{
+				++spare.magazines;
+				changed = true;
+			}
+		}
+	return changed;
+}
+
+// Run twice a second. Collect coverage first so overlapping tents never
+// multiply the refill rate and the result is independent of build order.
+void Mission::ServiceTents()
+{
+	const bool healing = ticks%300==0;
+	struct Coverage { bool clinic{}, ammo{}; };
+	std::array<Coverage,std::tuple_size_v<decltype(roster)>> coverage{};
+	for (const auto& tent : buildings)
+	{
+		const bool ammo = tent.type==Structure::AmmoTent;
+		if (!tent.Ready() || (!ammo && (!healing || tent.type!=Structure::Clinic))) continue;
+		const int first = tent.side*squad;
+		for (int i=first;i<first+squad;++i)
+		{
+			auto& area = coverage[unsigned(i)];
+			const auto& member = roster[unsigned(i)];
+			if ((ammo ? area.ammo : area.clinic) || !member.Alive()) continue;
+			const auto point = member.Position();
+			const auto d = point-tent.point;
+			if (d.x*d.x+d.z*d.z>ringRadius*ringRadius) continue;
+			if (ammo) area.ammo = true;
+			else if (!member.Passenger() && point.y-map.yard.Surface(point).y<=4) area.clinic = true;
+		}
+	}
+	for (unsigned i=0;i<roster.size();++i)
+	{
+		const auto [clinic,ammo] = coverage[i];
+		if (!clinic && !ammo) continue;
+		auto& member = roster[i];
+		if (clinic)
+		{
+			if (auto* tank = member.tank) tank->armor = std::min(tank->spec.armor,tank->armor+2);
+			else
+			{
+				auto& unit = member.Actor();
+				unit.health = std::min(unit.MaxHealth(),unit.health+1);
+			}
+		}
+		if (Refill(member,ammo) && ammo)
+		{
+			member.refillUntil = ticks+24;
+			sounds.push_back({SoundEvent::Refill,member.Position()});
+		}
+	}
+}
+
 bool Mission::Escort(unsigned side, std::uint64_t mask, int leader)
 {
 	if (unsigned(leader)>=roster.size() || unsigned(leader)/squad!=side) return false;

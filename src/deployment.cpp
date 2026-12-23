@@ -64,6 +64,36 @@ static void Stripe(simplegl::MeshData& mesh, Vec3 p, float width, float depth, C
 	mesh.indices.insert(mesh.indices.end(),{i,i+1,i+2,i,i+2,i+3});
 }
 
+// A field cross and three brass rounds fit both slopes of the canvas.
+// Keep them separate from the team tint and out of the debris physics.
+simplegl::MeshData TentMark(Structure type)
+{
+	simplegl::MeshData mesh;
+	const bool clinic = type==Structure::Clinic;
+	mesh.bounds = {{-3,0,-2},{3,4,2}};
+	for (float side : {-1.f,1.f})
+	{
+		if (clinic)
+		{
+			const Vec3 center{side*1.35f,0,0};
+			Stripe(mesh,center,1.8f,.64f,{});
+			for (float z : {-.74f,.74f}) Stripe(mesh,center+Vec3{0,0,z},.56f,.84f,{});
+		}
+		else for (float z : {-.54f,0.f,.54f})
+		{
+			const Color brass{255,204,63};
+			Stripe(mesh,{side*.88f,0,z},.75f,.32f,brass);
+			Stripe(mesh,{side*.42f,0,z},.17f,.18f,brass);
+		}
+	}
+	for (auto& vertex : mesh.vertices)
+	{
+		auto& p = vertex.position;
+		p.y = clinic ? 3.62f-.66f*std::abs(p.x) : 2.53f-1.04f*std::abs(p.x);
+	}
+	return mesh;
+}
+
 simplegl::MeshData CaptureRing()
 {
 	simplegl::MeshData mesh;
@@ -71,7 +101,7 @@ simplegl::MeshData CaptureRing()
 	for (int i = 0; i < 24; ++i)
 	{
 		const float a = float(i)*std::numbers::pi_v<float>/12;
-		Stripe(mesh,{11*std::sin(a),0.07f,11*std::cos(a)},2.1f,0.55f,{},a);
+		Stripe(mesh,{ringRadius*std::sin(a),0.07f,ringRadius*std::cos(a)},2.1f,0.55f,{},a);
 	}
 	return mesh;
 }

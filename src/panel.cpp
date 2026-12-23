@@ -29,9 +29,9 @@ static void DrawBuilding(const DrawContext& context, const Map& map, Structure t
 	Color tint, unsigned facing, bool ghost = false, GunPose gun = {})
 {
 	map.structures[unsigned(type)].Draw(context,map.cube,p,tint,facing,ghost,gun);
-	if (type==Structure::Clinic)
+	if (type==Structure::Clinic || type==Structure::AmmoTent)
 		context.renderer.draw_lit(map.ring,simplegl::translation(p),context.view_projection,context.eye,
-			context.light,tint,true,context.fog,{},ghost ? .375f : 0.f);
+			context.light,type==Structure::AmmoTent && !ghost ? gold : tint,true,context.fog,{},ghost ? .375f : 0.f);
 }
 
 // A thin central ray, two winding strands and bright droplets moving
@@ -179,7 +179,7 @@ void Game::DrawPanel(const DrawContext& context)
 		if (spec)
 		{
 			const auto center = preview ? at : m.buildings[*selectedBuilding].point;
-			const float r = spec->range/11.f;
+			const float r = spec->range/ringRadius;
 			context.DrawMesh(map.ring,simplegl::translation(center)*simplegl::scaling({r,1,r}),preview ? previewColor : lime);
 		}
 	}
@@ -187,7 +187,7 @@ void Game::DrawPanel(const DrawContext& context)
 		for (const auto& u : m.roster)
 			if (u.selected && u.Alive() && u.tank && u.tank->Medic())
 			{
-				const float r = Tank::serviceRadius/11;
+				const float r = Tank::serviceRadius/ringRadius;
 				context.DrawMesh(map.ring,simplegl::translation(u.Position())*simplegl::scaling({r,1,r}),{130,255,253});
 			}
 	if (preview && !land)
@@ -391,6 +391,12 @@ void Game::DrawPanel(const DrawContext& context)
 			const float bar = std::min(32.f,r);
 			rect(p.x-bar-1,top-11,2*bar+2,5,ink);
 			rect(p.x-bar,top-10,2*bar*hp,3,color);
+			if (u.refillUntil>m.ticks && u.soldier->team==Team(m.Side()))
+			{
+				const float y = top-27+float(u.refillUntil-m.ticks)*.25f;
+				rect(p.x-8,y-2,16,11,ink);
+				for (int k=-1;k<=1;++k) rect(p.x-1+5*float(k),y,2,7,gold);
+			}
 		}
 		if (dragging)
 		{
@@ -477,6 +483,8 @@ void Game::DrawPanel(const DrawContext& context)
 				else if (b.OnHill()) text(mid,539,"Hill headquarters   /   Keep it standing for 4 minutes",gold);
 				else if (b.type==Structure::Wall)
 					text(mid,539,"Sandbag wall   /   Blocks movement and low shots   /   Delete to breach",gold);
+				else if (b.type==Structure::AmmoTent)
+					text(mid,539,"Ammo tent   /   1 spare magazine every 0.5s   /   Friendly units inside the gold ring",gold);
 				else if (b.type==Structure::Clinic)
 					text(mid,539,"Field clinic   /   Repairs and resupplies nearby units every 5s",gold);
 				else
@@ -489,9 +497,6 @@ void Game::DrawPanel(const DrawContext& context)
 				"Buy a neighboring plot  /  Left click confirm  /  Right click cancel" :
 				"Build on your land  /  Left click confirm  /  Right click cancel",gold);
 			else text(mid,539,buf,patrolOrder ? gold : paper);
-			const char* construction[]{"G Depot","T Clinic","B Land","V Garage","Y Airfield",
-				"N Barracks","U AA gun","I Tower","O Pillbox","L Wall","K Hill HQ","Tab Drive"};
-			const int prices[]{60,45,25,70,90,60,Cost(Structure::Turret),Cost(Structure::Tower),Cost(Structure::Pillbox),Cost(Structure::Wall),Cost(Structure::HQ),0};
 			const char* commands[]{"B   Buy land","F   Resupply","P   Patrol","Tab   Possess","7   Builders"};
 			const char* hints[]{"25 PLASTIK","30 PLASTIK","Right click","Double click","Train at HQ"};
 			const bool building = m.Builder(m.Side())!=nullptr;
@@ -503,12 +508,14 @@ void Game::DrawPanel(const DrawContext& context)
 				Color color = i<4 ? gold : lime;
 				if (building)
 				{
-					const float cell = width/6, left = float(i%6)*cell, top = i<6 ? 565.f : 600.f;
-					const bool over = mouse.x>=left && mouse.x<left+cell && mouse.y>=top && mouse.y<top+35;
-					rect(left+2,top+1,cell-4,33,over ? Color{63,89,99} : Color{34,54,63});
-					const auto tint = prices[i]>army.plastik ? Color{170,176,177} : i>=6 && i<=8 ? lime : paper;
-					if (prices[i]) std::snprintf(buf,sizeof buf,"%s   %d",construction[i],prices[i]);
-					text(left+cell/2,top+5,prices[i] ? buf : construction[i],tint);
+					const auto [left,top,cell,height] = ActionBox(count,i,width);
+					const bool over = mouse.x>=left && mouse.x<left+cell && mouse.y>=top && mouse.y<top+height;
+					rect(left+2,top+1,cell-4,height-2,over ? Color{63,89,99} : Color{34,54,63});
+					const auto& card = buildMenu[i];
+					const int price = card.Price();
+					const auto tint = price>army.plastik ? Color{170,176,177} : card.type && Defense(*card.type) ? lime : paper;
+					if (price) std::snprintf(buf,sizeof buf,"%s   %d",card.label,price);
+					text(left+cell/2,top+5,price ? buf : card.label,tint);
 					continue;
 				}
 				const char* tip = hints[i];
@@ -679,11 +686,11 @@ void Game::DrawPanel(const DrawContext& context)
 		{
 			const char* role = !split ? "Drive + gun" : seat==0 ? "Driver" : seat==1 ? "Gunner" :
 				seat==2 ? "Left door" : "Right door";
-			std::snprintf(buf,sizeof buf,"%s  %d HP   /   %s   /   %s  %d/%d  %s",vehicle->spec.name,
+			std::snprintf(buf,sizeof buf,"%s  %d HP   /   %s   /   %s  %d/%d   MAGS %d  %s",vehicle->spec.name,
 				100*vehicle->armor/vehicle->spec.armor,role,seat>=2 ? Spec(player.equipped_weapon).name :
 				vehicle->kind==VehicleKind::Tank ? "Cannon" : "MG",
 				seat>=2 ? player.rounds : vehicle->shells,seat>=2 ? Spec(player.equipped_weapon).capacity : vehicle->spec.capacity,
-				(seat>=2 ? player.reload : vehicle->reload)>0 ? "RELOAD" : "");
+				seat>=2 ? player.magazines : vehicle->magazines,(seat>=2 ? player.reload : vehicle->reload)>0 ? "RELOAD" : "");
 		}
 		else if (player.rank==Rank::Sweeper)
 			std::snprintf(buf,sizeof buf,"Mine sweeper   HP %d/%d   /   Detector",player.health,player.MaxHealth());

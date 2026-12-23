@@ -216,6 +216,8 @@ Mat4 BuildingModel::PartPose(unsigned part, GunPose gun) const
 void BuildingModel::Load(Renderer3D& renderer, const std::string& path, Structure type)
 {
 	structure = type;
+	if (type==Structure::Clinic || type==Structure::AmmoTent)
+		marking = renderer.create_mesh(TentMark(type));
 	if (Defense(type))
 	{
 		auto data = DefenseMesh(*this,path);
@@ -294,6 +296,7 @@ void BuildingModel::Draw(const DrawContext& context, const Mesh3D& cube, Vec3 po
 		context.renderer.draw_lit(mesh,root,context.view_projection,context.eye,
 			context.light,color,true,context.fog,bind,fade);
 	}
+	if (marking && !ghost) context.DrawMesh(marking,root,{},false);
 	for (const auto& block : blocks)
 	{
 		const auto pose = root*translation(block.offset)*scaling(block.size);

@@ -356,6 +356,21 @@ def fieldworks(art, output):
         mesh.save(output/(name+'.glb'))
 
 
+def tents(art, output):
+    # Door faces local -Z after Mesh.add. Keep the smaller shelter inside
+    # one grid cell and the field clinic inside two cells per side.
+    for source, name, size in [('army_tent_base', 'clinic', (5.4, 3.6, 6.6)),
+                               ('army_tent', 'ammo_tent', (3.2, 2.5, 3.9))]:
+        model = Model(art/(source+'.god'))
+        low, high = model.v.min(0), model.v.max(0)
+        origin = (low+high)*.5
+        origin[1] = low[1]
+        scale = np.array(size)/(high-low)
+        mesh = Mesh()
+        mesh.add('canvas',model,np.unique(model.group),lambda *p:(np.array(p)-origin)*scale)
+        mesh.save(output/(name+'.glb'))
+
+
 def convert(source, output):
     output.mkdir(parents=True,exist_ok=True)
     def army(name):
@@ -372,6 +387,7 @@ def convert(source, output):
     mesh.save(output/'generator.glb')
 
     export_defenses(source/'army/art',output)
+    tents(source.parents[1]/'worlds/yard.x/art/tent',output)
     fieldworks(source/'army/art',output)
     deposits(source,output)
 

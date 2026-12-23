@@ -19,6 +19,7 @@ inline constexpr Facility Factory(VehicleKind kind)
 inline int Cost(Structure type)
 {
 	if (type==Structure::HQ) return 75;
+	if (type==Structure::AmmoTent) return 35;
 	if (type==Structure::Wall) return 12;
 	if (const auto* gun = Defense(type)) return gun->price;
 	return type==Structure::Clinic ? 45 : type==Structure::Garage ? 70 : type==Structure::Airfield ? 90 : 60;
@@ -34,6 +35,7 @@ constexpr int Cells(Structure type)
 {
 	switch (type)
 	{
+	case Structure::AmmoTent:
 	case Structure::Wall:
 	case Structure::Depot: return 1;
 	case Structure::Tower:
@@ -76,11 +78,14 @@ struct Building
 	float Radius() const
 	{
 		if (type==Structure::Wall) return 2.04f;
+		if (type==Structure::Clinic) return 3.3f;
 		if (type==Structure::Pillbox) return 2.8f;
 		return type>=Structure::Barracks ? 5.5f : Production() ? 4.7f : 2.f;
 	}
 	float Height() const
 	{
+		if (type==Structure::Clinic) return 3.6f;
+		if (type==Structure::AmmoTent) return 2.5f;
 		if (type==Structure::Wall) return 1.65f;
 		if (const auto* spec = Defense(type)) return spec->height;
 		return type==Structure::Airfield ? 1.f : type>=Structure::Garage ? 4.f : type==Structure::Depot ? 4.5f : 2.3f;
@@ -225,6 +230,7 @@ struct SquadMember
 	// Only IDs cross orders or frames. A completed site cannot alias a later one.
 	int work{};
 	std::vector<int> buildQueue;
+	int refillUntil{}; // Local HUD feedback only.
 	void LeaveWork() { work = 0; buildQueue.clear(); }
 	bool enlisted{}, selected{};
 	unsigned Seat() const;
@@ -306,7 +312,7 @@ struct Mission
 	bool Build(int side, simplegl::Vec3 point, Structure type = Structure::Depot, bool preview = false,
 		std::optional<std::uint64_t> mask = {}, unsigned turns = 0, unsigned sections = 1, bool append = false);
 	bool ApproachSite(SquadMember& worker, const Construction& job, bool preview, int id = 0);
-	void ServiceClinics();
+	void ServiceTents();
 	Map& map;
 	std::vector<std::unique_ptr<Player>> pilots;
 	unsigned localSlot{}, participants = 1;
@@ -338,7 +344,7 @@ struct Mission
 	void Collect(Tank& truck);
 	struct SoundEvent
 	{
-		enum Type { Gather, Deposit, Complete, Explosion, Gates, Plant, Detect } type;
+		enum Type { Gather, Deposit, Complete, Explosion, Gates, Plant, Detect, Refill } type;
 		simplegl::Vec3 point;
 	};
 	std::vector<SoundEvent> sounds;

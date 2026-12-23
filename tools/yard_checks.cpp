@@ -248,6 +248,102 @@ static void ClickAt(Game& game, Vec3 point, Uint8 button = SDL_BUTTON_LEFT)
 	game.MissionEvent(e);
 }
 
+static void Tents(Game& game)
+{
+	auto& m = game.mission;
+	m.roster[3].tank->haul.automatic = false;
+	const Vec3 site{-6,0,106}, clinic{12,0,108}, yard{-16,0,94};
+	m.Deploy(0,{VehicleKind::Bulldozer},yard,yard);
+	game.SelectGroup(64,false);
+	game.strategy.center = {0,0,106};
+	game.strategy.zoom = game.strategy.targetZoom = 48;
+	game.strategy.Clamp();
+
+	SDL_Event key{};
+	key.type = SDL_EVENT_KEY_DOWN;
+	key.key.scancode = SDL_SCANCODE_E;
+	game.MissionEvent(key);
+	assert(game.placement==Game::Placement::AmmoTent && Cells(game.PlacementType())==1);
+	game.placement = Game::Placement::None;
+	int w,h;
+	SDL_GetWindowSize(game.window,&w,&h);
+	SDL_Event button{};
+	button.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+	button.button.button = SDL_BUTTON_LEFT;
+	button.button.x = float(w)*2.5f/7;
+	button.button.y = float(h)*.91f;
+	game.MissionEvent(button);
+	assert(game.placement==Game::Placement::AmmoTent);
+	game.mouse = game.Project(site);
+	game.Draw();
+	const int budget = m.armies[0].plastik;
+	ClickAt(game,site);
+	assert(m.roster[4].work && m.armies[0].plastik==budget-Cost(Structure::AmmoTent));
+	for (int i=0;i<1000 && m.buildings.back().type!=Structure::AmmoTent;++i) Step(game,1);
+	const auto index = m.buildings.size()-1;
+	assert(m.buildings[index].type==Structure::AmmoTent && !m.buildings[index].Ready());
+	auto& sarge = m.roster[0].Actor();
+	sarge.character.respawn(site+Vec3{6,0,0});
+	sarge.magazines = 0;
+	m.ServiceTents();
+	assert(!sarge.magazines);
+	for (int i=0;i<600 && m.roster[4].work;++i) Step(game,1);
+	assert(m.buildings[index].Ready() && m.buildings[index].point==game.map.yard.Surface(site));
+	m.Construct(0,Structure::Clinic,clinic);
+	// The first half-second boundary grants one magazine, never health.
+	sarge.character.respawn(site+Vec3{6,0,0});
+	sarge.health = 5;
+	m.ticks = 600;
+	Step(game,29);
+	assert(!sarge.magazines && sarge.health==5);
+	Step(game,1);
+	assert(sarge.magazines==1 && sarge.health==5);
+	ClickAt(game,site);
+	assert(game.selectedBuilding==index);
+	game.Draw();
+
+	// Overlap two supply zones and keep a soldier just outside both.
+	m.Construct(0,Structure::AmmoTent,site+Vec3{-4,0,0});
+	auto& friendUnit = m.roster[1].Actor();
+	auto& enemy = m.roster[Mission::squad+1].Actor();
+	friendUnit.character.respawn(site+Vec3{0,0,11.5f});
+	enemy.character.respawn(site+Vec3{0,0,-6});
+	enemy.magazines = friendUnit.magazines = 0;
+	sarge.character.respawn(site+Vec3{0,0,5});
+	sarge.rounds = 2;
+	sarge.health = 5;
+	sarge.magazines = 0;
+	sarge.inventory[unsigned(Weapon::Mortar)].magazines = 0;
+	m.ticks += 30;
+	m.sounds.clear();
+	m.ServiceTents();
+	assert(sarge.magazines==1 && sarge.rounds==2 && sarge.health==5);
+	assert(sarge.inventory[unsigned(Weapon::Mortar)].magazines==1);
+	assert(!friendUnit.magazines && !enemy.magazines);
+	assert(m.sounds.size()==1 && m.sounds.front().type==Mission::SoundEvent::Refill);
+
+	// Active pilots and their vehicles use the same team coverage.
+	m.Take(m.Local(),0);
+	auto& pilot = m.Local();
+	pilot.rounds = pilot.magazines = 0;
+	const auto pad = site+Vec3{0,0,-9};
+	m.Deploy(0,{VehicleKind::Tank},pad,pad);
+	auto& tank = *m.roster[5].tank;
+	tank.magazines = tank.shells = 0;
+	m.ServiceTents();
+	assert(pilot.reload>0 && tank.reload>0 && !pilot.magazines && !tank.magazines);
+	for (int pass=0;pass<4;++pass) m.ServiceTents();
+	assert(pilot.magazines==ArmyMen::reserves && tank.magazines==Tank::reserves);
+	m.sounds.clear();
+	m.ServiceTents();
+	assert(m.sounds.empty());
+	m.DamageBuilding(index,999);
+	m.DamageBuilding(m.buildings.size()-1,999);
+	pilot.magazines = tank.magazines = 0;
+	m.ServiceTents();
+	assert(!pilot.magazines && !tank.magazines);
+}
+
 // Use real SDL placement, modifier state and vehicle travel. The second dozer
 // arrives independently and only adds work once it reaches its own position.
 static void Builders(Game& game)
@@ -271,7 +367,7 @@ static void Builders(Game& game)
 	ClickAt(game,a);
 	const int id = first.work;
 	assert(id && id==second.work && first.order.goal!=second.order.goal);
-	assert(game.ActionCount()==12 && game.placement==Game::Placement::Depot);
+	assert(game.ActionCount()==13 && game.placement==Game::Placement::Depot);
 	ClickAt(game,b);
 	ClickAt(game,b); // Already reserved. No second charge or duplicate queue entry.
 	assert(game.placement==Game::Placement::Depot && first.buildQueue.size()==1);
@@ -1300,6 +1396,10 @@ static void Audio(Game& game)
 	game.mission.sounds.push_back({Mission::SoundEvent::Gates,{}});
 	game.PlayEvents();
 	assert(bank.clips[Soundscape::Gates].next_clear);
+	for (int i=0;i<8;++i) game.mission.sounds.push_back({Mission::SoundEvent::Refill,game.Listener().eye-Vec3{0,1,0}});
+	game.PlayEvents();
+	assert(bank.clips[Soundscape::Refill].next_clear==1);
+	game.mission.sounds.clear();
 	auto& m = game.mission;
 	m.HitVehicle(*m.roster[Mission::squad+3].tank,Team::Green,1);
 	assert(!m.alarm.until);
@@ -1332,6 +1432,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="minimap") Chart(game);
 	else if (name=="walls") Walls(game);
 	else if (name=="builders") Builders(game);
+	else if (name=="tents") Tents(game);
 	else if (name=="clearance") Clearance(game);
 	else if (name=="factories") Factories(game);
 	else if (name=="groups") FactoryGroups(game);

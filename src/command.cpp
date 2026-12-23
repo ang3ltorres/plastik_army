@@ -335,6 +335,7 @@ void Game::CommandAction(int button, bool append)
 	{
 	case 0: placement = Placement::Depot; break;
 	case 1: placement = Placement::Clinic; break;
+	case 15: placement = Placement::AmmoTent; break;
 	case 2: placement = Placement::Land; break;
 	case 3: Submit({Action::Supply}); break;
 	case 4: patrolOrder = !patrolOrder; break;
@@ -531,6 +532,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 		else Train({});
 		break;
 	case SDL_SCANCODE_T: CommandAction(1); break;
+	case SDL_SCANCODE_E: CommandAction(15); break;
 	case SDL_SCANCODE_U: CommandAction(9); break;
 	case SDL_SCANCODE_I: CommandAction(11); break;
 	case SDL_SCANCODE_O: CommandAction(12); break;
@@ -694,14 +696,12 @@ bool Game::MissionEvent(const SDL_Event& event)
 		}
 		if (right) { ClearBuildingSelection(); placement = Placement::None; return true; }
 		const int count = ActionCount();
-		const int button = count==12 ? int(mouse.x*6/Width()) + (mouse.y>=600 ? 6 : 0) :
-			int(mouse.x*float(count)/Width());
+		const int button = PickAction(count,mouse,Width());
 		if (button<0 || button>=count) return true;
 		if (event.button.button!=SDL_BUTTON_LEFT) return true;
 		if (m.Builder(m.Side()))
 		{
-			constexpr int actions[]{0,1,2,6,7,8,9,11,12,13,14,5};
-			CommandAction(actions[button],mods & SDL_KMOD_SHIFT);
+			CommandAction(buildMenu[button].action,mods & SDL_KMOD_SHIFT);
 		}
 		else
 		{

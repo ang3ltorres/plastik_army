@@ -507,6 +507,9 @@ int Mission::Place(unsigned side, Structure type, Vec3 p, unsigned turns)
 	const float h = building.Height()/2, r = building.Radius();
 	Vec3 half{r,h,r};
 	if (type==Structure::Wall) (building.facing%2 ? half.z : half.x) = .9f;
+	// The tent entrances follow local -Z. Rotate the narrow side with the ghost.
+	if (type==Structure::Clinic) (building.facing%2 ? half.x : half.z) = 2.7f;
+	if (type==Structure::AmmoTent) (building.facing%2 ? half.x : half.z) = 1.6f;
 	building.body = map.physics.add_kinematic_box(p+Vec3{0,h,0},half);
 	return int(buildings.size())-1;
 }

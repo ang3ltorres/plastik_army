@@ -46,7 +46,7 @@ ProductionMenu::ProductionMenu(std::span<const ProductionSite* const> sites)
 		if (buildings[unsigned(Factory(kind))]) add({kind});
 }
 
-simplegl::Rect ProductionMenu::Box(int index, float width) const
+simplegl::Rect ActionBox(int count, int index, float width)
 {
 	const int columns = count>7 ? (count+1)/2 : count;
 	const float height = count>7 ? 35.f : 70.f;
@@ -55,11 +55,11 @@ simplegl::Rect ProductionMenu::Box(int index, float width) const
 	return {cell*float(index%columns),565+height*float(row),cell,height};
 }
 
-int ProductionMenu::Pick(simplegl::Vec2 cursor, float width) const
+int PickAction(int count, simplegl::Vec2 cursor, float width)
 {
 	for (int i=0;i<count;++i)
 	{
-		const auto box = Box(i,width);
+		const auto box = ActionBox(count,i,width);
 		if (cursor.x>=box.x && cursor.x<box.x+box.width && cursor.y>=box.y && cursor.y<box.y+box.height) return i;
 	}
 	return -1;

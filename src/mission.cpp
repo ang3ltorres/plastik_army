@@ -535,36 +535,6 @@ bool Mission::Upgrade(unsigned side)
 	return Train(side,armies[side].Site(Facility::Barracks),{.upgrade=true});
 }
 
-// Overlapping service zones never stack. A clinic replaces one spare per pulse.
-void Mission::ServiceClinics()
-{
-	for (unsigned i=0; i<roster.size(); ++i)
-	{
-		auto& member = roster[i];
-		if (!member.Alive() || member.Passenger()) continue;
-		const auto point = Position(int(i));
-		if (point.y-map.yard.Surface(point).y > 4) continue;
-		for (auto& clinic : buildings)
-		{
-			if (!clinic.Ready() || clinic.type != Structure::Clinic || clinic.side != int(i/squad) || Range(point,clinic.point)>11) continue;
-			if (auto* vehicle = member.tank)
-			{
-				vehicle->armor = std::min(vehicle->spec.armor,vehicle->armor+2);
-				vehicle->magazines = std::min(3,vehicle->magazines+1);
-			}
-			else
-			{
-				auto& unit = member.Actor();
-				if (!unit.health) break;
-				unit.health = std::min(unit.MaxHealth(),unit.health+1);
-				unit.magazines = std::min(ArmyMen::reserves,unit.magazines+1);
-				if (!unit.rounds) unit.Reload();
-			}
-			break;
-		}
-	}
-}
-
 void Mission::Supply(int side)
 {
 	auto& force = armies[unsigned(side)];
@@ -587,7 +557,7 @@ void Mission::Supply(int side)
 		if (auto* tank = member.tank; tank && !member.Passenger())
 		{
 			tank->armor = std::min(tank->spec.armor,tank->armor+8);
-			tank->magazines = 3;
+			tank->magazines = Tank::reserves;
 		}
 	}
 	if (unsigned(side)==Side()) Notify("Field repair  /  troops healed and resupplied");
@@ -987,7 +957,7 @@ void Mission::Tick(float dt)
 		force.boost = std::max(0.f,force.boost-dt);
 		Produce(side,dt);
 	}
-	if (ticks%300 == 0) ServiceClinics();
+	if (ticks%30==0) ServiceTents();
 	if (!mines.empty() && ticks%4==0) Sweep();
 	for (unsigned side=0;side<armies.size();++side)
 		if (!Human(side) && !armies[side].eliminated && ticks>=commanders[side].nextThink)
@@ -1114,6 +1084,7 @@ void Mission::Deploy(unsigned side, Recruitment order, Vec3 point, Vec3 rally)
 	unit.animation.phase_offset = double(free-roster.begin())*1.367;
 	unit.heading = std::atan2(Front(Facing(side,0)).x,Front(Facing(side,0)).z);
 	member.groups = 2u;
+	member.refillUntil = 0;
 	if (order.vehicle)
 	{
 		const auto kind = *order.vehicle;
