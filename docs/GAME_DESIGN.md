@@ -57,6 +57,8 @@ The demo starts with **12,720 plastik**. Each team owns 660, including 400 in th
 
 There are 20 finite objects, including toy guns, robots, watches and dog bowls. Broken soldiers, vehicles, buildings and spilled cargo can also be reclaimed. After five seconds of flying parts, the material becomes a small pile. Nearby piles merge without losing value. Anyone can collect them. Vehicles retain the price of their bundled driver even if the driver gets out. A separately trained passenger still carries their own value. Spent and disarmed mines leave their full 15 plastik. A defeated team's remaining money and orders become salvage at its base and factories. Debug grants are the only exception to the fixed supply.
 
+Hits on foundations and finished buildings throw team-colored clumps from the impact. They tumble and bounce before trucks can pick them up. Small hits may throw a fleck before enough damage has accumulated to release a whole unit of plastik. A completed depot that loses 9 of its 36 HP releases 15 of its original 60 plastik. Destroying it then leaves 45 in the wreck.
+
 Only a completed friendly resource depot can unload a dump truck and credit your treasury. Neither HQ accepts deliveries. Green rays show loading and gold rays show unloading. If your last depot falls, loaded trucks keep their cargo and wait for another reachable depot. Keep 60 plastik and a bulldozer available to rebuild.
 
 A truck holds **100 plastik**. It extracts 10 plastik per second from both objects and stains. A 12-plastik stain takes 1.2 seconds. A truck already carrying 85 needs only 1.5 seconds to fill from a larger source. The stock counter drops as the bed fills, and an interrupted truck keeps every unit it has collected.
@@ -130,7 +132,7 @@ If the front exit is blocked, infantry and vehicles try nearby lanes on all four
 | Garage | Tank / jeep / medic jeep | 90 / 55 / 75 | 24 / 16 / 24 |
 | Airfield | Helicopter / plane | 85 / 100 | 24 / 24 |
 
-Select or drive an armed jeep and press **X** to drop a mine behind it. It costs 15 plastik, arms after two seconds and needs eight seconds to reload. Mine sweepers reveal enemy mines within 21 units and disarm them within seven. Medic jeeps assist one wounded ally or damaged structure at a time within about 15 units and require line of sight. They cannot repair themselves. Right-click your lead tank with a medic selected to keep it nearby.
+Select or drive an armed jeep and press **X** to drop a mine behind it. It costs 15 plastik, arms after two seconds and needs eight seconds to reload. Mine sweepers reveal enemy mines within 21 units and disarm them within seven. Medic jeeps heal friendly infantry and repair friendly vehicles within 15 m, one target at a time. They require line of sight and cannot service buildings or themselves. Right-click your lead tank with a medic selected to keep it nearby.
 
 ## Direct control
 
