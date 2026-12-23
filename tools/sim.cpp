@@ -161,7 +161,7 @@ static void teamColors(Game& game)
 		{
 			player.team = team;
 			game.renderer.begin({0,0,0});
-			if (direct) player.DrawFirstPerson(game.renderer,game.scene,aspect,false);
+			if (direct) player.DrawFirstPerson(game.map.soldier,game.renderer,game.scene,aspect,false);
 			else player.weapon_view.DrawHeld(context,Weapon::Rifle,TeamColor(team),{});
 			game.renderer.read_pixels(pixels);
 			game.renderer.end();
@@ -335,6 +335,71 @@ static void demolition(Game& game)
 	for (const auto& effect : game.map.remains) assert(!effect.bodies);
 	game.Draw();
 	std::puts("Supr, shared plots, generator limit, collision removal, AI gunfire and explosive damage passed");
+}
+
+static void debugControls(Game& game)
+{
+	auto& m = game.mission;
+	SDL_Event key{};
+	key.type = SDL_EVENT_KEY_DOWN;
+	key.key.scancode = SDL_SCANCODE_F3;
+	game.MissionEvent(key);
+	assert(!game.debugMenu);
+	game.cheats = true;
+	game.MissionEvent(key);
+	assert(game.debugMenu);
+	game.Draw();
+	int w,h;
+	SDL_GetWindowSize(game.window,&w,&h);
+	const auto click = [&](simplegl::Vec2 p) {
+		SDL_Event e{};
+		e.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+		e.button.button = SDL_BUTTON_LEFT;
+		e.button.x = p.x*float(w)/game.Width();
+		e.button.y = p.y*float(h)/640;
+		game.MissionEvent(e);
+		e.type = SDL_EVENT_MOUSE_BUTTON_UP;
+		game.MissionEvent(e);
+	};
+	click({96,432});
+	assert(m.armies[0].plastik==900);
+	for (int i=0;i<7;++i)
+	{
+		click({96,166+44.f*float(i%6)});
+		const auto cursor = game.Project({-70.f+20*float(i),0,0});
+		click(cursor);
+		click(cursor);
+		assert(m.armies[0].strength==4+i);
+		if (i>0 && i<6) assert(m.roster[3+i].tank->driver==m.roster[3+i].soldier);
+	}
+	assert(m.armies[0].plastik==900);
+	game.MissionEvent(key);
+	assert(!game.debugMenu);
+	for (int i=3;i<=8;++i)
+	{
+		game.ToggleControl(i);
+		assert(!m.Strategic());
+		for (float angle : {-.3f,0.f,.6f})
+		{
+			game.lookPitch = angle;
+			const auto view = game.Camera(1);
+			const auto delta = view.eye-view.feet;
+			if (game.vehicle) assert(simplegl::dot(delta,delta)>36);
+			game.Draw();
+		}
+		if (game.vehicle && game.vehicle->kind==VehicleKind::Jeep)
+		{
+			auto& path = game.vehicle->patrol;
+			path.previous = path.position = {155,0,0};
+			game.lookYaw = -1.5707963f;
+			game.lookPitch = 0;
+			const auto wall = game.Camera(1);
+			assert(wall.eye.x>155 && wall.eye.x<160 && wall.direction.y<-.5f);
+			game.Draw();
+		}
+		game.ToggleControl();
+	}
+	std::puts("Opt-in debug menu, PLASTIK, deployment and chase cameras passed");
 }
 
 static void cameraControls(Game& game)
@@ -762,6 +827,7 @@ int main(int argc, char** argv)
 		checks(game);
 		return 0;
 	}
+	if (std::string_view(argv[1])=="debug") { debugControls(game); return 0; }
 	if (std::string_view(argv[1])=="camera") { cameraControls(game); return 0; }
 	if (std::string_view(argv[1])=="colors") { teamColors(game); return 0; }
 	if (std::string_view(argv[1])=="demolition") { demolition(game); return 0; }

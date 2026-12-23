@@ -188,7 +188,7 @@ void Game::ReadInput(bool focused)
 PlayerView Game::Listener() const
 {
 	if (!mission.Strategic()) return Camera(1.f);
-	// The orthographic camera is far outside the audible range of small arms.
+	// The command camera is far outside the audible range of small arms.
 	return {strategy.center,strategy.center+simplegl::Vec3{0,strategy.zoom*.16f,0},strategy.forward};
 }
 
@@ -227,7 +227,7 @@ void Game::Draw()
 		.shininess = 12.0f
 	};
 	const float interpolation = float(std::min(1.,accumulated / physics_step));
-	const auto& player = mission.Local();
+	auto& player = mission.Local();
 	const bool flying = flight.Active() && mission.phase==Mission::Phase::Live;
 	const auto view = flying ? flight.View(strategy) : Camera(interpolation);
 	const bool aiming = IsAiming();
@@ -257,7 +257,6 @@ void Game::Draw()
 	for (const auto& entity : map.Entities())
 	{
 		if (flying && command && flight.progress>.86f && entity.get()==mission.roster[unsigned(flight.actor)].soldier) continue;
-		if ((!flying || flight.progress>.86f) && vehicle && entity.get()==vehicle && vehicle->kind != VehicleKind::Tank) continue;
 		entity->Draw(context);
 	}
 	for (auto& pilot : mission.pilots)
@@ -269,7 +268,13 @@ void Game::Draw()
 	}
 	shot_effects.Draw(context, map.cube);
 	DrawMission(context);
-	if (!flying && !command && !vehicle) player.DrawFirstPerson(renderer, scene, aspect, aiming);
+	if (!flying && !command && !vehicle && player.health)
+	{
+		const auto forward = simplegl::Vec3{std::sin(lookYaw),0,-std::cos(lookYaw)};
+		const auto body = simplegl::translation(view.feet-forward*.27f)*simplegl::rotation_y(-lookYaw);
+		player.animation.Draw(context,map.soldier,body,TeamColor(player.team),Weapon::None,player.motion,0,true);
+		player.DrawFirstPerson(map.soldier,renderer,scene,aspect,aiming);
+	}
 	if (!flying) DrawPanel(context);
 	renderer.end();
 }

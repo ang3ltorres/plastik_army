@@ -59,6 +59,9 @@ public:
 	[[nodiscard]] simplegl::Rect BuildingBox(const Building& building) const;
 	[[nodiscard]] simplegl::Rect SiteLabel(unsigned id) const;
 	bool restart{}, dragging{}, patrolOrder{};
+	bool cheats{}, debugMenu{};
+	int debugChoice = 0;
+	void DebugSpawn(simplegl::Vec3 point);
 	simplegl::Vec2 dragStart{}, mouse{};
 	StrategyCamera strategy;
 	CameraFlight flight;

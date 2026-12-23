@@ -55,3 +55,9 @@ CreateTeamMesh in world.cpp assigns a simplegl texture upload callback for vehic
 Every production vehicle includes a roster soldier. Mission::SetCrew parks the on-foot character while mounted. The open jeep renders that soldier's mesh with a shared seated pose in hull space. The gun and driver rotate independently. Exiting clears the driver and settles the interpolation endpoints so the empty vehicle stays parked. Closed vehicles use the same crew rules.
 
 The jeep GLB contains the chassis, rear yoke and gun. The hull collider ends at seat-back height so the open windshield does not intercept outgoing fire. AI sights from the rear mount and Tank::Shell uses the transformed muzzle for automatic rounds. The local generator in tools/rts_assets.py excludes half-track group 3 and fits the seat and steering wheel to the infantry rig.
+
+## Local rendering and debug deployment
+
+simplegl can return the skinned bind mesh during animated GLB loading. SoldierModel uses this once to extract the local body and arms. The head stays on the complete model used by other players, drivers and debris. The body uses the normal motion clips and the arms share the camera-space weapon transform. The chase camera casts from above the rig toward the desired camera position and tilts down when constrained.
+
+Mission::Deploy activates one soldier slot for either normal production or solo debug spawning. Delivery handles queue timing. DebugSpawn validates slot reservations, grid and occupancy without touching queues. The command-line parser rejects combined LAN and cheat flags.

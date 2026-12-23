@@ -13,6 +13,7 @@ struct SoldierModel
 {
 	SoldierModel(simplegl::Renderer3D& renderer, const char* path);
 	simplegl::AnimatedMesh asset;
+	simplegl::Mesh3D body, arms;
 	std::array<std::size_t, 5> clips;
 	std::size_t grip;
 	std::array<simplegl::Mat4,10> seated;
@@ -21,7 +22,7 @@ struct SoldierModel
 struct SoldierAnimation
 {
 	void Draw(const DrawContext& context, const SoldierModel& model, const simplegl::Mat4& body,
-		simplegl::Color tint, Weapon equipped, Motion motion, float kick);
+		simplegl::Color tint, Weapon equipped, Motion motion, float kick, bool local = false);
 	Motion current = Motion::Standing;
 	Motion previous = Motion::Standing;
 	double changed = -1;
@@ -90,7 +91,7 @@ public:
 	void Move(float advance, float strafe, bool running);
 	void ClearInput() noexcept;
 	[[nodiscard]] PlayerView View(float interpolation) const;
-	void DrawFirstPerson(simplegl::Renderer& renderer, simplegl::Renderer3D& scene, float aspect, bool aiming) const;
+	void DrawFirstPerson(const SoldierModel& model, simplegl::Renderer& renderer, simplegl::Renderer3D& scene, float aspect, bool aiming) const;
 
 	void Update(float seconds) override;
 	void Draw(const DrawContext& context) const override;

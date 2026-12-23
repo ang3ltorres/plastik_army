@@ -112,3 +112,7 @@ The plane had baked green paint. Neutralized textures during upload across vehic
 Removed the fixed 336-face half-track gunner from the local jeep conversion. Replaced the opaque windshield with rails, added cushions, steering wheel and gun pedestal, and reduced the jeep scale by 16 percent after checking side views. Saved the previous mesh privately as original/jeep_with_gunner.glb. All ten converted files reproduced byte for byte. Updated LAN protocol to 0x464c4704 for the revised shot origin and collision bounds.
 
 Verified occupied and empty renders, dismount, reboarding, barrel clearance and factory crew assignments. Nine muted checks passed, the muted executable launched and eight LAN slots passed 7201 ticks.
+
+## 2026-12-23 • Possession views and solo cheats
+
+Added the opt-in F3 deployment panel, animated local body, weapon-space arms and a collision-aware third-person camera for all five vehicles. Captured the muted game in X11 while spawning a jeep, driving, dismounting, aiming, crouching, going prone and looking down. Moved elbows away from the sights and raised the chase ray above the tank turret after a clearance test caught a self-hit. All ten short checks, simplegl mesh tests and eight LAN peers through tick 7201 passed.

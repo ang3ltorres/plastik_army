@@ -179,14 +179,12 @@ WeaponView::WeaponView(simplegl::Renderer3D& scene, const char* rifle_path)
 	}
 }
 
-void WeaponView::Draw(simplegl::Renderer& renderer, simplegl::Renderer3D& scene, Weapon equipped, simplegl::Color tint, float aspect, bool aiming, simplegl::Vec3 sway, float recoil) const
+void WeaponView::Draw(simplegl::Renderer& renderer, simplegl::Renderer3D& scene, const simplegl::Mesh3D& arms, Weapon equipped, simplegl::Color tint, float aspect, bool aiming, simplegl::Vec3 sway, float recoil) const
 {
-	if (equipped == Weapon::None) return;
-
 	// Use camera space and a fresh depth buffer so walls cannot hide the held model.
 	renderer.clear_depth();
 	const auto projection = simplegl::perspective(aiming ? 0.86f : 1.06f, aspect, 0.03f, 4.0f);
-	const auto rest = aiming ? simplegl::translation({0.0f, -0.15f, -0.79f})
+	const auto rest = aiming ? simplegl::translation({0.0f, -0.19f, -0.79f})
 		: simplegl::translation({0.25f, -0.255f, -0.78f}) * simplegl::rotation_y(0.22f);
 	// Pull the stock back toward the shoulder as the muzzle rises.
 	const auto model = simplegl::translation(sway*(aiming ? 0.2f : 1.f) + simplegl::Vec3{0,0,0.085f*recoil})
@@ -198,6 +196,13 @@ void WeaponView::Draw(simplegl::Renderer& renderer, simplegl::Renderer3D& scene,
 		.specular = 0.32f,
 		.shininess = 14.0f
 	};
+	// Invert the third-person grip mount so hands and gun share sway and kick.
+	static const auto grip = simplegl::scaling({1.17647f,1.17647f,1.17647f})
+		* simplegl::rotation_y(-.41f)*simplegl::translation({-.043f,-1.22f,.31f});
+	const auto hands = equipped==Weapon::None ?
+		simplegl::translation(sway+simplegl::Vec3{0,-1.41f,-.20f}) : model*grip;
+	scene.draw_lit(arms,hands,projection,{},light,tint,false);
+	if (equipped==Weapon::None) return;
 	const auto& mesh = meshes[unsigned(equipped == Weapon::Auto ? Weapon::Rifle : equipped)];
 	scene.draw_lit(mesh, model, projection, {}, light, tint, false);
 }

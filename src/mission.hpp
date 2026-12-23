@@ -177,6 +177,7 @@ struct Mission
 	void Recruit(int side);
 	void Produce(unsigned side, float dt);
 	void Deliver(unsigned side, ProductionSite& site, float dt);
+	void Deploy(unsigned side, Recruitment order, simplegl::Vec3 point, simplegl::Vec3 rally);
 	bool YardClear(simplegl::Vec3 yard, VehicleKind kind) const;
 	bool Purchase(int side, VehicleKind kind, simplegl::Vec3 point, bool preview = false);
 	bool Reinforce(int side);

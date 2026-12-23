@@ -5,9 +5,10 @@
 #include <numbers>
 #include <stdexcept>
 
-SoldierModel::SoldierModel(simplegl::Renderer3D& renderer, const char* path) :
-	asset(simplegl::load_animated_gltf(renderer, path))
+SoldierModel::SoldierModel(simplegl::Renderer3D& renderer, const char* path)
 {
+	simplegl::MeshData source;
+	asset = simplegl::load_animated_gltf(renderer,path,&source);
 	constexpr std::array names{"standing", "walking", "running", "crouch", "prone"};
 	for (std::size_t i = 0; i < names.size(); ++i)
 	{
@@ -24,8 +25,52 @@ SoldierModel::SoldierModel(simplegl::Renderer3D& renderer, const char* path) :
 	const auto bend = [](float y,float z,float angle) {
 		return simplegl::translation({0,y,z})*simplegl::rotation_x(angle)*simplegl::translation({0,-y,-z});
 	};
-	if (asset.joints.size()!=seated.size() || grip!=3 || asset.joints[4]!="Thigh.L" || asset.joints[7]!="Thigh.R")
+	if (asset.joints.size()!=seated.size() || asset.joints[2]!="Head" || grip!=3 || asset.joints[4]!="Thigh.L" || asset.joints[7]!="Thigh.R")
 		throw std::runtime_error("Unexpected Sarge driving rig");
+	// Split by dominant joint once. Drop the neck seam entirely so no
+	// triangles stretch across the local camera when the head moves.
+	simplegl::MeshData torso, sleeves;
+	std::vector<unsigned> remap(source.vertices.size(),~0u);
+	for (auto* part : {&torso,&sleeves})
+	{
+		const bool armsOnly = part==&sleeves;
+		std::ranges::fill(remap,~0u);
+		part->bounds = source.bounds;
+		for (std::size_t i=0;i<source.indices.size();i+=3)
+		{
+			auto face = std::span(source.indices).subspan(i,3);
+			auto jointOf = [&](unsigned v){ return source.skin[v].joints[0]; };
+			if (std::ranges::any_of(face,[&](unsigned v){ return jointOf(v)==2; })) continue;
+			if (armsOnly && !std::ranges::all_of(face,[&](unsigned v){ return jointOf(v)==grip; })) continue;
+			if (!armsOnly && std::ranges::any_of(face,[&](unsigned v){ return jointOf(v)==grip; })) continue;
+			for (unsigned v : face)
+			{
+				if (remap[v]==~0u)
+				{
+					remap[v] = unsigned(part->vertices.size());
+					part->vertices.push_back(source.vertices[v]);
+					if (armsOnly)
+					{
+						// Lower the elbows toward the bottom corners of the view.
+						auto& p = part->vertices.back().position;
+						const float elbow = p.x>0 && p.z>-.3f ? .21f : .35f;
+						p.y -= std::max(0.f,p.z+elbow)*1.6f;
+					}
+					else
+					{
+						auto& p = part->vertices.back().position;
+						// Tuck the shoulders behind the view as the player looks down.
+						p.z += std::max(0.f,p.y-1.05f)*.36f;
+					}
+					part->normals.push_back(source.normals[v]);
+					if (!armsOnly) part->skin.push_back(source.skin[v]);
+				}
+				part->indices.push_back(remap[v]);
+			}
+		}
+	}
+	body = renderer.create_mesh(torso);
+	arms = renderer.create_mesh(sleeves);
 	seated[grip] = bend(1.414f,0,-.20f);
 	for (unsigned thigh : {4u,7u})
 	{
@@ -35,7 +80,7 @@ SoldierModel::SoldierModel(simplegl::Renderer3D& renderer, const char* path) :
 }
 
 void SoldierAnimation::Draw(const DrawContext& context, const SoldierModel& model, const simplegl::Mat4& body,
-	simplegl::Color tint, Weapon equipped, Motion motion, float kick)
+	simplegl::Color tint, Weapon equipped, Motion motion, float kick, bool local)
 {
 	if (motion != current)
 	{
@@ -67,7 +112,7 @@ void SoldierAnimation::Draw(const DrawContext& context, const SoldierModel& mode
 		grip = grip * simplegl::translation({0,1.414f,0.055f*kick})
 			* simplegl::rotation_x(0.10f*kick) * simplegl::translation({0,-1.414f,0});
 	}
-	context.renderer.draw_lit(model.asset.mesh, body, context.view_projection, context.eye,
+	context.renderer.draw_lit(local ? model.body : model.asset.mesh, body, context.view_projection, context.eye,
 		context.light, tint, true, context.fog, pose);
 	context.weapon_view.DrawHeld(context, equipped, tint, body * pose[model.grip]);
 }
@@ -263,16 +308,16 @@ PlayerView Player::View(float interpolation) const
 
 void Player::Draw(const DrawContext&) const
 {
-	// The first-person player is represented by the camera.
+	// Game draws the local body and weapon after the world pass.
 }
 
-void Player::DrawFirstPerson(simplegl::Renderer& renderer, simplegl::Renderer3D& scene, float aspect, bool aiming) const
+void Player::DrawFirstPerson(const SoldierModel& model, simplegl::Renderer& renderer, simplegl::Renderer3D& scene, float aspect, bool aiming) const
 {
 	if (!health) return;
 	const float bob = motion == Motion::Running ? 0.022f : motion == Motion::Walking ? 0.011f : 0.f;
 	const simplegl::Vec3 sway{0.004f*std::sin(breath) + bob*std::sin(stride),
 		0.005f*std::cos(breath) + bob*0.6f*std::sin(2.f*stride),0};
-	weapon_view.Draw(renderer, scene, equipped_weapon, TeamColor(team), aspect, aiming, sway, recoil);
+	weapon_view.Draw(renderer, scene, model.arms, equipped_weapon, TeamColor(team), aspect, aiming, sway, recoil);
 }
 
 Marksman::Marksman(simplegl::PhysicsWorld& world, const SoldierModel& soldier, Team assigned_team,

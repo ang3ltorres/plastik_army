@@ -107,6 +107,25 @@ void Game::SelectGroup(unsigned group, bool save)
 	if (save) mission.Notify("Group saved");
 }
 
+void Game::DebugSpawn(Vec3 point)
+{
+	auto& m = mission;
+	if (!cheats || multiplayer.Online() || !m.Strategic()) return;
+	Recruitment order;
+	if (debugChoice) order.vehicle = VehicleKind(debugChoice-1);
+	if (!m.armies[m.Side()].HasSlot(order)) { m.Notify("Unit slots full"); return; }
+	const auto& grid = order.vehicle ? m.tracks : map.navigation;
+	const int cell = grid.Index(point);
+	const auto at = grid.Position(cell);
+	if (Mission::Tile(point)<0 || grid.blocked[unsigned(cell)] ||
+		!m.YardClear(at,order.vehicle.value_or(VehicleKind::Jeep)))
+	{
+		m.Notify("Choose clear ground");
+		return;
+	}
+	m.Deploy(m.Side(),order,at,at);
+}
+
 void Game::ToggleControl(int index)
 {
 	auto& m = mission;
@@ -284,6 +303,16 @@ bool Game::MissionEvent(const SDL_Event& event)
 		}
 		return true;
 	}
+	if (code==SDL_SCANCODE_F3 && cheats && !multiplayer.Online() && !flight.Active())
+	{
+		if (!m.Strategic()) { m.Notify("Tab to command, then F3"); return true; }
+		debugMenu = !debugMenu;
+		placement = Placement::None;
+		dragging = false;
+		strategy.Stop();
+		return true;
+	}
+	if (debugMenu && code==SDL_SCANCODE_ESCAPE) { debugMenu=false; return true; }
 	if (code == SDL_SCANCODE_ESCAPE)
 	{
 		if (multiplayer.Online()) return false;
@@ -293,7 +322,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 		SDL_SetWindowRelativeMouseMode(window,false);
 		return true;
 	}
-	if (code == SDL_SCANCODE_TAB) { ToggleControl(); return true; }
+	if (code == SDL_SCANCODE_TAB) { debugMenu=false; ToggleControl(); return true; }
 	if (!m.Strategic())
 	{
 		if (code == SDL_SCANCODE_0 || (code >= SDL_SCANCODE_1 && code <= SDL_SCANCODE_7))
@@ -309,6 +338,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 		return code == SDL_SCANCODE_F1 || code == SDL_SCANCODE_F2;
 	}
 	if (flight.Active()) return true;
+	if (debugMenu && key && code!=SDL_SCANCODE_HOME && code!=SDL_SCANCODE_SPACE) return true;
 	const auto mods = key ? event.key.mod : SDL_GetModState();
 	if (code >= SDL_SCANCODE_1 && code <= SDL_SCANCODE_7)
 		SelectGroup(1u << unsigned(code-SDL_SCANCODE_1),mods & SDL_KMOD_CTRL);
@@ -417,6 +447,25 @@ bool Game::MissionEvent(const SDL_Event& event)
 	if (strategy.drag!=Drag::None || strategy.rightDown) return true;
 	mouse = right ? strategy.rightStart : cursor;
 	const bool activate = click || right;
+	if (debugMenu)
+	{
+		if (right) debugMenu=false;
+		else if (click && mouse.y>=57 && mouse.y<536)
+		{
+			if (mouse.x>=16 && mouse.x<212 && mouse.y>=104 && mouse.y<488)
+			{
+				const int row = int((mouse.y-148)/44);
+				if (mouse.y>=148 && row<6) debugChoice=row;
+				else if (mouse.y>=412 && mouse.y<456)
+				{
+					m.armies[m.Side()].plastik += 500;
+					m.Notify("+500 PLASTIK");
+				}
+			}
+			else DebugSpawn(Unproject(mouse));
+		}
+		return true;
+	}
 	if (activate && (mouse.y < 57 || (mouse.y >= 536 && mouse.y < 565))) return true;
 	if (activate && mouse.y >= 565)
 	{

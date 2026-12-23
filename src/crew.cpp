@@ -66,8 +66,24 @@ PlayerView Game::Camera(float interpolation) const
 			+ Vec3{0,std::sin(elevation),0};
 		return view;
 	}
-	const auto shell = vehicle->Shell();
-	return {vehicle->patrol.position,shell.origin,shell.direction};
+	// Follow aim independently of hull steering. Start the collision ray above
+	// the roof, then draw the boom in when a wall would hide the vehicle.
+	const auto& path = vehicle->patrol;
+	const auto center = path.previous+(path.position-path.previous)*interpolation;
+	const Vec3 ahead{std::sin(lookYaw),0,-std::cos(lookYaw)};
+	const float distance = vehicle->Airborne() ? 19.f : vehicle->kind==VehicleKind::Jeep ? 11.f : 14.f;
+	const float tilt = std::clamp(.24f-lookPitch*.76f,-.16f,1.28f);
+	const auto direction = ahead*std::cos(tilt)-Vec3{0,std::sin(tilt),0};
+	const auto& rig = vehicle->parts;
+	const float roof = std::max(rig.hull_center.y+rig.half_extent.y,rig.turret_center.y+rig.turret_half_extent.y);
+	const auto pivot = center+Vec3{0,std::max(4.5f,roof+1.2f),0};
+	const auto boom = direction*(-distance);
+	float reach = 1;
+	if (const auto hit = map.physics.cast_ray(pivot,boom))
+		reach = std::max(.04f,*hit-.4f/distance);
+	// Frame the hull above the lower HUD while leaving room to aim.
+	const float pitch = std::lerp(1.42f,tilt+.13f,std::min(1.f,reach*1.6f));
+	return {center,pivot+boom*reach,ahead*std::cos(pitch)-Vec3{0,std::sin(pitch),0}};
 }
 
 void Game::DriveTank(Player& pilot, Tank& tank, float dt)

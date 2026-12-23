@@ -337,8 +337,22 @@ void Game::DrawPanel(const DrawContext& context)
 			rect(mid-125,514,250,36,ink);
 			text(mid,521,buf,gold);
 		}
-		rect(mid-4,318,9,5,ink); rect(mid-2,316,5,9,ink);
-		rect(mid-3,319,7,2,paper); rect(mid,317,2,7,paper);
+		// A chase camera sits above the bore. Project its actual line of fire.
+		float x=mid, y=320;
+		if (vehicle && !vehicle->Builder())
+		{
+			const auto shot = vehicle->Shell();
+			const auto ray = shot.direction*50;
+			const auto target = shot.origin+ray*map.physics.cast_ray(shot.origin,ray).value_or(1.f);
+			const auto clip = [&](unsigned row) {
+				return matrix[row]*target.x+matrix[row+4]*target.y+matrix[row+8]*target.z+matrix[row+12];
+			};
+			const float w = std::max(.01f,clip(3));
+			x = std::clamp(mid*(1+clip(0)/w),8.f,width-8);
+			y = std::clamp(320*(1-clip(1)/w),65.f,560.f);
+		}
+		rect(x-4,y-2,9,5,ink); rect(x-2,y-4,5,9,ink);
+		rect(x-3,y-1,7,2,paper); rect(x,y-3,2,7,paper);
 		rect(0,570,width,70,ink);
 		if (vehicle && vehicle->Builder()) std::snprintf(buf,sizeof buf,"Bulldozer   /   HP %d   /   Tab to issue construction orders",vehicle->armor);
 		else if (vehicle) std::snprintf(buf,sizeof buf,"%s   %d HP    /    %s   %d/%d    %s",vehicle->spec.name,
@@ -376,6 +390,21 @@ void Game::DrawPanel(const DrawContext& context)
 		const float w = label.Width(m.notice)+28;
 		rect(mid-w/2,62,w,28,ink);
 		text(mid,64,m.notice,gold);
+	}
+	if (debugMenu && m.phase==Phase::Live)
+	{
+		rect(16,104,196,384,ink);
+		title(114,110,"F3   Debug",gold);
+		for (int i=0;i<=6;++i)
+		{
+			const float y = 148+44*float(i);
+			const bool hover = mouse.x>=16 && mouse.x<212 && mouse.y>=y && mouse.y<y+44;
+			rect(20,y,188,41,hover ? Color{63,89,99} : Color{34,54,63});
+			text(114,y+9,i==6 ? "+500 PLASTIK" : i ? fleet[i-1].name : "Rifleman",
+				i==debugChoice ? lime : i==6 ? gold : paper);
+			if (i==debugChoice) rect(20,y,4,41,lime);
+		}
+		text(114,460,"Click ground to spawn");
 	}
 	if (Replaying())
 	{

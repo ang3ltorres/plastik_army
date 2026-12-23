@@ -332,36 +332,15 @@ void Mission::Deliver(unsigned side, ProductionSite& site, float dt)
 {
 	auto& force = armies[side];
 	if (site.production<=0 || (site.production-=dt)>0) return;
-	auto& member = roster[side*squad+unsigned(force.strength)];
 	const auto order = site.queue.front();
-	if (order.vehicle)
+	if (order.vehicle && !YardClear(site.yard,*order.vehicle))
 	{
-		const auto kind = *order.vehicle;
-		const auto yard = site.yard;
-		if (!YardClear(yard,kind))
-		{
-			site.production = 1.f;
-			if (unsigned(side)==Side()) Notify("Clear the vehicle exit");
-			return;
-		}
-		auto& vehicle = map.SpawnVehicle(Team(side),kind,yard);
-		SetCrew(member,&vehicle);
-		member.groups = 4u << unsigned(kind);
-		member.order = {site.rally};
-		if (vehicle.Builder()) ++force.builders;
-		else ++force.purchases;
-		if (unsigned(side)==Side()) Notify(std::string(vehicle.spec.name)+" ready   /   Group "+std::to_string(3+int(kind)));
+		site.production = 1.f;
+		if (side==Side()) Notify("Clear the vehicle exit");
+		return;
 	}
-	else
-	{
-		auto& soldier = *member.soldier;
-		soldier.parked = false;
-		soldier.character.respawn(soldier.spawn);
-		member.order = {site.rally};
-		if (unsigned(side)==Side()) Notify("Rifleman ready   /   Group 2");
-	}
-	member.enlisted = true;
-	++force.strength;
+	const auto point = order.vehicle ? site.yard : roster[side*squad+unsigned(force.strength)].soldier->spawn;
+	Deploy(side,order,point,site.rally);
 	site.queue.erase(site.queue.begin());
 	site.production = site.queue.empty() ? 0.f : float(site.queue.front().Seconds());
 	if (!Human(side) && ticks>=45*60) Plan();
@@ -834,4 +813,31 @@ void Mission::Tick(float dt)
 	if (high >= target || ticks >= limit*60)
 		phase = std::ranges::count(armies,high,&Force::score)>1 ? Phase::Draw :
 			armies[Side()].score == high ? Phase::Victory : Phase::Defeat;
+}
+
+void Mission::Deploy(unsigned side, Recruitment order, Vec3 point, Vec3 rally)
+{
+	auto& force = armies[side];
+	auto& member = roster[side*squad+unsigned(force.strength)];
+	if (order.vehicle)
+	{
+		const auto kind = *order.vehicle;
+		auto& vehicle = map.SpawnVehicle(Team(side),kind,point);
+		SetCrew(member,&vehicle);
+		member.groups = 4u << unsigned(kind);
+		member.order = {rally};
+		if (vehicle.Builder()) ++force.builders;
+		else ++force.purchases;
+		if (unsigned(side)==Side()) Notify(std::string(vehicle.spec.name)+" ready   /   Group "+std::to_string(3+int(kind)));
+	}
+	else
+	{
+		auto& soldier = *member.soldier;
+		soldier.parked = false;
+		soldier.character.respawn(point);
+		member.order = {rally};
+		if (unsigned(side)==Side()) Notify("Rifleman ready   /   Group 2");
+	}
+	member.enlisted = true;
+	++force.strength;
 }

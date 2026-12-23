@@ -92,3 +92,9 @@ WASD moves, Shift sprints, Space jumps, C crouches, Z goes prone, left click fir
 E dismounts or boards an empty friendly vehicle. W/S controls speed, A/D steers and the mouse aims the gun. W or Space launches aircraft, Space climbs and left Ctrl descends over clear ground. The helicopter hovers while the plane cruises and circles its order. Land before exiting. Losing the unit returns you to command.
 
 Soldier bodies and wreck parts simulate for ten seconds, freeze and dissolve between 60 and 63 seconds. They never block movement or shots.
+
+## Direct view and sandbox controls
+
+On foot, look down to see the animated uniform and boots. Hands follow the weapon through recoil and aiming. Boarding with E or possessing a crewed vehicle gives a third-person view. Mouse look orbits independently of driving. The vehicle reticle projects the bore line toward the nearest cover or 50 units ahead. The jeep driver is visible in the open cab.
+
+Launch with `--cheats` for solo testing. In command view press F3, click Rifleman or a vehicle, then click clear ground to deploy it for free. Click again to deploy more. The +500 PLASTIK button works repeatedly. Esc, F3 or a right click closes the panel. Normal army limits and reserved production slots still apply.

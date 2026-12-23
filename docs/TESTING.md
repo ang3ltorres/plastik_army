@@ -18,6 +18,7 @@ The optional Python script links the existing GCC Unix Makefiles objects with a 
 export SDL_VIDEO_DRIVER=x11
 xvfb-run -a python3 tools/check_mission.py
 xvfb-run -a build/mission_check camera
+xvfb-run -a build/mission_check debug
 xvfb-run -a build/mission_check controls
 xvfb-run -a build/mission_check demolition
 xvfb-run -a build/mission_check colors
@@ -79,3 +80,5 @@ python3 tools/rts_assets.py assets/ripp/army_men_rts --extract
 Review converted/ under that directory before copying the ten GLBs to assets/. Include generator.glb and the corrected hq.glb on every LAN peer. Keep the backups in original/. The local [Army Rust font](https://www.dafont.com/army-rust.font) is staged as army_rust.ttf with comic.ttf for punctuation. Check the font author's commercial terms and obtain asset rights before distribution. F11 should switch window sizes without blurry labels. During a muted game, check C and Tab, building selection, rally placement and queue progress after resizing.
 
 The shop scenario verifies crew assignment, parked controls and firing. It compares the rendered jeep before exiting, while empty and after reboarding, and casts a ray forward from the depressed muzzle. The controls scenario checks the bulldozer driver. To inspect manually, train a jeep at the garage, zoom in with Space and orbit to see the seat. Possess it, press E to dismount and Tab to inspect the empty cab. Possess the nearby soldier and press E to board again.
+
+Use `./build/plastik_army --mute --cheats` to test F3 in command view. The debug exercise checks the disabled default, adding PLASTIK, overlapping deployments, driver assignment and camera clearance. Verify `--mute --lan --cheats` exits with status 2. Check the feet in motion, crouching, aiming and unarmed views, then approach the rim in a jeep.
