@@ -9,7 +9,8 @@ bool Command::Valid() const
 	switch (action)
 	{
 	case Action::Escort: return arg>=0 && arg<4*Mission::squad;
-	case Action::Train: return arg>=-int(Rank::Sarge) && arg<int(std::size(fleet));
+	case Action::Train:
+	case Action::Cancel: return arg>=Recruitment::upgradeCode && arg<int(std::size(fleet));
 	case Action::Wall: return arg>0 && arg<=int(Construction::wallLimit) && target>=0 && target<4;
 	case Action::Build: return target>=0 && target<4 && arg>=0 && arg<=int(Structure::HQ);
 	case Action::Equip: return arg>=0 && arg<int(std::size(arsenal));
@@ -116,7 +117,7 @@ static void StrategicOrder(Game& game, int side, Command command)
 			auto& u = m.roster[unsigned(side*Mission::squad+i)];
 			if (!(command.Mask() & (1ULL<<i)) || u.pilot || u.Passenger() || !u.Alive()) continue;
 			m.CancelWork(u);
-		if (u.tank && u.tank->Collector()) u.tank->haul = {.automatic=false};
+			if (u.tank && u.tank->Collector()) u.tank->haul = {.automatic=false};
 			u.order = {u.Position()};
 			u.soldier->brain.velocity = {};
 			if (u.tank) u.tank->patrol.target = u.Position();
@@ -133,15 +134,23 @@ static void StrategicOrder(Game& game, int side, Command command)
 		m.Notify(m.Escort(unsigned(side),command.Mask(),arg) ? "Escorting friendly unit" : "Select an escort first");
 		break;
 	case Action::Haul: m.Dispatch(unsigned(side),command.Mask(),arg,command.target); break;
-	case Action::Upgrade:
-		if (!m.Upgrade(unsigned(side))) m.Notify("Check upgrade queue and PLASTIK");
+	case Action::Cancel:
+	{
+		const auto order = Recruitment::Decode(arg);
+		if (army.Cancel(order))
+			m.Notify(std::string(order.Name())+" cancelled   /   "+std::to_string(order.Cost())+" PLASTIK refunded");
+		else m.Notify("No matching order in the queue");
 		break;
+	}
 	case Action::Train:
 	{
-		Recruitment order;
-		if (arg>=0) order.vehicle = VehicleKind(arg);
-		else order.rank = Rank(-arg-1);
-		auto& site = army.Site(order.vehicle ? Factory(*order.vehicle) : Facility::Barracks);
+		const auto order = Recruitment::Decode(arg);
+		if (order.upgrade)
+		{
+			if (!m.Upgrade(unsigned(side))) m.Notify("Check upgrade queue and PLASTIK");
+			break;
+		}
+		auto& site = army.Site(order.Site());
 		if (!site.built) return;
 		if (site.Full()) m.Notify("Production queue full");
 		else if (!army.HasSlot()) m.Notify("Unit slots full");

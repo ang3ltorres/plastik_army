@@ -355,10 +355,29 @@ bool Force::HasSlot() const
 
 void Force::Enqueue(Recruitment order)
 {
-	auto& site = Site(order.vehicle ? Factory(*order.vehicle) : Facility::Barracks);
+	auto& site = Site(order.Site());
 	if (site.queue.empty()) site.production = float(order.Seconds());
 	site.queue.push_back(order);
 	plastik -= order.Cost();
+}
+
+// Remove the newest matching card so a repeated click cannot reset the
+// progress of an identical unit already being trained.
+bool Force::Cancel(Recruitment order)
+{
+	auto& site = Site(order.Site());
+	if (!site.built) return false;
+	auto& queue = site.queue;
+	for (auto it=queue.end(); it!=queue.begin();)
+	{
+		--it;
+		if (it->Code()!=order.Code()) continue;
+		plastik += it->Cost();
+		if (it==queue.begin()) site.PopFront();
+		else queue.erase(it);
+		return true;
+	}
+	return false;
 }
 
 bool Mission::YardClear(Vec3 yard, VehicleKind kind) const
@@ -420,8 +439,7 @@ void Mission::Deliver(unsigned side, ProductionSite& site, float dt)
 		if (side==Side()) Notify("Super barracks ready   /   Specialists unlocked");
 	}
 	else Deploy(side,order,point,site.rally);
-	site.queue.erase(site.queue.begin());
-	site.production = site.queue.empty() ? 0.f : float(site.queue.front().Seconds());
+	site.PopFront();
 	commanders[side].nextSquads = 0;
 }
 

@@ -315,10 +315,9 @@ Recruitment Game::TrainingOption(int button) const
 void Game::Train(Recruitment order)
 {
 	auto& m = mission;
-	const auto required = order.vehicle ? Factory(*order.vehicle) : Facility::Barracks;
+	const auto required = order.Site();
 	if (selectedSite!=required) { m.Notify(std::string("Select your ")+siteNames[unsigned(required)]); return; }
-	if (order.upgrade) Submit({Action::Upgrade});
-	else Submit({Action::Train,order.vehicle ? int(*order.vehicle) : -1-int(order.rank)});
+	Submit({Action::Train,order.Code()});
 }
 
 bool Game::MissionEvent(const SDL_Event& event)
@@ -623,12 +622,14 @@ bool Game::MissionEvent(const SDL_Event& event)
 	if (activate && (mouse.y < 57 || (mouse.y >= 536 && mouse.y < 565))) return true;
 	if (activate && mouse.y >= 565)
 	{
-		if (event.button.button != SDL_BUTTON_LEFT) { ClearBuildingSelection(); placement = Placement::None; return true; }
+		if (right && !selectedSite) { ClearBuildingSelection(); placement = Placement::None; return true; }
 		const int count = ActionCount();
 		const int button = count==12 ? int(mouse.x*6/Width()) + (mouse.y>=600 ? 6 : 0) :
 			int(mouse.x*float(count)/Width());
-		if (button<0 || button>=ActionCount()) return true;
-		if (selectedSite) Train(TrainingOption(button));
+		if (button<0 || button>=count) return true;
+		if (selectedSite && right) Submit({Action::Cancel,TrainingOption(button).Code()});
+		else if (event.button.button!=SDL_BUTTON_LEFT) return true;
+		else if (selectedSite) Train(TrainingOption(button));
 		else if (m.Builder(m.Side()))
 		{
 			constexpr int actions[]{0,1,2,6,7,8,9,11,12,13,14,5};

@@ -30,12 +30,18 @@ static void Commands(Game& game)
 	switch (m.ticks)
 	{
 	case 20:
-		if (leader) game.Submit({Action::Train,int(VehicleKind::Bulldozer)});
+		if (leader)
+		{
+			game.Submit({Action::Train,int(VehicleKind::Bulldozer)});
+			game.Submit({Action::Train,int(VehicleKind::Truck)});
+			game.Submit({Action::Cancel,int(VehicleKind::Truck)});
+		}
 		// A commander cannot possess another team or demolish its depot.
 		game.Submit({Action::Take,(first+Mission::squad)%int(m.roster.size())});
 		game.Submit({Action::Demolish,int((m.Side()+1)%4)});
 		break;
 	case 150:
+		assert(m.armies[m.Side()].Site(Facility::HQ).queue.size()==1);
 		assert(m.Strategic());
 		game.ToggleControl(first);
 		break;

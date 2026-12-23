@@ -401,7 +401,7 @@ void Game::DrawPanel(const DrawContext& context)
 			const auto& site = army.sites[unsigned(*selectedSite)];
 			const auto* name = site.upgraded ? "Super barracks" : siteNames[unsigned(*selectedSite)];
 			if (!site.queue.empty())
-				std::snprintf(buf,sizeof buf,"%s   /   %s   %.1fs   /   Queue %zu of %u   /   Right click to set rally",
+				std::snprintf(buf,sizeof buf,"%s   /   %s   %.1fs   /   %zu of %u   /   Right click card to cancel",
 					name,site.queue.front().Name(),double(site.production),site.queue.size(),ProductionSite::queueLimit);
 			else
 				std::snprintf(buf,sizeof buf,"%s   /   Choose a unit   /   Right click to set rally",name);
@@ -490,6 +490,18 @@ void Game::DrawPanel(const DrawContext& context)
 			rect(x+3,566,w-6,3,color);
 			text(x+w/2,576,name);
 			text(x+w/2,603,tip,color);
+			if (selectedSite)
+			{
+				const auto& site = army.sites[unsigned(*selectedSite)];
+				const int code = TrainingOption(i).Code();
+				const int copies = int(std::ranges::count(site.queue,code,&Recruitment::Code));
+				for (int j=0; j<copies; ++j) rect(x+w/2+10*float(j)-5*float(copies),571,7,4,lime);
+				if (copies && site.queue.front().Code()==code)
+				{
+					const float fraction = 1-site.production/float(site.queue.front().Seconds());
+					rect(x+3,631,(w-6)*fraction,4,lime);
+				}
+			}
 		}
 	}
 	else

@@ -90,6 +90,17 @@ struct Recruitment
 	std::optional<VehicleKind> vehicle{};
 	Rank rank{};
 	bool upgrade{};
+	Facility Site() const { return vehicle ? Factory(*vehicle) : Facility::Barracks; }
+	// Stable across the training and cancellation commands. Sarge has no
+	// production card, leaving the next negative code for the upgrade.
+	static constexpr int upgradeCode = -1-int(Rank::Sarge);
+	int Code() const { return upgrade ? upgradeCode : vehicle ? int(*vehicle) : -1-int(rank); }
+	static Recruitment Decode(int code)
+	{
+		if (code==upgradeCode) return {.upgrade=true};
+		if (code<0) return {.rank=Rank(-1-code)};
+		return {VehicleKind(code)};
+	}
 	int Cost() const { return upgrade ? 125 : vehicle ? fleet[unsigned(*vehicle)].price : Spec(rank).price; }
 	int Seconds() const
 	{
@@ -109,6 +120,11 @@ struct ProductionSite
 	float production{};
 	static constexpr unsigned queueLimit = 5;
 	std::vector<Recruitment> queue;
+	void PopFront()
+	{
+		queue.erase(queue.begin());
+		production = queue.empty() ? 0.f : float(queue.front().Seconds());
+	}
 	bool Full() const { return queue.size()>=queueLimit; }
 };
 
@@ -142,6 +158,7 @@ struct Force
 	ProductionSite& Site(Facility id) { return sites[unsigned(id)]; }
 	bool HasSlot() const;
 	void Enqueue(Recruitment order);
+	bool Cancel(Recruitment order);
 };
 
 struct Order
