@@ -150,10 +150,11 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 		if (distance<(p.source.count ? 3.5f : .85f)) continue;
 		if (p.weapon==Weapon::Flame) continue;
 		auto transform = FacingAlong(point,p.direction);
-		const float scale = std::clamp(distance*.023f,1.f,2.6f);
-		if (p.shell || p.weapon==Weapon::Bazooka || p.weapon==Weapon::Mortar || p.weapon==Weapon::Frag)
+		const bool missile = p.weapon==Weapon::Missile;
+		const float scale = std::clamp(distance*.023f,1.f,2.6f)*(missile ? .72f : 1.f);
+		const bool rocket = missile || p.weapon==Weapon::Bazooka;
+		if (p.shell || rocket || p.weapon==Weapon::Mortar || p.weapon==Weapon::Frag)
 		{
-			const bool rocket = p.weapon==Weapon::Bazooka;
 			const bool grenade = p.weapon==Weapon::Frag;
 			if (grenade) transform = transform*rotation_x(13*p.age)*rotation_y(5*p.age);
 			const auto& mesh = grenade ? art.grenade : rocket ? art.rocket : art.shell;
@@ -166,7 +167,7 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 			{
 				for (int i=1;i<=(rocket ? 6 : 3);++i)
 				{
-					const float lag = .018f*float(i);
+					const float lag = (missile ? .009f : .018f)*float(i);
 					if (p.age<lag) break;
 					const float gap = (rocket ? .4f : .24f)*scale + Spec(p.weapon).speed*lag;
 					puff(point-p.direction*gap+Vec3{0,lag*3,0},scale*(.22f+lag*4),
@@ -235,8 +236,8 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 			scene.draw(art.jet,vp*model,Opacity({},(close ? .62f : .95f)-.71f*p.age),false,Blend::additive);
 			glow(art.flame,end,width*.46f,{255,188,77,178});
 		}
-		else if (p.shell || p.weapon==Weapon::Bazooka)
-			glow(art.flame,point-p.direction*(p.shell ? .32f : .61f),.48f,{255,174,84,237});
+		else if (p.shell || p.weapon==Weapon::Bazooka || p.weapon==Weapon::Missile)
+			glow(art.flame,point-p.direction*(p.shell ? .32f : p.weapon==Weapon::Missile ? .44f : .61f),.48f,{255,174,84,237});
 		else if (p.weapon!=Weapon::Frag && p.weapon!=Weapon::Mortar)
 			glow(art.flare,point,.10f+std::min(1.2f,std::sqrt(d2)*.009f),{255,196,114,236});
 	}

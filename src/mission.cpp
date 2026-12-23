@@ -653,6 +653,21 @@ static bool BuildingSight(const Map& map, Vec3 eye, const Building& target,
 	return true;
 }
 
+// Lead a moving target at launch. The missile itself flies straight, so
+// a change of direction or diving behind cover can still dodge it.
+static Vec3 Intercept(const SquadMember& target, Vec3 aim)
+{
+	const auto last = target.tank ? target.tank->patrol.previous : target.Actor().character.feet(0);
+	const auto velocity = (target.Position()-last)*60.f;
+	const float speed2 = dot(velocity,velocity);
+	if (speed2<.01f || speed2>50*50) return aim; // Stationary or teleported.
+	// Solve |aim + v*t| = missile speed * t for positive t.
+	const float a = planeMissile.speed*planeMissile.speed-speed2;
+	const float b = dot(aim,velocity);
+	const float seconds = (b+std::sqrt(b*b+a*dot(aim,aim)))/a;
+	return aim+velocity*seconds;
+}
+
 void Mission::Act(int index)
 {
 	auto& member = roster[unsigned(index)];
@@ -713,6 +728,7 @@ void Mission::Act(int index)
 	const float reach = tank ? (tank->Armed() ? Shot::vehicleReach : 0.f) : flame ? Spec(Rank::Scorch).reach : Spec(unit.rank).reach;
 	Vec3 aim{};
 	float best = reach;
+	const SquadMember* movingTarget = nullptr;
 	const auto sight = [&](const Building& b) {
 		if (!b.health || b.side==index/squad) return false;
 		const float range = Range(eye,b.point);
@@ -739,6 +755,7 @@ void Mission::Act(int index)
 		}
 		best = range;
 		aim = delta;
+		movingTarget = &enemy;
 		return true;
 	};
 	if (order.structure>=0)
@@ -823,6 +840,11 @@ void Mission::Act(int index)
 	if (!Captain(index) && aim==Vec3{})
 		for (const auto& building : buildings) sight(building);
 	if (aim == Vec3{}) return;
+	if (movingTarget && tank && tank->kind==VehicleKind::Plane)
+	{
+		aim = Intercept(*movingTarget,aim);
+		best = std::hypot(aim.x,aim.z);
+	}
 	const float heading = std::atan2(aim.x,aim.z);
 	if (tank)
 	{

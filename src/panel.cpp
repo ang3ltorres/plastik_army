@@ -816,7 +816,7 @@ void Game::DrawPanel(const DrawContext& context)
 				seat==2 ? "Left door" : "Right door";
 			std::snprintf(buf,sizeof buf,"%s  %d HP   /   %s   /   %s  %d/%d   MAGS %d  %s",vehicle->spec.name,
 				100*vehicle->armor/vehicle->spec.armor,role,seat>=2 ? Spec(player.equipped_weapon).name :
-				vehicle->kind==VehicleKind::Tank ? "Cannon" : "MG",
+				vehicle->kind==VehicleKind::Tank ? "Cannon" : vehicle->kind==VehicleKind::Plane ? planeMissile.name : "MG",
 				seat>=2 ? player.rounds : vehicle->shells,seat>=2 ? Spec(player.equipped_weapon).capacity : vehicle->spec.capacity,
 				seat>=2 ? player.magazines : vehicle->magazines,(seat>=2 ? player.reload : vehicle->reload)>0 ? "RELOAD" : "");
 		}

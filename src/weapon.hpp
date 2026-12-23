@@ -10,7 +10,7 @@
 struct DrawContext;
 struct Mission;
 
-enum class Weapon { None, Rifle, Auto, Bazooka, Frag, Flame, Mortar, M60, Sniper, Sidearm };
+enum class Weapon { None, Rifle, Auto, Bazooka, Frag, Flame, Mortar, M60, Sniper, Sidearm, Missile };
 
 struct WeaponSpec
 {
@@ -33,7 +33,13 @@ inline constexpr WeaponSpec arsenal[]{
 	{"Sarge pistol", 12, false, .23f, 96, 85}
 };
 
-constexpr const WeaponSpec& Spec(Weapon id) { return arsenal[unsigned(id)]; }
+// Plane ordnance is outside the handheld inventory and Equip command.
+inline constexpr WeaponSpec planeMissile{"Missiles",12,true,.42f,96,110,0,3.6f};
+static_assert(unsigned(Weapon::Missile)==std::size(arsenal));
+constexpr const WeaponSpec& Spec(Weapon id)
+{
+	return id==Weapon::Missile ? planeMissile : arsenal[unsigned(id)];
+}
 
 // A round can outlive its gun. Keep only the collision handles of the
 // firing platform, which stay unique for the lifetime of the physics world.

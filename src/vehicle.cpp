@@ -334,7 +334,7 @@ Shot Tank::Shell() const
 		const simplegl::Vec3 direction{std::sin(yaw)*std::cos(pitch),std::sin(pitch),std::cos(yaw)*std::cos(pitch)};
 		// Fixed pivot avoids a jump in sight height when crossing the horizon.
 		const auto eye = patrol.position+simplegl::Vec3{0,1.45f,0};
-		return {eye+direction*.2f,direction,team,false,Weapon::Auto,colliders};
+		return {eye+direction*.2f,direction,team,false,kind==VehicleKind::Plane ? Weapon::Missile : Weapon::Auto,colliders};
 	}
 	const auto hull = Hull(1);
 	const auto transform = CannonTransform(hull, turret_yaw);

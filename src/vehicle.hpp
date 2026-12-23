@@ -50,7 +50,7 @@ struct VehicleSpec
 };
 inline constexpr VehicleSpec fleet[]{
 	{"Tank",12,0,20,12,1.2f,90,6}, {"Jeep",20,0,9,50,.13f,55,3},
-	{"Helicopter",24,12,12,48,.17f,85,8}, {"Plane",38,18,10,36,.10f,100,6},
+	{"Helicopter",24,12,12,48,.17f,85,8}, {"Plane",38,18,10,planeMissile.capacity,planeMissile.interval,100,6},
 	{"Bulldozer",14,0,14,0,0,50,3}, {"Dump truck",16,0,12,0,0,45,3.5f},
 	{"Medic jeep",18,0,11,0,0,75,3}, {"Half-track",16,0,15,64,.115f,80,4},
 	{"Dumdum",22,0,7,0,0,50,2}

@@ -131,7 +131,7 @@ void Game::AddShot(const Shot& shot)
 	if (Replaying() || !battlefield.enabled || shot.weapon==Weapon::Frag) return;
 	using Bank = Soundscape;
 	const auto cue = shot.shell ? Bank::Cannon :
-		shot.weapon==Weapon::Bazooka ? Bank::Rocket : shot.weapon==Weapon::Mortar ? Bank::Mortar :
+		shot.weapon==Weapon::Bazooka || shot.weapon==Weapon::Missile ? Bank::Rocket : shot.weapon==Weapon::Mortar ? Bank::Mortar :
 		shot.weapon==Weapon::Flame ? Bank::Flame : shot.weapon==Weapon::Sidearm ? Bank::Pistol :
 		shot.weapon==Weapon::Sniper ? Bank::Sniper : shot.weapon==Weapon::M60 ? Bank::MachineGun :
 		shot.weapon==Weapon::Auto ? Bank::Chopper : Bank::Rifle;

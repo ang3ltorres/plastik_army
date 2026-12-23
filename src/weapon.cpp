@@ -100,6 +100,28 @@ void Mission::HitVehicle(Tank& vehicle, Team attacker, int damage)
 	vehicle.Damage(damage);
 }
 
+struct HitDamage
+{
+	int infantry = 1, armor = 1, building = 1;
+	int splash{}, armorSplash{};
+};
+
+static HitDamage DamageFor(const ShotEffects::Projectile& shot)
+{
+	if (shot.shell) return {4,5,15,6,4};
+	switch (shot.weapon)
+	{
+	case Weapon::Missile: return {2,2,6,3,2};
+	case Weapon::Bazooka: return {1,10,24,6,4};
+	case Weapon::Mortar: return {1,1,18,6,4};
+	case Weapon::Frag: return {1,1,10,6,4};
+	case Weapon::M60: return {2,1,2};
+	case Weapon::Sidearm: return {2};
+	case Weapon::Sniper: return {4};
+	default: return {};
+	}
+}
+
 void ShotEffects::Update(Mission& mission, float seconds)
 {
 	auto& map = mission.map;
@@ -130,13 +152,12 @@ void ShotEffects::Update(Mission& mission, float seconds)
 		if (!hit && radius && projectile.remaining <= distance) hit = 1.f;
 		if (hit)
 		{
+			const auto damage = DamageFor(projectile);
 			if (target)
 			{
 				target->attacker = projectile.team;
 				target->lastHit = projectile.direction * (projectile.shell ? 6.f : 3.f);
-				const int damage = projectile.shell || projectile.weapon==Weapon::Sniper ? 4 :
-					projectile.weapon==Weapon::M60 || projectile.weapon==Weapon::Sidearm ? 2 : 1;
-				for (int i = 0; i < damage; ++i) target->Hit();
+				for (int i=0;i<damage.infantry;++i) target->Hit();
 			}
 			else if (body)
 			{
@@ -146,8 +167,7 @@ void ShotEffects::Update(Mission& mission, float seconds)
 						if (projectile.shell || projectile.weapon==Weapon::Bazooka)
 							tank.actor->Impulse(projectile.direction*(projectile.shell ? 2900.f : 1700.f),
 								projectile.position+step*(*hit));
-						mission.HitVehicle(*tank.actor,projectile.team,
-							projectile.shell ? 5 : projectile.weapon == Weapon::Bazooka ? 10 : 1);
+						mission.HitVehicle(*tank.actor,projectile.team,damage.armor);
 						break;
 					}
 			}
@@ -159,14 +179,9 @@ void ShotEffects::Update(Mission& mission, float seconds)
 			const float blast = flame ? 0.f : radius;
 			const auto point = projectile.position - projectile.direction*.08f;
 			if ((body && !target) || blast)
-			{
-				const int damage = projectile.shell ? 15 : projectile.weapon==Weapon::Bazooka ? 24 :
-					projectile.weapon==Weapon::Mortar ? 18 : projectile.weapon==Weapon::Frag ? 10 :
-					projectile.weapon==Weapon::M60 ? 2 : 1;
-				mission.Strike(projectile.team,target ? std::nullopt : body,point,damage,blast);
-			}
+				mission.Strike(projectile.team,target ? std::nullopt : body,point,damage.building,blast);
 			if (radius)
-				mission.Splash(projectile.team,point,radius,flame ? 0 : 6,flame ? 0 : 4);
+				mission.Splash(projectile.team,point,radius,damage.splash,damage.armorSplash);
 			projectile.remaining = 0.0f;
 			if (blast) Explode({point,blast});
 			else

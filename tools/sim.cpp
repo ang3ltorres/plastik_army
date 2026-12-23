@@ -1283,6 +1283,68 @@ static void vehicleShop(Game& game)
 	std::puts("vehicle queues, prices, blocked exit, crews, seats, AI orders and recruitment passed");
 }
 
+static void planeMissiles(Game& game)
+{
+	using simplegl::Vec3;
+	auto& m = game.mission;
+	auto& map = game.map;
+	const Vec3 start{-24,18,90};
+	auto& pilot = *m.Deploy(0,{VehicleKind::Plane},start,start);
+	auto& plane = *pilot.tank;
+	assert(!(Command{Action::Equip,int(Weapon::Missile)}.Valid()));
+	auto& exposed = *map.units[Mission::squad+1];
+	auto& covered = *map.units[Mission::squad+2];
+	auto& ally = *map.units[1];
+	exposed.character.respawn({14,0,92.5f});
+	covered.character.respawn({14,0,87.5f});
+	ally.character.respawn({14,0,91});
+	const auto cover = map.physics.add_kinematic_box({14,1,88.7f},{1,1,.2f});
+	const auto shot = plane.AimCannon(1.5707963f,-std::atan2(19.45f,38.f),true,false);
+	assert(shot && shot->weapon==Weapon::Missile && shot->source.count==2);
+	assert(plane.shells==plane.spec.capacity-1 && !plane.AimCannon(0,0,true,false));
+	const auto predicted = shot->AimPoint(m);
+	auto& fx = game.shot_effects;
+	game.AddShot(*shot);
+	for (int i=0;i<60 && !fx.impact_count;++i)
+	{
+		fx.Update(m,1.f/60);
+		if (i==10) { assert(exposed.health==exposed.MaxHealth()); game.Draw(); }
+	}
+	assert(fx.impact_count==1 && fx.impacts[0].blast==planeMissile.radius && fx.nextBurst==1);
+	const auto error = predicted-fx.impacts[0].position;
+	assert(dot(error,error)<.0001f && exposed.health<exposed.MaxHealth());
+	assert(covered.health==covered.MaxHealth() && ally.health==ally.MaxHealth());
+	map.physics.remove_kinematic_box(cover);
+
+	// A crossing truck travels several metres while the missile is airborne.
+	// Check lead using the same one-tick motion sample used by the AI.
+	const Vec3 target{22,0,90}, speed{0,0,14};
+	auto& truck = *m.roster[Mission::squad+3].tank;
+	truck.patrol.position = target;
+	truck.patrol.previous = target-speed*(1.f/60);
+	map.UpdateCollisions();
+	plane.cooldown = 0;
+	pilot.order.focus = Mission::squad+3;
+	m.Act(int(&pilot-m.roster.data()));
+	assert(map.shots.size()==1 && map.shots[0].weapon==Weapon::Missile);
+	const auto& lead = map.shots.front();
+	const float flight = (target.x-lead.origin.x)/(lead.direction.x*planeMissile.speed);
+	const auto aim = lead.origin+lead.direction*(flight*planeMissile.speed)-target-speed*flight;
+	assert(std::abs(aim.z)<.1f && flight*speed.z>planeMissile.radius);
+	ShotEffects run;
+	run.Add(lead);
+	const int armor = truck.armor;
+	for (int i=0;i<60 && !run.impact_count;++i)
+	{
+		truck.patrol.position = truck.patrol.position+speed*(1.f/60);
+		map.UpdateCollisions();
+		map.physics.step();
+		run.Update(m,1.f/60);
+	}
+	assert(run.impact_count==1 && truck.armor<armor);
+	std::puts("Fighter missile travel, sight, near miss, cover and moving target passed");
+}
+
 static void arsenalChecks(Game& game)
 {
 	auto& map = game.map;
@@ -1646,6 +1708,7 @@ int main(int argc, char** argv)
 	if (std::string_view(argv[1])=="defenses") { defenses(game); return 0; }
 	if (std::string_view(argv[1])=="manual") { manualDefenses(game); return 0; }
 	if (std::string_view(argv[1])=="sights") { vehicleSights(game); return 0; }
+	if (std::string_view(argv[1])=="missiles") { planeMissiles(game); return 0; }
 	if (std::string_view(argv[1])=="formation") { formation(game); return 0; }
 	if (std::string_view(argv[1])=="full") { fullArmies(game); return 0; }
 	if (std::string_view(argv[1])=="limits") { limits(game); return 0; }
