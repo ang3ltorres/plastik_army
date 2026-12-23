@@ -1045,7 +1045,7 @@ static void Factories(Game& game)
 	game.Train(game.TrainingOption(3));
 	assert(second->Upgrading() && !first.Upgrading());
 	FastProduce(m,0,26);
-	assert(second->upgraded && !first.upgraded && game.ActionCount()==7);
+	assert(second->upgraded && !first.upgraded && game.ActionCount()==int(Rank::Sarge));
 	game.Train({.rank=Rank::Bazooka});
 	game.Draw();
 	const int id = int(first.building);
@@ -1144,12 +1144,12 @@ static void FactoryGroups(Game& game)
 	card(3);
 	FastProduce(m,0,20);
 	FastProduce(m,0,26);
-	assert(game.ActionCount()==10);
+	assert(game.ActionCount()==int(Rank::Sarge)+3);
 	card(3);
 	assert(ProductionMenu(game.factories).cards[3].eligible==1);
 	assert(ProductionMenu(game.factories).cards[3].queued==1);
-	card(9);
-	card(7);
+	card(int(Rank::Sarge)+2);
+	card(int(Rank::Sarge));
 	game.Draw();
 
 	// Ctrl-drag targets production even across units. A regular drag
@@ -1605,7 +1605,7 @@ static void Salvage(Game& game)
 	auto& army = m.armies[0];
 	for (auto& vehicle : map.tanks) vehicle.actor->haul.automatic = false;
 	for (int i=0;i<20;++i)
-		map.Fall({-9,0,116},.12f*float(i),Motion::Standing,Team(i%4),{},Rank(i%7),12);
+		map.Fall({-9,0,116},.12f*float(i),Motion::Standing,Team(i%4),{},Rank(i%unsigned(Rank::Sarge)),12);
 	Step(game,299);
 	assert(map.remains.size()==20 && map.deposits.empty());
 	Step(game,1);
@@ -2101,11 +2101,11 @@ static void Specialists(Game& game)
 	m.RefreshRoutes();
 	force.plastik = 1100;
 	game.factories = {&game.mission.armies[0].Site(Facility::Barracks)};
-	assert(!m.Recruit(0,Rank::Bazooka) && !m.Recruit(0,Rank::Sarge) && game.ActionCount()==4);
+	assert(!m.Recruit(0,Rank::Bazooka) && !m.Recruit(0,Rank::Scorch) && !m.Recruit(0,Rank::Sarge) && game.ActionCount()==4);
 	game.Train(game.TrainingOption(3));
 	assert(barracks.Upgrading() && force.plastik==975 && !m.Upgrade(0));
 	FastProduce(m,0,26);
-	assert(barracks.upgraded && game.ActionCount()==7);
+	assert(barracks.upgraded && game.ActionCount()==int(Rank::Sarge));
 	int budget = 975;
 	for (unsigned i=0;i<unsigned(Rank::Sarge);++i)
 	{
@@ -2155,6 +2155,65 @@ static void Specialists(Game& game)
 	game.ToggleControl();
 	assert(sarge.rank==Rank::Sarge && sarge.equipped_weapon==Weapon::Bazooka);
 	assert(Portrait(game,sarge)!=pistol);
+}
+
+static void Scorch(Game& game)
+{
+	auto& m = game.mission;
+	auto& army = m.armies[0];
+	m.Construct(0,Structure::Barracks,{-22,0,118});
+	m.Construct(0,Structure::Barracks,{22,0,118});
+	m.RefreshRoutes();
+	auto& basic = army.Site(Facility::Barracks);
+	auto& super = army.sites.back();
+	const Recruitment card{.rank=Rank::Scorch};
+	assert(!m.Train(0,basic,card));
+	assert(m.Train(0,super,{.upgrade=true}) && !m.Train(0,super,card));
+	FastProduce(m,0,26);
+	const auto before = army.plastik;
+	game.factories = {&basic,&super};
+	game.Train(card,true);
+	assert(army.plastik==before-card.Cost() && basic.queue.empty() && super.queue.size()==1);
+	FastProduce(m,0,float(card.Seconds()));
+	auto& member = m.roster[4];
+	auto& unit = *member.soldier;
+	assert(member.Alive() && unit.rank==Rank::Scorch && unit.equipped_weapon==Weapon::Flame);
+	assert(unit.material==card.Cost() && unit.health==Spec(Rank::Scorch).health);
+	assert(SoldierModel::Equipment(Rank::Sarge,Weapon::Flame)==unsigned(Rank::Scorch));
+
+	// Approach from outside the hose's reach. A close pair should both be
+	// hit by the same stream, without hurting the ally between them.
+	const Vec3 start{-14,0,95}, end{6,0,95};
+	unit.character.respawn(start);
+	member.order = {start};
+	const Recruitment observer{.rank=Rank::Sweeper};
+	auto& opponent = *m.Deploy(1,observer,end,end);
+	auto& neighbor = *m.Deploy(1,observer,end+Vec3{0,0,1},end+Vec3{0,0,1});
+	auto& ally = *m.Deploy(0,observer,end-Vec3{0,0,1},end-Vec3{0,0,1});
+	Plastik total(m);
+	Step(game,30);
+	assert(unit.rounds==Spec(Weapon::Flame).capacity);
+	game.ClearBuildingSelection();
+	for (auto& u : m.roster) u.selected = &u==&member;
+	game.OrderAt(end,Mission::squad+4);
+	for (int i=0;i<270 && (opponent.Alive() || neighbor.Alive());++i)
+	{
+		Step(game,1);
+		total.Check(m);
+	}
+	assert(!opponent.Alive() && !neighbor.Alive() && ally.Alive() && ally.soldier->health==ally.soldier->MaxHealth());
+	assert(unit.rounds<Spec(Weapon::Flame).capacity && unit.rounds>0);
+	const int fuel = unit.rounds;
+	game.ToggleControl(4);
+	game.Execute(0,{Action::Equip,int(Weapon::Bazooka)});
+	assert(m.Local().rank==Rank::Scorch && m.Local().equipped_weapon==Weapon::Flame);
+	game.Draw();
+	game.ToggleControl();
+	assert(unit.rounds==fuel && unit.equipped_weapon==Weapon::Flame);
+	unit.Kill();
+	Step(game,1);
+	total.Check(m);
+	assert(game.map.remains.back().rank==Rank::Scorch && game.map.remains.back().worth==card.Cost());
 }
 
 // Real production commands, including grouped orders and out-of-date LAN
@@ -2805,6 +2864,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="spill") TruckWreck(game);
 	else if (name=="recovery") Recovery(game);
 	else if (name=="specialists") Specialists(game);
+	else if (name=="scorch") Scorch(game);
 	else if (name=="mines") Mines(game);
 	else if (name=="workshop") Workshop(game);
 	else if (name=="dumdum") DemolitionRobot(game);

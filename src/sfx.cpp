@@ -45,7 +45,8 @@ void Soundscape::Load(simplegl::AudioEngine& mixer, const std::string& directory
 		"tank_fire","bazooka_fire","mortar_fire","mortar_exp","chopper_fire","machinegun_fire",
 		"sarge_fire","sniper_fire","flame_fire","gunshot"};
 	constexpr std::array orders{"grunt_move-0","grunt_move-1","grunt_attack-0","grunt_attack-1",
-		"sarge_move-0","sarge_attack-1","dumptruck_move-1","bulldozer_move-0","tank_move-1",
+		"sarge_move-0","sarge_attack-1","scorch_move-0","scorch_attack-0",
+		"dumptruck_move-1","bulldozer_move-0","tank_move-1",
 		"bulldozer_attacked-0","dumptruck_attacked-0","baseunderattack"};
 	static_assert(files.size()==Count && orders.size()==Channels);
 	for (unsigned i=0;i<Count;++i)
@@ -155,6 +156,7 @@ void Game::Acknowledge(const Command& command)
 		if (haul && (!unit.tank || !unit.tank->Collector())) continue;
 		const auto voice = unit.tank ? (unit.tank->Builder() ? Bank::Build : unit.tank->Collector() ? Bank::Haul : Bank::Tank) :
 			unit.soldier->rank==Rank::Sarge ? (attack ? Bank::SargeAttack : Bank::Sarge) :
+			unit.soldier->rank==Rank::Scorch ? (attack ? Bank::ScorchAttack : Bank::Scorch) :
 			attack ? (battlefield.alternate ? Bank::AttackAlt : Bank::Attack) :
 			(battlefield.alternate ? Bank::MoveAlt : Bank::Move);
 		battlefield.voices[voice].play();

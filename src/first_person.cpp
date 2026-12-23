@@ -120,9 +120,10 @@ static constexpr Grip grips[]{
 	{{ .25f, .57f, .02f},-.24f,.53f,.17f}, // Machine gunner
 	{{ .19f, .95f,-.16f},-.374f,.55f,.165f}, // Sniper
 	{{ .14f, .45f,-.22f},-.435f,.99f,.018f}, // Mortar
-	{{ .27f,1.57f,-.73f},-.14f,.50f,.19f}, // Sarge
-	{{ .21f,1.08f, .36f},-.225f,.54f,.19f}  // Flamethrower
+	{{ .21f,1.08f, .36f},-.225f,.54f,.19f}, // Scorch
+	{{ .27f,1.57f,-.73f},-.14f,.50f,.19f}   // Sarge
 };
+static_assert(std::size(grips)==std::size(infantry));
 
 void Player::DrawFirstPerson(const SoldierModel& model, Renderer& renderer, Renderer3D& scene,
 	float aspect, bool aiming) const
@@ -131,7 +132,7 @@ void Player::DrawFirstPerson(const SoldierModel& model, Renderer& renderer, Rend
 	const auto weapon = equipped_weapon;
 	const bool empty = weapon==Weapon::None && rank==Rank::Sarge;
 	const auto kit = SoldierModel::Equipment(rank,weapon);
-	const auto& uniform = model.Kit(kit);
+	const auto& uniform = model.uniforms[kit];
 	const auto& grip = grips[kit];
 	const auto& mesh = uniform.asset;
 	std::array<Mat4,max_skin_joints> skin;

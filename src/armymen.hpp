@@ -10,7 +10,7 @@
 
 class Tank;
 
-enum class Rank { Grunt, Grenadier, Sweeper, Bazooka, Gunner, Sniper, Mortar, Sarge };
+enum class Rank { Grunt, Grenadier, Sweeper, Bazooka, Gunner, Sniper, Mortar, Scorch, Sarge };
 
 struct InfantrySpec
 {
@@ -29,6 +29,7 @@ inline constexpr InfantrySpec infantry[]{
 	{"Machine gunner", "machinegunner", Weapon::M60,    70, 15,  6, 38},
 	{"Sniper",         "sniper",        Weapon::Sniper, 80, 17,  3, 76},
 	{"Mortar man",     "mortar",        Weapon::Mortar, 90, 18,  4, 68},
+	{"Scorch",         "scorch",        Weapon::Flame,  80, 16,  7, 13},
 	{"Sarge",          "sarge",         Weapon::Sidearm, 0,  0, 12, 43}
 };
 constexpr const InfantrySpec& Spec(Rank rank) { return infantry[unsigned(rank)]; }
@@ -60,8 +61,6 @@ struct SoldierModel
 {
 	SoldierModel(simplegl::Renderer3D& renderer, const std::string& assets);
 	static unsigned Equipment(Rank rank, Weapon weapon);
-	const Uniform& Kit(unsigned index) const { return index==uniforms.size() ? flame : uniforms[index]; }
-	Uniform flame;
 	std::array<Uniform,std::size(infantry)> uniforms;
 };
 

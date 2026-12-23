@@ -677,7 +677,7 @@ static void debugControls(Game& game)
 		assert(!game.debugOrder.vehicle && game.debugOrder.rank==Rank(i));
 	}
 	game.DebugSpawn({10,0,79});
-	assert(m.roster[Mission::squad+4].Alive() && m.roster[Mission::squad+4].soldier->rank==Rank::Mortar);
+	assert(m.roster[Mission::squad+4].Alive() && m.roster[Mission::squad+4].soldier->rank==Rank::Scorch);
 	game.Draw();
 	game.MissionEvent(key);
 	assert(!game.debugMenu);

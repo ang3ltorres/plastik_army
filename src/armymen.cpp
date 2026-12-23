@@ -54,7 +54,6 @@ SoldierModel::SoldierModel(simplegl::Renderer3D& renderer, const std::string& as
 {
 	for (unsigned i=0;i<uniforms.size();++i)
 		uniforms[i].Load(renderer,(assets+"unit_"+infantry[i].asset+".glb").c_str(),i==unsigned(Rank::Sarge));
-	flame.Load(renderer,(assets+"unit_scorch.glb").c_str());
 }
 
 void Uniform::BuildPoses(const std::array<simplegl::Vec3,10>& centers, bool captain)
@@ -97,7 +96,6 @@ unsigned SoldierModel::Equipment(Rank rank, Weapon weapon)
 {
 	if (rank!=Rank::Sarge || weapon==Weapon::None) return unsigned(rank);
 	if (weapon==Weapon::Auto) return unsigned(Rank::Grunt);
-	if (weapon==Weapon::Flame) return std::size(infantry);
 	return unsigned(std::ranges::find(infantry,weapon,&InfantrySpec::weapon)-std::begin(infantry));
 }
 
@@ -161,7 +159,7 @@ void SoldierAnimation::Draw(const DrawContext& context, const SoldierModel& mode
 	const auto& geometry = local ? uniform.body : swap ? uniform.unarmed : mesh.mesh;
 	context.renderer.draw_lit(geometry,body,context.view_projection,context.eye,context.light,Uniform::Tint(tint),false,context.fog,pose);
 	if (local || !swap || equipped==Weapon::None) return;
-	const auto& kit = model.Kit(SoldierModel::Equipment(rank,equipped));
+	const auto& kit = model.uniforms[SoldierModel::Equipment(rank,equipped)];
 	const auto bind = std::span(kit.asset.clips[kit.actions[0]].frames).first(kit.asset.joints.size());
 	const auto mount = body*translation(uniform.Wrist(pose)-kit.Wrist(bind));
 	context.renderer.draw_lit(kit.gear,mount,context.view_projection,context.eye,context.light,Uniform::Tint(tint),false,context.fog,bind);

@@ -232,6 +232,8 @@ static Rank ChooseRecruit(const Commander& bot, const ArmyReport& report, bool a
 	if (!advanced) return bot.infantryOrders%3==1 ? Rank::Grenadier : Rank::Grunt;
 	if (report.heavy==0 || (attacking && report.heavy*5<report.fighters)) return Rank::Bazooka;
 	if (attacking && !report.roles[unsigned(Rank::Mortar)]) return Rank::Mortar;
+	if (!report.roles[unsigned(Rank::Scorch)] && report.fighters>=6 && (report.invaders || bot.raid.units || attacking))
+		return Rank::Scorch;
 	if (!report.roles[unsigned(Rank::Gunner)]) return Rank::Gunner;
 	if (!report.roles[unsigned(Rank::Sniper)]) return Rank::Sniper;
 	constexpr Rank rotation[]{Rank::Grunt,Rank::Bazooka,Rank::Gunner,Rank::Grunt,Rank::Mortar,Rank::Grenadier,Rank::Sniper};

@@ -966,7 +966,7 @@ void Game::DrawProduction(const ProductionMenu& menu)
 			std::snprintf(buf,sizeof buf,"Helicopter   /   Requires a completed Super garage");
 		else if (order.upgrade)
 			std::snprintf(buf,sizeof buf,"%s   %d PLASTIK   %ds   /   Unlocks %s   /   %u queued",order.Name(),
-				order.Cost(),order.Seconds(),order.Site()==Facility::Garage ? "Dumdum and helicopter" : "Bazooka, M60, sniper, mortar",card.queued);
+				order.Cost(),order.Seconds(),order.Site()==Facility::Garage ? "Dumdum and helicopter" : "Bazooka, M60, sniper, mortar, Scorch",card.queued);
 		else std::snprintf(buf,sizeof buf,"%s   %d PLASTIK   %ds   /   %u eligible   /   %u active   /   %u queued   /   Shift all   /   Right cancel",
 			order.Name(),order.Cost(),order.Seconds(),card.eligible,card.active,card.queued);
 	}
@@ -1013,8 +1013,9 @@ void Game::DrawProduction(const ProductionMenu& menu)
 		const char* name = card.queued ? buf : order.Name();
 		if (label.Width(name)>w-6)
 		{
-			static constexpr const char* troops[]{"Grunt","Grenade","Sweeper","Bazooka","M60","Sniper","Mortar"};
+			static constexpr const char* troops[]{"Grunt","Grenade","Sweeper","Bazooka","M60","Sniper","Mortar","Scorch"};
 			static constexpr const char* vehicles[]{"Tank","Jeep","Heli","Plane","Dozer","Truck","Medic","Halftrack","Dumdum"};
+			static_assert(std::size(troops)==unsigned(Rank::Sarge) && std::size(vehicles)==std::size(fleet));
 			const char* shortName = order.upgrade ? (order.Site()==Facility::Garage ? "Garage +" : "Bks +") :
 				order.vehicle ? vehicles[unsigned(*order.vehicle)] : troops[unsigned(order.rank)];
 			std::snprintf(buf,sizeof buf,"%s  x%u",shortName,card.queued);

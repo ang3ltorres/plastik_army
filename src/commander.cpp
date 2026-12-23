@@ -366,7 +366,16 @@ static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy
 				rank==Rank::Mortar || rank==Rank::Bazooka || rank==Rank::Grenadier;
 			if (!siege && m.buildings[unsigned(building)].health>30) building = -1;
 		}
-		auto target = anchor+lane;
+		// Scorch must get within hose range. Keep him close to the
+		// contested structure while ranged specialists cover the approach.
+		const bool close = !vehicle && u.soldier->rank==Rank::Scorch && !guard &&
+			(raiding ? raid.target>=0 : m.Open() && !staging && !protect);
+		if (close)
+		{
+			anchor = raiding ? m.buildings[unsigned(raid.target)].point-f*8 : f*(-9.f);
+			building = -1;
+		}
+		auto target = anchor+(close ? lane*.35f : lane);
 		if (vehicle && u.tank->Airborne()) target = anchor+lane*1.5f;
 		if (vehicle && u.tank->Robot())
 		{

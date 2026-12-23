@@ -691,7 +691,8 @@ void Mission::Act(int index)
 	// Explicit attacks stop at firing range. Other troops fire on visible
 	// structures opportunistically while carrying out their original order.
 	const auto excluded = tank ? std::span<const std::size_t>(tank->colliders) : std::span<const std::size_t>{};
-	const float reach = tank ? (tank->Armed() ? 56.f : 0.f) : Spec(unit.rank).reach;
+	const bool flame = !tank && unit.equipped_weapon==Weapon::Flame;
+	const float reach = tank ? (tank->Armed() ? 56.f : 0.f) : flame ? Spec(Rank::Scorch).reach : Spec(unit.rank).reach;
 	Vec3 aim{};
 	float best = reach;
 	const auto sight = [&](const Building& b) {
@@ -711,6 +712,8 @@ void Mission::Act(int index)
 		const float height = enemy.tank ? 1.2f : ArmyMen::StanceFor(enemy.Actor().motion).capsule.height*.55f;
 		const auto chest = enemy.Position()+Vec3{0,height,0};
 		const auto delta = chest-eye;
+		// An aircraft overhead can be close on the map but beyond the jet.
+		if (flame && dot(delta,delta)>reach*reach) return false;
 		const float range = Range(eye,chest);
 		if (range < .2f || range > best) return false;
 		std::optional<std::size_t> body;
@@ -820,8 +823,13 @@ void Mission::Act(int index)
 		if (auto shot = unit.FireRifle(eye,aim,true,map.rifle_random,true))
 		{
 			map.shots.push_back(*shot);
-			const bool rapid = unit.equipped_weapon==Weapon::M60;
-			unit.brain.cooldown = unit.rounds%(rapid ? 7 : 3) ? (rapid ? .14f : .32f) : 1.3f;
+			// Sustain a short stream, then pause to reacquire a moving target.
+			if (flame) unit.brain.cooldown = unit.rounds%10 ? Spec(Weapon::Flame).interval : .55f;
+			else
+			{
+				const bool rapid = unit.equipped_weapon==Weapon::M60;
+				unit.brain.cooldown = unit.rounds%(rapid ? 7 : 3) ? (rapid ? .14f : .32f) : 1.3f;
+			}
 		}
 	}
 }
