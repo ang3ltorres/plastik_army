@@ -109,10 +109,6 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets) :
 		model.upgradeBounds = attachment.bounds;
 		model.upgrade = CreateTeamMesh(renderer,attachment);
 	}
-	auto& pad = structures[unsigned(Structure::Airfield)];
-	constexpr simplegl::Color white{245,232,165};
-	for (float x : {-1.4f,1.4f}) pad.blocks.push_back({{x,.82f,0},{.6f,.1f,4},white});
-	pad.blocks.push_back({{0,.82f,0},{3,.1f,.6f},white});
 	Deploy();
 }
 

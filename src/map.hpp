@@ -15,7 +15,7 @@
 
 inline constexpr float ringRadius = 11.f;
 simplegl::MeshData CaptureRing();
-simplegl::MeshData TentMark(Structure type);
+simplegl::MeshData BuildingMark(Structure type);
 simplegl::MeshData Puddle();
 
 class Map

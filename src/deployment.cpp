@@ -64,11 +64,19 @@ static void Stripe(simplegl::MeshData& mesh, Vec3 p, float width, float depth, C
 	mesh.indices.insert(mesh.indices.end(),{i,i+1,i+2,i,i+2,i+3});
 }
 
-// A field cross and three brass rounds fit both slopes of the canvas.
-// Keep them separate from the team tint and out of the debris physics.
-simplegl::MeshData TentMark(Structure type)
+// Paint stays separate from the team tint and never becomes flying debris.
+simplegl::MeshData BuildingMark(Structure type)
 {
 	simplegl::MeshData mesh;
+	if (type==Structure::Airfield)
+	{
+		constexpr Color paint{245,232,165};
+		mesh.bounds = {{-1.7f,0,-2},{1.7f,1,2}};
+		for (float x : {-1.4f,1.4f}) Stripe(mesh,{x,.9f,0},.6f,4,paint);
+		Stripe(mesh,{0,.9f,0},2.2f,.6f,paint);
+		return mesh;
+	}
+	// A field cross and three brass rounds fit both slopes of the canvas.
 	const bool clinic = type==Structure::Clinic;
 	mesh.bounds = {{-3,0,-2},{3,4,2}};
 	for (float side : {-1.f,1.f})

@@ -29,7 +29,7 @@ static const char* SiteStatus(const Construction& job)
 static void DrawBuilding(const DrawContext& context, const Map& map, Structure type, Vec3 p,
 	Color tint, unsigned facing, bool ghost = false, GunPose gun = {}, float cycle = 0)
 {
-	map.structures[unsigned(type)].Draw(context,map.cube,p,tint,facing,ghost,gun,1,cycle);
+	map.structures[unsigned(type)].Draw(context,p,tint,facing,ghost,gun,1,cycle);
 	if (type==Structure::Clinic || type==Structure::AmmoTent)
 		context.renderer.draw_lit(map.ring,simplegl::translation(p),context.view_projection,context.eye,
 			context.light,type==Structure::AmmoTent && !ghost ? gold : tint,true,context.fog,{},ghost ? .375f : 0.f);
@@ -107,7 +107,7 @@ void Game::DrawMission(const DrawContext& context)
 			const float u = std::clamp((t-.12f)/.88f,0.f,1.f);
 			const float rise = u*u*(3-2*u);
 			if (rise>.001f)
-				map.structures[unsigned(job.type)].Draw(context,map.cube,job.point,color,facing,false,{},rise);
+				map.structures[unsigned(job.type)].Draw(context,job.point,color,facing,false,{},rise);
 		}
 	}
 	for (const auto& member : m.roster)

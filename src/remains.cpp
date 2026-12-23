@@ -237,8 +237,8 @@ Mat4 BuildingModel::PartPose(unsigned part, GunPose gun) const
 void BuildingModel::Load(Renderer3D& renderer, const std::string& path, Structure type)
 {
 	structure = type;
-	if (type==Structure::Clinic || type==Structure::AmmoTent)
-		marking = renderer.create_mesh(TentMark(type));
+	if (type==Structure::Clinic || type==Structure::AmmoTent || type==Structure::Airfield)
+		marking = renderer.create_mesh(BuildingMark(type));
 	if (Defense(type))
 	{
 		auto data = DefenseMesh(*this,path);
@@ -353,7 +353,7 @@ static void MachinePose(Structure type, std::span<Mat4> parts, float tick)
 	}
 }
 
-void BuildingModel::Draw(const DrawContext& context, const Mesh3D& cube, Vec3 point, Color color,
+void BuildingModel::Draw(const DrawContext& context, Vec3 point, Color color,
 	unsigned facing, bool ghost, GunPose gun, float rise, float cycle) const
 {
 	const float fade = ghost ? .375f : 0.f;
@@ -368,12 +368,6 @@ void BuildingModel::Draw(const DrawContext& context, const Mesh3D& cube, Vec3 po
 			context.light,color,true,context.fog,std::span(bind).first(islands),fade);
 	}
 	if (marking && !ghost) context.DrawMesh(marking,root,{},false);
-	for (const auto& block : blocks)
-	{
-		const auto pose = root*translation(block.offset)*scaling(block.size);
-		context.renderer.draw_lit(cube,pose,context.view_projection,context.eye,context.light,
-			ghost || block.tint==Color{} ? color : block.tint,true,context.fog,{},fade);
-	}
 }
 
 void BuildingModel::DrawUpgrade(const DrawContext& context, Vec3 point, Color color,
@@ -442,31 +436,20 @@ void Map::Shatter(Vec3 point, Team team, Structure type, unsigned facing, int wo
 	effect.tint = TeamColor(team);
 	effect.building = &model;
 	effect.worth = worth;
-	effect.partCount = model.islands+unsigned(model.blocks.size());
+	effect.partCount = model.islands;
 	std::array<Mat4,BuildingModel::maxParts> pose{};
 	if (cycle) MachinePose(type,pose,float(cycle));
 	std::array<DebrisPart,10> parts;
 	for (unsigned i=0;i<effect.partCount;++i)
 	{
 		auto& part = parts[i];
-		if (i<model.islands)
-		{
-			const auto& box = model.bounds[i];
-			const auto center = (box.min+box.max)*.5f;
-			part.pose = translation(point)*Orientation(facing)*pose[i]*model.PartPose(i,gun)*translation(center);
-			part.half_extent = (box.max-box.min)*.5f;
-			for (auto* extent : {&part.half_extent.x,&part.half_extent.y,&part.half_extent.z})
-				*extent = std::max(.08f,*extent);
-			effect.transforms[i] = translation(center*-1);
-		}
-		else
-		{
-			const auto& block = model.blocks[i-model.islands];
-			part.half_extent = block.size*.5f;
-			const auto center = block.offset+Vec3{0,part.half_extent.y,0};
-			part.pose = translation(point)*Orientation(facing)*translation(center);
-			effect.transforms[i] = scaling(block.size)*translation({0,-.5f,0});
-		}
+		const auto& box = model.bounds[i];
+		const auto center = (box.min+box.max)*.5f;
+		part.pose = translation(point)*Orientation(facing)*pose[i]*model.PartPose(i,gun)*translation(center);
+		part.half_extent = (box.max-box.min)*.5f;
+		for (auto* extent : {&part.half_extent.x,&part.half_extent.y,&part.half_extent.z})
+			*extent = std::max(.08f,*extent);
+		effect.transforms[i] = translation(center*-1);
 		if (type==Structure::HQ || type==Structure::Barracks)
 		{
 			if (type==Structure::HQ) LaunchHQPart(part,HQPart(i),debrisRandom);
@@ -679,16 +662,9 @@ void Remains::Draw(const Map& map, const DrawContext& context) const
 			context.renderer.draw_lit(building->mesh,{},context.view_projection,context.eye,context.light,
 				tint,false,context.fog,std::span(palette).first(building->islands),Dissolve());
 		}
-		const unsigned end = building->islands+unsigned(building->blocks.size());
-		if (partCount>end)
-			context.renderer.draw_lit(building->upgrade,Pose(end,context.interpolation),context.view_projection,
+		if (partCount>building->islands)
+			context.renderer.draw_lit(building->upgrade,Pose(building->islands,context.interpolation),context.view_projection,
 				context.eye,context.light,tint,false,context.fog,{},Dissolve());
-		for (unsigned i=building->islands;i<end;++i)
-		{
-			auto color = building->blocks[i-building->islands].tint;
-			context.renderer.draw_lit(map.cube,Pose(i,context.interpolation),context.view_projection,context.eye,
-				context.light,color==Color{} ? tint : color,false,context.fog,{},Dissolve());
-		}
 	}
 	else
 	{

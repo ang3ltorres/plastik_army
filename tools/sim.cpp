@@ -198,7 +198,7 @@ static void teamColors(Game& game)
 			check(TeamColor(team),[&]{ vehicle.Draw(world); });
 		}
 		for (auto& building : game.map.structures)
-			check(TeamColor(team),[&]{ building.Draw(world,game.map.cube,{},TeamColor(team),0,false); });
+			check(TeamColor(team),[&]{ building.Draw(world,{},TeamColor(team),0,false); });
 		SoldierAnimation animation;
 		check(Uniform::Tint(TeamColor(team)),[&]{ animation.Draw(world,game.map.soldier,{},TeamColor(team),Weapon::Rifle,Motion::Standing,Rank::Grunt,100); });
 	}
@@ -237,7 +237,7 @@ static void demolition(Game& game)
 	const auto& generator = game.map.structures[unsigned(Structure::Depot)];
 	const auto& debris = game.map.remains.back();
 	assert(debris.building==&generator && debris.bodies);
-	assert(generator.blocks.empty() && generator.islands>1 && debris.partCount==generator.islands);
+	assert(generator.islands>1 && debris.partCount==generator.islands);
 	force.plastik=2000;
 	for (float x : {-22.f,-10.f})
 		for (float z : {78.f,90.f})
@@ -278,7 +278,8 @@ static void demolition(Game& game)
 		const auto& wreck = game.map.remains.back();
 		assert(wreck.building==&game.map.structures[unsigned(type)]);
 		assert(wreck.partCount>1 && wreck.partCount<=wreck.transforms.size());
-		assert(wreck.building->islands>=2);
+		assert(wreck.building->islands>=2 && wreck.partCount==wreck.building->islands);
+		if (type==Structure::Airfield) assert(wreck.building->marking);
 	}
 	const auto& barracks = game.map.structures[unsigned(Structure::Barracks)];
 	assert(barracks.islands==9);

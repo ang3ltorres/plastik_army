@@ -46,14 +46,8 @@ struct BuildingModel
 	static constexpr unsigned maxParts = 9;
 	std::array<simplegl::Bounds3D,maxParts> bounds{};
 	unsigned islands{};
-	struct Block
-	{
-		simplegl::Vec3 offset, size;
-		simplegl::Color tint;
-	};
-	std::vector<Block> blocks;
 	void Load(simplegl::Renderer3D& renderer, const std::string& path, Structure type);
-	void Draw(const DrawContext& context, const simplegl::Mesh3D& cube, simplegl::Vec3 point,
+	void Draw(const DrawContext& context, simplegl::Vec3 point,
 		simplegl::Color color, unsigned facing, bool ghost, GunPose gun = {}, float rise = 1, float cycle = 0) const;
 };
 
