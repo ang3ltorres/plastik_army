@@ -361,7 +361,7 @@ static void defenses(Game& game)
 		assert(m.Build(0,site,type));
 		assert(m.armies[0].plastik==before-Cost(type));
 		worker.tank->patrol.position = worker.order.goal;
-		m.Work(worker,8.f);
+		for (int tick=0;tick<480;++tick) m.Work();
 		assert(!worker.work && m.buildings.back().type==type);
 		game.placement = Game::Placement::None;
 		const auto index = m.buildings.size()-1;
@@ -854,7 +854,7 @@ static void barracksControls(Game& game)
 	game.strategy.zoom = 65;
 	game.strategy.Orbit(.68f,-.34f);
 	click(game.Project(foundation));
-	assert(dozer.work && dozer.work->point==Snap(foundation,Structure::Barracks));
+	assert(dozer.work && m.projects.at(dozer.work).point==Snap(foundation,Structure::Barracks));
 	game.strategy.Orbit(-.68f,.34f);
 	assert(dozer.work && !barracks.built);
 	const auto start = dozer.Position();
@@ -887,16 +887,25 @@ static void barracksControls(Game& game)
 	game.CommandAction(6);
 	game.MissionEvent(r);
 	click(game.Project({30,0,130}));
-	assert(dozer.work && dozer.work->turns==1);
+	assert(dozer.work && m.projects.at(dozer.work).turns==1);
+	const auto garage = dozer.work;
 	game.OrderAt({10,0,100});
-	assert(!dozer.work && green.plastik==475);
-	assert(m.Build(0,{30,0,130},Structure::Garage));
+	assert(!dozer.work && green.plastik==405 && m.projects.contains(garage));
+	assert(!m.Build(0,{30,0,130},Structure::Garage));
+	click(game.Project({30,0,130}),SDL_BUTTON_RIGHT);
+	assert(dozer.work==garage && green.plastik==405);
 	SDL_Event del{};
 	del.type=SDL_EVENT_KEY_DOWN;
 	del.key.scancode=SDL_SCANCODE_DELETE;
 	game.MissionEvent(del);
 	game.MissionStep(1.f/60);
-	assert(!dozer.Alive() && !dozer.work && !green.sites[1].built && green.plastik==475);
+	assert(!dozer.Alive() && !dozer.work && !green.sites[1].built && green.plastik==405);
+	click(game.Project({30,0,130}));
+	assert(game.selectedProject==garage);
+	game.MissionEvent(del);
+	assert(!m.projects.contains(garage) && green.plastik==475);
+	game.Submit({Action::CancelSite,garage});
+	assert(green.plastik==475);
 	std::puts("HQ, bulldozer travel, construction, production, cancellation and builder loss passed");
 }
 

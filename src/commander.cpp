@@ -78,7 +78,7 @@ struct Report
 				if (u.work)
 				{
 					building = true;
-					claiming |= u.work->type==Structure::HQ;
+					claiming |= m.projects.at(u.work).type==Structure::HQ;
 				}
 				if (u.tank->armor*2<u.tank->spec.armor) ++wounded;
 				if (!u.tank->Armed()) continue;
@@ -219,7 +219,15 @@ static void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strateg
 	// wait for an escort before sending another dozer into an occupied ring.
 	if (auto* builder=m.Builder(side); builder && !report.claiming)
 	{
-		if (claim && age>=Mission::openTime+plan.claimDelay && force.plastik>=claimCost+replacement &&
+		// A replacement crew should finish paid foundations after a casualty.
+		bool resumed = false;
+		for (const auto& [project,job] : m.projects)
+		{
+			if (job.side!=side || std::ranges::any_of(m.roster,[&](const auto& u){ return u.work==project; })) continue;
+			if (m.Assign(side,project,m.Builders(side,{}))) { resumed = true; break; }
+		}
+		if (resumed) bot.nextSquads = 0;
+		else if (claim && age>=Mission::openTime+plan.claimDelay && force.plastik>=claimCost+replacement &&
 			(m.difficulty<Difficulty::Hard || report.nearHill || age<Mission::openTime+15 || report.fighters<=2))
 		{
 			if (m.Build(id,Yard::summit,Structure::HQ)) bot.nextSquads = 0;
@@ -304,7 +312,7 @@ static void SendMedic(Mission& m, unsigned side, unsigned slot)
 	{
 		const auto& other = m.roster[i];
 		if (!other.Alive() || other.Passenger() || other.order.escort>=0 || &other==&medic) continue;
-		if (other.work && other.work->type==Structure::HQ) { leader = int(i); break; }
+		if (other.work && m.projects.at(other.work).type==Structure::HQ) { leader = int(i); break; }
 		if (other.tank && (other.tank->Airborne() || other.tank->Medic())) continue;
 		const float importance = other.tank ? other.tank->Armed() ? 25.f : -20.f : 0.f;
 		const float score = importance-Distance(other.order.goal,Yard::summit)-.2f*Distance(other.Position(),medic.Position());

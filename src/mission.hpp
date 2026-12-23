@@ -4,6 +4,7 @@
 #include "commander.hpp"
 #include <algorithm>
 #include <cstdint>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -179,11 +180,14 @@ struct Construction
 	Structure type;
 	simplegl::Vec3 point;
 	unsigned turns{};
-	float elapsed{};
+	int progress{};
 	unsigned sections = 1;
+	unsigned side{}, builders{};
+	int Value() const { return Cost(type)*int(sections); }
 	static constexpr unsigned wallLimit = 16;
-	float Duration() const { return type==Structure::Wall ? 2.4f : type>=Structure::Garage ? 14.f : 8.f; }
-	simplegl::Vec3 Section(unsigned side, unsigned i) const
+	int Required() const { return type==Structure::Wall ? 144 : type>=Structure::Garage ? 840 : 480; }
+	float Fraction() const { return float(progress)/float(Required()); }
+	simplegl::Vec3 Section(unsigned i) const
 	{
 		return point+Front(Facing(side,turns)+1)*float(cellSize*i);
 	}
@@ -196,7 +200,10 @@ struct SquadMember
 	ArmyMen& Actor() const { return pilot ? static_cast<ArmyMen&>(*pilot) : *soldier; }
 	Tank* tank{};
 	Order order;
-	std::optional<Construction> work;
+	// Only IDs cross orders or frames. A completed site cannot alias a later one.
+	int work{};
+	std::vector<int> buildQueue;
+	void LeaveWork() { work = 0; buildQueue.clear(); }
 	bool enlisted{}, selected{};
 	unsigned Seat() const;
 	bool Passenger() const { return tank && tank->Seats() && tank->crew[0]!=this; }
@@ -249,18 +256,24 @@ struct Mission
 	void Defend(Building& turret);
 	void Eliminate(unsigned side);
 	void Casualty(unsigned id);
-	bool CanBuild(int side, simplegl::Vec3 point, Structure type, const SquadMember* worker = nullptr, unsigned turns = 0) const;
+	bool CanBuild(int side, simplegl::Vec3 point, Structure type, unsigned turns = 0,
+		const Construction* paid = nullptr, std::uint64_t departing = 0) const;
 	SquadMember* Builder(unsigned side, std::optional<std::uint64_t> mask = {});
-	void Work(SquadMember& member, float dt);
-	void CancelWork(SquadMember& member);
+	std::map<int,Construction> projects;
+	int nextProject = 1;
+	std::uint64_t Builders(unsigned side, std::optional<std::uint64_t> mask) const;
+	bool Assign(unsigned side, int id, std::uint64_t mask, bool append = false);
+	void AdvanceQueue(SquadMember& worker);
+	void EndProject(int id, bool refund);
+	void Work();
 	std::array<Force,4> armies{};
 	std::array<SquadMember,squad*4> roster{};
 	static int Tile(simplegl::Vec3 point);
 	static simplegl::Vec3 Center(int tile);
 	bool Buy(int side, simplegl::Vec3 point, bool preview = false);
 	bool Build(int side, simplegl::Vec3 point, Structure type = Structure::Depot, bool preview = false,
-		std::optional<std::uint64_t> mask = {}, unsigned turns = 0, unsigned sections = 1);
-	bool ApproachSite(SquadMember& worker, const Construction& job, bool preview);
+		std::optional<std::uint64_t> mask = {}, unsigned turns = 0, unsigned sections = 1, bool append = false);
+	bool ApproachSite(SquadMember& worker, const Construction& job, bool preview, int id = 0);
 	void ServiceClinics();
 	Map& map;
 	std::vector<std::unique_ptr<Player>> pilots;

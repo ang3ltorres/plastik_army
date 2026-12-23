@@ -227,7 +227,7 @@ void Mission::Take(Player& player, int index)
 	auto& unit = *member.soldier;
 	const auto point = member.Position();
 	Park(unit);
-	CancelWork(member);
+	member.LeaveWork();
 	controlled = index;
 	member.pilot = &player;
 	if (member.tank)
@@ -915,6 +915,7 @@ void Mission::Tick(float dt)
 	for (unsigned side=0;side<armies.size();++side)
 		if (!Human(side) && !armies[side].eliminated && ticks>=commanders[side].nextThink)
 			commanders[side].Update(*this,side);
+	if (!projects.empty()) Work();
 	for (auto& pilot : pilots) if (pilot->controlled>=0) pilot->Tick(dt);
 	for (int i = 0; i < int(roster.size()); ++i)
 	{
@@ -932,7 +933,6 @@ void Mission::Tick(float dt)
 		if (member.pilot || member.Passenger()) continue;
 		// The human captain keeps the player's stance and loadout while idle.
 		if (Captain(i) && !member.order.commanded && !member.order.yieldUntil && !(tank && tank->Collector())) continue;
-		if (member.work) Work(member,dt);
 		unit.brain.cooldown -= dt;
 		if ((ticks+i)%6 == 0) Act(i);
 		if (tank)
@@ -979,7 +979,7 @@ void Mission::Casualty(unsigned id)
 	auto* tank = member.tank;
 	const bool passenger = member.Passenger();
 	const auto attacker = tank ? tank->attacker : member.Actor().attacker;
-	CancelWork(member);
+	member.LeaveWork();
 	if (member.pilot) Release(*member.pilot);
 	if (!passenger && attacker!=unit.team && !armies[unsigned(attacker)].eliminated)
 	{

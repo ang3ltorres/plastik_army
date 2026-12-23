@@ -11,7 +11,12 @@ bool Command::Valid() const
 	case Action::Escort: return arg>=0 && arg<4*Mission::squad;
 	case Action::Train:
 	case Action::Cancel: return arg>=Recruitment::upgradeCode && arg<int(std::size(fleet));
+	case Action::Assist:
+	case Action::QueueAssist:
+	case Action::CancelSite: return arg>0;
+	case Action::QueueWall:
 	case Action::Wall: return arg>0 && arg<=int(Construction::wallLimit) && target>=0 && target<4;
+	case Action::QueueBuild:
 	case Action::Build: return target>=0 && target<4 && arg>=0 && arg<=int(Structure::HQ);
 	case Action::Equip: return arg>=0 && arg<int(std::size(arsenal));
 	case Action::Rally: return arg>=0 && arg<=int(Facility::HQ);
@@ -85,7 +90,7 @@ void Game::Formation(int side, Command command)
 				++slot;
 			}
 		}
-		m.CancelWork(u);
+		u.LeaveWork();
 		if (u.tank && u.tank->Collector()) u.tank->haul = {.automatic=false};
 		const bool tank = u.tank != nullptr;
 		u.order = {m.Ground(point+offset,tank),patrol ? m.Ground(u.Position(),tank) : u.Position(),focus,patrol,true};
@@ -118,7 +123,7 @@ static void StrategicOrder(Game& game, int side, Command command)
 		{
 			auto& u = m.roster[unsigned(side*Mission::squad+i)];
 			if (!(command.Mask() & (1ULL<<i)) || u.pilot || u.Passenger() || !u.Alive()) continue;
-			m.CancelWork(u);
+			u.LeaveWork();
 			if (u.tank && u.tank->Collector()) u.tank->haul = {.automatic=false};
 			u.order = {u.Position()};
 			u.soldier->brain.velocity = {};
@@ -176,17 +181,33 @@ static void StrategicOrder(Game& game, int side, Command command)
 	case Action::Buy:
 		m.Notify(m.Buy(side,point) ? "Plot purchased" : "Need 25 PLASTIK and a neighboring free plot");
 		break;
+	case Action::CancelSite:
+		if (auto site=m.projects.find(arg); site!=m.projects.end() && site->second.side==unsigned(side))
+		{
+			const int refund = site->second.Value();
+			m.EndProject(arg,true);
+			m.Notify("Site cancelled   /   "+std::to_string(refund)+" PLASTIK refunded");
+		}
+		break;
+	case Action::Assist:
+	case Action::QueueAssist:
+		m.Notify(m.Assign(unsigned(side),arg,command.Mask(),command.action==Action::QueueAssist) ?
+			"Construction assigned" : "Select a bulldozer with a route to this site");
+		break;
+	case Action::QueueWall:
 	case Action::Wall:
-		if (m.Build(side,point,Structure::Wall,false,command.Mask(),unsigned(command.target),unsigned(arg)))
+		if (m.Build(side,point,Structure::Wall,false,command.Mask(),unsigned(command.target),unsigned(arg),command.action==Action::QueueWall))
 			m.Notify(std::to_string(arg)+" sandbag sections ordered");
 		else m.Notify("Wall needs clear owned land, a bulldozer and PLASTIK");
 		break;
+	case Action::QueueBuild:
 	case Action::Build:
 	{
 		const auto type = Structure(arg);
-		if (m.Build(side,point,type,false,command.Mask(),unsigned(command.target))) m.Notify("Bulldozer dispatched");
+		if (m.Build(side,point,type,false,command.Mask(),unsigned(command.target),1,command.action==Action::QueueBuild))
+			m.Notify(command.action==Action::QueueBuild ? "Construction queued" : "Construction assigned");
 		else if (type==Structure::HQ)
-			m.Notify(!m.Open() ? "The ramps are still closed" : m.hill>=0 ? "A hill HQ already stands" : "Select a free bulldozer   /   Need 75 PLASTIK");
+			m.Notify(!m.Open() ? "The ramps are still closed" : m.hill>=0 ? "A hill HQ already stands" : "Select a bulldozer   /   Need 75 PLASTIK");
 		else if (type==Structure::Depot && m.DepotCount(point)>=Mission::depotLimit)
 			m.Notify("This plot already has four depots");
 		else if (type>=Structure::Garage && army.Site(SiteType(type)).built) m.Notify("You already have this building");

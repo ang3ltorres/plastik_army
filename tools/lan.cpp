@@ -14,14 +14,14 @@ static void Commands(Game& game)
 	const auto home = Map::Home(m.Side());
 	const auto forward = Front(Facing(m.Side(),0));
 	const auto right = Front(Facing(m.Side(),1));
-	const auto construct = [&](Structure type) {
+	const auto construct = [&](Structure type, Action action=Action::Build) {
 		game.SelectGroup(64,false);
 		for (float z : {12.f,20.f,4.f,-20.f})
 			for (float x : {-12.f,12.f,-8.f,8.f})
 			{
 				const auto p = Snap(home+right*x+forward*z,type);
 				if (!m.Build(int(m.Side()),p,type,true)) continue;
-				game.Submit({Action::Build,int(type),0,0,p.x,p.z});
+				game.Submit({action,int(type),0,0,p.x,p.z});
 				return;
 			}
 		assert(false && "No legal construction site");
@@ -61,7 +61,35 @@ static void Commands(Game& game)
 		assert(m.Strategic() && m.armies[m.Side()].builders==1);
 		if (leader) construct(Structure::Barracks);
 		break;
+	case 940:
+		assert(m.projects.size()==4);
+		if (leader)
+		{
+			game.Submit({Action::Hold});
+			for (const auto& [id,job] : m.projects)
+				if (job.side!=m.Side()) game.Submit({Action::CancelSite,id});
+		}
+		break;
+	case 1040:
+		assert(m.projects.size()==4 && !m.roster[unsigned(first+4)].work);
+		if (!leader)
+		{
+			game.SelectGroup(64,false);
+			for (const auto& [id,job] : m.projects)
+				if (job.side==m.Side()) game.Submit({Action::Assist,id});
+			construct(Structure::Wall,Action::QueueBuild);
+		}
+		break;
+	case 1160:
+	{
+		const auto& dozer = m.roster[unsigned(first+4)];
+		assert(dozer.work && m.projects.at(dozer.work).type==Structure::Barracks);
+		assert(dozer.buildQueue.size()==1 && m.projects.at(dozer.buildQueue.front()).type==Structure::Wall);
+		if (leader) game.Submit({Action::CancelSite,dozer.buildQueue.front()});
+		break;
+	}
 	case 2300:
+		assert(m.projects.empty());
 		assert(m.armies[m.Side()].sites[0].built);
 		if (leader) game.Submit({Action::Train});
 		break;

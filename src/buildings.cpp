@@ -1,6 +1,7 @@
 #include "mission.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 
 using simplegl::Vec3;
@@ -58,20 +59,33 @@ static bool Overlap(Vec3 a, float ra, Vec3 b, float rb)
 	return std::abs(a.x-b.x)<ra+rb && std::abs(a.z-b.z)<ra+rb;
 }
 
-bool Mission::CanBuild(int side, Vec3 point, Structure type, const SquadMember* worker, unsigned turns) const
+// Even the largest footprint spans at most two plots on each axis.
+static bool OwnsFootprint(const Mission& m, unsigned side, Vec3 p, Structure type)
+{
+	const float offset = HalfFootprint(type)-2;
+	for (float x : {-offset,offset}) for (float z : {-offset,offset})
+	{
+		const int tile = Mission::Tile(p+Vec3{x,0,z});
+		if (tile<0 || m.owners[unsigned(tile)]!=int(side)) return false;
+	}
+	return true;
+}
+
+bool Mission::CanBuild(int side, Vec3 point, Structure type, unsigned turns,
+	const Construction* paid, std::uint64_t departing) const
 {
 	const Vec3 p = map.yard.Surface(Snap(point,type));
 	const auto& force = armies[unsigned(side)];
 	if (force.eliminated) return false;
-	const bool paid = worker && worker->work;
 	if (!paid && force.plastik < Cost(type)) return false;
 	if (type==Structure::HQ)
 	{
 		// The summit is neutral. Several rival dozers can race to pour a
 		// foundation. Only the first completed post controls the clock.
 		if (!Open() || hill>=0 || p.x!=0 || p.z!=0) return false;
-		return !std::ranges::any_of(roster,[&](const auto& u) {
-			return &u!=worker && u.work && u.work->type==Structure::HQ && int(u.soldier->team)==side;
+		return !std::ranges::any_of(projects,[&](const auto& entry) {
+			const auto& job = entry.second;
+			return &job!=paid && job.type==Structure::HQ && job.side==unsigned(side);
 		});
 	}
 	if (type==Structure::Depot && DepotCount(p)>=depotLimit) return false;
@@ -81,12 +95,11 @@ bool Mission::CanBuild(int side, Vec3 point, Structure type, const SquadMember* 
 	const auto yard = p+Front(Facing(unsigned(side),turns))*14;
 	if (factory && (Tile(yard)<0 || tracks.blocked[unsigned(tracks.Index(yard))])) return false;
 
-	// Ownership is checked cell by cell, including footprints crossing plot seams.
+	if (!OwnsFootprint(*this,unsigned(side),p,type)) return false;
 	for (int x=0;x<Cells(type);++x) for (int z=0;z<Cells(type);++z)
 	{
 		const auto at = p+Vec3{float(x*cellSize+2)-radius,0,float(z*cellSize+2)-radius};
-		const int tile = Tile(at);
-		if (tile<0 || owners[unsigned(tile)]!=side || terrainCells[unsigned(tracks.Index(at))] ||
+		if (terrainCells[unsigned(tracks.Index(at))] ||
 			std::abs(map.yard.Surface(at).y-p.y)>.85f) return false;
 	}
 	for (const auto& resource : map.yard.resources)
@@ -98,130 +111,237 @@ bool Mission::CanBuild(int side, Vec3 point, Structure type, const SquadMember* 
 		if (b.health && (Overlap(b.point,HalfFootprint(b.type),p,radius) ||
 			(factory && Overlap(b.point,HalfFootprint(b.type),yard,4)))) return false;
 	for (const auto& unit : roster)
-		if (&unit!=worker && unit.Alive() && !unit.tank && Overlap(unit.Position(),.4f,p,radius)) return false;
+		if (unit.Alive() && !unit.tank && Overlap(unit.Position(),.4f,p,radius)) return false;
 	for (const auto& body : map.tanks)
 	{
 		const auto at = body.actor->patrol.position;
-		if ((!worker || worker->tank!=body.actor) && body.actor->armor && at.y-p.y<4 && Overlap(at,body.actor->spec.clearance,p,radius)) return false;
+		if (!body.actor->armor || at.y-p.y>=4 || !Overlap(at,body.actor->spec.clearance,p,radius)) continue;
+		// A selected dozer will drive to the perimeter. Recheck every hull
+		// at completion, when there is no longer a departing crew.
+		if (!departing || !body.actor->Builder()) return false;
+		bool movingOut = false;
+		for (auto bits=departing;bits;bits &= bits-1)
+			if (roster[unsigned(side)*squad+unsigned(std::countr_zero(bits))].tank==body.actor)
+				{ movingOut = true; break; }
+		if (!movingOut) return false;
 	}
 	unsigned pending = 0;
-	for (const auto& other : roster)
+	for (const auto& [id,job] : projects)
 	{
-		if (&other==worker || !other.work) continue;
-		const auto& job = *other.work;
+		if (&job==paid) continue;
 		for (unsigned i=0;i<job.sections;++i)
 		{
-			const auto reserved = job.Section(unsigned(other.soldier->team),i);
+			const auto reserved = job.Section(i);
 			if (Overlap(p,radius,reserved,HalfFootprint(job.type))) return false;
 			if (factory && Overlap(yard,4,reserved,HalfFootprint(job.type))) return false;
 		}
 		if (job.type>=Structure::Garage)
 		{
-			const auto exit = job.point+Front(Facing(unsigned(other.soldier->team),job.turns))*14;
+			const auto exit = job.point+Front(Facing(job.side,job.turns))*14;
 			if (Overlap(p,radius,exit,4) || (factory && Range(yard,exit)<16)) return false;
 		}
-		if (job.type!=type || int(other.soldier->team)!=side) continue;
+		if (job.type!=type || int(job.side)!=side) continue;
 		if (factory) return false;
 		if (Tile(p)==Tile(job.point)) ++pending;
 	}
 	return type!=Structure::Depot || DepotCount(p)+pending<depotLimit;
 }
 
-SquadMember* Mission::Builder(unsigned side, std::optional<std::uint64_t> mask)
+// Explicit LAN masks always win over local selection. AI development assigns
+// one idle dozer at a time, leaving others available to contest the hill.
+std::uint64_t Mission::Builders(unsigned side, std::optional<std::uint64_t> mask) const
 {
-	for (unsigned i=side*squad; i<(side+1)*squad; ++i)
+	std::uint64_t chosen = 0;
+	for (unsigned i=0;i<squad;++i)
 	{
-		auto& u = roster[i];
-		const bool chosen = mask ? (*mask & (1ULL<<(i%squad)))!=0 : !Human(side) || u.selected;
-		if (chosen && u.Alive() && u.tank && u.tank->Builder() && !u.work && !u.pilot)
-			return &u;
+		const auto& u = roster[side*squad+i];
+		const auto bit = std::uint64_t{1}<<i;
+		if (!u.Alive() || !u.tank || !u.tank->Builder() || u.pilot) continue;
+		if (!mask && !Human(side))
+		{
+			if (!u.work) return bit;
+		}
+		else if (mask ? (*mask & bit)!=0 : u.selected) chosen |= bit;
 	}
-	return nullptr;
+	return chosen;
 }
 
-bool Mission::ApproachSite(SquadMember& worker, const Construction& job, bool preview)
+SquadMember* Mission::Builder(unsigned side, std::optional<std::uint64_t> mask)
+{
+	const auto chosen = Builders(side,mask);
+	return chosen ? &roster[side*squad+unsigned(std::countr_zero(chosen))] : nullptr;
+}
+
+bool Mission::ApproachSite(SquadMember& worker, const Construction& job, bool preview, int id)
 {
 	const auto start = worker.Position();
-	const auto side = unsigned(worker.soldier->team);
-	const auto face = Facing(side,job.turns);
+	const auto face = Facing(job.side,job.turns);
 	const float reach = HalfFootprint(job.type)+6;
 	Vec3 approach{};
 	float shortest = 1e6f;
-	// Work along the face of a wall. Driving ahead of the first section
-	// would trap the dozer behind its own work on the next segment.
-	for (unsigned turn : {0u,2u,1u,3u})
+	constexpr float occupied = 1000.f; // More than the diagonal of the map.
+	bool sharing = false;
+	// Prefer distinct positions along the nearest face. Keep a fallback for
+	// tight plots where only one side is accessible.
+	for (float offset : {0.f,6.f,-6.f})
 	{
-		if (turn%2 && job.type==Structure::Wall && job.sections>1) continue;
-		const auto cell = tracks.Index(job.point+Front(face+turn)*reach);
-		const auto at = tracks.Position(cell);
-		const float distance = Range(start,at);
-		if (distance>=shortest || tracks.blocked[unsigned(cell)] || Range(at,job.point)<reach-1.5f) continue;
-		if (preview) return true;
-		// A single field from the worker covers all approaches, including
-		// alternate construction sites being considered by its commander.
-		if (!tracks.ClearSegment(start,at) && tracks.Distances(tracks.Index(start))[unsigned(cell)]>10000) continue;
-		approach = at;
-		shortest = distance;
+		if (offset && !sharing && shortest<occupied) break;
+		for (unsigned turn : {0u,2u,1u,3u})
+		{
+			if (turn%2 && job.type==Structure::Wall && job.sections>1) continue;
+			const auto cell = tracks.Index(job.point+Front(face+turn)*reach+Front(face+turn+1)*offset);
+			const auto at = tracks.Position(cell);
+			if (tracks.blocked[unsigned(cell)] || Range(at,job.point)<reach-1.5f) continue;
+			if (preview) return true;
+			float distance = Range(start,at);
+			for (unsigned i=job.side*squad;i<(job.side+1)*squad;++i)
+			{
+				const auto& other = roster[i];
+				if (&other==&worker || other.work!=id) continue;
+				sharing = true;
+				if (Range(other.order.goal,at)<5.9f) distance += occupied;
+			}
+			if (distance>=shortest) continue;
+			if (!tracks.ClearSegment(start,at) && tracks.Distances(tracks.Index(Ground(start,true)))[unsigned(cell)]>10000) continue;
+			approach = at;
+			shortest = distance;
+		}
 	}
 	if (shortest==1e6f) return false;
+	worker.work = id;
 	worker.order = {approach};
 	worker.tank->patrol.target = start;
 	return true;
 }
 
+bool Mission::Assign(unsigned side, int id, std::uint64_t mask, bool append)
+{
+	const auto found = projects.find(id);
+	if (found==projects.end() || found->second.side!=side) return false;
+	bool accepted = false;
+	for (auto bits=Builders(side,mask);bits;bits &= bits-1)
+	{
+		auto& u = roster[side*squad+unsigned(std::countr_zero(bits))];
+		if (append && u.work)
+		{
+			if (u.work!=id && std::ranges::find(u.buildQueue,id)==u.buildQueue.end())
+				u.buildQueue.push_back(id);
+		}
+		else
+		{
+			if (u.work!=id && !ApproachSite(u,found->second,false,id)) continue;
+			u.buildQueue.clear();
+		}
+		accepted = true;
+	}
+	return accepted;
+}
+
 bool Mission::Build(int side, Vec3 p, Structure type, bool preview, std::optional<std::uint64_t> mask,
-	unsigned turns, unsigned sections)
+	unsigned turns, unsigned sections, bool append)
 {
 	if (!sections || sections>Construction::wallLimit || (type!=Structure::Wall && sections!=1)) return false;
-	auto* worker = Builder(unsigned(side),mask);
-	const int price = Cost(type)*int(sections);
-	auto& force = armies[unsigned(side)];
-	if (!worker || force.plastik<price) return false;
-	const Construction job{type,map.yard.Surface(Snap(p,type)),turns,0,sections};
+	const auto team = unsigned(side);
+	const auto builders = Builders(team,mask);
+	if (!builders) return false;
+	const Construction job{type,map.yard.Surface(Snap(p,type)),turns,0,sections,team};
+	if (type==Structure::HQ && job.point.x==0 && job.point.z==0)
+		for (const auto& [id,other] : projects)
+			if (other.side==team && other.type==type)
+				return preview || Assign(team,id,builders,append);
+	auto& force = armies[team];
+	if (force.plastik<job.Value()) return false;
 	for (unsigned i=0;i<sections;++i)
-		if (!CanBuild(side,job.Section(unsigned(side),i),type,worker,turns)) return false;
-	if (!ApproachSite(*worker,job,preview)) return false;
+		if (!CanBuild(side,job.Section(i),type,turns,nullptr,builders)) return false;
+	if (!ApproachSite(roster[team*squad+unsigned(std::countr_zero(builders))],job,true)) return false;
 	if (preview) return true;
-	force.plastik -= price;
-	worker->work = job;
+	projects.emplace(nextProject,job);
+	if (!Assign(team,nextProject,builders,append))
+	{
+		projects.erase(nextProject);
+		return false;
+	}
+	++nextProject;
+	force.plastik -= job.Value();
 	return true;
 }
 
-void Mission::CancelWork(SquadMember& member)
+void Mission::AdvanceQueue(SquadMember& worker)
 {
-	if (!member.work) return;
-	armies[unsigned(member.soldier->team)].plastik += Cost(member.work->type)*int(member.work->sections);
-	member.work.reset();
-	if (member.soldier->team==Team(Side())) Notify("Construction cancelled   /   PLASTIK returned");
+	worker.work = 0;
+	if (!worker.Alive()) { worker.buildQueue.clear(); return; }
+	worker.order = {worker.Position()};
+	worker.tank->patrol.target = worker.Position();
+	while (!worker.buildQueue.empty())
+	{
+		const int id = worker.buildQueue.front();
+		worker.buildQueue.erase(worker.buildQueue.begin());
+		if (ApproachSite(worker,projects.at(id),false,id)) return;
+		if (unsigned(worker.soldier->team)==Side()) Notify("No route   /   Site paused");
+	}
 }
 
-void Mission::Work(SquadMember& member, float dt)
+void Mission::EndProject(int id, bool refund)
 {
-	auto& job = *member.work;
-	const auto side = unsigned(member.soldier->team);
-	if (job.type==Structure::HQ ? hill>=0 : owners[unsigned(Tile(job.point))]!=int(side))
+	const auto& job = projects.at(id);
+	if (refund) armies[job.side].plastik += job.Value();
+	// A teammate can finish a site before another crew even starts it.
+	for (unsigned i=job.side*squad;i<(job.side+1)*squad;++i)
 	{
-		CancelWork(member);
-		return;
+		auto& u = roster[i];
+		std::erase(u.buildQueue,id);
+		if (u.work==id) AdvanceQueue(u);
 	}
-	if (Range(member.Position(),member.order.goal)>1.1f) return;
-	job.elapsed += dt;
-	if (job.elapsed<job.Duration()) return;
-	const auto turns = job.turns;
-	if (!CanBuild(int(side),job.point,job.type,&member,turns)) { CancelWork(member); return; }
-	Construct(side,job.type,job.point,turns);
-	RefreshRoutes();
-	if (--job.sections)
+	projects.erase(id);
+}
+
+void Mission::Work()
+{
+	// Count arrivals before resolving any completions. Each dozer contributes
+	// exactly one tick, even if the next queued site is within reach.
+	for (auto& [id,job] : projects) job.builders = 0;
+	for (auto& u : roster)
 	{
-		job.point = map.yard.Surface(job.Section(side,1));
-		job.elapsed = 0;
-		if (!ApproachSite(member,job,false)) CancelWork(member);
-		return;
+		if (!u.work || !u.Alive()) continue;
+		auto& job = projects.at(u.work);
+		if (tracks.blocked[unsigned(tracks.Index(u.order.goal))])
+		{
+			if (!ApproachSite(u,job,false,u.work)) AdvanceQueue(u);
+		}
+		else if (Range(u.Position(),u.order.goal)<=1.1f) ++job.builders;
 	}
-	member.work.reset();
-	sounds.push_back({SoundEvent::Complete,member.Position()});
-	if (hill>=0 && buildings.size()==unsigned(hill)+1) Plan();
-	else if (side==Side()) Notify("Construction complete");
+	for (auto it=projects.begin();it!=projects.end();)
+	{
+		auto& [id,job] = *it++;
+		if (!job.builders) continue;
+		if (job.progress>=job.Required() && ticks%30) continue;
+		job.progress = std::min(job.Required(),job.progress+int(job.builders));
+		if (job.progress<job.Required()) continue;
+		// A unit crossing the footprint delays completion without losing the site.
+		if (!CanBuild(int(job.side),job.point,job.type,job.turns,&job)) continue;
+		Construct(job.side,job.type,job.point,job.turns);
+		RefreshRoutes();
+		if (job.sections>1)
+		{
+			--job.sections;
+			job.point = map.yard.Surface(job.Section(1));
+			job.progress = 0;
+			job.builders = 0;
+			for (auto& u : roster)
+				if (u.work==id && u.Alive() && !ApproachSite(u,job,false,id)) AdvanceQueue(u);
+			continue;
+		}
+		sounds.push_back({SoundEvent::Complete,job.point});
+		if (job.type==Structure::HQ) Plan();
+		else if (job.side==Side()) Notify("Construction complete");
+		EndProject(id,false);
+	}
+	if (hill>=0)
+		for (auto it=projects.begin();it!=projects.end();)
+		{
+			const auto& [id,job] = *it++;
+			if (job.type==Structure::HQ) EndProject(id,true);
+		}
 }
 
 void Mission::Construct(unsigned side, Structure type, Vec3 p, unsigned turns)
@@ -335,6 +455,19 @@ void Mission::DamageBuilding(std::size_t index, int damage)
 		if (!occupied) { owners[unsigned(i)] = -1; empty = true; }
 	}
 	RefreshRoutes();
+	// Losing any reserved plot invalidates the unfinished part of a project.
+	if (empty)
+		for (auto it=projects.begin();it!=projects.end();)
+		{
+			const auto& [id,job] = *it++;
+			if (job.side!=unsigned(b.side) || job.type==Structure::HQ) continue;
+			for (unsigned n=0;n<job.sections;++n)
+				if (!OwnsFootprint(*this,job.side,job.Section(n),job.type))
+				{
+					EndProject(id,true);
+					break;
+				}
+		}
 	if (unsigned(b.side)==Side()) Notify(empty ? "Building lost   /   Plot now neutral" : "Building lost");
 }
 
@@ -382,6 +515,7 @@ void Mission::Eliminate(unsigned side)
 {
 	auto& force = armies[side];
 	force.eliminated = true;
+	std::erase_if(projects,[side](const auto& item){ return item.second.side==side; });
 	std::erase_if(mines,[side](const Mine& mine) { return mine.side==side; });
 	for (auto& body : map.tanks)
 		if (unsigned(body.actor->team)==side) body.actor->Damage(body.actor->armor);

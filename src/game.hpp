@@ -57,7 +57,10 @@ public:
 	void DrawMinimap();
 	int First() const { return int(mission.Side())*Mission::squad; }
 	void SelectGroup(unsigned group, bool save);
-	void CommandAction(int button);
+	void CommandAction(int button, bool append = false);
+	int PickProject(simplegl::Vec3 point) const;
+	int PickProject(simplegl::Vec2 cursor) const;
+	simplegl::Vec2 SiteMarker(const Construction& job) const;
 	void Train(Recruitment order);
 	void ClearBuildingSelection();
 	std::optional<std::size_t> PickBuilding(simplegl::Vec2 cursor, bool enemy = false) const;
@@ -86,6 +89,7 @@ public:
 	StrategyCamera strategy;
 	CameraFlight flight;
 	enum class Placement { None, Land, Depot, Clinic, Wall, Turret, Tower, Pillbox, Garage, Airfield, Barracks };
+	int selectedProject{};
 	std::optional<Facility> selectedSite;
 	// Support buildings are append-only. Indices survive vector reallocation.
 	std::optional<std::size_t> selectedBuilding;

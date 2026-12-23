@@ -29,7 +29,8 @@ void Game::FocusSelection()
 {
 	Vec3 sum{};
 	int count = 0;
-	if (selectedSite) sum = mission.armies[mission.Side()].Site(*selectedSite).point;
+	if (selectedProject) sum = mission.projects.at(selectedProject).point;
+	else if (selectedSite) sum = mission.armies[mission.Side()].Site(*selectedSite).point;
 	else if (selectedBuilding) sum = mission.buildings[*selectedBuilding].point;
 	else
 	{
@@ -94,6 +95,20 @@ int Game::PickStock(Vec2 cursor) const
 	return found;
 }
 
+int Game::PickProject(Vec3 point) const
+{
+	for (const auto& [id,job] : mission.projects)
+	{
+		if (job.side!=mission.Side()) continue;
+		for (unsigned i=0;i<job.sections;++i)
+		{
+			const auto offset = point-job.Section(i);
+			if (std::max(std::abs(offset.x),std::abs(offset.z))<=HalfFootprint(job.type)) return id;
+		}
+	}
+	return 0;
+}
+
 void Game::OrderAt(Vec3 point, int focus, int structure, bool fromMap)
 {
 	if (!patrolOrder && focus<0 && structure<0 && std::ranges::any_of(mission.roster,[](const auto& u){
@@ -110,10 +125,19 @@ void Game::OrderAt(Vec3 point, int focus, int structure, bool fromMap)
 		}
 		if (source || building>=0) { Submit({Action::Haul,source,building}); return; }
 	}
-	if (focus<0 && structure<0 && !patrolOrder && std::hypot(point.x,point.z)<12 && mission.Builder(mission.Side()))
+	if (focus<0 && structure<0 && !patrolOrder && mission.Builder(mission.Side()))
 	{
-		Submit({Action::Build,int(Structure::HQ),0});
-		return;
+		const bool append = SDL_GetModState() & SDL_KMOD_SHIFT;
+		if (const int id = PickProject(point))
+		{
+			Submit({append ? Action::QueueAssist : Action::Assist,id});
+			return;
+		}
+		if (std::hypot(point.x,point.z)<12)
+		{
+			Submit({append ? Action::QueueBuild : Action::Build,int(Structure::HQ),0});
+			return;
+		}
 	}
 	Submit({patrolOrder ? Action::Patrol : Action::Move,focus,structure,0,point.x,point.z});
 	patrolOrder = false;
@@ -189,6 +213,7 @@ void Game::SyncControl()
 
 void Game::ClearBuildingSelection()
 {
+	selectedProject = 0;
 	selectedSite.reset();
 	selectedBuilding.reset();
 }
@@ -212,6 +237,29 @@ simplegl::Rect Game::BuildingBox(const Building& b) const
 static bool Contains(simplegl::Rect box, Vec2 p)
 {
 	return box.width>0 && p.x>=box.x && p.x<=box.x+box.width && p.y>=box.y && p.y<=box.y+box.height;
+}
+
+Vec2 Game::SiteMarker(const Construction& job) const
+{
+	auto p = Project(job.point);
+	p.y += job.type==Structure::HQ ? 8+12*float(job.side) :
+		4+std::min(28.f,HalfFootprint(job.type)*strategy.Scale(job.point));
+	return p;
+}
+
+int Game::PickProject(Vec2 cursor) const
+{
+	if (mission.projects.empty()) return 0;
+	if (const auto id = PickProject(Unproject(cursor))) return id;
+	// A tall roof can project beyond the ground footprint when orbiting.
+	for (const auto& [id,job] : mission.projects)
+	{
+		if (job.side!=mission.Side() || !strategy.Scale(job.point)) continue;
+		const auto p = SiteMarker(job);
+		if (Contains({p.x-24,p.y-2,48,11},cursor) ||
+			Contains(BuildingBox({job.point,int(job.side),job.type}),cursor)) return id;
+	}
+	return 0;
 }
 
 std::optional<std::size_t> Game::PickBuilding(Vec2 cursor, bool enemy) const
@@ -262,10 +310,10 @@ Construction Game::WallPlan(Vec3 end) const
 	// The long side runs across the building's front. A single click keeps R rotation.
 	const unsigned along = (horizontal ? 0u : 1u)+(length<0 ? 2u : 0u);
 	const unsigned turns = count==1 ? rotation : (along+4-Facing(mission.Side(),1))%4;
-	return {Structure::Wall,start,turns,0,count};
+	return {Structure::Wall,start,turns,0,count,mission.Side()};
 }
 
-void Game::CommandAction(int button)
+void Game::CommandAction(int button, bool append)
 {
 	// Possession needs the current building selection, including on LAN.
 	if (button==5) { ToggleControl(); return; }
@@ -287,7 +335,7 @@ void Game::CommandAction(int button)
 	case 11: placement = Placement::Tower; break;
 	case 12: placement = Placement::Pillbox; break;
 	case 13: placement = Placement::Wall; break;
-	case 14: Submit({Action::Build,int(Structure::HQ),0}); break;
+	case 14: Submit({append ? Action::QueueBuild : Action::Build,int(Structure::HQ),0}); break;
 	case 10:
 		SelectGroup(64,false);
 		if (!mission.armies[mission.Side()].builders) mission.Notify("Select HQ and train a bulldozer");
@@ -442,7 +490,12 @@ bool Game::MissionEvent(const SDL_Event& event)
 	{
 	case SDL_SCANCODE_DELETE:
 		if (placement!=Placement::None || dragging) break;
-		if (selectedSite || selectedBuilding)
+		if (selectedProject)
+		{
+			Submit({Action::CancelSite,selectedProject});
+			ClearBuildingSelection();
+		}
+		else if (selectedSite || selectedBuilding)
 		{
 			const auto index = selectedSite ? m.armies[m.Side()].Site(*selectedSite).building : *selectedBuilding;
 			Submit({Action::Demolish,int(index)});
@@ -460,7 +513,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 			strategy.Clamp();
 		}
 		break;
-	case SDL_SCANCODE_K: CommandAction(14); break;
+	case SDL_SCANCODE_K: CommandAction(14,mods & SDL_KMOD_SHIFT); break;
 	case SDL_SCANCODE_L: CommandAction(13); break;
 	case SDL_SCANCODE_M:
 		strategy.Stop();
@@ -603,8 +656,9 @@ bool Game::MissionEvent(const SDL_Event& event)
 			if (mouse.y>=57 && mouse.y<536)
 			{
 				const auto job = WallPlan(Unproject(mouse));
-				Submit({Action::Wall,int(job.sections),int(job.turns),0,job.point.x,job.point.z});
-				placement = Placement::None;
+				const bool append = mods & SDL_KMOD_SHIFT;
+				Submit({append ? Action::QueueWall : Action::Wall,int(job.sections),int(job.turns),0,job.point.x,job.point.z});
+				if (!append) placement = Placement::None;
 			}
 			wallStart.reset();
 			return true;
@@ -647,12 +701,12 @@ bool Game::MissionEvent(const SDL_Event& event)
 		else if (m.Builder(m.Side()))
 		{
 			constexpr int actions[]{0,1,2,6,7,8,9,11,12,13,14,5};
-			CommandAction(actions[button]);
+			CommandAction(actions[button],mods & SDL_KMOD_SHIFT);
 		}
 		else
 		{
 			constexpr int actions[]{2,3,4,5,10};
-			CommandAction(actions[button]);
+			CommandAction(actions[button],mods & SDL_KMOD_SHIFT);
 		}
 		return true;
 	}
@@ -673,7 +727,9 @@ bool Game::MissionEvent(const SDL_Event& event)
 				m.Notify("Check the footprint, exit and PLASTIK cost");
 				return true;
 			}
-			Submit({land ? Action::Buy : Action::Build,int(type),int(rotation),0,point.x,point.z});
+			const bool append = !land && (mods & SDL_KMOD_SHIFT);
+			Submit({land ? Action::Buy : append ? Action::QueueBuild : Action::Build,int(type),int(rotation),0,point.x,point.z});
+			if (append) return true;
 		}
 		placement = Placement::None;
 		return true;
@@ -685,7 +741,9 @@ bool Game::MissionEvent(const SDL_Event& event)
 			const auto at = Unproject(mouse);
 			Submit({Action::Rally,int(*selectedSite),-1,0,at.x,at.z});
 		}
-		else if (selectedBuilding) ClearBuildingSelection();
+		else if (selectedBuilding || selectedProject) ClearBuildingSelection();
+		else if (const int id=PickProject(mouse); id && !patrolOrder && m.Builder(m.Side()))
+			Submit({mods & SDL_KMOD_SHIFT ? Action::QueueAssist : Action::Assist,id});
 		else if (const auto target = PickBuilding(mouse,true))
 			OrderAt(m.buildings[*target].point,-1,int(*target));
 		else if (const int ally = Pick(mouse,0); !patrolOrder && ally>=0 && !m.roster[unsigned(ally)].selected)
@@ -707,9 +765,10 @@ bool Game::MissionEvent(const SDL_Event& event)
 	{
 		dragging = false;
 		const bool box = std::hypot(mouse.x-dragStart.x,mouse.y-dragStart.y)>5;
-		selectedSite = box ? std::nullopt : PickSite(mouse);
-		selectedBuilding = box || selectedSite ? std::nullopt : PickBuilding(mouse);
-		if (selectedSite || selectedBuilding)
+		selectedProject = box ? 0 : PickProject(mouse);
+		selectedSite = box || selectedProject ? std::nullopt : PickSite(mouse);
+		selectedBuilding = box || selectedSite || selectedProject ? std::nullopt : PickBuilding(mouse);
+		if (selectedProject || selectedSite || selectedBuilding)
 		{
 			for (auto& u : m.roster) u.selected = false;
 			patrolOrder = false;
@@ -750,6 +809,7 @@ void Game::MissionStep(float dt)
 		PlayImpact(impact);
 	}
 	m.Tick(dt);
+	if (selectedProject && !m.projects.contains(selectedProject)) selectedProject = 0;
 	if (m.armies[m.Side()].eliminated)
 	{
 		placement = Placement::None;

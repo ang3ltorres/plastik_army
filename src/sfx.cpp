@@ -129,7 +129,7 @@ void Game::Acknowledge(const Command& command)
 {
 	using Bank = Soundscape;
 	if (!battlefield.enabled || !command.Mask() || mission.ticks<battlefield.nextResponse || Replaying()) return;
-	const bool build = command.action==Action::Build || command.action==Action::Wall;
+	const bool build = command.action>=Action::Build && command.action<=Action::QueueAssist;
 	const bool haul = command.action==Action::Haul;
 	if (command.action!=Action::Move && command.action!=Action::Patrol && !build && !haul) return;
 	const bool attack = command.arg>=0 || command.target>=0;

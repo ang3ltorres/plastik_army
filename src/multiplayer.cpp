@@ -8,7 +8,7 @@
 #include <stdexcept>
 
 using Event = simplegl::NetworkEvent;
-static constexpr unsigned protocol = 0x4b4f540a;
+static constexpr unsigned protocol = 0x4b4f540b;
 static constexpr unsigned maxTick = Mission::limit*60;
 
 // Same-build Linux LAN. Fixed-width, padding-free records, never pointers,
@@ -183,17 +183,20 @@ static unsigned Checksum(const Mission& m)
 			for (const auto& order : site.queue) add(unsigned(order.Code()));
 		}
 	}
+	add(unsigned(m.nextProject));
+	for (const auto& [id,job] : m.projects)
+	{
+		add(unsigned(id)); add(job.side); add(unsigned(job.type)); add(job.sections); add(job.turns);
+		add(unsigned(job.point.x+200)); add(unsigned(job.point.z+200)); add(unsigned(job.progress));
+	}
 	for (const auto& unit : m.roster)
 	{
 		add(unit.enlisted);
 		if (!unit.enlisted) continue;
 		const auto at = unit.Position();
 		add(unsigned(std::lround(at.x*100))); add(unsigned(std::lround(at.z*100)));
-		if (unit.work)
-		{
-			add(unsigned(unit.work->type)); add(unit.work->sections); add(unit.work->turns);
-			add(unsigned(unit.work->point.x+200)); add(unsigned(unit.work->point.z+200));
-		}
+		add(unsigned(unit.work)); add(unsigned(unit.buildQueue.size()));
+		for (int id : unit.buildQueue) add(unsigned(id));
 		add(unsigned(unit.order.escort));
 		add(unsigned(unit.Actor().rank)); add(unsigned(unit.Actor().health)); add(unsigned(unit.Actor().rounds));
 		if (unit.tank)

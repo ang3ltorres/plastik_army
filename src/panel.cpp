@@ -63,13 +63,10 @@ static void Flow(const DrawContext& context, const simplegl::Mesh3D& cube,
 void Game::DrawMission(const DrawContext& context)
 {
 	auto& m = mission;
-	// Several rival crews can claim one foundation. Draw the furthest
-	// advanced HQ once, preserving roster order for simultaneous starts.
+	// Rival projects share the summit. Show one model, including during a pause.
 	const Construction* leading = nullptr;
-	if (m.hill<0 && m.Open())
-		for (const auto& u : m.roster)
-			if (u.work && u.work->type==Structure::HQ && u.work->elapsed>0 &&
-				(!leading || u.work->elapsed>leading->elapsed)) leading = &*u.work;
+	for (const auto& [id,job] : m.projects)
+		if (job.type==Structure::HQ && (!leading || job.progress>leading->progress)) leading = &job;
 	const Color tint = m.hill<0 ? (m.Open() ? gold : paper) : TeamColor(Team(m.King()));
 	context.DrawMesh(map.ring,simplegl::translation(Yard::summit+Vec3{0,.2f,0}),tint,false);
 	if (m.hill<0 && !leading)
@@ -79,35 +76,37 @@ void Game::DrawMission(const DrawContext& context)
 		context.DrawMesh(map.cube,simplegl::translation(Yard::summit+Vec3{2,5,wave})*simplegl::rotation_y(-wave*.5f)
 			*simplegl::scaling({4,2.8f,.16f}),tint);
 	}
-	for (const auto& member : m.roster)
-		if (member.work)
+	for (const auto& [id,job] : m.projects)
+	{
+		if (job.type==Structure::HQ && &job!=leading) continue;
+		const auto facing = Facing(job.side,job.turns);
+		const auto color = TeamColor(Team(job.side));
+		for (unsigned i=1;i<job.sections;++i)
+			DrawBuilding(context,map,job.type,map.yard.Surface(job.Section(i)),color,facing,true);
+		const float t = job.Fraction();
+		if (!job.progress || (!job.builders && t<.35f))
+			DrawBuilding(context,map,job.type,job.point,color,facing,true);
+		else
 		{
-			const auto& job = *member.work;
-			const auto facing = Facing(unsigned(member.soldier->team),job.turns);
-			const auto color = TeamColor(member.soldier->team);
-			if (job.type==Structure::HQ && &job!=leading)
-			{
-				if (job.elapsed>0)
-					Flow(context,map.cube,member.Position()+Vec3{0,2.2f,0},job.point+Vec3{0,.3f,0},color,job.elapsed);
-				continue;
-			}
-			for (unsigned i=1;i<job.sections;++i)
-				DrawBuilding(context,map,job.type,map.yard.Surface(job.Section(unsigned(member.soldier->team),i)),color,facing,true);
-			if (job.elapsed<=0) DrawBuilding(context,map,job.type,job.point,color,facing,true);
-			else
-			{
-				const float t = std::min(1.f,job.elapsed/job.Duration());
-				const float edge = std::min({1.f,t*5,(1-t)*6});
-				const float radius = (1.35f*HalfFootprint(job.type))*(.15f+.85f*edge);
-				context.DrawMesh(map.puddle,simplegl::translation(job.point+Vec3{0,.07f,0})*
-					simplegl::scaling({radius,1,radius}),color,false);
-				Flow(context,map.cube,member.Position()+Vec3{0,2.2f,0},job.point+Vec3{0,.3f,0},color,job.elapsed);
-				const float u = std::clamp((t-.12f)/.88f,0.f,1.f);
-				const float rise = u*u*(3-2*u);
-				if (rise>.001f)
-					map.structures[unsigned(job.type)].Draw(context,map.cube,job.point,color,facing,false,{},rise);
-			}
+			const float edge = std::min({1.f,t*5,(1-t)*6});
+			const float radius = (1.35f*HalfFootprint(job.type))*(.15f+.85f*edge);
+			context.DrawMesh(map.puddle,simplegl::translation(job.point+Vec3{0,.07f,0})*
+				simplegl::scaling({radius,1,radius}),color,false);
+			const float u = std::clamp((t-.12f)/.88f,0.f,1.f);
+			const float rise = u*u*(3-2*u);
+			if (rise>.001f)
+				map.structures[unsigned(job.type)].Draw(context,map.cube,job.point,color,facing,false,{},rise);
 		}
+	}
+	for (const auto& member : m.roster)
+	{
+		if (!member.work || !member.Alive()) continue;
+		const auto& job = m.projects.at(member.work);
+		const auto d = member.Position()-member.order.goal;
+		if (job.builders && std::hypot(d.x,d.z)<=1.1f)
+			Flow(context,map.cube,member.Position()+Vec3{0,2.2f,0},job.point+Vec3{0,.3f,0},
+				TeamColor(Team(job.side)),float(m.ticks)/60);
+	}
 	for (const auto& body : map.tanks)
 	{
 		auto& v = *body.actor;
@@ -185,7 +184,7 @@ void Game::DrawPanel(const DrawContext& context)
 		// Last 3D pass. Keep invalid previews visible even over an occupied plot.
 		renderer.clear_depth();
 		for (unsigned i=0;i<plan.sections;++i)
-			DrawBuilding(context,map,type,map.yard.Surface(plan.Section(m.Side(),i)),previewColor,facing,true);
+			DrawBuilding(context,map,type,map.yard.Surface(plan.Section(i)),previewColor,facing,true);
 	}
 	const auto& army = m.armies[m.Side()];
 	constexpr auto& colors = hudTeams;
@@ -210,15 +209,32 @@ void Game::DrawPanel(const DrawContext& context)
 	{
 		DrawGrid(preview,at,type,previewColor);
 		const float zoom = strategy.zoom;
-		for (const auto& member : m.roster)
+		const auto worker = std::ranges::find_if(m.roster,[](const auto& u){ return u.selected && u.work; });
+		for (const auto& [id,job] : m.projects)
 		{
-			if (!member.work) continue;
-			const auto& job = *member.work;
-			const bool hillJob = job.type==Structure::HQ;
-			if (hillJob && job.elapsed<=0) continue;
-			const auto p = Project(hillJob ? member.Position()+Vec3{0,6,0} : job.point);
-			rect(p.x-31,p.y-8,62,9,ink);
-			rect(p.x-30,p.y-7,60*job.elapsed/job.Duration(),7,colors[unsigned(member.soldier->team)]);
+			if (!strategy.Scale(job.point)) continue;
+			const auto p = SiteMarker(job);
+			rect(p.x-24,p.y,48,7,ink);
+			rect(p.x-23,p.y+1,46*job.Fraction(),5,colors[job.side]);
+			if (selectedProject==id) outline(p.x-26,p.y-2,52,11,gold);
+			if (job.side==m.Side() && !job.builders)
+				for (float x : {-4.f,1.f}) rect(p.x+x,p.y+1,3,5,gold);
+		}
+		// Several selected builders can share the same queue. Label one route
+		// once, in the same order as the active dozer shown in the command bar.
+		if (worker!=m.roster.end() && !worker->buildQueue.empty())
+		{
+			const auto number = [&](int id, unsigned position) {
+				const auto& job = m.projects.at(id);
+				if (!strategy.Scale(job.point)) return;
+				const auto p = SiteMarker(job);
+				std::snprintf(buf,sizeof buf,"%u",position);
+				const auto w = label.Width(buf)+8;
+				rect(p.x-24-w,p.y-6,w,19,ink);
+				text(p.x-24-w*.5f,p.y-9,buf,position==1 ? lime : gold);
+			};
+			number(worker->work,1);
+			for (unsigned i=0;i<worker->buildQueue.size();++i) number(worker->buildQueue[i],i+2);
 		}
 		const auto enemy = PickBuilding(mouse,true);
 		for (std::size_t i=0;i<m.buildings.size();++i)
@@ -385,7 +401,6 @@ void Game::DrawPanel(const DrawContext& context)
 		rect(0,536,width,104,ink);
 		std::snprintf(buf,sizeof buf,"%d selected   /   Q army   /   1-6 squads   /   7 build   /   8 trucks   /   C Sarge   /   Right click %s",
 			selected,patrolOrder ? "patrol" : "order");
-		const auto worker = std::ranges::find_if(m.roster,[](const auto& u){ return u.selected && u.work; });
 		if (ChartVisible() && !dragging && (minimap.dragging || Minimap::Contains(mouse)))
 			text(mid,539,selectedSite ? "Map   /   Drag to look   /   Right click rally point   /   F4 hide" :
 				"Map   /   Drag to look   /   Right click order   /   Gold is PLASTIK   /   F4 hide",gold);
@@ -409,13 +424,23 @@ void Game::DrawPanel(const DrawContext& context)
 			return u.selected && !u.tank && u.soldier->rank==Rank::Sweeper;
 		}))
 			text(mid,539,"Mine Sweeper   /   Detect within 21 m   /   Approach within 7 m to disarm",gold);
-		else if (worker!=m.roster.end() && placement==Placement::None)
+		else if (selectedProject)
 		{
-			const auto& job = *worker->work;
-			std::snprintf(buf,sizeof buf,"Bulldozer   /   %s   /   %.0fs remaining   /   H cancel",
-				job.elapsed>0 ? "Building" : "Driving to site",double(job.Duration()-job.elapsed));
+			const auto& job = m.projects.at(selectedProject);
+			std::snprintf(buf,sizeof buf,"Site   %d%%   /   %u working   /   Delete refunds %d PLASTIK   /   Right click with dozers to assist",
+				int(job.Fraction()*100),job.builders,job.Value());
 			text(mid,539,buf,gold);
 		}
+		else if (worker!=m.roster.end() && placement==Placement::None)
+		{
+			const auto& job = m.projects.at(worker->work);
+			const char* status = job.progress==job.Required() ? "Clear footprint" : job.builders ? "Building" : "Driving";
+			std::snprintf(buf,sizeof buf,"%s   %d%%   /   %u working   /   %zu queued   /   Shift queue   /   H stop",
+				status,int(job.Fraction()*100),job.builders,worker->buildQueue.size());
+			text(mid,539,buf,gold);
+		}
+		else if (placement==Placement::None && m.Builder(m.Side()))
+			text(mid,539,"Bulldozers   /   Right click a site to build   /   Shift queues sites   /   H stop",gold);
 		else if (selectedSite)
 		{
 			const auto& site = army.sites[unsigned(*selectedSite)];
@@ -429,14 +454,14 @@ void Game::DrawPanel(const DrawContext& context)
 		}
 		else if (placement==Placement::Wall)
 		{
-			std::snprintf(buf,sizeof buf,"Drag sandbags   /   %u sections   /   %d PLASTIK   /   Release to build   /   Right cancel",
+			std::snprintf(buf,sizeof buf,"Drag sandbags   /   %u sections   /   %d PLASTIK   /   Shift queue   /   Right cancel",
 				plan.sections,int(plan.sections)*Cost(Structure::Wall));
 			text(mid,539,buf,valid ? lime : gold);
 		}
 		else if (placement>=Placement::Depot)
 		{
 			const auto size = Cells(PlacementType());
-			std::snprintf(buf,sizeof buf,"%dx%d   /   R rotate   /   Shift + R reverse   /   Left place   /   Right cancel",size,size);
+			std::snprintf(buf,sizeof buf,"%dx%d   /   R rotate   /   Left place   /   Shift queue   /   Right cancel",size,size);
 			text(mid,539,buf,gold);
 		}
 		else if (selectedBuilding)
