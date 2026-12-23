@@ -45,7 +45,11 @@ Sarge on a human team waits for your orders. Other infantry engage visible enemi
 
 There are 20 finite objects, including toy guns, robots, watches and dog bowls. Broken soldiers, vehicles, buildings and spilled cargo can also be reclaimed. After five seconds of flying parts, the material becomes a small pile. Nearby piles merge without losing value. Anyone can collect them.
 
-Only a dump truck unloading at an accepting depot or HQ brings new plastik into the treasury. Kills and elapsed time pay nothing. Green rays show loading and gold rays show unloading. A truck holds 40. Select trucks with **8** and right-click an object, pile or unloading building. **J** returns to automatic hauling and **H** stops it. You can also possess a truck and stop beside a source and then a depot. The load is still at risk on the return trip. Protect trucks and keep enough to replace one.
+Only a completed friendly resource depot can unload a dump truck and credit your treasury. Neither HQ accepts deliveries. Green rays show loading and gold rays show unloading. If your last depot falls, loaded trucks keep their cargo and wait for another reachable depot. Keep 60 plastik and a bulldozer available to rebuild.
+
+A truck holds 40 plastik. After a partial pickup, an automatic truck checks for another safe object or salvage pile within six cells (24 m). It repeats this after each pickup until full, out of nearby sources or under fire. Long detours around obstacles do not qualify. If destroyed, a truck leaves 15 plastik from its chassis plus every unit still in its bed. A full truck leaves 55, enough for two trips.
+
+Select trucks with **8**. Right-click an object or pile to collect it, or a depot to immediately return a partial load. **J** resumes automatic hauling and **H** stops it. You can also possess a truck and park beside a source or a depot.
 
 ## Construction
 
@@ -63,7 +67,7 @@ Select one or more bulldozers, choose a building and left-click to place it. **R
 
 | Key | Building | Cells | Plastik | Purpose |
 | --- | --- | --- | ---: | --- |
-| G | Depot | 1 × 1 | 60 | Shorter unloading route |
+| G | Depot | 1 × 1 | 60 | Required for unloading. Forward depots shorten the return trip |
 | L | Sandbag wall | 1 × 1 | 12 each | Click one or drag a straight line across clear cells. The dozer builds it section by section |
 | T | Field clinic | 2 × 2 | 45 | Restore 1 health or 2 armor and one spare magazine every five seconds |
 | E | Ammo tent | 1 × 1 | 35 | Restore one spare magazine per weapon every half second |
