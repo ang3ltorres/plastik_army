@@ -432,6 +432,38 @@ static std::optional<Vec3> StepAside(Mission& mission, const SquadMember& unit, 
 	return findExit(grid.Distances(grid.Index(grid.NearestOpen(from))));
 }
 
+static bool Occupies(Vec3 at, const Tank* vehicle, Vec3 point, float half)
+{
+	if (vehicle && at.y-point.y>=4) return false;
+	return Overlap(at,vehicle ? vehicle->spec.clearance : .4f,point,half);
+}
+
+const char* Mission::InstantBuildError(const Construction& plan) const
+{
+	// Debug sites are fully funded. A wall drag must pass as a whole
+	// before any section changes the world or the navigation grids.
+	for (unsigned i=0;i<plan.sections;++i)
+	{
+		const auto p = map.yard.Surface(plan.Section(i));
+		if (const auto* reason = FootprintError(int(plan.side),p,plan.type,&plan)) return reason;
+		if (plan.type==Structure::HQ && std::ranges::any_of(projects,[](const auto& entry){
+			return entry.second.type==Structure::HQ;
+		})) return "Hill HQ already under construction";
+		// There is no dozer to clear a site when placing instantly. Include
+		// empty vehicles and ignore aircraft already clear of the ground.
+		const float half = HalfFootprint(plan.type);
+		for (const auto& unit : roster)
+			if (unit.Alive() && !unit.tank && !unit.Passenger() && Occupies(unit.Position(),nullptr,p,half))
+				return "Move units clear of this site";
+		for (const auto& body : map.tanks)
+		{
+			const auto& tank = *body.actor;
+			if (tank.armor && Occupies(tank.patrol.position,&tank,p,half)) return "Move vehicles clear of this site";
+		}
+	}
+	return nullptr;
+}
+
 void Mission::ClearFootprint(int id, Construction& job)
 {
 	using Blocker = Construction::Blocker;
@@ -439,10 +471,8 @@ void Mission::ClearFootprint(int id, Construction& job)
 	for (auto& unit : roster)
 	{
 		if (!unit.Alive() || unit.Passenger()) continue;
-		const auto at = unit.Position();
 		const auto* vehicle = unit.tank;
-		if (vehicle && at.y-job.point.y>=4) continue;
-		if (!Overlap(at,vehicle ? vehicle->spec.clearance : .4f,job.point,half)) continue;
+		if (!Occupies(unit.Position(),vehicle,job.point,half)) continue;
 		// Possessed allies keep their controls. A driver represents the whole
 		// vehicle, so passengers never receive competing steering orders.
 		if (unsigned(unit.soldier->team)!=job.side) { job.blocker = Blocker::Enemy; continue; }
@@ -468,8 +498,7 @@ void Mission::ClearFootprint(int id, Construction& job)
 	{
 		const auto& tank = *body.actor;
 		if (!tank.armor || tank.Remote() || tank.crew[0]) continue;
-		const auto at = tank.patrol.position;
-		if (at.y-job.point.y<4 && Overlap(at,tank.spec.clearance,job.point,half))
+		if (Occupies(tank.patrol.position,&tank,job.point,half))
 			job.blocker = std::max(job.blocker,unsigned(tank.team)==job.side ? Blocker::Manual : Blocker::Enemy);
 	}
 }

@@ -371,12 +371,13 @@ void BuildingModel::Draw(const DrawContext& context, Vec3 point, Color color,
 }
 
 void BuildingModel::DrawUpgrade(const DrawContext& context, Vec3 point, Color color,
-	unsigned facing, float progress) const
+	unsigned facing, float progress, bool ghost) const
 {
 	if (progress<=0 || !upgrade) return;
 	const float height = progress*progress*(3-2*progress);
 	const auto root = translation(point)*Orientation(facing)*scaling({1,std::max(.01f,height),1});
-	context.DrawMesh(upgrade,root,color,false);
+	context.renderer.draw_lit(upgrade,root,context.view_projection,context.eye,
+		context.light,color,false,context.fog,{},ghost ? .375f : 0.f);
 }
 
 static void LaunchHQPart(DebrisPart& part, HQPart id, std::minstd_rand& random)

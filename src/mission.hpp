@@ -377,6 +377,7 @@ struct Mission
 	void NextSection(int id);
 	int LeadingClaim() const;
 	void SyncHillSite();
+	const char* InstantBuildError(const Construction& plan) const;
 	void ClearFootprint(int id, Construction& job);
 	void Work();
 	int RepairBudget(unsigned side) const;

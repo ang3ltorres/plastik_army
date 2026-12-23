@@ -628,6 +628,119 @@ static void sharedSeats(Game& game)
 	std::puts("Two-seat driving, turret ownership, promotion, shared knockout and remote bulldozer passed");
 }
 
+static void debugClick(Game& game, simplegl::Vec2 p, std::optional<simplegl::Vec2> release = {})
+{
+	int w,h;
+	SDL_GetWindowSize(game.window,&w,&h);
+	for (bool pressed : {true,false})
+	{
+		if (!pressed && release) p = *release;
+		SDL_Event e{};
+		e.type = pressed ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
+		e.button.button = SDL_BUTTON_LEFT;
+		e.button.x = p.x*float(w)/game.Width();
+		e.button.y = p.y*float(h)/640;
+		game.MissionEvent(e);
+	}
+}
+
+static void debugBuildings(Game& game)
+{
+	auto& m = game.mission;
+	auto& team = m.armies[1];
+	team.plastik = 0;
+	game.cheats = true;
+	SDL_Event key{.type=SDL_EVENT_KEY_DOWN};
+	key.key.scancode = SDL_SCANCODE_F3;
+	game.multiplayer.mode = Multiplayer::Mode::Host;
+	game.MissionEvent(key);
+	assert(!game.debug.open);
+	game.multiplayer.mode = Multiplayer::Mode::Offline;
+	game.MissionEvent(key);
+	debugClick(game,{108,152});
+	debugClick(game,{244,192});
+	assert(game.debug.Building() && game.debug.side==1);
+	key.key.scancode = SDL_SCANCODE_R;
+	game.MissionEvent(key);
+	assert(game.rotation==1);
+	const auto pick = [&](unsigned i){
+		const auto [x,y,w,h] = game.debug.Box(i);
+		debugClick(game,{x+w/2,y+h/2});
+		assert(game.debug.index==i);
+	};
+	const auto cursor = [&](simplegl::Vec3 p){
+		const auto at = game.map.yard.Surface(p);
+		game.strategy.center = at;
+		return game.Project(at);
+	};
+	const auto before = m.buildings.size();
+	const auto unit = m.roster[1].Position();
+	debugClick(game,cursor(unit));
+	debugClick(game,cursor(m.roster[3].Position()));
+	assert(m.buildings.size()==before);
+	// Place every card using the same SDL press and release as the player.
+	// Double clicking occupied ground must never duplicate a structure.
+	for (unsigned i=0;i<game.debug.Count();++i)
+	{
+		pick(i);
+		const auto card = game.debug.Card();
+		const auto n = m.buildings.size();
+		if (card.type==Structure::HQ)
+		{
+			debugClick(game,cursor(Yard::summit));
+			assert(m.hill<0 && m.buildings.size()==n);
+			game.map.yard.Open(game.map.physics);
+			m.RefreshRoutes();
+			debugClick(game,cursor(Yard::summit));
+			assert(m.King()==1 && m.hill==int(n));
+		}
+		else if (card.type==Structure::Wall)
+		{
+			const auto start = cursor({-10,0,94});
+			const auto end = game.Project(game.map.yard.Surface({10,0,94}));
+			debugClick(game,start,end);
+			assert(m.buildings.size()==n+6 && !game.wallStart);
+			const auto blocked = cursor({-22,0,94});
+			debugClick(game,blocked,game.Project(game.map.yard.Surface({2,0,94})));
+			assert(m.buildings.size()==n+6);
+			continue;
+		}
+		else
+		{
+			// Pick a flat site away from the planned wall and the bases.
+			for (int x=-88;x<=88 && m.buildings.size()==n;x+=4)
+				for (int z=-124;z<=124 && m.buildings.size()==n;z+=4)
+				{
+					if (std::abs(x)<30 && z>=80) continue;
+					const auto plan = game.PlacementPlan({float(x),0,float(z)});
+					if (m.InstantBuildError(plan)) continue;
+					const auto p = cursor(plan.point);
+					debugClick(game,p);
+					debugClick(game,p);
+				}
+		}
+		assert(m.buildings.size()==n+1);
+		const auto& b = m.buildings[n];
+		assert(b.Ready() && b.type==card.type && b.side==1 && b.facing==Facing(1,1));
+		assert(m.tracks.blocked[unsigned(m.tracks.Index(b.point))]);
+		if (b.Production())
+		{
+			const auto* site = team.FindSite(n);
+			assert(site && site->upgraded==card.upgraded);
+			if (card.type==Structure::Garage) assert(site->Offers({VehicleKind::Dumdum})==card.upgraded);
+			if (card.type==Structure::Barracks) assert(site->Offers({.rank=Rank::Scorch})==card.upgraded);
+		}
+		if (card.upgraded) game.Draw();
+	}
+	assert(!team.plastik && team.depotsBuilt==2 && m.projects.empty() && team.SuperGarage());
+	key.key.scancode = SDL_SCANCODE_ESCAPE;
+	game.MissionEvent(key);
+	assert(!game.debug.open && m.phase==Mission::Phase::Live);
+	game.DebugSpawn({0,0,120});
+	assert(m.hill==int(m.buildings.size()-1));
+	std::puts("Free construction, rotation, upgraded sites, walls, summit and offline restrictions passed");
+}
+
 static void debugControls(Game& game)
 {
 	auto& m = game.mission;
@@ -635,30 +748,19 @@ static void debugControls(Game& game)
 	key.type = SDL_EVENT_KEY_DOWN;
 	key.key.scancode = SDL_SCANCODE_F3;
 	game.MissionEvent(key);
-	assert(!game.debugMenu);
+	assert(!game.debug.open);
 	game.cheats = true;
 	game.MissionEvent(key);
-	assert(game.debugMenu);
+	assert(game.debug.open);
 	game.Draw();
-	int w,h;
-	SDL_GetWindowSize(game.window,&w,&h);
-	const auto click = [&](simplegl::Vec2 p) {
-		SDL_Event e{};
-		e.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
-		e.button.button = SDL_BUTTON_LEFT;
-		e.button.x = p.x*float(w)/game.Width();
-		e.button.y = p.y*float(h)/640;
-		game.MissionEvent(e);
-		e.type = SDL_EVENT_MOUSE_BUTTON_UP;
-		game.MissionEvent(e);
-	};
+	const auto click = [&](simplegl::Vec2 p) { debugClick(game,p); };
 	click({96,478});
 	assert(m.armies[0].plastik==900);
 	constexpr int count = int(std::size(fleet))+1;
 	for (int i=0;i<count;++i)
 	{
 		if (i==1) click({164,190});
-		click({96,Game::debugTop+12+Game::debugRow*float(std::max(0,i-1))});
+		click({96,game.debug.Box(unsigned(std::max(0,i-1))).y+12});
 		const auto cursor = game.Project({-15.f+15*float(i%4),0,i<8 ? 92+16.f*float(i/4) : 78.f});
 		click(cursor);
 		click(cursor);
@@ -667,20 +769,20 @@ static void debugControls(Game& game)
 	}
 	assert(m.armies[0].plastik==900);
 	click({88,152});
-	assert(game.debugSide==1);
+	assert(game.debug.side==1);
 	click({96,478});
 	assert(m.armies[1].plastik==900 && m.armies[0].plastik==900);
 	click({72,190});
 	for (int i=0;i<int(Rank::Sarge);++i)
 	{
-		click({96,Game::debugTop+12+Game::debugRow*float(i)});
-		assert(!game.debugOrder.vehicle && game.debugOrder.rank==Rank(i));
+		click({96,game.debug.Box(unsigned(i)).y+12});
+		assert(!game.debug.Order(game.debug.index).vehicle && game.debug.Order(game.debug.index).rank==Rank(i));
 	}
 	game.DebugSpawn({10,0,79});
 	assert(m.roster[Mission::squad+4].Alive() && m.roster[Mission::squad+4].soldier->rank==Rank::Scorch);
 	game.Draw();
 	game.MissionEvent(key);
-	assert(!game.debugMenu);
+	assert(!game.debug.open);
 	for (int i=4;i<4+count;++i)
 	{
 		game.ToggleControl(i);
@@ -1382,6 +1484,7 @@ int main(int argc, char** argv)
 	if (std::string_view(argv[1])=="full") { fullArmies(game); return 0; }
 	if (std::string_view(argv[1])=="limits") { limits(game); return 0; }
 	if (std::string_view(argv[1])=="crew") { sharedSeats(game); return 0; }
+	if (std::string_view(argv[1])=="debugbuild") { debugBuildings(game); return 0; }
 	if (std::string_view(argv[1])=="debug") { debugControls(game); return 0; }
 	if (std::string_view(argv[1])=="camera") { cameraControls(game); return 0; }
 	if (std::string_view(argv[1])=="colors") { teamColors(game); return 0; }

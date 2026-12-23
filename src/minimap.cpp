@@ -23,7 +23,7 @@ Minimap::Minimap(simplegl::Renderer& renderer, simplegl::Renderer3D& scene, cons
 
 bool Game::ChartVisible() const
 {
-	return minimap.enabled && !debugMenu && placement==Placement::None && mission.phase==Mission::Phase::Live;
+	return minimap.enabled && !debug.open && placement==Placement::None && mission.phase==Mission::Phase::Live;
 }
 
 void Game::ChartPan(Vec2 p)

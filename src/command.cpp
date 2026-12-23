@@ -173,10 +173,22 @@ void Game::SelectGroup(unsigned group, bool save)
 void Game::DebugSpawn(Vec3 point)
 {
 	auto& m = mission;
-	if (!cheats || multiplayer.Online() || !m.Strategic()) return;
-	const auto& order = debugOrder;
-	if (m.armies[debugSide].eliminated) { m.Notify("Team eliminated"); return; }
-	if (!m.armies[debugSide].HasSlot()) { m.Notify("Unit slots full"); return; }
+	if (!cheats || !debug.open || multiplayer.Online() || !m.Strategic() || m.phase!=Phase::Live) return;
+	if (debug.Building())
+	{
+		const auto plan = PlacementPlan(point);
+		if (const auto* reason = m.InstantBuildError(plan)) { m.Notify(reason); return; }
+		for (unsigned i=0;i<plan.sections;++i)
+			m.Construct(plan.side,plan.type,plan.Section(i),plan.turns);
+		if (debug.Card().upgraded)
+			m.armies[plan.side].FindSite(m.buildings.size()-1)->upgraded = true;
+		m.RefreshRoutes();
+		if (plan.type!=Structure::HQ) m.Notify(std::string(debug.Card().name)+" placed");
+		return;
+	}
+	const auto order = debug.Order(debug.index);
+	if (m.armies[debug.side].eliminated) { m.Notify("Team eliminated"); return; }
+	if (!m.armies[debug.side].HasSlot()) { m.Notify("Unit slots full"); return; }
 	const auto& grid = order.vehicle ? m.tracks : map.navigation;
 	const int cell = grid.Index(point);
 	const auto at = grid.Position(cell);
@@ -186,7 +198,7 @@ void Game::DebugSpawn(Vec3 point)
 		m.Notify("Choose clear ground");
 		return;
 	}
-	m.Deploy(debugSide,order,at,at);
+	m.Deploy(debug.side,order,at,at);
 }
 
 void Game::ToggleControl(int index)
@@ -328,8 +340,59 @@ Construction Game::WallPlan(Vec3 end) const
 	const unsigned count = std::min(Construction::mapCells,1u+unsigned(std::abs(length)/cellSize));
 	// The long side runs across the building's front. A single click keeps R rotation.
 	const unsigned along = (horizontal ? 0u : 1u)+(length<0 ? 2u : 0u);
-	const unsigned turns = count==1 ? rotation : (along+4-Facing(mission.Side(),1))%4;
-	return {Structure::Wall,start,turns,0,count,mission.Side()};
+	const unsigned side = debug.Building() ? debug.side : mission.Side();
+	const unsigned turns = count==1 ? rotation : (along+4-Facing(side,1))%4;
+	return {Structure::Wall,start,turns,0,count,side};
+}
+
+Construction Game::PlacementPlan(Vec3 point) const
+{
+	const auto type = debug.Building() ? debug.Card().type : PlacementType();
+	if (type==Structure::Wall) return WallPlan(point);
+	return {type,map.yard.Surface(Snap(point,type)),rotation,0,1,debug.Building() ? debug.side : mission.Side()};
+}
+
+void Game::DebugClick(bool pressed, bool right)
+{
+	if (right)
+	{
+		if (!wallStart) debug.open = false;
+		wallStart.reset();
+		return;
+	}
+	const bool onGround = mouse.y>=57 && mouse.y<536 && !debug.Contains(mouse);
+	if (!pressed)
+	{
+		if (wallStart && onGround) DebugSpawn(Unproject(mouse));
+		wallStart.reset();
+		return;
+	}
+	if (onGround)
+	{
+		const auto point = Unproject(mouse);
+		if (debug.Building() && debug.Card().type==Structure::Wall) wallStart = Snap(point,Structure::Wall);
+		else DebugSpawn(point);
+		return;
+	}
+	if (!debug.Contains(mouse)) return;
+	const float x = mouse.x-DebugMenu::left;
+	if (mouse.y>=142 && mouse.y<173)
+		debug.side = unsigned(x/DebugMenu::teamWidth);
+	else if (mouse.y>=176 && mouse.y<207)
+	{
+		debug.tab = DebugMenu::Tab(unsigned(x/DebugMenu::tabWidth));
+		debug.index = rotation = 0;
+	}
+	else if (mouse.y>=461 && mouse.y<498 && !mission.armies[debug.side].eliminated)
+	{
+		mission.armies[debug.side].plastik += 500;
+		mission.Notify("Team supplied   /   +500 PLASTIK");
+	}
+	else
+	{
+		for (unsigned i=0;i<debug.Count();++i)
+			if (Contains(debug.Box(i),mouse)) { debug.index = i; break; }
+	}
 }
 
 Game::RepairMode Game::SelectedRepairMode() const
@@ -453,13 +516,15 @@ bool Game::MissionEvent(const SDL_Event& event)
 	{
 		if (!m.Strategic()) { m.Notify("Tab to command, then F3"); return true; }
 		minimap.dragging = false;
-		debugMenu = !debugMenu;
+		debug.open = !debug.open;
+		wallStart.reset();
+		rotation = 0;
 		placement = Placement::None;
 		dragging = false;
 		strategy.Stop();
 		return true;
 	}
-	if (debugMenu && code==SDL_SCANCODE_ESCAPE) { debugMenu=false; return true; }
+	if (debug.open && code==SDL_SCANCODE_ESCAPE) { debug.open=false; wallStart.reset(); return true; }
 	if (code == SDL_SCANCODE_ESCAPE)
 	{
 		if (multiplayer.Online()) return false;
@@ -477,12 +542,12 @@ bool Game::MissionEvent(const SDL_Event& event)
 		return true;
 	}
 	if (spectating && key && code!=SDL_SCANCODE_HOME) return true;
-	if (code==SDL_SCANCODE_X && !debugMenu && !flight.Active())
+	if (code==SDL_SCANCODE_X && !debug.open && !flight.Active())
 	{
 		Submit({Action::Plant});
 		return true;
 	}
-	if (code == SDL_SCANCODE_TAB) { debugMenu=false; ToggleControl(); return true; }
+	if (code == SDL_SCANCODE_TAB) { debug.open=false; wallStart.reset(); ToggleControl(); return true; }
 	if (!m.Strategic())
 	{
 		if (code == SDL_SCANCODE_0 || (code >= SDL_SCANCODE_1 && code <= SDL_SCANCODE_9))
@@ -499,7 +564,8 @@ bool Game::MissionEvent(const SDL_Event& event)
 		return code == SDL_SCANCODE_F1 || code == SDL_SCANCODE_F2;
 	}
 	if (flight.Active()) return true;
-	if (debugMenu && key && code!=SDL_SCANCODE_HOME && code!=SDL_SCANCODE_SPACE) return true;
+	if (debug.open && key && code!=SDL_SCANCODE_HOME && code!=SDL_SCANCODE_SPACE &&
+		!(debug.Building() && code==SDL_SCANCODE_R)) return true;
 	const auto mods = key ? event.key.mod : SDL_GetModState();
 	if (code >= SDL_SCANCODE_1 && code <= SDL_SCANCODE_7)
 		SelectGroup(1u << unsigned(code-SDL_SCANCODE_1),mods & SDL_KMOD_CTRL);
@@ -554,7 +620,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 	case SDL_SCANCODE_HOME: strategy = {}; strategy.field = &map.yard.field; strategy.Clamp(); dragging = false; break;
 	case SDL_SCANCODE_SPACE: FocusSelection(); break;
 	case SDL_SCANCODE_R:
-		if (placement!=Placement::None) rotation = (rotation+((mods & SDL_KMOD_SHIFT) ? 3u : 1u))%4;
+		if (placement!=Placement::None || debug.Building()) rotation = (rotation+((mods & SDL_KMOD_SHIFT) ? 3u : 1u))%4;
 		else Train({});
 		break;
 	case SDL_SCANCODE_T: CommandAction(1); break;
@@ -682,27 +748,9 @@ bool Game::MissionEvent(const SDL_Event& event)
 			return true;
 		}
 	}
-	if (debugMenu)
+	if (debug.open)
 	{
-		if (right) debugMenu=false;
-		else if (click && mouse.y>=57 && mouse.y<536)
-		{
-			if (mouse.x>=16 && mouse.x<212 && mouse.y>=104 && mouse.y<530)
-			{
-				if (mouse.y>=142 && mouse.y<173)
-					debugSide = unsigned((mouse.x-16)/49);
-				else if (mouse.y>=176 && mouse.y<207)
-					debugOrder = mouse.x<114 ? Recruitment{} : Recruitment{VehicleKind::Tank};
-				else if (mouse.y>=debugTop && mouse.y<debugTop+debugRow*float(DebugCount()))
-					debugOrder = DebugOption(int((mouse.y-debugTop)/debugRow));
-				else if (mouse.y>=461 && mouse.y<498 && !m.armies[debugSide].eliminated)
-				{
-					m.armies[debugSide].plastik += 500;
-					m.Notify("Team supplied   /   +500 PLASTIK");
-				}
-			}
-			else DebugSpawn(Unproject(mouse));
-		}
+		if (right || event.button.button==SDL_BUTTON_LEFT) DebugClick(click,right);
 		return true;
 	}
 	if (activate && (mouse.y < 57 || (mouse.y >= 536 && mouse.y < 565))) return true;
@@ -845,7 +893,7 @@ void Game::MissionStep(float dt)
 	if (m.armies[m.Side()].eliminated)
 	{
 		placement = Placement::None;
-		debugMenu = dragging = patrolOrder = false;
+		debug.open = dragging = patrolOrder = false;
 	}
 	if ((direct || vehicle) && m.Strategic())
 	{

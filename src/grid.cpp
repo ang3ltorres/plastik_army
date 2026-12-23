@@ -76,7 +76,7 @@ void Game::DrawGrid(const Construction& plan, Color color)
 		grid(plan.Section(i),half,Cells(type),color,2);
 	}
 	if (type==Structure::Wall) return;
-	const auto facing = Facing(mission.Side(),plan.turns);
+	const auto facing = Facing(plan.side,plan.turns);
 	const auto front = Front(facing), side = Front(facing+1);
 	const float reach = type>=Structure::Garage ? 14.f : half+2;
 	const auto tip = point+front*reach;

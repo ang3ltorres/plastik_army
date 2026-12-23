@@ -404,3 +404,9 @@ Compared factory requirements in the locally supplied RTS unit definitions. Kept
 The local burst and particle definitions informed separate impact, vehicle, demolition and building timelines. The old 18-cube flames and smoke still ran in the wreck renderer after the new effects were added. Removed that pass, moved airfield lettering to paint and checked the resulting explosions and broken parts in a muted recording. The initial 60-case Release sweep and both LAN runs passed before adding Scorch.
 
 Scorch is a trainable Super barracks specialist here. Reused the supplied rig, including its equipment and existing first-person grip. The new combat check exercises a real production queue, two grouped opponents, friendly immunity, weapon lock, fuel and salvage. Inspection of close shots exposed detached squares in the existing flame effect. The new traveling strips use the beam texture with feathered ends, a separate hot tip and space for the view weapon. Checked first person and command views under Xvfb. The two local order responses load through the offline audio test. No source assets or captures are in Git.
+
+## 2026-12-23 — Debug construction
+
+The offline F3 menu gained 13 building cards. Previews and placement use a shared snapped plan with the chosen team's orientation. An entire wall drag is checked before any collision boxes are created. Instant construction uses the ordinary factory, support, defense and navigation paths. The special summit card respects gates, existing claims and the victory clock.
+
+The SDL `debugbuild` exercise placed all 13 cards for Tan with zero plastik. It checked supers, collisions, duplicate clicks, an obstructed wall drag and a LAN host's inability to open the menu. Debug and Release passed alongside the existing unit, construction and clearance cases. A muted run of the real executable confirmed that a rotated Super barracks appears immediately.

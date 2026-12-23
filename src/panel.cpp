@@ -227,20 +227,21 @@ void Game::DrawPanel(const DrawContext& context)
 {
 	auto& m = mission;
 	const auto& player = m.Local();
-	const bool preview = m.Strategic() && m.phase==Phase::Live && placement!=Placement::None &&
-		mouse.y>=57 && mouse.y<536;
-	const auto type = preview ? PlacementType() : Structure::Depot;
-	const auto at = preview ? map.yard.Surface(Snap(Unproject(mouse),type)) : Vec3{};
-	const auto plan = type==Structure::Wall ? WallPlan(at) : Construction{type,at,rotation};
-	const auto facing = Facing(m.Side(),plan.turns);
-	const bool valid = preview && m.Build(int(m.Side()),plan.point,type,true,{},plan.turns,plan.sections);
+	const bool preview = m.Strategic() && m.phase==Phase::Live && mouse.y>=57 && mouse.y<536 &&
+		(placement!=Placement::None || (debug.Building() && !debug.Contains(mouse)));
+	const auto plan = preview ? PlacementPlan(Unproject(mouse)) : Construction{};
+	const auto type = plan.type;
+	const auto facing = Facing(plan.side,plan.turns);
+	const auto* reason = preview && debug.Building() ? m.InstantBuildError(plan) : nullptr;
+	const bool valid = preview && (debug.Building() ? !reason :
+		m.Build(int(m.Side()),plan.point,type,true,{},plan.turns,plan.sections));
 	const Color previewColor = valid ? Color{82,255,102} : Color{255,55,38};
 	if (m.Strategic() && (preview || selectedBuilding))
 	{
 		const auto* spec = Defense(preview ? type : m.buildings[*selectedBuilding].type);
 		if (spec)
 		{
-			const auto center = preview ? at : m.buildings[*selectedBuilding].point;
+			const auto center = preview ? plan.point : m.buildings[*selectedBuilding].point;
 			const float r = spec->range/ringRadius;
 			context.DrawMesh(map.ring,simplegl::translation(center)*simplegl::scaling({r,1,r}),preview ? previewColor : lime);
 		}
@@ -258,6 +259,8 @@ void Game::DrawPanel(const DrawContext& context)
 		renderer.clear_depth();
 		for (unsigned i=0;i<plan.sections;++i)
 			DrawBuilding(context,map,type,map.yard.Surface(plan.Section(i)),previewColor,facing,true);
+		if (debug.Building() && debug.Card().upgraded)
+			map.structures[unsigned(type)].DrawUpgrade(context,plan.point,previewColor,facing,1,true);
 	}
 	const auto& army = m.armies[m.Side()];
 	constexpr auto& colors = hudTeams;
@@ -483,7 +486,20 @@ void Game::DrawPanel(const DrawContext& context)
 		}
 		if (ChartVisible() && !dragging) DrawMinimap();
 		rect(0,536,width,104,ink);
-		if (!factories.empty()) DrawProduction(ProductionMenu(factories));
+		if (debug.open)
+		{
+			const auto* name = debug.Name(debug.index);
+			std::snprintf(buf,sizeof buf,"%s   /   %s   /   %d PLASTIK",teams[debug.side],name,m.armies[debug.side].plastik);
+			title(mid,545,buf,colors[debug.side]);
+			if (reason) text(mid,579,reason,amber);
+			else if (debug.Building())
+				text(mid,579,debug.Card().type==Structure::Wall ? "Drag to place walls" :
+					"Left click to place   /   R rotate   /   Shift R reverse",gold);
+			else text(mid,579,"Left click on clear ground to spawn",gold);
+			text(mid,606,wallStart ? "Release to place   /   Right click to cancel" :
+				"Free placement   /   Right click or F3 to close",paper);
+		}
+		else if (!factories.empty()) DrawProduction(ProductionMenu(factories));
 		else
 		{
 			std::snprintf(buf,sizeof buf,"%d selected   /   Q army   /   1-6 squads   /   7 build   /   8 trucks   /   C Sarge   /   Right click %s",
@@ -838,7 +854,8 @@ void Game::DrawPanel(const DrawContext& context)
 	text(76,6,buf,gold);
 	std::snprintf(buf,sizeof buf,"%d / %d units",army.strength,Mission::squad);
 	text(76,29,buf);
-	text(width-79,6,multiplayer.Online() ? teams[m.Side()] : m.Strategic() ? "Command" : "Direct",colors[m.Side()]);
+	const auto* mode = !m.Strategic() ? "Direct" : cheats ? "F3 Debug" : "Command";
+	text(width-79,6,multiplayer.Online() ? teams[m.Side()] : mode,colors[m.Side()]);
 	std::snprintf(buf,sizeof buf,"%d KOs",army.kills);
 	text(width-79,29,buf);
 	if (army.sargeWait>0 && m.noticeTime<=0 && m.phase==Phase::Live)
@@ -868,35 +885,38 @@ void Game::DrawPanel(const DrawContext& context)
 		title(mid,548,"HQ destroyed   /   Spectating",gold);
 		text(mid,596,"Right drag to pan   /   Middle drag to orbit   /   Wheel to zoom");
 	}
-	if (debugMenu && m.phase==Phase::Live)
+	if (debug.open && m.phase==Phase::Live)
 	{
-		rect(16,104,196,426,ink);
-		title(114,108,teams[debugSide],colors[debugSide]);
+		constexpr float left = DebugMenu::left, span = DebugMenu::width, center = left+span/2;
+		constexpr Color idle{34,54,63}, active{63,89,99};
+		rect(left,104,span,426,ink);
+		title(center,108,teams[debug.side],colors[debug.side]);
 		for (unsigned side=0;side<4;++side)
 		{
-			const float x = 20+49*float(side);
-			rect(x,143,41,22,m.armies[side].eliminated ? Color{55,56,56} : colors[side]);
-			if (side==debugSide) rect(x,168,41,3,paper);
+			const float x = left+4+DebugMenu::teamWidth*float(side);
+			rect(x,143,DebugMenu::teamWidth-8,22,m.armies[side].eliminated ? Color{55,56,56} : colors[side]);
+			if (side==debug.side) rect(x,168,DebugMenu::teamWidth-8,3,paper);
 		}
-		const bool vehicles = debugOrder.vehicle.has_value();
-		constexpr Color idle{34,54,63}, active{63,89,99};
-		rect(20,176,92,31,vehicles ? idle : active);
-		rect(116,176,92,31,vehicles ? active : idle);
-		text(66,181,"Troops",vehicles ? paper : gold);
-		text(162,181,"Fleet",vehicles ? gold : paper);
-		for (int i=0;i<DebugCount();++i)
+		for (unsigned i=0;i<std::size(DebugMenu::tabs);++i)
 		{
-			const float y = debugTop+debugRow*float(i);
-			const bool hover = mouse.x>=16 && mouse.x<212 && mouse.y>=y && mouse.y<y+debugRow;
-			const auto card = DebugOption(i);
-			const bool selected = card.Code()==debugOrder.Code();
-			rect(20,y,188,debugRow-3,hover ? active : idle);
-			text(114,y+5,card.Name(),selected ? colors[debugSide] : paper);
-			if (selected) rect(20,y,4,debugRow-3,colors[debugSide]);
+			const float x = left+DebugMenu::tabWidth*float(i);
+			const bool current = unsigned(debug.tab)==i;
+			rect(x+3,176,DebugMenu::tabWidth-6,31,current ? active : idle);
+			text(x+DebugMenu::tabWidth/2,181,DebugMenu::tabs[i],current ? gold : paper);
 		}
-		rect(20,461,188,37,idle);
-		text(114,468,"+500 PLASTIK",gold);
-		text(114,502,"Click ground to spawn");
+		for (unsigned i=0;i<debug.Count();++i)
+		{
+			const auto [x,y,w,h] = debug.Box(i);
+			const bool hover = mouse.x>=x && mouse.x<x+w && mouse.y>=y && mouse.y<y+h;
+			const auto* name = debug.Name(i);
+			const bool current = i==debug.index;
+			rect(x,y,w,h,hover || current ? active : idle);
+			text(x+w/2,y+(h-18)/2,name,current ? colors[debug.side] : paper);
+			if (current) rect(x,y,3,h,colors[debug.side]);
+		}
+		rect(left+3,461,span-6,37,idle);
+		text(center,468,"+500 PLASTIK",gold);
+		text(center,502,debug.Building() ? "R rotate   /   Click to place" : "Click ground to spawn");
 	}
 	if (Replaying())
 	{

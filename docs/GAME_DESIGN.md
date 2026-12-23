@@ -193,4 +193,8 @@ AI players use the same queues and finite economy. They build an ammo tent near 
 
 On every difficulty, a commander can prioritize building a field clinic after a soldier or vehicle loses at least half its health. A mobile medic favors wounded units. Idle AI bulldozers can be sent beyond their usual eight-cell radius to repair damaged buildings. The HQ and last depot take priority. The cost comes from the same plastik bank as construction.
 
-Launch solo with `--cheats` and press F3 in command view. Select a team swatch, then Troops or Fleet. Click a card and place that unit on clear ground as often as needed. The +500 button funds the chosen side. Sarge remains unique. Right click, Esc or F3 closes the panel. Normal population limits still apply.
+### Debug menu
+
+Launch solo with `--cheats` and press **F3** in command view. Choose a team, then **Troops**, **Fleet** or **Buildings**. Click a card and then click the map as often as needed. The **+500** button adds plastik to the chosen team. Unit slots still apply and Sarge remains unique. Right click, Esc or F3 closes the menu.
+
+Buildings appear fully built for free. **R** rotates the preview and **Shift+R** rotates it back. Drag a wall to place a row. Right click cancels a drag. Red cells mean the whole placement is blocked. The bottom panel explains why. Move units off the footprint first, since instant placement skips the normal clearing step. Super factories start upgraded and operate just like paid buildings. A hill HQ still requires open gates and an unclaimed summit with no pending construction. The four home HQs remain unique. Debug actions are unavailable on LAN.

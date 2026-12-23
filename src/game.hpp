@@ -2,6 +2,7 @@
 
 #include "armymen.hpp"
 #include "camera.hpp"
+#include "debug_menu.hpp"
 #include "map.hpp"
 #include "minimap.hpp"
 #include "mission.hpp"
@@ -83,17 +84,11 @@ public:
 	[[nodiscard]] simplegl::Rect BuildingBox(const Building& building) const;
 	[[nodiscard]] simplegl::Rect SiteLabel(const ProductionSite& site) const;
 	bool restart{}, dragging{}, patrolOrder{};
-	bool cheats{}, debugMenu{};
-	unsigned debugSide{};
-	Recruitment debugOrder{};
-	static constexpr float debugTop = 211, debugRow = 27;
-	int DebugCount() const { return debugOrder.vehicle ? int(std::size(fleet)) : int(Rank::Sarge); }
-	Recruitment DebugOption(int i) const
-	{
-		if (debugOrder.vehicle) return {VehicleKind(i)};
-		return {.rank=Rank(i)};
-	}
+	bool cheats{};
+	DebugMenu debug;
+	void DebugClick(bool pressed, bool right);
 	void DebugSpawn(simplegl::Vec3 point);
+	Construction PlacementPlan(simplegl::Vec3 point) const;
 	simplegl::Vec2 dragStart{}, mouse{};
 	StrategyCamera strategy;
 	CameraFlight flight;
