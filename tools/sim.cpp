@@ -1253,8 +1253,14 @@ static void limits(Game& game)
 	m.Board(m.Local());
 	assert(m.Local().mounted);
 	m.DamageBuilding(green.sites[0].building,999);
+	const auto retired = jeep.colliders;
+	const auto vehicles = m.map.tanks.size();
 	jeep.Damage(100);
 	game.MissionStep(1.f/60);
+	assert(!m.roster[63].tank && !m.roster[0].tank && m.map.tanks.size()+1==vehicles);
+	std::optional<std::size_t> hit;
+	(void)m.map.physics.cast_ray(yard+simplegl::Vec3{0,8,0},{0,-12,0},&hit);
+	assert(hit!=retired[0] && hit!=retired[1]);
 	assert(green.strength==62 && green.sargeWait>0 && m.Strategic());
 	m.Deploy(0,{},yard,yard);
 	assert(!green.HasSlot());
@@ -1262,7 +1268,7 @@ static void limits(Game& game)
 	assert(!m.roster[0].Alive());
 	m.Tick(2);
 	assert(green.strength==64 && m.roster[0].Alive() && !m.roster[0].tank);
-	assert(!jeep.armor && m.roster[0].soldier->health==12 && m.roster[0].soldier->equipped_weapon==Weapon::Sidearm);
+	assert(m.roster[0].soldier->health==12 && m.roster[0].soldier->equipped_weapon==Weapon::Sidearm);
 
 	auto& tan = m.armies[1];
 	auto& captain = *m.roster[Mission::squad].soldier;
