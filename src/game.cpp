@@ -31,6 +31,7 @@ Game::Game(const MultiplayerOptions& options, bool mute) :
 	window(SDL_GetWindowFromID(renderer.window_id()))
 {
 	mission.ConfigureTeams(options.coop);
+	strategy.field = &map.yard.field;
 	SDL_SetWindowRelativeMouseMode(window,false);
 	// Empty voice pools make Play a no-op. Never open a device on test runs.
 	if (mute) return;
@@ -220,7 +221,7 @@ void Game::Draw()
 {
 	if (minimized) return;
 
-	constexpr simplegl::Color sky{73, 89, 113};
+	constexpr simplegl::Color sky{146, 191, 207};
 	simplegl::DistanceFog fog{.color = sky, .start_distance = 125.0f, .end_distance = 150.0f};
 	simplegl::PhongLighting plastic{
 		.toward_light = {-0.65f, 0.80f, -0.55f},

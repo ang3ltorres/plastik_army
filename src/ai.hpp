@@ -1,6 +1,6 @@
 #pragma once
 
-#include <simplegl/physics.hpp>
+#include <simplegl/height_field.hpp>
 #include <cstdint>
 #include <vector>
 #include <unordered_map>
@@ -10,9 +10,10 @@
 struct NavigationGrid
 {
 	using Point = simplegl::Vec3;
-	NavigationGrid(const simplegl::PhysicsWorld& world, Point corner, int columns, int rows, float spacing);
+	NavigationGrid(const simplegl::HeightField& field, Point corner, int columns, int rows, float spacing);
 	[[nodiscard]] Point Next(Point start, Point goal);
 
+	void Block(Point center, Point half, float margin);
 	bool ClearSegment(Point start, Point goal) const;
 	Point Waypoint(Point start, Point goal, int approach = -1);
 	Point RouteGoal(Point goal, int approach) const;

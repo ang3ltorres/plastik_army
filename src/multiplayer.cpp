@@ -37,6 +37,9 @@ void Game::Start(unsigned seed)
 	map.debrisRandom.seed(seed+2);
 	sound_random.seed(seed+3);
 	mission.phase = Mission::Phase::Live;
+	strategy.center = map.flags[mission.Side()].home + Front(Facing(mission.Side(),0))*8;
+	strategy.zoom = strategy.targetZoom = 96;
+	strategy.Clamp();
 	multiplayer.started = true;
 	if (multiplayer.Online()) std::fprintf(stderr,"LAN slot %u starting Four Flags\n",mission.localSlot+1);
 }

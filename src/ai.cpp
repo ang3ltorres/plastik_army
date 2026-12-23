@@ -6,23 +6,35 @@
 
 using simplegl::Vec3;
 
-NavigationGrid::NavigationGrid(const simplegl::PhysicsWorld& world, Point corner, int columns, int rows, float spacing) :
+NavigationGrid::NavigationGrid(const simplegl::HeightField& field, Point corner, int columns, int rows, float spacing) :
 	origin(corner), width(columns), height(rows), step(spacing),
 	elevation(static_cast<std::size_t>(width * height)), blocked(elevation.size())
 {
 	for (int i = 0; i < width * height; ++i)
 	{
 		const auto p = Position(i);
-		const auto hit = world.cast_ray(p + Point{0,32,0}, {0,-38,0});
-		const auto index = static_cast<std::size_t>(i);
-		// Reject roofs, holes and obstacles spanning adjacent sample points.
-		const float y = p.y + 32 - 38*hit.value_or(1.f);
-		elevation[index] = y;
-		const Point chest{p.x, y+0.9f, p.z};
-		blocked[index] = !hit || std::abs(y-origin.y) > 2.6f ||
-			world.cast_ray(chest - Point{step,0,0}, {2*step,0,0}) ||
-			world.cast_ray(chest - Point{0,0,step}, {0,0,2*step});
+		const unsigned id = unsigned(i);
+		const float y = field.height(p.x,p.z);
+		elevation[id] = y;
+		// Impassable terrain has an explicit cell mask. Route shortcuts and
+		// flood fills must agree on the steep banks beside the wooden ramps.
+		blocked[id] = i%width==0 || i%width==width-1 || i<width || i>=width*(height-1);
+		for (Point d : {Point{step,0,0},{-step,0,0},{0,0,step},{0,0,-step}})
+			if (std::abs(y-field.height(p.x+d.x,p.z+d.z))>step*.5f) blocked[id] = 1;
 	}
+}
+
+void NavigationGrid::Block(Point center, Point half, float margin)
+{
+	const auto radius = half+Point{margin,0,margin};
+	const int first = Index(center-radius), last = Index(center+radius);
+	for (int row=first/width;row<=last/width;++row)
+		for (int x=first%width;x<=last%width;++x)
+		{
+			const int cell = row*width+x;
+			const auto d = Position(cell)-center;
+			if (std::abs(d.x)<radius.x && std::abs(d.z)<radius.z) blocked[unsigned(cell)] = 1;
+		}
 }
 
 int NavigationGrid::Index(Point p) const
@@ -34,7 +46,7 @@ int NavigationGrid::Index(Point p) const
 
 Vec3 NavigationGrid::Position(int index) const
 {
-	return origin + Point{float(index % width)*step, 0, float(index / width)*step};
+	return origin + Point{float(index % width)*step, elevation[unsigned(index)], float(index / width)*step};
 }
 
 Vec3 NavigationGrid::NearestOpen(Point point) const
@@ -101,7 +113,7 @@ const std::vector<int>& NavigationGrid::Distances(int destination)
 			if (next < 0 || next >= width*height || std::abs(next%width-i%width)>1) continue;
 			const auto index = static_cast<std::size_t>(next);
 			if (blocked[index] || distance[index] != unreachable ||
-				std::abs(elevation[index]-elevation[current]) > step*0.45f) continue;
+				std::abs(elevation[index]-elevation[current]) > step*.5f) continue;
 			distance[index] = distance[current]+1;
 			queue.push_back(next);
 		}

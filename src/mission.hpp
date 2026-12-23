@@ -155,7 +155,7 @@ struct Mission
 	Phase phase = Phase::Briefing;
 	bool Strategic() const { return !Local().InControl(); }
 	bool Finished() const { return phase >= Phase::Victory; }
-	static constexpr int columns = 16, rows = 11;
+	static constexpr int columns = 20, rows = 20;
 	std::array<int,columns*rows> owners;
 	static constexpr unsigned generatorLimit = 4;
 	std::array<unsigned,columns*rows> generators{};

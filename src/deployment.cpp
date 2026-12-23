@@ -1,0 +1,78 @@
+#include "map.hpp"
+
+#include <cmath>
+#include <numbers>
+
+using simplegl::Vec3;
+using simplegl::Color;
+
+Vec3 Map::Headquarters(Team team)
+{
+	const auto facing = Facing(unsigned(team),0);
+	return Front(facing)*-140+Front(facing+1)*8;
+}
+
+void Map::Deploy()
+{
+	for (auto team : default_teams)
+	{
+		const auto index = unsigned(team);
+		const auto forward = Front(Facing(index,0)), right = Front(Facing(index,1));
+		const auto home = forward*-130;
+		flags[index] = {team,home,home,{}};
+		for (int i = 0; i < teamSize; ++i)
+		{
+			const auto spawn = home+forward*12+right*(4+4*float(i%3))+Vec3{0,.05f,0};
+			auto unit = std::make_unique<Marksman>(physics,soldier,team,spawn);
+			units.push_back(unit.get());
+			entities.push_back(std::move(unit));
+		}
+	}
+}
+
+Tank& Map::SpawnVehicle(Team team, VehicleKind kind, Vec3 start)
+{
+	const auto& rig = kind == VehicleKind::Tank ? tank : *models[unsigned(kind)-1];
+	auto vehicle = std::make_unique<Tank>(rig,start,kind);
+	vehicle->team = team;
+	auto& path = vehicle->patrol;
+	const auto forward = Front(Facing(unsigned(team),0)), right = Front(Facing(unsigned(team),1));
+	path.previous_heading = path.heading = std::atan2(forward.x,forward.z);
+	const auto center = [&](Vec3 offset) {
+		return start+forward*offset.z-right*offset.x+Vec3{0,offset.y,0};
+	};
+	const auto hull = physics.add_kinematic_box(center(rig.hull_center),rig.half_extent);
+	const auto turret = physics.add_kinematic_box(center(rig.turret_center),rig.turret_half_extent);
+	physics.set_kinematic_pose(hull,center(rig.hull_center),path.heading);
+	physics.set_kinematic_pose(turret,center(rig.turret_center),path.heading);
+	vehicle->colliders = {hull,turret};
+	tanks.push_back({vehicle.get(),hull,turret});
+	entities.push_back(std::move(vehicle));
+	return *tanks.back().actor;
+}
+
+// Flat markings have no physics faces. Batch all the paint into a single mesh.
+static void Stripe(simplegl::MeshData& mesh, Vec3 p, float width, float depth, Color color, float angle = 0)
+{
+	const Vec3 u{std::cos(angle)*width/2,0,-std::sin(angle)*width/2};
+	const Vec3 v{std::sin(angle)*depth/2,0,std::cos(angle)*depth/2};
+	const auto i = static_cast<unsigned>(mesh.vertices.size());
+	for (auto corner : {p-u-v,p-u+v,p+u+v,p+u-v})
+	{
+		mesh.vertices.push_back({corner,color});
+		mesh.normals.push_back({0,1,0});
+	}
+	mesh.indices.insert(mesh.indices.end(),{i,i+1,i+2,i,i+2,i+3});
+}
+
+simplegl::MeshData CaptureRing()
+{
+	simplegl::MeshData mesh;
+	mesh.bounds = {{-12,0,-12},{12,0.1f,12}};
+	for (int i = 0; i < 24; ++i)
+	{
+		const float a = float(i)*std::numbers::pi_v<float>/12;
+		Stripe(mesh,{11*std::sin(a),0.07f,11*std::cos(a)},2.1f,0.55f,{},a);
+	}
+	return mesh;
+}

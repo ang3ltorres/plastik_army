@@ -12,13 +12,13 @@ static float Range(Vec3 a, Vec3 b)
 
 int Mission::Tile(Vec3 p)
 {
-	if (p.x < -160 || p.x >= 160 || p.z < -110 || p.z >= 110) return -1;
-	return int((p.x+160)/20)+columns*int((p.z+110)/20);
+	if (p.x < -200 || p.x >= 200 || p.z < -200 || p.z >= 200) return -1;
+	return int((p.x+200)/20)+columns*int((p.z+200)/20);
 }
 
 Vec3 Mission::Center(int tile)
 {
-	return {float(tile%columns*20-150),0,float(tile/columns*20-100)};
+	return {float(tile%columns*20-190),0,float(tile/columns*20-190)};
 }
 
 bool Mission::Buy(int side, Vec3 p, bool preview)
@@ -50,7 +50,7 @@ Vec3 Snap(Vec3 point, Structure type)
 	const auto axis = [half](float value, float origin) {
 		return origin+half+cellSize*std::floor((value-origin-half)/cellSize+.5f);
 	};
-	return {axis(point.x,-160),0,axis(point.z,-110)};
+	return {axis(point.x,-200),0,axis(point.z,-200)};
 }
 
 static bool Overlap(Vec3 a, float ra, Vec3 b, float rb)
@@ -60,7 +60,7 @@ static bool Overlap(Vec3 a, float ra, Vec3 b, float rb)
 
 bool Mission::CanBuild(int side, Vec3 point, Structure type, const SquadMember* worker, unsigned turns) const
 {
-	const Vec3 p = Snap(point,type);
+	const Vec3 p = map.yard.Surface(Snap(point,type));
 	const auto& force = armies[unsigned(side)];
 	if (force.eliminated || type==Structure::HQ) return false;
 	const bool paid = worker && worker->work;
@@ -77,10 +77,11 @@ bool Mission::CanBuild(int side, Vec3 point, Structure type, const SquadMember* 
 	{
 		const auto at = p+Vec3{float(x*cellSize+2)-radius,0,float(z*cellSize+2)-radius};
 		const int tile = Tile(at);
-		if (tile<0 || owners[unsigned(tile)]!=side || terrainCells[unsigned(tracks.Index(at))]) return false;
+		if (tile<0 || owners[unsigned(tile)]!=side || terrainCells[unsigned(tracks.Index(at))] ||
+			std::abs(map.yard.Surface(at).y-p.y)>.85f) return false;
 	}
-	for (const auto& flag : map.flags)
-		if (!armies[unsigned(flag.team)].eliminated && Range(flag.home,p)<radius+5) return false;
+	for (const auto& resource : map.yard.resources)
+		if (resource.remaining && Overlap(p,radius,resource.point,std::max(resource.shape.half.x,resource.shape.half.z))) return false;
 	for (const auto& army : armies)
 		for (const auto& site : army.sites)
 			if (site.built && (Overlap(site.yard,4,p,radius) || (factory && Range(site.yard,yard)<16))) return false;
@@ -92,7 +93,7 @@ bool Mission::CanBuild(int side, Vec3 point, Structure type, const SquadMember* 
 	for (const auto& body : map.tanks)
 	{
 		const auto at = body.actor->patrol.position;
-		if (body.actor->armor && at.y<4 && Overlap(at,body.actor->spec.clearance,p,radius)) return false;
+		if (body.actor->armor && at.y-p.y<4 && Overlap(at,body.actor->spec.clearance,p,radius)) return false;
 	}
 	unsigned pending = 0;
 	for (const auto& other : roster)
@@ -127,7 +128,7 @@ SquadMember* Mission::Builder(unsigned side, std::optional<std::uint64_t> mask)
 
 bool Mission::Build(int side, Vec3 p, Structure type, bool preview, std::optional<std::uint64_t> mask, unsigned turns)
 {
-	p = Snap(p,type);
+	p = map.yard.Surface(Snap(p,type));
 	auto* worker = Builder(unsigned(side),mask);
 	if (!worker || !CanBuild(side,p,type,worker,turns)) return false;
 	// Work from the edge. Check connectivity once on confirmation, not every frame.
@@ -178,7 +179,7 @@ void Mission::Work(SquadMember& member, float dt)
 
 void Mission::Construct(unsigned side, Structure type, Vec3 p, unsigned turns)
 {
-	p = Snap(p,type);
+	p = map.yard.Surface(Snap(p,type));
 	auto& force = armies[side];
 	auto& building = buildings.emplace_back(p,int(side),type,Facing(side,turns));
 	building.health = building.MaxHealth();
@@ -204,6 +205,8 @@ void Mission::RefreshRoutes()
 {
 	map.navigation.blocked = terrainCells;
 	tracks.blocked = vehicleCells;
+	map.yard.Block(map.navigation,1.1f);
+	map.yard.Block(tracks,5.1f);
 	for (const auto& building : buildings)
 	{
 		if (!building.health) continue;

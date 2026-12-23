@@ -40,15 +40,16 @@ static simplegl::MeshData make_unit_cube()
 }
 
 Map::Map(simplegl::Renderer3D& renderer, const std::string& assets) :
-	terrain(renderer.create_mesh(Desktop(DeskSurface::Planks))),
+	yard(assets),
 	// Allow simultaneous ten-part ragdolls for all four armies plus buildings.
-	physics(4096u, Desktop(DeskSurface::Solid)),
-	navigation(physics, {-160,0,-110},161,111,2.f),
+	physics(4096u, yard.field.mesh()),
+	navigation(yard.field, {-200,0,-200},201,201,2.f),
 	cube(renderer.create_mesh(make_unit_cube())),
 	soldier(renderer, (assets + "sarge.glb").c_str()),
 	tank(renderer, (assets + "tank.glb").c_str())
 {
-	paint = renderer.create_mesh(DeskPaint());
+	yard.Load(renderer,physics,assets);
+	for (auto& box : yard.scenery) navigation.Block(box.center,box.half,1.1f);
 	ring = renderer.create_mesh(CaptureRing());
 	auto& jeep = models[0].emplace(renderer,(assets+"jeep.glb").c_str());
 	const auto helicopter = assets+"huey.glb";
@@ -91,8 +92,7 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets) :
 
 void Map::Draw(const DrawContext& context) const
 {
-	context.DrawMesh(terrain, {});
-	context.DrawMesh(paint, {});
+	yard.Draw(context);
 	for (const auto& effect : remains) effect.Draw(*this,context);
 }
 

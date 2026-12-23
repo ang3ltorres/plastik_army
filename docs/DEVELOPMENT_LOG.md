@@ -162,3 +162,9 @@ Added construction, placement and selection rings, team tint, target acquisition
 Friendly AA guns, guard towers and pillboxes now accept Tab, the Possess button or double-click. A fixed first-person view and 2× optic share the manual firing axis. The AI yields until release and keeps the same firing cooldown. Ownership is exclusive and replicated through protocol 0x464c470b. Manual targeting can engage air and ground without assigning an infantry unit.
 
 A muted Xvfb run used mouse events to enter the tower, aim, zoom, fire and return to command. The manual exercise checked impact alignment and cooldown for all three defenses, automatic handoff, ownership rejection and building and HQ destruction. All 17 Debug checks, six targeted Release checks and both eight-slot loopback runs passed. The LAN fixture contested each mount from two clients. Disconnect during manual operation on separate PCs remains untested.
+
+## 2026-12-23 — Backyard terrain
+
+Converted the supplied four-player `missions/mp/4koth.x` terrain block, material rotations, foliage, landmark transforms, fences and 20 resource placements using `tools/yard.py`. The converter keeps the original grid, softens the wooden ramps for the capsule controller and levels the four deployment aprons. Converted media remains local. The old tabletop was removed. Game assets are staged by CMake.
+
+Added triangle-exact sampling and ray queries to simplegl. Checked the indexed mesh, reverse and grazing rays and the existing mesh rendering tests. In the muted game, all eight routes from the four vehicle exits to the summit were unreachable while gated and open after fence removal. Manually simulated holding W for a tank from (8,84) up the south ramp, dismounted on the summit and verified five projection round trips. Checked three 1280×800 renders under Xvfb. The host reports software EGL under Xvfb.

@@ -1,0 +1,134 @@
+#include "yard.hpp"
+#include "ai.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <fstream>
+#include <stdexcept>
+
+using simplegl::Vec3;
+
+struct Source
+{
+	const char* name;
+	int stock;
+};
+
+static constexpr Source sources[]{
+	{"watergun",600}, {"megarobo",600}, {"walkietalkie",400}, {"dogbowl",800},
+	{"battery",240}, {"watch",480}, {"watchdigital",480}
+};
+
+static simplegl::HeightField ReadYard(Yard& yard, const std::string& directory)
+{
+	std::ifstream file(directory+"hill.yard");
+	std::string name;
+	unsigned columns{}, rows{};
+	float x{}, z{}, step{};
+	file >> name >> columns >> rows >> x >> z >> step;
+	if (!file || name!="KOTH1" || columns!=125 || rows!=125 || step!=4)
+		throw std::runtime_error("Missing or incompatible hill.yard. Run tools/yard.py.");
+	std::vector<float> samples(columns*rows);
+	for (auto& h : samples) file >> h;
+	simplegl::HeightField field({x,0,z},columns,rows,step,std::move(samples));
+	unsigned count{};
+	file >> count;
+	if (!file || count>1024) throw std::runtime_error("Invalid yard scenery");
+	yard.scenery.resize(count);
+	for (auto& [p,r] : yard.scenery) file >> p.x >> p.y >> p.z >> r.x >> r.y >> r.z;
+	file >> count;
+	if (!file || count>1024) throw std::runtime_error("Invalid yard resources");
+	for (unsigned i=0;i<count;++i)
+	{
+		float heading{};
+		file >> name >> x >> z >> heading;
+		auto item = std::ranges::find(sources,name,&Source::name);
+		if (!file || item==std::end(sources)) throw std::runtime_error("Invalid yard resource");
+		yard.resources.push_back({unsigned(item-sources),{x,field.height(x,z),z},heading,item->stock,{}});
+	}
+	return field;
+}
+
+Yard::Yard(const std::string& directory) : field(ReadYard(*this,directory)) {}
+
+static std::array<Obstacle,12> Fences()
+{
+	std::array<Obstacle,12> walls;
+	unsigned i = 0;
+	for (float s : {-1.f,1.f})
+	{
+		walls[i++] = {{0,1.3f,68.4f*s},{17,1.4f,.45f}};
+		walls[i++] = {{68.4f*s,1.3f,0},{.45f,1.4f,17}};
+		for (float r : {-1.f,1.f})
+		{
+			walls[i++] = {{16.4f*r,1.3f,64*s},{.45f,1.4f,4}};
+			walls[i++] = {{64*s,1.3f,16.4f*r},{4,1.4f,.45f}};
+		}
+	}
+	return walls;
+}
+
+void Yard::Load(simplegl::Renderer3D& renderer, simplegl::PhysicsWorld& physics, const std::string& directory)
+{
+	const auto mesh = [&](const char* name) {
+		return renderer.create_mesh(simplegl::load_gltf((directory+"hill_"+name+".glb").c_str(),
+			{.load_normals=true,.load_textures=true}));
+	};
+	ground = mesh("ground");
+	props = mesh("scenery");
+	gates = mesh("gates");
+	std::array<simplegl::Bounds3D,7> extents;
+	for (unsigned i=0;i<salvage.size();++i)
+	{
+		auto model = simplegl::load_gltf((directory+"hill_salvage.glb").c_str(),
+			{.load_normals=true,.load_textures=true,.root_node=sources[i].name});
+		extents[i] = model.bounds;
+		salvage[i] = renderer.create_mesh(model);
+	}
+	for (auto& site : resources)
+	{
+		const auto bounds = extents[site.model];
+		auto size = (bounds.max-bounds.min)*.5f;
+		if (std::abs(std::sin(site.heading))>.7f) std::swap(size.x,size.z);
+		site.shape = {site.point+Vec3{0,size.y,0},{size.x*.83f,size.y,size.z*.83f}};
+		site.body = physics.add_kinematic_box(site.shape.center,site.shape.half);
+	}
+	for (auto& [p,r] : scenery)
+	{
+		// Extend the collision box into the ground even when a prop stands on a slope.
+		const auto bottom = field.height(p.x,p.z)-.5f;
+		r.y = std::max(.5f,(p.y+r.y-bottom)*.5f);
+		p.y = bottom+r.y;
+		(void)physics.add_kinematic_box(p,r);
+	}
+	for (const auto& [p,r] : Fences()) barriers.push_back(physics.add_kinematic_box(p,r));
+	for (float end : {-extent,extent})
+	{
+		(void)physics.add_kinematic_box({end,5,0},{1,20,extent});
+		(void)physics.add_kinematic_box({0,5,end},{extent,20,1});
+	}
+}
+
+void Yard::Open(simplegl::PhysicsWorld& physics)
+{
+	for (auto body : barriers) physics.remove_kinematic_box(body);
+	barriers.clear();
+}
+
+void Yard::Block(NavigationGrid& grid, float margin) const
+{
+	if (!barriers.empty())
+		for (auto wall : Fences()) grid.Block(wall.center,wall.half,margin);
+	for (auto& site : resources)
+		if (site.remaining) grid.Block(site.shape.center,site.shape.half,margin);
+}
+
+void Yard::Draw(const DrawContext& context) const
+{
+	context.DrawMesh(ground,{});
+	context.DrawMesh(props,{}, {},false);
+	if (!barriers.empty()) context.DrawMesh(gates,{});
+	for (const auto& site : resources)
+		if (site.remaining) context.DrawMesh(salvage[site.model],
+			simplegl::translation(site.point)*simplegl::rotation_y(site.heading));
+}

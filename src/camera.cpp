@@ -58,15 +58,17 @@ Vec3 StrategyCamera::Ground(Vec2 offset) const
 {
 	const auto ray = direction*focal+right*offset.x-up*offset.y;
 	const auto eye = View().eye;
+	if (field)
+		if (auto fraction = field->cast_ray(eye,ray*8)) return eye+ray*(8 * *fraction);
 	const auto hit = eye-ray*(eye.y/std::min(ray.y,-1.f));
 	return {hit.x,0,hit.z};
 }
 
 void StrategyCamera::Clamp()
 {
-	center.x = std::clamp(center.x,-156.f,156.f);
-	center.z = std::clamp(center.z,-106.f,106.f);
-	center.y = 0;
+	center.x = std::clamp(center.x,-194.f,194.f);
+	center.z = std::clamp(center.z,-194.f,194.f);
+	center.y = field ? field->height(center.x,center.z) : 0;
 }
 
 void StrategyCamera::Grab(Vec2 from, Vec2 to)

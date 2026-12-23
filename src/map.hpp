@@ -4,6 +4,7 @@
 #include "remains.hpp"
 #include "vehicle.hpp"
 #include "world.hpp"
+#include "yard.hpp"
 
 #include <simplegl/physics.hpp>
 
@@ -12,9 +13,6 @@
 #include <string>
 #include <vector>
 
-enum class DeskSurface { Planks, Solid };
-simplegl::MeshData Desktop(DeskSurface surface);
-simplegl::MeshData DeskPaint();
 simplegl::MeshData CaptureRing();
 
 struct Flag
@@ -43,7 +41,8 @@ public:
 	std::array<Flag, 4> flags{};
 	void UpdateCollisions();
 
-	simplegl::Mesh3D terrain, paint, ring;
+	Yard yard;
+	simplegl::Mesh3D ring;
 	std::array<BuildingModel,unsigned(Structure::HQ)+1> structures;
 	simplegl::PhysicsWorld physics;
 	std::vector<Remains> remains;

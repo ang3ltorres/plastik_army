@@ -63,7 +63,7 @@ void Game::DrawPanel(const DrawContext& context)
 		mouse.y>=57 && mouse.y<536;
 	const bool land = placement==Placement::Land;
 	const auto type = preview && !land ? PlacementType() : Structure::Generator;
-	const auto at = preview && !land ? Snap(Unproject(mouse),type) : Unproject(mouse);
+	const auto at = preview && !land ? map.yard.Surface(Snap(Unproject(mouse),type)) : Unproject(mouse);
 	const auto facing = Facing(m.Side(),rotation);
 	const bool valid = preview && (land ? m.Buy(int(m.Side()),at,true) : m.Build(int(m.Side()),at,type,true,{},rotation));
 	const Color previewColor = valid ? Color{82,255,102} : Color{255,55,38};

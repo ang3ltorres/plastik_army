@@ -88,12 +88,12 @@ Mission::Mission(Map& world, WeaponView& weapons, unsigned count) :
 	vehicleCells = tracks.blocked;
 	owners.fill(-1);
 	for (auto& flag : map.flags)
-		for (float x : {-10.f,10.f}) for (float z : {-10.f,10.f})
+		for (float x : {-19.f,0.f,19.f}) for (float z : {-19.f,0.f,19.f})
 			owners[unsigned(Tile(flag.home+Vec3{x,0,z}))] = int(flag.team);
 	for (auto team : default_teams)
 	{
 		const auto home = map.flags[unsigned(team)].home;
-		Construct(unsigned(team),Structure::Generator,{home.x<0 ? -154.f : 154.f,0,home.z<0 ? -100.f : 100.f});
+		Construct(unsigned(team),Structure::Generator,home-Front(Facing(unsigned(team),0))*16-Front(Facing(unsigned(team),1))*10);
 	}
 	for (auto team : default_teams) Construct(unsigned(team),Structure::HQ,Map::Headquarters(team));
 	RefreshRoutes();
@@ -117,7 +117,7 @@ Mission::Mission(Map& world, WeaponView& weapons, unsigned count) :
 			unit.health = unit.MaxHealth();
 			unit.Equip(Weapon::M60);
 		}
-		unit.heading = side >= 2 ? -pi/2 : pi/2;
+		unit.heading = std::atan2(Front(Facing(side,0)).x,Front(Facing(side,0)).z);
 		member.order.goal = member.Position();
 		member.groups = slot==0 ? 128u : slot <= 2 ? 1u : 2u;
 		member.selected = !side && member.enlisted && !unit.sarge;
@@ -299,7 +299,7 @@ void Mission::Board(Player& player)
 		{
 			auto* candidate = body.actor;
 			if (candidate->team!=player.team || !candidate->armor || candidate->Builder() ||
-				candidate->crew[candidate->Seats()-1] || candidate->patrol.position.y>1) continue;
+				candidate->crew[candidate->Seats()-1] || candidate->patrol.position.y-map.yard.Surface(candidate->patrol.position).y>1) continue;
 			const float distance = Range(player.character.feet(),candidate->patrol.position);
 			if (distance<nearest) { tank = candidate; nearest = distance; }
 		}
@@ -307,12 +307,12 @@ void Mission::Board(Player& player)
 	if (member.tank)
 	{
 		const auto p = tank->patrol.position;
-		if (p.y > 1) { Notify("Land first  /  hold Ctrl"); return; }
+		if (p.y-map.yard.Surface(p).y > 1) { Notify("Land first  /  hold Ctrl"); return; }
 		const Vec3 side{std::cos(tank->patrol.heading),0,-std::sin(tank->patrol.heading)};
 		const float clearance = tank->kind == VehicleKind::Plane ? 6.25f : 4.f;
 		for (float offset : {clearance,-clearance})
 		{
-			auto exit = p + side*offset;
+			auto exit = map.yard.Surface(p + side*offset);
 			if (map.navigation.blocked[unsigned(map.navigation.Index(exit))]) continue;
 			SetCrew(member,nullptr);
 			player.mounted = false;
@@ -355,7 +355,7 @@ bool Mission::YardClear(Vec3 yard, VehicleKind kind) const
 	for (const auto& body : map.tanks)
 	{
 		const auto at = body.actor->patrol.position;
-		if (body.actor->armor && at.y<=6 && Range(at,yard)<clearance+body.actor->spec.clearance) return false;
+		if (body.actor->armor && at.y-yard.y<=6 && Range(at,yard)<clearance+body.actor->spec.clearance) return false;
 	}
 	for (int i=0; i<int(roster.size()); ++i)
 		if (!roster[unsigned(i)].tank && roster[unsigned(i)].Alive() && Range(Position(i),yard)<clearance) return false;
@@ -394,7 +394,7 @@ void Mission::Deliver(unsigned side, ProductionSite& site, float dt)
 		if (side==Side()) Notify("Clear the vehicle exit");
 		return;
 	}
-	auto point = site.yard;
+	auto point = map.yard.Surface(site.yard);
 	if (!order.vehicle)
 	{
 		const auto facing = buildings[site.building].facing;
@@ -454,7 +454,7 @@ void Mission::ServiceDepots()
 		auto& member = roster[i];
 		if (!member.Alive() || member.Passenger()) continue;
 		const auto point = Position(int(i));
-		if (point.y > 4) continue;
+		if (point.y-map.yard.Surface(point).y > 4) continue;
 		for (auto& depot : buildings)
 		{
 			if (!depot.health || depot.type != Structure::Depot || depot.side != int(i/squad) || Range(point,depot.point)>11) continue;
@@ -846,7 +846,7 @@ void Mission::Defend(Building& b)
 		if (!enemy.Alive() || enemy.Passenger() || int(enemy.soldier->team)==b.side) continue;
 		const auto* vehicle = enemy.tank;
 		const auto position = enemy.Position();
-		if (antiAir != (vehicle && vehicle->Airborne() && position.y>1.f)) continue;
+		if (antiAir != (vehicle && vehicle->Airborne() && position.y-map.yard.Surface(position).y>1.f)) continue;
 		const auto offset = position-eye;
 		const float distance = offset.x*offset.x+offset.z*offset.z;
 		if (distance>best) continue;
@@ -959,8 +959,12 @@ void Mission::Tick(float dt)
 		if ((ticks+i)%6 == 0) Act(i);
 		if (tank)
 		{
-			if (tank->Airborne()) tank->Approach(member.order.goal,dt);
-			else tank->patrol.Update(dt);
+			if (tank->Airborne()) tank->Approach(member.order.goal,dt,map.yard.Surface(tank->patrol.position).y);
+			else
+			{
+				tank->patrol.Update(dt);
+				tank->patrol.position = map.yard.Surface(tank->patrol.position);
+			}
 		}
 	}
 	// Keep seat order intact until every casualty has been accounted for.
@@ -1030,7 +1034,7 @@ void Mission::Deploy(unsigned side, Recruitment order, Vec3 point, Vec3 rally)
 	unit.ResetAt(point);
 	unit.brain = {};
 	unit.animation = {};
-	unit.heading = side>=2 ? -pi/2 : pi/2;
+	unit.heading = std::atan2(Front(Facing(side,0)).x,Front(Facing(side,0)).z);
 	member.groups = 2u;
 	if (order.vehicle)
 	{

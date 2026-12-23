@@ -1,6 +1,7 @@
 #pragma once
 
 #include "armymen.hpp"
+#include <simplegl/height_field.hpp>
 
 // The ground under the screen center is the orbit pivot. Zoom is the
 // vertical span (world units) at that depth, so pan speed scales with view.
@@ -10,6 +11,7 @@ struct StrategyCamera
 	using Vec3 = simplegl::Vec3;
 	static constexpr float lens = 2.41421356f; // cot(45 degrees / 2)
 	static constexpr float focal = 320* lens;
+	const simplegl::HeightField* field{};
 	Vec3 center{0,0,16}, velocity{};
 	float zoom = 290, targetZoom = zoom;
 	float yaw{}, pitch = 1.065f;

@@ -20,7 +20,7 @@ void Game::DrawGrid(bool preview, Vec3 point, Structure type, Color color)
 	// before perspective division so it cannot wrap across the viewport.
 	const float near = strategy.zoom*.5f;
 	const auto project = [&](Vec3 p) {
-		const auto v = strategy.Project(p,width);
+		const auto v = strategy.Project(map.yard.Surface(p),width);
 		return Vec2{v.x*s,v.y*s};
 	};
 	const auto line = [&](Vec3 a,Vec3 b,Color tint,float weight) {

@@ -117,22 +117,22 @@ simplegl::Mat4 Tank::CannonTransform(const simplegl::Mat4& hull, float yaw) cons
 		* simplegl::rotation_x(pitch) * simplegl::translation(parts.cannon_pivot * -1.0f);
 }
 
-void Tank::Fly(float seconds, float climb)
+void Tank::Fly(float seconds, float climb, float floor)
 {
-	patrol.position.y = std::clamp(patrol.position.y+climb*seconds*10,0.f,26.f);
-	patrol.position.x = std::clamp(patrol.position.x,-152.f,152.f);
-	patrol.position.z = std::clamp(patrol.position.z,-102.f,102.f);
+	patrol.position.y = std::clamp(patrol.position.y+climb*seconds*10,floor,26.f);
+	patrol.position.x = std::clamp(patrol.position.x,-192.f,192.f);
+	patrol.position.z = std::clamp(patrol.position.z,-192.f,192.f);
 }
 
 // A helicopter hovers at its order. A fighter keeps flying a circuit over it.
-void Tank::Approach(simplegl::Vec3 goal, float seconds)
+void Tank::Approach(simplegl::Vec3 goal, float seconds, float floor)
 {
 	if (!crew[0] || !armor) return;
 	auto& path = patrol;
 	goal.y = path.position.y;
 	const auto delta = goal-path.position;
 	const float distance = std::hypot(delta.x,delta.z);
-	if (!path.position.y && distance < 1) return;
+	if (path.position.y<=floor && distance < 1) return;
 	path.previous = path.position;
 	path.previous_heading = path.heading;
 	if (path.position.y >= 8)
@@ -153,7 +153,7 @@ void Tank::Approach(simplegl::Vec3 goal, float seconds)
 			path.Update(seconds);
 		}
 	}
-	Fly(seconds,path.position.y < spec.altitude ? 1.f : 0.f);
+	Fly(seconds,path.position.y < spec.altitude ? 1.f : 0.f,floor);
 }
 
 Shot Tank::Shell() const

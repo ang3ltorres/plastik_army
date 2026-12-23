@@ -43,13 +43,15 @@ static void Drive(Map& map, Tank& tank, unsigned keys, float seconds)
 		for (float edge : {-1.f,0.f,1.f})
 		{
 			const auto probe = next + axis*(end*length) + side*(edge*width);
-			const auto ground = map.physics.cast_ray(probe+Vec3{0,4,0},{0,-8,0});
-			if (!ground || std::abs(4-8*(*ground)) > 1.2f) return;
-			if (edge == 0 && throttle*end > 0)
-				next.y += (4-8*(*ground))*seconds*2.f;
+			const auto ground = map.yard.Surface(probe);
+			if (std::abs(ground.y-next.y)>length*.5f+.2f ||
+				map.navigation.blocked[unsigned(map.navigation.Index(ground))]) return;
+			// Buildings and moving vehicles may block the probe. Ignore the
+			// driver's own articulated hull when turning on the incline.
+			if (map.physics.cast_ray(ground+Vec3{0,3,0},{0,-2.65f,0},nullptr,tank.colliders)) return;
 		}
 	}
-	path.position = next;
+	path.position = map.yard.Surface(next);
 	path.heading = heading;
 }
 
@@ -146,7 +148,7 @@ void Game::DriveTank(Player& pilot, Tank& tank, float dt)
 		const auto p = tank.patrol.position;
 		const bool clear = !mission.tracks.blocked[unsigned(mission.tracks.Index(p))];
 		const bool climb = (keys & Climb) || ((keys & ForwardKey) && p.y < tank.spec.altitude);
-		tank.Fly(dt,(keys & Land) && clear ? -1.f : climb ? 1.f : 0.f);
+		tank.Fly(dt,(keys & Land) && clear ? -1.f : climb ? 1.f : 0.f,map.yard.Surface(p).y);
 	}
 	if (tank.Builder()) return;
 	auto* gunner = tank.crew[1] ? tank.crew[1]->pilot : nullptr;

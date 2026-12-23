@@ -373,7 +373,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 		else m.Notify("Sarge returns at HQ");
 		break;
 	case SDL_SCANCODE_Q: SelectGroup(0,false); break;
-	case SDL_SCANCODE_HOME: strategy = {}; dragging = false; break;
+	case SDL_SCANCODE_HOME: strategy = {}; strategy.field = &map.yard.field; strategy.Clamp(); dragging = false; break;
 	case SDL_SCANCODE_SPACE: FocusSelection(); break;
 	case SDL_SCANCODE_R:
 		if (placement>=Placement::Generator) rotation = (rotation+((mods & SDL_KMOD_SHIFT) ? 3u : 1u))%4;
