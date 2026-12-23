@@ -91,9 +91,11 @@ Select or drive an armed jeep and press **X** to drop a mine behind it. It costs
 
 On foot, use WASD, Shift to sprint, Space to jump, C to crouch and Z to go prone. Left mouse fires, right mouse aims with reduced sensitivity, and R reloads. A reload discards the partial magazine. Aiming a grenade or mortar displays a ballistic path, time and landing point. Check for obstructions and watch moving targets. Shots take time to travel.
 
-| Key | Loadout |
+Each soldier keeps the equipment assigned to their role, including when firing from a helicopter door. A mine sweeper carries a detector. **Only Sarge can switch weapons.** Each of his weapons keeps its own ammunition when you switch or return to command.
+
+| Key | Sarge’s loadout |
 | --- | --- |
-| 0 | Empty hands or the sweeper's detector |
+| 0 | Empty hands |
 | 1, 2 | M16 semi-auto and automatic |
 | 3, 4, 5 | M1 bazooka, frag grenade, flamethrower |
 | 6, 7, 8, 9 | Mortar, M-60, sniper rifle, Sarge pistol |
