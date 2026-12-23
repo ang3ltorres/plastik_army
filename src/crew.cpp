@@ -14,8 +14,36 @@ static Vec3 Forward(float heading)
 	return {std::sin(heading),0,std::cos(heading)};
 }
 
-static void Drive(Map& map, Tank& tank, unsigned keys, float seconds)
+// Test the oriented hull against the blender and both thin posts. The
+// four separating axes catch corners and side swipes while steering.
+static bool DepotContact(const Building& depot, const Tank& tank, Vec3& next, Vec3 axis, Vec3 side)
 {
+	const auto front = Front(depot.facing), right = Front(depot.facing+1);
+	const auto offset = next-depot.point;
+	const auto center = offset+axis*tank.parts.hull_center.z+side*tank.parts.hull_center.x;
+	const auto half = tank.parts.half_extent;
+	const auto overlaps = [&](float x,float z,float w,float d) {
+		const auto delta = center-right*x-front*z;
+		for (const auto normal : {axis,side,right,front})
+		{
+			const auto radius = half.z*std::abs(dot(axis,normal))+half.x*std::abs(dot(side,normal))+
+				w*std::abs(dot(right,normal))+d*std::abs(dot(front,normal));
+			if (std::abs(dot(delta,normal))>=radius) return false;
+		}
+		return true;
+	};
+	// Local measurements at the 12 m scale of the depot mesh.
+	if (overlaps(-.13f,-1.66f,3.16f,3.02f) || overlaps(-5.1f,1.4f,.22f,.27f) ||
+		overlaps(5.14f,1.4f,.22f,.27f)) return true;
+	const float x = std::abs(dot(offset,right)), z = dot(offset,front);
+	if (depot.Ready() && z>=1.97f && z<=5.91f && x<5.92f)
+		next.y = std::lerp(next.y,depot.point.y+.59f,std::min(1.f,(5.92f-x)/3.94f));
+	return false;
+}
+
+static void Drive(Mission& mission, Tank& tank, unsigned keys, float seconds)
+{
+	auto& map = mission.map;
 	auto& path = tank.patrol;
 	path.previous = path.position;
 	path.previous_heading = path.heading;
@@ -34,7 +62,14 @@ static void Drive(Map& map, Tank& tank, unsigned keys, float seconds)
 		if (path.position.y >= 8) path.position = next;
 		return;
 	}
-	// Probe just outside the hull to avoid hitting its own Jolt body.
+	next = map.yard.Surface(next);
+	for (auto index : mission.depotObstacles)
+	{
+		const auto& depot = mission.buildings[index];
+		const auto d = next-depot.point;
+		if (std::abs(d.x)<12 && std::abs(d.z)<12 && DepotContact(depot,tank,next,axis,side)) return;
+	}
+	// Preserve ordinary steering clearance outside the depot.
 	const float length = tank.Robot() ? 1.3f : tank.kind==VehicleKind::Halftrack ? 3.3f :
 		tank.Medic() ? 2.45f : tank.kind==VehicleKind::Jeep ? 2.25f : tank.Collector() ? 3.1f : tank.Builder() ? 2.7f : 5.5f;
 	const float width = tank.Robot() ? .85f : tank.kind==VehicleKind::Halftrack ? 1.65f :
@@ -47,13 +82,15 @@ static void Drive(Map& map, Tank& tank, unsigned keys, float seconds)
 			const auto probe = next + axis*(end*length) + side*(edge*width);
 			const auto ground = map.yard.Surface(probe);
 			if (std::abs(ground.y-next.y)>length*.5f+.2f ||
-				map.navigation.blocked[unsigned(map.navigation.Index(ground))]) return;
+				mission.drivingCells[unsigned(map.navigation.Index(ground))]) return;
 			// Buildings and moving vehicles may block the probe. Ignore the
 			// driver's own articulated hull when turning on the incline.
-			if (map.physics.cast_ray(ground+Vec3{0,3,0},{0,-2.65f,0},nullptr,tank.colliders)) return;
+			std::optional<std::size_t> hit;
+			if (map.physics.cast_ray(ground+Vec3{0,3,0},{0,-2.65f,0},&hit,tank.colliders) &&
+				!std::ranges::any_of(mission.depotObstacles,[&](auto i){ return hit==mission.buildings[i].body; })) return;
 		}
 	}
-	path.position = map.yard.Surface(next);
+	path.position = next;
 	path.heading = heading;
 }
 
@@ -141,7 +178,7 @@ void Game::DriveTank(Player& pilot, Tank& tank, float dt)
 	if (!tank.armor || (!tank.Remote() && (!tank.crew[0] || tank.crew[0]->pilot!=&pilot))) return;
 	const float heading = tank.patrol.heading;
 	const auto keys = pilot.buttons;
-	Drive(map,tank,keys,dt);
+	Drive(mission,tank,keys,dt);
 	if (tank.Airborne())
 	{
 		const auto turnDelta = std::remainder(heading-tank.patrol.heading,turn);

@@ -1939,6 +1939,85 @@ static void LoadingLane(Game& game)
 	assert(first.soldier->facility<0 && first.Position().z>ramp.z+8);
 }
 
+static void DriveDepot(Game& game)
+{
+	auto& m = game.mission;
+	m.participants = 15;
+	auto& driver = m.roster[3];
+	auto& truck = *driver.tank;
+	game.ToggleControl(3);
+	assert(game.vehicle==&truck);
+	auto& pilot = m.Local();
+	const auto drive = [&](Vec3 start,Vec3 direction,int ticks) {
+		auto& path = game.vehicle->patrol;
+		path.position = path.previous = m.map.yard.Surface(start);
+		path.heading = path.previous_heading = std::atan2(direction.x,direction.z);
+		m.map.UpdateCollisions();
+		pilot.buttons = Player::ForwardKey;
+		float high = 0;
+		for (int i=0;i<ticks;++i)
+		{
+			game.DriveTank(pilot,*game.vehicle,1.f/60);
+			high = std::max(high,path.position.y-m.map.yard.Surface(path.position).y);
+		}
+		pilot.buttons = 0;
+		return high;
+	};
+	for (unsigned turn=0;turn<4;++turn)
+	{
+		m.Construct(0,Structure::Depot,{2,0,98},turn);
+		m.RefreshRoutes();
+		auto& b = m.buildings.back();
+		const auto front = Front(b.facing), right = Front(b.facing+1);
+		const auto deck = b.point+front*Passage::lane;
+		for (float sign : {-1.f,1.f})
+		{
+			const auto direction = right*sign;
+			const float lift = drive(deck-direction*12,direction,180);
+			assert(dot(driver.Position()-deck,direction)>11 && lift>.45f);
+			// Hit the thin post instead of the invisible edge of a grid cell.
+			drive(b.point+front*1.4f-direction*12,direction,100);
+			const float edge = dot(b.point-driver.Position(),direction)-truck.parts.hull_center.z-truck.parts.half_extent.z;
+			assert(edge>5.25f && edge<5.6f);
+		}
+		drive(b.point+front*12,front*-1,120);
+		const float nose = dot(driver.Position()-b.point,front)-truck.parts.hull_center.z-truck.parts.half_extent.z;
+		assert(nose>1.3f && nose<1.55f);
+		if (turn!=3) m.DamageBuilding(m.buildings.size()-1,999);
+		else
+		{
+			drive(deck-right*12,right,70);
+			truck.cargo = Tank::capacity;
+			m.Haul(driver);
+			assert(b.passage.slot==3);
+			Step(game,Passage::approach+Passage::unload);
+			assert(!truck.cargo && m.armies[0].delivered==Tank::capacity);
+			Step(game,Passage::departure);
+		}
+	}
+	game.ToggleControl();
+	const auto& base = m.buildings.back();
+	const auto front = Front(base.facing);
+	for (auto kind : {VehicleKind::Tank,VehicleKind::Jeep,VehicleKind::Halftrack,VehicleKind::Medic,
+		VehicleKind::Dumdum,VehicleKind::Bulldozer})
+	{
+		const auto start = m.map.yard.Surface(base.point+front*12);
+		// Kinematic poses settle on the next physics step. Spawn parked
+		// chassis off the test lane so their old boxes cannot block the next run.
+		const auto parking = start+Front(base.facing+1)*30;
+		auto& member = *m.Deploy(0,{kind},parking,parking);
+		game.ToggleControl(int(&member-m.roster.data()));
+		assert(game.vehicle==member.tank);
+		drive(start,front*-1,180);
+		const auto& model = game.vehicle->parts;
+		const float edge = dot(member.Position()-base.point,front)-model.hull_center.z-model.half_extent.z;
+		assert(edge>1.3f && edge<1.6f);
+		game.ToggleControl();
+		member.tank->patrol.position = parking;
+		m.map.UpdateCollisions();
+	}
+}
+
 static void Ramps(Game& game)
 {
 	auto& m = game.mission;
@@ -2988,6 +3067,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="topup") TopUp(game);
 	else if (name=="passages") Passages(game);
 	else if (name=="lane") LoadingLane(game);
+	else if (name=="driving") DriveDepot(game);
 	else if (name=="ramps") Ramps(game);
 	else if (name=="depots") Depots(game);
 	else if (name=="spill") TruckWreck(game);

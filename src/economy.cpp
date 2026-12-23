@@ -362,7 +362,12 @@ void Mission::Haul(SquadMember& driver)
 		}
 		driver.order.goal = h.entry;
 		const auto delta = here-driver.order.goal;
-		if (delta.x*delta.x+delta.z*delta.z>(manual ? 20.f : 4.f)) return;
+		// A player can drive past the approach marker and stop directly
+		// on the deck. Admit only trucks aligned with the open ramp.
+		const auto offset = here-b.point;
+		const bool onRamp = manual && std::abs(dot(offset,Front(b.facing))-Passage::lane)<1.2f &&
+			std::abs(dot(offset,Front(b.facing+1)))<=9.f;
+		if (!onRamp && delta.x*delta.x+delta.z*delta.z>(manual ? 20.f : 4.f)) return;
 		truck.patrol.target = here;
 		if (b.passage.slot<0) Enter(driver,unsigned(h.stop),here,h.exit);
 		return;

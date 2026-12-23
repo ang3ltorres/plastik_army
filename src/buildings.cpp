@@ -669,9 +669,14 @@ void Mission::RefreshRoutes()
 	tracks.blocked = vehicleCells;
 	map.yard.Block(map.navigation,1.1f);
 	map.yard.Block(tracks,5.1f);
+	// The routing grid reserves the entire depot. Drivers can use its ramps.
+	drivingCells = map.navigation.blocked;
+	depotObstacles.clear();
 	for (const auto& building : buildings)
 	{
 		if (!building.health) continue;
+		const bool depot = building.type==Structure::Depot;
+		if (depot) depotObstacles.push_back(unsigned(&building-buildings.data()));
 		const float radius = building.Radius()+.9f, trackRadius = building.TrackRadius();
 		const int center = tracks.Index(building.point);
 		const int span = int(std::ceil(trackRadius/tracks.step));
@@ -682,7 +687,11 @@ void Mission::RefreshRoutes()
 				if (cell>=tracks.blocked.size()) continue;
 				const auto offset = tracks.Position(int(cell))-building.point;
 				const float d = std::max(std::abs(offset.x),std::abs(offset.z));
-				if (d<radius) map.navigation.blocked[cell]=1;
+				if (d<radius)
+				{
+					map.navigation.blocked[cell]=1;
+					if (!depot) drivingCells[cell]=1;
+				}
 				if (d<trackRadius) tracks.blocked[cell]=1;
 			}
 	}

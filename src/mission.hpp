@@ -348,7 +348,8 @@ struct Mission
 	bool Escort(unsigned side, std::uint64_t mask, int leader);
 	void Splash(Team side, simplegl::Vec3 point, float radius, int damage, int armorDamage,
 		std::span<const std::size_t> groundSource = {});
-	std::vector<unsigned char> terrainCells, vehicleCells;
+	std::vector<unsigned char> terrainCells, vehicleCells, drivingCells;
+	std::vector<unsigned> depotObstacles;
 	int Place(unsigned side, Structure type, simplegl::Vec3 point, unsigned turns);
 	void Activate(int index);
 	void Construct(unsigned side, Structure type, simplegl::Vec3 point, unsigned turns = 0);
