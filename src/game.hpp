@@ -46,6 +46,7 @@ public:
 	bool UsingOptic() const;
 	bool HasGunControl() const;
 	Shot VehicleRay() const;
+	int PickStock(simplegl::Vec2 cursor) const;
 	void OrderAt(simplegl::Vec3 point, int focus = -1, int structure = -1);
 	int First() const { return int(mission.Side())*Mission::squad; }
 	void SelectGroup(unsigned group, bool save);
@@ -69,13 +70,13 @@ public:
 	simplegl::Vec2 dragStart{}, mouse{};
 	StrategyCamera strategy;
 	CameraFlight flight;
-	enum class Placement { None, Land, Generator, Depot, Turret, Tower, Pillbox, Garage, Airfield, Barracks };
+	enum class Placement { None, Land, Depot, Clinic, Turret, Tower, Pillbox, Garage, Airfield, Barracks };
 	std::optional<Facility> selectedSite;
 	// Support buildings are append-only. Indices survive vector reallocation.
 	std::optional<std::size_t> selectedBuilding;
-	Structure PlacementType() const { return Structure(unsigned(placement)-unsigned(Placement::Generator)); }
+	Structure PlacementType() const { return Structure(unsigned(placement)-unsigned(Placement::Depot)); }
 	int ActionCount() { return !selectedSite ? (mission.Builder(mission.Side()) ? 10 : 5) :
-		*selectedSite==Facility::Barracks || *selectedSite==Facility::HQ ? 1 : 2; }
+		*selectedSite==Facility::Barracks ? 1 : 2; }
 	Recruitment TrainingOption(int button) const;
 	Placement placement{};
 	unsigned rotation{};

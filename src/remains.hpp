@@ -2,7 +2,7 @@
 
 #include "armymen.hpp"
 
-enum class Structure { Generator, Depot, Turret, Tower, Pillbox, Garage, Airfield, Barracks, HQ };
+enum class Structure { Depot, Clinic, Turret, Tower, Pillbox, Garage, Airfield, Barracks, HQ };
 
 // Clockwise quarter-turns from east. Each army starts facing inward.
 constexpr unsigned Facing(unsigned side, unsigned turns) { constexpr unsigned inward[]{3,1,0,2}; return (turns+inward[side])%4; }
@@ -50,18 +50,19 @@ struct BuildingModel
 	std::vector<Block> blocks;
 	void Load(simplegl::Renderer3D& renderer, const std::string& path, Structure type);
 	void Draw(const DrawContext& context, const simplegl::Mesh3D& cube, simplegl::Vec3 point,
-		simplegl::Color color, unsigned facing, bool ghost, GunPose gun = {}) const;
+		simplegl::Color color, unsigned facing, bool ghost, GunPose gun = {}, float rise = 1) const;
 };
 
 class Map;
 struct TankModel;
 
-// The mesh outlives its actor's respawn. Only the first ten seconds need Jolt.
+// The mesh outlives its actor's respawn. Only the first five seconds need Jolt.
 struct Remains
 {
 	static constexpr int rate = simplegl::PhysicsWorld::ticks_per_second;
-	static constexpr int freeze = 10*rate, fade = 60*rate, expire = 63*rate;
-	int age{};
+	static constexpr int freeze = 5*rate, fade = 60*rate, expire = 63*rate;
+	int age{}, scrapId{}, worth{};
+	bool Recyclable() const { return !bodies && worth>0; }
 	const TankModel* vehicle{};
 	const BuildingModel* building{};
 	unsigned partCount = 10;

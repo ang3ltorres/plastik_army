@@ -11,7 +11,7 @@ void Game::DrawGrid(bool preview, Vec3 point, Structure type, Color color)
 {
 	const auto width = Width();
 	const float s = label.scale;
-	const bool building = placement>=Placement::Generator;
+	const bool building = placement>=Placement::Depot;
 	const int tile = Mission::Tile(point);
 	const float half = building ? HalfFootprint(type) : 10.f;
 	if (!building && tile>=0) point = Mission::Center(tile);

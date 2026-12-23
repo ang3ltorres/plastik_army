@@ -93,7 +93,7 @@ Mission::Mission(Map& world, WeaponView& weapons, unsigned count) :
 	for (auto team : default_teams)
 	{
 		const auto home = map.flags[unsigned(team)].home;
-		Construct(unsigned(team),Structure::Generator,home-Front(Facing(unsigned(team),0))*16-Front(Facing(unsigned(team),1))*10);
+		Construct(unsigned(team),Structure::Depot,home-Front(Facing(unsigned(team),0))*4+Front(Facing(unsigned(team),1))*(team==Team::Green ? -18.f : 18.f));
 	}
 	for (auto team : default_teams) Construct(unsigned(team),Structure::HQ,Map::Headquarters(team));
 	RefreshRoutes();
@@ -122,6 +122,13 @@ Mission::Mission(Map& world, WeaponView& weapons, unsigned count) :
 		member.groups = slot==0 ? 128u : slot <= 2 ? 1u : 2u;
 		member.selected = !side && member.enlisted && !unit.sarge;
 	}
+	// All sides get one piloted truck, so the economy is working at launch.
+	for (unsigned side=0;side<armies.size();++side)
+	{
+		const auto start = Ground(Front(Facing(side,0))*-130-Front(Facing(side,1))*8,true);
+		Deploy(side,{VehicleKind::Truck},start,start);
+	}
+	noticeTime = 0;
 }
 
 void Mission::ConfigureTeams(bool grouped)
@@ -222,7 +229,11 @@ void Mission::Take(Player& player, int index)
 	CancelWork(member);
 	controlled = index;
 	member.pilot = &player;
-	if (member.tank) member.tank->ArrangeCrew();
+	if (member.tank)
+	{
+		member.tank->ArrangeCrew();
+		member.tank->haul = {};
+	}
 	player.buttons = 0;
 	player.trigger = player.reloadRequested = false;
 	player.spawn = unit.spawn;
@@ -273,6 +284,7 @@ void Mission::Release(Player& player)
 	{
 		Park(unit);
 		if (member.tank->armor) member.tank->ArrangeCrew();
+		if (member.tank->Collector()) member.tank->haul = {.returning=member.tank->cargo>0};
 		if (!member.Passenger()) member.tank->patrol.target = point;
 	}
 	else unit.parked = false;
@@ -446,8 +458,8 @@ void Mission::Recruit(int side)
 	if (unsigned(side)==Side()) Notify("Rifleman ordered at the barracks");
 }
 
-// Overlapping service zones never stack. A depot replaces one spare per pulse.
-void Mission::ServiceDepots()
+// Overlapping service zones never stack. A clinic replaces one spare per pulse.
+void Mission::ServiceClinics()
 {
 	for (unsigned i=0; i<roster.size(); ++i)
 	{
@@ -455,9 +467,9 @@ void Mission::ServiceDepots()
 		if (!member.Alive() || member.Passenger()) continue;
 		const auto point = Position(int(i));
 		if (point.y-map.yard.Surface(point).y > 4) continue;
-		for (auto& depot : buildings)
+		for (auto& clinic : buildings)
 		{
-			if (!depot.health || depot.type != Structure::Depot || depot.side != int(i/squad) || Range(point,depot.point)>11) continue;
+			if (!clinic.health || clinic.type != Structure::Clinic || clinic.side != int(i/squad) || Range(point,clinic.point)>11) continue;
 			if (auto* vehicle = member.tank)
 			{
 				vehicle->armor = std::min(vehicle->spec.armor,vehicle->armor+2);
@@ -525,8 +537,8 @@ void Mission::Capture()
 				if (Range(flag.position,home.home) > 7) continue;
 				auto& winner = armies[unsigned(id/squad)];
 				++winner.score;
-				winner.plastik += 25;
-				if (unsigned(id/squad)==Side()) Notify("Flag delivered   +1 point   +25 PLASTIK");
+
+				if (unsigned(id/squad)==Side()) Notify("Flag delivered   +1 point");
 				else if (flag.team == Team(Side())) Notify("Enemy scored with our flag");
 			}
 			else if (unsigned(id/squad)==Side()) Notify("Carrier lost  /  flag returned");
@@ -882,6 +894,7 @@ void Mission::Defend(Building& b)
 void Mission::Tick(float dt)
 {
 	++ticks;
+	sounds.clear();
 	noticeTime -= dt;
 	map.shots.clear();
 	for (auto& building : buildings)
@@ -910,9 +923,8 @@ void Mission::Tick(float dt)
 		}
 		force.boost = std::max(0.f,force.boost-dt);
 		Produce(side,dt);
-		if (ticks%300 == 0) force.plastik += 2+3*force.plants;
 	}
-	if (ticks%300 == 0) ServiceDepots();
+	if (ticks%300 == 0) ServiceClinics();
 	// Builders spend the opening grace period establishing the AI bases.
 	if (ticks==1 || ticks%300==0)
 		for (unsigned side=0;side<4;++side) if (!Human(side) && !armies[side].eliminated) Rebuild(side);
@@ -931,7 +943,7 @@ void Mission::Tick(float dt)
 				for (int i=0; i<int(owners.size()); ++i)
 					if (Buy(side,Center(i)))
 					{
-						Build(side,Center(i),force.plants >= 3 ? Structure::Depot : Structure::Generator);
+						Build(side,Center(i),force.depotsBuilt >= 3 ? Structure::Clinic : Structure::Depot);
 						break;
 					}
 			}
@@ -951,9 +963,10 @@ void Mission::Tick(float dt)
 			Casualty(unsigned(i));
 			continue;
 		}
+		if (tank && tank->Collector()) Haul(member);
 		if (member.pilot || member.Passenger()) continue;
 		// The human captain keeps the player's stance and loadout while idle.
-		if (Captain(i) && !member.order.commanded) continue;
+		if (Captain(i) && !member.order.commanded && !(tank && tank->Collector())) continue;
 		if (member.work) Work(member,dt);
 		unit.brain.cooldown -= dt;
 		if ((ticks+i)%6 == 0) Act(i);
@@ -1006,7 +1019,6 @@ void Mission::Casualty(unsigned id)
 	if (!passenger && attacker!=unit.team && !armies[unsigned(attacker)].eliminated)
 	{
 		auto& foe = armies[unsigned(attacker)];
-		foe.plastik += tank ? 10 : 3;
 		++foe.kills;
 	}
 	if (tank && tank->Builder()) --force.builders;
@@ -1047,7 +1059,7 @@ void Mission::Deploy(unsigned side, Recruitment order, Vec3 point, Vec3 rally)
 		member.order = {rally};
 		if (vehicle.Builder()) ++force.builders;
 		else if (vehicle.Armed()) ++force.purchases;
-		if (unsigned(side)==Side()) Notify(std::string(vehicle.spec.name)+" ready   /   Group "+std::to_string(3+int(kind)));
+		if (unsigned(side)==Side()) Notify(std::string(vehicle.spec.name)+" ready   /   Group "+std::to_string(vehicle.Collector() ? 8 : 3+int(kind)));
 	}
 	else
 	{

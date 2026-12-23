@@ -37,10 +37,10 @@ bool Mission::Buy(int side, Vec3 p, bool preview)
 	return false;
 }
 
-unsigned Mission::GeneratorCount(Vec3 point) const
+unsigned Mission::DepotCount(Vec3 point) const
 {
 	const int tile = Tile(point);
-	return tile<0 ? 0 : generators[unsigned(tile)];
+	return tile<0 ? 0 : depots[unsigned(tile)];
 }
 
 Vec3 Snap(Vec3 point, Structure type)
@@ -65,7 +65,7 @@ bool Mission::CanBuild(int side, Vec3 point, Structure type, const SquadMember* 
 	if (force.eliminated || type==Structure::HQ) return false;
 	const bool paid = worker && worker->work;
 	if (!paid && force.plastik < Cost(type)) return false;
-	if (type==Structure::Generator && GeneratorCount(p)>=generatorLimit) return false;
+	if (type==Structure::Depot && DepotCount(p)>=depotLimit) return false;
 	const bool factory = type>=Structure::Garage;
 	const float radius = HalfFootprint(type);
 	if (factory && force.sites[unsigned(SiteType(type))].built) return false;
@@ -111,7 +111,7 @@ bool Mission::CanBuild(int side, Vec3 point, Structure type, const SquadMember* 
 		if (factory) return false;
 		if (Tile(p)==Tile(job.point)) ++pending;
 	}
-	return type!=Structure::Generator || GeneratorCount(p)+pending<generatorLimit;
+	return type!=Structure::Depot || DepotCount(p)+pending<depotLimit;
 }
 
 SquadMember* Mission::Builder(unsigned side, std::optional<std::uint64_t> mask)
@@ -185,10 +185,10 @@ void Mission::Construct(unsigned side, Structure type, Vec3 p, unsigned turns)
 	building.health = building.MaxHealth();
 	const float h = building.Height()/2, r = building.Radius();
 	building.body = map.physics.add_kinematic_box(p+Vec3{0,h,0},{r,h,r});
-	if (type==Structure::Generator)
+	if (type==Structure::Depot)
 	{
-		++generators[unsigned(Tile(p))];
-		++force.plants;
+		++depots[unsigned(Tile(p))];
+		++force.depotsBuilt;
 	}
 	if (!building.Production()) return;
 	auto& site = force.Site(SiteType(type));
@@ -242,10 +242,10 @@ void Mission::DamageBuilding(std::size_t index, int damage)
 	map.physics.remove_kinematic_box(b.body);
 	map.Shatter(b.point,Team(b.side),b.type,b.facing,b.gun);
 	const int tile = Tile(b.point);
-	if (b.type==Structure::Generator)
+	if (b.type==Structure::Depot)
 	{
-		--force.plants;
-		--generators[unsigned(tile)];
+		--force.depotsBuilt;
+		--depots[unsigned(tile)];
 	}
 	if (b.Production())
 	{
@@ -303,8 +303,8 @@ void Mission::Rebuild(unsigned side)
 	if (!Builder(side)) return;
 	const auto home = map.flags[side].home;
 	const auto type = !force.sites[0].built ? Structure::Barracks :
-		!force.plants ? Structure::Generator : Structure::Depot;
-	if (type==Structure::Depot) return;
+		!force.depotsBuilt ? Structure::Depot : Structure::Clinic;
+	if (type==Structure::Clinic) return;
 	const auto preferred = type==Structure::Barracks ? Vec3{home.x<0 ? -127.f : 127.f,0,home.z<0 ? -99.f : 99.f} :
 		Vec3{home.x<0 ? -154.f : 154.f,0,home.z<0 ? -100.f : 100.f};
 	if (owners[unsigned(Tile(preferred))]<0) Buy(int(side),preferred);
@@ -341,7 +341,7 @@ void Mission::Eliminate(unsigned side)
 		if (b.gunner) Release(*b.gunner);
 		map.physics.remove_kinematic_box(b.body);
 		map.Shatter(b.point,Team(side),b.type,b.facing,b.gun);
-		if (b.type==Structure::Generator) --generators[unsigned(Tile(b.point))];
+		if (b.type==Structure::Depot) --depots[unsigned(Tile(b.point))];
 	}
 	for (auto& owner : owners) if (owner==int(side)) owner = -1;
 	for (auto& flag : map.flags)
@@ -352,7 +352,7 @@ void Mission::Eliminate(unsigned side)
 		}
 	force.sites = {};
 	force.sargeWait = force.boost = 0;
-	force.strength = force.builders = force.purchases = force.plants = force.plastik = 0;
+	force.strength = force.builders = force.purchases = force.depotsBuilt = force.plastik = 0;
 	RefreshRoutes();
 	Plan();
 	Notify(side==Side() ? "HQ destroyed   /   Team eliminated" : "Enemy HQ destroyed   /   Team eliminated");

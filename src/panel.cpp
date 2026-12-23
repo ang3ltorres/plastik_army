@@ -16,9 +16,48 @@ static void DrawBuilding(const DrawContext& context, const Map& map, Structure t
 	Color tint, unsigned facing, bool ghost = false, GunPose gun = {})
 {
 	map.structures[unsigned(type)].Draw(context,map.cube,p,tint,facing,ghost,gun);
-	if (type==Structure::Depot)
+	if (type==Structure::Clinic)
 		context.renderer.draw_lit(map.ring,simplegl::translation(p),context.view_projection,context.eye,
 			context.light,tint,true,context.fog,{},ghost ? .375f : 0.f);
+}
+
+// A thin central ray, two winding strands and bright droplets moving
+// toward the receiver. Geometry is shared with the unit markers.
+static void Flow(const DrawContext& context, const simplegl::Mesh3D& cube,
+	Vec3 start, Vec3 end, Color color, float time)
+{
+	using namespace simplegl;
+	const auto axis = end-start;
+	const float length = std::sqrt(dot(axis,axis));
+	if (length<.05f) return;
+	auto r = cross(axis,{0,1,0});
+	r = dot(r,r)<.001f ? Vec3{1,0,0} : r*(1/std::sqrt(dot(r,r)));
+	const auto up = cross(r,axis)*(1/length);
+	const auto ray = [&](Vec3 a, Vec3 b, float width, Color tint) {
+		const auto x = r*width, y = b-a, z = up*width;
+		const Mat4 model{{x.x,x.y,x.z,0,y.x,y.y,y.z,0,z.x,z.y,z.z,0,a.x,a.y,a.z,1}};
+		context.renderer.draw(cube,context.view_projection*model,tint);
+	};
+	ray(start,end,.11f,{255,250,197});
+	for (float sign : {-1.f,1.f})
+	{
+		auto at = start;
+		for (int i=1;i<=7;++i)
+		{
+			const float t = float(i)/7;
+			const float spin = 8*t-time*9;
+			const float spread = .45f*std::sin(t*3.1415926f)*sign;
+			const auto next = start+axis*t+(r*std::cos(spin)+up*std::sin(spin))*spread;
+			ray(at,next,.07f,color);
+			at = next;
+		}
+	}
+	for (float offset : {0.f,.33f,.67f})
+	{
+		const float t = std::fmod(time*1.5f+offset,1.f);
+		const auto p = start+axis*t;
+		ray(p-axis*(.18f/length),p+axis*(.18f/length),.35f,{255,212,65});
+	}
 }
 
 void Game::DrawMission(const DrawContext& context)
@@ -43,8 +82,32 @@ void Game::DrawMission(const DrawContext& context)
 		if (member.work)
 		{
 			const auto& job = *member.work;
-			DrawBuilding(context,map,job.type,job.point,TeamColor(member.soldier->team),Facing(unsigned(member.soldier->team),job.turns),true);
+			const auto facing = Facing(unsigned(member.soldier->team),job.turns);
+			const auto color = TeamColor(member.soldier->team);
+			if (job.elapsed<=0) DrawBuilding(context,map,job.type,job.point,color,facing,true);
+			else
+			{
+				const float t = std::min(1.f,job.elapsed/job.Duration());
+				const float edge = std::min({1.f,t*5,(1-t)*6});
+				const float radius = (1.35f*HalfFootprint(job.type))*(.15f+.85f*edge);
+				context.DrawMesh(map.puddle,simplegl::translation(job.point+Vec3{0,.07f,0})*
+					simplegl::scaling({radius,1,radius}),color,false);
+				Flow(context,map.cube,member.Position()+Vec3{0,2.2f,0},job.point+Vec3{0,.3f,0},color,job.elapsed);
+				const float u = std::clamp((t-.12f)/.88f,0.f,1.f);
+				const float rise = u*u*(3-2*u);
+				if (rise>.001f)
+					map.structures[unsigned(job.type)].Draw(context,map.cube,job.point,color,facing,false,{},rise);
+			}
 		}
+	for (const auto& body : map.tanks)
+	{
+		auto& v = *body.actor;
+		if (!v.armor || !v.Collector() || !v.haul.progress) continue;
+		const auto bed = v.patrol.previous+(v.patrol.position-v.patrol.previous)*context.interpolation+Vec3{0,3.7f,0};
+		const bool dump = v.haul.returning;
+		Flow(context,map.cube,dump ? bed : v.haul.beam,dump ? v.haul.beam : bed,
+			dump ? gold : lime,float(v.haul.progress)/60);
+	}
 	// Hide the local roof and shield only for the last part of the camera flight.
 	const auto hidden = flight.Active() ? (flight.progress>.86f ? flight.defense : std::nullopt) : m.Local().defense;
 	for (std::size_t i=0;i<m.buildings.size();++i)
@@ -62,7 +125,7 @@ void Game::DrawPanel(const DrawContext& context)
 	const bool preview = m.Strategic() && m.phase==Phase::Live && placement!=Placement::None &&
 		mouse.y>=57 && mouse.y<536;
 	const bool land = placement==Placement::Land;
-	const auto type = preview && !land ? PlacementType() : Structure::Generator;
+	const auto type = preview && !land ? PlacementType() : Structure::Depot;
 	const auto at = preview && !land ? map.yard.Surface(Snap(Unproject(mouse),type)) : Unproject(mouse);
 	const auto facing = Facing(m.Side(),rotation);
 	const bool valid = preview && (land ? m.Buy(int(m.Side()),at,true) : m.Build(int(m.Side()),at,type,true,{},rotation));
@@ -167,6 +230,31 @@ void Game::DrawPanel(const DrawContext& context)
 				text(tag.x+55,tag.y+1,siteNames[i],gold);
 			}
 		}
+		const auto driver = std::ranges::find_if(m.roster,[](const auto& u) {
+			return u.selected && u.Alive() && u.tank && u.tank->Collector();
+		});
+		const int stock = PickStock(mouse);
+		const auto marker = [&](int id,Vec3 center,int amount) {
+			const auto p = Project(center);
+			if (p.x<0 || p.x>width || p.y<65 || p.y>530) return;
+			const bool hover = stock==id;
+			if (driver==m.roster.end() && !hover && (zoom>180 || id<0)) return;
+			const auto tint = id>0 ? gold : lime;
+			if (hover || (driver!=m.roster.end() && zoom<120))
+			{
+				std::snprintf(buf,sizeof buf,"%d",amount);
+				rect(p.x-23,p.y-12,46,22,ink);
+				text(p.x,p.y-12,buf,tint);
+			}
+			else { rect(p.x-4,p.y-4,8,8,ink); rect(p.x-2,p.y-2,4,4,tint); }
+		};
+		for (unsigned i=0;i<map.yard.resources.size();++i)
+		{
+			const auto& site = map.yard.resources[i];
+			if (site.remaining) marker(int(i)+1,site.shape.center,site.remaining);
+		}
+		for (const auto& scrap : map.remains)
+			if (scrap.Recyclable()) marker(scrap.scrapId,scrap.origin,scrap.worth);
 		int selected = 0;
 		for (auto& u : m.roster)
 		{
@@ -193,6 +281,13 @@ void Game::DrawPanel(const DrawContext& context)
 				text(p.x,p.y-13,std::string_view("TJHPDU"+unsigned(u.tank->kind),1),color);
 			}
 			if (u.pilot) text(p.x,p.y-34,"FPS",color);
+			if (u.tank && u.tank->Collector())
+			{
+				const auto& haul = u.tank->haul;
+				const float fill = u.tank->cargo ? float(u.tank->cargo)/Tank::capacity : float(haul.progress)/Tank::Haul::loading;
+				rect(p.x-r,p.y-r-14,2*r,3,ink);
+				rect(p.x-r,p.y-r-14,2*r*fill,3,gold);
+			}
 			if (u.selected)
 			{
 				++selected;
@@ -238,10 +333,18 @@ void Game::DrawPanel(const DrawContext& context)
 			if (flag.carrier) outline(p.x-5,y-2,29,24,gold);
 		}
 		rect(0,536,width,104,ink);
-		std::snprintf(buf,sizeof buf,"%d selected   /   Q all   /   1-2 troops   /   3-6 vehicles   /   7 builders   /   C Sarge   /   Right click %s",
+		std::snprintf(buf,sizeof buf,"%d selected   /   Q army   /   1-6 squads   /   7 build   /   8 trucks   /   C Sarge   /   Right click %s",
 			selected,patrolOrder ? "patrol" : "order");
 		const auto worker = std::ranges::find_if(m.roster,[](const auto& u){ return u.selected && u.work; });
-		if (worker!=m.roster.end() && placement==Placement::None)
+		if (driver!=m.roster.end() && placement==Placement::None && selected==1)
+		{
+			auto& v = *driver->tank;
+			const char* status = !v.haul.automatic ? "Stopped" : v.haul.returning ? "Returning" :
+				v.haul.progress ? "Loading" : v.haul.source ? "Collecting" : "Searching";
+			std::snprintf(buf,sizeof buf,"%s   %d/%d PLASTIK   /   Right click salvage   /   J auto   /   H stop   /   Tab drive",status,v.cargo,Tank::capacity);
+			text(mid,539,buf,gold);
+		}
+		else if (worker!=m.roster.end() && placement==Placement::None)
 		{
 			const auto& job = *worker->work;
 			std::snprintf(buf,sizeof buf,"Bulldozer   /   %s   /   %.0fs remaining   /   H cancel",
@@ -259,7 +362,7 @@ void Game::DrawPanel(const DrawContext& context)
 				std::snprintf(buf,sizeof buf,"%s   /   Choose a unit   /   Right click to set rally",name);
 			text(mid,539,buf,gold);
 		}
-		else if (placement>=Placement::Generator)
+		else if (placement>=Placement::Depot)
 		{
 			const auto size = Cells(PlacementType());
 			std::snprintf(buf,sizeof buf,"%dx%d   /   R rotate   /   Shift + R reverse   /   Left place   /   Right cancel",size,size);
@@ -275,13 +378,13 @@ void Game::DrawPanel(const DrawContext& context)
 					b.gunner ? "Occupied" : "Tab to operate");
 				text(mid,539,buf,gold);
 			}
-			else if (b.type==Structure::Depot)
-				text(mid,539,"Field depot   /   Repairs and resupplies nearby units every 5s",gold);
+			else if (b.type==Structure::Clinic)
+				text(mid,539,"Field clinic   /   Repairs and resupplies nearby units every 5s",gold);
 			else
 			{
 				const auto location = selectedBuilding ? m.buildings[*selectedBuilding].point : at;
-				std::snprintf(buf,sizeof buf,"Generator   /   +3 PLASTIK every 5s   /   %u of %u on this plot   /   %s",
-					m.GeneratorCount(location),Mission::generatorLimit,selectedBuilding ? "Online" : "Right click cancel");
+				std::snprintf(buf,sizeof buf,"Resource depot   /   Truck drop off   /   %u of %u on this plot   /   %s",
+					m.DepotCount(location),Mission::depotLimit,selectedBuilding ? "Online" : "Right click cancel");
 				text(mid,539,buf,gold);
 			}
 		}
@@ -289,7 +392,7 @@ void Game::DrawPanel(const DrawContext& context)
 			"Buy a neighboring plot  /  Left click confirm  /  Right click cancel" :
 			"Build on your land  /  Left click confirm  /  Right click cancel",gold);
 		else text(mid,539,buf,patrolOrder ? gold : paper);
-		const char* construction[]{"G Generator","T Depot","B Buy land","V Garage","Y Airfield",
+		const char* construction[]{"G Resource depot","T Clinic","B Buy land","V Garage","Y Airfield",
 			"N Barracks","U AA gun","I Tower","O Pillbox","Tab Drive"};
 		const int prices[]{60,45,25,70,90,60,Cost(Structure::Turret),Cost(Structure::Tower),Cost(Structure::Pillbox),0};
 		const char* commands[]{"B   Buy land","F   Resupply","P   Patrol","Tab   Possess","7   Builders"};
@@ -437,6 +540,9 @@ void Game::DrawPanel(const DrawContext& context)
 		if (defense)
 			std::snprintf(buf,sizeof buf,"%s   /   HP %d/%d   /   %s",Defense(defense->type)->name,
 				defense->health,defense->MaxHealth(),m.ticks<defense->nextShot ? "Cycling" : "Ready");
+		else if (vehicle && vehicle->Collector()) std::snprintf(buf,sizeof buf,"Dump truck   /   HP %d   /   %d of %d PLASTIK   /   %s",
+			vehicle->armor,vehicle->cargo,Tank::capacity,vehicle->haul.progress ? (vehicle->cargo ? "Unloading" : "Loading") :
+			vehicle->cargo ? "Return to depot" : "Stop by a resource");
 		else if (vehicle && vehicle->Builder()) std::snprintf(buf,sizeof buf,"Bulldozer   /   HP %d   /   Tab to issue construction orders",vehicle->armor);
 		else if (vehicle)
 		{
@@ -453,6 +559,7 @@ void Game::DrawPanel(const DrawContext& context)
 		title(mid,570,buf,lime);
 		text(mid,607,defense ? "Mouse aim   Left fire   Right sight   Tab command" : seat>=2 ? "1-7 weapons   Mouse aim   R reload   E exit after landing" :
 			seat==1 ? "Right sight   Left fire   R reload   E exit   Tab command" :
+			vehicle && vehicle->Collector() ? "WASD drive   /   Park beside an object or depot   /   E exit   /   Tab auto" :
 			vehicle && vehicle->Builder() ? "Remote control   /   WASD drive   /   Tab command" :
 			driverOnly && !vehicle->Airborne() ? "W/S drive   A/D turn   E dismount   Tab command" :
 			vehicle ? (vehicle->Airborne() ? "WASD fly   Right sight   Space climb   Ctrl land   E exit" :
@@ -498,18 +605,18 @@ void Game::DrawPanel(const DrawContext& context)
 	}
 	if (debugMenu && m.phase==Phase::Live)
 	{
-		rect(16,104,196,384,ink);
+		rect(16,104,196,426,ink);
 		title(114,110,"F3   Debug",gold);
-		for (int i=0;i<=6;++i)
+		for (int i=0;i<=7;++i)
 		{
 			const float y = 148+44*float(i);
 			const bool hover = mouse.x>=16 && mouse.x<212 && mouse.y>=y && mouse.y<y+44;
 			rect(20,y,188,41,hover ? Color{63,89,99} : Color{34,54,63});
-			text(114,y+9,i==6 ? "+500 PLASTIK" : i ? fleet[i-1].name : "Rifleman",
-				i==debugChoice ? lime : i==6 ? gold : paper);
+			text(114,y+9,i==7 ? "+500 PLASTIK" : i ? fleet[i-1].name : "Rifleman",
+				i==debugChoice ? lime : i==7 ? gold : paper);
 			if (i==debugChoice) rect(20,y,4,41,lime);
 		}
-		text(114,460,"Click ground to spawn");
+		text(114,502,"Click ground to spawn");
 	}
 	if (Replaying())
 	{

@@ -50,6 +50,8 @@ void Map::Fall(Vec3 feet, float yaw, Motion motion, Team team, Vec3 hit)
 	};
 	Remains effect;
 	effect.origin = feet;
+	effect.scrapId = nextScrap--;
+	effect.worth = 12;
 	effect.tint = TeamColor(team);
 	const auto& clip = soldier.asset.clips[soldier.clips[unsigned(motion)]];
 	clip.sample(0,effect.transforms);
@@ -84,6 +86,8 @@ void Map::Wreck(const Tank& vehicle)
 {
 	Remains effect;
 	effect.vehicle = &vehicle.parts;
+	effect.scrapId = nextScrap--;
+	effect.worth = vehicle.spec.price/3 + vehicle.cargo;
 	effect.partCount = 3;
 	effect.origin = vehicle.patrol.position;
 	effect.tint = TeamColor(vehicle.team);
@@ -282,20 +286,21 @@ static Mat4 Orientation(unsigned facing)
 }
 
 void BuildingModel::Draw(const DrawContext& context, const Mesh3D& cube, Vec3 point, Color color,
-	unsigned facing, bool ghost, GunPose gun) const
+	unsigned facing, bool ghost, GunPose gun, float rise) const
 {
 	const float fade = ghost ? .375f : 0.f;
+	const auto root = translation(point)*Orientation(facing)*scaling({1,rise,1});
 	if (islands)
 	{
 		std::array<Mat4,7> bind{};
 		if (Defense(structure))
 			for (unsigned i=1;i<islands;++i) bind[i] = PartPose(i,gun);
-		context.renderer.draw_lit(mesh,translation(point)*Orientation(facing),context.view_projection,context.eye,
+		context.renderer.draw_lit(mesh,root,context.view_projection,context.eye,
 			context.light,color,true,context.fog,bind,fade);
 	}
 	for (const auto& block : blocks)
 	{
-		const auto pose = translation(point)*Orientation(facing)*translation(block.offset)*scaling(block.size);
+		const auto pose = root*translation(block.offset)*scaling(block.size);
 		context.renderer.draw_lit(cube,pose,context.view_projection,context.eye,context.light,
 			ghost || block.tint==Color{} ? color : block.tint,true,context.fog,{},fade);
 	}
@@ -401,8 +406,16 @@ Mat4 Remains::Pose(unsigned i, float interpolation) const
 
 void Remains::Update()
 {
+	if (!building && !bodies) return;
 	if (++age != freeze) return;
 	for (unsigned i=0; i<partCount; ++i) transforms[i] = Pose(i,1);
+	if (scrapId)
+	{
+		// Use the settled hip or chassis rather than the death location.
+		// The stable key survives vector compaction when other scrap is collected.
+		const Vec3 center = vehicle ? (vehicle->bounds[0].min+vehicle->bounds[0].max)*.5f : Vec3{0,.93f,.02f};
+		origin = Offset(transforms[0]*translation(center));
+	}
 	bodies.reset();
 }
 
@@ -415,6 +428,7 @@ void Map::Step(std::span<const std::unique_ptr<Player>> pilots)
 {
 	const auto check = [&](ArmyMen& actor,float yaw) {
 		if (!actor.fallen) return;
+		if (actor.fallen->y < -30) { actor.fallen.reset(); return; }
 		Fall(*actor.fallen,yaw,actor.motion,actor.team,actor.lastHit);
 		actor.fallen.reset();
 		actor.lastHit = {};
@@ -424,7 +438,7 @@ void Map::Step(std::span<const std::unique_ptr<Player>> pilots)
 
 	physics.step();
 	for (auto& effect : remains) effect.Update();
-	std::erase_if(remains,[](const Remains& effect) { return effect.age >= Remains::expire; });
+	std::erase_if(remains,[](const Remains& effect) { return effect.building ? effect.age>=Remains::expire : !effect.worth; });
 }
 
 void Remains::Draw(const Map& map, const DrawContext& context) const

@@ -8,7 +8,7 @@
 #include <stdexcept>
 
 using Event = simplegl::NetworkEvent;
-static constexpr unsigned protocol = 0x464c470b;
+static constexpr unsigned protocol = 0x4b4f5401;
 static constexpr unsigned maxTick = Mission::limit*60;
 
 // Same-build Linux LAN. Fixed-width, padding-free records, never pointers,
@@ -177,15 +177,19 @@ static unsigned Checksum(const Mission& m)
 			add(unsigned(unit.tank->armor));
 			add(unit.Seat());
 			add(unsigned(unit.tank->shells));
+			add(unsigned(unit.tank->cargo));
+			add(unsigned(unit.tank->haul.source));
 		}
 	}
 	for (const auto& b : m.buildings)
 	{
 		add(unsigned(b.health)); add(b.facing); add(unsigned(b.type)); add(unsigned(b.nextShot));
-		add(unsigned(b.point.x+160)); add(unsigned(b.point.z+110));
+		add(unsigned(b.point.x+200)); add(unsigned(b.point.z+200));
 	}
 	for (const auto& pilot : m.pilots) add(unsigned(pilot->defense.value_or(m.buildings.size())));
 	for (const auto& flag : m.map.flags) add(unsigned(flag.carrier.value_or(m.roster.size())));
+	for (const auto& resource : m.map.yard.resources) add(unsigned(resource.remaining));
+	for (const auto& remains : m.map.remains) { add(unsigned(remains.scrapId)); add(unsigned(remains.worth)); }
 	for (int owner : m.owners) add(unsigned(owner));
 	return sum;
 }

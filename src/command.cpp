@@ -73,8 +73,44 @@ int Game::Pick(Vec2 p, int side) const
 	return picked;
 }
 
+int Game::PickStock(Vec2 cursor) const
+{
+	int found = 0;
+	float best = 1e6f;
+	const auto test = [&](int id,Vec3 center,float size) {
+		const auto scale = strategy.Scale(center);
+		if (!scale) return;
+		const auto p = Project(center);
+		const float d = std::hypot(p.x-cursor.x,p.y-cursor.y);
+		if (d<best && d<std::max(12.f,size*scale)) { found = id; best = d; }
+	};
+	for (unsigned i=0;i<map.yard.resources.size();++i)
+	{
+		const auto& site = map.yard.resources[i];
+		if (site.remaining) test(int(i+1),site.shape.center,std::max(site.shape.half.x,site.shape.half.z));
+	}
+	for (const auto& scrap : map.remains)
+		if (scrap.Recyclable()) test(scrap.scrapId,scrap.origin,scrap.vehicle ? 3.f : 1.f);
+	return found;
+}
+
 void Game::OrderAt(Vec3 point, int focus, int structure)
 {
+	if (!patrolOrder && focus<0 && structure<0 && std::ranges::any_of(mission.roster,[](const auto& u){
+		return u.selected && u.Alive() && u.tank && u.tank->Collector();
+	}))
+	{
+		const auto cursor = Project(point);
+		const int source = PickStock(cursor);
+		int building = -1;
+		for (unsigned i=0;i<mission.buildings.size();++i)
+		{
+			auto& b = mission.buildings[i];
+			if (!b.health || b.side!=int(mission.Side()) || (b.type!=Structure::Depot && b.type!=Structure::HQ)) continue;
+			if (std::hypot(b.point.x-point.x,b.point.z-point.z)<b.Radius()+3) building = int(i);
+		}
+		if (source || building>=0) { Submit({Action::Haul,source,building}); return; }
+	}
 	for (auto& flag : map.flags)
 	{
 		if (mission.armies[unsigned(flag.team)].eliminated) continue;
@@ -103,7 +139,7 @@ void Game::SelectGroup(unsigned group, bool save)
 			if (u.selected) u.groups |= group;
 			else u.groups &= ~group;
 		}
-		else u.selected = u.Alive() && !u.Passenger() && (!group || (u.groups & group));
+		else u.selected = u.Alive() && !u.Passenger() && (group ? (u.groups & group)!=0 : !u.tank || u.tank->Armed());
 	}
 	if (save) mission.Notify("Group saved");
 }
@@ -233,8 +269,8 @@ void Game::CommandAction(int button)
 	placement = Placement::None;
 	switch (button)
 	{
-	case 0: placement = Placement::Generator; break;
-	case 1: placement = Placement::Depot; break;
+	case 0: placement = Placement::Depot; break;
+	case 1: placement = Placement::Clinic; break;
 	case 2: placement = Placement::Land; break;
 	case 3: Submit({Action::Supply}); break;
 	case 4: patrolOrder = !patrolOrder; break;
@@ -249,7 +285,7 @@ void Game::CommandAction(int button)
 		if (!mission.armies[mission.Side()].builders) mission.Notify("Select HQ and train a bulldozer");
 		break;
 	}
-	if (placement>=Placement::Generator && !mission.Builder(mission.Side()))
+	if (placement>=Placement::Depot && !mission.Builder(mission.Side()))
 	{
 		placement = Placement::None;
 		mission.Notify("Train a bulldozer at HQ and select it to build");
@@ -258,7 +294,7 @@ void Game::CommandAction(int button)
 
 Recruitment Game::TrainingOption(int button) const
 {
-	if (*selectedSite==Facility::HQ) return {VehicleKind::Bulldozer};
+	if (*selectedSite==Facility::HQ) return {button ? VehicleKind::Truck : VehicleKind::Bulldozer};
 	if (*selectedSite==Facility::Barracks) return {};
 	return {VehicleKind((*selectedSite==Facility::Garage ? 0 : 2)+button)};
 }
@@ -372,11 +408,13 @@ bool Game::MissionEvent(const SDL_Event& event)
 		if (m.roster[unsigned(First())].Alive()) ToggleControl(First());
 		else m.Notify("Sarge returns at HQ");
 		break;
+	case SDL_SCANCODE_8: SelectGroup(256,mods & SDL_KMOD_CTRL); break;
+	case SDL_SCANCODE_J: Submit({Action::Haul,0}); break;
 	case SDL_SCANCODE_Q: SelectGroup(0,false); break;
 	case SDL_SCANCODE_HOME: strategy = {}; strategy.field = &map.yard.field; strategy.Clamp(); dragging = false; break;
 	case SDL_SCANCODE_SPACE: FocusSelection(); break;
 	case SDL_SCANCODE_R:
-		if (placement>=Placement::Generator) rotation = (rotation+((mods & SDL_KMOD_SHIFT) ? 3u : 1u))%4;
+		if (placement>=Placement::Depot) rotation = (rotation+((mods & SDL_KMOD_SHIFT) ? 3u : 1u))%4;
 		else Train({});
 		break;
 	case SDL_SCANCODE_T: CommandAction(1); break;
@@ -465,11 +503,11 @@ bool Game::MissionEvent(const SDL_Event& event)
 		if (right) debugMenu=false;
 		else if (click && mouse.y>=57 && mouse.y<536)
 		{
-			if (mouse.x>=16 && mouse.x<212 && mouse.y>=104 && mouse.y<488)
+			if (mouse.x>=16 && mouse.x<212 && mouse.y>=104 && mouse.y<530)
 			{
 				const int row = int((mouse.y-148)/44);
-				if (mouse.y>=148 && row<6) debugChoice=row;
-				else if (mouse.y>=412 && mouse.y<456)
+				if (mouse.y>=148 && row<7) debugChoice=row;
+				else if (mouse.y>=456 && mouse.y<500)
 				{
 					m.armies[m.Side()].plastik += 500;
 					m.Notify("+500 PLASTIK");
@@ -506,7 +544,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 		{
 			const auto point = Unproject(mouse);
 			const bool land = placement == Placement::Land;
-			const auto type = land ? Structure::Generator : PlacementType();
+			const auto type = land ? Structure::Depot : PlacementType();
 			if (!land && !m.Build(int(m.Side()),point,type,true,{},rotation))
 			{
 				m.Notify("Check the footprint, exit and PLASTIK cost");

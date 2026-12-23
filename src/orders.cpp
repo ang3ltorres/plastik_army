@@ -84,6 +84,7 @@ void Game::Formation(int side, Command command)
 			}
 		}
 		m.CancelWork(u);
+		if (u.tank && u.tank->Collector()) u.tank->haul = {.automatic=false};
 		const bool tank = u.tank != nullptr;
 		u.order = {m.Ground(point+offset,tank),patrol ? m.Ground(u.Position(),tank) : u.Position(),focus,patrol,true};
 		if (n>1 && (!tank || !u.tank->Airborne()))
@@ -114,6 +115,7 @@ static void StrategicOrder(Game& game, int side, Command command)
 			auto& u = m.roster[unsigned(side*Mission::squad+i)];
 			if (!(command.Mask() & (1ULL<<i)) || u.pilot || u.Passenger() || !u.Alive()) continue;
 			m.CancelWork(u);
+		if (u.tank && u.tank->Collector()) u.tank->haul = {.automatic=false};
 			u.order = {u.Position()};
 			u.soldier->brain.velocity = {};
 			if (u.tank) u.tank->patrol.target = u.Position();
@@ -126,6 +128,7 @@ static void StrategicOrder(Game& game, int side, Command command)
 			m.DamageBuilding(unsigned(arg),m.buildings[unsigned(arg)].health);
 		break;
 	case Action::Supply: m.Supply(side); break;
+	case Action::Haul: m.Dispatch(unsigned(side),command.Mask(),arg,command.target); break;
 	case Action::Train:
 	{
 		Recruitment order;
@@ -158,8 +161,8 @@ static void StrategicOrder(Game& game, int side, Command command)
 	{
 		const auto type = Structure(arg);
 		if (m.Build(side,point,type,false,command.Mask(),unsigned(command.target))) m.Notify("Bulldozer dispatched");
-		else if (type==Structure::Generator && m.GeneratorCount(point)>=Mission::generatorLimit)
-			m.Notify("This plot already has four generators");
+		else if (type==Structure::Depot && m.DepotCount(point)>=Mission::depotLimit)
+			m.Notify("This plot already has four depots");
 		else if (type>=Structure::Garage && army.Site(SiteType(type)).built) m.Notify("You already have this building");
 		else m.Notify("Need "+std::to_string(Cost(type))+" PLASTIK and clear owned ground");
 		break;

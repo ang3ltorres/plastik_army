@@ -194,7 +194,7 @@ int main(int argc,char** argv)
 	if (!crew)
 	{
 		assert(!m.Finished() && m.armies[0].eliminated && !m.armies[0].strength);
-		for (unsigned i=1;i<4;++i) assert(!m.armies[i].eliminated && m.armies[i].plants==1);
+		for (unsigned i=1;i<4;++i) assert(!m.armies[i].eliminated && m.armies[i].depotsBuilt==1);
 	}
 	if (!lan.Client())
 		while (lan.connected!=1 && SDL_GetTicks()<deadline)

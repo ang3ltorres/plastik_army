@@ -51,6 +51,7 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets) :
 	yard.Load(renderer,physics,assets);
 	for (auto& box : yard.scenery) navigation.Block(box.center,box.half,1.1f);
 	ring = renderer.create_mesh(CaptureRing());
+	puddle = renderer.create_mesh(Puddle());
 	auto& jeep = models[0].emplace(renderer,(assets+"jeep.glb").c_str(),DriveType::Wheels);
 	const auto helicopter = assets+"huey.glb";
 	auto& huey = models[1].emplace(renderer,helicopter.c_str());
@@ -76,7 +77,7 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets) :
 	load(Structure::Tower,"guard_tower.glb");
 	load(Structure::Pillbox,"pillbox.glb");
 	load(Structure::Turret,"turret.glb");
-	load(Structure::Generator,"generator.glb");
+	load(Structure::Depot,"generator.glb");
 	load(Structure::Barracks,"barracks.glb");
 	load(Structure::HQ,"hq.glb");
 	load(Structure::Garage,"garage.glb");
@@ -85,7 +86,7 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets) :
 	constexpr simplegl::Color white{245,232,165};
 	for (float x : {-1.4f,1.4f}) pad.blocks.push_back({{x,.82f,0},{.6f,.1f,4},white});
 	pad.blocks.push_back({{0,.82f,0},{3,.1f,.6f},white});
-	structures[unsigned(Structure::Depot)].blocks = {
+	structures[unsigned(Structure::Clinic)].blocks = {
 		{{},{4,2,4},{}},{{0,2,0},{3,.3f,1},white},{{0,2,0},{1,.3f,3},white},
 		{{0,0,-2.5f},{3,.4f,1},white}};
 	Deploy();

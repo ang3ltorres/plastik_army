@@ -76,3 +76,21 @@ simplegl::MeshData CaptureRing()
 	}
 	return mesh;
 }
+
+simplegl::MeshData Puddle()
+{
+	simplegl::MeshData mesh;
+	mesh.bounds = {{-1.3f,0,-1.3f},{1.3f,.18f,1.3f}};
+	mesh.vertices.push_back({{0,.18f,0}});
+	mesh.normals.push_back({0,1,0});
+	constexpr unsigned edges = 48;
+	for (unsigned i=0;i<edges;++i)
+	{
+		const float a = float(i)*2*std::numbers::pi_v<float>/edges;
+		const float r = 1+.14f*std::sin(a*5)+.08f*std::sin(a*9);
+		mesh.vertices.push_back({{r*std::sin(a),0,r*std::cos(a)},{179,179,179}});
+		mesh.normals.push_back({0,1,0});
+		mesh.indices.insert(mesh.indices.end(),{0,i+1,1+(i+1)%edges});
+	}
+	return mesh;
+}

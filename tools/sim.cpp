@@ -36,9 +36,9 @@ static void checks(Game& game)
 		if (!slot)
 		{
 			const auto side = i/Mission::squad;
-			assert(m.armies[side].strength==3 && m.armies[side].plants==1 && m.armies[side].plastik==400);
+			assert(m.armies[side].strength==3 && m.armies[side].depotsBuilt==1 && m.armies[side].plastik==400);
 			assert(m.armies[side].sites[3].built && !m.armies[side].sites[0].built);
-			assert(m.buildings[side].type==Structure::Generator && unsigned(m.buildings[side].side)==side);
+			assert(m.buildings[side].type==Structure::Depot && unsigned(m.buildings[side].side)==side);
 			assert(member.soldier->equipped_weapon==Weapon::M60);
 		}
 	}
@@ -95,14 +95,14 @@ static void checks(Game& game)
 	assert(!m.Build(0,{140,0,100}) && !m.Build(0,{-121,0,100}));
 	assert(!m.Buy(0,{0,0,0}) && !m.Buy(0,{-150,0,100}));
 	assert(m.Buy(0,{-150,0,60}) && !m.Buy(1,{-150,0,60}));
-	assert(m.CanBuild(0,{-150,0,60},Structure::Generator));
+	assert(m.CanBuild(0,{-150,0,60},Structure::Depot));
 	m.armies[0].plastik = 45;
-	assert(!m.Build(0,{0,0,0},Structure::Depot));
-	m.Construct(0,Structure::Depot,{-140,0,100});
+	assert(!m.Build(0,{0,0,0},Structure::Clinic));
+	m.Construct(0,Structure::Clinic,{-140,0,100});
 	unit.character.respawn({-145,0,100});
 	unit.health = 2;
 	unit.magazines = 1;
-	m.ServiceDepots();
+	m.ServiceClinics();
 	assert(unit.health==3 && unit.magazines==2);
 	auto& flag = game.map.flags[2];
 	unit.character.respawn(flag.home);
@@ -143,7 +143,7 @@ static void checks(Game& game)
 	enter.key.scancode = SDL_SCANCODE_RETURN;
 	game.MissionEvent(enter);
 	assert(game.restart);
-	std::puts("routes, possession, shots, simultaneous orders, Sarge, recovery, casting, land, depots, flags, draw, defeat, victory and restart passed");
+	std::puts("routes, possession, shots, simultaneous orders, Sarge, recovery, casting, land, clinics, flags, draw, defeat, victory and restart passed");
 }
 
 static void teamColors(Game& game)
@@ -175,7 +175,7 @@ static void teamColors(Game& game)
 			if (team==Team::Gray) assert(r==g && g==b);
 		}
 	// Uniform white light isolates the tint from scene lighting. Allow small
-	// unpainted details such as the helipad markings and depot cross.
+	// unpainted details such as the helipad markings and clinic cross.
 	const Vec3 above{0,18,10};
 	const auto overview = perspective(.88f,aspect,.1f,50)*look_at(above,{});
 	const PhongLighting flat{.ambient=1,.diffuse=0,.specular=0};
@@ -241,9 +241,9 @@ static void demolition(Game& game)
 	select(plant);
 	assert(game.selectedBuilding==0);
 	game.MissionEvent(del);
-	assert(!m.buildings[0].health && !force.plants && !m.GeneratorCount(plant));
+	assert(!m.buildings[0].health && !force.depotsBuilt && !m.DepotCount(plant));
 	assert(m.owners[unsigned(m.Tile(plant))]==-1 && m.Buy(0,plant));
-	const auto& generator = game.map.structures[unsigned(Structure::Generator)];
+	const auto& generator = game.map.structures[unsigned(Structure::Depot)];
 	const auto& debris = game.map.remains.back();
 	assert(debris.building==&generator && debris.bodies);
 	assert(generator.blocks.empty() && generator.islands>1 && debris.partCount==generator.islands);
@@ -252,19 +252,19 @@ static void demolition(Game& game)
 	for (float x : {-137.f,-130.f})
 		for (float z : {53.f,60.f})
 		{
-			assert(m.CanBuild(0,{x,0,z},Structure::Generator));
-			m.Construct(0,Structure::Generator,{x,0,z});
+			assert(m.CanBuild(0,{x,0,z},Structure::Depot));
+			m.Construct(0,Structure::Depot,{x,0,z});
 		}
 	m.RefreshRoutes();
 	const simplegl::Vec3 extra{-123,0,60};
-	assert(m.GeneratorCount(extra)==4 && !m.CanBuild(0,extra,Structure::Generator));
-	assert(!m.Build(0,extra) && force.plants==4);
+	assert(m.DepotCount(extra)==4 && !m.CanBuild(0,extra,Structure::Depot));
+	assert(!m.Build(0,extra) && force.depotsBuilt==4);
 	select({-137,0,53});
 	assert(game.selectedBuilding);
 	game.MissionEvent(del);
-	assert(m.GeneratorCount(extra)==3 && m.owners[unsigned(m.Tile(extra))]==0);
-	assert(m.CanBuild(0,extra,Structure::Generator));
-	m.Construct(0,Structure::Generator,extra);
+	assert(m.DepotCount(extra)==3 && m.owners[unsigned(m.Tile(extra))]==0);
+	assert(m.CanBuild(0,extra,Structure::Depot));
+	m.Construct(0,Structure::Depot,extra);
 	m.RefreshRoutes();
 	// A distant AI unit has no infantry target and attacks the generator.
 	auto& attacker = m.roster[Mission::squad+1];
@@ -277,9 +277,9 @@ static void demolition(Game& game)
 	assert(target.health<before);
 	for (int i=0;i<3;++i) game.shot_effects.Add({{-112,1,60},{-1,0,0},Team::Tan,false,Weapon::Bazooka});
 	for (int i=0;i<30;++i) game.MissionStep(1.f/60);
-	assert(!target.health && m.GeneratorCount(extra)==3);
+	assert(!target.health && m.DepotCount(extra)==3);
 	// Exercise all original building meshes through the active and frozen paths.
-	for (auto type : {Structure::Garage,Structure::Airfield,Structure::Barracks,Structure::Depot})
+	for (auto type : {Structure::Garage,Structure::Airfield,Structure::Barracks,Structure::Clinic})
 	{
 		const auto point = simplegl::Vec3{-40,0,20};
 		m.Construct(0,type,point);
@@ -287,7 +287,7 @@ static void demolition(Game& game)
 		const auto& wreck = game.map.remains.back();
 		assert(wreck.building==&game.map.structures[unsigned(type)]);
 		assert(wreck.partCount>1 && wreck.partCount<=wreck.transforms.size());
-		if (type!=Structure::Depot) assert(wreck.building->islands>=2);
+		if (type!=Structure::Clinic) assert(wreck.building->islands>=2);
 	}
 	const auto& barracks = game.map.structures[unsigned(Structure::Barracks)];
 	assert(barracks.islands==7);

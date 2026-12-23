@@ -63,6 +63,14 @@ public:
 	int cargo{};
 	static constexpr int capacity = 40;
 	float tipping{};
+	struct Haul
+	{
+		// Positive IDs are fixed yard props. Negative IDs identify settled wrecks.
+		int source{}, assigned{}, stop = -1, progress{}, retry{};
+		bool automatic = true, returning{};
+		simplegl::Vec3 beam{};
+		static constexpr int loading = 4*60, unloading = 100;
+	} haul;
 	std::array<simplegl::Mat4,4> WheelPose(float interpolation) const;
 	// Occupied slots form a prefix. Human pilots take precedence over bots.
 	std::array<SquadMember*,4> crew{};

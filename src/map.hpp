@@ -14,6 +14,7 @@
 #include <vector>
 
 simplegl::MeshData CaptureRing();
+simplegl::MeshData Puddle();
 
 struct Flag
 {
@@ -42,10 +43,11 @@ public:
 	void UpdateCollisions();
 
 	Yard yard;
-	simplegl::Mesh3D ring;
+	simplegl::Mesh3D ring, puddle;
 	std::array<BuildingModel,unsigned(Structure::HQ)+1> structures;
 	simplegl::PhysicsWorld physics;
 	std::vector<Remains> remains;
+	int nextScrap = -1;
 	std::minstd_rand debrisRandom{std::random_device{}()};
 	void Fall(simplegl::Vec3 feet, float yaw, Motion motion, Team team, simplegl::Vec3 hit);
 	void Wreck(const Tank& vehicle);

@@ -16,7 +16,7 @@ inline int Cost(Structure type)
 {
 	if (type==Structure::HQ) return 0;
 	if (const auto* gun = Defense(type)) return gun->price;
-	return type==Structure::Depot ? 45 : type==Structure::Garage ? 70 : type==Structure::Airfield ? 90 : 60;
+	return type==Structure::Clinic ? 45 : type==Structure::Garage ? 70 : type==Structure::Airfield ? 90 : 60;
 }
 inline constexpr Facility SiteType(Structure type)
 {
@@ -29,11 +29,11 @@ constexpr int Cells(Structure type)
 {
 	switch (type)
 	{
-	case Structure::Generator: return 1;
+	case Structure::Depot: return 1;
 	case Structure::Tower:
 	case Structure::Pillbox:
 	case Structure::Turret:
-	case Structure::Depot: return 2;
+	case Structure::Clinic: return 2;
 	case Structure::Garage:
 	case Structure::Barracks: return 3;
 	case Structure::HQ:
@@ -71,7 +71,7 @@ struct Building
 	float Height() const
 	{
 		if (const auto* spec = Defense(type)) return spec->height;
-		return type==Structure::Airfield ? 1.f : Production() ? 4.f : type==Structure::Generator ? 4.5f : 2.3f;
+		return type==Structure::Airfield ? 1.f : Production() ? 4.f : type==Structure::Depot ? 4.5f : 2.3f;
 	}
 };
 
@@ -95,13 +95,20 @@ struct ProductionSite
 	bool Full() const { return queue.size()>=queueLimit; }
 };
 
+struct Pickup
+{
+	int id{}, amount{};
+	simplegl::Vec3 point{}, half{};
+	float Distance(simplegl::Vec3 from) const;
+};
+
 struct Force
 {
-	int score{}, plastik = 400, kills{};
+	int score{}, plastik = 400, kills{}, delivered{}, recycled{}, trips{};
 	bool eliminated{};
 	int trained{};
 	float sargeWait{};
-	int strength = 3, plants{}, purchases{}, builders{};
+	int strength = 3, depotsBuilt{}, purchases{}, builders{};
 	float boost{};
 	std::array<ProductionSite,4> sites{};
 	ProductionSite& Site(Facility id) { return sites[unsigned(id)]; }
@@ -157,9 +164,9 @@ struct Mission
 	bool Finished() const { return phase >= Phase::Victory; }
 	static constexpr int columns = 20, rows = 20;
 	std::array<int,columns*rows> owners;
-	static constexpr unsigned generatorLimit = 4;
-	std::array<unsigned,columns*rows> generators{};
-	unsigned GeneratorCount(simplegl::Vec3 point) const;
+	static constexpr unsigned depotLimit = 4;
+	std::array<unsigned,columns*rows> depots{};
+	unsigned DepotCount(simplegl::Vec3 point) const;
 	void KillSelected(unsigned side, std::uint64_t mask);
 	std::vector<Building> buildings;
 	std::vector<unsigned char> terrainCells, vehicleCells;
@@ -180,9 +187,9 @@ struct Mission
 	static int Tile(simplegl::Vec3 point);
 	static simplegl::Vec3 Center(int tile);
 	bool Buy(int side, simplegl::Vec3 point, bool preview = false);
-	bool Build(int side, simplegl::Vec3 point, Structure type = Structure::Generator, bool preview = false,
+	bool Build(int side, simplegl::Vec3 point, Structure type = Structure::Depot, bool preview = false,
 		std::optional<std::uint64_t> mask = {}, unsigned turns = 0);
-	void ServiceDepots();
+	void ServiceClinics();
 	bool Carrying(int index) const;
 	Map& map;
 	std::vector<std::unique_ptr<Player>> pilots;
@@ -203,6 +210,17 @@ struct Mission
 	explicit Mission(Map& world, WeaponView& weapons, unsigned count);
 	void Tick(float dt);
 	void Capture();
+	Pickup Stock(int id) const;
+	Pickup FindPickup(const Tank& truck, bool manual);
+	void Haul(SquadMember& driver);
+	void Dispatch(unsigned side, std::uint64_t mask, int source, int building);
+	void Collect(Tank& truck);
+	struct SoundEvent
+	{
+		enum Type { Gather, Deposit, Complete, Explosion, Gates } type;
+		simplegl::Vec3 point;
+	};
+	std::vector<SoundEvent> sounds;
 	void Plan();
 	void Act(int index);
 	void ClearLane(int index, simplegl::Vec3 travel);
