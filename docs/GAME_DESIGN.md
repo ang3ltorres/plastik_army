@@ -101,4 +101,4 @@ The driver also controls the gun when alone in a tank, jeep, plane or helicopter
 
 The five settings change how soon commanders react, save, expand and attack. Higher levels protect collectors, counter air and mine threats, raid neighboring bases and regroup before a new push. AI players use the same queues and finite economy. A human player taking a team over LAN replaces that team's strategic planner.
 
-Launch solo with `--cheats` and press F3 in command view to place units or add 500 plastik. Right click, Esc or F3 closes the panel. Normal population limits still apply.
+Launch solo with `--cheats` and press F3 in command view. Select a team swatch, then Troops or Fleet. Click a card and place that unit on clear ground as often as needed. The +500 button funds the chosen side. Sarge remains unique. Right click, Esc or F3 closes the panel. Normal population limits still apply.

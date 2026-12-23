@@ -72,9 +72,15 @@ public:
 	[[nodiscard]] simplegl::Rect SiteLabel(unsigned id) const;
 	bool restart{}, dragging{}, patrolOrder{};
 	bool cheats{}, debugMenu{};
-	int debugChoice = 0;
-	static constexpr int debugFunds = 1+int(std::size(fleet));
-	static constexpr float debugRow = 39;
+	unsigned debugSide{};
+	Recruitment debugOrder{};
+	static constexpr float debugTop = 211, debugRow = 35;
+	int DebugCount() const { return debugOrder.vehicle ? int(std::size(fleet)) : int(Rank::Sarge); }
+	Recruitment DebugOption(int i) const
+	{
+		if (debugOrder.vehicle) return {VehicleKind(i)};
+		return {.rank=Rank(i)};
+	}
 	void DebugSpawn(simplegl::Vec3 point);
 	simplegl::Vec2 dragStart{}, mouse{};
 	StrategyCamera strategy;

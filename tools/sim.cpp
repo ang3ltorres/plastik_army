@@ -651,9 +651,11 @@ static void debugControls(Game& game)
 	};
 	click({96,478});
 	assert(m.armies[0].plastik==900);
-	for (int i=0;i<Game::debugFunds;++i)
+	constexpr int count = int(std::size(fleet))+1;
+	for (int i=0;i<count;++i)
 	{
-		click({96,166+Game::debugRow*float(i)});
+		if (i==1) click({164,190});
+		click({96,Game::debugTop+12+Game::debugRow*float(std::max(0,i-1))});
 		const auto cursor = game.Project({-15.f+15*float(i%4),0,92+16.f*float(i/4)});
 		click(cursor);
 		click(cursor);
@@ -661,9 +663,22 @@ static void debugControls(Game& game)
 		if (i>0 && i<5) assert(m.roster[4+i].tank->crew[0]==&m.roster[4+i]);
 	}
 	assert(m.armies[0].plastik==900);
+	click({88,152});
+	assert(game.debugSide==1);
+	click({96,478});
+	assert(m.armies[1].plastik==900 && m.armies[0].plastik==900);
+	click({72,190});
+	for (int i=0;i<int(Rank::Sarge);++i)
+	{
+		click({96,Game::debugTop+12+Game::debugRow*float(i)});
+		assert(!game.debugOrder.vehicle && game.debugOrder.rank==Rank(i));
+	}
+	game.DebugSpawn({10,0,79});
+	assert(m.roster[Mission::squad+4].Alive() && m.roster[Mission::squad+4].soldier->rank==Rank::Mortar);
+	game.Draw();
 	game.MissionEvent(key);
 	assert(!game.debugMenu);
-	for (int i=4;i<4+Game::debugFunds;++i)
+	for (int i=4;i<4+count;++i)
 	{
 		game.ToggleControl(i);
 		assert(!m.Strategic());

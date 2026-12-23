@@ -139,9 +139,9 @@ void Game::DebugSpawn(Vec3 point)
 {
 	auto& m = mission;
 	if (!cheats || multiplayer.Online() || !m.Strategic()) return;
-	Recruitment order;
-	if (debugChoice) order.vehicle = VehicleKind(debugChoice-1);
-	if (!m.armies[m.Side()].HasSlot()) { m.Notify("Unit slots full"); return; }
+	const auto& order = debugOrder;
+	if (m.armies[debugSide].eliminated) { m.Notify("Team eliminated"); return; }
+	if (!m.armies[debugSide].HasSlot()) { m.Notify("Unit slots full"); return; }
 	const auto& grid = order.vehicle ? m.tracks : map.navigation;
 	const int cell = grid.Index(point);
 	const auto at = grid.Position(cell);
@@ -151,7 +151,7 @@ void Game::DebugSpawn(Vec3 point)
 		m.Notify("Choose clear ground");
 		return;
 	}
-	m.Deploy(m.Side(),order,at,at);
+	m.Deploy(debugSide,order,at,at);
 }
 
 void Game::ToggleControl(int index)
@@ -617,12 +617,16 @@ bool Game::MissionEvent(const SDL_Event& event)
 		{
 			if (mouse.x>=16 && mouse.x<212 && mouse.y>=104 && mouse.y<530)
 			{
-				const int row = int((mouse.y-148)/debugRow);
-				if (mouse.y>=148 && row<debugFunds) debugChoice=row;
-				else if (row==debugFunds)
+				if (mouse.y>=142 && mouse.y<173)
+					debugSide = unsigned((mouse.x-16)/49);
+				else if (mouse.y>=176 && mouse.y<207)
+					debugOrder = mouse.x<114 ? Recruitment{} : Recruitment{VehicleKind::Tank};
+				else if (mouse.y>=debugTop && mouse.y<debugTop+debugRow*float(DebugCount()))
+					debugOrder = DebugOption(int((mouse.y-debugTop)/debugRow));
+				else if (mouse.y>=461 && mouse.y<498 && !m.armies[debugSide].eliminated)
 				{
-					m.armies[m.Side()].plastik += 500;
-					m.Notify("+500 PLASTIK");
+					m.armies[debugSide].plastik += 500;
+					m.Notify("Team supplied   /   +500 PLASTIK");
 				}
 			}
 			else DebugSpawn(Unproject(mouse));

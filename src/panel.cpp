@@ -741,16 +741,31 @@ void Game::DrawPanel(const DrawContext& context)
 	if (debugMenu && m.phase==Phase::Live)
 	{
 		rect(16,104,196,426,ink);
-		title(114,110,"F3   Debug",gold);
-		for (int i=0;i<=debugFunds;++i)
+		title(114,108,teams[debugSide],colors[debugSide]);
+		for (unsigned side=0;side<4;++side)
 		{
-			const float y = 148+debugRow*float(i);
-			const bool hover = mouse.x>=16 && mouse.x<212 && mouse.y>=y && mouse.y<y+debugRow;
-			rect(20,y,188,debugRow-3,hover ? Color{63,89,99} : Color{34,54,63});
-			text(114,y+9,i==debugFunds ? "+500 PLASTIK" : i ? fleet[i-1].name : "Grunt",
-				i==debugChoice ? lime : i==debugFunds ? gold : paper);
-			if (i==debugChoice) rect(20,y,4,debugRow-3,lime);
+			const float x = 20+49*float(side);
+			rect(x,143,41,22,m.armies[side].eliminated ? Color{55,56,56} : colors[side]);
+			if (side==debugSide) rect(x,168,41,3,paper);
 		}
+		const bool vehicles = debugOrder.vehicle.has_value();
+		constexpr Color idle{34,54,63}, active{63,89,99};
+		rect(20,176,92,31,vehicles ? idle : active);
+		rect(116,176,92,31,vehicles ? active : idle);
+		text(66,181,"Troops",vehicles ? paper : gold);
+		text(162,181,"Fleet",vehicles ? gold : paper);
+		for (int i=0;i<DebugCount();++i)
+		{
+			const float y = debugTop+debugRow*float(i);
+			const bool hover = mouse.x>=16 && mouse.x<212 && mouse.y>=y && mouse.y<y+debugRow;
+			const auto card = DebugOption(i);
+			const bool selected = card.Code()==debugOrder.Code();
+			rect(20,y,188,debugRow-3,hover ? active : idle);
+			text(114,y+5,card.Name(),selected ? colors[debugSide] : paper);
+			if (selected) rect(20,y,4,debugRow-3,colors[debugSide]);
+		}
+		rect(20,461,188,37,idle);
+		text(114,468,"+500 PLASTIK",gold);
 		text(114,502,"Click ground to spawn");
 	}
 	if (Replaying())
