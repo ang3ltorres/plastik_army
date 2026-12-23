@@ -170,14 +170,16 @@ void Mission::Dispatch(unsigned side, std::uint64_t mask, int source, int buildi
 void Mission::Collect(Tank& truck)
 {
 	auto& h = truck.haul;
-	const int amount = std::min(Tank::capacity-truck.cargo,Stock(h.source).amount);
-	if (amount<=0) return;
-	truck.cargo += amount;
+	// Transfer one whole unit at a time. Interruptions and wrecks keep
+	// only what actually left the source, even when trucks share a pile.
+	if (truck.cargo>=Tank::capacity || !h.source) return;
+	bool depleted;
 	if (h.source>0)
 	{
 		auto& resource = map.yard.resources[unsigned(h.source-1)];
-		resource.remaining -= amount;
-		if (!resource.remaining)
+		if (!resource.remaining) return;
+		depleted = --resource.remaining==0;
+		if (depleted)
 		{
 			map.physics.remove_kinematic_box(resource.body);
 			RefreshRoutes();
@@ -186,12 +188,13 @@ void Mission::Collect(Tank& truck)
 	else
 	{
 		auto scrap = std::ranges::find(map.deposits,h.source,&Deposit::scrapId);
-		scrap->worth -= amount;
-		if (!scrap->worth) map.deposits.erase(scrap);
-		armies[unsigned(truck.team)].recycled += amount;
+		if (scrap==map.deposits.end()) return;
+		depleted = --scrap->worth==0;
+		if (depleted) map.deposits.erase(scrap);
+		++armies[unsigned(truck.team)].recycled;
 	}
-	// A partial pickup exhausted this source. Reuse the normal search on
-	// the next tick so competing trucks see the updated stock immediately.
+	++truck.cargo;
+	if (!depleted && truck.cargo<Tank::capacity) return;
 	h.returning = truck.cargo==Tank::capacity || h.stop>=0;
 	h.progress = h.source = 0;
 }
@@ -336,5 +339,5 @@ void Mission::Haul(SquadMember& driver)
 	truck.patrol.target = here;
 	h.beam = source.point;
 	if (++h.progress==1) sounds.push_back({SoundEvent::Gather,here});
-	if (h.progress>=Tank::Haul::loading) Collect(truck);
+	if (h.progress%Tank::Haul::ticksPerUnit==0) Collect(truck);
 }

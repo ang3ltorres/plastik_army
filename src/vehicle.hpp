@@ -80,7 +80,7 @@ public:
 	float rotor{};
 	float roll{}, previousRoll{}, steering{};
 	int cargo{}, nextMine{};
-	static constexpr int capacity = 40;
+	static constexpr int capacity = 100;
 	float tipping{};
 	struct Haul
 	{
@@ -90,7 +90,8 @@ public:
 		unsigned routeVersion{};
 		bool automatic = true, returning{};
 		simplegl::Vec3 beam{};
-		static constexpr int loading = 4*60, unloading = 100;
+		static constexpr int ticksPerUnit = simplegl::PhysicsWorld::ticks_per_second/10;
+		static constexpr int unloading = 100;
 	} haul;
 	std::array<simplegl::Mat4,4> WheelPose(float interpolation) const;
 	// Occupied slots form a prefix. Human pilots take precedence over bots.

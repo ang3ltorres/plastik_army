@@ -396,8 +396,7 @@ void Game::DrawPanel(const DrawContext& context)
 			if (u.pilot) text(p.x,p.y-34,"FPS",color);
 			if (u.tank && u.tank->Collector())
 			{
-				const auto& haul = u.tank->haul;
-				const float fill = u.tank->cargo ? float(u.tank->cargo)/Tank::capacity : float(haul.progress)/Tank::Haul::loading;
+				const float fill = float(u.tank->cargo)/Tank::capacity;
 				rect(p.x-r,p.y-r-14,2*r,3,ink);
 				rect(p.x-r,p.y-r-14,2*r*fill,3,gold);
 			}

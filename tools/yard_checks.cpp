@@ -785,7 +785,7 @@ static void Factories(Game& game)
 		if (toy.point.x==-14 && toy.point.z==160)
 		{
 			truck.haul.source = 1+int(&toy-m.map.yard.resources.data());
-			toy.remaining = Tank::capacity;
+			toy.remaining = 1;
 			m.Collect(truck);
 		}
 	assert(m.CanBuild(0,{-10,0,154},Structure::Barracks));
@@ -1225,7 +1225,11 @@ static void OrderLines(Game& game)
 	assert(haul.progress && game.OrderTarget(driver)==target);
 	game.strategy.Orbit(-.6f,-.2f);
 	game.Draw();
-	Step(game,Tank::Haul::loading);
+	const int stock = toy->remaining;
+	Step(game,300-haul.progress);
+	assert(driver.tank->cargo==50 && toy->remaining==stock-50 && !haul.returning);
+	Step(game,301);
+	assert(driver.tank->cargo==100 && toy->remaining==stock-100);
 	assert(haul.returning && haul.stop>=0);
 	assert(game.OrderTarget(driver)==m.buildings[unsigned(haul.stop)].point);
 	game.OrderAt({10,0,104});
@@ -1247,6 +1251,45 @@ static void Hauling(Game& game)
 	}
 }
 
+static void Extraction(Game& game)
+{
+	auto& m = game.mission;
+	auto& truck = *m.roster[3].tank;
+	auto& piles = m.map.deposits;
+	const Vec3 site{-10,0,90};
+	truck.patrol.position = truck.patrol.target = site;
+	piles.push_back({m.map.nextScrap--,12,site,{}});
+	const int source = piles.back().scrapId;
+	m.Dispatch(0,8,source,-1);
+	Step(game,5);
+	assert(!truck.cargo && m.Stock(source).amount==12);
+	Step(game,1);
+	assert(truck.cargo==1 && m.Stock(source).amount==11);
+	Step(game,65);
+	assert(truck.cargo==11 && m.Stock(source).amount==1);
+	Step(game,1);
+	assert(truck.cargo==12 && piles.empty());
+
+	// An interruption keeps every transferred unit. A second truck can
+	// share the remainder without either taking the last unit twice.
+	piles.push_back({m.map.nextScrap--,20,site,{}});
+	const int shared = piles.back().scrapId;
+	m.Dispatch(0,8,shared,-1);
+	Step(game,18);
+	game.SelectGroup(256,false);
+	game.Submit({Action::Hold});
+	Step(game,30);
+	assert(truck.cargo==15 && m.Stock(shared).amount==17);
+	const auto other = site+Vec3{12,0,0};
+	m.Deploy(0,{VehicleKind::Truck},other,other);
+	piles.back().origin = site+Vec3{6,0,0};
+	m.Dispatch(0,8|16,shared,-1);
+	Step(game,54);
+	const auto& second = *m.roster[4].tank;
+	assert(piles.empty() && second.cargo==8 && truck.cargo==24);
+	assert(m.armies[0].recycled==32 && !m.armies[0].delivered);
+}
+
 static void TopUp(Game& game)
 {
 	auto& m = game.mission;
@@ -1263,26 +1306,26 @@ static void TopUp(Game& game)
 	truck.patrol.position = truck.patrol.target = start;
 	const int first = pile(12,start);
 	const int second = pile(12,{-2,0,90});
-	const int third = pile(20,{12,0,90});
+	const int third = pile(80,{12,0,90});
 	m.Dispatch(0,8,first,-1);
-	for (int load : {12,24,40})
+	for (int load : {12,24,100})
 	{
-		for (int t=0;t<600 && truck.cargo<load;++t) Step(game,1);
+		for (int t=0;t<900 && truck.cargo<load;++t) Step(game,1);
 		assert(truck.cargo==load && !army.trips && army.plastik==400);
-		assert(truck.haul.returning==(load==40));
+		assert(truck.haul.returning==(load==100));
 	}
 	assert(!m.Stock(first).amount && !m.Stock(second).amount && m.Stock(third).amount==4);
 	for (int t=0;t<1400 && !army.trips;++t) Step(game,1);
-	assert(army.trips==1 && army.delivered==40 && army.plastik==440 && !truck.cargo);
+	assert(army.trips==1 && army.delivered==100 && army.plastik==500 && !truck.cargo);
 
 	// The truck can still take the last four home. The other yard objects
 	// are too far away, even though they hold enough for a full load.
 	m.Dispatch(0,8,third,-1);
-	for (int t=0;t<1400 && !truck.cargo;++t) Step(game,1);
+	for (int t=0;t<1400 && truck.cargo<4;++t) Step(game,1);
 	Step(game,1);
 	assert(truck.cargo==4 && truck.haul.returning && !truck.haul.source);
 	for (int t=0;t<1400 && army.trips<2;++t) Step(game,1);
-	assert(army.delivered==44 && army.recycled==44 && army.plastik==444);
+	assert(army.delivered==104 && army.recycled==104 && army.plastik==504);
 
 	// A short straight-line gap across a closed gate requires a long detour.
 	truck.patrol.position = {0,0,78};
@@ -1337,14 +1380,14 @@ static void Depots(Game& game)
 	assert(!army.trips && truck.cargo==15);
 	m.Release(m.Local());
 	// The nearby toy tops up the original 15 while no depot is available.
-	// A full truck must wait with all 40 until a new depot opens.
+	// A full truck must wait with all 100 until a new depot opens.
 	for (int i=0;i<800 && truck.cargo<Tank::capacity;++i) Step(game,1);
 	Step(game,120);
-	assert(truck.cargo==40 && !army.trips && truck.haul.stop<0);
+	assert(truck.cargo==100 && !army.trips && truck.haul.stop<0);
 	m.Construct(0,Structure::Depot,{-14,0,106});
 	m.RefreshRoutes();
 	for (int i=0;i<1200 && !army.trips;++i) Step(game,1);
-	assert(army.trips==1 && army.delivered==40 && !truck.cargo && army.plastik==440);
+	assert(army.trips==1 && army.delivered==100 && !truck.cargo && army.plastik==500);
 
 	// An AI with exactly the replacement price must rebuild before expanding.
 	m.Deploy(0,{VehicleKind::Bulldozer},{-16,0,90},{-16,0,90});
@@ -1365,33 +1408,38 @@ static void TruckWreck(Game& game)
 	auto& truck = *m.roster[3].tank;
 	const Vec3 site{-10,0,90};
 	truck.patrol.position = truck.patrol.target = site;
-	map.deposits.push_back({map.nextScrap--,40,site,{}});
+	map.deposits.push_back({map.nextScrap--,100,site,{}});
 	m.Dispatch(0,8,map.deposits.back().scrapId,-1);
-	Step(game,Tank::Haul::loading);
-	assert(truck.cargo==40 && map.deposits.empty());
+	Step(game,599);
+	assert(truck.cargo==99 && map.deposits.back().worth==1);
+	Step(game,1);
+	assert(truck.cargo==100 && map.deposits.empty());
 	m.HitVehicle(truck,Team::Tan,100);
 	Step(game,Remains::freeze-1);
-	assert(map.remains.size()==1 && map.remains.back().worth==55 && !army.trips);
+	assert(map.remains.size()==1 && map.remains.back().worth==115 && !army.trips);
 	Step(game,1);
-	assert(map.remains.empty() && map.deposits.size()==1 && map.deposits[0].worth==55);
+	assert(map.remains.empty() && map.deposits.size()==1 && map.deposits[0].worth==115);
 	const auto pile = map.deposits[0];
 
 	// Recover the entire spill and the chassis in two trips.
 	m.Deploy(0,{VehicleKind::Truck},site,site);
 	m.Dispatch(0,8,pile.scrapId,-1);
-	for (int i=0;i<3600 && army.delivered<55;++i) Step(game,1);
-	assert(army.delivered==55 && army.trips==2 && army.plastik==455 && map.deposits.empty());
+	for (int i=0;i<3600 && army.delivered<115;++i) Step(game,1);
+	assert(army.delivered==115 && army.trips==2 && army.plastik==515 && map.deposits.empty());
 
 	// A partially loaded wreck can also melt into an existing pile.
 	auto& second = *m.roster[3].tank;
-	second.cargo = 7;
+	map.deposits.push_back({map.nextScrap--,19,second.patrol.position,{}});
+	m.Dispatch(0,8,map.deposits.back().scrapId,-1);
+	Step(game,42);
+	assert(second.cargo==7 && map.deposits.back().worth==12);
 	m.HitVehicle(second,Team::Tan,100);
 	Step(game,Remains::freeze-1);
 	assert(map.remains.size()==1 && map.remains.back().worth==22);
 	const auto chassis = map.remains.back().bodies->transform(0).values;
-	map.deposits.push_back({map.nextScrap--,12,map.yard.Surface({chassis[12],0,chassis[14]}),{}});
+	map.deposits.back().origin = map.yard.Surface({chassis[12],0,chassis[14]});
 	Step(game,1);
-	assert(map.deposits.size()==1 && map.deposits[0].worth==34 && army.plastik==455);
+	assert(map.deposits.size()==1 && map.deposits[0].worth==34 && army.plastik==515);
 }
 
 static void Recovery(Game& game)
@@ -1817,6 +1865,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="salvage") Salvage(game);
 	else if (name=="lines") OrderLines(game);
 	else if (name=="hauling") Hauling(game);
+	else if (name=="extraction") Extraction(game);
 	else if (name=="topup") TopUp(game);
 	else if (name=="depots") Depots(game);
 	else if (name=="spill") TruckWreck(game);
