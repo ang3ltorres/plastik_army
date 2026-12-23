@@ -1294,7 +1294,12 @@ static void arsenalChecks(Game& game)
 		for (int tick=0; tick<360; ++tick)
 		{
 			shots.Update(m,1.f/60);
-			if (shots.impact_count) return shots.impacts[0].position;
+			if (shots.impact_count)
+			{
+				if (id==Weapon::Flame)
+					assert(shots.impacts[0].flame && !shots.impacts[0].blast && !shots.nextBurst);
+				return shots.impacts[0].position;
+			}
 		}
 		assert(false);
 		return simplegl::Vec3{};
@@ -1302,10 +1307,22 @@ static void arsenalChecks(Game& game)
 	const auto grenade = impact(Weapon::Frag,{-36,1,114},{.8f,.6f,0});
 	const auto mortar = impact(Weapon::Mortar,{-36,1,114},{.6f,.8f,0});
 	assert(grenade.x+36>24 && grenade.x+36<32 && mortar.x+36>75 && mortar.x+36<90);
+	// An exposed soldier between the old and new radii takes one wound.
+	// Equal distance behind cover, beyond the plume, and allies stay safe.
+	auto* shielded = map.units[Mission::squad+2];
+	auto* distant = map.units[2*Mission::squad+1];
+	auto* friendly = map.units[1];
+	victim->character.respawn({14,0,92.8f});
+	shielded->character.respawn({14,0,87.2f});
+	distant->character.respawn({14,0,93.6f});
+	friendly->character.respawn({14,0,91.5f});
+	const auto cover = map.physics.add_kinematic_box({14,1,88.5f},{2,1,.25f});
 	const auto fire = impact(Weapon::Flame,{0,1,90},{1,0,0});
 	assert(std::abs(fire.x-14)<.1f);
+	assert(victim->health==victim->MaxHealth()-1 && shielded->health==shielded->MaxHealth());
+	assert(distant->health==distant->MaxHealth() && friendly->health==friendly->MaxHealth());
+	map.physics.remove_kinematic_box(cover);
 	victim->character.respawn({7,0,90});
-	auto* friendly = map.units[1];
 	friendly->character.respawn({7,0,91});
 	impact(Weapon::Bazooka,{0,1,90},{1,0,0});
 	assert(victim->health==0 && friendly->health==ArmyMen::full_health);

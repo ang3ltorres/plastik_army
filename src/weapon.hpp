@@ -17,7 +17,7 @@ struct WeaponSpec
 	const char* name;
 	int capacity;
 	bool automatic;
-	float interval, speed, range, gravity{}, blast{};
+	float interval, speed, range, gravity{}, radius{};
 };
 
 inline constexpr WeaponSpec arsenal[]{
@@ -26,7 +26,7 @@ inline constexpr WeaponSpec arsenal[]{
 	{"M16 Auto-Rifle", 30, true, .10f, 80, 80},
 	{"M1 Bazooka", 1, false, .8f, 45, 120, 0, 6},
 	{"FRAG Grenade", 1, false, .6f, 20, 65, 14, 7},
-	{"Flamethrower", 60, true, .06f, 27, 14, 0, 1.8f},
+	{"Flamethrower", 60, true, .06f, 27, 14, 0, 3.2f},
 	{"Mortar", 1, false, 1, 36, 180, 15, 9},
 	{"M-60", 60, true, .13f, 95, 105},
 	{"Sniper rifle", 5, false, 1.65f, 155, 140},
@@ -82,7 +82,7 @@ struct Impact
 	static constexpr unsigned variants = 3;
 	simplegl::Vec3 position;
 	bool hurt;
-	bool shell;
+	bool flame;
 	unsigned variant{};
 	float blast{};
 };

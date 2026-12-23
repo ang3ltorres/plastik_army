@@ -116,9 +116,9 @@ void Game::PlayImpact(const Impact& impact)
 {
 	if (Replaying() || !battlefield.enabled) return;
 	const auto listener = Listener();
-	if (impact.blast>=2.f)
+	if (impact.blast)
 		battlefield.Play(Soundscape::Blast,map.Physics(),listener,impact.position,mission.ticks);
-	if (impact.hurt || !impact.blast)
+	if (impact.hurt || (!impact.blast && !impact.flame))
 	{
 		auto& sounds = impact.hurt ? hurts : impacts;
 		sounds[impact.variant].Play(map.Physics(),listener,impact.position,impact.hurt ? 65.f : 90.f);

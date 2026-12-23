@@ -214,7 +214,8 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 		{
 			// Clip the moving ribbon to the nozzle and the actual flight path.
 			// A head-on view sees the hot tip even when the beam is edge-on.
-			const float travel = Spec(Weapon::Flame).range-p.remaining-dot(p.position-point,p.direction);
+			const auto& flame = Spec(Weapon::Flame);
+			const float travel = flame.range-p.remaining-dot(p.position-point,p.direction);
 			// Leave room for the separately projected hands in first person.
 			const auto source = delta-p.direction*travel;
 			const bool close = dot(source,source)<1.4f;
@@ -227,7 +228,7 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 			const auto base = plume(span), end = plume(0);
 			const auto beam = end-base;
 			auto side = cross(beam,base-context.eye);
-			const float width = (close ? .43f : 1.f)*(.44f+1.8f*p.age);
+			const float width = (close ? .34f : 1.f)*std::lerp(.44f,flame.radius*.75f,travel/flame.range);
 			side = side*(width/std::sqrt(std::max(dot(side,side),1.e-7f)));
 			const Mat4 model{{beam.x,beam.y,beam.z,0, side.x,side.y,side.z,0,
 				0,0,1,0, base.x,base.y,base.z,1}};

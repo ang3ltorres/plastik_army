@@ -119,7 +119,7 @@ void ShotEffects::Update(Mission& mission, float seconds)
 			continue;
 		}
 		const auto& spec = Spec(projectile.weapon);
-		const float radius = projectile.shell ? 4.2f : spec.blast;
+		const float radius = projectile.shell ? 4.2f : spec.radius;
 		const float distance = std::min(spec.speed * seconds, projectile.remaining);
 		const auto step = Travel(spec,projectile.direction,distance);
 		// Sweep only this tick's travel so thin walls still stop the projectile.
@@ -153,26 +153,28 @@ void ShotEffects::Update(Mission& mission, float seconds)
 			}
 
 			projectile.position = projectile.position + step * *hit;
-			if (body || radius)
+			// Fire spreads to exposed infantry. Only explosive rounds
+			// damage nearby armor or structures and produce a blast.
+			const bool flame = projectile.weapon==Weapon::Flame;
+			const float blast = flame ? 0.f : radius;
+			const auto point = projectile.position - projectile.direction*.08f;
+			if ((body && !target) || blast)
 			{
 				const int damage = projectile.shell ? 15 : projectile.weapon==Weapon::Bazooka ? 24 :
 					projectile.weapon==Weapon::Mortar ? 18 : projectile.weapon==Weapon::Frag ? 10 :
 					projectile.weapon==Weapon::M60 ? 2 : 1;
-				mission.Strike(projectile.team,target ? std::nullopt : body,
-					projectile.position-projectile.direction*.08f,damage,radius);
+				mission.Strike(projectile.team,target ? std::nullopt : body,point,damage,blast);
 			}
 			if (radius)
-				mission.Splash(projectile.team,projectile.position-projectile.direction*.08f,
-					radius,projectile.weapon==Weapon::Flame ? 0 : 6,radius>=2 ? 4 : 0);
+				mission.Splash(projectile.team,point,radius,flame ? 0 : 6,flame ? 0 : 4);
 			projectile.remaining = 0.0f;
-			const auto point = projectile.position - projectile.direction*.08f;
-			if (radius>=2.f) Explode({point,radius});
+			if (blast) Explode({point,blast});
 			else
 			{
-				flashes[nextFlash] = {point,.095f,projectile.weapon==Weapon::Flame ? .62f : .29f};
+				flashes[nextFlash] = {point,.095f,flame ? radius*.34f : .29f};
 				nextFlash = (nextFlash+1)%flashes.size();
 			}
-			impacts[impact_count++] = {projectile.position,hurt,projectile.shell,0,radius};
+			impacts[impact_count++] = {projectile.position,hurt,flame,0,blast};
 		}
 		else
 		{
