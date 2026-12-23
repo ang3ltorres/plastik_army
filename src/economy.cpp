@@ -33,13 +33,34 @@ static bool Receives(const Building& b, unsigned side)
 	return b.health && unsigned(b.side)==side && (b.type==Structure::Depot || b.type==Structure::HQ);
 }
 
-static Vec3 Approach(const NavigationGrid& grid, Vec3 from, Pickup target)
+// A model can have a blocked near face and a clear loading bay on its far
+// side. Look at all reachable cells along the perimeter. A single cached
+// distance field from the truck covers every source and depot considered.
+static std::optional<Vec3> Approach(NavigationGrid& grid, Vec3 from, Pickup target)
 {
-	const auto span = target.half+Vec3{5.1f,0,5.1f};
-	auto d = from-target.point;
-	const auto scale = std::max(std::abs(d.x)/span.x,std::abs(d.z)/span.z);
-	if (scale>0) d = d*(1/scale);
-	return grid.NearestOpen(target.point+d);
+	if (target.Distance(from)<=7.5f) return from;
+	const auto span = target.half+Vec3{7.5f,0,7.5f};
+	const int a = grid.Index(target.point-span), b = grid.Index(target.point+span);
+	const int origin = grid.Index(grid.NearestOpen(from));
+	const auto& routes = grid.Distances(origin);
+	std::optional<Vec3> best;
+	int hops = 10000;
+	float nearest = 1e8f;
+	for (int z=a/grid.width;z<=b/grid.width;++z)
+		for (int x=a%grid.width;x<=b%grid.width;++x)
+		{
+			const int cell = z*grid.width+x;
+			const int cost = routes[unsigned(cell)];
+			if (cost>hops) continue;
+			const auto p = grid.Position(cell);
+			if (target.Distance(p)>7.5f) continue;
+			const float distance = simplegl::dot(p-from,p-from);
+			if (cost==hops && distance>=nearest) continue;
+			best = p;
+			hops = cost;
+			nearest = distance;
+		}
+	return best;
 }
 
 Pickup Mission::FindPickup(const Tank& truck, bool manual)
@@ -70,9 +91,7 @@ Pickup Mission::FindPickup(const Tank& truck, bool manual)
 				if (candidate.Distance(enemy.Position())<35) cost += 36;
 			}
 			if (cost>=best) return;
-			const auto goal = Approach(tracks,here,candidate);
-			if (candidate.Distance(goal)>7.5f ||
-				(!tracks.ClearSegment(here,goal) && tracks.Distances(tracks.Index(goal))[unsigned(tracks.Index(here))]>10000)) return;
+			if (!Approach(tracks,here,candidate)) return;
 		}
 		best = cost;
 		result = candidate;
@@ -145,6 +164,11 @@ void Mission::Haul(SquadMember& driver)
 		return;
 	}
 
+	if (!manual && h.routeVersion!=tracks.version)
+	{
+		h.routeVersion = tracks.version;
+		if (!h.progress) driver.order.commanded = false;
+	}
 	if (h.returning || truck.cargo==Tank::capacity)
 	{
 		if (h.stop<0 || !Receives(buildings[unsigned(h.stop)],side) || manual)
@@ -154,16 +178,13 @@ void Mission::Haul(SquadMember& driver)
 			for (unsigned i=0;i<buildings.size();++i)
 			{
 				const auto& b = buildings[i];
-				if (!Receives(b,side) || (!manual && armies[side].depotsBuilt && b.type==Structure::HQ)) continue;
+				if (!Receives(b,side)) continue;
 				const Pickup receiver{0,0,b.point,{b.Radius(),0,b.Radius()}};
-				const float distance = receiver.Distance(here);
+				const auto goal = manual ? std::optional{here} : Approach(tracks,here,receiver);
+				if (!goal) continue;
+				// Prefer a depot, but keep HQ usable when a wall isolates it.
+				const float distance = receiver.Distance(here)+(!manual && b.type==Structure::HQ ? 14.f : 0.f);
 				if (distance>=nearest) continue;
-				if (!manual)
-				{
-					const auto goal = Approach(tracks,here,receiver);
-					if (receiver.Distance(goal)>8 || (!tracks.ClearSegment(here,goal) &&
-						tracks.Distances(tracks.Index(goal))[unsigned(tracks.Index(here))]>10000)) continue;
-				}
 				nearest = distance;
 				h.stop = int(i);
 			}
@@ -174,7 +195,9 @@ void Mission::Haul(SquadMember& driver)
 		const Pickup receiver{0,0,b.point,{b.Radius(),0,b.Radius()}};
 		if (!manual && (!driver.order.commanded || tracks.blocked[unsigned(tracks.Index(driver.order.goal))]))
 		{
-			driver.order = {Approach(tracks,here,receiver)};
+			const auto bay = Approach(tracks,here,receiver);
+			if (!bay) { h.stop = -1; return; }
+			driver.order = {*bay};
 			driver.order.commanded = true;
 		}
 		if (receiver.Distance(here)>9.1f) { h.progress = 0; return; }
@@ -211,11 +234,14 @@ void Mission::Haul(SquadMember& driver)
 			return;
 		}
 		h.source = source.id;
-		if (!manual)
-		{
-			driver.order = {Approach(tracks,here,source)};
-			driver.order.commanded = true;
-		}
+		if (!manual) driver.order.commanded = false;
+	}
+	if (!manual && !driver.order.commanded && !h.progress)
+	{
+		const auto bay = Approach(tracks,here,source);
+		if (!bay) { h.assigned = h.source = 0; h.retry = ticks+30; return; }
+		driver.order = {*bay};
+		driver.order.commanded = true;
 	}
 	if (source.Distance(here)>(manual ? 7.5f : 8.6f))
 	{

@@ -280,6 +280,8 @@ void Mission::RefreshRoutes()
 				if (d<radius+4) tracks.blocked[cell]=1;
 			}
 	}
+	++map.navigation.version;
+	++tracks.version;
 	map.navigation.fields.clear();
 	tracks.fields.clear();
 	for (auto& army : armies)

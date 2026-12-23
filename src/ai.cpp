@@ -179,7 +179,9 @@ Vec3 NavigationGrid::Waypoint(Point start, Point goal, int approach)
 	goal = shared;
 	// Follow the shared distance field only until the first blind turn.
 	auto point = start;
-	while (Index(point)!=Index(goal))
+	// Bound the work at long detours. Once the waypoint is reached the
+	// shared field is still cached, and another straight segment is cheap.
+	for (int hops=0;hops<24 && Index(point)!=Index(goal);++hops)
 	{
 		const auto next = Next(point,goal);
 		if (next==point || !ClearSegment(start,next)) break;
@@ -188,14 +190,23 @@ Vec3 NavigationGrid::Waypoint(Point start, Point goal, int approach)
 	return point;
 }
 
-void Agent::Navigate(NavigationGrid& grid, Vec3 start, Vec3 goal, float speed, int approach)
+void Agent::Navigate(NavigationGrid& grid, Vec3 start, Vec3 destination, float speed, int approach)
 {
-	// Fan out to individual slots as soon as each has a clear path.
-	const auto target = grid.ClearSegment(start,goal) ? goal : grid.Next(start,grid.RouteGoal(goal,approach));
-	auto delta = target - start;
+	// Walk straight chords across the field rather than turning every cell.
+	// Invalidate the next corner on construction or a changed formation order.
+	const auto offset = waypoint-start;
+	if (goal!=destination || version!=grid.version || simplegl::dot(offset,offset)<.56f ||
+		!grid.ClearSegment(start,waypoint))
+	{
+		version = grid.version;
+		goal = destination;
+		waypoint = grid.blocked[unsigned(grid.Index(start))] ? grid.NearestOpen(start) :
+			grid.Waypoint(start,goal,approach);
+	}
+	auto delta = waypoint-start;
 	delta.y = 0;
-	const float length = std::sqrt(simplegl::dot(delta, delta));
-	velocity = delta * (speed / std::max(length, 0.1f));
+	const float length = std::sqrt(simplegl::dot(delta,delta));
+	velocity = delta * (speed/std::max(length,.55f));
 	// Low ledges may fall between grid samples. Hop if a move made no progress.
 	const auto progress = start - last_position;
 	stalled = length > 0.3f && simplegl::dot(progress,progress) < 0.01f ? stalled+0.1f : 0.f;

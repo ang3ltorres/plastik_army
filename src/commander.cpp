@@ -191,20 +191,20 @@ static void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strateg
 		}
 		if (!report.dozers)
 		{
-			m.Purchase(id,VehicleKind::Bulldozer,hq.rally);
+			if (force.plastik>=95 || !barracks.built) m.Purchase(id,VehicleKind::Bulldozer,hq.rally);
 			return;
 		}
 		if (report.trucks<plan.trucks && age<540 && force.plastik>125)
 			m.Purchase(id,VehicleKind::Truck,hq.rally);
 		else if (m.difficulty>=Difficulty::Hard && report.dozers==1 && age>190 && force.plastik>240)
-			m.Purchase(id,VehicleKind::Bulldozer,hq.rally);
+			if (force.plastik>=95 || !barracks.built) m.Purchase(id,VehicleKind::Bulldozer,hq.rally);
 	}
-	const int reserve = claim && !report.claiming ? claimCost+45 : plan.reserve;
+	const int reserve = claim && !report.claiming ? claimCost+45 : std::max(45,plan.reserve);
 	// Stage a construction crew just below the ramp. On the higher settings
 	// wait for an escort before sending another dozer into an occupied ring.
 	if (auto* builder=m.Builder(side); builder && !report.claiming)
 	{
-		if (claim && age>=Mission::openTime+plan.claimDelay && force.plastik>=claimCost &&
+		if (claim && age>=Mission::openTime+plan.claimDelay && force.plastik>=claimCost+45 &&
 			(m.difficulty<Difficulty::Hard || report.nearHill || age<Mission::openTime+15 || report.fighters<=2))
 		{
 			if (m.Build(id,Yard::summit,Structure::HQ)) bot.nextSquads = 0;
@@ -245,7 +245,7 @@ static void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strateg
 	}
 	if (m.ticks<bot.nextRecruit || !barracks.queue.empty()) return;
 	auto role = ChooseRecruit(bot,report,barracks.upgraded,attack);
-	const int budget = force.plastik-(report.fighters<4 ? (report.trucks ? 0 : 45) : reserve);
+	const int budget = force.plastik-(report.fighters<4 ? 45 : reserve);
 	if (Spec(role).price>budget) role = Rank::Grunt;
 	if (Spec(role).price<=budget && m.Recruit(id,role))
 	{

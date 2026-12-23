@@ -85,6 +85,7 @@ public:
 	{
 		// Positive IDs are fixed yard props. Negative IDs identify settled wrecks.
 		int source{}, assigned{}, stop = -1, progress{}, retry{};
+		unsigned routeVersion{};
 		bool automatic = true, returning{};
 		simplegl::Vec3 beam{};
 		static constexpr int loading = 4*60, unloading = 100;

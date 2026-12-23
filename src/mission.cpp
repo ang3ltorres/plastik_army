@@ -555,7 +555,7 @@ void Mission::ClearLane(int index, Vec3 travel)
 	{
 		auto& ally = roster[unsigned(i)];
 		auto& order = ally.order;
-		if (ally.Passenger() || ally.work || Captain(i) || i == index || ally.pilot || !ally.Alive() || (pilots.size()==1 && ally.selected) ||
+		if (ally.Passenger() || ally.work || (Captain(i) && !mover.tank) || i == index || ally.pilot || !ally.Alive() || (pilots.size()==1 && ally.selected) ||
 			order.patrol || order.yieldUntil) continue;
 		const auto at = ally.Position();
 		const auto delta = at-from;
@@ -687,7 +687,11 @@ void Mission::Act(int index)
 			unit.brain.Navigate(map.navigation,feet,goal,motion==Motion::Running ? speed*unit.pace : speed,approach);
 			const auto v = unit.brain.velocity;
 			if (!order.yieldUntil) ClearLane(index,v);
-			unit.heading = std::atan2(v.x,v.z);
+			if (simplegl::dot(v,v)>.0001f)
+			{
+				unit.brain.facing = std::atan2(v.x,v.z);
+				unit.brain.turning = true;
+			}
 		}
 	}
 
@@ -727,7 +731,8 @@ void Mission::Act(int index)
 	}
 	else
 	{
-		unit.heading = heading;
+		unit.brain.facing = heading;
+		unit.brain.turning = true;
 		if (unit.brain.cooldown > 0) return;
 		if (auto shot = unit.FireRifle(eye,aim,true,map.rifle_random,true))
 		{
@@ -880,7 +885,7 @@ void Mission::Tick(float dt)
 		if (tank && tank->Collector()) Haul(member);
 		if (member.pilot || member.Passenger()) continue;
 		// The human captain keeps the player's stance and loadout while idle.
-		if (Captain(i) && !member.order.commanded && !(tank && tank->Collector())) continue;
+		if (Captain(i) && !member.order.commanded && !member.order.yieldUntil && !(tank && tank->Collector())) continue;
 		if (member.work) Work(member,dt);
 		unit.brain.cooldown -= dt;
 		if ((ticks+i)%6 == 0) Act(i);

@@ -196,3 +196,7 @@ Replaced timed purchases and tabletop coordinates with a per-side economy report
 ### Salvage follows the latest five-second melt rule
 
 Four converted resource blob meshes replace long-lived poses. After exactly 300 ticks the original ragdoll, vehicle or structure releases its bodies. Nearby deposits within 5.5 units on the same level can absorb the material, preserving the older position and ID for incoming trucks. A deposit costs 24 bytes here versus 704 bytes per earlier frozen pose. Twenty soldiers merged into one 240 PLASTIK pool. A barracks added 15 while a driver was assigned, and all 255 were collected and delivered. Empty deposits are removed. Building debris now contributes a quarter of construction cost when hauled.
+
+### Routes and supply recovery
+
+A truck using the nearest face of a destination could reject an entire depot or stay on a stale route after a building changed. Evaluate reachable cells around the target with a shared field from the truck, remember the navigation revision, and use HQ if the preferred depot is unavailable. The commanders protect funds for another truck. The Normal seed 123 green team rose from 28 trips in the first run to 71 in the next. Four reruns through the time limit or a win completed. Infantry now follow longer clear segments and ease into turns at the simulation rate. Rechecked manual movement, deliveries, walls, salvage and hill capture.

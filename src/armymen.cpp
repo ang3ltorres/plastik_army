@@ -449,7 +449,17 @@ void Marksman::Update(float seconds)
 	Tick(seconds);
 	if (!health) return;
 	if (brain.jump) RequestJump();
-	character.move(brain.velocity, jump_requested);
+	// The planner runs at 10 Hz. Ease velocity and yaw on physics ticks so
+	// a new path corner can't snap a soldier through a quarter turn.
+	brain.moving = brain.moving+(brain.velocity-brain.moving)*std::min(1.f,18.f*seconds);
+	if (simplegl::dot(brain.moving,brain.moving)<.0001f) brain.moving = {};
+	if (brain.turning)
+	{
+		const float angle = std::remainder(brain.facing-heading,2.f*std::numbers::pi_v<float>);
+		heading += std::clamp(angle,-12.f*seconds,12.f*seconds);
+		if (std::abs(angle)<.01f) { heading = brain.facing; brain.turning = false; }
+	}
+	character.move(brain.moving, jump_requested);
 	jump_requested = false;
 	brain.jump = false;
 }

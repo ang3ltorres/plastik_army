@@ -35,13 +35,17 @@ struct NavigationGrid
 	std::unordered_map<int, Field> fields;
 	std::vector<int> queue;
 	std::uint64_t lookups{};
+	unsigned version{};
 };
 
 struct Agent
 {
 	simplegl::Vec3 velocity{};
 	float cooldown = -1.f;
-	simplegl::Vec3 last_position{};
+	simplegl::Vec3 last_position{}, waypoint{}, goal{}, moving{};
+	unsigned version{};
+	float facing{};
+	bool turning{};
 	float stalled{};
 	bool jump{};
 
