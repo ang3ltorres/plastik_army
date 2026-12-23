@@ -206,7 +206,10 @@ static void demolition(Game& game)
 	game.MissionEvent(del);
 	assert(!m.buildings[0].health && !force.plants && !m.GeneratorCount(plant));
 	assert(m.owners[unsigned(m.Tile(plant))]==-1 && m.Buy(0,plant));
-	assert(game.map.remains.back().building && game.map.remains.back().bodies);
+	const auto& generator = game.map.structures[unsigned(Structure::Generator)];
+	const auto& debris = game.map.remains.back();
+	assert(debris.building==&generator && debris.bodies);
+	assert(generator.blocks.empty() && generator.islands>1 && debris.partCount==generator.islands);
 	force.plastik=2000;
 	assert(m.Buy(0,{-130,0,60}));
 	for (float x : {-137.f,-130.f})

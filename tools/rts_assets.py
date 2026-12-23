@@ -201,6 +201,16 @@ def convert(source, output):
     def army(name):
         return Model(source/'army/art'/('army_'+name+'.god'))
 
+    # Fit the melting tank and its pipework to the generator's existing collider.
+    depot = army('resource_depot')
+    low, high = depot.v.min(0), depot.v.max(0)
+    origin = (low+high)*.5
+    origin[1] = low[1]
+    scale = min(np.array([4,4.5,4])/(high-low))
+    mesh = Mesh()
+    mesh.add('base',depot,np.unique(depot.group),lambda *p:(np.array(p)-origin)*scale)
+    mesh.save(output/'generator.glb')
+
     tank = army('tank')
     mesh = Mesh()
     for part, groups in [('base',[1,2,3]),('turret',[8]),('cannon',[7])]:

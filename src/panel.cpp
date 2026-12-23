@@ -13,9 +13,9 @@ constexpr Color ink{17,30,38}, paper{248,242,211}, lime{143,240,126}, gold{255,1
 
 // Built structures and their cursor previews share the same geometry and pose.
 static void DrawBuilding(const DrawContext& context, const Map& map, Structure type, Vec3 p,
-	Color tint, int ticks, bool ghost = false)
+	Color tint, bool ghost = false)
 {
-	map.structures[unsigned(type)].Draw(context,map.cube,p,tint,ticks,ghost);
+	map.structures[unsigned(type)].Draw(context,map.cube,p,tint,ghost);
 	if (type==Structure::Depot)
 		context.renderer.draw_lit(map.ring,simplegl::translation(p),context.view_projection,context.eye,
 			context.light,tint,true,context.fog,{},ghost ? .375f : 0.f);
@@ -42,10 +42,10 @@ void Game::DrawMission(const DrawContext& context)
 		if (member.work)
 		{
 			const auto& job = *member.work;
-			DrawBuilding(context,map,job.type,job.point,TeamColor(member.soldier->team),m.ticks,true);
+			DrawBuilding(context,map,job.type,job.point,TeamColor(member.soldier->team),true);
 		}
 	for (const auto& plant : m.buildings)
-		if (plant.health) DrawBuilding(context,map,plant.type,plant.point,TeamColor(Team(plant.side)),m.ticks);
+		if (plant.health) DrawBuilding(context,map,plant.type,plant.point,TeamColor(Team(plant.side)));
 }
 
 void Game::DrawPanel(const DrawContext& context)
@@ -63,7 +63,7 @@ void Game::DrawPanel(const DrawContext& context)
 	{
 		// Last 3D pass. Keep invalid previews visible even over an occupied plot.
 		renderer.clear_depth();
-		DrawBuilding(context,map,type,at,previewColor,m.ticks,true);
+		DrawBuilding(context,map,type,at,previewColor,true);
 	}
 	const auto& army = m.armies[m.Side()];
 	constexpr Color colors[]{lime,amber,{114,190,255},{212,209,217}};

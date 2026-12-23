@@ -156,7 +156,7 @@ static Mat4 Facing(Vec3 p)
 }
 
 void BuildingModel::Draw(const DrawContext& context, const Mesh3D& cube, Vec3 point, Color color,
-	int ticks, bool ghost) const
+	bool ghost) const
 {
 	const float fade = ghost ? .375f : 0.f;
 	if (islands)
@@ -167,13 +167,13 @@ void BuildingModel::Draw(const DrawContext& context, const Mesh3D& cube, Vec3 po
 	}
 	for (const auto& block : blocks)
 	{
-		const auto pose = translation(point+block.offset)*rotation_y(block.rotor ? float(ticks)*.05f : 0)*scaling(block.size);
+		const auto pose = translation(point+block.offset)*scaling(block.size);
 		context.renderer.draw_lit(cube,pose,context.view_projection,context.eye,context.light,
 			ghost || block.tint==Color{} ? color : block.tint,true,context.fog,{},fade);
 	}
 }
 
-void Map::Shatter(Vec3 point, Team team, Structure type, int ticks)
+void Map::Shatter(Vec3 point, Team team, Structure type)
 {
 	const auto& model = structures[unsigned(type)];
 	Remains effect;
@@ -200,7 +200,7 @@ void Map::Shatter(Vec3 point, Team team, Structure type, int ticks)
 			const auto& block = model.blocks[i-model.islands];
 			part.half_extent = block.size*.5f;
 			const auto center = point+block.offset+Vec3{0,part.half_extent.y,0};
-			part.pose = translation(center)*rotation_y(block.rotor ? float(ticks)*.05f : 0);
+			part.pose = translation(center);
 			effect.transforms[i] = scaling(block.size)*translation({0,-.5f,0});
 		}
 		const auto out = Offset(part.pose)-point;

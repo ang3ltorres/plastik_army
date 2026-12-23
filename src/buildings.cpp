@@ -239,7 +239,7 @@ void Mission::DamageBuilding(std::size_t index, int damage)
 	if (b.health) return;
 	auto& force = armies[unsigned(b.side)];
 	map.physics.remove_kinematic_box(b.body);
-	map.Shatter(b.point,Team(b.side),b.type,ticks);
+	map.Shatter(b.point,Team(b.side),b.type);
 	const int tile = Tile(b.point);
 	if (b.type==Structure::Generator)
 	{

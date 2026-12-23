@@ -66,10 +66,7 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets, const simple
 	constexpr simplegl::Color white{245,232,165};
 	for (float x : {-1.4f,1.4f}) pad.blocks.push_back({{x,.82f,0},{.6f,.1f,4},white});
 	pad.blocks.push_back({{0,.82f,0},{3,.1f,.6f},white});
-	auto& plant = structures[unsigned(Structure::Generator)].blocks;
-	plant.push_back({{},{4,2,4},{}});
-	for (float h : {2.f,3.f,4.f}) plant.push_back({{0,h,0},{2,.66f,2},{255,197,80}});
-	plant.push_back({{0,5,0},{4,.35f,.7f},{17,30,38},true});
+	structures[unsigned(Structure::Generator)].Load(renderer,assets+"generator.glb");
 	structures[unsigned(Structure::Depot)].blocks = {
 		{{},{4,2,4},{}},{{0,2,0},{3,.3f,1},white},{{0,2,0},{1,.3f,3},white}};
 	Deploy();

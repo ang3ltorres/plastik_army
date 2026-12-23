@@ -14,12 +14,11 @@ struct BuildingModel
 	{
 		simplegl::Vec3 offset, size;
 		simplegl::Color tint;
-		bool rotor{};
 	};
 	std::vector<Block> blocks;
 	void Load(simplegl::Renderer3D& renderer, const std::string& path);
 	void Draw(const DrawContext& context, const simplegl::Mesh3D& cube, simplegl::Vec3 point,
-		simplegl::Color color, int ticks, bool ghost) const;
+		simplegl::Color color, bool ghost) const;
 };
 
 class Map;
