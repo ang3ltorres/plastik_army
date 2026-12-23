@@ -2,12 +2,13 @@
 
 #include <simplegl/mesh3d.hpp>
 #include <array>
+#include <optional>
+#include <span>
 #include <string>
 #include "team.hpp"
 
 struct DrawContext;
 struct Mission;
-class Tank;
 class Player;
 struct SoldierModel;
 
@@ -37,6 +38,19 @@ inline constexpr WeaponSpec arsenal[]{
 
 constexpr const WeaponSpec& Spec(Weapon id) { return arsenal[unsigned(id)]; }
 
+// A round can outlive its gun. Keep only the collision handles of the
+// firing platform, which stay unique for the lifetime of the physics world.
+struct ShotSource
+{
+	std::array<std::size_t,2> bodies{};
+	unsigned count{};
+	ShotSource() = default;
+	bool operator==(const ShotSource&) const = default;
+	ShotSource(std::size_t emplacement) : bodies{emplacement}, count(1) {}
+	ShotSource(std::array<std::size_t,2> vehicle) : bodies(vehicle), count(2) {}
+	std::span<const std::size_t> Excluded() const { return std::span(bodies).first(count); }
+};
+
 struct Shot
 {
 	static constexpr float range = 80.0f;
@@ -46,8 +60,7 @@ struct Shot
 	Team team = Team::Green;
 	bool shell{};
 	Weapon weapon = Weapon::Rifle;
-	const Tank* source{};
-	std::optional<std::size_t> emplacement{};
+	ShotSource source{};
 
 	[[nodiscard]] float Range() const { return shell ? 300.f : Spec(weapon).range; }
 	[[nodiscard]] simplegl::Vec3 AimPoint(Mission& mission) const;
@@ -101,8 +114,7 @@ struct ShotEffects
 		Team team{};
 		bool shell{};
 		Weapon weapon = Weapon::Rifle;
-		const Tank* source{};
-		std::optional<std::size_t> emplacement{};
+		ShotSource source{};
 	};
 	// Visuals are expendable under load. Recycling one never cancels a
 	// projectile in flight or changes gameplay random numbers.

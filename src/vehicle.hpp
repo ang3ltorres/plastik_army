@@ -111,7 +111,6 @@ public:
 	void Update(float seconds) override;
 	void Draw(const DrawContext& context) const override;
 
-	bool wrecked{};
 	[[nodiscard]] std::array<simplegl::Mat4,3> PartTransforms(float interpolation) const;
 	void Damage(int amount);
 	[[nodiscard]] std::optional<Shot> AimCannon(float yaw, float elevation, bool fire, bool reload_requested);

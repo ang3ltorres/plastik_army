@@ -89,7 +89,7 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 		const auto point = head(p);
 		const auto delta = point-context.eye;
 		const float distance = std::sqrt(dot(delta,delta));
-		if (distance<(p.source || p.emplacement ? 3.5f : .85f)) continue;
+		if (distance<(p.source.count ? 3.5f : .85f)) continue;
 		if (p.weapon==Weapon::Flame) continue;
 		auto transform = FacingAlong(point,p.direction);
 		const float scale = std::clamp(distance*.023f,1.f,2.6f);
@@ -151,7 +151,7 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 		const auto point = head(p);
 		const auto delta = point-context.eye;
 		const float d2 = dot(delta,delta);
-		if (d2<(p.source || p.emplacement ? 14.f : 1.5f)) continue;
+		if (d2<(p.source.count ? 14.f : 1.5f)) continue;
 		if (p.weapon==Weapon::Flame)
 			glow(art.jet,point,.32f+1.8f*p.age,{255,198,115,200});
 		else if (p.shell || p.weapon==Weapon::Bazooka)

@@ -568,10 +568,10 @@ void Mission::ClearLane(int index, Vec3 travel)
 		// Test the oriented hull, so troops walking alongside it leave it alone.
 		if (ally.tank)
 		{
-			const auto& body = *std::ranges::find(map.tanks,ally.tank,&Map::TankBody::actor);
+			const auto& [hull,turret] = ally.tank->colliders;
 			std::optional<std::size_t> hit;
 			(void)map.physics.cast_ray(from+Vec3{0,0.85f,0},forward*4.f,&hit);
-			if (hit != body.hull && hit != body.turret) continue;
+			if (hit != hull && hit != turret) continue;
 		}
 		const auto& grid = ally.tank ? tracks : map.navigation;
 		const float step = large ? 10.f : 2.f;
@@ -723,8 +723,8 @@ void Mission::Act(int index)
 		if (map.physics.cast_ray(eye,delta,&body,excluded))
 		{
 			if (!enemy.tank) continue;
-			const auto& collider = *std::ranges::find(map.tanks,enemy.tank,&Map::TankBody::actor);
-			if (body != collider.hull && body != collider.turret) continue;
+			const auto& [hull,turret] = enemy.tank->colliders;
+			if (body != hull && body != turret) continue;
 		}
 		best = range;
 		aim = delta;
@@ -762,7 +762,7 @@ Shot Building::Sight(float yaw, float pitch) const
 {
 	const float horizontal = std::cos(pitch);
 	const Vec3 axis{std::sin(yaw)*horizontal,std::sin(pitch),-std::cos(yaw)*horizontal};
-	return {SightOrigin(),axis,Team(side),false,Weapon::Auto,nullptr,body};
+	return {SightOrigin(),axis,Team(side),false,Weapon::Auto,body};
 }
 
 // Converge both AA barrels onto the sight line. Shorten the muzzle offset
@@ -782,7 +782,7 @@ static Shot GunRound(Building& b, Vec3 aim, int ticks)
 	}
 	const auto line = eye+aim-muzzle;
 	b.nextShot = ticks+spec.interval;
-	return {muzzle,line*(1.f/std::sqrt(simplegl::dot(line,line))),Team(b.side),false,Weapon::Auto,nullptr,b.body};
+	return {muzzle,line*(1.f/std::sqrt(simplegl::dot(line,line))),Team(b.side),false,Weapon::Auto,b.body};
 }
 
 void Mission::Operate(Building& b)

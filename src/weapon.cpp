@@ -8,13 +8,11 @@
 
 // Chase sight and live bullets must agree on cover, crew and friendly fire.
 static std::optional<float> Trace(Mission& mission, simplegl::Vec3 origin, simplegl::Vec3 step,
-	Team team, const Tank* source, std::optional<std::size_t> emplacement,
+	Team team, const ShotSource& source,
 	ArmyMen*& target, std::optional<std::size_t>* body)
 {
 	auto& map = mission.map;
-	const auto excluded = source ? std::span<const std::size_t>(source->colliders) :
-		emplacement ? std::span<const std::size_t>{&*emplacement,1} : std::span<const std::size_t>{};
-	auto hit = map.Physics().cast_ray(origin, step, body, excluded);
+	auto hit = map.Physics().cast_ray(origin, step, body, source.Excluded());
 	// Clip the swept bullet against the nearest opposing soldier.
 	const auto intersect = [&](Team other, simplegl::Vec3 feet, float height) {
 		if (other == team) return false;
@@ -46,7 +44,7 @@ simplegl::Vec3 Shot::AimPoint(Mission& mission) const
 {
 	const auto ray = direction*Range();
 	ArmyMen* target = nullptr;
-	return origin+ray*Trace(mission,origin,ray,team,source,emplacement,target,nullptr).value_or(1.f);
+	return origin+ray*Trace(mission,origin,ray,team,source,target,nullptr).value_or(1.f);
 }
 
 // Integrate displacement exactly over the segment and update the tangent.
@@ -69,7 +67,7 @@ Trajectory::Trajectory(Mission& mission, const Shot& shot)
 		const float distance = std::min(left,spec.speed*.1f);
 		const auto step = Travel(spec,direction,distance);
 		ArmyMen* target{};
-		const auto hit = Trace(mission,point,step,shot.team,shot.source,shot.emplacement,target,nullptr);
+		const auto hit = Trace(mission,point,step,shot.team,shot.source,target,nullptr);
 		const float fraction = hit.value_or(1.f);
 		seconds += distance*fraction/spec.speed;
 		point = point+step*fraction;
@@ -90,7 +88,7 @@ void ShotEffects::Add(const Shot& shot)
 		flashes[nextFlash] = {shot.origin,.072f,shot.shell ? .99f : .35f};
 		nextFlash = (nextFlash+1)%flashes.size();
 	}
-	projectiles[next] = {shot.origin, shot.origin, shot.direction, shot.Range(), 0, shot.team, shot.shell, shot.weapon, shot.source, shot.emplacement};
+	projectiles[next] = {shot.origin, shot.origin, shot.direction, shot.Range(), 0, shot.team, shot.shell, shot.weapon, shot.source};
 	next = (next + 1) % projectiles.size();
 }
 
@@ -118,7 +116,7 @@ void ShotEffects::Update(Mission& mission, float seconds)
 		// Sweep only this tick's travel so thin walls still stop the projectile.
 		std::optional<std::size_t> body;
 		ArmyMen* target = nullptr;
-		auto hit = Trace(mission,projectile.position,step,projectile.team,projectile.source,projectile.emplacement,target,&body);
+		auto hit = Trace(mission,projectile.position,step,projectile.team,projectile.source,target,&body);
 		const bool hurt = target!=nullptr;
 		if (!hit && radius && projectile.remaining <= distance) hit = 1.f;
 		if (hit)

@@ -392,7 +392,7 @@ static void defenses(Game& game)
 		const int interval = Defense(type)->interval;
 		m.ticks = 1200-int(b.body)%interval-1;
 		m.Tick(1.f/60);
-		const auto round = std::ranges::find(m.map.shots,b.body,&Shot::emplacement);
+		const auto round = std::ranges::find(m.map.shots,ShotSource(b.body),&Shot::source);
 		assert(round!=m.map.shots.end());
 		ShotEffects test;
 		test.Add(*round);
@@ -439,7 +439,7 @@ static void manualDefenses(Game& game)
 		const auto target = view.eye+view.direction*18.f;
 		const auto box = m.map.physics.add_kinematic_box(target,{.6f,.6f,.6f});
 		game.MissionStep(1.f/60);
-		const auto round = std::ranges::find(m.map.shots,b.body,&Shot::emplacement);
+		const auto round = std::ranges::find(m.map.shots,ShotSource(b.body),&Shot::source);
 		assert(round!=m.map.shots.end() && round->team==Team::Green);
 		const auto next = b.nextShot;
 		assert(next==m.ticks+interval);
@@ -1057,10 +1057,24 @@ static void destruction(Game& game)
 	victim->character.respawn({0,0,90});
 	victim->health = 1;
 	game.shot_effects.Add({{-1,1,90},{1,0,0},Team::Tan});
+	const auto start = tank->patrol.start;
+	const int scrap = tank->spec.price/3;
+	const auto count = map.Entities().size();
+	auto shell = tank->Shell();
+	shell.origin.y += 10;
+	shell.direction = {1,0,0};
+	const auto slot = game.shot_effects.next;
+	game.shot_effects.Add(shell);
 	tank->Damage(20);
 	game.MissionStep(1.f/60);
-	assert(!victim->health && map.remains.size()==2 && tank->wrecked);
-	assert(!map.physics.cast_ray(tank->patrol.start+simplegl::Vec3{0,6,0},{0,-5,0}));
+	assert(!victim->health && map.remains.size()==2 && map.tanks.size()==4);
+	assert(map.Entities().size()+1==count && !game.mission.roster[4].tank);
+	assert(!map.physics.cast_ray(start+simplegl::Vec3{0,6,0},{0,-5,0}));
+	// Its shell must keep flying after the firing unit is freed.
+	const auto& round = game.shot_effects.projectiles[slot];
+	const float before = round.remaining;
+	game.shot_effects.Update(game.mission,1.f/60);
+	assert(round.remaining>0 && round.remaining<before);
 	assert(map.remains.front().vehicle);
 	game.strategy.center = {15,0,105};
 	game.strategy.zoom = game.strategy.targetZoom = 27;
@@ -1087,7 +1101,7 @@ static void destruction(Game& game)
 	assert(map.remains.empty() && !map.deposits.empty());
 	int value = 0;
 	for (const auto& pile : map.deposits) value += pile.worth;
-	assert(value==12+tank->spec.price/3);
+	assert(value==12+scrap);
 	game.Draw();
 	std::puts("death, launch, terrain collisions and salvage passed");
 }
@@ -1290,7 +1304,6 @@ int main(int argc, char** argv)
 		auto& tank = *m.roster[4].tank;
 		tank.patrol.previous = tank.patrol.position = tank.patrol.target = {-7,0,94};
 		m.roster[4].order = {tank.patrol.position};
-		tank.wrecked = true;
 		game.map.UpdateCollisions();
 		// Keep combat away from the route so casualties cannot mask a blockage.
 		for (unsigned i=Mission::squad; i<m.roster.size(); ++i)

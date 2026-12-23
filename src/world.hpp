@@ -31,6 +31,7 @@ class WorldEntity
 {
 public:
 	virtual ~WorldEntity() = default;
+	bool retired{};
 	virtual void Update(float seconds) = 0;
 	virtual void Draw(const DrawContext& context) const = 0;
 };

@@ -162,7 +162,7 @@ void Game::DriveTank(Player& pilot, Tank& tank, float dt)
 		const auto ray = WindowAim(tank,*rider,seat);
 		if (auto shot = rider->FireRifle(ray.origin,ray.direction*20.f,rider->buttons&Player::Aim,random))
 		{
-			shot->source = &tank;
+			shot->source = tank.colliders;
 			AddShot(*shot);
 		}
 	}

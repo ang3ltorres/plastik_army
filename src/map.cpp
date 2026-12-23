@@ -112,17 +112,15 @@ void Map::Draw(const DrawContext& context) const
 
 void Map::UpdateCollisions()
 {
+	bool casualties = false;
 	for (const auto& [vehicle, hull_body, turret_body] : tanks)
 	{
 		if (!vehicle->armor)
 		{
-			if (!vehicle->wrecked)
-			{
-				Wreck(*vehicle);
-				vehicle->wrecked = true;
-				physics.remove_kinematic_box(hull_body);
-				physics.remove_kinematic_box(turret_body);
-			}
+			Wreck(*vehicle);
+			vehicle->retired = casualties = true;
+			physics.remove_kinematic_box(hull_body);
+			physics.remove_kinematic_box(turret_body);
 			continue;
 		}
 		if (vehicle->mount || vehicle->slope!=simplegl::Vec3{})
@@ -144,5 +142,12 @@ void Map::UpdateCollisions()
 		physics.move_kinematic_box(hull_body, hull, patrol.heading);
 		physics.move_kinematic_box(turret_body, center(vehicle->parts.turret_center),
 			patrol.heading + (vehicle->Airborne() ? 0.f : vehicle->turret_yaw));
+	}
+	// Mission::Tick has released the crew. Wrecks reference the shared model
+	// and own their physics, so the vehicle no longer needs a simulation slot.
+	if (casualties)
+	{
+		std::erase_if(tanks,[](const auto& body) { return body.actor->retired; });
+		std::erase_if(entities,[](const auto& entity) { return entity->retired; });
 	}
 }
