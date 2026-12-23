@@ -17,6 +17,8 @@ The optional Python script links the existing GCC Unix Makefiles objects with a 
 ```sh
 export SDL_VIDEO_DRIVER=x11
 xvfb-run -a python3 tools/check_mission.py
+xvfb-run -a build/mission_check full
+xvfb-run -a build/mission_check limits
 xvfb-run -a build/mission_check crew
 xvfb-run -a build/mission_check camera
 xvfb-run -a build/mission_check debug
@@ -31,9 +33,9 @@ xvfb-run -a build/mission_check idle
 xvfb-run -a build/mission_check attack
 ```
 
-The short exercise checks routes to every corner, possession, all weapon selections, continuing orders, driver seats, recovery, production, land purchase, footprint rejection, both structures, flag delivery, carrier death, time expiry, result drawing and restart. The arsenal exercise tests explosive damage, friendly exclusion, projectile arcs, fire range, all new vehicles, airborne dismount refusal, hover and orbit. Traffic tests squad passage and yielding. Controls checks HQ selection, bulldozer training and travel, delayed construction, rally orders, AI builders, cancellation and builder loss. Demolition tests Supr, enemy fire, plot release and repurchase, the generator limit, collision removal and actual mesh debris through physics freeze. It verifies five HQ components and checks that the can rises above the platform. Colors reads back the first-person and held rifle pixels for all four teams. The shop exercise checks building requirements, prices, blocked exits, simultaneous repairs, driver possession, vehicle limits and AI spending.
+The short exercise checks routes to every corner, possession, all weapon selections, continuing orders, driver seats, retraining, production, land purchase, footprint rejection, both structures, flag delivery, carrier death, time expiry, result drawing and restart. The arsenal exercise tests explosive damage, friendly exclusion, projectile arcs, fire range, all new vehicles, airborne dismount refusal, hover and orbit. Traffic tests squad passage and yielding. Controls checks HQ selection, bulldozer training and travel, delayed construction, rally orders, AI builders, cancellation and builder loss. Demolition tests Supr, enemy fire, plot release and repurchase, the generator limit, collision removal and actual mesh debris through physics freeze. It verifies five HQ components and checks that the can rises above the platform. Colors reads back the first-person and held rifle pixels for all four teams. The shop exercise checks building requirements, prices, blocked exits, permanent wrecks, driver possession and AI spending. The full exercise measures 60 simulation steps with four full armies and renders 256 simultaneous casualties. This excludes rendering time from the live tick average. The limits exercise fills all 64 slots, verifies orders and deletion in the upper half of the selection mask, checks Sarge after a crew loss and exercises HQ elimination, flag cleanup and last-team victory.
 
-Full runs omit frame pacing. Idle should lose. Attack issues orders every five seconds and invests in production and supply. Both log all four scores and carrier IDs, with 99 for a flag at home. Inspect results for stalemates and pacing. The scripts do not require any specific team to win.
+Full runs omit frame pacing. Idle should lose. Attack issues orders every five seconds and invests in production and supply. Both log all four scores and carrier IDs, with -1 for a flag at home. Inspect results for stalemates and pacing. The scripts do not require any specific team to win.
 
 The camera check covers projection round trips, wheel anchoring, both mouse button orders and flight endpoints. The controls check turns a barracks toward the map edge, verifies rejection, rotates back and confirms from an oblique view.
 
@@ -57,7 +59,7 @@ SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_lan.py
 PLASTIK_TEST_CREW=1 SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_lan.py
 ```
 
-This accelerated exercise covers ownership rejection, simultaneous possession requests, direct movement and firing, builders, barracks, recruitment and formation orders. It runs 7,201 ticks and checks for divergence every 120 ticks. It needs a display and launches muted. Test across physical machines separately. Different physics builds or floating-point behavior can diverge. Late joins replay from tick zero, so startup cost grows with match age.
+This accelerated exercise covers ownership rejection, simultaneous possession requests, direct movement and firing, builders, barracks, recruitment, formation orders and elimination of the host team at tick 6,700. It runs 7,201 ticks and checks for divergence every 120 ticks. It needs a display and launches muted. Test across physical machines separately. Different physics builds or floating-point behavior can diverge. Late joins replay from tick zero, so startup cost grows with match age.
 
 The destruction exercise kills a rifleman and destroys a tank in the same tick. It checks turret and cannon flight, ray clearance at the wreck site, landing, Jolt body release at tick 600, a fixed pose through tick 3600, half coverage at tick 3690 and deletion at tick 3780. It requires the sibling simplegl branch feat/physics-debris.
 

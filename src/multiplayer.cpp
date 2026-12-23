@@ -8,13 +8,13 @@
 #include <stdexcept>
 
 using Event = simplegl::NetworkEvent;
-static constexpr unsigned protocol = 0x464c4705;
+static constexpr unsigned protocol = 0x464c4706;
 static constexpr unsigned maxTick = Mission::limit*60;
 
 // Same-build Linux LAN. Fixed-width, padding-free records, never pointers,
 // bools or serialized game objects. One ENet channel preserves total order.
 static_assert(std::endian::native==std::endian::little);
-static_assert(sizeof(Command)==24 && sizeof(Record)==32 && std::is_trivially_copyable_v<Record>);
+static_assert(sizeof(Command)==28 && sizeof(Record)==36 && std::is_trivially_copyable_v<Record>);
 static constexpr auto batchSize = simplegl::NetworkHost::max_payload/sizeof(Record);
 
 template<class T>
@@ -158,11 +158,13 @@ static unsigned Checksum(const Mission& m)
 	const auto add = [&](unsigned v) { sum = (sum^v)*16777619u; };
 	for (const auto& army : m.armies)
 	{
+		add(army.eliminated); add(unsigned(army.sargeWait*60));
 		add(unsigned(army.score)); add(unsigned(army.plastik)); add(unsigned(army.strength));
 		for (const auto& site : army.sites) add(unsigned(site.queue.size()));
 	}
 	for (const auto& unit : m.roster)
 	{
+		add(unit.enlisted);
 		if (!unit.enlisted) continue;
 		const auto at = unit.Position();
 		add(unsigned(std::lround(at.x*100))); add(unsigned(std::lround(at.z*100)));
@@ -179,7 +181,7 @@ static unsigned Checksum(const Mission& m)
 		add(unsigned(b.health)); add(b.facing); add(unsigned(b.type));
 		add(unsigned(b.point.x+160)); add(unsigned(b.point.z+110));
 	}
-	for (const auto& flag : m.map.flags) add(unsigned(flag.carrier.value_or(255)));
+	for (const auto& flag : m.map.flags) add(unsigned(flag.carrier.value_or(m.roster.size())));
 	for (int owner : m.owners) add(unsigned(owner));
 	return sum;
 }

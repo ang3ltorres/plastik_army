@@ -21,7 +21,8 @@ void Game::Submit(Command command)
 	if (!command.Valid()) return;
 	if (command.action<Action::Take)
 		for (int i=0;i<Mission::squad;++i)
-			if (mission.roster[unsigned(First()+i)].selected) command.selection |= 1u<<i;
+			if (mission.roster[unsigned(First()+i)].selected)
+				(i<32 ? command.selection : command.upper) |= 1u<<(i%32);
 	if (multiplayer.Online()) multiplayer.Submit(command);
 	else Execute(0,command);
 }
@@ -37,7 +38,7 @@ void Game::Formation(int side, Command command)
 	int n = 0;
 	const auto chosen = [&](int i) {
 		const auto& u = m.roster[unsigned(i)];
-		return (command.selection & (1u<<(i%Mission::squad))) && u.enlisted && !u.pilot && !u.Passenger();
+		return (command.Mask() & (1ULL<<(i%Mission::squad))) && u.Alive() && !u.pilot && !u.Passenger();
 	};
 	for (int i=side*Mission::squad;i<(side+1)*Mission::squad;++i)
 		if (chosen(i)) ++n;
@@ -88,7 +89,7 @@ static void StrategicOrder(Game& game, int side, Command command)
 		for (int i=0;i<Mission::squad;++i)
 		{
 			auto& u = m.roster[unsigned(side*Mission::squad+i)];
-			if (!(command.selection & (1u<<i)) || u.pilot || u.Passenger() || !u.Alive()) continue;
+			if (!(command.Mask() & (1ULL<<i)) || u.pilot || u.Passenger() || !u.Alive()) continue;
 			m.CancelWork(u);
 			u.order = {u.Position()};
 			u.soldier->brain.velocity = {};
@@ -96,7 +97,7 @@ static void StrategicOrder(Game& game, int side, Command command)
 		}
 		m.Notify("Hold position");
 		break;
-	case Action::Delete: m.KillSelected(unsigned(side),command.selection); break;
+	case Action::Delete: m.KillSelected(unsigned(side),command.Mask()); break;
 	case Action::Demolish:
 		if (unsigned(arg)<m.buildings.size() && m.buildings[unsigned(arg)].side==side)
 			m.DamageBuilding(unsigned(arg),m.buildings[unsigned(arg)].health);
@@ -109,7 +110,7 @@ static void StrategicOrder(Game& game, int side, Command command)
 		auto& site = army.Site(order.vehicle ? Factory(*order.vehicle) : Facility::Barracks);
 		if (!site.built) return;
 		if (site.Full()) m.Notify("Production queue full");
-		else if (!army.HasSlot(order)) m.Notify("Unit slots full");
+		else if (!army.HasSlot()) m.Notify("Unit slots full");
 		else if (army.plastik<order.Cost()) m.Notify("Need "+std::to_string(order.Cost())+" PLASTIK");
 		else if (!order.vehicle) m.Recruit(side);
 		else if (!m.Purchase(side,*order.vehicle,site.rally)) m.Notify("Choose a clear rally point");
@@ -133,7 +134,7 @@ static void StrategicOrder(Game& game, int side, Command command)
 	case Action::Build:
 	{
 		const auto type = Structure(arg);
-		if (m.Build(side,point,type,false,command.selection,unsigned(command.target))) m.Notify("Bulldozer dispatched");
+		if (m.Build(side,point,type,false,command.Mask(),unsigned(command.target))) m.Notify("Bulldozer dispatched");
 		else if (type==Structure::Generator && m.GeneratorCount(point)>=Mission::generatorLimit)
 			m.Notify("This plot already has four generators");
 		else if (type>=Structure::Garage && army.Site(SiteType(type)).built) m.Notify("You already have this building");
@@ -150,6 +151,7 @@ void Game::Execute(unsigned slot, Command command)
 	const bool local = slot==m.localSlot;
 	auto& player = *m.pilots[slot];
 	const unsigned side = unsigned(player.team);
+	if (m.armies[side].eliminated) return;
 	if (command.action==Action::Take)
 	{
 		if (player.controlled>=0) return;

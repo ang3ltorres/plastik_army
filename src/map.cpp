@@ -46,7 +46,8 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets) :
 
 Map::Map(simplegl::Renderer3D& renderer, const std::string& assets, const simplegl::MeshData& terrain_data) :
 	terrain(renderer.create_mesh(terrain_data)),
-	physics(1536u, terrain_data),
+	// Allow simultaneous ten-part ragdolls for all four armies plus buildings.
+	physics(4096u, terrain_data),
 	navigation(physics, {-160,0,-110},161,111,2.f),
 	cube(renderer.create_mesh(make_unit_cube())),
 	soldier(renderer, (assets + "sarge.glb").c_str()),
@@ -92,16 +93,14 @@ void Map::UpdateCollisions()
 {
 	for (const auto& [vehicle, hull_body, turret_body] : tanks)
 	{
-		// Park both colliders away from play. Moving them across the map on
-		// respawn would sweep through soldiers and launch riders.
 		if (!vehicle->armor)
 		{
 			if (!vehicle->wrecked)
 			{
 				Wreck(*vehicle);
 				vehicle->wrecked = true;
-				physics.set_kinematic_pose(hull_body,{0,-500,0},0);
-				physics.set_kinematic_pose(turret_body,{0,-510,0},0);
+				physics.remove_kinematic_box(hull_body);
+				physics.remove_kinematic_box(turret_body);
 			}
 			continue;
 		}
@@ -112,12 +111,6 @@ void Map::UpdateCollisions()
 			return patrol.position + right * offset.x + forward * offset.z + simplegl::Vec3{0, offset.y, 0};
 		};
 		const auto hull = center(vehicle->parts.hull_center);
-		if (vehicle->wrecked)
-		{
-			vehicle->wrecked = false;
-			physics.set_kinematic_pose(hull_body,hull,patrol.heading);
-			physics.set_kinematic_pose(turret_body,center(vehicle->parts.turret_center),patrol.heading+vehicle->turret_yaw);
-		}
 		physics.move_kinematic_box(hull_body, hull, patrol.heading);
 		physics.move_kinematic_box(turret_body, center(vehicle->parts.turret_center),
 			patrol.heading + vehicle->turret_yaw);

@@ -61,7 +61,7 @@ public:
 	simplegl::Vec3 spawn;
 	static constexpr int full_health = 4, capacity = 30, reserves = 4;
 	int health = full_health, rounds = capacity, magazines = reserves;
-	float reload{}, cooldown{}, recovery{}, recoil{};
+	float reload{}, cooldown{}, recoil{};
 	bool jump_requested{};
 	std::optional<simplegl::Vec3> fallen;
 	simplegl::Vec3 lastHit{};
@@ -71,6 +71,7 @@ public:
 	virtual void Hit();
 	virtual void Kill();
 	void Reload();
+	void ResetAt(simplegl::Vec3 point);
 	void Tick(float seconds);
 	[[nodiscard]] std::optional<Shot> FireRifle(simplegl::Vec3 eye, simplegl::Vec3 aim,
 		bool aiming, std::minstd_rand& random);

@@ -44,6 +44,10 @@ static void Commands(Game& game)
 		assert(m.armies[m.Side()].sites[0].built);
 		if (leader) game.Submit({Action::Train});
 		break;
+	case 6700:
+		// Losing the host's HQ must leave the shared clock running.
+		if (!m.localSlot) game.Submit({Action::Demolish,int(m.armies[0].sites[3].building)});
+		break;
 	case 3250:
 		assert(m.armies[m.Side()].strength==5);
 		if (leader)
@@ -90,7 +94,17 @@ static void CrewCommands(Game& game)
 		if (role>=2) game.Submit({Action::Release});
 	}
 	if (m.ticks==860 && role==1) game.Submit({Action::Shoot});
-	if (m.ticks==960) assert(heli.shells==heli.spec.capacity-2);
+	if (m.ticks==960)
+	{
+		if (heli.shells!=heli.spec.capacity-2)
+		{
+			std::fprintf(stderr,"Slot %u saw %d shells at tick %d\n",m.localSlot,heli.shells,m.ticks);
+			for (const auto& item : game.multiplayer.history)
+				if (item.command.action==Action::Shoot || item.command.action==Action::Release)
+					std::fprintf(stderr,"Tick %u slot %u action %u\n",item.tick,item.slot,unsigned(item.command.action));
+		}
+		assert(heli.shells==heli.spec.capacity-2);
+	}
 }
 
 int main(int argc,char** argv)
@@ -137,14 +151,22 @@ int main(int argc,char** argv)
 			game.MissionStep(1.f/60);
 		}
 		lan.Publish(game);
-		SDL_Delay(lan.Client() ? 1 : 3);
+		// The crew script schedules remote actions only 80 ticks apart.
+		// Give the eight local processes time to submit between checkpoints.
+		SDL_Delay(lan.Client() ? 1 : crew ? 16 : 3);
 	}
-	if (!crew) for (const auto& army : m.armies) assert(army.strength==5 && army.plants==1);
+	if (!crew)
+	{
+		assert(!m.Finished() && m.armies[0].eliminated && !m.armies[0].strength);
+		for (unsigned i=1;i<4;++i) assert(!m.armies[i].eliminated && m.armies[i].plants==1);
+	}
 	if (!lan.Client())
 		while (lan.connected!=1 && SDL_GetTicks()<deadline)
 		{
 			lan.Poll(game);
-			SDL_Delay(lan.Client() ? 1 : 3);
+			// The crew script schedules remote actions only 80 ticks apart.
+		// Give the eight local processes time to submit between checkpoints.
+		SDL_Delay(lan.Client() ? 1 : crew ? 16 : 3);
 		}
 	std::printf("slot %u passed %d ticks\n",m.localSlot+1,m.ticks);
 }

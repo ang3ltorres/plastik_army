@@ -1,6 +1,7 @@
 #pragma once
 
 #include "map.hpp"
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -13,7 +14,7 @@ inline constexpr Facility Factory(VehicleKind kind)
 }
 inline constexpr int Cost(Structure type)
 {
-	if (type==Structure::HQ) return 120;
+	if (type==Structure::HQ) return 0;
 	return type==Structure::Depot ? 45 : type==Structure::Garage ? 70 : type==Structure::Airfield ? 90 : 60;
 }
 inline constexpr Facility SiteType(Structure type)
@@ -76,13 +77,14 @@ struct ProductionSite
 struct Force
 {
 	int score{}, plastik = 400, kills{};
-	static constexpr int vehicleSlots = 4, builderSlots = 2;
+	bool eliminated{};
+	int trained{};
+	float sargeWait{};
 	int strength = 3, plants{}, purchases{}, builders{};
 	float boost{};
 	std::array<ProductionSite,4> sites{};
 	ProductionSite& Site(Facility id) { return sites[unsigned(id)]; }
-	bool HasSlot(Recruitment order) const;
-	bool CanRecruit() const { return HasSlot({}); }
+	bool HasSlot() const;
 	void Enqueue(Recruitment order);
 };
 
@@ -113,7 +115,7 @@ struct SquadMember
 	Tank* tank{};
 	Order order;
 	std::optional<Construction> work;
-	bool enlisted{}, selected{}, lost{};
+	bool enlisted{}, selected{};
 	unsigned Seat() const;
 	bool Passenger() const { return tank && tank->Seats() && tank->crew[0]!=this; }
 	unsigned groups{};
@@ -121,7 +123,7 @@ struct SquadMember
 	[[nodiscard]] simplegl::Vec3 Position() const;
 };
 
-// Roster indices are stable for a whole round, including casualties and production.
+// Each team owns a 64-bit selection mask. Only vacant slots may be reused.
 struct Mission
 {
 	static constexpr int limit = 720, target = 8;
@@ -135,7 +137,7 @@ struct Mission
 	static constexpr unsigned generatorLimit = 4;
 	std::array<unsigned,columns*rows> generators{};
 	unsigned GeneratorCount(simplegl::Vec3 point) const;
-	void KillSelected(unsigned side, unsigned mask);
+	void KillSelected(unsigned side, std::uint64_t mask);
 	std::vector<Building> buildings;
 	std::vector<unsigned char> terrainCells, vehicleCells;
 	void Construct(unsigned side, Structure type, simplegl::Vec3 point, unsigned turns = 0);
@@ -143,8 +145,10 @@ struct Mission
 	void DamageBuilding(std::size_t index, int damage);
 	void Strike(Team attacker, std::optional<std::size_t> body, simplegl::Vec3 hit, int damage, float blast);
 	void Rebuild(unsigned side);
+	void Eliminate(unsigned side);
+	void Casualty(unsigned id);
 	bool CanBuild(int side, simplegl::Vec3 point, Structure type, const SquadMember* worker = nullptr, unsigned turns = 0) const;
-	SquadMember* Builder(unsigned side, std::optional<unsigned> mask = {});
+	SquadMember* Builder(unsigned side, std::optional<std::uint64_t> mask = {});
 	void Work(SquadMember& member, float dt);
 	void CancelWork(SquadMember& member);
 	std::array<Force,4> armies{};
@@ -153,7 +157,7 @@ struct Mission
 	static simplegl::Vec3 Center(int tile);
 	bool Buy(int side, simplegl::Vec3 point, bool preview = false);
 	bool Build(int side, simplegl::Vec3 point, Structure type = Structure::Generator, bool preview = false,
-		std::optional<unsigned> mask = {}, unsigned turns = 0);
+		std::optional<std::uint64_t> mask = {}, unsigned turns = 0);
 	void ServiceDepots();
 	bool Carrying(int index) const;
 	Map& map;

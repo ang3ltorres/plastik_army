@@ -14,7 +14,7 @@ The host presses Enter to start. Players may join during the round. Computers ru
 
 ## Scoring
 
-Send a soldier into an opposing base's dashed ring. One runner picks up the flag and heads home. A carried flag has a gold outline in command view. In direct control follow the HOME bearing. Returning it to your own ring scores one point and awards 25 PLASTIK, even when your own flag is away. Carriers cannot board. Killing a carrier instantly returns the flag. First to 8 wins, otherwise the highest score after 12 minutes wins. Tied leaders draw. Enter restarts after the result in solo play.
+Send a soldier into an opposing base's dashed ring. One runner picks up the flag and heads home. A carried flag has a gold outline in command view. In direct control follow the HOME bearing. Returning it to your own ring scores one point and awards 25 PLASTIK, even when your own flag is away. Carriers cannot board. Killing a carrier instantly returns the flag. Win by keeping the last HQ standing, capturing eight flags or leading the surviving teams after 12 minutes. Tied leaders draw. Enter restarts after the result in solo play.
 
 For a solo opening, click the green HQ, then Bulldozer. After 12 seconds press 7, then N and click a green preview near the southeast of your starting plots. Wait for the bulldozer to arrive and finish the barracks. Send squad 1 north to Tan and train reinforcements for squad 2. Keep Sarge at home or lead a raid toward Gray. Take over a runner with Tab. A second Tab returns to command. Ordinary riflemen resume the flag run. A group movement order leaves the carrier heading home. Select just the carrier to reroute them.
 
@@ -39,7 +39,7 @@ For a solo opening, click the green HQ, then Bulldozer. After 12 seconds press 7
 | B | Buy land |
 | 7 | Select bulldozers |
 | G, T | Order generator or depot construction |
-| N, J | Order barracks or replacement HQ construction |
+| N | Order barracks construction |
 | Supr / Delete | Kill selected units or demolish a selected building in command view |
 | C, F | Possess Sarge, resupply |
 | V, Y | Place garage, place airfield |
@@ -55,26 +55,30 @@ Click the friendly production building and choose a unit along the bottom. Right
 
 | Building | Construction cost | Orders and training time |
 | --- | --- | --- |
-| HQ | Included, replacement costs 120 PLASTIK | Bulldozer 50 PLASTIK, 12 seconds |
+| HQ | Included, irreplaceable | Bulldozer 50 PLASTIK, 12 seconds |
 | Barracks | 60 PLASTIK | Rifleman 40 PLASTIK, 12 seconds |
 | Garage | 70 PLASTIK | Tank 90, 24 seconds or jeep 55, 16 seconds |
 | Airfield | 90 PLASTIK | Helicopter 85 or plane 100, both 24 seconds |
 
-Each team can operate all four production lines concurrently with one of each production building. Leave a clear departure lane along the arrow. Each team can field 12 infantry including Sarge, four combat vehicles with crews and two unmanned bulldozers.
+Each team can operate all four production lines concurrently with one of each production building. Leave a clear departure lane along the arrow. Each team has 64 slots shared across infantry, crewed vehicles and unmanned bulldozers. A new vehicle and its starting driver take one slot together. Extra passengers keep their infantry slots. The HUD shows active units. Queued orders and a recovering Sarge also reserve space.
+
+Only Sarge respawns. He returns on foot at HQ after 30 seconds with full health and his M-60, including after dying aboard a vehicle. Other casualties free their slots permanently. Train replacements at the corresponding production building.
 
 ## Construction and demolition
 
 Select an idle bulldozer to open construction commands. A green ghost indicates a potential site. Red indicates a blocked, unaffordable or unowned site. A confirmed order reserves the PLASTIK. The bulldozer drives into position and spends 8 seconds building a generator or depot, or 14 seconds on a production building. H, a new move order, loss of the builder or invalidation of the site cancels work and refunds the cost.
 
-Right-click an enemy structure with troops selected to attack it. Enemy forces can also attack your buildings. Destruction removes the collider and services immediately. Pending training orders are refunded. Destroying the last building centered in a plot releases it for purchase. Units and buildings destroyed with Supr give no enemy kill credit. The regular unit recovery rules apply. Buildings require manual reconstruction. Keep a spare bulldozer safe, since losing the HQ and every working bulldozer cuts off construction.
+Right-click an enemy structure with troops selected to attack it. Enemy forces can also attack your buildings. Destruction removes the collider and services immediately. Pending training orders are refunded. Destroying the last building centered in a plot releases it for purchase. Units and buildings destroyed with Supr give no enemy kill credit.
+
+Destroying an HQ, including with Supr, immediately eliminates the team. Its army, buildings, queues, income and flag leave play. Occupied plots become neutral. Any enemy flags held by that team return home. Solo play ends in defeat if Green loses its HQ. Eliminated LAN players spectate until the match ends. Keep the host connected.
 
 ## Territory and PLASTIK
 
 Each team starts with 400 PLASTIK and four 20 × 20 plots around its base. B buys a free plot sharing an edge with owned land for 25. Place anywhere on clear owned ground. The entire foundation must fit. Left click confirms a green preview and right click cancels. Buildings block routes and take damage. Up to four generators can occupy a plot, counted by the position of their centers.
 
-- A generator costs 60. Each adds three to the base income of two every five seconds. Each cuts new casualty waits by two seconds, down to 18 from 32.
+- A generator costs 60. Each adds three to the base income of two every five seconds.
 - A depot costs 45. Its ring restores one health and one spare magazine to nearby friendly infantry every five seconds. Grounded vehicles gain two armor and one spare. Overlapping zones never stack.
-- Infantry knockouts pay three and crewed vehicle kills pay ten. A recruit costs 40 and takes 12 seconds. A full field resupply costs 30 with a 35-second cooldown. Infantry recovery needs a barracks. Wrecked vehicles return after 45 seconds when a matching factory is standing and its exit is clear.
+- Infantry knockouts pay three and crewed vehicle kills pay ten. A recruit costs 40 and takes 12 seconds. A full field resupply costs 30 with a 35-second cooldown.
 
 ## Direct control
 

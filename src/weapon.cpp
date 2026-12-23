@@ -25,6 +25,11 @@ void ShotEffects::Update(Mission& mission, float seconds)
 		}
 
 		projectile.previous = projectile.position;
+		if (mission.armies[unsigned(projectile.team)].eliminated)
+		{
+			projectile.remaining = 0;
+			continue;
+		}
 		const auto& spec = Spec(projectile.weapon);
 		const float distance = std::min(spec.speed * seconds, projectile.remaining);
 		projectile.direction.y -= spec.gravity*seconds/spec.speed;

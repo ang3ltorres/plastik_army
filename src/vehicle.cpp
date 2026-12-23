@@ -66,15 +66,6 @@ Tank::Tank(const TankModel& model, simplegl::Vec3 position, VehicleKind type) :
 {
 }
 
-void Tank::Restore()
-{
-	armor = spec.armor;
-	shells = spec.capacity;
-	magazines = 3;
-	reload = repair = 0;
-	patrol.previous = patrol.target = patrol.position = patrol.start;
-}
-
 void Tank::Update(float seconds)
 {
 	if (reload > 0 && (reload -= seconds) <= 0) { shells = spec.capacity; reload = 0; }
@@ -104,7 +95,6 @@ void Tank::Damage(int amount)
 {
 	if (!armor) return;
 	armor = std::max(0, armor-amount);
-	if (!armor) repair = 45.f;
 }
 
 simplegl::Mat4 Tank::CannonTransform(const simplegl::Mat4& hull, float yaw) const

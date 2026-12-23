@@ -165,25 +165,28 @@ void ArmyMen::Kill()
 	if (!health) return;
 	health = 0;
 	fallen = character.feet();
-	recovery = 3.f;
 	jump_requested = false;
 	character.set_external_position(spawn - simplegl::Vec3{0,100,0});
 }
 
+void ArmyMen::ResetAt(simplegl::Vec3 point)
+{
+	spawn = point;
+	health = MaxHealth();
+	inventory = {};
+	equipped_weapon = sarge ? Weapon::M60 : Weapon::Rifle;
+	rounds = Spec(equipped_weapon).capacity;
+	magazines = reserves;
+	cooldown = recoil = reload = 0;
+	attacker = team;
+	jump_requested = false;
+	motion = Motion::Standing;
+	character.set_external_position(point, StanceFor(motion).capsule);
+	character.respawn(point);
+}
+
 void ArmyMen::Tick(float seconds)
 {
-	if (recovery > 0 && (recovery -= seconds) <= 0)
-	{
-		health = MaxHealth();
-		inventory = {};
-		equipped_weapon = sarge ? Weapon::M60 : Weapon::Rifle;
-		rounds = Spec(equipped_weapon).capacity;
-		magazines = reserves;
-		cooldown = recoil = reload = recovery = 0;
-		motion = Motion::Standing;
-		character.set_external_position(spawn, StanceFor(motion).capsule);
-		character.respawn(spawn);
-	}
 	if (reload > 0 && (reload -= seconds) <= 0)
 	{
 		reload = 0;

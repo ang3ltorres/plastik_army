@@ -25,12 +25,6 @@ bool Mission::Buy(int side, Vec3 p, bool preview)
 {
 	const int tile = Tile(p);
 	if (tile < 0 || owners[unsigned(tile)] >= 0 || armies[unsigned(side)].plastik < 25) return false;
-	// A team that lost its final plot can reclaim its original HQ tile.
-	if (tile==Tile(map.flags[unsigned(side)].home) && std::ranges::find(owners,side)==owners.end())
-	{
-		if (!preview) { owners[unsigned(tile)] = side; armies[unsigned(side)].plastik -= 25; }
-		return true;
-	}
 	for (int neighbor : {tile-1,tile+1,tile-columns,tile+columns})
 	{
 		if (neighbor < 0 || neighbor >= int(owners.size()) || std::abs(neighbor%columns-tile%columns)>1 ||
@@ -68,6 +62,7 @@ bool Mission::CanBuild(int side, Vec3 point, Structure type, const SquadMember* 
 {
 	const Vec3 p = Snap(point,type);
 	const auto& force = armies[unsigned(side)];
+	if (force.eliminated || type==Structure::HQ) return false;
 	const bool paid = worker && worker->work;
 	if (!paid && force.plastik < Cost(type)) return false;
 	if (type==Structure::Generator && GeneratorCount(p)>=generatorLimit) return false;
@@ -85,7 +80,7 @@ bool Mission::CanBuild(int side, Vec3 point, Structure type, const SquadMember* 
 		if (tile<0 || owners[unsigned(tile)]!=side || terrainCells[unsigned(tracks.Index(at))]) return false;
 	}
 	for (const auto& flag : map.flags)
-		if (Range(flag.home,p)<radius+5) return false;
+		if (!armies[unsigned(flag.team)].eliminated && Range(flag.home,p)<radius+5) return false;
 	for (const auto& army : armies)
 		for (const auto& site : army.sites)
 			if (site.built && (Overlap(site.yard,4,p,radius) || (factory && Range(site.yard,yard)<16))) return false;
@@ -118,19 +113,19 @@ bool Mission::CanBuild(int side, Vec3 point, Structure type, const SquadMember* 
 	return type!=Structure::Generator || GeneratorCount(p)+pending<generatorLimit;
 }
 
-SquadMember* Mission::Builder(unsigned side, std::optional<unsigned> mask)
+SquadMember* Mission::Builder(unsigned side, std::optional<std::uint64_t> mask)
 {
 	for (unsigned i=side*squad; i<(side+1)*squad; ++i)
 	{
 		auto& u = roster[i];
-		const bool chosen = mask ? (*mask & (1u<<(i%squad)))!=0 : !Human(side) || u.selected;
+		const bool chosen = mask ? (*mask & (1ULL<<(i%squad)))!=0 : !Human(side) || u.selected;
 		if (chosen && u.Alive() && u.tank && u.tank->Builder() && !u.work && !u.pilot)
 			return &u;
 	}
 	return nullptr;
 }
 
-bool Mission::Build(int side, Vec3 p, Structure type, bool preview, std::optional<unsigned> mask, unsigned turns)
+bool Mission::Build(int side, Vec3 p, Structure type, bool preview, std::optional<std::uint64_t> mask, unsigned turns)
 {
 	p = Snap(p,type);
 	auto* worker = Builder(unsigned(side),mask);
@@ -202,19 +197,6 @@ void Mission::Construct(unsigned side, Structure type, Vec3 p, unsigned turns)
 	const auto direction = Front(building.facing);
 	site.yard = p+direction*14;
 	site.rally = Ground(site.yard+direction*19,true);
-	if (type==Structure::Barracks)
-	{
-		// Move reserve and recovery positions with the new barracks.
-		for (unsigned slot=0;slot<squad;++slot)
-		{
-			const float lane = slot==0 ? -10.f : slot==1 ? -1.f : slot==2 ? 8.f : -7.f+2.f*float((slot-3)%7);
-			const auto spawn = p+direction*(slot>=10 ? 10.f : 8.f)+Front(building.facing+1)*lane;
-			map.units[side*squad+slot]->spawn = Ground(spawn)+Vec3{0,.05f,0};
-		}
-		for (auto& player : pilots)
-			if (player->controlled>=0 && player->team==Team(side))
-				player->spawn = roster[unsigned(player->controlled)].soldier->spawn;
-	}
 }
 
 // Start with terrain only. Removing one building must preserve overlapping clearances.
@@ -267,6 +249,11 @@ void Mission::DamageBuilding(std::size_t index, int damage)
 		for (const auto& order : site.queue) force.plastik += order.Cost();
 		site = {};
 	}
+	if (b.type==Structure::HQ)
+	{
+		Eliminate(unsigned(b.side));
+		return;
+	}
 	bool empty = false;
 	for (int i=0;i<int(owners.size());++i)
 	{
@@ -311,15 +298,57 @@ void Mission::Rebuild(unsigned side)
 	}
 	if (!Builder(side)) return;
 	const auto home = map.flags[side].home;
-	const auto type = !hq.built ? Structure::HQ : !force.sites[0].built ? Structure::Barracks :
+	const auto type = !force.sites[0].built ? Structure::Barracks :
 		!force.plants ? Structure::Generator : Structure::Depot;
 	if (type==Structure::Depot) return;
-	const auto preferred = type==Structure::HQ ? Map::Headquarters(Team(side)) :
-		type==Structure::Barracks ? Vec3{home.x<0 ? -127.f : 127.f,0,home.z<0 ? -99.f : 99.f} :
+	const auto preferred = type==Structure::Barracks ? Vec3{home.x<0 ? -127.f : 127.f,0,home.z<0 ? -99.f : 99.f} :
 		Vec3{home.x<0 ? -154.f : 154.f,0,home.z<0 ? -100.f : 100.f};
 	if (owners[unsigned(Tile(preferred))]<0) Buy(int(side),preferred);
 	if (std::ranges::find(owners,int(side))==owners.end()) Buy(int(side),home);
 	if (Build(int(side),preferred,type)) return;
 	for (int tile=0;tile<int(owners.size());++tile)
 		if (owners[unsigned(tile)]==int(side) && Build(int(side),Center(tile),type)) return;
+}
+
+// Losing the HQ retires the whole faction in one simulation step. Keep
+// building and roster indices stable for in-flight orders and LAN replay.
+void Mission::Eliminate(unsigned side)
+{
+	auto& force = armies[side];
+	force.eliminated = true;
+	for (auto& body : map.tanks)
+		if (unsigned(body.actor->team)==side) body.actor->Damage(body.actor->armor);
+	for (unsigned i=side*squad;i<(side+1)*squad;++i)
+	{
+		auto& member = roster[i];
+		if (!member.enlisted) continue;
+		if (member.pilot) Release(*member.pilot);
+		auto& unit = *member.soldier;
+		unit.Kill();
+		unit.health = 0;
+		unit.parked = true;
+		member = {};
+		member.soldier = &unit;
+	}
+	for (auto& b : buildings)
+	{
+		if (!b.health || unsigned(b.side)!=side) continue;
+		b.health = 0;
+		map.physics.remove_kinematic_box(b.body);
+		map.Shatter(b.point,Team(side),b.type,b.facing);
+		if (b.type==Structure::Generator) --generators[unsigned(Tile(b.point))];
+	}
+	for (auto& owner : owners) if (owner==int(side)) owner = -1;
+	for (auto& flag : map.flags)
+		if (unsigned(flag.team)==side || (flag.carrier && *flag.carrier/squad==side))
+		{
+			flag.carrier.reset();
+			flag.position = flag.home;
+		}
+	force.sites = {};
+	force.sargeWait = force.boost = 0;
+	force.strength = force.builders = force.purchases = force.plants = force.plastik = 0;
+	RefreshRoutes();
+	Plan();
+	Notify(side==Side() ? "HQ destroyed   /   Team eliminated" : "Enemy HQ destroyed   /   Team eliminated");
 }

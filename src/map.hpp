@@ -33,7 +33,7 @@ public:
 	void Draw(const DrawContext& context) const;
 
 	Map(simplegl::Renderer3D& renderer, const std::string& asset_directory, const simplegl::MeshData& terrain_data);
-	static constexpr int teamSize = 18;
+	static constexpr int teamSize = 64;
 	void Deploy();
 	static simplegl::Vec3 Headquarters(Team team);
 	Tank& SpawnVehicle(Team team, VehicleKind kind, simplegl::Vec3 start);

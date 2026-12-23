@@ -77,6 +77,7 @@ void Game::OrderAt(Vec3 point, int focus, int structure)
 {
 	for (auto& flag : map.flags)
 	{
+		if (mission.armies[unsigned(flag.team)].eliminated) continue;
 		if (focus >= 0 || structure>=0) break;
 		const auto p = Project(flag.home);
 		if (!strategy.Scale(flag.home)) continue;
@@ -102,7 +103,7 @@ void Game::SelectGroup(unsigned group, bool save)
 			if (u.selected) u.groups |= group;
 			else u.groups &= ~group;
 		}
-		else u.selected = u.enlisted && (!group || (u.groups & group));
+		else u.selected = u.Alive() && !u.Passenger() && (!group || (u.groups & group));
 	}
 	if (save) mission.Notify("Group saved");
 }
@@ -113,7 +114,7 @@ void Game::DebugSpawn(Vec3 point)
 	if (!cheats || multiplayer.Online() || !m.Strategic()) return;
 	Recruitment order;
 	if (debugChoice) order.vehicle = VehicleKind(debugChoice-1);
-	if (!m.armies[m.Side()].HasSlot(order)) { m.Notify("Unit slots full"); return; }
+	if (!m.armies[m.Side()].HasSlot()) { m.Notify("Unit slots full"); return; }
 	const auto& grid = order.vehicle ? m.tracks : map.navigation;
 	const int cell = grid.Index(point);
 	const auto at = grid.Position(cell);
@@ -234,7 +235,6 @@ void Game::CommandAction(int button)
 	case 6: placement = Placement::Garage; break;
 	case 7: placement = Placement::Airfield; break;
 	case 8: placement = Placement::Barracks; break;
-	case 9: placement = Placement::HQ; break;
 	case 10:
 		SelectGroup(64,false);
 		if (!mission.armies[mission.Side()].builders) mission.Notify("Select HQ and train a bulldozer");
@@ -322,6 +322,8 @@ bool Game::MissionEvent(const SDL_Event& event)
 		SDL_SetWindowRelativeMouseMode(window,false);
 		return true;
 	}
+	const bool spectating = m.armies[m.Side()].eliminated;
+	if (spectating && key && code!=SDL_SCANCODE_HOME) return true;
 	if (code == SDL_SCANCODE_TAB) { debugMenu=false; ToggleControl(); return true; }
 	if (!m.Strategic())
 	{
@@ -354,13 +356,12 @@ bool Game::MissionEvent(const SDL_Event& event)
 		}
 		else Submit({Action::Delete});
 		break;
-	case SDL_SCANCODE_J: CommandAction(9); break;
 	case SDL_SCANCODE_N: CommandAction(8); break;
 	case SDL_SCANCODE_V: CommandAction(6); break;
 	case SDL_SCANCODE_Y: CommandAction(7); break;
 	case SDL_SCANCODE_C:
 		if (m.roster[unsigned(First())].Alive()) ToggleControl(First());
-		else m.Notify("Sarge recovering at the barracks");
+		else m.Notify("Sarge returns at HQ");
 		break;
 	case SDL_SCANCODE_Q: SelectGroup(0,false); break;
 	case SDL_SCANCODE_HOME: strategy = {}; dragging = false; break;
@@ -444,7 +445,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 			return true;
 		}
 	}
-	if (strategy.drag!=Drag::None || strategy.rightDown) return true;
+	if (spectating || strategy.drag!=Drag::None || strategy.rightDown) return true;
 	mouse = right ? strategy.rightStart : cursor;
 	const bool activate = click || right;
 	if (debugMenu)
@@ -475,7 +476,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 		if (selectedSite) Train(TrainingOption(button));
 		else if (m.Builder(m.Side()))
 		{
-			constexpr int actions[]{0,1,2,6,7,8,9,5};
+			constexpr int actions[]{0,1,2,6,7,8,5};
 			CommandAction(actions[button]);
 		}
 		else
@@ -566,10 +567,15 @@ void Game::MissionStep(float dt)
 		PlayImpact(impact);
 	}
 	m.Tick(dt);
-	if (direct && m.Strategic())
+	if (m.armies[m.Side()].eliminated)
+	{
+		placement = Placement::None;
+		debugMenu = dragging = patrolOrder = false;
+	}
+	if ((direct || vehicle) && m.Strategic())
 	{
 		SyncControl();
-		m.Notify("Unit lost  /  returning to command");
+		if (!m.armies[m.Side()].eliminated) m.Notify("Unit lost  /  returning to command");
 		SDL_SetWindowRelativeMouseMode(window,false);
 	}
 	for (auto& shot : map.shots) AddShot(shot);

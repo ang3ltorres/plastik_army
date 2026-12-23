@@ -29,6 +29,7 @@ void Game::DrawMission(const DrawContext& context)
 	};
 	for (auto& flag : map.flags)
 	{
+		if (m.armies[unsigned(flag.team)].eliminated) continue;
 		const auto color = TeamColor(flag.team);
 		context.DrawMesh(map.ring,simplegl::translation(flag.home)*simplegl::scaling({.64f,1,.64f}),color);
 		block(flag.home,{4,.2f,4},color);
@@ -211,6 +212,7 @@ void Game::DrawPanel(const DrawContext& context)
 		}
 		for (auto& flag : map.flags)
 		{
+			if (m.armies[unsigned(flag.team)].eliminated) continue;
 			const auto p = Project(flag.position);
 			const auto color = colors[unsigned(flag.team)];
 			const float y = p.y + (flag.carrier || flag.position.z < 0 ? -24.f : 0.f);
@@ -263,8 +265,8 @@ void Game::DrawPanel(const DrawContext& context)
 			"Buy a neighboring plot  /  Left click confirm  /  Right click cancel" :
 			"Build on your land  /  Left click confirm  /  Right click cancel",gold);
 		else text(mid,539,buf,patrolOrder ? gold : paper);
-		const char* construction[]{"G   Generator","T   Depot","B   Buy land","V   Garage","Y   Airfield","N   Barracks","J   HQ","Tab   Drive"};
-		const char* prices[]{"60 PLASTIK","45 PLASTIK","25 PLASTIK","70 PLASTIK","90 PLASTIK","60 PLASTIK","120 PLASTIK","Direct"};
+		const char* construction[]{"G   Generator","T   Depot","B   Buy land","V   Garage","Y   Airfield","N   Barracks","Tab   Drive"};
+		const char* prices[]{"60 PLASTIK","45 PLASTIK","25 PLASTIK","70 PLASTIK","90 PLASTIK","60 PLASTIK","Direct"};
 		const char* commands[]{"B   Buy land","F   Resupply","P   Patrol","Tab   Possess","7   Builders"};
 		const char* hints[]{"25 PLASTIK","30 PLASTIK","Right click","Double click","Train at HQ"};
 		const bool building = m.Builder(m.Side())!=nullptr;
@@ -281,7 +283,7 @@ void Game::DrawPanel(const DrawContext& context)
 				const auto& site = army.sites[unsigned(*selectedSite)];
 				const auto order = TrainingOption(i);
 				name = order.vehicle ? order.Name() : "R   Rifleman";
-				const bool full = !army.HasSlot(order);
+				const bool full = !army.HasSlot();
 				color = full || site.Full() || army.plastik<order.Cost() ? Color{170,176,177} : gold;
 				std::snprintf(buf,sizeof buf,"%d PLASTIK  /  %ds",order.Cost(),order.Seconds());
 				tip = full ? "Slots full" : site.Full() ? "Queue full" : buf;
@@ -308,6 +310,7 @@ void Game::DrawPanel(const DrawContext& context)
 		const auto& matrix = context.view_projection.values;
 		for (unsigned i = 0; i < 4; ++i)
 		{
+			if (m.armies[i].eliminated) continue;
 			const auto point = map.flags[i].position+Vec3{0,8,0};
 			const auto project = [&](unsigned row) {
 				return matrix[row]*point.x+matrix[row+4]*point.y+matrix[row+8]*point.z+matrix[row+12];
@@ -393,7 +396,7 @@ void Game::DrawPanel(const DrawContext& context)
 		const float x = mid+width*(i<2 ? -.28f+.14f*float(i) : .14f+.14f*float(i-2));
 		text(x,5,teams[i],colors[i]);
 		std::snprintf(buf,sizeof buf,"%d%s",m.armies[unsigned(i)].score,map.flags[unsigned(i)].carrier ? "  LOST" : "");
-		title(x,24,buf,colors[i]);
+		title(x,24,m.armies[unsigned(i)].eliminated ? "OUT" : buf,colors[i]);
 	}
 	std::snprintf(buf,sizeof buf,"%d PLASTIK",army.plastik);
 	text(76,6,buf,gold);
@@ -402,11 +405,22 @@ void Game::DrawPanel(const DrawContext& context)
 	text(width-79,6,multiplayer.Online() ? teams[m.Side()] : m.Strategic() ? "Command" : "Direct",colors[m.Side()]);
 	std::snprintf(buf,sizeof buf,"%d KOs",army.kills);
 	text(width-79,29,buf);
+	if (army.sargeWait>0 && m.noticeTime<=0 && m.phase==Phase::Live)
+	{
+		std::snprintf(buf,sizeof buf,"Sarge returns in %ds",int(std::ceil(army.sargeWait)));
+		text(mid,60,buf,gold);
+	}
 	if (m.noticeTime > 0)
 	{
 		const float w = label.Width(m.notice)+28;
 		rect(mid-w/2,62,w,28,ink);
 		text(mid,64,m.notice,gold);
+	}
+	if (army.eliminated && m.phase==Phase::Live)
+	{
+		rect(0,536,width,104,ink);
+		title(mid,548,"HQ destroyed   /   Spectating",gold);
+		text(mid,596,"Right drag to pan   /   Middle drag to orbit   /   Wheel to zoom");
 	}
 	if (debugMenu && m.phase==Phase::Live)
 	{
@@ -439,14 +453,15 @@ void Game::DrawPanel(const DrawContext& context)
 		if (m.Finished())
 		{
 			std::snprintf(buf,sizeof buf,"Green %d    Tan %d    Blue %d    Gray %d",m.armies[0].score,m.armies[1].score,m.armies[2].score,m.armies[3].score);
+			if (army.eliminated) text(mid,218,"Your HQ was destroyed",gold);
 			title(mid,257,buf,paper);
-			std::snprintf(buf,sizeof buf,"%d knockouts    /    %d soldiers molded",army.kills,army.strength-3);
+			std::snprintf(buf,sizeof buf,"%d knockouts    /    %d units trained",army.kills,army.trained);
 			text(mid,314,buf,lime);
 		}
 		else
 		{
 			text(mid,218,"Steal enemy flags on foot. Bring each back to your HQ for 1 point.",paper);
-			text(mid,249,"First to 8 flags or lead after 12 minutes. Defend your corner!",lime);
+			text(mid,249,"Last HQ standing, 8 flags or the lead at 12 minutes wins.",lime);
 			text(mid,293,"Right drag pan   /   Middle orbit   /   Both steer   /   Wheel zoom");
 			text(mid,322,"Right click to move or attack   /   H hold   /   Ctrl + 1-6 save squads");
 			text(mid,351,"C to play as Sarge   /   Double click any unit   /   Tab returns");

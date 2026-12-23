@@ -146,14 +146,14 @@ void Mission::SetParticipants(unsigned mask)
 	}
 }
 
-void Mission::KillSelected(unsigned side, unsigned mask)
+void Mission::KillSelected(unsigned side, std::uint64_t mask)
 {
 	if (phase!=Phase::Live) return;
 	int killed = 0;
 	for (unsigned i=side*squad; i<(side+1)*squad; ++i)
 	{
 		auto& member = roster[unsigned(i)];
-		if (member.Passenger() || member.pilot || !(mask & (1u<<(i%squad))) || !member.Alive()) continue;
+		if (member.Passenger() || member.pilot || !(mask & (1ULL<<(i%squad))) || !member.Alive()) continue;
 		member.selected = false;
 		// Use normal casualty handling without rewarding the previous attacker.
 		if (auto* vehicle = member.tank)
@@ -209,7 +209,6 @@ static void Transfer(ArmyMen& from, ArmyMen& to, Vec3 point)
 	to.cooldown = from.cooldown;
 	to.reload = from.reload;
 	to.recoil = from.recoil;
-	to.recovery = from.recovery;
 	to.equipped_weapon = from.equipped_weapon;
 	to.motion = from.motion;
 	to.character.set_external_position(point,ArmyMen::StanceFor(to.motion).capsule);
@@ -219,7 +218,7 @@ static void Transfer(ArmyMen& from, ArmyMen& to, Vec3 point)
 void Mission::Take(Player& player, int index)
 {
 	auto& controlled = player.controlled;
-	if (controlled>=0 || index<0 || index/squad!=int(player.team)) return;
+	if (controlled>=0 || unsigned(index)>=roster.size() || index/squad!=int(player.team)) return;
 	// Tab can reclaim a seated soldier that returned to command mode.
 	auto& requested = roster[unsigned(index)];
 	if (requested.pilot && requested.tank)
@@ -322,15 +321,11 @@ void Mission::Board(Player& player)
 	else Notify("Approach a grounded friendly vehicle with a free seat");
 }
 
-bool Force::HasSlot(Recruitment order) const
+bool Force::HasSlot() const
 {
-	const bool builder = order.vehicle==VehicleKind::Bulldozer;
-	int used = builder ? builders : order.vehicle ? purchases : strength-purchases-builders;
-	for (const auto& site : sites)
-		for (const auto& pending : site.queue)
-			if (pending.vehicle.has_value()==order.vehicle.has_value() &&
-				(pending.vehicle==VehicleKind::Bulldozer)==builder) ++used;
-	return used < (builder ? builderSlots : order.vehicle ? vehicleSlots : Map::teamSize-vehicleSlots-builderSlots);
+	int reserved = strength + (sargeWait>0);
+	for (const auto& site : sites) reserved += int(site.queue.size());
+	return !eliminated && reserved<Map::teamSize;
 }
 
 void Force::Enqueue(Recruitment order)
@@ -359,7 +354,7 @@ bool Mission::Purchase(int side, VehicleKind kind, Vec3 point, bool preview)
 	auto& force = armies[unsigned(side)];
 	const auto& spec = fleet[unsigned(kind)];
 	auto& site = force.Site(Factory(kind));
-	if (!site.built || site.Full() || !force.HasSlot({kind}) || force.plastik < spec.price) return false;
+	if (!site.built || site.Full() || !force.HasSlot() || force.plastik < spec.price) return false;
 
 	if (Tile(point)<0 || tracks.blocked[unsigned(tracks.Index(point))]) return false;
 	if (preview) return true;
@@ -386,7 +381,13 @@ void Mission::Deliver(unsigned side, ProductionSite& site, float dt)
 		if (side==Side()) Notify("Clear the vehicle exit");
 		return;
 	}
-	const auto point = order.vehicle ? site.yard : roster[side*squad+unsigned(force.strength)].soldier->spawn;
+	auto point = site.yard;
+	if (!order.vehicle)
+	{
+		const auto facing = buildings[site.building].facing;
+		const float lane = -7.f+2.f*float(force.trained%7);
+		point = Ground(site.point+Front(facing)*8.f+Front(facing+1)*lane)+Vec3{0,.05f,0};
+	}
 	Deploy(side,order,point,site.rally);
 	site.queue.erase(site.queue.begin());
 	site.production = site.queue.empty() ? 0.f : float(site.queue.front().Seconds());
@@ -396,7 +397,7 @@ void Mission::Deliver(unsigned side, ProductionSite& site, float dt)
 bool Mission::Reinforce(int side)
 {
 	auto& force = armies[unsigned(side)];
-	if (force.purchases >= Force::vehicleSlots) return false;
+	if (!force.HasSlot()) return false;
 	const auto kind = VehicleKind((unsigned(side)+unsigned(force.purchases))%4);
 	auto& site = force.Site(Factory(kind));
 	if (!site.built)
@@ -423,9 +424,9 @@ void Mission::Recruit(int side)
 {
 	auto& force = armies[unsigned(side)];
 	if (!force.Site(Facility::Barracks).built) return;
-	if (!force.CanRecruit() || force.Site(Facility::Barracks).Full() || force.plastik < Recruitment{}.Cost())
+	if (!force.HasSlot() || force.Site(Facility::Barracks).Full() || force.plastik < Recruitment{}.Cost())
 	{
-		if (unsigned(side)==Side()) Notify(!force.CanRecruit() ? "Rifleman slots full" : force.Site(Facility::Barracks).Full() ? "Barracks queue full" : "Need 40 PLASTIK");
+		if (unsigned(side)==Side()) Notify(!force.HasSlot() ? "Team at capacity" : force.Site(Facility::Barracks).Full() ? "Barracks queue full" : "Need 40 PLASTIK");
 		return;
 	}
 	force.Enqueue({});
@@ -499,6 +500,7 @@ void Mission::Capture()
 {
 	for (auto& flag : map.flags)
 	{
+		if (armies[unsigned(flag.team)].eliminated) continue;
 		if (flag.carrier)
 		{
 			const int id = int(*flag.carrier);
@@ -541,14 +543,17 @@ void Mission::Plan()
 {
 	for (unsigned side=0; side<4; ++side)
 	{
-		if (Human(side)) continue;
+		if (Human(side) || armies[side].eliminated) continue;
 		const auto home = map.flags[side].home;
 		for (unsigned slot=0; slot<squad; ++slot)
 		{
 			const auto id = side*squad+slot;
 			auto& u = roster[id];
-			if (!u.enlisted || u.Passenger() || Carrying(int(id)) || (u.tank && u.tank->Builder())) continue;
-			const unsigned enemy = (side+((slot%2) ? 1 : 3))%4;
+			if (!u.Alive() || u.Passenger() || Carrying(int(id)) || (u.tank && u.tank->Builder())) continue;
+			const unsigned step = slot%2 ? 1 : 3;
+			unsigned enemy = (side+step)%4;
+			while (enemy!=side && armies[enemy].eliminated) enemy = (enemy+step)%4;
+			if (enemy==side) break;
 			auto destination = map.flags[enemy].home;
 			if (slot == 2) destination = home;
 			if (u.tank)
@@ -768,37 +773,38 @@ void Mission::Tick(float dt)
 	for (unsigned side = 0; side < 4; ++side)
 	{
 		auto& force = armies[side];
+		if (force.eliminated) continue;
+		if (force.Site(Facility::HQ).built && force.sargeWait>0 && (force.sargeWait-=dt)<=0)
+		{
+			force.sargeWait = 0;
+			auto& captain = roster[side*squad];
+			auto& unit = *captain.soldier;
+			unit.ResetAt(unit.spawn);
+			unit.parked = false;
+			captain.enlisted = true;
+			captain.groups = 128;
+			captain.order = {unit.spawn};
+			++force.strength;
+			if (side==Side()) Notify("Sarge is back at HQ");
+		}
 		force.boost = std::max(0.f,force.boost-dt);
 		Produce(side,dt);
 		if (ticks%300 == 0) force.plastik += 2+3*force.plants;
 	}
-	// Check each repair in order so two wrecks cannot respawn on the same pad.
-	for (auto& body : map.tanks)
-	{
-		auto& vehicle = *body.actor;
-		if (vehicle.armor || (vehicle.repair-=dt)>0) continue;
-		const auto& site = armies[unsigned(vehicle.team)].Site(Factory(vehicle.kind));
-		if (site.built && YardClear(site.yard,vehicle.kind))
-		{
-			vehicle.patrol.start = site.yard;
-			vehicle.Restore();
-		}
-		else vehicle.repair = 1.f;
-	}
 	if (ticks%300 == 0) ServiceDepots();
 	// Builders spend the opening grace period establishing the AI bases.
 	if (ticks==1 || ticks%300==0)
-		for (unsigned side=0;side<4;++side) if (!Human(side)) Rebuild(side);
+		for (unsigned side=0;side<4;++side) if (!Human(side) && !armies[side].eliminated) Rebuild(side);
 	if (ticks == nextWave*60)
 	{
 		nextWave += 45;
 		for (int side=0; side<4; ++side)
 		{
-			if (Human(unsigned(side))) continue;
+			if (Human(unsigned(side)) || armies[unsigned(side)].eliminated) continue;
 			auto& force = armies[unsigned(side)];
 			if (!force.sites[0].built || force.sites[0].production>0) continue;
 			if (force.strength>=5 && force.purchases < force.strength/5 && Reinforce(side)) continue;
-			if (force.CanRecruit() && (force.strength<5 || ticks%8100!=0)) Recruit(side);
+			if (force.HasSlot() && (force.strength<5 || ticks%8100!=0)) Recruit(side);
 			else if (force.plastik >= 90)
 			{
 				for (int i=0; i<int(owners.size()); ++i)
@@ -819,31 +825,11 @@ void Mission::Tick(float dt)
 		if (!member.enlisted) continue;
 		auto& unit = *member.soldier;
 		auto* tank = member.tank;
-		const bool dead = tank ? !tank->armor : !member.Actor().health;
-		if (dead)
+		if (!member.Alive())
 		{
-			CancelWork(member);
-			const bool passenger = member.Passenger();
-			if (member.pilot) Release(*member.pilot);
-			if (!member.lost)
-			{
-				member.lost = true;
-				member.order.yieldUntil = 0;
-				const auto attacker = tank ? tank->attacker : unit.attacker;
-				if (!passenger && attacker != unit.team)
-				{
-					auto& foe = armies[unsigned(attacker)];
-					foe.plastik += tank ? 10 : 3;
-					++foe.kills;
-				}
-				if (Captain(i)) member.order = {tank ? tank->patrol.start : unit.spawn};
-				if (!tank) unit.recovery = std::max(18.f,32.f-2.f*float(armies[unsigned(i/squad)].plants));
-			}
-			if (!tank && !armies[unsigned(i/squad)].sites[0].built)
-				unit.recovery = std::max(unit.recovery,dt*2);
+			Casualty(unsigned(i));
 			continue;
 		}
-		member.lost = false;
 		if (member.pilot || member.Passenger()) continue;
 		// The human captain keeps the player's stance and loadout while idle.
 		if (Captain(i) && !member.order.commanded) continue;
@@ -856,17 +842,75 @@ void Mission::Tick(float dt)
 			else tank->patrol.Update(dt);
 		}
 	}
+	// Keep seat order intact until every casualty has been accounted for.
+	for (auto& army : armies) army.purchases = 0;
+	for (auto& body : map.tanks)
+	{
+		if (!body.actor->armor)
+		{
+			if (body.actor->crew[0]) body.actor->crew = {};
+		}
+		else if (!body.actor->Builder()) ++armies[unsigned(body.actor->team)].purchases;
+	}
 	Capture();
-	const int high = std::ranges::max(armies,{},&Force::score).score;
-	if (high >= target || ticks >= limit*60)
-		phase = std::ranges::count(armies,high,&Force::score)>1 ? Phase::Draw :
-			armies[Side()].score == high ? Phase::Victory : Phase::Defeat;
+	int high = -1, leaders = 0, survivors = 0;
+	for (const auto& army : armies)
+	{
+		if (army.eliminated) continue;
+		++survivors;
+		if (army.score>high) { high = army.score; leaders = 1; }
+		else if (army.score==high) ++leaders;
+	}
+	// LAN peers, including eliminated hosts, must keep ticking until a shared result.
+	const auto& local = armies[Side()];
+	if (survivors<=1 || high>=target || ticks>=limit*60 || (pilots.size()==1 && local.eliminated))
+		phase = local.eliminated ? Phase::Defeat : leaders>1 ? Phase::Draw :
+			local.score==high ? Phase::Victory : Phase::Defeat;
+}
+
+void Mission::Casualty(unsigned id)
+{
+	auto& member = roster[id];
+	auto& unit = *member.soldier;
+	auto& force = armies[id/squad];
+	auto* tank = member.tank;
+	const bool passenger = member.Passenger();
+	const auto attacker = tank ? tank->attacker : member.Actor().attacker;
+	CancelWork(member);
+	if (member.pilot) Release(*member.pilot);
+	if (!passenger && attacker!=unit.team && !armies[unsigned(attacker)].eliminated)
+	{
+		auto& foe = armies[unsigned(attacker)];
+		foe.plastik += tank ? 10 : 3;
+		++foe.kills;
+	}
+	if (tank && tank->Builder()) --force.builders;
+	--force.strength;
+	if (unit.sarge && force.Site(Facility::HQ).built) force.sargeWait = 30.f;
+	unit.health = 0;
+	unit.brain = {};
+	Park(unit);
+	member = {};
+	member.soldier = &unit;
+	for (auto& other : roster)
+		if (other.order.focus==int(id)) other.order.focus = -1;
 }
 
 void Mission::Deploy(unsigned side, Recruitment order, Vec3 point, Vec3 rally)
 {
 	auto& force = armies[side];
-	auto& member = roster[side*squad+unsigned(force.strength)];
+	if (force.eliminated) return;
+	// Slot zero belongs to Sarge, even during his recovery countdown.
+	auto first = roster.begin()+side*squad;
+	auto free = std::find_if(first+1,first+squad,[](const auto& u){ return !u.enlisted; });
+	if (free==first+squad) return;
+	auto& member = *free;
+	auto& unit = *member.soldier;
+	unit.ResetAt(point);
+	unit.brain = {};
+	unit.animation = {};
+	unit.heading = side>=2 ? -pi/2 : pi/2;
+	member.groups = 2u;
 	if (order.vehicle)
 	{
 		const auto kind = *order.vehicle;
@@ -882,12 +926,11 @@ void Mission::Deploy(unsigned side, Recruitment order, Vec3 point, Vec3 rally)
 	}
 	else
 	{
-		auto& soldier = *member.soldier;
-		soldier.parked = false;
-		soldier.character.respawn(point);
+		unit.parked = false;
 		member.order = {rally};
 		if (unsigned(side)==Side()) Notify("Rifleman ready   /   Group 2");
 	}
 	member.enlisted = true;
 	++force.strength;
+	++force.trained;
 }
