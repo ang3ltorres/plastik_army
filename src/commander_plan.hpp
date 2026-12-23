@@ -1,0 +1,54 @@
+#pragma once
+
+#include "mission.hpp"
+
+// Difficulty changes planning cadence and priorities. Every commander uses
+// the same queues, build rules, weapons and finite stock as a human player.
+struct Strategy
+{
+	int reaction, firstOrder, construction, infantry, armor, advance;
+	int trucks, formation, garrison, reserve, claimDelay;
+};
+
+// Snapshot once per decision. Counts include queued units so several factories
+// cannot independently order the same last truck or construction crew.
+struct ArmyReport
+{
+	int trucks{}, dozers{}, medics{}, guns{}, fighters{}, air{}, heavy{}, empty{}, wounded{};
+	int invaders{}, threat = -1, nearHill{}, upgrades{}, enemyAir{}, escort{};
+	bool claiming{}, enemyJeep{};
+	std::array<int,unsigned(Structure::HQ)+1> bases{};
+	std::array<int,std::size(infantry)> roles{};
+
+	void Count(VehicleKind kind)
+	{
+		if (kind==VehicleKind::Truck) ++trucks;
+		else if (kind==VehicleKind::Bulldozer) ++dozers;
+		else if (kind==VehicleKind::Medic) ++medics;
+		else
+		{
+			++fighters;
+			++guns;
+			if (kind==VehicleKind::Huey || kind==VehicleKind::Plane) ++air;
+		}
+	}
+
+	void Count(Recruitment card)
+	{
+		if (card.upgrade) ++upgrades;
+		else if (card.vehicle) Count(*card.vehicle);
+		else
+		{
+			++fighters;
+			++roles[unsigned(card.rank)];
+			if (card.rank==Rank::Bazooka || card.rank==Rank::Mortar) ++heavy;
+		}
+	}
+
+	ArmyReport(const Mission& m, unsigned side);
+
+	int Planned(Structure type) const { return bases[unsigned(type)]; }
+	bool Has(Structure type) const { return Planned(type)>0; }
+};
+
+void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strategy& plan, ArmyReport& report, int age);
