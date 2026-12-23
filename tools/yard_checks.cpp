@@ -1939,6 +1939,93 @@ static void LoadingLane(Game& game)
 	assert(first.soldier->facility<0 && first.Position().z>ramp.z+8);
 }
 
+static void Ramps(Game& game)
+{
+	auto& m = game.mission;
+	for (auto& body : m.map.tanks) body.actor->haul.automatic = false;
+	const auto park = [](SquadMember& u,Vec3 at) {
+		auto& path = u.tank->patrol;
+		path.position = path.previous = path.target = at;
+		u.order = {at};
+	};
+	Plastik total(m);
+	// Both approaches must work at every home, including mirrored lanes.
+	for (unsigned side=0;side<4;++side)
+	{
+		const auto& depot = m.buildings[side];
+		auto& driver = m.roster[side*Mission::squad+3];
+		auto& truck = *driver.tank;
+		const auto deck = depot.point+Front(depot.facing)*4;
+		for (float sign : {-1.f,1.f})
+		{
+			const auto along = Front(depot.facing+1)*sign;
+			park(driver,m.Ground(deck+along*16,true));
+			truck.cargo = 10;
+			m.armies[side].plastik -= truck.cargo;
+			m.Dispatch(side,8,0,int(side));
+			m.Haul(driver);
+			assert(dot(truck.haul.entry-deck,along)>8 && dot(truck.haul.exit-deck,along)<-8);
+			const int trips = m.armies[side].trips;
+			for (int t=0;t<600 && m.armies[side].trips==trips;++t) Step(game,1);
+			assert(m.armies[side].trips==trips+1 && truck.cargo==0);
+			Step(game,Passage::departure);
+			truck.haul.automatic = false;
+			assert(driver.soldier->facility<0 && dot(driver.Position()-deck,along)<-8);
+			total.Check(m);
+		}
+	}
+
+	const int site = int(m.buildings.size());
+	m.Construct(0,Structure::Depot,{2,0,98});
+	m.RefreshRoutes();
+	const auto& depot = m.buildings[unsigned(site)];
+	const auto deck = depot.point+Front(depot.facing)*4;
+	auto& first = m.roster[3];
+	auto& truck = *first.tank;
+	truck.cargo = 70;
+	const Vec3 start = deck+Vec3{-4,0,-24};
+	park(first,start);
+	m.Dispatch(0,8,0,site);
+	m.Haul(first);
+	assert(truck.haul.entry.x<deck.x);
+	// A long barrier across the nearer approach makes the other ramp
+	// quicker. Both ramps are still open and the same order is active.
+	m.tracks.Block(deck+Vec3{-14,0,-10},{17,0,2},0);
+	++m.tracks.version;
+	m.tracks.fields.clear();
+	m.Haul(first);
+	assert(truck.haul.entry.x>deck.x && truck.haul.exit.x<deck.x);
+	m.RefreshRoutes();
+	m.Haul(first);
+	assert(truck.haul.entry.x<deck.x);
+
+	// Two arrivals at opposite ramps. One crosses the deck while the
+	// second holds clear of the exit and then enters from that side.
+	park(first,deck+Vec3{12,0,0});
+	const auto far = deck-Vec3{12,0,0};
+	auto& next = *m.Deploy(0,{VehicleKind::Truck},far,far);
+	next.tank->cargo = 45;
+	Plastik pair(m);
+	m.Dispatch(0,24,0,site);
+	const auto& army = m.armies[0];
+	const auto initial = army.delivered;
+	Step(game,1);
+	assert(first.soldier->facility==site && next.tank->haul.entry==depot.passage.end);
+	assert(next.order.goal!=next.tank->haul.entry);
+	bool reverse = false;
+	for (int i=0;i<900 && army.delivered<initial+115;++i)
+	{
+		Step(game,1);
+		assert(first.soldier->facility<0 || next.soldier->facility<0);
+		if (first.soldier->facility<0) truck.haul.automatic = false;
+		if (next.soldier->facility==site) reverse = depot.passage.start.x<deck.x;
+		pair.Check(m);
+	}
+	assert(reverse && army.delivered==initial+115);
+	Step(game,Passage::departure);
+	assert(depot.passage.slot<0 && next.Position().x>deck.x+8);
+}
+
 static void Depots(Game& game)
 {
 	auto& m = game.mission;
@@ -2901,6 +2988,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="topup") TopUp(game);
 	else if (name=="passages") Passages(game);
 	else if (name=="lane") LoadingLane(game);
+	else if (name=="ramps") Ramps(game);
 	else if (name=="depots") Depots(game);
 	else if (name=="spill") TruckWreck(game);
 	else if (name=="recovery") Recovery(game);

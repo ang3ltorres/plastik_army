@@ -92,7 +92,7 @@ public:
 		bool automatic = true, returning{};
 		simplegl::Vec3 beam{};
 		static constexpr int ticksPerUnit = simplegl::PhysicsWorld::ticks_per_second/10;
-		simplegl::Vec3 exit{};
+		simplegl::Vec3 entry{}, exit{};
 	} haul;
 	std::array<simplegl::Mat4,4> WheelPose(float interpolation) const;
 	// Occupied slots form a prefix. Human pilots take precedence over bots.

@@ -99,9 +99,9 @@ static float DistanceSquared(Vec3 from, const Pickup& target)
 	return x*x+z*z;
 }
 
-// The deck crosses the painted front. Prefer entering from the right.
-// A blocked side can still serve a truck backing out of the open end.
-struct Lane { Vec3 entry, exit; };
+// Either ramp can be the entrance. Compare both approaches using the
+// same distance field. A single open ramp also doubles as the way out.
+struct Lane { Vec3 entry, exit; float length; };
 static std::optional<Lane> DepotLane(Mission& m, const Building& depot, Vec3 from)
 {
 	auto& grid = m.tracks;
@@ -125,13 +125,25 @@ static std::optional<Lane> DepotLane(Mission& m, const Building& depot, Vec3 fro
 			}
 		return {};
 	};
-	const auto a = gate(1), b = gate(-1);
-	if (a) return Lane{*a,b.value_or(*a)};
-	if (b) return Lane{*b,*b};
-	return {};
+	const auto positive = gate(1), negative = gate(-1);
+	if (!positive && !negative) return {};
+
+	// A clear diagonal is cheaper than a staircase of grid hops. Include
+	// the final alignment with the deck when a gate is offset by cover.
+	const auto length = [&](Vec3 p) {
+		const auto road = from-p, deck = center-p;
+		const float approach = grid.ClearSegment(from,p) ? std::hypot(road.x,road.z) :
+			float(routes[unsigned(grid.Index(p))])*grid.step;
+		return approach+std::hypot(deck.x,deck.z);
+	};
+	if (!positive) return Lane{*negative,*negative,length(*negative)};
+	if (!negative) return Lane{*positive,*positive,length(*positive)};
+	const float leftCost = length(*negative), rightCost = length(*positive);
+	if (leftCost<rightCost) return Lane{*negative,*positive,leftCost};
+	return Lane{*positive,*negative,rightCost};
 }
 
-static int NearestDepot(Mission& mission, const Tank& truck, bool manual)
+static int NearestDepot(Mission& mission, const Tank& truck, bool manual, std::optional<Lane>* delivery = nullptr)
 {
 	const auto here = truck.patrol.position;
 	int depot = -1;
@@ -141,10 +153,17 @@ static int NearestDepot(Mission& mission, const Tank& truck, bool manual)
 		const auto& b = mission.buildings[i];
 		if (!b.AcceptsCargo(unsigned(truck.team))) continue;
 		const Pickup receiver{0,0,b.point,{b.Radius(),0,b.Radius()}};
-		const float distance = DistanceSquared(here,receiver);
-		if (distance>=nearest) continue;
-		if ((manual && receiver.Distance(here)>=8.f) || !DepotLane(mission,b,here)) continue;
-		nearest = distance;
+		if (manual && receiver.Distance(here)>=8.f) continue;
+		// Gathering ranks sources around the closest depot. A loaded
+		// truck compares the drive to the actual unloading ramps.
+		const float range = DistanceSquared(here,receiver);
+		if (!delivery && range>=nearest) continue;
+		const auto lane = DepotLane(mission,b,here);
+		if (!lane) continue;
+		const float cost = delivery ? lane->length : range;
+		if (cost>=nearest) continue;
+		nearest = cost;
+		if (delivery) *delivery = lane;
 		depot = int(i);
 	}
 	return depot;
@@ -301,9 +320,10 @@ void Mission::Haul(SquadMember& driver)
 	if (h.returning || truck.cargo==Tank::capacity)
 	{
 		h.returning = true;
+		std::optional<Lane> lane;
 		if (h.stop<0 || !buildings[unsigned(h.stop)].AcceptsCargo(side) || manual)
 		{
-			h.stop = NearestDepot(*this,truck,manual);
+			h.stop = NearestDepot(*this,truck,manual,&lane);
 			if (h.stop<0)
 			{
 				// Keep the load and park until a friendly depot is reachable.
@@ -319,17 +339,28 @@ void Mission::Haul(SquadMember& driver)
 			if (!manual) driver.order = {};
 		}
 		const auto& b = buildings[unsigned(h.stop)];
-		if (manual || !driver.order.commanded || tracks.blocked[unsigned(tracks.Index(driver.order.goal))])
+		if (lane || !driver.order.commanded || tracks.blocked[unsigned(tracks.Index(driver.order.goal))])
 		{
-			const auto lane = DepotLane(*this,b,here);
+			if (!lane) lane = DepotLane(*this,b,here);
 			if (!lane) { h.stop = -1; h.retry = ticks+30; return; }
-			// A human can stop at either end. Automatic vehicles use
-			// the same direction so queued trucks leave the exit open.
-			const bool reverse = manual && dot(here-b.point,Front(b.facing+1))<0;
-			driver.order = {reverse ? lane->exit : lane->entry};
+			h.entry = lane->entry;
+			h.exit = lane->exit;
+			driver.order = {h.entry};
 			driver.order.commanded = true;
-			h.exit = reverse ? lane->entry : lane->exit;
 		}
+		// Keep the departing truck's ramp clear. Hold the opposite arrival
+		// beside its entrance, then restore the chosen route when it opens.
+		if (!manual && b.passage.slot>=0 && b.passage.end==h.entry)
+		{
+			if (driver.order.goal==h.entry)
+			{
+				const auto wait = h.entry+Front(b.facing)*8;
+				if (Yard::Contains(wait) && tracks.ClearSegment(h.entry,wait))
+					driver.order.goal = wait;
+			}
+			return;
+		}
+		driver.order.goal = h.entry;
 		const auto delta = here-driver.order.goal;
 		if (delta.x*delta.x+delta.z*delta.z>(manual ? 20.f : 4.f)) return;
 		truck.patrol.target = here;
