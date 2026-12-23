@@ -33,7 +33,7 @@ void Game::Submit(Command command)
 }
 
 // Share a route only when a unit can walk from its endpoint to its own
-// slot. A book or building cutting the formation in two creates another route.
+// slot. Terrain or a building cutting the formation in two creates another route.
 struct FormationRoutes
 {
 	std::array<int,Mission::squad> cells;
@@ -52,7 +52,7 @@ void Game::Formation(int side, Command command)
 	auto& m = mission;
 	const int focus = command.arg, structure = command.target;
 	const bool patrol = command.action==Action::Patrol;
-	if (focus>=0 && (focus>=int(m.roster.size()) || focus/Mission::squad==side)) return;
+	if (focus>=0 && (focus>=int(m.roster.size()) || focus/Mission::squad==side || !m.roster[unsigned(focus)].Alive())) return;
 	if (structure>=0 && (unsigned(structure)>=m.buildings.size() || m.buildings[unsigned(structure)].side==side)) return;
 	const auto point = focus>=0 ? m.Position(focus) : simplegl::Vec3{command.x,0,command.z};
 	int n = 0;
@@ -89,6 +89,8 @@ void Game::Formation(int side, Command command)
 		if (u.tank && u.tank->Collector()) u.tank->haul = {.automatic=false};
 		const bool tank = u.tank != nullptr;
 		u.order = {m.Ground(point+offset,tank),patrol ? m.Ground(u.Position(),tank) : u.Position(),focus,patrol,true};
+		// Preserve the formation while chasing a moving focus target.
+		if (focus>=0 && !patrol) u.order.anchor = offset;
 		if (n>1 && (!tank || !u.tank->Airborne()))
 		{
 			const auto& grid = tank ? m.tracks : map.navigation;

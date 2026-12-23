@@ -675,10 +675,43 @@ void Mission::Act(int index)
 		aim = delta;
 		return true;
 	};
+	const auto visible = [&](int i) {
+		const auto& enemy = roster[unsigned(i)];
+		if (!enemy.Alive() || (enemy.Passenger() && i!=order.focus)) return false;
+		const float height = enemy.tank ? 1.2f : ArmyMen::StanceFor(enemy.Actor().motion).capsule.height*.55f;
+		const auto chest = enemy.Position()+Vec3{0,height,0};
+		const auto delta = chest-eye;
+		const float range = Range(eye,chest);
+		if (range < .2f || range > best) return false;
+		std::optional<std::size_t> body;
+		if (map.physics.cast_ray(eye,delta,&body,excluded))
+		{
+			if (!enemy.tank) return false;
+			const auto& [hull,turret] = enemy.tank->colliders;
+			if (body!=hull && body!=turret) return false;
+		}
+		best = range;
+		aim = delta;
+		return true;
+	};
 	if (order.structure>=0 && !buildings[unsigned(order.structure)].health) order.structure = -1;
+	if (order.focus>=0 && !roster[unsigned(order.focus)].Alive()) order.focus = -1;
 	const bool firing = order.structure>=0 && sight(buildings[unsigned(order.structure)]);
-	const auto distance = firing ? 0.f : Range(feet,goal);
-	if (order.focus >= 0 && !roster[unsigned(order.focus)].Alive()) order.focus = -1;
+	const bool focused = !firing && order.focus>=0 && visible(order.focus);
+	const bool chase = order.focus>=0 && order.commanded && !order.patrol && !order.yieldUntil;
+	// Reuse a shared approach cell until the target moves a few meters.
+	// When the shot opens up, hold our firing position instead of charging.
+	if (chase && !focused)
+	{
+		const auto enemy = Position(order.focus);
+		const auto slot = enemy+order.anchor;
+		if (Range(slot,order.goal)>3.f)
+		{
+			order.goal = Ground(slot,tank!=nullptr);
+			order.approach = (tank ? tracks : map.navigation).Index(Ground(enemy,tank!=nullptr));
+		}
+	}
+	const auto distance = firing || (focused && chase) ? 0.f : Range(feet,goal);
 	if (order.patrol && distance < 2)
 	{
 		std::swap(order.anchor,order.goal);
@@ -690,8 +723,9 @@ void Mission::Act(int index)
 	if (tank)
 	{
 		auto& path = tank->patrol;
-		if (tank->Airborne()) path.target = goal;
+		if (tank->kind==VehicleKind::Plane) path.target = goal;
 		else if (distance < 1) path.target = feet;
+		else if (tank->Airborne()) path.target = goal;
 		else if (Range(path.target,feet) < 0.2f || goal!=path.routeGoal || !tracks.ClearSegment(feet,path.target))
 		{
 			// A human driver can park closer to the wall than AI turn clearance.
@@ -725,29 +759,9 @@ void Mission::Act(int index)
 
 	// A human captain only fires at an explicit focus target or under direct control.
 	if ((!tank && !reach) || (tank && !tank->Armed()) || (Captain(index) && order.focus<0 && !firing)) return;
-	// Focus orders take priority only with a clear shot. A hull hit is valid
-	// when the target is the tank itself, never through cover.
-	for (int i = 0; !firing && i < int(roster.size()); ++i)
-	{
-		if (i/squad == index/squad || (Captain(index) && i!=order.focus)) continue;
-		auto& enemy = roster[unsigned(i)];
-		if (!enemy.Alive()) continue;
-		const auto motion = enemy.Actor().motion;
-		const auto chest = Position(i)+Vec3{0,enemy.tank ? 1.2f : ArmyMen::StanceFor(motion).capsule.height*0.55f,0};
-		auto delta = chest-eye;
-		const float range = Range(eye,chest);
-		if (range < 0.2f || (range > best && order.focus != i) || range > reach) continue;
-		std::optional<std::size_t> body;
-		if (map.physics.cast_ray(eye,delta,&body,excluded))
-		{
-			if (!enemy.tank) continue;
-			const auto& [hull,turret] = enemy.tank->colliders;
-			if (body != hull && body != turret) continue;
-		}
-		best = range;
-		aim = delta;
-		if (order.focus == i) break;
-	}
+	if (!firing && !focused && !Captain(index))
+		for (int i=0; i<int(roster.size()); ++i)
+			if (i/squad!=index/squad && i!=order.focus) visible(i);
 	if (!Captain(index) && aim==Vec3{})
 		for (const auto& building : buildings) sight(building);
 	if (aim == Vec3{}) return;
@@ -920,7 +934,7 @@ void Mission::Tick(float dt)
 		if ((ticks+i)%6 == 0) Act(i);
 		if (tank)
 		{
-			if (tank->Airborne()) tank->Approach(member.order.goal,dt,map.yard.Surface(tank->patrol.position).y);
+			if (tank->Airborne()) tank->Approach(tank->patrol.target,dt,map.yard.Surface(tank->patrol.position).y);
 			else
 			{
 				tank->patrol.Update(dt);
@@ -979,7 +993,11 @@ void Mission::Casualty(unsigned id)
 	member.soldier = &unit;
 	for (auto& other : roster)
 	{
-		if (other.order.focus==int(id)) other.order.focus = -1;
+		if (other.order.focus==int(id))
+		{
+			if (other.order.commanded && !other.order.patrol) other.order = {other.Position()};
+			else other.order.focus = -1;
+		}
 		if (other.order.escort==int(id)) other.order = {other.Position()};
 	}
 }

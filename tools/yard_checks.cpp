@@ -29,6 +29,30 @@ static SquadMember& TrainBuilder(Game& game)
 	return *worker;
 }
 
+static void Pursuit(Game& game)
+{
+	auto& m = game.mission;
+	auto& unit = m.roster[1];
+	auto& target = m.roster[Mission::squad+1];
+	unit.soldier->character.respawn({-12,0,93});
+	target.soldier->character.respawn({12,0,93});
+	game.SelectGroup(1,false);
+	game.OrderAt(target.Position(),Mission::squad+1);
+	m.Act(1);
+	assert(unit.order.focus==Mission::squad+1 && unit.soldier->brain.velocity==Vec3{});
+	assert(!m.map.shots.empty());
+	target.soldier->character.respawn({30,0,106});
+	m.Act(1);
+	assert(unit.order.goal==m.Ground(target.Position()+unit.order.anchor));
+	assert(unit.soldier->brain.velocity.x>0 && unit.order.approach==m.map.navigation.Index(m.Ground(target.Position())));
+	game.Draw();
+	target.soldier->character.respawn({14,0,93});
+	m.Act(1);
+	assert(unit.soldier->brain.velocity==Vec3{});
+	m.Casualty(Mission::squad+1);
+	assert(unit.order.focus==-1 && unit.order.goal==unit.Position());
+}
+
 static void Hill(Game& game)
 {
 	auto& m = game.mission;
@@ -574,6 +598,7 @@ static void Audio(Game& game)
 bool YardCheck(Game& game, std::string_view name)
 {
 	if (name=="hill") Hill(game);
+	else if (name=="pursuit") Pursuit(game);
 	else if (name=="routes") Routes(game);
 	else if (name=="minimap") Chart(game);
 	else if (name=="walls") Walls(game);

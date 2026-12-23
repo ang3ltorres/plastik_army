@@ -330,13 +330,18 @@ void Game::DrawPanel(const DrawContext& context)
 					rect(a,y-1,cap,2,paper);
 					rect(x-1,b,2,cap,paper);
 				}
-				const auto goal = Project(u.order.goal);
+				const auto& order = u.order;
+				const bool attack = order.focus>=0 || order.structure>=0;
+				const auto destination = order.focus>=0 ? m.Position(order.focus) :
+					order.structure>=0 ? m.buildings[unsigned(order.structure)].point : order.goal;
+				const auto goal = Project(destination);
 				const float length = std::hypot(goal.x-p.x,goal.y-p.y);
-				if (length > 12 && strategy.Scale(u.order.goal))
+				if (length > 12 && strategy.Scale(destination))
 				{
 					const float angle = std::atan2(goal.y-p.y,goal.x-p.x);
-					renderer.fill_rect({p.x*s,p.y*s,length*s,1.5f*s},{205,255,203,140},{.rotation=angle});
-					outline(goal.x-4,goal.y-4,8,8,lime);
+					const Color line = attack ? Color{255,109,56,145} : Color{205,255,203,140};
+					renderer.fill_rect({p.x*s,p.y*s,length*s,1.5f*s},line,{.rotation=angle});
+					outline(goal.x-4,goal.y-4,8,8,attack ? amber : lime);
 				}
 			}
 			const float hp = u.tank ? float(u.tank->armor)/float(u.tank->spec.armor) : float(u.Actor().health)/float(u.soldier->MaxHealth());
