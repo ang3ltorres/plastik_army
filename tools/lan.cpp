@@ -261,6 +261,9 @@ static void CrewCommands(Game& game)
 			game.Submit({Action::Train,Recruitment::garageCode,garage});
 			game.Submit({Action::Train,int(VehicleKind::Dumdum),garage});
 			game.Submit({Action::Train,int(VehicleKind::Halftrack),garage});
+			const auto& barracks = m.armies[m.Side()].Site(Facility::Barracks);
+			const Recruitment scorch{.rank=Rank::Scorch};
+			game.Submit({Action::Train,scorch.Code(),int(barracks.building)});
 		}
 	}
 	if (m.ticks==860 && role==1) game.Submit({Action::Shoot});
@@ -269,6 +272,8 @@ static void CrewCommands(Game& game)
 		const auto& line = m.armies[m.Side()].Site(Facility::Garage);
 		assert(!line.upgraded && line.queue.size()==2 && line.queue[0].Code()==Recruitment::garageCode);
 		assert(line.queue[1].vehicle==VehicleKind::Halftrack);
+		const auto& infantry = m.armies[m.Side()].Site(Facility::Barracks).queue;
+		assert(infantry.size()==1 && infantry.front().rank==Rank::Scorch);
 		const auto& runner = m.roster[unsigned(first+5)];
 		assert(!runner.ammoGoal && runner.Actor().magazines==ArmyMen::reserves);
 		const auto& patient = m.roster[unsigned(first+6)];
@@ -281,6 +286,44 @@ static void CrewCommands(Game& game)
 					std::fprintf(stderr,"Tick %u slot %u action %u\n",item.tick,item.slot,unsigned(item.command.action));
 		}
 		assert(heli.shells==heli.spec.capacity-2);
+	}
+	// The second crew member already controls the helicopter. The first
+	// takes a freshly trained specialist while both production lines run.
+	if (m.ticks==1920)
+	{
+		const auto& scorch = m.roster[unsigned(first+7)];
+		assert(scorch.Alive() && scorch.Actor().rank==Rank::Scorch && scorch.Actor().equipped_weapon==Weapon::Flame);
+		if (!role) game.Submit({Action::Take,first+7});
+	}
+	if (!role && m.ticks==2010)
+	{
+		assert(me.controlled==first+7);
+		game.Submit({Action::Equip,int(Weapon::Bazooka)});
+		game.Submit({Action::Shoot});
+	}
+	if (!role && m.ticks==2120)
+	{
+		assert(me.equipped_weapon==Weapon::Flame && me.rounds<Spec(Weapon::Flame).capacity);
+		game.Submit({Action::Release});
+	}
+	if (m.ticks==2350)
+	{
+		const auto& line = m.armies[m.Side()].Site(Facility::Garage);
+		assert(line.upgraded && line.queue.size()==1 && line.queue.front().vehicle==VehicleKind::Halftrack);
+		if (!role) game.Submit({Action::Train,int(VehicleKind::Dumdum),int(line.building)});
+	}
+	if (m.ticks==2480)
+	{
+		const auto& line = m.armies[m.Side()].Site(Facility::Garage);
+		assert(line.queue.size()==2 && line.queue.back().vehicle==VehicleKind::Dumdum);
+	}
+	if (m.ticks==4650)
+	{
+		const auto& half = m.roster[unsigned(first+8)];
+		const auto& robot = m.roster[unsigned(first+9)];
+		assert(half.tank && half.tank->kind==VehicleKind::Halftrack && half.tank->crew[0]==&half);
+		assert(robot.tank && robot.tank->Robot() && !robot.tank->crew[0] && robot.soldier->facility<0);
+		assert(m.armies[m.Side()].Site(Facility::Garage).queue.empty());
 	}
 }
 
@@ -316,6 +359,8 @@ int main(int argc,char** argv)
 			const float z = side ? -104.f : 104.f;
 			m.Construct(side,Structure::Clinic,{-28,0,z});
 			m.Construct(side,Structure::Garage,{44,0,z});
+			m.Construct(side,Structure::Barracks,{-50,0,z});
+			m.armies[side].Site(Facility::Barracks).upgraded = true;
 			const simplegl::Vec3 guard{-10,0,z};
 			m.Deploy(side,{},guard,guard)->Actor().health = 1;
 			m.RefreshRoutes();
@@ -334,7 +379,7 @@ int main(int argc,char** argv)
 		std::fflush(stdout);
 	}
 	const auto deadline = SDL_GetTicks()+60000;
-	const int finish = crew ? 1081 : 7201;
+	const int finish = crew ? 4801 : 7201;
 	while (m.ticks<finish)
 	{
 		assert(SDL_GetTicks()<deadline);
