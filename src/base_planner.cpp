@@ -275,8 +275,12 @@ static void TrainForces(Mission& m, Commander& bot, unsigned side, const Strateg
 			if (site.type==Facility::Barracks && site.built && !site.upgraded && site.queue.empty() &&
 				train(site,{.upgrade=true})) break;
 
-	if (m.difficulty>=Difficulty::Easy && age>=100 && report.fighters>=7 && report.guns &&
-		spare()>=(report.superGarages ? 800 : 255))
+	// With an established supply line and a field army, release the
+	// extra buffer for the first Super Garage. Keep the hill reserve.
+	const bool secure = !report.invaders && report.trucks>=2 && report.upgrades &&
+		report.guns>=2 && report.fighters>=9 && age>=155;
+	const int garageBudget = report.superGarages ? 800 : secure ? 125 : 255;
+	if (m.difficulty>=Difficulty::Easy && age>=100 && report.fighters>=7 && report.guns && spare()>=garageBudget)
 		for (auto& site : force.sites)
 			if (site.type==Facility::Garage && site.built && !site.upgraded && site.queue.empty() &&
 				train(site,{.upgrade=true,.upgradeSite=Facility::Garage})) break;
@@ -305,7 +309,7 @@ static void TrainForces(Mission& m, Commander& bot, unsigned side, const Strateg
 			}
 			else if (!report.halftracks && (report.flanks[0].air || report.flanks[1].air || cycle%4==2))
 				kind = VehicleKind::Halftrack;
-			else if (site.upgraded && !report.robots && (attacking || bot.raid.units) && report.guns>=2)
+			else if (site.upgraded && !report.robots && (attacking || bot.raid.units || report.invaders>=3) && report.guns>=1)
 				kind = VehicleKind::Dumdum;
 			else kind = (report.guns && cycle%3==0) || spare()<fleet[unsigned(VehicleKind::Tank)].price ?
 				VehicleKind::Jeep : VehicleKind::Tank;

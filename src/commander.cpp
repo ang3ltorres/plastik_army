@@ -10,8 +10,8 @@ static constexpr Strategy plans[]{
 	{9,30,44,44,120,250, 1, 8,3, 25,65},
 	{6,16,26,28, 78,170, 2,14,3, 55,28},
 	{4, 4,14,18, 48,123, 3,20,3, 80, 8},
-	{2, 1, 9,15, 52,105, 3,23,4,100, 4},
-	{1, 0, 5,11, 38, 78, 3,28,4,115, 0}
+	{2, 1, 9,14, 38,105, 3,23,3, 80, 4},
+	{1, 0, 5,11, 32, 84, 3,28,3, 85, 0}
 };
 static_assert(std::size(plans)==std::size(difficulties));
 
@@ -232,19 +232,24 @@ static RaidOrder DirectRaid(Mission& m, Commander& bot, unsigned side, const Arm
 	{
 		const int available = std::popcount(report.ready);
 		const bool dominant = m.Open() && report.nearHill>=7 && available>=15;
-		const auto level = unsigned(m.difficulty);
-		constexpr int start[]{185,162,114,88,72};
-		constexpr int minimum[]{11,10,8,7,6};
-		if (recall || m.ticks<raid.next || report.invaders || age<start[level] || available<minimum[level] ||
+		// Strong commanders keep their raids small and brief enough to
+		// contest the ramps with the rest of the army when the gates open.
+		struct RaidPlan { int start, minimum, size, seconds; };
+		constexpr RaidPlan plansByLevel[]{
+			{185,11,2,56}, {162,10,4,56}, {114,8,6,80}, {96,8,5,61}, {82,8,5,61}
+		};
+		static_assert(std::size(plansByLevel)==std::size(difficulties));
+		const auto plan = plansByLevel[unsigned(m.difficulty)];
+		if (recall || m.ticks<raid.next || report.invaders || age<plan.start || available<plan.minimum ||
 			(!dominant && (age>Mission::openTime-76 || (raid.next && available<13)))) return {};
 		const unsigned enemy = RaidSide(m,side,bot);
 		if (m.armies[enemy].eliminated) return {};
 		raid.enemy = int(enemy);
 		const auto rally = m.Ground((Map::Home(side)+Map::Home(enemy))*.81f,true);
-		const int size = std::min(2+int(level)*2,std::min(available/2,available-(dominant ? 10 : 3)));
+		const int size = std::min({plan.size,available/2,available-(dominant ? 10 : 3)});
 		raid.units = Closest(m,side,report.ready,size,rally);
 		raid.gather = m.ticks+60*24;
-		raid.end = m.ticks+60*(level<2 ? 56 : 80);
+		raid.end = m.ticks+60*plan.seconds;
 	}
 	const auto enemy = unsigned(raid.enemy);
 	const auto rally = m.Ground((Map::Home(side)+Map::Home(enemy))*.81f,true);
@@ -289,8 +294,10 @@ static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy
 	const Squad local = report.ready & ~bot.raid.units;
 	const int available = std::popcount(local);
 	const int towers = report.flanks[0].tower+report.flanks[1].tower;
-	const int defend = threatened ? std::min(available,report.invaders*2+1) :
-		available>5 ? std::max(1,plan.garrison-towers) : available>2 ? 1 : 0;
+	const bool push = m.difficulty>=Difficulty::Hard && towers && m.Open() && !holding;
+	int defend = available>5 ? std::max(1,plan.garrison-towers) : int(available>2);
+	if (threatened) defend = std::min(available,report.invaders*2+1);
+	else if (push) defend = int(available>=8);
 	const auto guards = Closest(m,side,local,defend,threatened ? m.Position(report.threat) : home);
 	int line = 0, wing = 0, base = 0;
 	for (unsigned slot=0;slot<Mission::squad;++slot)
