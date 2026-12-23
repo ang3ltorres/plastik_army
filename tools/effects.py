@@ -16,12 +16,17 @@ def convert(root, output):
         mesh.add(name,model,[0],lambda *v:(np.array(v)-(high+low)*.5)*scale)
 
     # Normalize horizontal radius to one, preserving the ground plane.
-    for name, source, radius in (('dome','geo_explosion_trans',8.),('ring','ringexplosion',5.)):
+    for name, source, radius in (('dome','geo_explosion_trans',8.),('ring','ringexplosion',5.),
+                                 ('fireball','geo_explosion',8.),('spikes','spikyexplosion',8.6)):
         model = Model(fx/f'fx_{source}.god')
+        if name=='spikes':
+            # The source uses a flat material. Reuse one bright texel for
+            # the untextured star, whose UVs all point to the same corner.
+            model.textures[0] = fx/'fx_geo_explosion.tga'
         mesh.add(name,model,[0],lambda *v:np.array(v)/radius)
 
-    for name in ('smoke','flame_explosion','lightflare','flamethrower'):
-        face = mesh.parts[name][fx/f'fx_{name}.tga']
+    for name in ('smoke','flame_explosion','lightflare','flamethrower','crater','ring','grenadedebris'):
+        face = mesh.parts['shock' if name=='ring' else name][fx/f'fx_{name}.tga']
         for x,y in [(-1,-1),(1,-1),(1,1),(1,1),(-1,1),(-1,-1)]:
             face.append((x,y,0,0,0,1,.5+x*.5,.5-y*.5))
     output.mkdir(parents=True,exist_ok=True)

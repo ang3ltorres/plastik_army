@@ -40,7 +40,8 @@ bool SpatialEffect::Play(const simplegl::PhysicsWorld& world, const PlayerView& 
 void Soundscape::Load(simplegl::AudioEngine& mixer, const std::string& directory)
 {
 	constexpr std::array files{
-		"dumptruck_collect","unload_plastic","barracks_finish","tank_death","gates","mine-construct","mine_spotted","019",
+		"dumptruck_collect","unload_plastic","barracks_finish","tank_death","gates","mine-construct","mine_spotted",
+		"largebuilding_death","smallbuilding_death","dumdum_explosion","019",
 		"tank_fire","bazooka_fire","mortar_fire","mortar_exp","chopper_fire","machinegun_fire",
 		"sarge_fire","sniper_fire","flame_fire","gunshot"};
 	constexpr std::array orders{"grunt_move-0","grunt_move-1","grunt_attack-0","grunt_attack-1",
@@ -69,7 +70,8 @@ void Soundscape::Play(Cue cue, const simplegl::PhysicsWorld& world, const Player
 	const auto delta = point-listener.eye;
 	const bool personal = simplegl::dot(delta,delta)<4.f;
 	if (tick<next[cue] && (!personal || cue==Flame)) return;
-	const bool loud = cue==Cannon || cue==Explosion || cue==Blast;
+	const bool loud = cue==Cannon || cue==Explosion || cue==Blast ||
+		cue==LargeCollapse || cue==SmallCollapse || cue==Demolition;
 	const float reach = loud ? 270.f : cue>=Cannon ? 165.f : 95.f;
 	if (clips[cue].Play(world,listener,point,reach))
 		next[cue] = tick+(cue==Flame ? 35 : cue<Cannon ? 10 : 2);

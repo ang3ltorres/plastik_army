@@ -86,12 +86,15 @@ struct Ordnance
 {
 	Ordnance(simplegl::Renderer3D& renderer, const std::string& directory);
 	simplegl::Mesh3D rocket, grenade, shell, tracer, dome, ring, smoke, flame, flare, jet;
+	simplegl::Mesh3D fireball, spikes, shock, crater, ember;
 };
 
 struct Explosion
 {
 	simplegl::Vec3 point;
 	float radius;
+	enum Kind { Impact, Vehicle, Building, Demolition } kind = Impact;
+	float Lifetime() const { return kind==Impact ? 1.55f : kind==Vehicle ? 2.5f : 3.5f; }
 };
 
 struct ShotEffects
@@ -118,6 +121,10 @@ struct ShotEffects
 	struct Burst { Explosion blast; float age{}; float angle{}; };
 	struct Flash { simplegl::Vec3 point; float life{}, size{}; };
 	std::array<Burst,64> bursts{};
+	// A scorch mark outlives the burst without reserving a particle slot.
+	struct Scorch { simplegl::Vec3 point; float radius{}, life{}; };
+	std::array<Scorch,32> marks{};
+	std::size_t nextMark{};
 	std::array<Flash,192> flashes{};
 	std::size_t nextBurst{}, nextFlash{};
 	static constexpr std::size_t capacity = 512;

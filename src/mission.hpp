@@ -416,7 +416,7 @@ struct Mission
 	void Collect(Tank& truck);
 	struct SoundEvent
 	{
-		enum Type { Gather, Deposit, Complete, Explosion, Gates, Plant, Detect, Refill } type;
+		enum Type { Gather, Deposit, Complete, Explosion, Gates, Plant, Detect, LargeCollapse, SmallCollapse, Demolition, Refill } type;
 		simplegl::Vec3 point;
 	};
 	std::vector<SoundEvent> sounds;

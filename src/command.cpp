@@ -877,8 +877,15 @@ void Game::MissionStep(float dt)
 	map.Step(m.pilots);
 	for (const auto& blast : map.explosions)
 	{
-		shot_effects.Explode(blast);
-		m.sounds.push_back({Mission::SoundEvent::Explosion,blast.point});
+		auto effect = blast;
+		if (effect.kind==Explosion::Building || effect.kind==Explosion::Demolition)
+			effect.point = map.yard.Surface(blast.point)+Vec3{0,.045f,0};
+		shot_effects.Explode(effect);
+		using Event = Mission::SoundEvent;
+		const auto sound = blast.kind==Explosion::Demolition ? Event::Demolition :
+			blast.kind==Explosion::Building ? (blast.radius>=6 ? Event::LargeCollapse : Event::SmallCollapse) :
+			Event::Explosion;
+		m.sounds.push_back({sound,blast.point});
 	}
 	map.explosions.clear();
 	PlayEvents();

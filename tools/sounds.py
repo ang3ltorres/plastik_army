@@ -2,9 +2,10 @@
 from rts_assets import Path, argparse, extract
 import shutil
 
-FX = ('dumptruck_collect','unload_plastic','barracks_finish','tank_death','mine-construct','mine_spotted')
+FX = ('dumptruck_collect','unload_plastic','barracks_finish','tank_death','mine-construct','mine_spotted',
+      'largebuilding_death','smallbuilding_death')
 GUNS = ('tank_fire','bazooka_fire','mortar_fire','mortar_exp','chopper_fire',
-        'machinegun_fire','sarge_fire','sniper_fire','flame_fire')
+        'machinegun_fire','sarge_fire','sniper_fire','flame_fire','dumdum_explosion')
 VOICES = ('grunt_move-0','grunt_move-1','grunt_attack-0','grunt_attack-1',
           'sarge_move-0','sarge_attack-1','dumptruck_move-1','bulldozer_move-0','tank_move-1',
           'bulldozer_attacked-0','dumptruck_attacked-0')

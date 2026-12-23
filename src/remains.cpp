@@ -80,7 +80,8 @@ void Map::Fall(Vec3 feet, float yaw, Motion motion, Team team, Vec3 hit, Rank ra
 
 void Map::Wreck(const Tank& vehicle)
 {
-	explosions.push_back({vehicle.patrol.position+Vec3{0,.68f,0},vehicle.fuse<0 ? 11.f : 4.4f});
+	explosions.push_back({vehicle.patrol.position+Vec3{0,.68f,0},vehicle.fuse<0 ? 11.f : 4.4f,
+		vehicle.fuse<0 ? Explosion::Demolition : Explosion::Vehicle});
 	Remains effect;
 	effect.vehicle = &vehicle.parts;
 	effect.worth = vehicle.spec.price + vehicle.cargo;
@@ -426,7 +427,8 @@ void Map::Shatter(Vec3 point, Team team, Structure type, unsigned facing, int wo
 {
 	const auto& model = structures[unsigned(type)];
 	Remains effect;
-	explosions.push_back({point,type==Structure::Wall ? 2.f : type>=Structure::Garage ? 7.f : 4.f});
+	explosions.push_back({point,type==Structure::Wall ? 2.f : type>=Structure::Garage ? 7.f : 4.f,
+		type==Structure::Wall ? Explosion::Impact : Explosion::Building});
 	effect.origin = point;
 	effect.tint = TeamColor(team);
 	effect.building = &model;

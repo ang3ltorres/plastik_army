@@ -2640,6 +2640,25 @@ static void Effects(Game& game)
 		assert(fx.impact_count==0);
 	}
 	assert(fx.bursts[0].blast.radius==0);
+	// The crater has an independent, bounded lifetime. Recycling effects
+	// during mass demolition must never create new damage events.
+	const auto seed = game.map.rifle_random;
+	const auto balance = Plastik(game.mission).Total();
+	for (unsigned i=0;i<90;++i)
+	{
+		const auto kind = i%3==0 ? Explosion::Vehicle : i%3==1 ? Explosion::Building : Explosion::Demolition;
+		fx.Explode({{float(i%10)*8-40,.045f,82+float(i/10)*8},6,kind});
+	}
+	for (int i=0;i<220;++i)
+	{
+		if (i==1 || i==50 || i==105 || i==173) game.Draw();
+		fx.Update(game.mission,1.f/60);
+	}
+	for (const auto& burst : fx.bursts) assert(!burst.blast.radius);
+	for (const auto& mark : fx.marks) assert(mark.life>26);
+	fx.Update(game.mission,27.f);
+	for (const auto& mark : fx.marks) assert(mark.life<=0);
+	assert(game.map.rifle_random==seed && Plastik(game.mission).Total()==balance);
 }
 
 static void Mines(Game& game)

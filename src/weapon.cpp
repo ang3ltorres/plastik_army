@@ -106,7 +106,8 @@ void ShotEffects::Update(Mission& mission, float seconds)
 	impact_count = 0;
 	for (auto& fx : flashes) if (fx.life>0) fx.life -= seconds;
 	for (auto& fx : bursts)
-		if (fx.blast.radius>0 && (fx.age+=seconds)>=1.55f) fx.blast.radius = 0;
+		if (fx.blast.radius>0 && (fx.age+=seconds)>=fx.blast.Lifetime()) fx.blast.radius = 0;
+	for (auto& mark : marks) if (mark.life>0) mark.life -= seconds;
 	for (auto& projectile : projectiles)
 	{
 		if (projectile.remaining<=0) continue;

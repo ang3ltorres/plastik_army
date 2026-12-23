@@ -133,6 +133,14 @@ void Game::DrawMission(const DrawContext& context)
 	{
 		auto& v = *body.actor;
 		if (!v.armor) continue;
+		if (v.fuse>0)
+		{
+			// Pulse at the fuse tip even on the last frame before detonation.
+			const float size = .58f+.26f*std::cos(float(v.fuse)*1.8f);
+			const auto pose = v.Hull(context.interpolation)*simplegl::translation({0,2.84f,0});
+			context.renderer.draw(map.ordnance.flare,context.view_projection*pose*
+				simplegl::rotation_x(1.2f)*simplegl::scaling({size,size,1}),{255,215,65},false,simplegl::Blend::additive);
+		}
 		if (v.Medic())
 		{
 			const auto roof = v.Hull(context.interpolation)*simplegl::translation({-.02f,2.925f,.69f});

@@ -38,10 +38,20 @@ Ordnance::Ordnance(Renderer3D& renderer, const std::string& directory)
 	flame = load("flame_explosion");
 	flare = load("lightflare");
 	jet = load("flamethrower");
+	fireball = load("fireball");
+	spikes = load("spikes");
+	shock = load("shock");
+	crater = load("crater");
+	ember = load("grenadedebris");
 }
 
 void ShotEffects::Explode(Explosion event)
 {
+	if (event.kind==Explosion::Building || event.kind==Explosion::Demolition)
+	{
+		marks[nextMark] = {event.point,event.radius*.72f,30.f};
+		nextMark = (nextMark+1)%marks.size();
+	}
 	bursts[nextBurst] = {event,0,float(nextBurst)*2.3999632f};
 	nextBurst = (nextBurst+1)%bursts.size();
 }
@@ -70,6 +80,30 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 		if (!tint.a || dot(axis,axis)<.16f) return;
 		scene.draw(image,vp*FacingAlong(point,axis)*scaling({radius,radius,1}),tint,false,blend);
 	};
+
+	// Reject off-screen bursts before expanding the debris fans. Plane
+	// normals need no normalization for this conservative sphere test.
+	const auto visible = [&](Vec3 point, float radius) {
+		const auto& a = vp.values;
+		const float w = point.x*a[3]+point.y*a[7]+point.z*a[11]+a[15];
+		for (unsigned axis=0;axis<3;++axis)
+		{
+			const float p = point.x*a[axis]+point.y*a[axis+4]+point.z*a[axis+8]+a[axis+12];
+			const float d = std::abs(p)-w;
+			if (d<=0) continue;
+			const auto component = [&](unsigned i) { return (p<0 ? -a[i+axis] : a[i+axis])-a[i+3]; };
+			const Vec3 n{component(0),component(4),component(8)};
+			if (d*d>radius*radius*dot(n,n)) return false;
+		}
+		return true;
+	};
+	const auto ground = [&](const Mesh3D& mesh, Vec3 point, float r, Color tint, Blend blend) {
+		scene.draw(mesh,vp*translation(point)*rotation_x(-std::numbers::pi_v<float>*.5f)*scaling({r,r,1}),
+			tint,false,blend);
+	};
+	for (const auto& mark : marks)
+		if (mark.life>0 && visible(mark.point,mark.radius))
+			ground(art.crater,mark.point,mark.radius,Opacity({255,255,255},mark.life/6),Blend::alpha);
 
 	// Draw solid projectiles first. Store only a bounded set of smoke
 	// puffs, with analytic motion instead of simulated particle bodies.
@@ -125,9 +159,9 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 
 	for (const auto& fx : bursts)
 	{
-		const auto [point,r] = fx.blast;
-		if (r<=0 || fx.age<.09f) continue;
-		const float t = fx.age;
+		const auto [point,r,kind] = fx.blast;
+		if (r<=0 || fx.age<.09f || !visible(point,r*3)) continue;
+		const float t = fx.age*(1.55f/fx.blast.Lifetime());
 		for (int i=0;i<4;++i)
 		{
 			const float a = fx.angle+float(i)*2.4f;
@@ -161,27 +195,76 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 	}
 	for (const auto& fx : bursts)
 	{
-		const auto [point,r] = fx.blast;
+		const auto [point,r,kind] = fx.blast;
 		const float t = fx.age;
-		if (r<=0 || t>.83f) continue;
-		if (t<.42f)
+		if (r<=0 || !visible(point,r*3)) continue;
+		const bool impact = kind==Explosion::Impact;
+		const bool large = kind==Explosion::Building || kind==Explosion::Demolition;
+		const float duration = impact ? .83f : fx.blast.Lifetime();
+		const float age = t/duration;
+		if (age>=1) continue;
+		const auto root = vp*translation(point)*rotation_y(fx.angle);
+		const auto expand = [&](const Mesh3D& mesh, float radius, float height, Color color) {
+			if (color.a) scene.draw(mesh,root*scaling({radius,height,radius}),color,true,Blend::additive);
+		};
+		// A brief, flat impact leaves the target visible. Large vehicle and
+		// building effects use their own geometry, timings and color keys.
+		if (impact && t<.36f)
 		{
-			const float wave = r*(.1f+std::sqrt(t*2.4f));
-			const auto root = vp*translation(point)*rotation_y(fx.angle+t);
-			scene.draw(art.ring,root*scaling({wave,r*.48f,wave}),Opacity({255,124,39},.51f-t*1.22f),false,Blend::additive);
-			scene.draw(art.dome,root*scaling({wave*.87f,wave,wave*.87f}),Opacity({255,183,79},1-t*2.38f),false,Blend::additive);
+			const float wave = r*(.1f+std::sqrt(t*2.8f));
+			glow(art.shock,point,wave,Opacity({255,171,36},.75f-2.1f*t));
+			expand(art.dome,wave*.8f,wave*.68f,Opacity({255,172,48},.77f-2.2f*t));
 		}
-		const float size = r*(.22f+std::sqrt(t)*1.1f);
-		const auto core = point+Vec3{0,r*(.17f+t*.65f),0};
-		glow(art.flame,core,size,Opacity({255,164,64},1.15f-t*1.62f));
-		if (t<.21f) glow(art.flare,core,r*1.3f,Opacity({255,224,158},1-t*4.8f));
-		// Short ballistic sparks vary their spread independently of the match RNG.
-		for (int i=0;i<7;++i)
+		if (kind==Explosion::Vehicle && t<.75f)
 		{
-			const float a = fx.angle+float(i)*2.4f;
-			const float lift = 1.15f+.33f*float(i%4);
-			const Vec3 spark{std::cos(a),lift-t*2.4f,std::sin(a)};
-			glow(art.flame,point+spark*(r*t*1.27f),r*(.16f-.12f*t),Opacity({255,171,55},1.35f-t*1.63f));
+			const float wave = r*(.35f+1.3f*t);
+			expand(art.ring,wave,r*.64f,Opacity({255,133,15},.68f-.9f*t));
+		}
+		if (large && t<1.5f)
+		{
+			const float p = t/1.5f;
+			ground(art.shock,point,r*(.14f+1.24f*p),
+				Opacity({255,std::uint8_t(255-155*p),std::uint8_t(100-100*p)},.64f*(1-p)),Blend::additive);
+			if (kind==Explosion::Building)
+			{
+				const float size = r*(.51f+p);
+				expand(art.spikes,size,size,Opacity({255,std::uint8_t(255-205*p),50},.76f*(1-p)));
+			}
+		}
+		if (kind==Explosion::Building && t<2)
+		{
+			const float size = r*(.58f+.23f*t);
+			expand(art.dome,size,size,Opacity({255,std::uint8_t(255-63*t),0},.85f*(1-t*.5f)));
+		}
+		else if (!impact && t<1.5f)
+		{
+			const float p = t/1.5f;
+			const float size = r*(.2f+.72f*p);
+			// White ignition, lemon yellow, then an orange shell cooling to red.
+			const Color heat{255,std::uint8_t(255-205*std::clamp((p-.25f)*1.7f,0.f,1.f)),
+				std::uint8_t(255-213*std::min(1.f,p*3))};
+			expand(art.fireball,size,size,Opacity(heat,.86f*(1-p)));
+		}
+		if (t<.75f)
+		{
+			const auto core = point+Vec3{0,r*(.16f+t*.52f),0};
+			glow(art.flame,core,r*(.2f+std::sqrt(t)*.74f),Opacity({255,149,44},1.1f-t*1.6f));
+			glow(art.flare,core,r*(.9f+.5f*t),Opacity({255,226,150},1-t*2.35f));
+		}
+		// Two interleaved sprays of hot embers. Evaluate their parabolic
+		// paths at draw time, independently of physics and match randomness.
+		const int particles = impact ? 7 : large ? 20 : 12;
+		for (int i=0;i<particles;++i)
+		{
+			const float a = fx.angle+float(i)*2.3999632f;
+			const float speed = .8f+.16f*float(i%5);
+			const float lift = 2.8f+.92f*float((i*3)%5);
+			const float y = age*(lift-age*6.8f);
+			if (y<0) continue;
+			const auto p = point+Vec3{std::cos(a)*speed*age,y,std::sin(a)*speed*age}*r;
+			const auto size = r*(1-age)*(impact ? .16f : .12f);
+			glow(i%2 ? art.ember : art.flare,p,size,
+				Opacity({255,std::uint8_t(255-173*age),std::uint8_t(i%2 ? 60 : 143)},1-age));
 		}
 	}
 }
