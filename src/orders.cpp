@@ -242,7 +242,10 @@ void Game::Execute(unsigned slot, Command command)
 			if (!personal) player.reloadRequested = true;
 			else player.Reload();
 			break;
-		case Action::Equip: if (personal) player.Equip(Weapon(command.arg)); break;
+		case Action::Equip:
+			if (personal && (Weapon(command.arg)!=Weapon::Sidearm || player.rank==Rank::Sarge))
+				player.Equip(Weapon(command.arg));
+			break;
 		case Action::Jump: if (!player.mounted) player.RequestJump(); break;
 		case Action::Crouch: if (!player.mounted) player.ToggleStance(Motion::Crouch); break;
 		case Action::Prone: if (!player.mounted) player.ToggleStance(Motion::Prone); break;

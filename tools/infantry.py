@@ -1,7 +1,7 @@
 """Convert the local RTS infantry, including their weighted bone tracks, to GLB."""
 from rts_assets import Mesh, Model, Path, argparse, np, re, struct
 
-ROSTER = ('grunt','grenadier','minesweeper','bazooka','machinegunner','sniper','mortar','sarge')
+ROSTER = ('grunt','grenadier','minesweeper','bazooka','machinegunner','sniper','mortar','sarge','scorch')
 
 
 def matrix(key):

@@ -89,7 +89,7 @@ void ShotEffects::Update(Mission& mission, float seconds)
 			{
 				target->attacker = projectile.team;
 				target->lastHit = projectile.direction * (projectile.shell ? 6.f : 3.f);
-				const int damage = projectile.shell ? (hurt ? ArmyMen::full_health : 5) : projectile.weapon == Weapon::Sniper ? 4 : projectile.weapon == Weapon::M60 ? 2 : 1;
+				const int damage = projectile.shell ? (hurt ? ArmyMen::full_health : 5) : projectile.weapon == Weapon::Sniper ? 4 : (projectile.weapon == Weapon::M60 || projectile.weapon==Weapon::Sidearm) ? 2 : 1;
 				for (int i = 0; i < damage; ++i) target->Hit();
 			}
 			else if (body)
@@ -200,39 +200,11 @@ WeaponView::WeaponView(simplegl::Renderer3D& scene, const char* rifle_path)
 	const auto folder = std::filesystem::path(rifle_path).parent_path();
 	for (unsigned i=1; i<meshes.size(); ++i)
 	{
-		if (i == unsigned(Weapon::Auto) || i == unsigned(Weapon::Sniper)) continue;
+		if (i == unsigned(Weapon::Auto) || i == unsigned(Weapon::Sniper) || i==unsigned(Weapon::Sidearm)) continue;
 		const auto path = folder / (std::string(arsenal[i].mesh)+".glb");
 		auto data = simplegl::load_gltf(path.c_str(), {.load_normals = true, .load_textures = true});
 		meshes[i] = CreateTeamMesh(scene,data);
 	}
-}
-
-void WeaponView::Draw(simplegl::Renderer& renderer, simplegl::Renderer3D& scene, const simplegl::Mesh3D& arms, Weapon equipped, simplegl::Color tint, float aspect, bool aiming, simplegl::Vec3 sway, float recoil) const
-{
-	// Use camera space and a fresh depth buffer so walls cannot hide the held model.
-	renderer.clear_depth();
-	const auto projection = simplegl::perspective(aiming ? 0.86f : 1.06f, aspect, 0.03f, 4.0f);
-	const auto rest = aiming ? simplegl::translation({0.0f, -0.19f, -0.79f})
-		: simplegl::translation({0.25f, -0.255f, -0.78f}) * simplegl::rotation_y(0.22f);
-	// Pull the stock back toward the shoulder as the muzzle rises.
-	const auto model = simplegl::translation(sway*(aiming ? 0.2f : 1.f) + simplegl::Vec3{0,0,0.085f*recoil})
-		* rest * simplegl::rotation_x(0.115f*recoil);
-	constexpr simplegl::PhongLighting light{
-		.toward_light = {-0.5f, 0.8f, 0.6f},
-		.ambient = 0.62f,
-		.diffuse = 0.68f,
-		.specular = 0.32f,
-		.shininess = 14.0f
-	};
-	// Invert the third-person grip mount so hands and gun share sway and kick.
-	static const auto grip = simplegl::scaling({1.17647f,1.17647f,1.17647f})
-		* simplegl::rotation_y(-.41f)*simplegl::translation({-.043f,-1.22f,.31f});
-	const auto hands = equipped==Weapon::None ?
-		simplegl::translation(sway+simplegl::Vec3{0,-1.41f,-.20f}) : model*grip;
-	scene.draw_lit(arms,hands,projection,{},light,tint,false);
-	if (equipped==Weapon::None) return;
-	const auto& mesh = meshes[unsigned(equipped == Weapon::Auto || equipped == Weapon::Sniper ? Weapon::Rifle : equipped)];
-	scene.draw_lit(mesh, model, projection, {}, light, tint, false);
 }
 
 void WeaponView::DrawHeld(const DrawContext& context, Weapon equipped, simplegl::Color tint, const simplegl::Mat4& body) const
@@ -242,5 +214,5 @@ void WeaponView::DrawHeld(const DrawContext& context, Weapon equipped, simplegl:
 	// Match the grip and forearm of the soldier's baked pose.
 	static const auto mount = simplegl::translation({0.043f, 1.28f, -0.37f})
 		* simplegl::rotation_y(0.41f) * simplegl::scaling({0.85f, 0.85f, 0.85f});
-	context.DrawMesh(meshes[unsigned(equipped == Weapon::Auto || equipped == Weapon::Sniper ? Weapon::Rifle : equipped)], body * mount, tint, false);
+	context.DrawMesh(meshes[unsigned(equipped == Weapon::Auto || equipped == Weapon::Sniper || equipped==Weapon::Sidearm ? Weapon::Rifle : equipped)], body * mount, tint, false);
 }

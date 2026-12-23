@@ -29,7 +29,7 @@ inline constexpr InfantrySpec infantry[]{
 	{"Machine gunner", "machinegunner", Weapon::M60,    70, 15,  6, 38},
 	{"Sniper",         "sniper",        Weapon::Sniper, 80, 17,  3, 76},
 	{"Mortar man",     "mortar",        Weapon::Mortar, 90, 18,  4, 68},
-	{"Sarge",          "sarge",         Weapon::M60,     0,  0, 12, 43}
+	{"Sarge",          "sarge",         Weapon::Sidearm, 0,  0, 12, 43}
 };
 constexpr const InfantrySpec& Spec(Rank rank) { return infantry[unsigned(rank)]; }
 static_assert(std::size(infantry)==unsigned(Rank::Sarge)+1);
@@ -39,18 +39,23 @@ static_assert(std::size(infantry)==unsigned(Rank::Sarge)+1);
 struct Uniform
 {
 	simplegl::AnimatedMesh asset;
+	simplegl::Mesh3D body, hands, emptyHands;
+	struct Anchor { unsigned joint; simplegl::Vec3 center, target; bool wrist; };
+	std::vector<Anchor> anchors;
+	static simplegl::Color Tint(simplegl::Color team);
 	std::array<unsigned,simplegl::max_skin_joints> bones{};
+	void Split(simplegl::Renderer3D& renderer, const simplegl::MeshData& source);
 	std::array<unsigned,4> actions{};
 	void Load(simplegl::Renderer3D& renderer, const char* path);
 	void DrawPose(const DrawContext& context, const simplegl::Mat4& root, simplegl::Color tint,
-		std::span<const simplegl::Mat4,10> physics, float dissolve = 0) const;
+		std::span<const simplegl::Mat4,10> physics, float dissolve = 0, bool local = false) const;
 };
 
 struct SoldierModel
 {
 	SoldierModel(simplegl::Renderer3D& renderer, const char* path);
 	simplegl::AnimatedMesh asset;
-	simplegl::Mesh3D body, arms;
+	Uniform flame;
 	std::array<Uniform,std::size(infantry)> uniforms;
 	std::array<std::size_t, 5> clips;
 	std::size_t grip;

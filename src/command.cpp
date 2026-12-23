@@ -410,7 +410,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 	if (code == SDL_SCANCODE_TAB) { debugMenu=false; ToggleControl(); return true; }
 	if (!m.Strategic())
 	{
-		if (code == SDL_SCANCODE_0 || (code >= SDL_SCANCODE_1 && code <= SDL_SCANCODE_8))
+		if (code == SDL_SCANCODE_0 || (code >= SDL_SCANCODE_1 && code <= SDL_SCANCODE_9))
 		{
 			if (!vehicle || m.roster[unsigned(m.Local().controlled)].Seat()>=2) Submit({Action::Equip,code == SDL_SCANCODE_0 ? 0 : 1+code-SDL_SCANCODE_1});
 			return true;

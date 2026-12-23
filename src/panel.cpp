@@ -566,14 +566,15 @@ void Game::DrawPanel(const DrawContext& context)
 		else std::snprintf(buf,sizeof buf,"%s  HP %d/%d    /    %s   %d/%d    MAGS %d   %s",Spec(player.rank).name,player.health,player.MaxHealth(),
 			Spec(player.equipped_weapon).name,player.rounds,Spec(player.equipped_weapon).capacity,player.magazines,player.reload>0?"RELOAD":"");
 		title(mid,570,buf,lime);
-		text(mid,607,defense ? "Mouse aim   Left fire   Right sight   Tab command" : seat>=2 ? "1-7 weapons   Mouse aim   R reload   E exit after landing" :
+		text(mid,607,defense ? "Mouse aim   Left fire   Right sight   Tab command" : seat>=2 ? "1-8 weapons   Mouse aim   R reload   E exit after landing" :
 			seat==1 ? "Right sight   Left fire   R reload   E exit   Tab command" :
 			vehicle && vehicle->Collector() ? "WASD drive   /   Park beside an object or depot   /   E exit   /   Tab auto" :
 			vehicle && vehicle->Builder() ? "Remote control   /   WASD drive   /   Tab command" :
 			driverOnly && !vehicle->Airborne() ? "W/S drive   A/D turn   E dismount   Tab command" :
 			vehicle ? (vehicle->Airborne() ? "WASD fly   Right sight   Space climb   Ctrl land   E exit" :
 			"W/S drive    A/D turn    Right sight    E dismount    Tab command") :
-			"1-7 weapons   Shift run   R reload   Right aim   E board   Tab command");
+			player.rank==Rank::Sarge ? "9 pistol   1-8 weapons   Shift run   R reload   E board   Tab command" :
+			"1-8 weapons   Shift run   R reload   Right aim   E board   Tab command");
 	}
 	rect(0,0,width,57,ink);
 	const int remaining = Mission::limit-m.ticks/60;
