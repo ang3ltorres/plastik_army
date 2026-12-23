@@ -32,7 +32,7 @@ static float Distance(Vec3 a, Vec3 b)
 struct Report
 {
 	int trucks{}, dozers{}, guns{}, fighters{}, air{}, heavy{}, wounded{}, empty{};
-	int invaders{}, threat = -1, nearHill{}, siege{}, enemyAir{};
+	int invaders{}, threat = -1, nearHill{}, siege{}, enemyAir{}, escort{};
 	bool building{}, claiming{};
 	std::array<int,unsigned(Structure::HQ)+1> bases{};
 	std::array<int,std::size(infantry)> roles{};
@@ -72,10 +72,11 @@ struct Report
 			if (u.tank)
 			{
 				Count(u.tank->kind);
+				if (u.tank->Collector() && u.tank->haul.escort) escort = u.tank->haul.escort;
 				if (u.work)
 				{
 					building = true;
-					claiming = u.work->type==Structure::HQ;
+					claiming |= u.work->type==Structure::HQ;
 				}
 				if (u.tank->armor*2<u.tank->spec.armor) ++wounded;
 				if (!u.tank->Armed()) continue;
@@ -143,6 +144,9 @@ static bool Develop(Mission& m, unsigned side, const Report& report, int age, in
 	if (!report.Has(Structure::Tower) && spare>=75 && (age>80 || report.invaders))
 		if (Place(m,side,Structure::Tower,16,26)) return true;
 	if (skill<Difficulty::Normal) return false;
+	// A second unloading point near the ramp cuts the salvage round trip.
+	if (force.depotsBuilt<2 && report.trucks>=2 && age>=185 && spare>=180)
+		if (Place(m,side,Structure::Depot,10,36)) return true;
 	if (!report.Has(Structure::Turret) && report.enemyAir && spare>=85)
 		if (Place(m,side,Structure::Turret,-14,26)) return true;
 	if (!report.Has(Structure::Airfield) && spare>=115 && age>110)
@@ -181,6 +185,8 @@ static void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strateg
 	const bool attack = m.Open() && m.King()!=id;
 	const bool claim = attack && m.hill<0;
 	const int claimCost = Cost(Structure::HQ);
+	constexpr int replacement = fleet[unsigned(VehicleKind::Truck)].price;
+	constexpr int dozer = fleet[unsigned(VehicleKind::Bulldozer)].price;
 	// Economic recovery comes first. A truck is the only source of income.
 	if (hq.queue.empty() && force.HasSlot())
 	{
@@ -191,20 +197,20 @@ static void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strateg
 		}
 		if (!report.dozers)
 		{
-			if (force.plastik>=95 || !barracks.built) m.Purchase(id,VehicleKind::Bulldozer,hq.rally);
+			if (force.plastik>=dozer+replacement) m.Purchase(id,VehicleKind::Bulldozer,hq.rally);
 			return;
 		}
-		if (report.trucks<plan.trucks && age<540 && force.plastik>125)
+		if (report.trucks<plan.trucks && (age<540 || report.trucks==1) && !report.escort && force.plastik>125)
 			m.Purchase(id,VehicleKind::Truck,hq.rally);
 		else if (m.difficulty>=Difficulty::Hard && report.dozers==1 && age>190 && force.plastik>240)
-			if (force.plastik>=95 || !barracks.built) m.Purchase(id,VehicleKind::Bulldozer,hq.rally);
+			if (force.plastik>=dozer+replacement) m.Purchase(id,VehicleKind::Bulldozer,hq.rally);
 	}
-	const int reserve = claim && !report.claiming ? claimCost+45 : std::max(45,plan.reserve);
+	const int reserve = claim && !report.claiming ? claimCost+replacement : std::max(replacement,plan.reserve);
 	// Stage a construction crew just below the ramp. On the higher settings
 	// wait for an escort before sending another dozer into an occupied ring.
 	if (auto* builder=m.Builder(side); builder && !report.claiming)
 	{
-		if (claim && age>=Mission::openTime+plan.claimDelay && force.plastik>=claimCost+45 &&
+		if (claim && age>=Mission::openTime+plan.claimDelay && force.plastik>=claimCost+replacement &&
 			(m.difficulty<Difficulty::Hard || report.nearHill || age<Mission::openTime+15 || report.fighters<=2))
 		{
 			if (m.Build(id,Yard::summit,Structure::HQ)) bot.nextSquads = 0;
@@ -214,7 +220,7 @@ static void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strateg
 			const auto post = m.Ground(Front(Facing(side,0))*-78+Front(Facing(side,1))*6,true);
 			if (builder->order.goal!=post) builder->order = {post};
 		}
-		else if (!report.building && m.ticks>=bot.nextBuild && (!claim || report.fighters>5))
+		else if (!report.building && m.ticks>=bot.nextBuild && force.plastik>=reserve+85 && (!claim || report.fighters>5))
 		{
 			const bool built = Develop(m,side,report,age,force.plastik-reserve);
 			bot.nextBuild = m.ticks+60*(built ? plan.construction : std::max(plan.reaction,5));
@@ -245,7 +251,7 @@ static void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strateg
 	}
 	if (m.ticks<bot.nextRecruit || !barracks.queue.empty()) return;
 	auto role = ChooseRecruit(bot,report,barracks.upgraded,attack);
-	const int budget = force.plastik-(report.fighters<4 ? 45 : reserve);
+	const int budget = force.plastik-(report.fighters<4 ? replacement : reserve);
 	if (Spec(role).price>budget) role = Rank::Grunt;
 	if (Spec(role).price<=budget && m.Recruit(id,role))
 	{
@@ -263,6 +269,15 @@ static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy
 	const auto home = Map::Home(side);
 	const bool holding = m.King()==int(side);
 	const bool threatened = report.threat>=0;
+	const auto escort = m.Stock(report.escort);
+	const bool protect = !threatened && escort.amount && !holding && (!m.Open() || m.holdTicks<180*60);
+	// Hold the next wave at the foot of the ramp after a wipe. Avoid
+	// feeding fresh recruits to an entrenched enemy one soldier at a time.
+	if (m.Open() && !holding && bot.regroupUntil==0 && report.nearHill==0 && report.fighters<5)
+		bot.regroupUntil = m.ticks+38*60;
+	const bool staging = !holding && m.King()>=0 && m.holdTicks<180*60 &&
+		report.fighters<5 && m.ticks<bot.regroupUntil;
+	if (holding || report.nearHill>0 || report.fighters>=5) bot.regroupUntil = 0;
 	const int defend = threatened ? std::min(report.fighters,report.invaders*2+plan.garrison) :
 		report.fighters>5 ? plan.garrison : report.fighters>2 ? 1 : 0;
 	const unsigned neighbor = (side<2 ? 2u : 0u)+((side+bot.doctrine/2)%2);
@@ -283,6 +298,10 @@ static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy
 			focus = report.threat;
 			anchor = m.Position(focus);
 		}
+		else if (protect && count<std::clamp(report.fighters/4,1,3))
+		{
+			anchor = escort.point;
+		}
 		else if (guard || age<plan.advance)
 			anchor = home+f*(24+float(count/5)*7);
 		else if (raid && count>=defend && count<defend+3)
@@ -291,7 +310,7 @@ static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy
 			anchor = base.point+Front(Facing(neighbor,0))*20;
 			building = int(base.building);
 		}
-		else if (!m.Open())
+		else if (!m.Open() || staging)
 			anchor = f*(-78.f-float((count/5)%3)*6);
 		else
 		{

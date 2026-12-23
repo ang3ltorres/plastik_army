@@ -63,9 +63,44 @@ static std::optional<Vec3> Approach(NavigationGrid& grid, Vec3 from, Pickup targ
 	return best;
 }
 
-Pickup Mission::FindPickup(const Tank& truck, bool manual)
+// Estimate danger once when selecting a route. Ignore idle workers and
+// account for escorts, static defenses and a hazardous road to a safe object.
+static int Danger(const Mission& m, const Tank& truck, const Pickup& target)
+{
+	const auto start = truck.patrol.position;
+	const auto road = target.point-start;
+	const float inv = 1.f/std::max(simplegl::dot(road,road),1.f);
+	int danger = 0, guards = 0;
+	for (const auto& u : m.roster)
+	{
+		if (!u.Alive() || u.Passenger() || (u.tank && !u.tank->Armed())) continue;
+		const auto point = u.Position();
+		const int power = u.tank ? 2 : 1;
+		if (truck.team==u.Actor().team)
+		{
+			if (target.Distance(point)<32) guards += power;
+			continue;
+		}
+		const float range = u.tank ? 48.f : Spec(u.Actor().rank).reach;
+		if (target.Distance(point)<range+3.f) danger += power;
+		else
+		{
+			const float t = std::clamp(simplegl::dot(point-start,road)*inv,0.f,1.f);
+			const auto delta = start+road*t-point;
+			if (dot(delta,delta)<range*range*.6f) danger += power;
+		}
+	}
+	for (const auto& b : m.buildings)
+		if (b.health && Defense(b.type) && target.Distance(b.point)<46)
+			(Team(b.side)==truck.team ? guards : danger) += 2;
+	return std::max(0,danger-guards);
+}
+
+Pickup Mission::FindPickup(Tank& truck, bool manual)
 {
 	Pickup result;
+	float contested = std::numeric_limits<float>::max();
+	truck.haul.escort = 0;
 	float best = manual ? 7.5f : std::numeric_limits<float>::max();
 	const auto here = truck.patrol.position;
 	const unsigned side = unsigned(truck.team);
@@ -83,14 +118,22 @@ Pickup Mission::FindPickup(const Tank& truck, bool manual)
 				if (other!=&truck && other->armor && other->team==truck.team && other->haul.source==candidate.id)
 					cost += 24;
 			}
-			if (candidate.id<0 && candidate.amount<Tank::capacity) cost += 8;
-			for (unsigned i=0;i<roster.size();++i)
+			// A small pile close to home can be a better trip than driving
+			// all the way to a large prop behind the rival army.
+			cost += .25f*candidate.Distance(Map::Home(side));
+			cost += float(std::max(0,Tank::capacity-candidate.amount))*.55f;
+			if (cost>=best || (truck.haul.avoid==candidate.id && ticks<truck.haul.avoidUntil)) return;
+			const int risk = Danger(*this,truck,candidate);
+			if (risk)
 			{
-				const auto& enemy = roster[i];
-				if (i/squad==side || !enemy.Alive() || enemy.Passenger()) continue;
-				if (candidate.Distance(enemy.Position())<35) cost += 36;
+				cost += float(risk)*55;
+				if (cost<contested && Approach(tracks,here,candidate))
+				{
+					contested = cost;
+					truck.haul.escort = candidate.id;
+				}
+				return;
 			}
-			if (cost>=best) return;
 			if (!Approach(tracks,here,candidate)) return;
 		}
 		best = cost;
@@ -99,6 +142,7 @@ Pickup Mission::FindPickup(const Tank& truck, bool manual)
 	for (unsigned i=0;i<map.yard.resources.size();++i) consider(Stock(int(i)+1));
 	for (auto& scrap : map.deposits)
 		consider({scrap.scrapId,scrap.worth,scrap.origin,{}});
+	if (result.id) truck.haul.escort = 0;
 	return result;
 }
 
@@ -164,6 +208,20 @@ void Mission::Haul(SquadMember& driver)
 		return;
 	}
 
+	// Explicit orders and direct possession override self-preservation.
+	// Empty autonomous trucks break contact instead of loading under fire.
+	if (!manual && !h.assigned && !truck.cargo && h.lastArmor>truck.armor && h.source)
+	{
+		h.escort = h.avoid = h.source;
+		h.avoidUntil = ticks+25*60;
+		h.retry = ticks+8*60;
+		h.source = h.progress = 0;
+		h.lastArmor = truck.armor;
+		driver.order = {Ground(Map::Home(side),true)};
+		truck.patrol.target = here;
+		return;
+	}
+	h.lastArmor = truck.armor;
 	if (!manual && h.routeVersion!=tracks.version)
 	{
 		h.routeVersion = tracks.version;
@@ -229,8 +287,8 @@ void Mission::Haul(SquadMember& driver)
 		if (!h.assigned || manual) source = FindPickup(truck,manual);
 		if (!source.amount)
 		{
-			h.retry = ticks+90;
-			if (!manual) driver.order = {here};
+			h.retry = ticks+150;
+			if (!manual) driver.order = {h.escort ? Ground(Map::Home(side),true) : here};
 			return;
 		}
 		h.source = source.id;

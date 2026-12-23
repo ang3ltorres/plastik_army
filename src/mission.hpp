@@ -239,7 +239,7 @@ struct Mission
 	void Tick(float dt);
 	void Capture();
 	Pickup Stock(int id) const;
-	Pickup FindPickup(const Tank& truck, bool manual);
+	Pickup FindPickup(Tank& truck, bool manual);
 	void Haul(SquadMember& driver);
 	void Dispatch(unsigned side, std::uint64_t mask, int source, int building);
 	void Collect(Tank& truck);

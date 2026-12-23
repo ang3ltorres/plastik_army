@@ -9,7 +9,7 @@ inline constexpr const char* difficulties[]{"Very easy","Easy","Normal","Hard","
 // so joining players reconstruct the same decisions from the command log.
 struct Commander
 {
-	int nextThink{}, nextSquads{}, nextBuild{}, nextRecruit{}, nextVehicle{};
+	int nextThink{}, nextSquads{}, nextBuild{}, nextRecruit{}, nextVehicle{}, regroupUntil{};
 	unsigned infantryOrders{}, vehicleOrders{}, doctrine{};
 	void Update(Mission& mission, unsigned side);
 };
