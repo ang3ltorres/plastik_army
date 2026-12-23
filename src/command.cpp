@@ -295,7 +295,8 @@ simplegl::Rect Game::SiteLabel(const ProductionSite& site) const
 	const auto box = BuildingBox(mission.buildings[site.building]);
 	if (!box.width) return {};
 	const float shift = strategy.zoom<100 ? 0.f : site.type==Facility::HQ ? -42.f : 50.f;
-	return {box.x+box.width*.5f+shift-55,box.y-29,110,24};
+	const float width = site.upgraded ? 174.f : 110.f;
+	return {box.x+box.width*.5f+shift-width*.5f,box.y-29,width,24};
 }
 
 const ProductionSite* Game::PickSite(Vec2 cursor) const

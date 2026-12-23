@@ -716,14 +716,16 @@ void Mission::DamageBuilding(std::size_t index, int damage, std::optional<Vec3> 
 	auto& force = armies[unsigned(b.side)];
 	map.physics.remove_kinematic_box(b.body);
 	if (b.type==Structure::Depot) --force.depotsBuilt;
+	bool upgraded = false;
 	if (b.Production())
 	{
 		auto& site = *force.FindSite(index);
-		if (site.upgraded) remaining += Recruitment{.upgrade=true}.Cost();
+		upgraded = site.upgraded;
+		if (upgraded) remaining += Recruitment{.upgrade=true}.Cost();
 		for (const auto& order : site.queue) force.plastik += order.Cost();
 		site = {site.type};
 	}
-	map.Shatter(b.point,Team(b.side),b.type,b.facing,remaining,b.gun,cycle);
+	map.Shatter(b.point,Team(b.side),b.type,b.facing,remaining,b.gun,cycle,upgraded);
 	if (b.OnHill())
 	{
 		hill = -1;
@@ -825,7 +827,8 @@ void Mission::Eliminate(unsigned side)
 		if (b.gunner) Release(*b.gunner);
 		map.physics.remove_kinematic_box(b.body);
 		if (b.project) { b.project = 0; continue; }
-		map.Shatter(b.point,Team(side),b.type,b.facing,remaining,b.gun);
+		const auto* site = b.Production() ? force.FindSite(std::size_t(&b-buildings.data())) : nullptr;
+		map.Shatter(b.point,Team(side),b.type,b.facing,remaining,b.gun,0,site && site->upgraded);
 	}
 	if (King()==int(side)) { hill = -1; holdTicks = 0; }
 	// The bank and outstanding orders become neutral salvage, never an

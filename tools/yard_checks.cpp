@@ -2223,6 +2223,9 @@ static void Workshop(Game& game)
 	// Orders paid before the last Super garage falls can still be cancelled.
 	assert(m.Train(0,strip,heli));
 	m.DamageBuilding(garage.building,999);
+	const auto& wreck = m.map.remains.back();
+	assert(wreck.building && wreck.building->upgrade && wreck.partCount==wreck.building->islands+1);
+	game.Draw();
 	assert(!army.SuperGarage() && !m.Train(0,strip,heli) && army.Cancel(strip,heli));
 	assert(!m.Train(0,garage,bot));
 	budget.Check(m);

@@ -376,6 +376,15 @@ void BuildingModel::Draw(const DrawContext& context, const Mesh3D& cube, Vec3 po
 	}
 }
 
+void BuildingModel::DrawUpgrade(const DrawContext& context, Vec3 point, Color color,
+	unsigned facing, float progress) const
+{
+	if (progress<=0 || !upgrade) return;
+	const float height = progress*progress*(3-2*progress);
+	const auto root = translation(point)*Orientation(facing)*scaling({1,std::max(.01f,height),1});
+	context.DrawMesh(upgrade,root,color,false);
+}
+
 static void LaunchHQPart(DebrisPart& part, HQPart id, std::minstd_rand& random)
 {
 	// The can lies along local Z. Launch in building space, then rotate into the world.
@@ -423,7 +432,7 @@ static void RotateLaunch(DebrisPart& part, unsigned heading)
 	part.spin = rotate(part.spin);
 }
 
-void Map::Shatter(Vec3 point, Team team, Structure type, unsigned facing, int worth, GunPose gun, int cycle)
+void Map::Shatter(Vec3 point, Team team, Structure type, unsigned facing, int worth, GunPose gun, int cycle, bool upgraded)
 {
 	const auto& model = structures[unsigned(type)];
 	Remains effect;
@@ -469,6 +478,19 @@ void Map::Shatter(Vec3 point, Team team, Structure type, unsigned facing, int wo
 		part.velocity = out*1.6f+Scatter(debrisRandom,4.f);
 		part.velocity.y = Roll(debrisRandom,6.f,15.f);
 		part.spin = Scatter(debrisRandom,6.f);
+	}
+	if (upgraded && model.upgrade)
+	{
+		// The extra mold is a separate physical piece. The wreck still owns
+		// exactly one salvage balance for both the building and the upgrade.
+		const auto& box = model.upgradeBounds;
+		const auto center = (box.max+box.min)*.5f;
+		auto& part = parts[effect.partCount];
+		part.pose = translation(point)*Orientation(facing)*translation(center);
+		part.half_extent = (box.max-box.min)*.5f;
+		part.velocity = (Offset(part.pose)-point)*1.7f+Vec3{0,9,0};
+		part.spin = Scatter(debrisRandom,4.f);
+		effect.transforms[effect.partCount++] = translation(center*-1);
 	}
 	effect.bodies = std::make_unique<Debris>(physics,std::span(parts).first(effect.partCount));
 	remains.push_back(std::move(effect));
@@ -657,7 +679,11 @@ void Remains::Draw(const Map& map, const DrawContext& context) const
 			context.renderer.draw_lit(building->mesh,{},context.view_projection,context.eye,context.light,
 				tint,false,context.fog,std::span(palette).first(building->islands),Dissolve());
 		}
-		for (unsigned i=building->islands;i<partCount;++i)
+		const unsigned end = building->islands+unsigned(building->blocks.size());
+		if (partCount>end)
+			context.renderer.draw_lit(building->upgrade,Pose(end,context.interpolation),context.view_projection,
+				context.eye,context.light,tint,false,context.fog,{},Dissolve());
+		for (unsigned i=building->islands;i<end;++i)
 		{
 			auto color = building->blocks[i-building->islands].tint;
 			context.renderer.draw_lit(map.cube,Pose(i,context.interpolation),context.view_projection,context.eye,

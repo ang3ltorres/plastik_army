@@ -73,7 +73,7 @@ set(game_assets hill.yard hill_ground.glb hill_scenery.glb hill_gates.glb hill_s
     unit_machinegunner.glb unit_sniper.glb unit_mortar.glb unit_sarge.glb unit_scorch.glb
     clinic.glb ammo_tent.glb
     ordnance.glb mine.glb salvage.glb wall.glb hq.glb turret.glb pillbox.glb guard_tower.glb generator.glb bulldozer.glb dumptruck.glb medic.glb barracks.glb garage.glb airfield.glb huey.glb plane.glb jeep.glb
-    halftrack.glb dumdum.glb)
+    halftrack.glb dumdum.glb upgrades.glb)
 foreach(sound largebuilding_death smallbuilding_death dumdum_explosion
     dumptruck_collect unload_plastic barracks_finish tank_death gates mine-construct mine_spotted
     tank_fire bazooka_fire mortar_fire mortar_exp chopper_fire machinegun_fire sarge_fire sniper_fire flame_fire

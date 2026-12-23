@@ -165,6 +165,10 @@ struct ProductionSite
 		if (order.vehicle) return *order.vehicle!=VehicleKind::Dumdum || upgraded;
 		return type==Facility::Barracks && order.rank<Rank::Sarge && (order.rank<Rank::Bazooka || upgraded);
 	}
+	const char* Name() const
+	{
+		return upgraded ? Recruitment{.upgrade=true,.upgradeSite=type}.Name() : siteNames[unsigned(type)];
+	}
 	bool Upgrading() const { return std::ranges::any_of(queue,&Recruitment::upgrade); }
 	std::size_t building{};
 	simplegl::Vec3 point{}, yard{}, rally{};

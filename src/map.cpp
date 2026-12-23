@@ -101,6 +101,14 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets) :
 	load(Structure::HQ,"hq.glb");
 	load(Structure::Garage,"garage.glb");
 	load(Structure::Airfield,"airfield.glb");
+	for (auto type : {Structure::Barracks,Structure::Garage})
+	{
+		auto attachment = simplegl::load_gltf((assets+"upgrades.glb").c_str(),
+			{.load_normals=true,.load_textures=true,.root_node=type==Structure::Garage ? "garage" : "barracks"});
+		auto& model = structures[unsigned(type)];
+		model.upgradeBounds = attachment.bounds;
+		model.upgrade = CreateTeamMesh(renderer,attachment);
+	}
 	auto& pad = structures[unsigned(Structure::Airfield)];
 	constexpr simplegl::Color white{245,232,165};
 	for (float x : {-1.4f,1.4f}) pad.blocks.push_back({{x,.82f,0},{.6f,.1f,4},white});

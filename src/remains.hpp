@@ -37,7 +37,10 @@ struct GunPose
 // Rigid mesh islands share one GPU mesh and its original texture set.
 struct BuildingModel
 {
-	simplegl::Mesh3D mesh, marking;
+	simplegl::Mesh3D mesh, marking, upgrade;
+	simplegl::Bounds3D upgradeBounds{};
+	void DrawUpgrade(const DrawContext& context, simplegl::Vec3 point, simplegl::Color color,
+		unsigned facing, float progress) const;
 	Structure structure{};
 	simplegl::Mat4 PartPose(unsigned part, GunPose gun) const;
 	static constexpr unsigned maxParts = 9;

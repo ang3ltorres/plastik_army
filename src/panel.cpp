@@ -182,6 +182,16 @@ void Game::DrawMission(const DrawContext& context)
 			DrawBuilding(context,map,plant.type,plant.point,TeamColor(Team(plant.side)),plant.facing,false,plant.gun,
 				plant.passage.slot<0 ? 0 : float(plant.passage.tick)-1+context.interpolation);
 	}
+	// Show the addition growing only while its paid order is at the
+	// front. The base mold and its active passenger retain their own pose.
+	for (const auto& army : m.armies)
+		for (const auto& site : army.sites)
+		{
+			if (!site.built || (!site.upgraded && (site.queue.empty() || !site.queue.front().upgrade))) continue;
+			const auto& plant = m.buildings[site.building];
+			const float progress = site.upgraded ? 1.f : 1-site.production/float(site.queue.front().Seconds());
+			map.structures[unsigned(plant.type)].DrawUpgrade(context,plant.point,TeamColor(Team(plant.side)),plant.facing,progress);
+		}
 }
 
 // Workers drive to a clear spot beside the object. The order line should
@@ -366,7 +376,7 @@ void Game::DrawPanel(const DrawContext& context)
 			{
 				const auto tag = SiteLabel(site);
 				rect(tag.x,tag.y,tag.width,tag.height,ink);
-				text(tag.x+55,tag.y+1,siteNames[unsigned(site.type)],gold);
+				text(tag.x+tag.width*.5f,tag.y+1,site.Name(),gold);
 			}
 		}
 		const auto driver = std::ranges::find_if(m.roster,[](const auto& u) {
@@ -963,8 +973,7 @@ void Game::DrawProduction(const ProductionMenu& menu)
 	else if (factories.size()==1)
 	{
 		const auto& site = *factories.front();
-		const auto* name = site.upgraded ? (site.type==Facility::Garage ? "Super garage" : "Super barracks") :
-			siteNames[unsigned(site.type)];
+		const auto* name = site.Name();
 		if (!site.queue.empty())
 			std::snprintf(buf,sizeof buf,"%s   /   %s   %.1fs   /   %zu queued   /   Right click card to cancel",
 				name,site.queue.front().Name(),double(site.production),site.queue.size());

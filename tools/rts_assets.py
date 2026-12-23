@@ -200,6 +200,17 @@ class Mesh:
                          +header+struct.pack('<I4s',len(blob),b'BIN\0')+blob)
 
 
+def export_upgrades(art, output):
+    # Both upgrades are attachments, authored in the mold's local space.
+    # Move the garage mast a little inward to stay inside its footprint.
+    mesh = Mesh()
+    mesh.add('barracks',Model(art/'army_barracks_mold_upgrade.god'),[0],
+             lambda x,y,z:(x*.5,y*.5,z*.5))
+    mesh.add('garage',Model(art/'army_garagemold_upgrade1.god'),[0],
+             lambda x,y,z:((x+1.45)*.39,y*.39,(z+2.6)*.39))
+    mesh.save(output/'upgrades.glb')
+
+
 def export_reinforcements(art, output):
     # Separate tire tread and sidewalls share one axle. Omit the baked gunner. The
     # driver's real roster slot and moving gun belong to the simulation.
@@ -417,6 +428,7 @@ def convert(source, output):
         mesh.add(part,tank,groups,lambda x,y,z:(x,y+.19,z))
     mesh.save(output/'tank.glb')
 
+    export_upgrades(source/'army/art',output)
     export_reinforcements(source/'army/art',output)
     export_jeep(army('minejeep'),army('halftrack'),output)
 
