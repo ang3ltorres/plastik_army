@@ -42,7 +42,7 @@ def extract(archive, output):
 
 class Model:
     """The selected DOCB files store rigid bind positions and separate corner indices."""
-    def __init__(self, path):
+    def __init__(self, path, skinned=False):
         data = path.read_bytes()
         if data[:4] != b'DOCB':
             raise ValueError(path)
@@ -67,13 +67,19 @@ class Model:
         table('4B')
         self.faces = table('10H')
         materials = offset
-        offset = data.index(struct.pack('<If',1,1),materials+110)-4
+        if skinned:
+            offset = data.index(struct.pack('<I',len(self.v)),materials+80)
+        else:
+            offset = data.index(struct.pack('<If',1,1),materials+110)-4
         names = re.findall(rb'[\w-]+\.tga', data[materials:offset], re.I)
         self.textures = [path.parent/n.decode().lower() for n in names]
         if len(names) != data[materials]:
             # HQ's untextured helpers follow the pistons. Slot 3 is its landing ramp.
             helper = len(names) if path.name=='army_hq_1.god' else 3
             self.textures.insert(helper, None)
+        if skinned:
+            self.read_skin(data,offset)
+            return
         weights = table('IfH')
         if len(weights)<len(self.v) or not np.all(weights[:,0]==1):
             raise ValueError('expected rigid groups')
@@ -124,13 +130,14 @@ class Mesh:
                 point[2] *= -1
                 normal[2] *= -1
                 normal /= max(np.linalg.norm(normal),1.e-8)
-                tri.append((*point,*normal,*model.uv[t]))
+                extra = model.weights[v] if hasattr(model,'weights') else ()
+                tri.append((*point,*normal,*model.uv[t],*extra))
             a,b,c = np.array(tri)[:,:3]
             if np.dot(np.cross(b-a,c-a),tri[0][3:6]) < 0:
                 tri.reverse()
             self.parts[part][texture].extend(tri)
 
-    def save(self, path, scale=1, cutouts=False):
+    def save(self, path, scale=1, cutouts=False, rig=None):
         blob = bytearray()
         doc = dict(asset={'version':'2.0'}, scene=0, scenes=[dict(nodes=list(range(len(self.parts))))],
                    nodes=[], meshes=[], accessors=[], bufferViews=[], images=[], materials=[], textures=[])
@@ -143,9 +150,9 @@ class Mesh:
             return len(doc['bufferViews'])-1
 
         def accessor(array, kind, **extra):
-            idx = kind=='SCALAR'
-            raw = np.asarray(array,dtype='<u2' if idx else '<f4').tobytes()
-            doc['accessors'].append(dict(bufferView=view(raw),componentType=5123 if idx else 5126,
+            dtype = extra.pop('dtype','<u2' if kind=='SCALAR' else '<f4')
+            raw = np.asarray(array,dtype=dtype).tobytes()
+            doc['accessors'].append(dict(bufferView=view(raw),componentType={'<u2':5123,'u1':5121,'<f4':5126}[dtype],
                                          type=kind,count=len(array),**extra))
             return len(doc['accessors'])-1
 
@@ -156,6 +163,10 @@ class Mesh:
                     png = BytesIO()
                     with load_texture(texture) as image:
                         alpha = cutouts and ('A' in image.getbands() or 'transparency' in image.info)
+                        if rig:
+                            # Normalize the original monochrome uniforms and attachments for team tinting.
+                            channel = np.asarray(image.convert('RGB'),dtype=float).max(axis=2)
+                            image = Image.fromarray(np.minimum(255,channel*(1.64-channel/400)).astype('u1'))
                         image.convert('RGBA' if alpha else 'RGB').save(png,'PNG')
                     i = len(materials)
                     materials[texture] = i
@@ -170,11 +181,16 @@ class Mesh:
                 xyz = rows[:,:3]*scale
                 pos = accessor(xyz,'VEC3',min=xyz.min(0).tolist(),max=xyz.max(0).tolist())
                 attrs = dict(POSITION=pos,NORMAL=accessor(rows[:,3:6],'VEC3'),TEXCOORD_0=accessor(rows[:,6:8],'VEC2'))
+                if rig:
+                    attrs['JOINTS_0'] = accessor(rows[:,8:12],'VEC4',dtype='u1')
+                    attrs['WEIGHTS_0'] = accessor(rows[:,12:16],'VEC4')
                 if rows.shape[1]==11:
                     attrs['COLOR_0'] = accessor(rows[:,8:],'VEC3')
                 primitives.append(dict(attributes=attrs,material=materials[texture],indices=accessor(indices.ravel(),'SCALAR')))
             doc['nodes'].append(dict(name=name,mesh=len(doc['meshes'])))
             doc['meshes'].append(dict(primitives=primitives))
+        if rig:
+            rig.write_skeleton(doc,accessor,scale)
         doc['buffers'] = [dict(byteLength=len(blob))]
         header = json.dumps(doc,separators=(',',':')).encode()
         header += b' '*(-len(header)%4)
