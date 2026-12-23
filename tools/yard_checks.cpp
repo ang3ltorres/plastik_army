@@ -1826,15 +1826,19 @@ static void Medic(Game& game)
 	assert(truck.armor==5 && infantryman.health==2 && jeep.armor==6);
 	rival.character.respawn(rival.spawn);
 	park(jeep,{9,0,124});
-	hq.health -= 7;
+	Plastik balance(m);
+	m.DamageBuilding(force.Site(Facility::HQ).building,7);
+	jeep.aidUntil = 0;
 	m.Assist(jeep);
-	assert(hq.health==hq.MaxHealth()-2);
+	assert(hq.health==hq.MaxHealth()-7 && !jeep.aidUntil);
+	balance.Check(m);
 	game.SelectGroup(512,false);
 	assert(u.selected);
 	game.ToggleControl();
 	assert(game.vehicle==&jeep && !game.HasGunControl());
 	Step(game,90);
-	assert(hq.health==hq.MaxHealth());
+	assert(hq.health==hq.MaxHealth()-7);
+	balance.Check(m);
 	game.Draw();
 	game.ToggleControl();
 	park(jeep,{8,0,100});
@@ -1851,6 +1855,11 @@ static void Medic(Game& game)
 	truck.Damage(100);
 	Step(game,1);
 	assert(u.order.escort<0);
+
+	// A damaged HQ must not pull the AI medic away from the field.
+	m.ticks = 60*60;
+	m.commanders[0].Update(m,0);
+	assert(u.order.escort>=0 && m.roster[unsigned(u.order.escort)].Alive());
 }
 
 static void ArcFire(Game& game)

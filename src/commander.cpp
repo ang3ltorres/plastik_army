@@ -310,25 +310,10 @@ static void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strateg
 	}
 }
 
-// Pull a medic back for major structural damage, then let it accompany
-// the dozer claiming the summit or the most exposed ground vehicle.
+// Escort a summit dozer first, then support the front line.
 static void SendMedic(Mission& m, unsigned side, unsigned slot)
 {
 	auto& medic = m.roster[side*Mission::squad+slot];
-	const Building* repair{};
-	int priority = 0;
-	for (const auto& b : m.buildings)
-	{
-		if (unsigned(b.side)!=side || !b.Ready() || b.health>=b.MaxHealth()) continue;
-		const int urgency = 100*(b.MaxHealth()-b.health)/b.MaxHealth() + (b.type==Structure::HQ ? 70 : 0);
-		if (urgency>priority) { priority = urgency; repair = &b; }
-	}
-	if (repair)
-	{
-		const auto offset = Front(Facing(side,0))*(HalfFootprint(repair->type)+6);
-		medic.order = {m.Ground(repair->point+(repair->OnHill() ? offset*-1 : offset),true)};
-		return;
-	}
 	int leader = -1;
 	float best = -1e6f;
 	for (unsigned i=side*Mission::squad;i<(side+1)*Mission::squad;++i)

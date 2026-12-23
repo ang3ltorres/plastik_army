@@ -461,7 +461,7 @@ void Game::DrawPanel(const DrawContext& context)
 			else if (selected==1 && !preview && std::ranges::any_of(m.roster,[](const auto& u){
 				return u.selected && u.tank && u.tank->Medic();
 			}))
-				text(mid,539,"Medic jeep   /   Auto repair within 15 m   /   Right click ally to follow   /   Tab drive",gold);
+				text(mid,539,"Medic jeep   /   Unit repair within 15 m   /   Right click ally to follow   /   Tab drive",gold);
 			else if (driver!=m.roster.end() && placement==Placement::None && selected==1)
 			{
 				auto& v = *driver->tank;
@@ -716,7 +716,7 @@ void Game::DrawPanel(const DrawContext& context)
 				vehicle->armor,vehicle->cargo,Tank::capacity,status);
 		}
 		else if (vehicle && vehicle->Medic()) std::snprintf(buf,sizeof buf,"Medic jeep   /   HP %d   /   %s",
-			vehicle->armor,vehicle->aidUntil>m.ticks ? "Repairing" : "Auto repair within 15 m");
+			vehicle->armor,vehicle->aidUntil>m.ticks ? "Repairing" : "Unit repair within 15 m");
 		else if (vehicle && vehicle->Builder()) std::snprintf(buf,sizeof buf,"Bulldozer   /   HP %d   /   Tab to issue construction orders",vehicle->armor);
 		else if (vehicle)
 		{
