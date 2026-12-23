@@ -31,7 +31,7 @@ static float Distance(Vec3 a, Vec3 b)
 // cannot independently order the same last truck or construction crew.
 struct Report
 {
-	int trucks{}, dozers{}, guns{}, fighters{}, air{}, heavy{}, wounded{}, empty{};
+	int trucks{}, dozers{}, medics{}, guns{}, fighters{}, air{}, heavy{}, wounded{}, empty{};
 	int invaders{}, threat = -1, nearHill{}, siege{}, enemyAir{}, escort{};
 	bool building{}, claiming{}, enemyJeep{};
 	std::array<int,unsigned(Structure::HQ)+1> bases{};
@@ -41,6 +41,7 @@ struct Report
 	{
 		if (kind==VehicleKind::Truck) ++trucks;
 		else if (kind==VehicleKind::Bulldozer) ++dozers;
+		else if (kind==VehicleKind::Medic) ++medics;
 		else
 		{
 			++fighters;
@@ -193,7 +194,10 @@ static void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strateg
 	{
 		if (!report.trucks)
 		{
-			m.Purchase(id,VehicleKind::Truck,hq.rally);
+			// A defenseless HQ under attack is a bad place to spend the
+			// last truck. Let the garrison clear its exit before deploying.
+			if (!report.invaders || report.fighters>=report.invaders || force.plastik>=2*replacement)
+				m.Purchase(id,VehicleKind::Truck,hq.rally);
 			return;
 		}
 		if (!report.dozers)
@@ -206,7 +210,11 @@ static void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strateg
 		else if (m.difficulty>=Difficulty::Hard && report.dozers==1 && age>190 && force.plastik>240)
 			if (force.plastik>=dozer+replacement) m.Purchase(id,VehicleKind::Bulldozer,hq.rally);
 	}
-	const int reserve = claim && !report.claiming ? claimCost+replacement : std::max(replacement,plan.reserve);
+	// Retain enough to replace lost collectors and make a fresh attempt
+	// on the summit. Extra savings are useful only while deliveries continue.
+	const bool lowSupply = report.trucks==1 && age>360 && report.fighters<5;
+	const int fallback = lowSupply ? replacement : std::max(replacement,plan.reserve);
+	const int reserve = claim && !report.claiming ? claimCost+replacement : fallback;
 	// Stage a construction crew just below the ramp. On the higher settings
 	// wait for an escort before sending another dozer into an occupied ring.
 	if (auto* builder=m.Builder(side); builder && !report.claiming)
@@ -228,13 +236,20 @@ static void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strateg
 		}
 	}
 
-	if (force.boost<=0 && force.plastik>=reserve+30 && (report.empty || report.wounded>=2))
+	if (force.boost<=0 && force.plastik>=reserve+30 && (report.empty || report.wounded>=(report.medics ? 4 : 2)))
 		m.Supply(id);
 	if (!barracks.built) return;
 	if (m.difficulty>=Difficulty::Easy && !barracks.upgraded && barracks.queue.empty() &&
 		report.fighters>=4 && age>=(m.difficulty==Difficulty::Easy ? 175 : 73) && force.plastik>=reserve+125)
 		m.Upgrade(side);
 	if (!force.HasSlot() || report.fighters>=plan.formation) return;
+
+	// A mobile repair crew sustains an established column. Never delay the
+	// first armored unit, or spend the budget for the next summit attempt.
+	auto& garage = force.Site(Facility::Garage);
+	if (garage.built && garage.queue.empty() && m.difficulty>=Difficulty::Normal &&
+		!report.medics && report.guns && report.fighters>=7 && age>=120 && force.plastik>=reserve+120)
+		m.Purchase(id,VehicleKind::Medic,garage.rally);
 
 	if (m.ticks>=bot.nextVehicle && report.guns<1+report.fighters/4 && force.plastik>=reserve+55)
 	{
@@ -264,6 +279,40 @@ static void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strateg
 	}
 }
 
+// Pull a medic back for major structural damage, then let it accompany
+// the dozer claiming the summit or the most exposed ground vehicle.
+static void SendMedic(Mission& m, unsigned side, unsigned slot)
+{
+	auto& medic = m.roster[side*Mission::squad+slot];
+	const Building* repair{};
+	int priority = 0;
+	for (const auto& b : m.buildings)
+	{
+		if (unsigned(b.side)!=side || !b.health || b.health>=b.MaxHealth()) continue;
+		const int urgency = 100*(b.MaxHealth()-b.health)/b.MaxHealth() + (b.type==Structure::HQ ? 70 : 0);
+		if (urgency>priority) { priority = urgency; repair = &b; }
+	}
+	if (repair)
+	{
+		const auto offset = Front(Facing(side,0))*(HalfFootprint(repair->type)+6);
+		medic.order = {m.Ground(repair->point+(repair->OnHill() ? offset*-1 : offset),true)};
+		return;
+	}
+	int leader = -1;
+	float best = -1e6f;
+	for (unsigned i=side*Mission::squad;i<(side+1)*Mission::squad;++i)
+	{
+		const auto& other = m.roster[i];
+		if (!other.Alive() || other.Passenger() || other.order.escort>=0 || &other==&medic) continue;
+		if (other.work && other.work->type==Structure::HQ) { leader = int(i); break; }
+		if (other.tank && (other.tank->Airborne() || other.tank->Medic())) continue;
+		const float importance = other.tank ? other.tank->Armed() ? 25.f : -20.f : 0.f;
+		const float score = importance-Distance(other.order.goal,Yard::summit)-.2f*Distance(other.Position(),medic.Position());
+		if (score>best) { leader = int(i); best = score; }
+	}
+	if (leader>=0 && leader!=medic.order.escort) m.Escort(side,1ULL<<slot,leader);
+}
+
 // Use common approach cells for members of the same formation. The last
 // few meters split into individual positions and leave a lane for trucks.
 static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy& plan, const Report& report, int age)
@@ -291,7 +340,12 @@ static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy
 	for (unsigned slot=0;slot<Mission::squad;++slot)
 	{
 		auto& u = m.roster[side*Mission::squad+slot];
-		if (!u.Alive() || u.pilot || u.Passenger() || (u.tank && !u.tank->Armed())) continue;
+		if (!u.Alive() || u.pilot || u.Passenger()) continue;
+		if (u.tank && !u.tank->Armed())
+		{
+			if (u.tank->Medic()) SendMedic(m,side,slot);
+			continue;
+		}
 		const bool vehicle = u.tank;
 		if (vehicle && u.tank->kind==VehicleKind::Jeep && m.difficulty>=Difficulty::Normal &&
 			m.ticks>=bot.nextTrap && m.armies[side].plastik>=plan.reserve+90)
