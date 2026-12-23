@@ -67,7 +67,7 @@ int Game::Pick(Vec2 p, int side) const
 		const auto point = member.Position();
 		const auto pos = Project(point);
 		const auto scale = strategy.Scale(point);
-		const float d = std::hypot(p.x-pos.x,p.y-pos.y+4)/std::max(12.f,(member.tank ? 5.f : 1.2f)*scale);
+		const float d = std::hypot(p.x-pos.x,p.y-pos.y+4)/std::max(12.f,(member.tank ? member.tank->spec.clearance : 1.2f)*scale);
 		if (d < best) { picked = i; best = d; }
 	}
 	return picked;
@@ -303,6 +303,7 @@ void Game::CommandAction(int button)
 Recruitment Game::TrainingOption(int button) const
 {
 	if (*selectedSite==Facility::HQ) return {button ? VehicleKind::Truck : VehicleKind::Bulldozer};
+	if (*selectedSite==Facility::Garage && button==2) return {VehicleKind::Medic};
 	if (*selectedSite==Facility::Barracks)
 	{
 		if (button==3 && !mission.armies[mission.Side()].sites[0].upgraded) return {.upgrade=true};
@@ -466,6 +467,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 		else m.Notify("Sarge returns at HQ");
 		break;
 	case SDL_SCANCODE_8: SelectGroup(256,mods & SDL_KMOD_CTRL); break;
+	case SDL_SCANCODE_9: SelectGroup(512,mods & SDL_KMOD_CTRL); break;
 	case SDL_SCANCODE_J: Submit({Action::Haul,0}); break;
 	case SDL_SCANCODE_Q: SelectGroup(0,false); break;
 	case SDL_SCANCODE_HOME: strategy = {}; strategy.field = &map.yard.field; strategy.Clamp(); dragging = false; break;
@@ -606,9 +608,9 @@ bool Game::MissionEvent(const SDL_Event& event)
 		{
 			if (mouse.x>=16 && mouse.x<212 && mouse.y>=104 && mouse.y<530)
 			{
-				const int row = int((mouse.y-148)/44);
-				if (mouse.y>=148 && row<7) debugChoice=row;
-				else if (mouse.y>=456 && mouse.y<500)
+				const int row = int((mouse.y-148)/debugRow);
+				if (mouse.y>=148 && row<debugFunds) debugChoice=row;
+				else if (row==debugFunds)
 				{
 					m.armies[m.Side()].plastik += 500;
 					m.Notify("+500 PLASTIK");
@@ -671,6 +673,8 @@ bool Game::MissionEvent(const SDL_Event& event)
 		else if (selectedBuilding) ClearBuildingSelection();
 		else if (const auto target = PickBuilding(mouse,true))
 			OrderAt(m.buildings[*target].point,-1,int(*target));
+		else if (const int ally = Pick(mouse,0); !patrolOrder && ally>=0 && !m.roster[unsigned(ally)].selected)
+			Submit({Action::Escort,ally});
 		else OrderAt(Unproject(mouse),Pick(mouse,1));
 		return true;
 	}

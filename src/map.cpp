@@ -75,6 +75,7 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets) :
 	models[2].emplace(renderer,(assets+"plane.glb").c_str());
 	models[3].emplace(renderer,(assets+"bulldozer.glb").c_str(),DriveType::Tracks);
 	models[4].emplace(renderer,(assets+"dumptruck.glb").c_str(),DriveType::Hauler);
+	models[5].emplace(renderer,(assets+"medic.glb").c_str(),DriveType::Wheels);
 	// The open windshield frame isn't a solid roof. End the hull box at
 	// the seat back so depressed shots can pass over the hood.
 	const float trim = (jeep.hull_center.y+jeep.half_extent.y-2.f)*.5f;

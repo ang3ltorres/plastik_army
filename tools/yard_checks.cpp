@@ -353,6 +353,75 @@ static void Recoil(Game& game)
 	}
 }
 
+static void Medic(Game& game)
+{
+	auto& m = game.mission;
+	auto& force = m.armies[0];
+	auto& map = game.map;
+	m.Construct(0,Structure::Garage,{30,0,134});
+	m.RefreshRoutes();
+	game.selectedSite = Facility::Garage;
+	assert(game.ActionCount()==3);
+	game.Train(game.TrainingOption(2));
+	auto& garage = force.Site(Facility::Garage);
+	assert(garage.queue.size()==1 && garage.queue[0].vehicle==VehicleKind::Medic);
+	assert(force.plastik==400-fleet[unsigned(VehicleKind::Medic)].price);
+	m.Produce(0,26);
+	auto& u = m.roster[4];
+	auto& jeep = *u.tank;
+	assert(jeep.Medic() && !jeep.Armed() && jeep.crew[0]==&u && jeep.Seats()==1);
+	auto& infantryman = *m.roster[1].soldier;
+	auto& rival = *m.roster[Mission::squad+1].soldier;
+	auto& truck = *m.roster[3].tank;
+	auto& hq = m.buildings[force.Site(Facility::HQ).building];
+	auto park = [&](Tank& vehicle, Vec3 at) {
+		vehicle.patrol.target = vehicle.patrol.position = vehicle.patrol.previous = at;
+		for (auto id : vehicle.colliders) map.physics.set_kinematic_pose(id,at+Vec3{0,1,0},vehicle.patrol.heading);
+	};
+	park(jeep,{0,0,100});
+	park(truck,{10,0,100});
+	infantryman.character.respawn({-10,0,100});
+	rival.character.respawn({0,0,94});
+	rival.health = infantryman.health = 1;
+	const auto obstacle = map.physics.add_kinematic_box({-5,2,100},{1,3,3});
+	m.Assist(jeep);
+	assert(infantryman.health==1 && rival.health==1 && !jeep.aidUntil);
+	map.physics.remove_kinematic_box(obstacle);
+	jeep.Damage(5);
+	m.Assist(jeep);
+	assert(infantryman.health==2 && rival.health==1 && jeep.aidUntil==35);
+	truck.Damage(9);
+	m.Assist(jeep);
+	assert(truck.armor==5 && infantryman.health==2 && jeep.armor==6);
+	rival.character.respawn(rival.spawn);
+	park(jeep,{9,0,124});
+	hq.health -= 7;
+	m.Assist(jeep);
+	assert(hq.health==hq.MaxHealth()-2);
+	game.SelectGroup(512,false);
+	assert(u.selected);
+	game.ToggleControl();
+	assert(game.vehicle==&jeep && !game.HasGunControl());
+	Step(game,90);
+	assert(hq.health==hq.MaxHealth());
+	game.Draw();
+	game.ToggleControl();
+	park(jeep,{8,0,100});
+	u.order = {u.Position()};
+	m.roster[3].order = {truck.patrol.position};
+	truck.haul.automatic = false;
+	game.SelectGroup(512,false);
+	game.Submit({Action::Escort,3});
+	assert(u.order.escort==3 && !m.Escort(0,16,Mission::squad));
+	game.SelectGroup(256,false);
+	game.OrderAt({-18,0,90});
+	Step(game,600);
+	assert(u.order.escort==3 && u.Position().x<0 && truck.armor==truck.spec.armor);
+	truck.Damage(100);
+	Step(game,1);
+	assert(u.order.escort<0);
+}
+
 static void ArcFire(Game& game)
 {
 	auto& m = game.mission;
@@ -514,6 +583,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="specialists") Specialists(game);
 	else if (name=="mines") Mines(game);
 	else if (name=="recoil") Recoil(game);
+	else if (name=="medic") Medic(game);
 	else if (name=="arcs") ArcFire(game);
 	else if (name=="effects") Effects(game);
 	else if (name=="audio") Audio(game);

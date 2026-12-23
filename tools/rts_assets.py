@@ -383,6 +383,14 @@ def convert(source, output):
 
     export_jeep(army('minejeep'),army('halftrack'),output)
 
+    # Keep the first-aid cabin and panniers as detachable parts, in the
+    # same three-node layout as the rest of the fleet.
+    medic = army('medicjeep')
+    mesh = Mesh()
+    for part, groups in [('base',[13]),('turret',[15]),('cannon',[14]),('wheels',[5,7,10,12])]:
+        mesh.add(part,medic,groups,lambda x,y,z:(.70*(x+.08),.70*(y+.03),.70*(z+.17)))
+    mesh.save(output/'medic.glb')
+
     export_helicopter(army('chopper'),output)
 
     mesh = Mesh()

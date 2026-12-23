@@ -651,9 +651,9 @@ static void debugControls(Game& game)
 	};
 	click({96,478});
 	assert(m.armies[0].plastik==900);
-	for (int i=0;i<7;++i)
+	for (int i=0;i<Game::debugFunds;++i)
 	{
-		click({96,166+44.f*float(i%7)});
+		click({96,166+Game::debugRow*float(i)});
 		const auto cursor = game.Project({-15.f+15*float(i%4),0,92+16.f*float(i/4)});
 		click(cursor);
 		click(cursor);
@@ -663,7 +663,7 @@ static void debugControls(Game& game)
 	assert(m.armies[0].plastik==900);
 	game.MissionEvent(key);
 	assert(!game.debugMenu);
-	for (int i=4;i<=10;++i)
+	for (int i=4;i<4+Game::debugFunds;++i)
 	{
 		game.ToggleControl(i);
 		assert(!m.Strategic());

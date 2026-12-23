@@ -12,7 +12,7 @@ inline constexpr const char* siteNames[]{"Barracks","Garage","Airfield","HQ"};
 inline constexpr Facility Factory(VehicleKind kind)
 {
 	if (kind==VehicleKind::Bulldozer || kind==VehicleKind::Truck) return Facility::HQ;
-	return kind==VehicleKind::Tank || kind==VehicleKind::Jeep ? Facility::Garage : Facility::Airfield;
+	return kind==VehicleKind::Tank || kind==VehicleKind::Jeep || kind==VehicleKind::Medic ? Facility::Garage : Facility::Airfield;
 }
 inline int Cost(Structure type)
 {
@@ -154,6 +154,7 @@ struct Order
 	int structure = -1;
 	// Grid cells shared with other formation slots on the same side of cover.
 	int approach = -1, returnApproach = -1;
+	int escort = -1;
 };
 
 struct Construction
@@ -210,6 +211,8 @@ struct Mission
 	std::vector<Mine> mines;
 	bool Plant(SquadMember& driver);
 	void Sweep();
+	void Assist(Tank& jeep);
+	bool Escort(unsigned side, std::uint64_t mask, int leader);
 	void Splash(Team side, simplegl::Vec3 point, float radius, int damage, int armorDamage);
 	std::vector<unsigned char> terrainCells, vehicleCells;
 	void Construct(unsigned side, Structure type, simplegl::Vec3 point, unsigned turns = 0);

@@ -73,6 +73,8 @@ public:
 	bool restart{}, dragging{}, patrolOrder{};
 	bool cheats{}, debugMenu{};
 	int debugChoice = 0;
+	static constexpr int debugFunds = 1+int(std::size(fleet));
+	static constexpr float debugRow = 39;
 	void DebugSpawn(simplegl::Vec3 point);
 	simplegl::Vec2 dragStart{}, mouse{};
 	StrategyCamera strategy;
@@ -85,7 +87,7 @@ public:
 	int ActionCount()
 	{
 		if (!selectedSite) return mission.Builder(mission.Side()) ? 12 : 5;
-		if (*selectedSite!=Facility::Barracks) return 2;
+		if (*selectedSite!=Facility::Barracks) return *selectedSite==Facility::Garage ? 3 : 2;
 		return mission.armies[mission.Side()].Site(*selectedSite).upgraded ? int(Rank::Sarge) : 4;
 	}
 	Recruitment TrainingOption(int button) const;

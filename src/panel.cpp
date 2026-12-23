@@ -98,7 +98,17 @@ void Game::DrawMission(const DrawContext& context)
 	for (const auto& body : map.tanks)
 	{
 		auto& v = *body.actor;
-		if (!v.armor || !v.Collector() || !v.haul.progress) continue;
+		if (!v.armor) continue;
+		if (v.Medic())
+		{
+			const auto roof = v.Hull(context.interpolation)*simplegl::translation({-.02f,2.925f,.69f});
+			constexpr Color paint{147,250,255};
+			context.DrawMesh(map.cube,roof*simplegl::scaling({1.10f,.025f,.32f}),paint);
+			context.DrawMesh(map.cube,roof*simplegl::scaling({.32f,.03f,1.10f}),paint);
+			if (v.aidUntil>m.ticks)
+				Flow(context,map.cube,v.patrol.position+Vec3{0,2.94f,0},v.aidPoint,paint,float(m.ticks)/60);
+		}
+		if (!v.Collector() || !v.haul.progress) continue;
 		const auto bed = v.patrol.previous+(v.patrol.position-v.patrol.previous)*context.interpolation+Vec3{0,3.7f,0};
 		const bool dump = v.haul.returning;
 		Flow(context,map.cube,dump ? bed : v.haul.beam,dump ? v.haul.beam : bed,
@@ -150,6 +160,13 @@ void Game::DrawPanel(const DrawContext& context)
 			context.DrawMesh(map.ring,simplegl::translation(center)*simplegl::scaling({r,1,r}),preview ? previewColor : lime);
 		}
 	}
+	if (m.Strategic() && !preview)
+		for (const auto& u : m.roster)
+			if (u.selected && u.Alive() && u.tank && u.tank->Medic())
+			{
+				const float r = Tank::serviceRadius/11;
+				context.DrawMesh(map.ring,simplegl::translation(u.Position())*simplegl::scaling({r,1,r}),{130,255,253});
+			}
 	if (preview && !land)
 	{
 		// Last 3D pass. Keep invalid previews visible even over an occupied plot.
@@ -274,8 +291,8 @@ void Game::DrawPanel(const DrawContext& context)
 			const auto p = Project(u.Position());
 			const float scale = strategy.Scale(u.Position());
 			if (!scale) { if (u.selected) ++selected; continue; }
-			const float r = u.tank ? std::max(9.f,4.7f*scale) : std::max(6.f,.75f*scale);
-			// At table scale the infantry meshes are only a few pixels tall.
+			const float r = u.tank ? std::max(9.f,u.tank->spec.clearance*scale) : std::max(6.f,.75f*scale);
+			// At high zoom distances the infantry meshes are only a few pixels tall.
 			if (!u.tank && u.soldier->rank==Rank::Sarge)
 			{
 				rect(p.x-8,p.y-11,16,18,ink);
@@ -289,7 +306,7 @@ void Game::DrawPanel(const DrawContext& context)
 			if (u.tank && zoom > 95)
 			{
 				rect(p.x-8,p.y-10,16,19,ink);
-				text(p.x,p.y-13,std::string_view("TJHPDU"+unsigned(u.tank->kind),1),color);
+				text(p.x,p.y-13,std::string_view("TJHPDUM"+unsigned(u.tank->kind),1),color);
 			}
 			if (u.pilot) text(p.x,p.y-34,"FPS",color);
 			if (u.tank && u.tank->Collector())
@@ -302,8 +319,17 @@ void Game::DrawPanel(const DrawContext& context)
 			if (u.selected)
 			{
 				++selected;
-				outline(p.x-r-2,p.y-r-6,2*r+4,2*r+4,{15,68,55});
-				outline(p.x-r,p.y-r-4,2*r,2*r,{255,255,255});
+				// Corner brackets leave the model visible at low orbit angles.
+				const float cap = std::min(10.f,r*.66f);
+				for (float sx : {-1.f,1.f}) for (float sy : {-1.f,1.f})
+				{
+					const float x = p.x+sx*r, y = p.y-4+sy*r;
+					const float a = x-(sx>0 ? cap : 0), b = y-(sy>0 ? cap : 0);
+					rect(a-1,y-2,cap+2,4,ink);
+					rect(x-2,b-1,4,cap+2,ink);
+					rect(a,y-1,cap,2,paper);
+					rect(x-1,b,2,cap,paper);
+				}
 				const auto goal = Project(u.order.goal);
 				const float length = std::hypot(goal.x-p.x,goal.y-p.y);
 				if (length > 12 && strategy.Scale(u.order.goal))
@@ -343,6 +369,10 @@ void Game::DrawPanel(const DrawContext& context)
 		if (ChartVisible() && !dragging && (minimap.dragging || Minimap::Contains(mouse)))
 			text(mid,539,selectedSite ? "Map   /   Drag to look   /   Right click rally point   /   F4 hide" :
 				"Map   /   Drag to look   /   Right click order   /   Gold is PLASTIK   /   F4 hide",gold);
+		else if (selected==1 && !preview && std::ranges::any_of(m.roster,[](const auto& u){
+			return u.selected && u.tank && u.tank->Medic();
+		}))
+			text(mid,539,"Medic jeep   /   Auto repair within 15 m   /   Right click ally to follow   /   Tab drive",gold);
 		else if (driver!=m.roster.end() && placement==Placement::None && selected==1)
 		{
 			auto& v = *driver->tank;
@@ -610,6 +640,8 @@ void Game::DrawPanel(const DrawContext& context)
 		else if (vehicle && vehicle->Collector()) std::snprintf(buf,sizeof buf,"Dump truck   /   HP %d   /   %d of %d PLASTIK   /   %s",
 			vehicle->armor,vehicle->cargo,Tank::capacity,vehicle->haul.progress ? (vehicle->cargo ? "Unloading" : "Loading") :
 			vehicle->cargo ? "Return to depot" : "Stop by a resource");
+		else if (vehicle && vehicle->Medic()) std::snprintf(buf,sizeof buf,"Medic jeep   /   HP %d   /   %s",
+			vehicle->armor,vehicle->aidUntil>m.ticks ? "Repairing" : "Auto repair within 15 m");
 		else if (vehicle && vehicle->Builder()) std::snprintf(buf,sizeof buf,"Bulldozer   /   HP %d   /   Tab to issue construction orders",vehicle->armor);
 		else if (vehicle)
 		{
@@ -627,6 +659,7 @@ void Game::DrawPanel(const DrawContext& context)
 		text(mid,607,defense ? "Mouse aim   Left fire   Right sight   Tab command" : seat>=2 ? "1-8 weapons   Mouse aim   R reload   E exit after landing" :
 			seat==1 ? "Right sight   Left fire   R reload   E exit   Tab command" :
 			vehicle && vehicle->Collector() ? "WASD drive   /   Park beside an object or depot   /   E exit   /   Tab auto" :
+			vehicle && vehicle->Medic() ? "WASD drive   /   Heal friendly troops or buildings   /   E exit   /   Tab command" :
 			vehicle && vehicle->Builder() ? "Remote control   /   WASD drive   /   Tab command" :
 			vehicle && vehicle->kind==VehicleKind::Jeep ? "WASD drive   X drop mine 15 PLASTIK   E exit   Tab command" :
 			driverOnly && !vehicle->Airborne() ? "W/S drive   A/D turn   E dismount   Tab command" :
@@ -674,7 +707,6 @@ void Game::DrawPanel(const DrawContext& context)
 	}
 	if (army.eliminated && m.phase==Phase::Live)
 	{
-		if (ChartVisible() && !dragging) DrawMinimap();
 		rect(0,536,width,104,ink);
 		title(mid,548,"HQ destroyed   /   Spectating",gold);
 		text(mid,596,"Right drag to pan   /   Middle drag to orbit   /   Wheel to zoom");
@@ -683,14 +715,14 @@ void Game::DrawPanel(const DrawContext& context)
 	{
 		rect(16,104,196,426,ink);
 		title(114,110,"F3   Debug",gold);
-		for (int i=0;i<=7;++i)
+		for (int i=0;i<=debugFunds;++i)
 		{
-			const float y = 148+44*float(i);
-			const bool hover = mouse.x>=16 && mouse.x<212 && mouse.y>=y && mouse.y<y+44;
-			rect(20,y,188,41,hover ? Color{63,89,99} : Color{34,54,63});
-			text(114,y+9,i==7 ? "+500 PLASTIK" : i ? fleet[i-1].name : "Grunt",
-				i==debugChoice ? lime : i==7 ? gold : paper);
-			if (i==debugChoice) rect(20,y,4,41,lime);
+			const float y = 148+debugRow*float(i);
+			const bool hover = mouse.x>=16 && mouse.x<212 && mouse.y>=y && mouse.y<y+debugRow;
+			rect(20,y,188,debugRow-3,hover ? Color{63,89,99} : Color{34,54,63});
+			text(114,y+9,i==debugFunds ? "+500 PLASTIK" : i ? fleet[i-1].name : "Grunt",
+				i==debugChoice ? lime : i==debugFunds ? gold : paper);
+			if (i==debugChoice) rect(20,y,4,debugRow-3,lime);
 		}
 		text(114,502,"Click ground to spawn");
 	}

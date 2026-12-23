@@ -41,6 +41,7 @@ add_executable(plastik_army
     src/weapon.cpp
     src/effects.cpp
     src/mines.cpp
+    src/support.cpp
     src/multiplayer.cpp
 )
 target_link_libraries(plastik_army PRIVATE simplegl::three_d simplegl::audio simplegl::text simplegl::network)
@@ -67,7 +68,7 @@ set(game_assets hill.yard hill_ground.glb hill_scenery.glb hill_gates.glb hill_s
     attack.flac sfx_gunshot.wav army_rust.ttf comic.ttf tank.glb sarge.glb
     unit_grunt.glb unit_grenadier.glb unit_minesweeper.glb unit_bazooka.glb
     unit_machinegunner.glb unit_sniper.glb unit_mortar.glb unit_sarge.glb unit_scorch.glb
-    ordnance.glb mine.glb salvage.glb wall.glb hq.glb turret.glb pillbox.glb guard_tower.glb generator.glb bulldozer.glb dumptruck.glb barracks.glb garage.glb airfield.glb rifle.glb bazooka.glb frag.glb m60.glb mortar.glb flame.glb huey.glb plane.glb jeep.glb)
+    ordnance.glb mine.glb salvage.glb wall.glb hq.glb turret.glb pillbox.glb guard_tower.glb generator.glb bulldozer.glb dumptruck.glb medic.glb barracks.glb garage.glb airfield.glb rifle.glb bazooka.glb frag.glb m60.glb mortar.glb flame.glb huey.glb plane.glb jeep.glb)
 foreach(sound dumptruck_collect unload_plastic barracks_finish tank_death gates mine-construct mine_spotted
     tank_fire bazooka_fire mortar_fire mortar_exp chopper_fire machinegun_fire sarge_fire sniper_fire flame_fire
     grunt_move-0 grunt_move-1 grunt_attack-0 grunt_attack-1 sarge_move-0 sarge_attack-1 dumptruck_move-1 bulldozer_move-0 tank_move-1)

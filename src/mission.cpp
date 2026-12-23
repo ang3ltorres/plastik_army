@@ -629,6 +629,16 @@ void Mission::Act(int index)
 			}
 		}
 	}
+	if (order.escort>=0)
+	{
+		const auto& leader = roster[unsigned(order.escort)];
+		if (!leader.Alive()) order = {feet};
+		else
+		{
+			const auto destination = leader.Position()+order.anchor;
+			if (Range(destination,order.goal)>3.f) order.goal = Ground(destination,tank!=nullptr);
+		}
+	}
 	const auto& goal = order.yieldUntil ? order.yieldPoint : order.goal;
 	// Explicit attacks stop at firing range. Other troops fire on visible
 	// structures opportunistically while carrying out their original order.
@@ -657,7 +667,7 @@ void Mission::Act(int index)
 		std::swap(order.approach,order.returnApproach);
 	}
 	const int approach = order.yieldUntil ? -1 : order.approach;
-	if (Captain(index) && !order.patrol && order.focus<0 && order.structure<0 && distance<.9f && !(tank && tank->Airborne()))
+	if (Captain(index) && !order.patrol && order.escort<0 && order.focus<0 && order.structure<0 && distance<.9f && !(tank && tank->Airborne()))
 		order.commanded = false;
 	if (tank)
 	{
@@ -883,6 +893,7 @@ void Mission::Tick(float dt)
 			continue;
 		}
 		if (tank && tank->Collector()) Haul(member);
+		if (tank && tank->Medic() && (ticks+i)%90==0) Assist(*tank);
 		if (member.pilot || member.Passenger()) continue;
 		// The human captain keeps the player's stance and loadout while idle.
 		if (Captain(i) && !member.order.commanded && !member.order.yieldUntil && !(tank && tank->Collector())) continue;
@@ -949,7 +960,10 @@ void Mission::Casualty(unsigned id)
 	member = {};
 	member.soldier = &unit;
 	for (auto& other : roster)
+	{
 		if (other.order.focus==int(id)) other.order.focus = -1;
+		if (other.order.escort==int(id)) other.order = {other.Position()};
+	}
 }
 
 void Mission::Deploy(unsigned side, Recruitment order, Vec3 point, Vec3 rally)
@@ -976,11 +990,11 @@ void Mission::Deploy(unsigned side, Recruitment order, Vec3 point, Vec3 rally)
 		// Builders use the roster slot for orders only. Its soldier stays in reserve.
 		if (vehicle.Builder()) member.tank = &vehicle;
 		else SetCrew(member,&vehicle);
-		member.groups = vehicle.Collector() ? 256u : 4u << unsigned(kind);
+		member.groups = vehicle.Medic() ? 512u : vehicle.Collector() ? 256u : 4u << unsigned(kind);
 		member.order = {rally};
 		if (vehicle.Builder()) ++force.builders;
 		else if (vehicle.Armed()) ++force.purchases;
-		if (unsigned(side)==Side()) Notify(std::string(vehicle.spec.name)+" ready   /   Group "+std::to_string(vehicle.Collector() ? 8 : 3+int(kind)));
+		if (unsigned(side)==Side()) Notify(std::string(vehicle.spec.name)+" ready   /   Group "+std::to_string(vehicle.Medic() ? 9 : vehicle.Collector() ? 8 : 3+int(kind)));
 	}
 	else
 	{

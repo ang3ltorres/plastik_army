@@ -38,7 +38,7 @@ struct TankModel
 	std::array<simplegl::Bounds3D,3> bounds;
 };
 
-enum class VehicleKind { Tank, Jeep, Huey, Plane, Bulldozer, Truck };
+enum class VehicleKind { Tank, Jeep, Huey, Plane, Bulldozer, Truck, Medic };
 struct VehicleSpec
 {
 	const char* name;
@@ -51,7 +51,8 @@ struct VehicleSpec
 inline constexpr VehicleSpec fleet[]{
 	{"Tank",12,0,20,12,1.2f,90,6}, {"Jeep",20,0,9,50,.13f,55,3},
 	{"Helicopter",24,12,12,48,.17f,85,8}, {"Plane",38,18,10,36,.10f,100,6},
-	{"Bulldozer",14,0,14,0,0,50,3}, {"Dump truck",16,0,12,0,0,45,3.5f}
+	{"Bulldozer",14,0,14,0,0,50,3}, {"Dump truck",16,0,12,0,0,45,3.5f},
+	{"Medic jeep",18,0,11,0,0,75,3}
 };
 
 class Tank final : public Vehicle
@@ -94,10 +95,14 @@ public:
 	std::array<simplegl::Mat4,4> WheelPose(float interpolation) const;
 	// Occupied slots form a prefix. Human pilots take precedence over bots.
 	std::array<SquadMember*,4> crew{};
-	unsigned Seats() const { return Builder() ? 0u : Collector() ? 1u : kind==VehicleKind::Huey ? 4u : 2u; }
+	unsigned Seats() const { return Builder() ? 0u : Collector() || Medic() ? 1u : kind==VehicleKind::Huey ? 4u : 2u; }
 	void ArrangeCrew();
 	bool Builder() const { return kind==VehicleKind::Bulldozer; }
 	bool Collector() const { return kind==VehicleKind::Truck; }
+	bool Medic() const { return kind==VehicleKind::Medic; }
+	static constexpr float serviceRadius = 15;
+	simplegl::Vec3 aidPoint{};
+	int aidUntil{};
 	bool Armed() const { return spec.capacity>0; }
 	bool Airborne() const { return spec.altitude > 0; }
 	float MinPitch() const;

@@ -8,6 +8,7 @@ bool Command::Valid() const
 	if (!std::isfinite(x) || !std::isfinite(z) || std::abs(x)>512 || std::abs(z)>512) return false;
 	switch (action)
 	{
+	case Action::Escort: return arg>=0 && arg<4*Mission::squad;
 	case Action::Train: return arg>=-int(Rank::Sarge) && arg<int(std::size(fleet));
 	case Action::Wall: return arg>0 && arg<=int(Construction::wallLimit) && target>=0 && target<4;
 	case Action::Build: return target>=0 && target<4 && arg>=0 && arg<=int(Structure::HQ);
@@ -128,6 +129,9 @@ static void StrategicOrder(Game& game, int side, Command command)
 			m.DamageBuilding(unsigned(arg),m.buildings[unsigned(arg)].health);
 		break;
 	case Action::Supply: m.Supply(side); break;
+	case Action::Escort:
+		m.Notify(m.Escort(unsigned(side),command.Mask(),arg) ? "Escorting friendly unit" : "Select an escort first");
+		break;
 	case Action::Haul: m.Dispatch(unsigned(side),command.Mask(),arg,command.target); break;
 	case Action::Upgrade:
 		if (!m.Upgrade(unsigned(side))) m.Notify("Check upgrade queue and PLASTIK");
