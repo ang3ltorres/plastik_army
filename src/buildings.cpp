@@ -108,7 +108,7 @@ bool Mission::CanBuild(int side, Vec3 point, Structure type, unsigned turns,
 		for (const auto& site : army.sites)
 			if (site.built && (Overlap(site.yard,4,p,radius) || (factory && Range(site.yard,yard)<16))) return false;
 	for (const auto& b : buildings)
-		if (b.health && (Overlap(b.point,HalfFootprint(b.type),p,radius) ||
+		if (b.Ready() && (Overlap(b.point,HalfFootprint(b.type),p,radius) ||
 			(factory && Overlap(b.point,HalfFootprint(b.type),yard,4)))) return false;
 	for (const auto& unit : roster)
 		if (unit.Alive() && !unit.tank && Overlap(unit.Position(),.4f,p,radius)) return false;
@@ -281,10 +281,55 @@ void Mission::AdvanceQueue(SquadMember& worker)
 	}
 }
 
+void Mission::RemoveFoundation(int index)
+{
+	auto& b = buildings[unsigned(index)];
+	map.physics.remove_kinematic_box(b.body);
+	b.health = b.project = 0;
+	RefreshRoutes();
+}
+
+// Teams race on the same footprint. One collider belongs to the visible
+// leader. A hit can give another team the lead without moving the box.
+int Mission::LeadingClaim() const
+{
+	int leader = 0, best = -1;
+	for (const auto& [id,job] : projects)
+		if (job.type==Structure::HQ && job.progress>best)
+		{
+			leader = id;
+			best = job.progress;
+		}
+	return leader;
+}
+
+void Mission::SyncHillSite()
+{
+	const int leader = LeadingClaim();
+	if (!leader || !projects.at(leader).progress)
+	{
+		if (hillSite>=0) RemoveFoundation(hillSite);
+		hillSite = -1;
+		return;
+	}
+	const auto& job = projects.at(leader);
+	if (hillSite<0)
+	{
+		hillSite = Place(job.side,job.type,job.point,job.turns);
+		RefreshRoutes();
+	}
+	auto& b = buildings[unsigned(hillSite)];
+	b.project = leader;
+	b.side = int(job.side);
+	b.facing = Facing(job.side,job.turns);
+	b.health = job.Health();
+}
+
 void Mission::EndProject(int id, bool refund)
 {
 	const auto& job = projects.at(id);
 	if (refund) armies[job.side].plastik += job.Value();
+	if (job.building>=0) RemoveFoundation(job.building);
 	// A teammate can finish a site before another crew even starts it.
 	for (unsigned i=job.side*squad;i<(job.side+1)*squad;++i)
 	{
@@ -293,6 +338,18 @@ void Mission::EndProject(int id, bool refund)
 		if (u.work==id) AdvanceQueue(u);
 	}
 	projects.erase(id);
+	if (hillSite>=0 && buildings[unsigned(hillSite)].project==id) SyncHillSite();
+}
+
+void Mission::NextSection(int id)
+{
+	auto& job = projects.at(id);
+	--job.sections;
+	job.point = map.yard.Surface(job.Section(1));
+	job.progress = 0;
+	job.builders = 0;
+	for (auto& u : roster)
+		if (u.work==id && u.Alive() && !ApproachSite(u,job,false,id)) AdvanceQueue(u);
 }
 
 void Mission::Work()
@@ -310,25 +367,39 @@ void Mission::Work()
 		}
 		else if (Range(u.Position(),u.order.goal)<=1.1f) ++job.builders;
 	}
+	bool hillChanged = false;
 	for (auto it=projects.begin();it!=projects.end();)
 	{
 		auto& [id,job] = *it++;
-		if (!job.builders) continue;
-		if (job.progress>=job.Required() && ticks%30) continue;
-		job.progress = std::min(job.Required(),job.progress+int(job.builders));
+		if (!job.builders || (job.type==Structure::HQ && hill>=0)) continue;
+		// Queued ghosts are reservations. Start blocking the footprint only
+		// when the first dozer pours plastik, after crossing units are clear.
+		if (!job.progress && job.type!=Structure::HQ)
+		{
+			if (!CanBuild(int(job.side),job.point,job.type,job.turns,&job)) continue;
+			job.building = Place(job.side,job.type,job.point,job.turns);
+			buildings[unsigned(job.building)].project = id;
+			RefreshRoutes();
+		}
+		job.progress = std::min(job.Required(),job.progress+int(job.builders)*job.MaxHealth());
+		if (job.type==Structure::HQ) hillChanged = true;
+		else buildings[unsigned(job.building)].health = job.Health();
 		if (job.progress<job.Required()) continue;
-		// A unit crossing the footprint delays completion without losing the site.
-		if (!CanBuild(int(job.side),job.point,job.type,job.turns,&job)) continue;
-		Construct(job.side,job.type,job.point,job.turns);
-		RefreshRoutes();
+		// Keep the same body and target index across completion.
+		if (job.type==Structure::HQ)
+		{
+			SyncHillSite();
+			Activate(hillSite);
+			hillSite = -1;
+		}
+		else
+		{
+			Activate(job.building);
+			job.building = -1;
+		}
 		if (job.sections>1)
 		{
-			--job.sections;
-			job.point = map.yard.Surface(job.Section(1));
-			job.progress = 0;
-			job.builders = 0;
-			for (auto& u : roster)
-				if (u.work==id && u.Alive() && !ApproachSite(u,job,false,id)) AdvanceQueue(u);
+			NextSection(id);
 			continue;
 		}
 		sounds.push_back({SoundEvent::Complete,job.point});
@@ -336,7 +407,9 @@ void Mission::Work()
 		else if (job.side==Side()) Notify("Construction complete");
 		EndProject(id,false);
 	}
-	if (hill>=0)
+	if (!hillChanged) return;
+	if (hill<0) SyncHillSite();
+	else
 		for (auto it=projects.begin();it!=projects.end();)
 		{
 			const auto& [id,job] = *it++;
@@ -346,14 +419,28 @@ void Mission::Work()
 
 void Mission::Construct(unsigned side, Structure type, Vec3 p, unsigned turns)
 {
-	p = map.yard.Surface(Snap(p,type));
-	auto& force = armies[side];
+	Activate(Place(side,type,map.yard.Surface(Snap(p,type)),turns));
+}
+
+int Mission::Place(unsigned side, Structure type, Vec3 p, unsigned turns)
+{
 	auto& building = buildings.emplace_back(p,int(side),type,Facing(side,turns));
 	building.health = building.MaxHealth();
 	const float h = building.Height()/2, r = building.Radius();
 	Vec3 half{r,h,r};
 	if (type==Structure::Wall) (building.facing%2 ? half.z : half.x) = .9f;
 	building.body = map.physics.add_kinematic_box(p+Vec3{0,h,0},half);
+	return int(buildings.size())-1;
+}
+
+void Mission::Activate(int index)
+{
+	auto& building = buildings[unsigned(index)];
+	building.project = 0;
+	const auto type = building.type;
+	const auto side = unsigned(building.side);
+	const auto p = building.point;
+	auto& force = armies[side];
 	if (type==Structure::Depot)
 	{
 		++depots[unsigned(Tile(p))];
@@ -361,7 +448,7 @@ void Mission::Construct(unsigned side, Structure type, Vec3 p, unsigned turns)
 	}
 	if (building.OnHill())
 	{
-		hill = int(buildings.size())-1;
+		hill = index;
 		holdTicks = 0;
 		Notify(side==Side() ? "Hill HQ complete   /   Defend for 4 minutes" : "Enemy hill HQ   /   Destroy it to reset the clock");
 		return;
@@ -369,7 +456,7 @@ void Mission::Construct(unsigned side, Structure type, Vec3 p, unsigned turns)
 	if (!building.Production()) return;
 	auto& site = force.Site(SiteType(type));
 	site.built = true;
-	site.building = buildings.size()-1;
+	site.building = unsigned(index);
 	site.point = p;
 	const auto direction = Front(building.facing);
 	site.yard = p+direction*14;
@@ -412,7 +499,31 @@ void Mission::RefreshRoutes()
 void Mission::DamageBuilding(std::size_t index, int damage)
 {
 	auto& b = buildings[index];
-	if (!b.health) return;
+	if (!b.health || damage<=0) return;
+	if (b.project)
+	{
+		const int id = b.project;
+		auto& job = projects.at(id);
+		job.progress = std::max(0,job.progress-std::min(damage,b.health)*job.Duration());
+		if (job.progress)
+		{
+			b.health = job.Health();
+			if (b.OnHill()) SyncHillSite();
+			return;
+		}
+		// Only the section under fire is lost. No refund, completed-building
+		// debris or production teardown for an unfinished foundation.
+		map.explosions.push_back({b.point,b.type==Structure::Wall ? 2.f : 3.f});
+		if (job.side==Side()) Notify("Construction site destroyed");
+		if (job.sections==1) EndProject(id,false);
+		else
+		{
+			RemoveFoundation(job.building);
+			job.building = -1;
+			NextSection(id);
+		}
+		return;
+	}
 	b.health = std::max(0,b.health-damage);
 	if (b.health) return;
 	if (b.gunner) Release(*b.gunner);
@@ -450,7 +561,7 @@ void Mission::DamageBuilding(std::size_t index, int damage)
 	{
 		if (owners[unsigned(i)]!=b.side || !Overlap(Center(i),10,b.point,HalfFootprint(b.type))) continue;
 		const bool occupied = std::ranges::any_of(buildings,[i](const Building& other) {
-			return other.health && Overlap(Center(i),10,other.point,HalfFootprint(other.type));
+			return other.Ready() && Overlap(Center(i),10,other.point,HalfFootprint(other.type));
 		});
 		if (!occupied) { owners[unsigned(i)] = -1; empty = true; }
 	}
@@ -516,6 +627,7 @@ void Mission::Eliminate(unsigned side)
 	auto& force = armies[side];
 	force.eliminated = true;
 	std::erase_if(projects,[side](const auto& item){ return item.second.side==side; });
+	if (hillSite>=0) SyncHillSite();
 	std::erase_if(mines,[side](const Mine& mine) { return mine.side==side; });
 	for (auto& body : map.tanks)
 		if (unsigned(body.actor->team)==side) body.actor->Damage(body.actor->armor);
@@ -537,6 +649,7 @@ void Mission::Eliminate(unsigned side)
 		b.health = 0;
 		if (b.gunner) Release(*b.gunner);
 		map.physics.remove_kinematic_box(b.body);
+		if (b.project) { b.project = 0; continue; }
 		map.Shatter(b.point,Team(side),b.type,b.facing,b.gun);
 		if (b.type==Structure::Depot) --depots[unsigned(Tile(b.point))];
 	}

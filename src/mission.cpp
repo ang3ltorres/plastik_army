@@ -251,7 +251,7 @@ bool Mission::TakeDefense(Player& player, std::size_t index)
 {
 	if (player.InControl() || index>=buildings.size()) return false;
 	auto& b = buildings[index];
-	if (b.side!=int(player.team) || !b.health || !Defense(b.type) || b.gunner) return false;
+	if (b.side!=int(player.team) || !b.Ready() || !Defense(b.type) || b.gunner) return false;
 	b.gunner = &player;
 	player.defense = index;
 	player.buttons = 0;
@@ -481,7 +481,7 @@ void Mission::ServiceClinics()
 		if (point.y-map.yard.Surface(point).y > 4) continue;
 		for (auto& clinic : buildings)
 		{
-			if (!clinic.health || clinic.type != Structure::Clinic || clinic.side != int(i/squad) || Range(point,clinic.point)>11) continue;
+			if (!clinic.Ready() || clinic.type != Structure::Clinic || clinic.side != int(i/squad) || Range(point,clinic.point)>11) continue;
 			if (auto* vehicle = member.tank)
 			{
 				vehicle->armor = std::min(vehicle->spec.armor,vehicle->armor+2);
@@ -697,7 +697,11 @@ void Mission::Act(int index)
 		aim = delta;
 		return true;
 	};
-	if (order.structure>=0 && !buildings[unsigned(order.structure)].health) order.structure = -1;
+	if (order.structure>=0)
+	{
+		const auto& structure = buildings[unsigned(order.structure)];
+		if (!structure.health || structure.side==index/squad) order.structure = -1;
+	}
 	if (order.focus>=0 && !roster[unsigned(order.focus)].Alive()) order.focus = -1;
 	const bool firing = order.structure>=0 && sight(buildings[unsigned(order.structure)]);
 	const bool focused = !firing && order.focus>=0 && visible(order.focus);
@@ -885,7 +889,7 @@ void Mission::Tick(float dt)
 	map.shots.clear();
 	for (auto& building : buildings)
 	{
-		if (!building.health) continue;
+		if (!building.Ready()) continue;
 		if (building.gunner) Operate(building);
 		else if (const auto* spec = Defense(building.type); spec && ticks>=building.nextShot &&
 			(ticks+int(building.body))%spec->interval==0) Defend(building);

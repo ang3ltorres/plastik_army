@@ -88,6 +88,19 @@ static void Commands(Game& game)
 		if (leader) game.Submit({Action::CancelSite,dozer.buildQueue.front()});
 		break;
 	}
+	case 1600:
+		// Inject the same incoming fire on every peer. The next checksum
+		// covers the lost work before the barracks finish and train troops.
+		assert(m.projects.size()==4);
+		for (const auto& [id,job] : m.projects)
+		{
+			assert(job.type==Structure::Barracks && job.building>=0 && job.Health()>2);
+			const auto& foundation = m.buildings[unsigned(job.building)];
+			const int before = foundation.health;
+			m.Strike(Team((job.side+1)%4),foundation.body,job.point,2,0);
+			assert(job.Health()==before-2 && foundation.health==job.Health());
+		}
+		break;
 	case 2300:
 		assert(m.projects.empty());
 		assert(m.armies[m.Side()].sites[0].built);

@@ -55,7 +55,7 @@ struct Report
 		const auto home = Map::Home(side);
 		float nearest = 60;
 		for (const auto& b : m.buildings)
-			if (b.health && unsigned(b.side)==side) ++bases[unsigned(b.type)];
+			if (b.Ready() && unsigned(b.side)==side) ++bases[unsigned(b.type)];
 		for (unsigned i=0;i<m.roster.size();++i)
 		{
 			const auto& u = m.roster[i];
@@ -296,7 +296,7 @@ static void SendMedic(Mission& m, unsigned side, unsigned slot)
 	int priority = 0;
 	for (const auto& b : m.buildings)
 	{
-		if (unsigned(b.side)!=side || !b.health || b.health>=b.MaxHealth()) continue;
+		if (unsigned(b.side)!=side || !b.Ready() || b.health>=b.MaxHealth()) continue;
 		const int urgency = 100*(b.MaxHealth()-b.health)/b.MaxHealth() + (b.type==Structure::HQ ? 70 : 0);
 		if (urgency>priority) { priority = urgency; repair = &b; }
 	}

@@ -60,6 +60,8 @@ struct Building
 	GunPose gun{};
 	Player* gunner{};
 	int nextShot{};
+	int project{}; // Active foundations are targets but provide no services.
+	bool Ready() const { return health>0 && !project; }
 	simplegl::Vec3 SightOrigin() const;
 	Shot Sight(float yaw, float pitch) const;
 	bool OnHill() const { return type==Structure::HQ && point.x==0 && point.z==0; }
@@ -183,9 +185,15 @@ struct Construction
 	int progress{};
 	unsigned sections = 1;
 	unsigned side{}, builders{};
+	int building = -1;
 	int Value() const { return Cost(type)*int(sections); }
 	static constexpr unsigned wallLimit = 16;
-	int Required() const { return type==Structure::Wall ? 144 : type>=Structure::Garage ? 840 : 480; }
+	// Fixed point keeps both a worker tick and one hit point exact, even
+	// when construction time is not divisible by the building's HP.
+	int Duration() const { return type==Structure::Wall ? 144 : type>=Structure::Garage ? 840 : 480; }
+	int MaxHealth() const { return Building{point,int(side),type}.MaxHealth(); }
+	int Required() const { return Duration()*MaxHealth(); }
+	int Health() const { return (progress+Duration()-1)/Duration(); }
 	float Fraction() const { return float(progress)/float(Required()); }
 	simplegl::Vec3 Section(unsigned i) const
 	{
@@ -227,7 +235,7 @@ struct Mission
 {
 	static constexpr int limit = 20*60;
 	static constexpr int openTime = 5*60, target = 4*60;
-	int hill = -1, holdTicks{};
+	int hill = -1, hillSite = -1, holdTicks{};
 	bool Open() const { return map.yard.barriers.empty(); }
 	int King() const { return hill<0 ? -1 : buildings[unsigned(hill)].side; }
 	static constexpr int squad = Map::teamSize;
@@ -249,6 +257,8 @@ struct Mission
 	bool Escort(unsigned side, std::uint64_t mask, int leader);
 	void Splash(Team side, simplegl::Vec3 point, float radius, int damage, int armorDamage);
 	std::vector<unsigned char> terrainCells, vehicleCells;
+	int Place(unsigned side, Structure type, simplegl::Vec3 point, unsigned turns);
+	void Activate(int index);
 	void Construct(unsigned side, Structure type, simplegl::Vec3 point, unsigned turns = 0);
 	void RefreshRoutes();
 	void DamageBuilding(std::size_t index, int damage);
@@ -265,6 +275,10 @@ struct Mission
 	bool Assign(unsigned side, int id, std::uint64_t mask, bool append = false);
 	void AdvanceQueue(SquadMember& worker);
 	void EndProject(int id, bool refund);
+	void RemoveFoundation(int index);
+	void NextSection(int id);
+	int LeadingClaim() const;
+	void SyncHillSite();
 	void Work();
 	std::array<Force,4> armies{};
 	std::array<SquadMember,squad*4> roster{};

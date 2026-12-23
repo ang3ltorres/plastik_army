@@ -133,7 +133,7 @@ static void StrategicOrder(Game& game, int side, Command command)
 		break;
 	case Action::Delete: m.KillSelected(unsigned(side),command.Mask()); break;
 	case Action::Demolish:
-		if (unsigned(arg)<m.buildings.size() && m.buildings[unsigned(arg)].side==side)
+		if (unsigned(arg)<m.buildings.size() && m.buildings[unsigned(arg)].side==side && m.buildings[unsigned(arg)].Ready())
 			m.DamageBuilding(unsigned(arg),m.buildings[unsigned(arg)].health);
 		break;
 	case Action::Supply: m.Supply(side); break;

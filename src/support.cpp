@@ -66,7 +66,7 @@ void Mission::Assist(Tank& jeep)
 			consider(u.Actor().health,u.Actor().MaxHealth(),1,u.Position()+Vec3{0,1,0},Tank::serviceRadius,{});
 	}
 	for (auto& b : buildings)
-		if (b.side==int(side) && b.health)
+		if (b.side==int(side) && b.Ready())
 			consider(b.health,b.MaxHealth(),5,b.point+Vec3{0,b.Height()*.5f,0},Tank::serviceRadius+b.Radius(),{&b.body,1});
 	if (repair)
 	{

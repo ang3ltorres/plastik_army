@@ -222,7 +222,7 @@ static void Walls(Game& game)
 	budget = force.plastik;
 	drag({-6,0,106},{-6,0,118});
 	assert(m.projects.at(worker.work).sections==4 && force.plastik==budget-4*12);
-	for (int i=0;i<24 && m.buildings.size()==before+8;++i) Step(game,60);
+	for (int i=0;i<1440 && m.projects.at(worker.work).sections==4;++i) Step(game,1);
 	assert(m.buildings.size()==before+9);
 	const int wall = worker.work;
 	game.Submit({Action::Hold});
@@ -288,7 +288,7 @@ static void Builders(Game& game)
 	assert(m.projects.at(id).builders==2);
 	const int together = m.projects.at(id).progress;
 	Step(game,45);
-	assert(m.projects.at(id).progress==together+90);
+	assert(m.projects.at(id).progress==together+90*m.projects.at(id).MaxHealth());
 	game.Draw();
 
 	second.selected = false;
@@ -296,7 +296,7 @@ static void Builders(Game& game)
 	assert(!first.work && first.buildQueue.empty() && second.work==id);
 	Step(game,30);
 	const int paused = m.projects.at(id).progress;
-	assert(paused==together+120);
+	assert(paused==together+120*m.projects.at(id).MaxHealth());
 	game.SelectGroup(64,false);
 	game.Submit({Action::Hold});
 	Step(game,60);
@@ -341,12 +341,135 @@ static void Builders(Game& game)
 	assert(m.Assign(0,wall,1ULL<<5));
 	for (int i=0;i<420 && second.work;++i) Step(game,1);
 	assert(!second.work && first.work==depot && first.buildQueue.empty());
-	assert(m.buildings.back().type==Structure::Wall && force.plastik==48);
+	assert(force.plastik==48 && std::ranges::any_of(m.buildings,[](const Building& b) {
+		return b.Ready() && b.type==Structure::Wall;
+	}));
 	game.Submit({Action::Hold});
 	m.Construct(0,Structure::Wall,{6,0,106});
 	m.DamageBuilding(m.buildings.size()-1,100);
 	assert(!m.projects.contains(depot) && force.plastik==108);
 	assert(!m.Assign(0,depot,1ULL<<4));
+}
+
+static void Foundations(Game& game)
+{
+	auto& m = game.mission;
+	auto& force = m.armies[0];
+	const Vec3 start{-16,0,90}, site{-14,0,106};
+	m.Deploy(0,{VehicleKind::Bulldozer},start,start);
+	game.SelectGroup(64,false);
+	auto& worker = m.roster[4];
+	auto work = [&](int ticks) {
+		worker.tank->patrol.position = worker.order.goal;
+		while (ticks--) m.Work();
+	};
+	const auto initial = m.buildings.size();
+	assert(m.Build(0,site,Structure::Depot));
+	const int id = worker.work;
+	const auto& job = m.projects.at(id);
+	assert(!job.Health() && m.buildings.size()==initial);
+	work(1);
+	const auto index = unsigned(job.building);
+	const auto body = m.buildings[index].body;
+	const auto at = job.point;
+	auto shoot = [&](Team team,Weapon gun) {
+		// Cross the very top of the finished hitbox, well above the stain.
+		Shot shot{at+Vec3{7,4.4f,0},{-1,0,0},team,false,gun};
+		assert(std::abs(shot.AimPoint(m).x-at.x-2)<.01f);
+		game.shot_effects.Add(shot);
+		for (int i=0;i<12;++i) game.shot_effects.Update(m,1.f/60);
+	};
+	assert(job.Health()==1 && !m.buildings[index].Ready() && !m.DepotCount(at));
+	assert(m.tracks.blocked[unsigned(m.tracks.Index(at))]);
+	shoot(Team::Green,Weapon::Rifle);
+	assert(job.Health()==1);
+	work(239);
+	assert(job.Fraction()==.5f && job.Health()==18 && m.buildings[index].health==18);
+	game.strategy.center = at;
+	game.strategy.zoom = game.strategy.targetZoom = 35;
+	game.strategy.Clamp();
+	// An explicit attack order must work on the same target index as a
+	// finished building, even while it is only partially visible.
+	auto& enemy = m.roster[Mission::squad+1];
+	enemy.soldier->character.respawn(at+Vec3{12,0,0});
+	game.Formation(1,{Action::Move,-1,int(index),2,at.x,at.z});
+	m.Act(Mission::squad+1);
+	assert(enemy.order.structure==int(index) && !m.map.shots.empty());
+	enemy.soldier->character.respawn(enemy.soldier->spawn);
+	game.selectedProject = id;
+	m.noticeTime = 0;
+	game.Draw();
+	shoot(Team::Tan,Weapon::Rifle);
+	assert(job.Health()==17 && job.progress==job.Required()/2-job.Duration());
+	game.Submit({Action::Hold});
+	m.Work();
+	m.Strike(Team::Blue,{},at+Vec3{3,1,0},24,4);
+	assert(!worker.work && job.Health()==11 && m.buildings[index].health==11);
+	game.Draw();
+	game.selectedProject = 0;
+	assert(m.Assign(0,id,1ULL<<4));
+	// Seven lost HP cost exactly 93 1/3 extra dozer ticks at this depot.
+	work(333);
+	assert(worker.work==id && !m.buildings[index].Ready());
+	work(1);
+	assert(!worker.work && m.buildings[index].Ready() && m.buildings[index].body==body);
+	assert(m.buildings[index].health==36 && m.DepotCount(at)==1);
+
+	// Destruction frees the target, skips the lost job and retains the paid queue.
+	const Vec3 tower{12,0,108};
+	assert(m.Build(0,tower,Structure::Tower));
+	const int lost = worker.work;
+	assert(m.Build(0,{-4,0,116},Structure::Clinic,false,{},0,1,true));
+	const int next = worker.buildQueue.front(), funds = force.plastik;
+	work(12);
+	const auto gun = unsigned(m.projects.at(lost).building);
+	assert(!m.TakeDefense(m.Local(),gun));
+	const auto roof = m.buildings[gun].point+Vec3{0,9,0};
+	std::optional<std::size_t> hit;
+	assert(m.map.physics.cast_ray(roof+Vec3{6,0,0},{-7,0,0},&hit) && hit==m.buildings[gun].body);
+	m.Strike(Team::Tan,hit,roof,24,0);
+	assert(!m.projects.contains(lost) && worker.work==next && worker.buildQueue.empty());
+	assert(!m.buildings[gun].health && force.plastik==funds && m.map.remains.empty());
+	assert(!m.map.physics.cast_ray(roof+Vec3{6,0,0},{-7,0,0}));
+	assert(!m.tracks.blocked[unsigned(m.tracks.Index(tower))]);
+	work(15);
+	const auto clinic = unsigned(m.projects.at(next).building);
+	game.Submit({Action::CancelSite,next});
+	assert(!m.buildings[clinic].health && !worker.work && force.plastik==funds+Cost(Structure::Clinic));
+
+	// A fallen wall section leaves a gap without cancelling the line.
+	assert(m.Build(0,{6,0,106},Structure::Wall,false,{},0,2));
+	const int line = worker.work;
+	work(72);
+	const auto segment = unsigned(m.projects.at(line).building);
+	const auto following = m.projects.at(line).Section(1);
+	assert(m.buildings[segment].health==16);
+	m.DamageBuilding(segment,16);
+	assert(!m.buildings[segment].health && m.projects.at(line).sections==1);
+	assert(worker.work==line && !m.projects.at(line).progress);
+	work(144);
+	assert(!worker.work && m.buildings.back().Ready() && m.buildings.back().point==following);
+
+	// Rival hill claims share one body. Damage can change which team leads.
+	m.map.yard.Open(m.map.physics);
+	m.RefreshRoutes();
+	const Vec3 rival{0,0,-84};
+	m.Deploy(1,{VehicleKind::Bulldozer},rival,rival);
+	auto& other = m.roster[Mission::squad+4];
+	assert(m.Build(0,Yard::summit,Structure::HQ));
+	work(21);
+	const auto hill = unsigned(m.hillSite);
+	const auto shared = m.buildings[hill].body;
+	assert(m.Build(1,Yard::summit,Structure::HQ,false,1ULL<<4));
+	other.tank->patrol.position = other.order.goal;
+	work(21);
+	assert(m.buildings[hill].health==20 && m.buildings[hill].side==0);
+	m.Strike(Team::Tan,shared,Yard::summit,12,0);
+	assert(m.buildings[hill].side==1 && m.buildings[hill].health==10);
+	m.Strike(Team::Green,shared,Yard::summit,10,0);
+	assert(!other.work && m.buildings[hill].side==0 && m.buildings[hill].health==8);
+	m.Strike(Team::Tan,shared,Yard::summit,8,0);
+	assert(m.hillSite<0 && m.hill<0 && !worker.work && m.projects.empty() && !force.eliminated);
 }
 
 static void Salvage(Game& game)
@@ -797,6 +920,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="minimap") Chart(game);
 	else if (name=="walls") Walls(game);
 	else if (name=="builders") Builders(game);
+	else if (name=="foundations") Foundations(game);
 	else if (name=="salvage") Salvage(game);
 	else if (name=="hauling") Hauling(game);
 	else if (name=="recovery") Recovery(game);

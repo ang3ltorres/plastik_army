@@ -64,9 +64,7 @@ void Game::DrawMission(const DrawContext& context)
 {
 	auto& m = mission;
 	// Rival projects share the summit. Show one model, including during a pause.
-	const Construction* leading = nullptr;
-	for (const auto& [id,job] : m.projects)
-		if (job.type==Structure::HQ && (!leading || job.progress>leading->progress)) leading = &job;
+	const int leading = m.LeadingClaim();
 	const Color tint = m.hill<0 ? (m.Open() ? gold : paper) : TeamColor(Team(m.King()));
 	context.DrawMesh(map.ring,simplegl::translation(Yard::summit+Vec3{0,.2f,0}),tint,false);
 	if (m.hill<0 && !leading)
@@ -78,7 +76,7 @@ void Game::DrawMission(const DrawContext& context)
 	}
 	for (const auto& [id,job] : m.projects)
 	{
-		if (job.type==Structure::HQ && &job!=leading) continue;
+		if (job.type==Structure::HQ && id!=leading) continue;
 		const auto facing = Facing(job.side,job.turns);
 		const auto color = TeamColor(Team(job.side));
 		for (unsigned i=1;i<job.sections;++i)
@@ -143,7 +141,7 @@ void Game::DrawMission(const DrawContext& context)
 	for (std::size_t i=0;i<m.buildings.size();++i)
 	{
 		const auto& plant = m.buildings[i];
-		if (plant.health && hidden!=i)
+		if (plant.Ready() && hidden!=i)
 			DrawBuilding(context,map,plant.type,plant.point,TeamColor(Team(plant.side)),plant.facing,false,plant.gun);
 	}
 }
@@ -240,7 +238,7 @@ void Game::DrawPanel(const DrawContext& context)
 		for (std::size_t i=0;i<m.buildings.size();++i)
 		{
 			const auto& b = m.buildings[i];
-			if (!b.health || (b.health==b.MaxHealth() && enemy!=i && selectedBuilding!=i &&
+			if (!b.Ready() || (b.health==b.MaxHealth() && enemy!=i && selectedBuilding!=i &&
 				!(selectedSite && army.sites[unsigned(*selectedSite)].building==i))) continue;
 			const auto box = BuildingBox(b);
 			const float w = std::max(24.f,box.width);
@@ -427,16 +425,16 @@ void Game::DrawPanel(const DrawContext& context)
 		else if (selectedProject)
 		{
 			const auto& job = m.projects.at(selectedProject);
-			std::snprintf(buf,sizeof buf,"Site   %d%%   /   %u working   /   Delete refunds %d PLASTIK   /   Right click with dozers to assist",
-				int(job.Fraction()*100),job.builders,job.Value());
+			std::snprintf(buf,sizeof buf,"Site   %d%%   HP %d/%d   /   %u working   /   Delete refunds %d PLASTIK   /   Right click to assist",
+				int(job.Fraction()*100),job.Health(),job.MaxHealth(),job.builders,job.Value());
 			text(mid,539,buf,gold);
 		}
 		else if (worker!=m.roster.end() && placement==Placement::None)
 		{
 			const auto& job = m.projects.at(worker->work);
-			const char* status = job.progress==job.Required() ? "Clear footprint" : job.builders ? "Building" : "Driving";
-			std::snprintf(buf,sizeof buf,"%s   %d%%   /   %u working   /   %zu queued   /   Shift queue   /   H stop",
-				status,int(job.Fraction()*100),job.builders,worker->buildQueue.size());
+			const char* status = !job.builders ? "Driving" : job.progress ? "Building" : "Clear footprint";
+			std::snprintf(buf,sizeof buf,"%s   %d%%   HP %d/%d   /   %u working   /   %zu queued   /   Shift queue   /   H stop",
+				status,int(job.Fraction()*100),job.Health(),job.MaxHealth(),job.builders,worker->buildQueue.size());
 			text(mid,539,buf,gold);
 		}
 		else if (placement==Placement::None && m.Builder(m.Side()))

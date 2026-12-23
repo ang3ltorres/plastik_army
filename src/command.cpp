@@ -120,7 +120,7 @@ void Game::OrderAt(Vec3 point, int focus, int structure, bool fromMap)
 		for (unsigned i=0;i<mission.buildings.size();++i)
 		{
 			auto& b = mission.buildings[i];
-			if (!b.health || b.side!=int(mission.Side()) || (b.type!=Structure::Depot && b.type!=Structure::HQ)) continue;
+			if (!b.Ready() || b.side!=int(mission.Side()) || (b.type!=Structure::Depot && b.type!=Structure::HQ)) continue;
 			if (std::hypot(b.point.x-point.x,b.point.z-point.z)<b.Radius()+3) building = int(i);
 		}
 		if (source || building>=0) { Submit({Action::Haul,source,building}); return; }
@@ -269,7 +269,7 @@ std::optional<std::size_t> Game::PickBuilding(Vec2 cursor, bool enemy) const
 	for (std::size_t i=0; i<mission.buildings.size(); ++i)
 	{
 		const auto& b = mission.buildings[i];
-		if (!b.health || (enemy ? b.side==int(mission.Side()) : b.side!=int(mission.Side()) || b.Production())) continue;
+		if (!b.health || (enemy ? b.side==int(mission.Side()) : b.side!=int(mission.Side()) || b.project || b.Production())) continue;
 		const auto box = BuildingBox(b);
 		if (!Contains(box,cursor)) continue;
 		const auto p = Project(b.point);

@@ -30,7 +30,7 @@ Pickup Mission::Stock(int id) const
 
 static bool Receives(const Building& b, unsigned side)
 {
-	return b.health && unsigned(b.side)==side && (b.type==Structure::Depot || b.type==Structure::HQ);
+	return b.Ready() && unsigned(b.side)==side && (b.type==Structure::Depot || b.type==Structure::HQ);
 }
 
 // A model can have a blocked near face and a clear loading bay on its far
@@ -91,7 +91,7 @@ static int Danger(const Mission& m, const Tank& truck, const Pickup& target)
 		}
 	}
 	for (const auto& b : m.buildings)
-		if (b.health && Defense(b.type) && target.Distance(b.point)<46)
+		if (b.Ready() && Defense(b.type) && target.Distance(b.point)<46)
 			(Team(b.side)==truck.team ? guards : danger) += 2;
 	return std::max(0,danger-guards);
 }
