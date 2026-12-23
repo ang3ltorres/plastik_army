@@ -1,5 +1,7 @@
 #include "game.hpp"
 
+#include <SDL3/SDL_video.h>
+
 #include <charconv>
 #include <cstdio>
 #include <exception>
@@ -64,17 +66,20 @@ int main(int argc, char** argv)
 	try
 	{
 		Difficulty difficulty = Difficulty::Normal;
+		bool fullscreen = false;
 		for (;;)
 		{
 			Game game(options, mute);
+			if (fullscreen) SDL_SetWindowFullscreen(game.window,true);
 			game.cheats = cheats;
 			game.mission.difficulty = difficulty;
 			if (options.mode == MultiplayerOptions::Mode::Host)
 				std::printf("LAN host listening on UDP port %u for up to %zu players.\n",
 					static_cast<unsigned>(options.port), Multiplayer::capacity);
 			game.Run();
-			difficulty = game.mission.difficulty;
 			if (!game.restart) break;
+			difficulty = game.mission.difficulty;
+			fullscreen = (SDL_GetWindowFlags(game.window) & SDL_WINDOW_FULLSCREEN)!=0;
 		}
 	}
 	catch (const std::exception& error)
