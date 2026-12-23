@@ -307,10 +307,11 @@ void Game::DrawPanel(const DrawContext& context)
 			rect(0,57,width,10,hit); rect(0,560,width,10,hit);
 			rect(0,57,10,513,hit); rect(width-10,57,10,513,hit);
 		}
+		const bool optic = UsingOptic();
 		const auto& matrix = context.view_projection.values;
 		for (unsigned i = 0; i < 4; ++i)
 		{
-			if (m.armies[i].eliminated) continue;
+			if (m.armies[i].eliminated || optic) continue;
 			const auto point = map.flags[i].position+Vec3{0,8,0};
 			const auto project = [&](unsigned row) {
 				return matrix[row]*point.x+matrix[row+4]*point.y+matrix[row+8]*point.z+matrix[row+12];
@@ -345,11 +346,11 @@ void Game::DrawPanel(const DrawContext& context)
 		const bool split = vehicle && vehicle->crew[1] && vehicle->crew[1]->pilot;
 		const bool driverOnly = split && seat==0;
 		float x=mid, y=320;
-		if (vehicle && !vehicle->Builder() && !driverOnly)
+		if (HasGunControl() && !optic)
 		{
-			const auto shot = seat>=2 ? WindowAim(*vehicle,player,seat) : vehicle->Shell();
+			const auto shot = VehicleRay();
 			const auto ray = shot.direction*50;
-			const auto target = shot.origin+ray*map.physics.cast_ray(shot.origin,ray).value_or(1.f);
+			const auto target = shot.origin+ray*map.physics.cast_ray(shot.origin,ray,nullptr,vehicle->colliders).value_or(1.f);
 			const auto clip = [&](unsigned row) {
 				return matrix[row]*target.x+matrix[row+4]*target.y+matrix[row+8]*target.z+matrix[row+12];
 			};
@@ -357,7 +358,42 @@ void Game::DrawPanel(const DrawContext& context)
 			x = std::clamp(mid*(1+clip(0)/w),8.f,width-8);
 			y = std::clamp(320*(1-clip(1)/w),65.f,560.f);
 		}
-		if (!driverOnly && (!vehicle || !vehicle->Builder()))
+		if (optic)
+		{
+			// A fixed optical center, independent of aspect ratio and HUD scale.
+			constexpr Color glass{8,28,22,24}, sight{184,255,167}, shadow{9,23,21,198};
+			rect(0,57,width,513,glass);
+			for (float side : {-1.f,1.f})
+			{
+				const float edge = mid+side*(mid-42);
+				for (float end : {-1.f,1.f})
+				{
+					const float corner = 314+end*218;
+					rect(edge-(side>0 ? 58 : 0),corner,60,2,sight);
+					rect(edge,corner-(end>0 ? 38 : 0),2,40,sight);
+				}
+				for (int i=-4;i<=4;++i)
+				{
+					const float tick = i==0 ? 24.f : i%2 ? 7.f : 13.f;
+					rect(edge-(side>0 ? tick : 0),320+float(i)*24,tick,2,sight);
+				}
+			}
+			rect(55,108,136,28,shadow);
+			text(123,110,HasGunControl() ? "GUN   /   2X" : "OBS   /   2X",sight);
+			if (HasGunControl())
+			{
+				for (float sign : {-1.f,1.f})
+				{
+					rect(mid+sign*42-25,319,50,2,shadow);
+					rect(mid+sign*42-24,319.5f,48,1,sight);
+					rect(mid-1,320+sign*29-12,2,24,shadow);
+					rect(mid-.5f,320+sign*29-11,1,22,sight);
+				}
+				rect(mid-3,317,6,6,ink);
+				rect(mid-1.5f,318.5f,3,3,gold);
+			}
+		}
+		else if (!vehicle || HasGunControl())
 		{
 			rect(x-4,y-2,9,5,ink); rect(x-2,y-4,5,9,ink);
 			rect(x-3,y-1,7,2,paper); rect(x,y-3,2,7,paper);
@@ -378,11 +414,11 @@ void Game::DrawPanel(const DrawContext& context)
 			Spec(player.equipped_weapon).name,player.rounds,Spec(player.equipped_weapon).capacity,player.magazines,player.reload>0?"RELOAD":"");
 		title(mid,570,buf,lime);
 		text(mid,607,seat>=2 ? "1-7 weapons   Mouse aim   R reload   E exit after landing" :
-			seat==1 ? "Mouse aim   Left fire   R reload   E exit   Tab command" :
+			seat==1 ? "Right sight   Left fire   R reload   E exit   Tab command" :
 			vehicle && vehicle->Builder() ? "Remote control   /   WASD drive   /   Tab command" :
 			driverOnly && !vehicle->Airborne() ? "W/S drive   A/D turn   E dismount   Tab command" :
-			vehicle ? (vehicle->Airborne() ? "WASD fly   Space climb   Ctrl land   E exit   Tab command" :
-			"W/S drive    A/D turn    Mouse aim    E dismount    Tab command") :
+			vehicle ? (vehicle->Airborne() ? "WASD fly   Right sight   Space climb   Ctrl land   E exit" :
+			"W/S drive    A/D turn    Right sight    E dismount    Tab command") :
 			"1-7 weapons   Shift run   R reload   Right aim   E board   Tab command");
 	}
 	rect(0,0,width,57,ink);

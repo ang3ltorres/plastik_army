@@ -89,6 +89,7 @@ Tank& Map::SpawnVehicle(Team team, VehicleKind kind, Vec3 start)
 	const auto turret = physics.add_kinematic_box(center(rig.turret_center),rig.turret_half_extent);
 	physics.set_kinematic_pose(hull,center(rig.hull_center),path.heading);
 	physics.set_kinematic_pose(turret,center(rig.turret_center),path.heading);
+	vehicle->colliders = {hull,turret};
 	tanks.push_back({vehicle.get(),hull,turret});
 	entities.push_back(std::move(vehicle));
 	return *tanks.back().actor;

@@ -53,6 +53,26 @@ static void Drive(Map& map, Tank& tank, unsigned keys, float seconds)
 	path.heading = heading;
 }
 
+bool Game::UsingOptic() const
+{
+	return vehicle && !mission.Strategic() && (mission.Local().buttons & Player::Aim);
+}
+
+bool Game::HasGunControl() const
+{
+	if (!vehicle || vehicle->Builder() || mission.Strategic()) return false;
+	const auto seat = mission.roster[unsigned(mission.Local().controlled)].Seat();
+	if (seat>=2) return mission.Local().equipped_weapon!=Weapon::None;
+	return seat==1 || !vehicle->crew[1] || !vehicle->crew[1]->pilot;
+}
+
+Shot Game::VehicleRay() const
+{
+	const auto& player = mission.Local();
+	const auto seat = mission.roster[unsigned(player.controlled)].Seat();
+	return seat>=2 ? WindowAim(*vehicle,player,seat) : vehicle->Shell();
+}
+
 PlayerView Game::Camera(float interpolation) const
 {
 	if (mission.Strategic()) return strategy.View();
@@ -71,6 +91,19 @@ PlayerView Game::Camera(float interpolation) const
 	const auto& path = vehicle->patrol;
 	const auto center = path.previous+(path.position-path.previous)*interpolation;
 	const auto seat = mission.roster[unsigned(player.controlled)].Seat();
+	if (UsingOptic())
+	{
+		// Use the actual firing pose, including pitch stops and door arcs.
+		// A driver with a separate gunner gets an independent observation view.
+		if (HasGunControl() || seat>=2)
+		{
+			const auto shot = VehicleRay();
+			return {center,shot.origin,shot.direction};
+		}
+		const auto direction = Vec3{std::sin(lookYaw),0,-std::cos(lookYaw)}*std::cos(lookPitch)
+			+ Vec3{0,std::sin(lookPitch),0};
+		return {center,center+Vec3{0,2,0}+Forward(path.heading),direction};
+	}
 	float yaw = lookYaw;
 	if (seat>=2)
 	{
@@ -120,7 +153,10 @@ void Game::DriveTank(Player& pilot, Tank& tank, float dt)
 		if (!rider || !(rider->trigger || ((rider->buttons&Player::Fire) && Spec(rider->equipped_weapon).automatic))) continue;
 		const auto ray = WindowAim(tank,*rider,seat);
 		if (auto shot = rider->FireRifle(ray.origin,ray.direction*20.f,rider->buttons&Player::Aim,random))
+		{
+			shot->source = &tank;
 			AddShot(*shot);
+		}
 	}
 }
 

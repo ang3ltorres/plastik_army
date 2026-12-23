@@ -341,6 +341,47 @@ static void demolition(Game& game)
 	std::puts("Supr, shared plots, generator limit, collision removal, AI gunfire and explosive damage passed");
 }
 
+static void vehicleSights(Game& game)
+{
+	auto& m = game.mission;
+	for (auto kind : {VehicleKind::Tank,VehicleKind::Jeep,VehicleKind::Huey,VehicleKind::Plane})
+	{
+		const auto altitude = fleet[unsigned(kind)].altitude;
+		const simplegl::Vec3 start{-110.f+24*float(unsigned(kind)),altitude,0};
+		m.Deploy(0,{kind},start,start);
+		game.ToggleControl(3+int(kind));
+		auto& rig = *game.vehicle;
+		assert(rig.kind==kind);
+		m.Local().buttons = Player::Aim;
+		assert(game.UsingOptic() && game.HasGunControl());
+		game.map.UpdateCollisions();
+		for (float yaw : {.4f,3.1f})
+		{
+			rig.cooldown = 0;
+			const auto shot = rig.AimCannon(yaw,altitude ? -.32f : .04f,true,false);
+			const auto view = game.Camera(1);
+			assert(shot && view.eye==shot->origin && view.direction==shot->direction);
+			game.Draw();
+
+			// A real contact beyond our own hull must project onto the dot.
+			const auto target = view.eye+view.direction*8.f;
+			const auto box = game.map.physics.add_kinematic_box(target,{.45f,.45f,.45f});
+			ShotEffects test;
+			test.Add(*shot);
+			for (int i=0;i<16 && !test.impact_count;++i) test.Update(m,1.f/60);
+			assert(test.impact_count==1);
+			const auto delta = test.impacts[0].position-view.eye;
+			const auto offset = simplegl::cross(delta,view.direction);
+			assert(simplegl::dot(offset,offset)<.00001f && simplegl::dot(delta,view.direction)>7);
+			game.map.physics.remove_kinematic_box(box);
+		}
+		m.Local().buttons = 0;
+		assert(!game.UsingOptic() && game.Camera(1).eye!=rig.Shell().origin);
+		game.ToggleControl();
+	}
+	std::puts("Vehicle sights and physical impact alignment passed");
+}
+
 static void sharedSeats(Game& game)
 {
 	auto& m = game.mission;
@@ -375,6 +416,9 @@ static void sharedSeats(Game& game)
 			continue;
 		}
 		assert(rig.Seats()==2 && rig.crew[1]->pilot==&gunner);
+		driver.buttons = Player::Aim;
+		assert(game.UsingOptic() && !game.HasGunControl());
+		game.Draw();
 		m.Take(extra,2);
 		extra.character.respawn(start+simplegl::Vec3{0,.1f,-6});
 		m.Board(extra);
@@ -1050,6 +1094,7 @@ int main(int argc, char** argv)
 		checks(game);
 		return 0;
 	}
+	if (std::string_view(argv[1])=="sights") { vehicleSights(game); return 0; }
 	if (std::string_view(argv[1])=="formation") { formation(game); return 0; }
 	if (std::string_view(argv[1])=="full") { fullArmies(game); return 0; }
 	if (std::string_view(argv[1])=="limits") { limits(game); return 0; }

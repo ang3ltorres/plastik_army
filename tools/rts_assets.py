@@ -252,6 +252,19 @@ def fighter(source, output):
     mesh.save(output/'plane.glb')
 
 
+def export_helicopter(heli, output):
+    mesh = Mesh()
+    # Keep the two rotor nodes for the existing spin and wreck transforms.
+    for part, groups in [('base',[1]),('turret',[2]),('cannon',[3])]:
+        mesh.add(part,heli,groups,lambda x,y,z:(.91*x,.91*(y-.31),.91*(z-.705)))
+
+    # Reuse one of the two fixed side guns as a chin turret. Center the
+    # breech at the local origin and widen the housing to meet the nose.
+    heli.group[(heli.group==5) & (heli.v[:,0]<0)] = -1
+    mesh.add('gun',heli,[5],lambda x,y,z:(1.9*(x-1.575),1.9*(y-1.755),.91*(z-1.59)))
+    mesh.save(output/'huey.glb')
+
+
 def convert(source, output):
     output.mkdir(parents=True,exist_ok=True)
     def army(name):
@@ -275,11 +288,7 @@ def convert(source, output):
 
     export_jeep(army('minejeep'),army('halftrack'),output)
 
-    heli = army('chopper')
-    mesh = Mesh()
-    for part, groups in [('base',[1,5]),('turret',[2]),('cannon',[3])]:
-        mesh.add(part,heli,groups,lambda x,y,z:(.91*x,.91*(y-.31),.91*(z-.705)))
-    mesh.save(output/'huey.glb')
+    export_helicopter(army('chopper'),output)
 
     mesh = Mesh()
     mesh.add('base',army('barracks_mold'),range(17),lambda x,y,z:(x*.5,y*.5,z*.5))

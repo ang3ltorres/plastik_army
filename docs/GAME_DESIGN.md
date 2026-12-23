@@ -107,4 +107,6 @@ Soldier bodies and wreck parts simulate for ten seconds, freeze and dissolve bet
 
 On foot, look down to see the animated uniform and boots. Hands follow the weapon through recoil and aiming. Boarding with E or possessing a crewed vehicle gives a third-person view. Mouse look orbits independently of driving. The vehicle reticle projects the bore line toward the nearest cover or 50 units ahead. The jeep driver is visible in the open cab.
 
+Hold right mouse for a 2× gun sight in a tank, jeep, helicopter or plane. Left mouse fires. Release right mouse to return to chase view. The gold dot follows the mounted gun even at its elevation limits. Lead moving targets because rounds take time to arrive. Helicopter door seats keep the spread and drop of their own weapons. A driver with a human gunner and a bulldozer operator get observation optics without a firing dot.
+
 Launch with `--cheats` for solo testing. In command view press F3, click Rifleman or a vehicle, then click clear ground to deploy it for free. Click again to deploy more. The +500 PLASTIK button works repeatedly. Esc, F3 or a right click closes the panel. Normal army limits and reserved production slots still apply.

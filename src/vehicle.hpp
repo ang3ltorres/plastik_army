@@ -24,7 +24,7 @@ struct TankModel
 	simplegl::Vec3 turret_half_extent;
 	simplegl::Mesh3D base;
 	simplegl::Mesh3D turret;
-	simplegl::Mesh3D cannon;
+	simplegl::Mesh3D cannon, chinGun;
 	simplegl::Mat4 turret_rest;
 	simplegl::Mat4 cannon_rest;
 	simplegl::Vec3 turret_pivot;
@@ -61,6 +61,7 @@ public:
 	void ArrangeCrew();
 	bool Builder() const { return kind==VehicleKind::Bulldozer; }
 	bool Airborne() const { return spec.altitude > 0; }
+	float MinPitch() const;
 	void Fly(float seconds, float climb);
 	void Approach(simplegl::Vec3 goal, float seconds);
 	void Update(float seconds) override;
@@ -80,5 +81,6 @@ public:
 	float cooldown{};
 	float pitch{}, turret_yaw{}, previous_yaw{};
 
+	std::array<std::size_t,2> colliders{};
 	const TankModel& parts;
 };

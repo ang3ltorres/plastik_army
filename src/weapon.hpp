@@ -6,6 +6,7 @@
 
 struct DrawContext;
 struct Mission;
+class Tank;
 
 enum class Weapon { None, Rifle, Auto, Bazooka, Frag, Flame, Mortar, M60 };
 
@@ -40,6 +41,7 @@ struct Shot
 	Team team = Team::Green;
 	bool shell{};
 	Weapon weapon = Weapon::Rifle;
+	const Tank* source{};
 };
 
 struct Impact
@@ -67,6 +69,7 @@ struct ShotEffects
 		Team team{};
 		bool shell{};
 		Weapon weapon = Weapon::Rifle;
+		const Tank* source{};
 	};
 	static constexpr std::size_t capacity = 192;
 	std::array<Projectile, capacity> projectiles{};

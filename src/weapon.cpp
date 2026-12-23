@@ -8,7 +8,7 @@
 
 void ShotEffects::Add(const Shot& shot)
 {
-	projectiles[next] = {shot.origin, shot.origin, shot.direction, shot.shell ? 300.f : Spec(shot.weapon).range, 0, shot.team, shot.shell, shot.weapon};
+	projectiles[next] = {shot.origin, shot.origin, shot.direction, shot.shell ? 300.f : Spec(shot.weapon).range, 0, shot.team, shot.shell, shot.weapon, shot.source};
 	next = (next + 1) % projectiles.size();
 }
 
@@ -36,7 +36,9 @@ void ShotEffects::Update(Mission& mission, float seconds)
 		const auto step = projectile.direction * distance;
 		// Sweep only this tick's travel so thin walls still stop the projectile.
 		std::optional<std::size_t> body;
-		auto hit = map.Physics().cast_ray(projectile.position, step, &body);
+		const auto excluded = projectile.source ? std::span<const std::size_t>(projectile.source->colliders) :
+			std::span<const std::size_t>{};
+		auto hit = map.Physics().cast_ray(projectile.position, step, &body, excluded);
 		ArmyMen* target = nullptr;
 		// Clip the swept bullet against the nearest opposing soldier.
 		const auto intersect = [&](Team team, simplegl::Vec3 feet, float height) {
@@ -150,6 +152,9 @@ void ShotEffects::Draw(const DrawContext& context, const simplegl::Mesh3D& cube)
 		if (projectile.remaining <= 0.0f) continue;
 
 		const auto head = projectile.previous + (projectile.position - projectile.previous) * context.interpolation;
+		// Keep the near end of a vehicle tracer from filling the sight.
+		const auto toEye = context.eye-head;
+		if (projectile.source && simplegl::dot(toEye,toEye)<16.f) continue;
 		if (projectile.weapon == Weapon::Flame)
 		{
 			const float size = .24f+(14-projectile.remaining)*.056f;

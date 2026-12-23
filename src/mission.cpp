@@ -628,7 +628,13 @@ void Mission::Act(int index)
 	auto& order = member.order;
 	auto* tank = member.tank;
 	const auto feet = member.Position();
-	auto eye = feet + Vec3{0,tank ? (tank->Airborne() ? -.25f : 3.4f) : ArmyMen::StanceFor(unit.motion).eye_height,0};
+	auto eye = feet + Vec3{0,tank ? (tank->Airborne() ? 1.45f : 3.4f) : ArmyMen::StanceFor(unit.motion).eye_height,0};
+	if (tank && tank->kind==VehicleKind::Huey)
+	{
+		const float forward = -tank->parts.turret_pivot.z;
+		eye = feet+Vec3{std::sin(tank->patrol.heading)*forward,tank->parts.turret_pivot.y,
+			std::cos(tank->patrol.heading)*forward};
+	}
 	if (tank && tank->kind==VehicleKind::Jeep)
 	{
 		// The gun turns over the cargo bed, well behind the vehicle center.
@@ -655,6 +661,7 @@ void Mission::Act(int index)
 	const auto& goal = order.yieldUntil ? order.yieldPoint : order.goal;
 	// Explicit attacks stop at firing range. Other troops fire on visible
 	// structures opportunistically while carrying out their original order.
+	const auto excluded = tank ? std::span<const std::size_t>(tank->colliders) : std::span<const std::size_t>{};
 	const float reach = tank ? 56.f : 34.f;
 	Vec3 aim{};
 	float best = reach;
@@ -663,9 +670,8 @@ void Mission::Act(int index)
 		const auto delta = b.point+Vec3{0,b.Height()*.6f,0}-eye;
 		const float range = Range(eye,b.point);
 		if (range>best || range<.2f) return false;
-		const float skip = tank ? std::min(.8f,3.f/range) : 0;
 		std::optional<std::size_t> body;
-		if (!map.physics.cast_ray(eye+delta*skip,delta*(1-skip),&body) || body!=b.body) return false;
+		if (!map.physics.cast_ray(eye,delta,&body,excluded) || body!=b.body) return false;
 		best = range;
 		aim = delta;
 		return true;
@@ -729,8 +735,7 @@ void Mission::Act(int index)
 		const float range = Range(eye,chest);
 		if (range < 0.2f || (range > best && order.focus != i) || range > reach) continue;
 		std::optional<std::size_t> body;
-		const float skip = tank ? std::min(0.8f,3.f/range) : 0;
-		if (map.physics.cast_ray(eye+delta*skip,delta*(1-skip),&body))
+		if (map.physics.cast_ray(eye,delta,&body,excluded))
 		{
 			if (!enemy.tank) continue;
 			const auto& collider = *std::ranges::find(map.tanks,enemy.tank,&Map::TankBody::actor);

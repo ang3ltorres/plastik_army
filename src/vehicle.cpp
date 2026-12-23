@@ -73,12 +73,24 @@ void Tank::Update(float seconds)
 	if (armor && Airborne() && crew[0]) rotor = std::remainder(rotor+seconds*20,full_turn);
 }
 
+float Tank::MinPitch() const
+{
+	float depression = Airborne() ? -1.45f : -.32f;
+	if (kind==VehicleKind::Huey)
+	{
+		// Keep the muzzle above the desk during takeoff and landing.
+		const float clearance = patrol.position.y+parts.turret_pivot.y-.08f;
+		depression = std::max(depression,-std::asin(std::min(1.f,clearance/-parts.muzzle.z)));
+	}
+	return depression;
+}
+
 std::optional<Shot> Tank::AimCannon(float yaw, float elevation, bool fire, bool reload_requested)
 {
 	if (!crew[0] || !armor || Builder()) return {};
 	previous_yaw = turret_yaw;
 	turret_yaw = std::remainder(yaw-patrol.heading,full_turn);
-	pitch = std::clamp(elevation,Airborne() ? -1.45f : -.32f,.95f);
+	pitch = std::clamp(elevation,MinPitch(),.95f);
 	if ((!shells || reload_requested) && shells < spec.capacity && magazines && reload <= 0)
 	{
 		shells = 0;
@@ -146,22 +158,20 @@ void Tank::Approach(simplegl::Vec3 goal, float seconds)
 
 Shot Tank::Shell() const
 {
-	if (Airborne() || Builder())
+	if (kind==VehicleKind::Plane || Builder())
 	{
 		const float yaw = patrol.heading+turret_yaw;
 		const simplegl::Vec3 direction{std::sin(yaw)*std::cos(pitch),std::sin(pitch),std::cos(yaw)*std::cos(pitch)};
-		// Aircraft fire from a ventral mount below the hull on strafing runs.
-		const float height = Airborne() && patrol.position.y > 2 ? (pitch <= 0 ? -.25f : 3.4f) : 2.55f;
-		const auto eye = patrol.position+simplegl::Vec3{0,height,0};
-		return {eye+direction*(Airborne() ? .2f : 1.9f),direction,team,false,Weapon::Auto};
+		// Fixed pivot avoids a jump in sight height when crossing the horizon.
+		const auto eye = patrol.position+simplegl::Vec3{0,1.45f,0};
+		return {eye+direction*.2f,direction,team,false,Weapon::Auto,this};
 	}
 	const auto hull = patrol.Transform(1, {1,1,1}) * simplegl::rotation_y(std::numbers::pi_v<float>);
 	const auto transform = CannonTransform(hull, turret_yaw);
 	const auto tip = transform_point(transform, parts.muzzle);
 	const auto axis = tip - transform_point(transform, parts.cannon_pivot);
 	const auto direction = axis*(1.f/std::sqrt(simplegl::dot(axis,axis)));
-	if (kind==VehicleKind::Jeep) return {tip,direction,team,false,Weapon::Auto};
-	return {tip,direction,team,true};
+	return {tip,direction,team,kind==VehicleKind::Tank,kind==VehicleKind::Tank ? Weapon::Rifle : Weapon::Auto,this};
 }
 
 std::array<simplegl::Mat4,3> Tank::PartTransforms(float interpolation) const
@@ -196,6 +206,11 @@ void Tank::Draw(const DrawContext& context) const
 	context.DrawMesh(parts.base,matrices[0],tint,kind == VehicleKind::Tank);
 	context.DrawMesh(parts.turret,matrices[1],tint,kind == VehicleKind::Tank);
 	context.DrawMesh(parts.cannon,matrices[2],tint,kind == VehicleKind::Tank);
+	if (parts.chinGun)
+	{
+		const float yaw = previous_yaw + std::remainder(turret_yaw-previous_yaw,full_turn)*context.interpolation;
+		context.DrawMesh(parts.chinGun,CannonTransform(matrices[0],yaw),tint,false);
+	}
 	if (kind==VehicleKind::Jeep && crew[0])
 	{
 		// The occupant follows the hull, independently of the gun traverse.

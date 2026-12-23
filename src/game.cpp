@@ -100,7 +100,7 @@ bool Game::PollEvents()
 				const float speed = .0028f*(IsAiming() ? .7f : 1.f);
 				lookYaw = std::remainder(lookYaw+event.motion.xrel*speed,6.2831853f);
 				lookPitch = std::clamp(lookPitch-event.motion.yrel*speed,
-					vehicle ? (vehicle->Airborne() ? -1.45f : -.32f) : -1.4835f,vehicle ? .95f : 1.4835f);
+					vehicle ? (mission.roster[unsigned(mission.Local().controlled)].Seat()>=2 ? -1.45f : vehicle->MinPitch()) : -1.4835f,vehicle ? .95f : 1.4835f);
 			}
 			break;
 		case SDL_EVENT_MOUSE_BUTTON_DOWN:
@@ -241,7 +241,8 @@ void Game::Draw()
 	const float aspect = static_cast<float>(size.width) / static_cast<float>(size.height);
 	const bool command = mission.Strategic();
 
-	const float fov = aiming ? .86f : 1.13f;
+	const bool optic = !flying && UsingOptic();
+	const float fov = optic ? .614f : !vehicle && aiming ? .86f : 1.13f;
 	if (flying)
 	{
 		const float lift = 1-flight.progress;
@@ -257,6 +258,7 @@ void Game::Draw()
 	player.Draw(context);
 	for (const auto& entity : map.Entities())
 	{
+		if (optic && entity.get()==vehicle) continue;
 		if (flying && command && flight.progress>.86f && entity.get()==mission.roster[unsigned(flight.actor)].soldier) continue;
 		entity->Draw(context);
 	}

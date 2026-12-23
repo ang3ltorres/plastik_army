@@ -10,6 +10,17 @@ cmake --build build --parallel 8 --target plastik_army
 
 The game compiles Jolt with GCC -O2 in Debug to keep character sweeps within the simulation budget. Debug symbols, checks and normal game stepping remain enabled. Use --mute during all tests. This skips the audio engine entirely. Omit it for normal play. It also works with --lan.
 
+The helicopter needs the separate gun node. To regenerate only this local model from the private extract before building, use
+
+```sh
+python3 - <<'PYTHON'
+from pathlib import Path
+from tools.rts_assets import Model, export_helicopter
+source = next(Path("assets/ripp/army_men_rts/extracted").rglob("army_chopper.god"))
+export_helicopter(Model(source), Path("assets"))
+PYTHON
+```
+
 ## Silent simulation checks
 
 The optional Python script links the existing GCC Unix Makefiles objects with a different entry point. Rebuild the game first. It uses the real renderer and game data, needs a display, and never opens an audio device.
@@ -21,6 +32,7 @@ xvfb-run -a build/mission_check formation
 xvfb-run -a build/mission_check full
 xvfb-run -a build/mission_check limits
 xvfb-run -a build/mission_check crew
+xvfb-run -a build/mission_check sights
 xvfb-run -a build/mission_check camera
 xvfb-run -a build/mission_check debug
 xvfb-run -a build/mission_check controls
@@ -37,6 +49,8 @@ xvfb-run -a build/mission_check attack
 The short exercise checks routes to every corner, possession, all weapon selections, continuing orders, driver seats, retraining, production, land purchase, footprint rejection, both structures, flag delivery, carrier death, time expiry, result drawing and restart. The arsenal exercise tests explosive damage, friendly exclusion, projectile arcs, fire range, all new vehicles, airborne dismount refusal, hover and orbit. Traffic tests squad passage and yielding. Controls checks HQ selection, bulldozer training and travel, delayed construction, rally orders, AI builders, cancellation and builder loss. Demolition tests Supr, enemy fire, plot release and repurchase, the generator limit, collision removal and actual mesh debris through physics freeze. It verifies five HQ components and checks that the can rises above the platform. Colors reads back the first-person and held rifle pixels for all four teams. The shop exercise checks building requirements, prices, blocked exits, permanent wrecks, driver possession and AI spending. The formation check orders 41 infantry around two books, verifies one shared field, checks arrival at each slot and exercises blocked destinations, eviction and invalidation. The full exercise measures 60 simulation steps with four full armies and renders 256 simultaneous casualties. This excludes rendering time from the live tick average. The limits exercise fills all 64 slots, verifies orders and deletion in the upper half of the selection mask, checks Sarge after a crew loss and exercises HQ elimination, flag cleanup and last-team victory.
 
 Full runs omit frame pacing. Idle should lose. Attack issues orders every five seconds and invests in production and supply. Both log all four scores and carrier IDs, with -1 for a flag at home. Inspect results for stalemates and pacing. The scripts do not require any specific team to win.
+
+The sights check fires each mounted weapon at physical targets in two directions, checks the contact against the optical axis and returns to chase view. The crew check also verifies that a split driver has observation optics.
 
 The camera check covers projection round trips, wheel anchoring, both mouse button orders and flight endpoints. The controls check turns a barracks toward the map edge, verifies rejection, rotates back and confirms from an oblique view.
 

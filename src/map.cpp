@@ -56,7 +56,16 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets, const simple
 	paint = renderer.create_mesh(DeskPaint());
 	ring = renderer.create_mesh(CaptureRing());
 	auto& jeep = models[0].emplace(renderer,(assets+"jeep.glb").c_str());
-	models[1].emplace(renderer,(assets+"huey.glb").c_str());
+	const auto helicopter = assets+"huey.glb";
+	auto& huey = models[1].emplace(renderer,helicopter.c_str());
+	auto gun = simplegl::load_gltf(helicopter.c_str(),{.load_normals=true,.load_textures=true,.root_node="gun"});
+	huey.chinGun = CreateTeamMesh(renderer,gun);
+	// The original turret and cannon nodes are the two rotors. Keep
+	// their bounds for collision and use the nose socket for aiming.
+	huey.turret_pivot = {0,.46f,-2.94f};
+	huey.cannon_rest = simplegl::translation(huey.turret_pivot);
+	huey.cannon_pivot = {};
+	huey.muzzle = {0,0,gun.bounds.min.z};
 	models[2].emplace(renderer,(assets+"plane.glb").c_str());
 	models[3].emplace(renderer,(assets+"bulldozer.glb").c_str());
 	// The open windshield frame isn't a solid roof. End the hull box at
@@ -113,6 +122,6 @@ void Map::UpdateCollisions()
 		const auto hull = center(vehicle->parts.hull_center);
 		physics.move_kinematic_box(hull_body, hull, patrol.heading);
 		physics.move_kinematic_box(turret_body, center(vehicle->parts.turret_center),
-			patrol.heading + vehicle->turret_yaw);
+			patrol.heading + (vehicle->Airborne() ? 0.f : vehicle->turret_yaw));
 	}
 }
