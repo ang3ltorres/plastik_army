@@ -47,7 +47,7 @@ void Game::FocusSelection()
 
 void Game::UpdateCamera(float dt)
 {
-	if (dragging || strategy.drag==StrategyCamera::Drag::Pan) return;
+	if (dragging || minimap.dragging || strategy.drag==StrategyCamera::Drag::Pan) return;
 	const bool* keys = SDL_GetKeyboardState(nullptr);
 	auto axis = [&](int a,int b) { return float(keys[a]-keys[b]); };
 	strategy.Orbit(axis(SDL_SCANCODE_RIGHT,SDL_SCANCODE_LEFT)*dt*2,
@@ -94,14 +94,13 @@ int Game::PickStock(Vec2 cursor) const
 	return found;
 }
 
-void Game::OrderAt(Vec3 point, int focus, int structure)
+void Game::OrderAt(Vec3 point, int focus, int structure, bool fromMap)
 {
 	if (!patrolOrder && focus<0 && structure<0 && std::ranges::any_of(mission.roster,[](const auto& u){
 		return u.selected && u.Alive() && u.tank && u.tank->Collector();
 	}))
 	{
-		const auto cursor = Project(point);
-		const int source = PickStock(cursor);
+		const int source = fromMap ? 0 : PickStock(Project(point));
 		int building = -1;
 		for (unsigned i=0;i<mission.buildings.size();++i)
 		{
@@ -184,7 +183,7 @@ void Game::SyncControl()
 	lastInput = {Action::Input,-1};
 	placement = Placement::None;
 	ClearBuildingSelection();
-	dragging = patrolOrder = shotRequested = false;
+	minimap.dragging = dragging = patrolOrder = shotRequested = false;
 	strategy.Stop();
 }
 
@@ -334,13 +333,13 @@ bool Game::MissionEvent(const SDL_Event& event)
 	{
 		wallStart.reset();
 		strategy.Stop();
-		dragging = false;
+		minimap.dragging = dragging = false;
 	}
 	if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST && !multiplayer.Online() && m.phase == Phase::Live)
 	{
 		m.phase = Phase::Paused;
 		strategy.Stop();
-		dragging = false;
+		minimap.dragging = dragging = false;
 		SDL_SetWindowRelativeMouseMode(window,false);
 	}
 	if (m.phase != Phase::Live)
@@ -389,6 +388,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 	if (code==SDL_SCANCODE_F3 && cheats && !multiplayer.Online() && !flight.Active())
 	{
 		if (!m.Strategic()) { m.Notify("Tab to command, then F3"); return true; }
+		minimap.dragging = false;
 		debugMenu = !debugMenu;
 		placement = Placement::None;
 		dragging = false;
@@ -401,11 +401,17 @@ bool Game::MissionEvent(const SDL_Event& event)
 		if (multiplayer.Online()) return false;
 		m.phase = Phase::Paused;
 		strategy.Stop();
-		dragging = false;
+		minimap.dragging = dragging = false;
 		SDL_SetWindowRelativeMouseMode(window,false);
 		return true;
 	}
 	const bool spectating = m.armies[m.Side()].eliminated;
+	if (code==SDL_SCANCODE_F4 && m.Strategic())
+	{
+		minimap.enabled = !minimap.enabled;
+		minimap.dragging = false;
+		return true;
+	}
 	if (spectating && key && code!=SDL_SCANCODE_HOME) return true;
 	if (code==SDL_SCANCODE_X && !debugMenu && !flight.Active())
 	{
@@ -498,6 +504,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 		}
 		auto prior = mouse;
 		mouse = {event.motion.x*Width()/float(w),event.motion.y*640/float(h)};
+		if (minimap.dragging) { ChartPan(mouse); return true; }
 		if (strategy.rightDown && !strategy.rightDragged)
 		{
 			prior = strategy.rightStart;
@@ -511,11 +518,34 @@ bool Game::MissionEvent(const SDL_Event& event)
 	{
 		mouse = {event.wheel.mouse_x*Width()/float(w),event.wheel.mouse_y*640/float(h)};
 		const float steps = event.wheel.direction==SDL_MOUSEWHEEL_FLIPPED ? -event.wheel.y : event.wheel.y;
+		if (ChartVisible() && Minimap::Contains(mouse))
+		{
+			ChartPan(mouse);
+			strategy.Wheel(steps,{});
+			return true;
+		}
 		strategy.Wheel(steps,mouse.y>=57 && mouse.y<536 ? Vec2{mouse.x-Width()/2,mouse.y-320} : Vec2{});
 		return true;
 	}
 	if (!click && event.type != SDL_EVENT_MOUSE_BUTTON_UP) return true;
 	const Vec2 cursor{event.button.x*Width()/float(w),event.button.y*640/float(h)};
+	if (minimap.dragging)
+	{
+		if (!click && event.button.button==SDL_BUTTON_LEFT) minimap.dragging = false;
+		return true;
+	}
+	if (click && ChartVisible() && !dragging && strategy.drag==Drag::None &&
+		!strategy.rightDown && Minimap::Contains(cursor))
+	{
+		mouse = cursor;
+		if (event.button.button==SDL_BUTTON_LEFT)
+		{
+			minimap.dragging = true;
+			ChartPan(mouse);
+		}
+		else if (event.button.button==SDL_BUTTON_RIGHT && !spectating) ChartOrder(mouse);
+		return true;
+	}
 	if (event.button.button==SDL_BUTTON_MIDDLE)
 	{
 		if (dragging) return true;

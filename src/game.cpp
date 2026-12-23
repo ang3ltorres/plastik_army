@@ -24,6 +24,7 @@ Game::Game(const MultiplayerOptions& options, bool mute) :
 	renderer({.title = "Plastik Army", .size = {960, 640}, .batch_capacity = 1024, .depth_buffer = true}),
 	scene(renderer),
 	map(scene, asset_directory()),
+	minimap(renderer,scene,map.yard),
 	weapons(scene,(asset_directory()+"rifle.glb").c_str()),
 	mission(map,weapons,multiplayer.Online() ? Multiplayer::capacity : 1),
 	label{asset_directory(),19,1,{},{}},

@@ -3,6 +3,7 @@
 #include "armymen.hpp"
 #include "camera.hpp"
 #include "map.hpp"
+#include "minimap.hpp"
 #include "mission.hpp"
 #include "sfx.hpp"
 #include "multiplayer.hpp"
@@ -49,7 +50,11 @@ public:
 	bool HasGunControl() const;
 	Shot VehicleRay() const;
 	int PickStock(simplegl::Vec2 cursor) const;
-	void OrderAt(simplegl::Vec3 point, int focus = -1, int structure = -1);
+	void OrderAt(simplegl::Vec3 point, int focus = -1, int structure = -1, bool fromMap = false);
+	bool ChartVisible() const;
+	void ChartPan(simplegl::Vec2 p);
+	void ChartOrder(simplegl::Vec2 p);
+	void DrawMinimap();
 	int First() const { return int(mission.Side())*Mission::squad; }
 	void SelectGroup(unsigned group, bool save);
 	void CommandAction(int button);
@@ -100,6 +105,7 @@ public:
 	simplegl::Renderer renderer;
 	simplegl::Renderer3D scene;
 	Map map;
+	Minimap minimap;
 	WeaponView weapons;
 	Mission mission;
 	HudFont label;

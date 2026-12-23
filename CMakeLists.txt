@@ -34,6 +34,7 @@ add_executable(plastik_army
     src/command.cpp
     src/orders.cpp
     src/panel.cpp
+    src/minimap.cpp
     src/armymen.cpp
     src/first_person.cpp
     src/vehicle.cpp

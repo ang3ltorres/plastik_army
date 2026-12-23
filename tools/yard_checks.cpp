@@ -56,6 +56,54 @@ static void Hill(Game& game)
 	assert(m.phase==Mission::Phase::Victory && force.score==240);
 }
 
+static void Chart(Game& game)
+{
+	auto& m = game.mission;
+	int w,h;
+	SDL_GetWindowSize(game.window,&w,&h);
+	auto press = [&](Vec3 point, Uint8 button, bool down) {
+		const auto p = Minimap::Plot(point);
+		const auto world = Minimap::World(p);
+		assert(std::hypot(point.x-world.x,point.z-world.z)<.001f);
+		SDL_Event event{};
+		event.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
+		event.button.button = button;
+		event.button.x = p.x*float(w)/game.Width();
+		event.button.y = p.y*float(h)/640;
+		game.MissionEvent(event);
+	};
+	auto command = [&](Vec3 point) {
+		press(point,SDL_BUTTON_RIGHT,true);
+		press(point,SDL_BUTTON_RIGHT,false);
+		assert(!game.strategy.rightDown && !game.dragging);
+	};
+	assert(game.ChartVisible());
+	game.Draw();
+	press(Yard::summit,SDL_BUTTON_LEFT,true);
+	assert(game.minimap.dragging && std::abs(game.strategy.center.y-5)<.1f);
+	const auto far = Minimap::Plot({-136,0,20});
+	SDL_Event motion{.type=SDL_EVENT_MOUSE_MOTION};
+	motion.motion.x = far.x*float(w)/game.Width();
+	motion.motion.y = far.y*float(h)/640;
+	game.MissionEvent(motion);
+	press({-136,0,20},SDL_BUTTON_LEFT,false);
+	assert(!game.minimap.dragging && std::abs(game.strategy.center.x+136)<.01f);
+	const auto target = m.armies[1].Site(Facility::HQ).building;
+	command(m.buildings[target].point);
+	assert(m.roster[1].order.structure==int(target));
+	game.SelectGroup(256,false);
+	const auto& site = game.map.yard.resources.front();
+	command(site.shape.center);
+	assert(m.roster[3].tank->haul.assigned==1);
+	game.selectedSite = Facility::HQ;
+	command({12,0,115});
+	assert(std::abs(m.armies[0].Site(Facility::HQ).rally.x-12)<=2);
+	SDL_Event key{.type=SDL_EVENT_KEY_DOWN};
+	key.key.scancode = SDL_SCANCODE_F4;
+	game.MissionEvent(key);
+	assert(!game.ChartVisible());
+}
+
 static void Walls(Game& game)
 {
 	auto& m = game.mission;
@@ -369,6 +417,7 @@ static void Audio(Game& game)
 bool YardCheck(Game& game, std::string_view name)
 {
 	if (name=="hill") Hill(game);
+	else if (name=="minimap") Chart(game);
 	else if (name=="walls") Walls(game);
 	else if (name=="salvage") Salvage(game);
 	else if (name=="hauling") Hauling(game);

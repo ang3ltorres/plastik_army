@@ -43,7 +43,9 @@ void Game::Start(unsigned seed)
 		bot.doctrine = (seed+side)%4;
 	}
 	mission.phase = Mission::Phase::Live;
-	strategy.center = Map::Home(mission.Side()) + Front(Facing(mission.Side(),0))*8;
+	const auto forward = Front(Facing(mission.Side(),0));
+	strategy.center = Map::Home(mission.Side()) + forward*8;
+	strategy.Orbit(std::atan2(forward.x,-forward.z)-strategy.yaw,0);
 	strategy.zoom = strategy.targetZoom = 96;
 	strategy.Clamp();
 	multiplayer.started = true;

@@ -158,7 +158,7 @@ void Game::DrawPanel(const DrawContext& context)
 			DrawBuilding(context,map,type,map.yard.Surface(plan.Section(m.Side(),i)),previewColor,facing,true);
 	}
 	const auto& army = m.armies[m.Side()];
-	constexpr Color colors[]{lime,amber,{114,190,255},{212,209,217}};
+	constexpr auto& colors = hudTeams;
 	const char* teams[]{"GREEN","TAN","BLUE","GRAY"};
 	const float width = Width(), mid = width/2;
 	const float s = label.scale;
@@ -330,16 +330,20 @@ void Game::DrawPanel(const DrawContext& context)
 		const auto hill = Project(Yard::summit+Vec3{0,8,0});
 		if (hill.x>0 && hill.x<width && hill.y>70 && hill.y<536)
 		{
-			const auto color = m.hill>=0 ? colors[m.King()] : gold;
+			const auto color = m.hill>=0 ? colors[unsigned(m.King())] : gold;
 			rect(hill.x-53,hill.y-29,106,26,ink);
 			text(hill.x,hill.y-28,m.hill>=0 ? "Hill HQ" : m.Open() ? "K   Claim" : "Hill locked",color);
 			if (m.hill>=0) rect(hill.x-53,hill.y-4,106*float(m.holdTicks)/float(Mission::target*60),3,color);
 		}
+		if (ChartVisible() && !dragging) DrawMinimap();
 		rect(0,536,width,104,ink);
 		std::snprintf(buf,sizeof buf,"%d selected   /   Q army   /   1-6 squads   /   7 build   /   8 trucks   /   C Sarge   /   Right click %s",
 			selected,patrolOrder ? "patrol" : "order");
 		const auto worker = std::ranges::find_if(m.roster,[](const auto& u){ return u.selected && u.work; });
-		if (driver!=m.roster.end() && placement==Placement::None && selected==1)
+		if (ChartVisible() && !dragging && (minimap.dragging || Minimap::Contains(mouse)))
+			text(mid,539,selectedSite ? "Map   /   Drag to look   /   Right click rally point   /   F4 hide" :
+				"Map   /   Drag to look   /   Right click order   /   Gold is PLASTIK   /   F4 hide",gold);
+		else if (driver!=m.roster.end() && placement==Placement::None && selected==1)
 		{
 			auto& v = *driver->tank;
 			const char* status = !v.haul.automatic ? "Stopped" : v.haul.returning ? "Returning" :
@@ -481,7 +485,7 @@ void Game::DrawPanel(const DrawContext& context)
 			const float y = std::clamp(320*(1-project(1)/depth),98.f,502.f);
 			if (x < 32 || x > width-32) continue;
 			rect(x-31,y-13,62,31,ink);
-			text(x,y-12,i == m.Side() ? "HOME" : teams[i],colors[i]);
+			text(x,y-12,i == m.Side() ? "HOME" : teams[i],colors[unsigned(i)]);
 		}
 		if (vehicle && vehicle->Airborne())
 		{
@@ -601,11 +605,11 @@ void Game::DrawPanel(const DrawContext& context)
 	for (int i=0; i<4; ++i)
 	{
 		const float x = mid+width*(i<2 ? -.28f+.14f*float(i) : .14f+.14f*float(i-2));
-		text(x,5,teams[i],colors[i]);
+		text(x,5,teams[i],colors[unsigned(i)]);
 		const auto seconds = m.King()==i ? m.holdTicks/60 : m.armies[unsigned(i)].score;
 		std::snprintf(buf,sizeof buf,"%d:%02d",seconds/60,seconds%60);
 		if (m.King()==i) rect(x-34,52,68,4,gold);
-		title(x,24,m.armies[unsigned(i)].eliminated ? "OUT" : buf,colors[i]);
+		title(x,24,m.armies[unsigned(i)].eliminated ? "OUT" : buf,colors[unsigned(i)]);
 	}
 	std::snprintf(buf,sizeof buf,"%d PLASTIK",army.plastik);
 	text(76,6,buf,gold);
@@ -627,6 +631,7 @@ void Game::DrawPanel(const DrawContext& context)
 	}
 	if (army.eliminated && m.phase==Phase::Live)
 	{
+		if (ChartVisible() && !dragging) DrawMinimap();
 		rect(0,536,width,104,ink);
 		title(mid,548,"HQ destroyed   /   Spectating",gold);
 		text(mid,596,"Right drag to pan   /   Middle drag to orbit   /   Wheel to zoom");
@@ -671,7 +676,7 @@ void Game::DrawPanel(const DrawContext& context)
 		{
 			text(mid,207,"Gates open at 5 min. Build a hill HQ and hold it for 4 min.",paper);
 			text(mid,233,"Protect your home HQ. Longest hold wins at 20 min.",lime);
-			text(mid,269,"Right drag pan   /   Middle orbit   /   Wheel zoom   /   M summit");
+			text(mid,269,"Right drag pan   /   Middle orbit   /   Zoom   /   M hill   /   F4 map");
 			text(mid,294,"8 trucks   /   Right click salvage   /   J auto   /   C Sarge");
 			text(mid,319,"Double click to possess   /   Tab returns to command");
 			text(mid,344,"Train dozers at HQ.   7 select   /   L walls   /   K hill HQ",gold);

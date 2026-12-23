@@ -1,0 +1,146 @@
+#include "game.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+using simplegl::Color;
+using simplegl::Vec2;
+using simplegl::Vec3;
+
+Minimap::Minimap(simplegl::Renderer& renderer, simplegl::Renderer3D& scene, const Yard& yard) :
+	terrain(renderer.create_render_texture({320,320},{simplegl::Filter::linear,true}))
+{
+	// Bake stationary geometry once. Map +X to the right and +Z down,
+	// with closer depth for higher ground and the tops of props.
+	constexpr float zoom = 1/Yard::extent;
+	constexpr simplegl::Mat4 overhead{{zoom,0,0,0, 0,0,-.01f,0, 0,-zoom,0,0, 0,0,0,1}};
+	constexpr simplegl::PhongLighting sun{.ambient=.46f,.diffuse=.58f,.specular=0};
+	renderer.begin(terrain,{28,47,44});
+	for (const auto* mesh : {&yard.ground,&yard.props})
+		scene.draw_lit(*mesh,{},overhead,{0,250,0},sun);
+	renderer.end();
+}
+
+bool Game::ChartVisible() const
+{
+	return minimap.enabled && !debugMenu && placement==Placement::None && mission.phase==Mission::Phase::Live;
+}
+
+void Game::ChartPan(Vec2 p)
+{
+	strategy.Stop();
+	strategy.center = Minimap::World(p);
+	strategy.Clamp();
+}
+
+void Game::ChartOrder(Vec2 cursor)
+{
+	const auto point = map.yard.Surface(Minimap::World(cursor));
+	if (selectedSite)
+	{
+		Submit({Action::Rally,int(*selectedSite),-1,0,point.x,point.z});
+		return;
+	}
+	if (selectedBuilding || mission.armies[mission.Side()].eliminated) return;
+	// Snap to dots in map space. Sources can be behind the camera and
+	// several hundred world units away from its current center.
+	int focus = -1, building = -1;
+	float nearest = 10;
+	auto closer = [&](Vec3 hit) {
+		const float d = std::hypot(hit.x-point.x,hit.z-point.z);
+		if (d>=nearest) return false;
+		nearest = d;
+		return true;
+	};
+	if (!patrolOrder)
+	{
+		const bool truck = std::ranges::any_of(mission.roster,[](const auto& u) {
+			return u.selected && u.Alive() && u.tank && u.tank->Collector();
+		});
+		if (truck)
+		{
+			int source = 0;
+			for (unsigned i=0;i<map.yard.resources.size();++i)
+			{
+				const auto& r = map.yard.resources[i];
+				if (r.remaining && closer(r.shape.center)) source = int(i+1);
+			}
+			for (const auto& scrap : map.deposits)
+				if (closer(scrap.origin)) source = scrap.scrapId;
+			if (source) { Submit({Action::Haul,source}); return; }
+		}
+		for (unsigned i=0;i<mission.buildings.size();++i)
+		{
+			const auto& b = mission.buildings[i];
+			if (b.health && b.side!=int(mission.Side()) && closer(b.point)) building = int(i);
+		}
+		for (unsigned i=0;i<mission.roster.size();++i)
+		{
+			const auto& u = mission.roster[i];
+			if (i/Mission::squad!=mission.Side() && u.Alive() && !u.Passenger() && closer(u.Position()))
+				focus = int(i);
+		}
+	}
+	if (focus>=0) OrderAt(point,focus);
+	else if (building>=0) OrderAt(mission.buildings[unsigned(building)].point,-1,building);
+	else OrderAt(point,-1,-1,true);
+}
+
+void Game::DrawMinimap()
+{
+	constexpr auto x = Minimap::left, y = Minimap::top, d = Minimap::size;
+	constexpr auto plot = Minimap::Plot;
+	constexpr Color base{11,25,32}, gold{255,196,61}, white{246,245,224};
+	const float s = label.scale;
+	const auto rect = [&](float a,float b,float w,float h,Color color) {
+		renderer.fill_rect({a*s,b*s,w*s,h*s},color);
+	};
+	const auto marker = [&](Vec3 point,float radius,Color tint) {
+		const auto p = plot(point);
+		rect(p.x-radius-1,p.y-radius-1,radius*2+2,radius*2+2,base);
+		rect(p.x-radius,p.y-radius,radius*2,radius*2,tint);
+	};
+	rect(x-4,y-4,d+8,d+8,base);
+	rect(x-4,y-4,d+8,2,Minimap::Contains(mouse) || minimap.dragging ? gold : hudTeams[mission.Side()]);
+	renderer.draw(minimap.terrain.texture(),{x*s,y*s,d*s,d*s},{.tint={169,192,185}});
+	renderer.set_clip(simplegl::PixelRect{int(x*s),int(y*s),int(d*s),int(d*s)});
+	for (const auto& site : map.yard.resources)
+		if (site.remaining) marker(site.shape.center,1.6f,gold);
+	for (const auto& scrap : map.deposits) marker(scrap.origin,1.2f,{248,162,40});
+	for (const auto& mine : mission.mines)
+		if (mine.Visible(mission.Side())) marker(mine.point,1.25f,{255,56,35});
+	for (const auto& b : mission.buildings)
+	{
+		if (!b.health) continue;
+		marker(b.point,b.type==Structure::HQ ? 4 : b.type==Structure::Wall ? 1 : 2.4f,hudTeams[unsigned(b.side)]);
+		if (b.type==Structure::HQ) marker(b.point,1,white);
+	}
+	const auto hill = plot(Yard::summit);
+	if (!mission.Open())
+	{
+		for (float side : {-1.f,1.f})
+		{
+			rect(hill.x-6,hill.y+side*26-1,12,2,{245,105,43});
+			rect(hill.x+side*26-1,hill.y-6,2,12,{245,105,43});
+		}
+	}
+	else if (mission.hill<0)
+	{
+		rect(hill.x-5,hill.y-1,10,2,gold);
+		rect(hill.x-1,hill.y-5,2,10,gold);
+	}
+	for (const auto& u : mission.roster)
+		if (u.Alive() && !u.Passenger())
+			marker(u.Position(),u.tank ? 1.8f : 1.2f,u.selected ? white : hudTeams[unsigned(u.Actor().team)]);
+	// Show the visible ground, including the perspective widening at the far edge.
+	const Vec2 corners[]{plot(Unproject({0,57})),plot(Unproject({Width(),57})),
+		plot(Unproject({Width(),536})),plot(Unproject({0,536}))};
+	Vec2 a = corners[3];
+	for (auto b : corners)
+	{
+		const float dx = b.x-a.x, dy = b.y-a.y;
+		renderer.fill_rect({a.x*s,a.y*s,std::hypot(dx,dy)*s,s},{251,251,219,210},{.rotation=std::atan2(dy,dx)});
+		a = b;
+	}
+	renderer.set_clip({});
+}
