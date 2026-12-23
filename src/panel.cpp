@@ -63,9 +63,16 @@ static void Flow(const DrawContext& context, const simplegl::Mesh3D& cube,
 void Game::DrawMission(const DrawContext& context)
 {
 	auto& m = mission;
+	// Several rival crews can claim one foundation. Draw the furthest
+	// advanced HQ once, preserving roster order for simultaneous starts.
+	const Construction* leading = nullptr;
+	if (m.hill<0 && m.Open())
+		for (const auto& u : m.roster)
+			if (u.work && u.work->type==Structure::HQ && u.work->elapsed>0 &&
+				(!leading || u.work->elapsed>leading->elapsed)) leading = &*u.work;
 	const Color tint = m.hill<0 ? (m.Open() ? gold : paper) : TeamColor(Team(m.King()));
 	context.DrawMesh(map.ring,simplegl::translation(Yard::summit+Vec3{0,.2f,0}),tint,false);
-	if (m.hill<0)
+	if (m.hill<0 && !leading)
 	{
 		context.DrawMesh(map.cube,simplegl::translation(Yard::summit)*simplegl::scaling({.24f,8,.24f}),ink);
 		const float wave = .24f*std::sin(float(m.ticks)*.07f);
@@ -78,6 +85,12 @@ void Game::DrawMission(const DrawContext& context)
 			const auto& job = *member.work;
 			const auto facing = Facing(unsigned(member.soldier->team),job.turns);
 			const auto color = TeamColor(member.soldier->team);
+			if (job.type==Structure::HQ && &job!=leading)
+			{
+				if (job.elapsed>0)
+					Flow(context,map.cube,member.Position()+Vec3{0,2.2f,0},job.point+Vec3{0,.3f,0},color,job.elapsed);
+				continue;
+			}
 			for (unsigned i=1;i<job.sections;++i)
 				DrawBuilding(context,map,job.type,map.yard.Surface(job.Section(unsigned(member.soldier->team),i)),color,facing,true);
 			if (job.elapsed<=0) DrawBuilding(context,map,job.type,job.point,color,facing,true);
@@ -201,7 +214,9 @@ void Game::DrawPanel(const DrawContext& context)
 		{
 			if (!member.work) continue;
 			const auto& job = *member.work;
-			const auto p = Project(job.point);
+			const bool hillJob = job.type==Structure::HQ;
+			if (hillJob && job.elapsed<=0) continue;
+			const auto p = Project(hillJob ? member.Position()+Vec3{0,6,0} : job.point);
 			rect(p.x-31,p.y-8,62,9,ink);
 			rect(p.x-30,p.y-7,60*job.elapsed/job.Duration(),7,colors[unsigned(member.soldier->team)]);
 		}
