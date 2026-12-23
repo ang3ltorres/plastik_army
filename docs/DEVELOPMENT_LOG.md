@@ -98,3 +98,7 @@ Inspected connected components of army_hq_1.god. The can shell, end caps and ins
 ## 2026-12-22 • Perspective command view
 
 Added combined mouse steering, anchored zoom, orbit, perspective picking and reversible possession flights. Building footprints snap to owned cells with rotated exits. The simulation enforces placement for solo, AI and LAN. Updated simplegl to draw projected highlights. GCC build, nine muted checks and eight LAN peers through tick 7201 passed. Inspected X11 captures of steering, flight, zoomed grids and rejected exits.
+
+## 2026-12-22 • Barracks destruction
+
+Reproduced floating shards from centroid cuts in a muted rendered fixture. Grouped complete connected shells of barracks_mold into seven Jolt bodies at load time and rotated local impulses for both HQ and barracks. Captured the intact building, launch and landing. The four-orientation regression checks initial pose agreement, component dimensions, slab and stack height, and lateral separation before freezing. All nine short checks passed.

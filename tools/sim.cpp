@@ -269,7 +269,33 @@ static void demolition(Game& game)
 		assert(wreck.partCount>1 && wreck.partCount<=wreck.transforms.size());
 		if (type!=Structure::Depot) assert(wreck.building->islands>=2);
 	}
-	for (int i=0;i<Remains::freeze;++i) game.map.Step(game.mission.pilots);
+	const auto& barracks = game.map.structures[unsigned(Structure::Barracks)];
+	assert(barracks.islands==7);
+	const auto size = [&](unsigned i){ return barracks.bounds[i].max-barracks.bounds[i].min; };
+	assert(size(0).x>11 && size(0).y<.45f && size(0).z>11);
+	assert(size(1).x>6 && size(2).x>5 && size(3).x>3);
+	assert(size(4).z>4 && size(4).x<1.1f);
+	assert(size(5).y>2 && size(6).y>1.8f);
+	const auto first = game.map.remains.size();
+	for (unsigned facing=0;facing<4;++facing)
+	{
+		game.map.Shatter({-110,0,float(facing)*20-40},Team::Green,Structure::Barracks,facing);
+		const auto& model = game.map.remains.back();
+		for (unsigned i=1;i<7;++i)
+			for (unsigned j=0;j<16;++j)
+				assert(std::abs(model.Pose(i,1).values[j]-model.Pose(0,1).values[j])<.001f);
+	}
+	for (int i=0;i<24;++i) game.map.Step(game.mission.pilots);
+	for (unsigned facing=0;facing<4;++facing)
+	{
+		const auto& pieces = *game.map.remains[first+facing].bodies;
+		assert(pieces.transform(0,1).values[13]<.5f);
+		assert(pieces.transform(5,1).values[13]>7.f);
+		const auto& press = pieces.transform(1,1).values;
+		const auto& hopper = pieces.transform(2,1).values;
+		assert(simplegl::dot(Front(facing+1),{hopper[12]-press[12],0,hopper[14]-press[14]})>7.f);
+	}
+	for (int i=24;i<Remains::freeze;++i) game.map.Step(game.mission.pilots);
 	for (const auto& effect : game.map.remains) assert(!effect.bodies);
 	game.Draw();
 	std::puts("Supr, shared plots, generator limit, collision removal, AI gunfire and explosive damage passed");

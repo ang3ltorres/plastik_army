@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <numeric>
+#include <map>
 #include <stdexcept>
 
 using namespace simplegl;
@@ -120,6 +122,54 @@ static HQPart HeadquartersPart(Vec3 a, Vec3 b, Vec3 c)
 	return HQPart::Can;
 }
 
+enum class BarracksPart : unsigned { Platform, Press, Hopper, Mold, Hose, TallStack, ShortStack, Count };
+
+// The mold, hose and press overlap in space. Join triangles by shared
+// positions across UV seams before assigning complete shells to bodies.
+static std::vector<BarracksPart> BarracksParts(const MeshData& mesh)
+{
+	const auto count = mesh.indices.size()/3;
+	std::vector<unsigned> parent(count);
+	std::iota(parent.begin(),parent.end(),0u);
+	const auto root = [&](unsigned i) {
+		while (parent[i]!=i) i = parent[i] = parent[parent[i]];
+		return i;
+	};
+	std::map<std::array<float,3>,unsigned> connected;
+	for (unsigned face=0;face<count;++face)
+		for (unsigned j=0;j<3;++j)
+		{
+			const auto p = mesh.vertices[mesh.indices[3*face+j]].position;
+			const auto [it,inserted] = connected.try_emplace({p.x,p.y,p.z},face);
+			if (!inserted) parent[root(face)] = root(it->second);
+		}
+
+	struct Limits { float right{}, top{}, front{}; };
+	std::vector<Limits> shells(count);
+	for (const auto& [xyz,face] : connected)
+	{
+		auto& box = shells[root(face)];
+		const auto [x,y,z] = xyz;
+		box.right = std::max(box.right,x);
+		box.top = std::max(box.top,y);
+		box.front = std::min(box.front,z);
+	}
+	std::vector<BarracksPart> parts;
+	parts.reserve(count);
+	for (unsigned i=0;i<count;++i)
+	{
+		const auto& box = shells[root(i)];
+		// The slab includes the striped apron. Keep side fittings on the
+		// press and both mold halves together under the corrugated hose.
+		using enum BarracksPart;
+		parts.push_back(box.top<.45f ? Platform :
+			box.top>6 ? TallStack : box.top>5.3f ? ShortStack :
+			box.top>4 ? Hose : box.right>5 ? Hopper :
+			box.front< -1 ? Mold : Press);
+	}
+	return parts;
+}
+
 void BuildingModel::Load(Renderer3D& renderer, const std::string& path, Structure type)
 {
 	auto source = load_gltf(path.c_str(),{.load_normals=true,.load_textures=true});
@@ -129,6 +179,8 @@ void BuildingModel::Load(Renderer3D& renderer, const std::string& path, Structur
 	data.bounds = source.bounds;
 	// Keep materials in draw order. Each triangle follows one rigid body.
 	const auto middle = (source.bounds.min+source.bounds.max)*.5f;
+	const bool barracks = type==Structure::Barracks;
+	const auto parts = barracks ? BarracksParts(source) : std::vector<BarracksPart>{};
 	std::array<bool,7> used{};
 	std::array<unsigned,7> groups{};
 	for (std::size_t face=0;face<source.indices.size();face+=3)
@@ -138,6 +190,7 @@ void BuildingModel::Load(Renderer3D& renderer, const std::string& path, Structur
 		const auto c = source.vertices[source.indices[face+2]].position;
 		unsigned sector;
 		if (type==Structure::HQ) sector = unsigned(HeadquartersPart(a,b,c));
+		else if (barracks) sector = unsigned(parts[face/3]);
 		else
 		{
 			const auto center = (a+b+c)*(1.f/3)-middle;
@@ -147,7 +200,7 @@ void BuildingModel::Load(Renderer3D& renderer, const std::string& path, Structur
 		if (!used[sector])
 		{
 			used[sector] = true;
-			groups[sector] = type==Structure::HQ ? sector : islands;
+			groups[sector] = (type==Structure::HQ || barracks) ? sector : islands;
 			bounds[groups[sector]] = {a,a};
 			++islands;
 		}
@@ -168,6 +221,8 @@ void BuildingModel::Load(Renderer3D& renderer, const std::string& path, Structur
 	}
 	if (type==Structure::HQ && islands!=unsigned(HQPart::Count))
 		throw std::runtime_error("HQ mesh is missing a breakaway component");
+	if (barracks && islands!=unsigned(BarracksPart::Count))
+		throw std::runtime_error("Barracks mesh is missing a breakaway component");
 	mesh = renderer.create_mesh(data);
 }
 
@@ -194,7 +249,7 @@ void BuildingModel::Draw(const DrawContext& context, const Mesh3D& cube, Vec3 po
 	}
 }
 
-static void LaunchHQPart(DebrisPart& part, HQPart id, unsigned heading, std::minstd_rand& random)
+static void LaunchHQPart(DebrisPart& part, HQPart id, std::minstd_rand& random)
 {
 	// The can lies along local Z. Launch in building space, then rotate into the world.
 	constexpr float facing = -1.f;
@@ -218,8 +273,24 @@ static void LaunchHQPart(DebrisPart& part, HQPart id, unsigned heading, std::min
 		part.velocity = {facing*(id==HQPart::SmallPanel ? 4.f : -3.f),Roll(random,8.f,12.f),-facing*4.f};
 		part.spin = Scatter(random,5.f);
 	}
+}
+
+static void LaunchBarracksPart(DebrisPart& part, BarracksPart id, std::minstd_rand& random)
+{
+	using enum BarracksPart;
+	if (id==Platform) return;
+	// Push the machinery away from the center, then let the hose and
+	// stacks tumble above it without tearing triangles off the housing.
+	constexpr Vec3 kick[]{{},{-4,4,3},{5,7,2},{-1,5,-5},{2,10,-4},{3,12,4},{-5,10,2}};
+	part.velocity = kick[unsigned(id)]+Scatter(random,.8f);
+	part.spin = Scatter(random,id>=Hose ? 5.f : 1.6f);
+}
+
+static void RotateLaunch(DebrisPart& part, unsigned heading)
+{
+	// Match Orientation. Local -Z is the front of each model.
 	const auto rotate = [heading](Vec3 v) {
-		return Front(heading)*v.x+Front(heading+1)*v.z+Vec3{0,v.y,0};
+		return Front(heading+1)*v.x-Front(heading)*v.z+Vec3{0,v.y,0};
 	};
 	part.velocity = rotate(part.velocity);
 	part.spin = rotate(part.spin);
@@ -255,9 +326,11 @@ void Map::Shatter(Vec3 point, Team team, Structure type, unsigned facing)
 			part.pose = translation(point)*Orientation(facing)*translation(center);
 			effect.transforms[i] = scaling(block.size)*translation({0,-.5f,0});
 		}
-		if (type==Structure::HQ)
+		if (type==Structure::HQ || type==Structure::Barracks)
 		{
-			LaunchHQPart(part,HQPart(i),facing,debrisRandom);
+			if (type==Structure::HQ) LaunchHQPart(part,HQPart(i),debrisRandom);
+			else LaunchBarracksPart(part,BarracksPart(i),debrisRandom);
+			RotateLaunch(part,facing);
 			continue;
 		}
 		const auto out = Offset(part.pose)-point;
