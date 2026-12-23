@@ -37,7 +37,7 @@ void Game::Formation(int side, Command command)
 	int n = 0;
 	const auto chosen = [&](int i) {
 		const auto& u = m.roster[unsigned(i)];
-		return (command.selection & (1u<<(i%Mission::squad))) && u.enlisted && !u.pilot;
+		return (command.selection & (1u<<(i%Mission::squad))) && u.enlisted && !u.pilot && !u.Passenger();
 	};
 	for (int i=side*Mission::squad;i<(side+1)*Mission::squad;++i)
 		if (chosen(i)) ++n;
@@ -88,7 +88,7 @@ static void StrategicOrder(Game& game, int side, Command command)
 		for (int i=0;i<Mission::squad;++i)
 		{
 			auto& u = m.roster[unsigned(side*Mission::squad+i)];
-			if (!(command.selection & (1u<<i)) || u.pilot || !u.Alive()) continue;
+			if (!(command.selection & (1u<<i)) || u.pilot || u.Passenger() || !u.Alive()) continue;
 			m.CancelWork(u);
 			u.order = {u.Position()};
 			u.soldier->brain.velocity = {};
@@ -149,7 +149,7 @@ void Game::Execute(unsigned slot, Command command)
 	auto& m = mission;
 	const bool local = slot==m.localSlot;
 	auto& player = *m.pilots[slot];
-	const unsigned side = slot%4;
+	const unsigned side = unsigned(player.team);
 	if (command.action==Action::Take)
 	{
 		if (player.controlled>=0) return;
@@ -164,6 +164,7 @@ void Game::Execute(unsigned slot, Command command)
 	}
 	if (player.controlled>=0)
 	{
+		const bool personal = !player.mounted || m.roster[unsigned(player.controlled)].Seat()>=2;
 		switch (command.action)
 		{
 		case Action::Release:
@@ -189,10 +190,10 @@ void Game::Execute(unsigned slot, Command command)
 			break;
 		case Action::Shoot: player.trigger = true; break;
 		case Action::Reload:
-			if (player.mounted) player.reloadRequested = true;
+			if (!personal) player.reloadRequested = true;
 			else player.Reload();
 			break;
-		case Action::Equip: if (!player.mounted) player.Equip(Weapon(command.arg)); break;
+		case Action::Equip: if (personal) player.Equip(Weapon(command.arg)); break;
 		case Action::Jump: if (!player.mounted) player.RequestJump(); break;
 		case Action::Crouch: if (!player.mounted) player.ToggleStance(Motion::Crouch); break;
 		case Action::Prone: if (!player.mounted) player.ToggleStance(Motion::Prone); break;

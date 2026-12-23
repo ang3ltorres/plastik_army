@@ -53,7 +53,7 @@ struct Building
 	float Height() const { return type==Structure::Airfield ? 1.f : Production() ? 4.f : type==Structure::Generator ? 4.5f : 2.3f; }
 };
 
-// Each order reserves one soldier slot, including a vehicle's driver.
+// Orders reserve one roster slot. Bulldozers use theirs for remote control.
 struct Recruitment
 {
 	std::optional<VehicleKind> vehicle;
@@ -114,6 +114,8 @@ struct SquadMember
 	Order order;
 	std::optional<Construction> work;
 	bool enlisted{}, selected{}, lost{};
+	unsigned Seat() const;
+	bool Passenger() const { return tank && tank->Seats() && tank->crew[0]!=this; }
 	unsigned groups{};
 	[[nodiscard]] bool Alive() const;
 	[[nodiscard]] simplegl::Vec3 Position() const;
@@ -158,8 +160,11 @@ struct Mission
 	std::vector<std::unique_ptr<Player>> pilots;
 	unsigned localSlot{}, participants = 1;
 	Player& Local() const { return *pilots[localSlot]; }
-	unsigned Side() const { return localSlot%4; }
-	bool Human(unsigned side) const { return participants & ((1u<<side) | (1u<<(side+4))); }
+	bool coop{};
+	void ConfigureTeams(bool grouped);
+	unsigned Slots(unsigned side) const { return coop ? (side<2 ? 15u<<(side*4) : 0u) : 17u<<side; }
+	unsigned Side() const { return unsigned(Local().team); }
+	bool Human(unsigned side) const { return participants & Slots(side); }
 	void SetParticipants(unsigned mask);
 	bool Captain(int i) const { return i%squad==0 && Human(unsigned(i/squad)); }
 	NavigationGrid tracks;

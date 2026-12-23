@@ -116,3 +116,9 @@ Verified occupied and empty renders, dismount, reboarding, barrel clearance and 
 ## 2026-12-23 • Possession views and solo cheats
 
 Added the opt-in F3 deployment panel, animated local body, weapon-space arms and a collision-aware third-person camera for all five vehicles. Captured the muted game in X11 while spawning a jeep, driving, dismounting, aiming, crouching, going prone and looking down. Moved elbows away from the sights and raised the chase ray above the tank turret after a clearance test caught a self-hit. All ten short checks, simplegl mesh tests and eight LAN peers through tick 7201 passed.
+
+## 2026-12-23 — Shared vehicle crews
+
+Added two-seat combat vehicles, two additional helicopter door positions and automatic handoff between active players. The bulldozer alone has zero seats and bypasses crew assignment. Added the host's --coop layout so the first four players can share one helicopter. Retained the default four-team rotation.
+
+Rebuilt with GCC. All eleven short muted checks passed. Eight local LAN processes passed 7,201 ticks in the default layout and 1,081 ticks with two full helicopter crews. Inspected rendered driver, gunner and both door views under Xvfb. Physical LAN disconnects during flight still need a manual check.

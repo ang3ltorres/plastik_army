@@ -30,6 +30,7 @@ Game::Game(const MultiplayerOptions& options, bool mute) :
 	hud_font{asset_directory(),28,1,{},{}},
 	window(SDL_GetWindowFromID(renderer.window_id()))
 {
+	mission.ConfigureTeams(options.coop);
 	SDL_SetWindowRelativeMouseMode(window,false);
 	// Empty voice pools make Play a no-op. Never open a device on test runs.
 	if (mute) return;

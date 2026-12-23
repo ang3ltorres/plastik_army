@@ -327,7 +327,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 	{
 		if (code == SDL_SCANCODE_0 || (code >= SDL_SCANCODE_1 && code <= SDL_SCANCODE_7))
 		{
-			if (!vehicle) Submit({Action::Equip,code == SDL_SCANCODE_0 ? 0 : 1+code-SDL_SCANCODE_1});
+			if (!vehicle || m.roster[unsigned(m.Local().controlled)].Seat()>=2) Submit({Action::Equip,code == SDL_SCANCODE_0 ? 0 : 1+code-SDL_SCANCODE_1});
 			return true;
 		}
 		if (code == SDL_SCANCODE_E)
@@ -577,7 +577,9 @@ void Game::MissionStep(float dt)
 	{
 		auto& pilot = *ptr;
 		if (pilot.controlled<0) continue;
-		if (auto* tank = m.roster[unsigned(pilot.controlled)].tank) DriveTank(pilot,*tank,dt);
+		auto& member = m.roster[unsigned(pilot.controlled)];
+		if (member.Passenger()) continue;
+		if (auto* tank = member.tank) DriveTank(pilot,*tank,dt);
 		else
 		{
 			const auto keys = pilot.buttons;
@@ -587,8 +589,9 @@ void Game::MissionStep(float dt)
 			if (pilot.trigger || ((keys&Player::Fire) && Spec(pilot.equipped_weapon).automatic))
 				Fire(pilot,keys&Player::Aim);
 		}
-		pilot.trigger = pilot.reloadRequested = false;
 	}
+	// Consume all inputs before clearing edge events, regardless of network slot order.
+	for (auto& pilot : m.pilots) pilot->trigger = pilot->reloadRequested = false;
 	for (const auto& entity : map.Entities()) entity->Update(dt);
 	map.UpdateCollisions();
 	map.Step(m.pilots);

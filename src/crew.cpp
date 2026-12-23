@@ -70,7 +70,14 @@ PlayerView Game::Camera(float interpolation) const
 	// the roof, then draw the boom in when a wall would hide the vehicle.
 	const auto& path = vehicle->patrol;
 	const auto center = path.previous+(path.position-path.previous)*interpolation;
-	const Vec3 ahead{std::sin(lookYaw),0,-std::cos(lookYaw)};
+	const auto seat = mission.roster[unsigned(player.controlled)].Seat();
+	float yaw = lookYaw;
+	if (seat>=2)
+	{
+		const float centerYaw = turn*.5f-path.heading+(seat==2 ? -turn*.25f : turn*.25f);
+		yaw = centerYaw+std::clamp(std::remainder(yaw-centerYaw,turn),-1.42f,1.42f);
+	}
+	const Vec3 ahead{std::sin(yaw),0,-std::cos(yaw)};
 	const float distance = vehicle->Airborne() ? 19.f : vehicle->kind==VehicleKind::Jeep ? 11.f : 14.f;
 	const float tilt = std::clamp(.24f-lookPitch*.76f,-.16f,1.28f);
 	const auto direction = ahead*std::cos(tilt)-Vec3{0,std::sin(tilt),0};
@@ -88,7 +95,7 @@ PlayerView Game::Camera(float interpolation) const
 
 void Game::DriveTank(Player& pilot, Tank& tank, float dt)
 {
-	if (!tank.driver || !tank.armor) return;
+	if (!tank.armor || (!tank.Builder() && (!tank.crew[0] || tank.crew[0]->pilot!=&pilot))) return;
 	const float heading = tank.patrol.heading;
 	const auto keys = pilot.buttons;
 	Drive(map,tank,keys,dt);
@@ -102,6 +109,29 @@ void Game::DriveTank(Player& pilot, Tank& tank, float dt)
 		const bool climb = (keys & Climb) || ((keys & ForwardKey) && p.y < tank.spec.altitude);
 		tank.Fly(dt,(keys & Land) && clear ? -1.f : climb ? 1.f : 0.f);
 	}
-	if (auto shell = tank.AimCannon(std::numbers::pi_v<float>-pilot.yaw,pilot.pitch,
-		pilot.trigger || (keys & Player::Fire),pilot.reloadRequested)) AddShot(*shell);
+	if (tank.Builder()) return;
+	auto* gunner = tank.crew[1] ? tank.crew[1]->pilot : nullptr;
+	auto& aim = gunner ? *gunner : pilot;
+	if (auto shell = tank.AimCannon(std::numbers::pi_v<float>-aim.yaw,aim.pitch,
+		aim.trigger || (aim.buttons & Player::Fire),aim.reloadRequested)) AddShot(*shell);
+	for (unsigned seat=2;seat<tank.Seats();++seat)
+	{
+		auto* rider = tank.crew[seat] ? tank.crew[seat]->pilot : nullptr;
+		if (!rider || !(rider->trigger || ((rider->buttons&Player::Fire) && Spec(rider->equipped_weapon).automatic))) continue;
+		const auto ray = WindowAim(tank,*rider,seat);
+		if (auto shot = rider->FireRifle(ray.origin,ray.direction*20.f,rider->buttons&Player::Aim,random))
+			AddShot(*shot);
+	}
+}
+
+// Keep the shot outside the fuselage. Each door covers its own outward arc.
+Shot Game::WindowAim(const Tank& tank, const Player& player, unsigned seat)
+{
+	const float side = tank.patrol.heading+(seat==2 ? turn*.25f : -turn*.25f);
+	const float offset = std::remainder(turn*.5f-player.yaw-side,turn);
+	const auto direction = Forward(side+std::clamp(offset,-1.42f,1.42f))*std::cos(player.pitch)
+		+ Vec3{0,std::sin(player.pitch),0};
+	const auto origin = tank.patrol.position+Vec3{0,2,0}
+		+ Forward(side)*(tank.parts.half_extent.x+std::abs(tank.parts.hull_center.x)+.5f);
+	return {origin,direction,player.team,false,player.equipped_weapon};
 }

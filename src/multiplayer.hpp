@@ -13,6 +13,7 @@ struct MultiplayerOptions
 	enum class Mode { Offline, Host, Join };
 	Mode mode = Mode::Offline;
 	std::string address;
+	bool coop{};
 	std::uint16_t port = 24680;
 };
 

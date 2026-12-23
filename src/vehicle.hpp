@@ -2,7 +2,7 @@
 
 #include "world.hpp"
 
-class Marksman;
+struct SquadMember;
 
 class Vehicle : public WorldEntity
 {
@@ -10,7 +10,6 @@ public:
 	Vehicle(simplegl::Vec3 position, float speed, float turn_speed);
 
 	Patrol patrol;
-	Marksman* driver{};
 	Team team = Team::Green;
 };
 
@@ -56,6 +55,10 @@ public:
 	VehicleKind kind;
 	const VehicleSpec& spec;
 	float rotor{};
+	// Occupied slots form a prefix. Human pilots take precedence over bots.
+	std::array<SquadMember*,4> crew{};
+	unsigned Seats() const { return Builder() ? 0u : kind==VehicleKind::Huey ? 4u : 2u; }
+	void ArrangeCrew();
 	bool Builder() const { return kind==VehicleKind::Bulldozer; }
 	bool Airborne() const { return spec.altitude > 0; }
 	void Fly(float seconds, float climb);

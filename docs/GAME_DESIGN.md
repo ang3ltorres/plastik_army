@@ -6,7 +6,9 @@ Sarge has 12 health, triple a rifleman's four, and starts with an M-60. The gold
 
 ## LAN play
 
-The host takes Green. The next three slots command Tan, Blue and Gray. Slots five through eight are a second commander on each team in the same order. Each pair shares its army, production queues and PLASTIK. Selections, control groups, cameras and possession are individual. A soldier or vehicle under direct control shows an FPS label and cannot be commandeered by a teammate.
+By default the host takes Green. The next three slots command Tan, Blue and Gray. Slots five through eight are a second commander on each team in the same order. Each team shares its army, production queues and PLASTIK. Selections, control groups, cameras and possession are individual. A soldier or vehicle under direct control shows an FPS label and cannot be commandeered by a teammate.
+
+For shared vehicles, host with `./build/plastik_army --lan --coop`. Slots 1–4 share Green and 5–8 share Tan. Blue and Gray remain AI-controlled. Join with `./build/plastik_army --lan HOST_IP` in either layout.
 
 The host presses Enter to start. Players may join during the round. Computers run unoccupied factions. Esc leaves a LAN match immediately. Leaving as host ends the session for everyone. A new hosted round requires clients to reconnect.
 
@@ -58,11 +60,11 @@ Click the friendly production building and choose a unit along the bottom. Right
 | Garage | 70 PLASTIK | Tank 90, 24 seconds or jeep 55, 16 seconds |
 | Airfield | 90 PLASTIK | Helicopter 85 or plane 100, both 24 seconds |
 
-Each team can operate all four production lines concurrently with one of each production building. Leave a clear departure lane along the arrow. Each team can field 12 infantry including Sarge, four combat vehicles with crews and two bulldozers with crews.
+Each team can operate all four production lines concurrently with one of each production building. Leave a clear departure lane along the arrow. Each team can field 12 infantry including Sarge, four combat vehicles with crews and two unmanned bulldozers.
 
 ## Construction and demolition
 
-Select an idle crewed bulldozer to open construction commands. A green ghost indicates a potential site. Red indicates a blocked, unaffordable or unowned site. A confirmed order reserves the PLASTIK. The bulldozer drives into position and spends 8 seconds building a generator or depot, or 14 seconds on a production building. H, a new move order, loss of the builder or invalidation of the site cancels work and refunds the cost.
+Select an idle bulldozer to open construction commands. A green ghost indicates a potential site. Red indicates a blocked, unaffordable or unowned site. A confirmed order reserves the PLASTIK. The bulldozer drives into position and spends 8 seconds building a generator or depot, or 14 seconds on a production building. H, a new move order, loss of the builder or invalidation of the site cancels work and refunds the cost.
 
 Right-click an enemy structure with troops selected to attack it. Enemy forces can also attack your buildings. Destruction removes the collider and services immediately. Pending training orders are refunded. Destroying the last building centered in a plot releases it for purchase. Units and buildings destroyed with Supr give no enemy kill credit. The regular unit recovery rules apply. Buildings require manual reconstruction. Keep a spare bulldozer safe, since losing the HQ and every working bulldozer cuts off construction.
 
@@ -89,7 +91,11 @@ WASD moves, Shift sprints, Space jumps, C crouches, Z goes prone, left click fir
 | 6 | Mortar, high arc |
 | 7 | M-60, heavier automatic rounds |
 
-E dismounts or boards an empty friendly vehicle. W/S controls speed, A/D steers and the mouse aims the gun. W or Space launches aircraft, Space climbs and left Ctrl descends over clear ground. The helicopter hovers while the plane cruises and circles its order. Land before exiting. Losing the unit returns you to command.
+Combat vehicles arrive with a soldier driving. Select the vehicle and press Tab to take control. Teammates can possess nearby infantry and press E within seven units of a grounded friendly vehicle with a free seat. E also dismounts. Tab returns to command and leaves the soldier aboard. A teammate can take over a seated soldier with Tab.
+
+The jeep, tank and plane seat two. The first player drives and fires until a second takes over the gun. The helicopter also has left and right door seats. Door shooters use their own weapons, magazines and reloads within an outward arc. Active players move up in boarding order when someone leaves direct control. The last player gets both controls. The bulldozer alone operates remotely with no seats. Use Tab to control it and Tab to return.
+
+W/S controls speed, A/D steers and the mouse aims the gun. W or Space launches aircraft, Space climbs and left Ctrl descends over clear ground. The helicopter hovers while the plane cruises and circles its order. Land before exiting. Losing the unit returns you to command.
 
 Soldier bodies and wreck parts simulate for ten seconds, freeze and dissolve between 60 and 63 seconds. They never block movement or shots.
 

@@ -8,7 +8,7 @@
 #include <stdexcept>
 
 using Event = simplegl::NetworkEvent;
-static constexpr unsigned protocol = 0x464c4704;
+static constexpr unsigned protocol = 0x464c4705;
 static constexpr unsigned maxTick = Mission::limit*60;
 
 // Same-build Linux LAN. Fixed-width, padding-free records, never pointers,
@@ -62,7 +62,7 @@ void Multiplayer::Receive(Game& game, const Event& event)
 			if (event.data!=protocol || m.Finished()) { transport->disconnect(event.peer,1); return; }
 			peer = {true};
 			connected |= 1u<<slot;
-			Send(*transport,unsigned(event.peer),Record{unsigned(m.ticks),slot,{Action::Welcome,int(protocol),0,seed}});
+			Send(*transport,unsigned(event.peer),Record{unsigned(m.ticks),slot,{Action::Welcome,int(protocol),int(m.coop),seed}});
 			std::fprintf(stderr,"LAN joined slot %u at tick %d\n",slot+1,m.ticks);
 		}
 		else if (event.kind==Event::Kind::disconnected && peer.active)
@@ -98,6 +98,7 @@ void Multiplayer::Receive(Game& game, const Event& event)
 			if (cmd.action!=Action::Welcome || cmd.arg!=int(protocol) || !item.slot)
 				throw std::runtime_error("Incompatible Four Flags host");
 			seed = cmd.selection;
+			m.ConfigureTeams(cmd.target==1);
 			m.localSlot = item.slot;
 			joinTick = item.tick;
 			for (auto& unit : m.roster) unit.selected = false;
@@ -166,7 +167,12 @@ static unsigned Checksum(const Mission& m)
 		const auto at = unit.Position();
 		add(unsigned(std::lround(at.x*100))); add(unsigned(std::lround(at.z*100)));
 		add(unsigned(unit.Actor().health)); add(unsigned(unit.Actor().rounds));
-		if (unit.tank) add(unsigned(unit.tank->armor));
+		if (unit.tank)
+		{
+			add(unsigned(unit.tank->armor));
+			add(unit.Seat());
+			add(unsigned(unit.tank->shells));
+		}
 	}
 	for (const auto& b : m.buildings)
 	{

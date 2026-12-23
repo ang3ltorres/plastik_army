@@ -55,22 +55,75 @@ static void Commands(Game& game)
 	}
 }
 
+// Two four-player crews in a deterministic fixture. Only the host sets
+// the team layout. The clients learn it through the welcome record.
+static void CrewCommands(Game& game)
+{
+	auto& m = game.mission;
+	const unsigned role = m.localSlot%4;
+	assert(m.Side()==m.localSlot/4);
+	const int first = game.First();
+	auto& heli = *m.roster[unsigned(first+3)].tank;
+	auto& me = m.Local();
+	if (m.ticks==40) game.ToggleControl(first+int((role+3)%4));
+	if (role && m.ticks==100+int(role)*100) game.Submit({Action::Board});
+	if (m.ticks==500)
+	{
+		assert(me.controlled>=0 && me.mounted);
+		assert(heli.crew[role]->pilot==&me);
+		game.Submit({Action::Input,role==0 ? int(Player::ForwardKey|Player::Fire) : 0,-1,0,me.yaw,0});
+	}
+	if (m.ticks==580)
+	{
+		assert(heli.shells==heli.spec.capacity && heli.patrol.position.y>1);
+		if (role) game.Submit({Action::Shoot});
+	}
+	if (m.ticks==660)
+	{
+		assert(heli.shells==heli.spec.capacity-1);
+		if (role>=2) assert(me.rounds==ArmyMen::capacity-1);
+		if (!role) game.Submit({Action::Release});
+	}
+	if (m.ticks==760)
+	{
+		assert(heli.crew[0]->pilot==m.pilots[m.Side()*4+1].get());
+		if (role>=2) game.Submit({Action::Release});
+	}
+	if (m.ticks==860 && role==1) game.Submit({Action::Shoot});
+	if (m.ticks==960) assert(heli.shells==heli.spec.capacity-2);
+}
+
 int main(int argc,char** argv)
 {
 	MultiplayerOptions options;
 	options.mode = argc==1 ? MultiplayerOptions::Mode::Host : MultiplayerOptions::Mode::Join;
 	options.address = "127.0.0.1";
 	options.port = argc==1 ? 0 : std::uint16_t(std::atoi(argv[1]));
+	const bool crew = std::getenv("PLASTIK_TEST_CREW")!=nullptr;
+	options.coop = crew && argc==1;
 	Game game(options,true);
 	auto& lan = game.multiplayer;
 	auto& m = game.mission;
+	if (crew)
+		for (unsigned side=0;side<2;++side)
+		{
+			const simplegl::Vec3 yard{side ? 80.f : -80.f,0,0};
+			m.Deploy(side,{VehicleKind::Huey},yard,yard);
+			for (unsigned i=0;i<3;++i)
+			{
+				auto& member = m.roster[side*Mission::squad+i];
+				const auto at = yard+simplegl::Vec3{2*float(i)-2,0,5};
+				member.soldier->character.respawn(at);
+				member.order = {at};
+			}
+		}
 	if (!lan.Client())
 	{
 		std::printf("%u\n",unsigned(lan.transport->port()));
 		std::fflush(stdout);
 	}
 	const auto deadline = SDL_GetTicks()+60000;
-	constexpr int finish = 7201;
+	const int finish = crew ? 1081 : 7201;
 	while (m.ticks<finish)
 	{
 		assert(SDL_GetTicks()<deadline);
@@ -79,14 +132,14 @@ int main(int argc,char** argv)
 		const auto limit = lan.Client() ? int(lan.through) : std::min(finish,m.ticks+4);
 		while (lan.started && m.ticks<limit)
 		{
-			Commands(game);
+			if (crew) CrewCommands(game); else Commands(game);
 			lan.Step(game);
 			game.MissionStep(1.f/60);
 		}
 		lan.Publish(game);
 		SDL_Delay(lan.Client() ? 1 : 3);
 	}
-	for (const auto& army : m.armies) assert(army.strength==5 && army.plants==1);
+	if (!crew) for (const auto& army : m.armies) assert(army.strength==5 && army.plants==1);
 	if (!lan.Client())
 		while (lan.connected!=1 && SDL_GetTicks()<deadline)
 		{

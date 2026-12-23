@@ -337,6 +337,74 @@ static void demolition(Game& game)
 	std::puts("Supr, shared plots, generator limit, collision removal, AI gunfire and explosive damage passed");
 }
 
+static void sharedSeats(Game& game)
+{
+	auto& m = game.mission;
+	for (int i=1;i<3;++i)
+		m.pilots.push_back(std::make_unique<Player>(game.map.physics,game.weapons,Team::Green));
+	m.ConfigureTeams(true);
+	m.SetParticipants(7);
+	auto& driver = *m.pilots[0];
+	auto& gunner = *m.pilots[1];
+	auto& extra = *m.pilots[2];
+	for (auto kind : {VehicleKind::Tank,VehicleKind::Jeep,VehicleKind::Plane,VehicleKind::Bulldozer})
+	{
+		const int slot = m.armies[0].strength;
+		const simplegl::Vec3 start{-90.f+30*float(slot-3),0,0};
+		m.Deploy(0,{kind},start,start);
+		game.ToggleControl(slot);
+		auto& rig = *game.vehicle;
+		assert(rig.kind==kind);
+		m.Take(gunner,1);
+		gunner.character.respawn(start+simplegl::Vec3{0,.1f,6});
+		m.Board(gunner);
+		if (rig.Builder())
+		{
+			m.Board(driver);
+			assert(driver.mounted && !gunner.mounted && !rig.crew[0]);
+			driver.buttons = Player::ForwardKey;
+			game.DriveTank(driver,rig,.1f);
+			assert(rig.patrol.position!=start);
+			game.Draw();
+			m.Release(gunner);
+			game.ToggleControl();
+			continue;
+		}
+		assert(rig.Seats()==2 && rig.crew[1]->pilot==&gunner);
+		m.Take(extra,2);
+		extra.character.respawn(start+simplegl::Vec3{0,.1f,-6});
+		m.Board(extra);
+		assert(!extra.mounted && rig.crew[1]->pilot==&gunner);
+		m.Release(extra);
+		driver.buttons = Player::Fire;
+		gunner.buttons = Player::ForwardKey;
+		game.MissionStep(1.f/60);
+		assert(rig.shells==rig.spec.capacity && rig.patrol.position==start);
+		gunner.trigger = true;
+		game.MissionStep(1.f/60);
+		assert(rig.shells==rig.spec.capacity-1);
+		game.Draw();
+		game.Execute(0,{Action::Board});
+		assert(!driver.mounted && rig.crew[0]->pilot==&gunner && !rig.crew[1]);
+		gunner.buttons = 0;
+		gunner.trigger = true;
+		rig.cooldown = 0;
+		game.MissionStep(1.f/60);
+		assert(rig.shells==rig.spec.capacity-2);
+		game.Execute(0,{Action::Board});
+		assert(rig.crew[1]->pilot==&driver);
+		rig.attacker = Team::Tan;
+		rig.Damage(100);
+		const int kills = m.armies[1].kills;
+		game.MissionStep(1.f/60);
+		assert(driver.controlled<0 && gunner.controlled<0 && m.armies[1].kills==kills+1);
+		// Free the passenger for the next independent fixture.
+		m.SetCrew(m.roster[1],nullptr);
+		m.roster[1].soldier->parked = false;
+	}
+	std::puts("Two-seat driving, turret ownership, promotion, shared knockout and remote bulldozer passed");
+}
+
 static void debugControls(Game& game)
 {
 	auto& m = game.mission;
@@ -370,7 +438,7 @@ static void debugControls(Game& game)
 		click(cursor);
 		click(cursor);
 		assert(m.armies[0].strength==4+i);
-		if (i>0 && i<6) assert(m.roster[3+i].tank->driver==m.roster[3+i].soldier);
+		if (i>0 && i<5) assert(m.roster[3+i].tank->crew[0]==&m.roster[3+i]);
 	}
 	assert(m.armies[0].plastik==900);
 	game.MissionEvent(key);
@@ -497,7 +565,7 @@ static void barracksControls(Game& game)
 	game.SelectGroup(64,false);
 	auto& dozer = m.roster[3];
 	assert(dozer.selected && dozer.tank && dozer.tank->Builder());
-	assert(dozer.tank->driver==dozer.soldier && dozer.soldier->parked);
+	assert(!dozer.tank->crew[0] && dozer.soldier->parked);
 	assert(!dozer.tank->AimCannon(0,0,true,false));
 	// Exercise the actual builder steering on clear ground and around a book.
 	auto path = dozer.tank->patrol;
@@ -635,7 +703,7 @@ static void vehicleShop(Game& game)
 			m.Produce(0,2);
 		}
 		auto& member = m.roster[3+type];
-		assert(member.Alive() && member.tank && member.tank->driver==member.soldier);
+		assert(member.Alive() && member.tank && member.tank->crew[0]==&member);
 		assert(member.Position()==force.sites[type/2+1].yard && member.tank->kind==VehicleKind(type));
 		auto& vehicle = *member.tank;
 		assert(member.soldier->parked);
@@ -652,7 +720,7 @@ static void vehicleShop(Game& game)
 		game.ToggleControl(int(3+type));
 		assert(game.vehicle==member.tank);
 		m.Board(m.Local());
-		assert(!vehicle.driver && !m.Local().mounted);
+		assert(!vehicle.crew[0] && !m.Local().mounted);
 		const auto parked = vehicle.patrol.position;
 		vehicle.Update(2);
 		assert(!vehicle.AimCannon(0,0,true,false));
@@ -662,7 +730,7 @@ static void vehicleShop(Game& game)
 		assert(vehicle.patrol.position==parked);
 		if (!occupied.empty()) assert(jeepPixels(game,vehicle)!=occupied);
 		m.Board(m.Local());
-		assert(vehicle.driver==member.soldier && m.Local().mounted);
+		assert(vehicle.crew[0]==&member && m.Local().mounted);
 		if (!occupied.empty()) assert(jeepPixels(game,vehicle)==occupied);
 		game.Draw();
 		game.ToggleControl();
@@ -827,6 +895,7 @@ int main(int argc, char** argv)
 		checks(game);
 		return 0;
 	}
+	if (std::string_view(argv[1])=="crew") { sharedSeats(game); return 0; }
 	if (std::string_view(argv[1])=="debug") { debugControls(game); return 0; }
 	if (std::string_view(argv[1])=="camera") { cameraControls(game); return 0; }
 	if (std::string_view(argv[1])=="colors") { teamColors(game); return 0; }

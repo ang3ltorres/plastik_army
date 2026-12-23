@@ -41,6 +41,7 @@ public:
 	void DrawMission(const DrawContext& context);
 	void DrawPanel(const DrawContext& context);
 	void DrawGrid(bool preview, simplegl::Vec3 point, Structure type, simplegl::Color color);
+	static Shot WindowAim(const Tank& tank, const Player& player, unsigned seat);
 	void DriveTank(Player& pilot, Tank& tank, float dt);
 	void OrderAt(simplegl::Vec3 point, int focus = -1, int structure = -1);
 	int First() const { return int(mission.Side())*Mission::squad; }

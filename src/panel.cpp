@@ -153,7 +153,7 @@ void Game::DrawPanel(const DrawContext& context)
 		int selected = 0;
 		for (auto& u : m.roster)
 		{
-			if (!u.Alive()) continue;
+			if (!u.Alive() || u.Passenger()) continue;
 			const Color color = colors[unsigned(u.soldier->team)];
 			const auto p = Project(u.Position());
 			const float scale = strategy.Scale(u.Position());
@@ -338,10 +338,13 @@ void Game::DrawPanel(const DrawContext& context)
 			text(mid,521,buf,gold);
 		}
 		// A chase camera sits above the bore. Project its actual line of fire.
+		const auto seat = m.roster[unsigned(player.controlled)].Seat();
+		const bool split = vehicle && vehicle->crew[1] && vehicle->crew[1]->pilot;
+		const bool driverOnly = split && seat==0;
 		float x=mid, y=320;
-		if (vehicle && !vehicle->Builder())
+		if (vehicle && !vehicle->Builder() && !driverOnly)
 		{
-			const auto shot = vehicle->Shell();
+			const auto shot = seat>=2 ? WindowAim(*vehicle,player,seat) : vehicle->Shell();
 			const auto ray = shot.direction*50;
 			const auto target = shot.origin+ray*map.physics.cast_ray(shot.origin,ray).value_or(1.f);
 			const auto clip = [&](unsigned row) {
@@ -351,17 +354,31 @@ void Game::DrawPanel(const DrawContext& context)
 			x = std::clamp(mid*(1+clip(0)/w),8.f,width-8);
 			y = std::clamp(320*(1-clip(1)/w),65.f,560.f);
 		}
-		rect(x-4,y-2,9,5,ink); rect(x-2,y-4,5,9,ink);
-		rect(x-3,y-1,7,2,paper); rect(x,y-3,2,7,paper);
+		if (!driverOnly && (!vehicle || !vehicle->Builder()))
+		{
+			rect(x-4,y-2,9,5,ink); rect(x-2,y-4,5,9,ink);
+			rect(x-3,y-1,7,2,paper); rect(x,y-3,2,7,paper);
+		}
 		rect(0,570,width,70,ink);
 		if (vehicle && vehicle->Builder()) std::snprintf(buf,sizeof buf,"Bulldozer   /   HP %d   /   Tab to issue construction orders",vehicle->armor);
-		else if (vehicle) std::snprintf(buf,sizeof buf,"%s   %d HP    /    %s   %d/%d    %s",vehicle->spec.name,
-			100*vehicle->armor/vehicle->spec.armor,vehicle->kind==VehicleKind::Tank?"CANNON":"MG",
-			vehicle->shells,vehicle->spec.capacity,vehicle->reload>0?"RELOAD":"");
+		else if (vehicle)
+		{
+			const char* role = !split ? "Drive + gun" : seat==0 ? "Driver" : seat==1 ? "Gunner" :
+				seat==2 ? "Left door" : "Right door";
+			std::snprintf(buf,sizeof buf,"%s  %d HP   /   %s   /   %s  %d/%d  %s",vehicle->spec.name,
+				100*vehicle->armor/vehicle->spec.armor,role,seat>=2 ? Spec(player.equipped_weapon).name :
+				vehicle->kind==VehicleKind::Tank ? "Cannon" : "MG",
+				seat>=2 ? player.rounds : vehicle->shells,seat>=2 ? Spec(player.equipped_weapon).capacity : vehicle->spec.capacity,
+				(seat>=2 ? player.reload : vehicle->reload)>0 ? "RELOAD" : "");
+		}
 		else std::snprintf(buf,sizeof buf,"%s  HP %d/%d    /    %s   %d/%d    MAGS %d   %s",player.sarge ? "Sarge" : "Rifleman",player.health,player.MaxHealth(),
 			Spec(player.equipped_weapon).name,player.rounds,Spec(player.equipped_weapon).capacity,player.magazines,player.reload>0?"RELOAD":"");
 		title(mid,570,buf,lime);
-		text(mid,607,vehicle ? (vehicle->Airborne() ? "WASD fly   Space climb   Ctrl land   E exit   Tab command" :
+		text(mid,607,seat>=2 ? "1-7 weapons   Mouse aim   R reload   E exit after landing" :
+			seat==1 ? "Mouse aim   Left fire   R reload   E exit   Tab command" :
+			vehicle && vehicle->Builder() ? "Remote control   /   WASD drive   /   Tab command" :
+			driverOnly && !vehicle->Airborne() ? "W/S drive   A/D turn   E dismount   Tab command" :
+			vehicle ? (vehicle->Airborne() ? "WASD fly   Space climb   Ctrl land   E exit   Tab command" :
 			"W/S drive    A/D turn    Mouse aim    E dismount    Tab command") :
 			"1-7 weapons   Shift run   R reload   Right aim   E board   Tab command");
 	}

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <stdexcept>
 
 using simplegl::Vec3;
 constexpr float pi = std::numbers::pi_v<float>;
@@ -14,7 +15,7 @@ static float Range(Vec3 a, Vec3 b)
 
 bool SquadMember::Alive() const
 {
-	return enlisted && Actor().health && (!tank || tank->armor);
+	return enlisted && (tank ? tank->armor : Actor().health);
 }
 
 Vec3 SquadMember::Position() const
@@ -33,21 +34,43 @@ static void Park(Marksman& unit)
 	unit.character.set_external_position(unit.spawn-Vec3{0,100,0});
 }
 
+unsigned SquadMember::Seat() const
+{
+	if (!tank || tank->Builder()) return 0;
+	return unsigned(std::ranges::find(tank->crew,this)-tank->crew.begin());
+}
+
+void Tank::ArrangeCrew()
+{
+	// Stable promotion preserves boarding order on exits and disconnects.
+	std::array<SquadMember*,4> ordered{};
+	unsigned n = 0;
+	for (bool human : {true,false})
+		for (auto* member : crew)
+			if (member && bool(member->pilot)==human) ordered[n++] = member;
+	crew = ordered;
+}
+
 void Mission::SetCrew(SquadMember& member, Tank* tank)
 {
 	if (auto* parked = member.tank)
 	{
-		parked->driver = nullptr;
-		parked->patrol.previous = parked->patrol.target = parked->patrol.position;
-		parked->patrol.previous_heading = parked->patrol.heading;
-		parked->previous_yaw = parked->turret_yaw;
+		parked->crew[member.Seat()] = nullptr;
+		parked->ArrangeCrew();
+		if (!parked->crew[0])
+		{
+			parked->patrol.previous = parked->patrol.target = parked->patrol.position;
+			parked->patrol.previous_heading = parked->patrol.heading;
+			parked->previous_yaw = parked->turret_yaw;
+		}
 	}
 	member.tank = tank;
-	if (tank)
-	{
-		tank->driver = member.soldier;
-		Park(*member.soldier);
-	}
+	if (!tank) return;
+	const auto seat = std::ranges::find(tank->crew,nullptr);
+	if (unsigned(seat-tank->crew.begin())>=tank->Seats()) throw std::logic_error("Vehicle crew overflow");
+	*seat = &member;
+	tank->ArrangeCrew();
+	Park(*member.soldier);
 }
 
 Mission::Mission(Map& world, WeaponView& weapons, unsigned count) :
@@ -101,13 +124,19 @@ Mission::Mission(Map& world, WeaponView& weapons, unsigned count) :
 	}
 }
 
+void Mission::ConfigureTeams(bool grouped)
+{
+	coop = grouped;
+	for (unsigned i=0;i<pilots.size();++i) pilots[i]->team = Team(coop ? i/4 : i%4);
+}
+
 void Mission::SetParticipants(unsigned mask)
 {
 	const auto previous = participants;
 	participants = mask;
 	for (unsigned side=0;side<armies.size();++side)
 	{
-		const auto slots = (1u<<side) | (1u<<(side+4));
+		const auto slots = Slots(side);
 		if ((previous & slots) || !Human(side)) continue;
 		// A captain inherited from the AI may still be running an assault.
 		auto& captain = roster[side*squad];
@@ -124,7 +153,7 @@ void Mission::KillSelected(unsigned side, unsigned mask)
 	for (unsigned i=side*squad; i<(side+1)*squad; ++i)
 	{
 		auto& member = roster[unsigned(i)];
-		if (member.pilot || !(mask & (1u<<(i%squad))) || !member.Alive()) continue;
+		if (member.Passenger() || member.pilot || !(mask & (1u<<(i%squad))) || !member.Alive()) continue;
 		member.selected = false;
 		// Use normal casualty handling without rewarding the previous attacker.
 		if (auto* vehicle = member.tank)
@@ -190,7 +219,13 @@ static void Transfer(ArmyMen& from, ArmyMen& to, Vec3 point)
 void Mission::Take(Player& player, int index)
 {
 	auto& controlled = player.controlled;
-	if (controlled>=0 || index<0 || index/squad!=int(player.team) || roster[unsigned(index)].pilot || !roster[unsigned(index)].Alive()) return;
+	if (controlled>=0 || index<0 || index/squad!=int(player.team)) return;
+	// Tab can reclaim a seated soldier that returned to command mode.
+	auto& requested = roster[unsigned(index)];
+	if (requested.pilot && requested.tank)
+		for (auto* rider : requested.tank->crew)
+			if (rider && !rider->pilot) { index = int(rider-roster.data()); break; }
+	if (roster[unsigned(index)].pilot || !roster[unsigned(index)].Alive()) return;
 	auto& member = roster[unsigned(index)];
 	auto& unit = *member.soldier;
 	const auto point = member.Position();
@@ -198,6 +233,7 @@ void Mission::Take(Player& player, int index)
 	CancelWork(member);
 	controlled = index;
 	member.pilot = &player;
+	if (member.tank) member.tank->ArrangeCrew();
 	player.buttons = 0;
 	player.trigger = player.reloadRequested = false;
 	player.spawn = unit.spawn;
@@ -205,6 +241,7 @@ void Mission::Take(Player& player, int index)
 	Transfer(unit,player,member.tank ? Vec3{0,-120,0} : point);
 	player.yaw = pi - (member.tank ? member.tank->patrol.heading + member.tank->turret_yaw : unit.heading);
 	player.pitch = member.tank ? member.tank->pitch : -0.04f;
+	if (member.Seat()>=2) player.yaw = pi-member.tank->patrol.heading+(member.Seat()==2 ? -pi/2 : pi/2);
 	player.ClearInput();
 	if (&player==&Local()) noticeTime = 0;
 }
@@ -223,7 +260,8 @@ void Mission::Release(Player& player)
 	if (member.tank)
 	{
 		Park(unit);
-		member.tank->patrol.target = point;
+		if (member.tank->armor) member.tank->ArrangeCrew();
+		if (!member.Passenger()) member.tank->patrol.target = point;
 	}
 	else unit.parked = false;
 	if (Captain(controlled)) member.order = {point};
@@ -241,11 +279,19 @@ void Mission::Board(Player& player)
 	auto& member = roster[unsigned(controlled)];
 	if (Carrying(controlled)) { Notify("Return the flag on foot"); return; }
 	auto* tank = member.tank;
+	if (tank && tank->Builder()) { Notify("Remote bulldozer   /   Tab returns to command"); return; }
 	if (!tank)
+	{
+		float nearest = 7;
 		for (auto& body : map.tanks)
-			if (body.actor->team == player.team && !body.actor->driver && body.actor->armor &&
-				body.actor->patrol.position.y < 1 && Range(player.character.feet(),body.actor->patrol.position)<7)
-				tank = body.actor;
+		{
+			auto* candidate = body.actor;
+			if (candidate->team!=player.team || !candidate->armor || candidate->Builder() ||
+				candidate->crew[candidate->Seats()-1] || candidate->patrol.position.y>1) continue;
+			const float distance = Range(player.character.feet(),candidate->patrol.position);
+			if (distance<nearest) { tank = candidate; nearest = distance; }
+		}
+	}
 	if (member.tank)
 	{
 		const auto p = tank->patrol.position;
@@ -271,8 +317,9 @@ void Mission::Board(Player& player)
 		player.character.set_external_position({0,-120,0});
 		player.yaw = pi-tank->patrol.heading-tank->turret_yaw;
 		player.pitch = tank->pitch;
+		if (member.Seat()>=2) player.yaw = pi-tank->patrol.heading+(member.Seat()==2 ? -pi/2 : pi/2);
 	}
-	else Notify("Approach an empty friendly vehicle");
+	else Notify("Approach a grounded friendly vehicle with a free seat");
 }
 
 bool Force::HasSlot(Recruitment order) const
@@ -391,7 +438,7 @@ void Mission::ServiceDepots()
 	for (unsigned i=0; i<roster.size(); ++i)
 	{
 		auto& member = roster[i];
-		if (!member.Alive()) continue;
+		if (!member.Alive() || member.Passenger()) continue;
 		const auto point = Position(int(i));
 		if (point.y > 4) continue;
 		for (auto& depot : buildings)
@@ -434,7 +481,7 @@ void Mission::Supply(int side)
 		unit.magazines = ArmyMen::reserves;
 		for (auto& ammo : unit.inventory) ammo.magazines = ArmyMen::reserves;
 		if (!unit.rounds) unit.Reload();
-		if (auto* tank = member.tank)
+		if (auto* tank = member.tank; tank && !member.Passenger())
 		{
 			tank->armor = std::min(tank->spec.armor,tank->armor+8);
 			tank->magazines = 3;
@@ -500,7 +547,7 @@ void Mission::Plan()
 		{
 			const auto id = side*squad+slot;
 			auto& u = roster[id];
-			if (!u.enlisted || Carrying(int(id)) || (u.tank && u.tank->Builder())) continue;
+			if (!u.enlisted || u.Passenger() || Carrying(int(id)) || (u.tank && u.tank->Builder())) continue;
 			const unsigned enemy = (side+((slot%2) ? 1 : 3))%4;
 			auto destination = map.flags[enemy].home;
 			if (slot == 2) destination = home;
@@ -542,7 +589,7 @@ void Mission::ClearLane(int index, Vec3 travel)
 	{
 		auto& ally = roster[unsigned(i)];
 		auto& order = ally.order;
-		if (ally.work || Captain(i) || i == index || ally.pilot || !ally.Alive() || (pilots.size()==1 && ally.selected) ||
+		if (ally.Passenger() || ally.work || Captain(i) || i == index || ally.pilot || !ally.Alive() || (pilots.size()==1 && ally.selected) ||
 			order.patrol || order.yieldUntil) continue;
 		const auto at = ally.Position();
 		const auto delta = at-from;
@@ -776,13 +823,14 @@ void Mission::Tick(float dt)
 		if (dead)
 		{
 			CancelWork(member);
+			const bool passenger = member.Passenger();
 			if (member.pilot) Release(*member.pilot);
 			if (!member.lost)
 			{
 				member.lost = true;
 				member.order.yieldUntil = 0;
 				const auto attacker = tank ? tank->attacker : unit.attacker;
-				if (attacker != unit.team)
+				if (!passenger && attacker != unit.team)
 				{
 					auto& foe = armies[unsigned(attacker)];
 					foe.plastik += tank ? 10 : 3;
@@ -796,7 +844,7 @@ void Mission::Tick(float dt)
 			continue;
 		}
 		member.lost = false;
-		if (member.pilot) continue;
+		if (member.pilot || member.Passenger()) continue;
 		// The human captain keeps the player's stance and loadout while idle.
 		if (Captain(i) && !member.order.commanded) continue;
 		if (member.work) Work(member,dt);
@@ -823,7 +871,9 @@ void Mission::Deploy(unsigned side, Recruitment order, Vec3 point, Vec3 rally)
 	{
 		const auto kind = *order.vehicle;
 		auto& vehicle = map.SpawnVehicle(Team(side),kind,point);
-		SetCrew(member,&vehicle);
+		// Builders use the roster slot for orders only. Its soldier stays in reserve.
+		if (vehicle.Builder()) member.tank = &vehicle;
+		else SetCrew(member,&vehicle);
 		member.groups = 4u << unsigned(kind);
 		member.order = {rally};
 		if (vehicle.Builder()) ++force.builders;

@@ -1,5 +1,5 @@
 #include "vehicle.hpp"
-#include "armymen.hpp"
+#include "mission.hpp"
 
 #include <cmath>
 #include <algorithm>
@@ -79,12 +79,12 @@ void Tank::Update(float seconds)
 {
 	if (reload > 0 && (reload -= seconds) <= 0) { shells = spec.capacity; reload = 0; }
 	cooldown = std::max(0.f, cooldown-seconds);
-	if (armor && Airborne() && driver) rotor = std::remainder(rotor+seconds*20,full_turn);
+	if (armor && Airborne() && crew[0]) rotor = std::remainder(rotor+seconds*20,full_turn);
 }
 
 std::optional<Shot> Tank::AimCannon(float yaw, float elevation, bool fire, bool reload_requested)
 {
-	if (!driver || !armor || Builder()) return {};
+	if (!crew[0] || !armor || Builder()) return {};
 	previous_yaw = turret_yaw;
 	turret_yaw = std::remainder(yaw-patrol.heading,full_turn);
 	pitch = std::clamp(elevation,Airborne() ? -1.45f : -.32f,.95f);
@@ -125,7 +125,7 @@ void Tank::Fly(float seconds, float climb)
 // A helicopter hovers at its order. A fighter keeps flying a circuit over it.
 void Tank::Approach(simplegl::Vec3 goal, float seconds)
 {
-	if (!driver || !armor) return;
+	if (!crew[0] || !armor) return;
 	auto& path = patrol;
 	goal.y = path.position.y;
 	const auto delta = goal-path.position;
@@ -206,9 +206,10 @@ void Tank::Draw(const DrawContext& context) const
 	context.DrawMesh(parts.base,matrices[0],tint,kind == VehicleKind::Tank);
 	context.DrawMesh(parts.turret,matrices[1],tint,kind == VehicleKind::Tank);
 	context.DrawMesh(parts.cannon,matrices[2],tint,kind == VehicleKind::Tank);
-	if (kind==VehicleKind::Jeep && driver)
+	if (kind==VehicleKind::Jeep && crew[0])
 	{
 		// The occupant follows the hull, independently of the gun traverse.
+		const auto* driver = crew[0]->soldier;
 		const auto& model = driver->model;
 		const auto body = matrices[0]*simplegl::translation({-.378f,.79f,.435f});
 		context.renderer.draw_lit(model.asset.mesh,body,context.view_projection,context.eye,

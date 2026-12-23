@@ -8,7 +8,7 @@
 int main(int argc, char** argv)
 {
 	MultiplayerOptions options;
-	constexpr const char* usage = "Usage: plastik_army [--mute] [--cheats | --lan [host-ip] [--port port]]";
+	constexpr const char* usage = "Usage: plastik_army [--mute] [--cheats | --lan [host-ip] [--coop] [--port port]]";
 	// Audio is independent of game mode and may be disabled anywhere on the command line.
 	bool mute = false, cheats = false;
 	int count = 1;
@@ -16,6 +16,7 @@ int main(int argc, char** argv)
 	{
 		if (std::string_view(argv[i]) == "--mute") mute = true;
 		else if (std::string_view(argv[i]) == "--cheats") cheats = true;
+		else if (std::string_view(argv[i])=="--coop") options.coop = true;
 		else argv[count++] = argv[i];
 	}
 	argc = count;
@@ -54,6 +55,11 @@ int main(int argc, char** argv)
 				return 2;
 			}
 		}
+	}
+	if (options.coop && options.mode!=MultiplayerOptions::Mode::Host)
+	{
+		std::fputs("--coop requires a LAN host. Clients inherit the team layout.\n",stderr);
+		return 2;
 	}
 	try
 	{
