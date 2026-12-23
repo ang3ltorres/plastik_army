@@ -488,13 +488,13 @@ static void manualDefenses(Game& game)
 static void vehicleSights(Game& game)
 {
 	auto& m = game.mission;
-	for (auto kind : {VehicleKind::Tank,VehicleKind::Jeep,VehicleKind::Huey,VehicleKind::Plane})
+	int lane = 0;
+	for (auto kind : {VehicleKind::Tank,VehicleKind::Jeep,VehicleKind::Huey,VehicleKind::Plane,VehicleKind::Halftrack})
 	{
 		const auto altitude = fleet[unsigned(kind)].altitude;
-		constexpr float lanes[]{-13,0,13,26};
-		const simplegl::Vec3 start{lanes[unsigned(kind)],altitude,113};
-		m.Deploy(0,{kind},start,start);
-		game.ToggleControl(4+int(kind));
+		const simplegl::Vec3 start{-13.f+float(lane++)*13,altitude,113};
+		const auto* unit = m.Deploy(0,{kind},start,start);
+		game.ToggleControl(int(unit-m.roster.data()));
 		auto& rig = *game.vehicle;
 		assert(rig.kind==kind);
 		m.Local().buttons = Player::Aim;
@@ -566,7 +566,7 @@ static void sharedSeats(Game& game)
 	auto& driver = *m.pilots[0];
 	auto& gunner = *m.pilots[1];
 	auto& extra = *m.pilots[2];
-	for (auto kind : {VehicleKind::Tank,VehicleKind::Jeep,VehicleKind::Plane,VehicleKind::Bulldozer})
+	for (auto kind : {VehicleKind::Tank,VehicleKind::Jeep,VehicleKind::Plane,VehicleKind::Halftrack,VehicleKind::Bulldozer})
 	{
 		const int slot = 4;
 		const simplegl::Vec3 start{0,0,90};

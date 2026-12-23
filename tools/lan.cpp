@@ -253,10 +253,22 @@ static void CrewCommands(Game& game)
 	{
 		assert(heli.crew[0]->pilot==m.pilots[m.Side()*4+1].get());
 		if (role>=2) game.Submit({Action::Release});
+		if (!role)
+		{
+			const auto garage = int(m.armies[m.Side()].Site(Facility::Garage).building);
+			game.Submit({Action::Train,Recruitment::garageCode,garage});
+			// Neither a duplicate upgrade nor an early Dumdum can slip through.
+			game.Submit({Action::Train,Recruitment::garageCode,garage});
+			game.Submit({Action::Train,int(VehicleKind::Dumdum),garage});
+			game.Submit({Action::Train,int(VehicleKind::Halftrack),garage});
+		}
 	}
 	if (m.ticks==860 && role==1) game.Submit({Action::Shoot});
 	if (m.ticks==960)
 	{
+		const auto& line = m.armies[m.Side()].Site(Facility::Garage);
+		assert(!line.upgraded && line.queue.size()==2 && line.queue[0].Code()==Recruitment::garageCode);
+		assert(line.queue[1].vehicle==VehicleKind::Halftrack);
 		const auto& runner = m.roster[unsigned(first+5)];
 		assert(!runner.ammoGoal && runner.Actor().magazines==ArmyMen::reserves);
 		const auto& patient = m.roster[unsigned(first+6)];
@@ -303,6 +315,7 @@ int main(int argc,char** argv)
 			runner.rounds = runner.magazines = 0;
 			const float z = side ? -104.f : 104.f;
 			m.Construct(side,Structure::Clinic,{-28,0,z});
+			m.Construct(side,Structure::Garage,{44,0,z});
 			const simplegl::Vec3 guard{-10,0,z};
 			m.Deploy(side,{},guard,guard)->Actor().health = 1;
 			m.RefreshRoutes();
