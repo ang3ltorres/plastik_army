@@ -73,7 +73,7 @@ void Mission::SetCrew(SquadMember& member, Tank* tank)
 	Park(*member.soldier);
 }
 
-Mission::Mission(Map& world, WeaponView& weapons, unsigned count) :
+Mission::Mission(Map& world, unsigned count) :
 	map(world), tracks(map.navigation)
 {
 	// A tank needs clearance to turn at every waypoint. Inflate static obstacles once.
@@ -99,7 +99,7 @@ Mission::Mission(Map& world, WeaponView& weapons, unsigned count) :
 	RefreshRoutes();
 	for (unsigned slot=0;slot<count;++slot)
 	{
-		pilots.push_back(std::make_unique<Player>(map.physics,weapons,Team(slot%4)));
+		pilots.push_back(std::make_unique<Player>(map.physics,Team(slot%4)));
 		pilots.back()->character.set_external_position({0,-120,0});
 	}
 	for (unsigned i = 0; i < roster.size(); ++i)
@@ -741,7 +741,7 @@ void Mission::Act(int index)
 	else
 	{
 		if (!ArmyMen::StanceFor(unit.motion).upright) (void)unit.TrySetMotion(Motion::Standing);
-		if (unit.equipped_weapon==Weapon::None && unit.rank!=Rank::Sweeper)
+		if (unit.rank==Rank::Sarge && unit.equipped_weapon==Weapon::None)
 			unit.Equip(Spec(unit.rank).weapon);
 		const auto motion = distance < 0.9f ? Motion::Standing : distance < 12 ? Motion::Walking : Motion::Running;
 		unit.motion = motion;

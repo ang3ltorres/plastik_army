@@ -38,34 +38,37 @@ static_assert(std::size(infantry)==unsigned(Rank::Sarge)+1);
 // Drivers and fallen soldiers follow the same compact ten-body physics rig.
 struct Uniform
 {
+	using Pose = std::array<simplegl::Mat4,10>;
+	Pose seated, crouching, prone;
+	const Pose& Stance(Motion motion) const { return motion==Motion::Crouch ? crouching : prone; }
+	void BuildPoses(const std::array<simplegl::Vec3,10>& centers, bool captain);
 	simplegl::AnimatedMesh asset;
-	simplegl::Mesh3D body, hands, emptyHands;
+	simplegl::Mesh3D body, hands, emptyHands, unarmed, gear;
+	simplegl::Vec3 Wrist(std::span<const simplegl::Mat4> pose) const;
 	struct Anchor { unsigned joint; simplegl::Vec3 center, target; bool wrist; };
 	std::vector<Anchor> anchors;
 	static simplegl::Color Tint(simplegl::Color team);
 	std::array<unsigned,simplegl::max_skin_joints> bones{};
-	void Split(simplegl::Renderer3D& renderer, const simplegl::MeshData& source);
+	void Split(simplegl::Renderer3D& renderer, const simplegl::MeshData& source, bool captain);
 	std::array<unsigned,4> actions{};
-	void Load(simplegl::Renderer3D& renderer, const char* path);
+	void Load(simplegl::Renderer3D& renderer, const char* path, bool captain = false);
 	void DrawPose(const DrawContext& context, const simplegl::Mat4& root, simplegl::Color tint,
-		std::span<const simplegl::Mat4,10> physics, float dissolve = 0, bool local = false) const;
+		std::span<const simplegl::Mat4,10> physics, float dissolve = 0, bool driver = false) const;
 };
 
 struct SoldierModel
 {
-	SoldierModel(simplegl::Renderer3D& renderer, const char* path);
-	simplegl::AnimatedMesh asset;
+	SoldierModel(simplegl::Renderer3D& renderer, const std::string& assets);
+	static unsigned Equipment(Rank rank, Weapon weapon);
+	const Uniform& Kit(unsigned index) const { return index==uniforms.size() ? flame : uniforms[index]; }
 	Uniform flame;
 	std::array<Uniform,std::size(infantry)> uniforms;
-	std::array<std::size_t, 5> clips;
-	std::size_t grip;
-	std::array<simplegl::Mat4,10> seated;
 };
 
 struct SoldierAnimation
 {
 	void Draw(const DrawContext& context, const SoldierModel& model, const simplegl::Mat4& body,
-		simplegl::Color tint, Weapon equipped, Motion motion, float kick, Rank rank, float shotAge, bool local = false);
+		simplegl::Color tint, Weapon equipped, Motion motion, Rank rank, float shotAge, bool local = false);
 	Motion current = Motion::Standing;
 	Motion previous = Motion::Standing;
 	double changed = -1;
@@ -134,7 +137,7 @@ struct PlayerView
 class Player final : public ArmyMen
 {
 public:
-	Player(simplegl::PhysicsWorld& world, WeaponView& view, Team team);
+	Player(simplegl::PhysicsWorld& world, Team team);
 
 	void Move(float advance, float strafe, bool running);
 	void ClearInput() noexcept;
@@ -148,7 +151,6 @@ public:
 	[[nodiscard]] simplegl::Vec3 Forward() const;
 
 	bool mounted{};
-	WeaponView& weapon_view;
 	int controlled = -1;
 	// Keep a building index because new construction can move the vector.
 	std::optional<std::size_t> defense;

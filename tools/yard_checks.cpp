@@ -420,6 +420,27 @@ static void Recovery(Game& game)
 	assert(!army.plastik && orders.size()==1 && orders[0].vehicle==VehicleKind::Truck);
 }
 
+// Freeze the camera and animation clock so a changed uniform or gun shows
+// up in the framebuffer even if the simulation still reports the same rank.
+static auto Portrait(Game& game, const Marksman& unit)
+{
+	using namespace simplegl;
+	const auto size = game.renderer.framebuffer_size();
+	std::vector<Color> pixels(std::size_t(size.width)*size.height);
+	const Vec3 eye{2,1.5f,-2};
+	const auto vp = perspective(.9f,float(size.width)/float(size.height),.05f,6)*look_at(eye,{0,1,0});
+	const PhongLighting light{.ambient=.9f};
+	game.renderer.begin({0,0,0});
+	SoldierAnimation pose;
+	pose.current = unit.motion;
+	pose.Draw({game.scene,vp,eye,light,1,{},10},unit.model,{},TeamColor(unit.team),
+		unit.equipped_weapon,unit.motion,unit.rank,unit.shotAge);
+	game.renderer.read_pixels(pixels);
+	game.renderer.end();
+	assert(std::ranges::count_if(pixels,[](Color c) { return c.g>20; })>100);
+	return pixels;
+}
+
 static void Specialists(Game& game)
 {
 	auto& m = game.mission;
@@ -448,11 +469,22 @@ static void Specialists(Game& game)
 		auto& member = m.roster[4+i];
 		auto& unit = *member.soldier;
 		assert(unit.rank==rank && unit.equipped_weapon==spec.weapon && unit.health==spec.health);
+		const auto before = Portrait(game,unit);
 		game.ToggleControl(4+int(i));
 		assert(m.Local().rank==rank && m.Local().equipped_weapon==spec.weapon);
+		// Exercise both local number keys and commands from a remote peer.
+		for (int slot=0;slot<int(std::size(arsenal));++slot)
+		{
+			SDL_Event key{.type=SDL_EVENT_KEY_DOWN};
+			key.key.scancode = slot ? SDL_Scancode(SDL_SCANCODE_1+slot-1) : SDL_SCANCODE_0;
+			game.MissionEvent(key);
+			game.Execute(0,{Action::Equip,slot});
+			assert(m.Local().equipped_weapon==spec.weapon && m.Local().rounds==Spec(spec.weapon).capacity);
+		}
 		game.Draw();
 		game.ToggleControl();
-		assert(member.soldier->rank==rank && member.Alive());
+		assert(unit.rank==rank && member.Alive() && unit.equipped_weapon==spec.weapon);
+		assert(Portrait(game,unit)==before);
 		const float range = rank==Rank::Grenadier ? 21.f : 49.f;
 		const auto shot = unit.FireRifle({0,1.6f,0},{0,-.6f,-range},true,m.map.rifle_random,true);
 		assert(bool(shot)==(rank!=Rank::Sweeper));
@@ -464,6 +496,15 @@ static void Specialists(Game& game)
 			assert(std::abs(y-1)<.02f && t<gun.range/gun.speed);
 		}
 	}
+	auto& sarge = *m.roster[0].soldier;
+	const auto pistol = Portrait(game,sarge);
+	game.ToggleControl(0);
+	SDL_Event key{.type=SDL_EVENT_KEY_DOWN};
+	key.key.scancode = SDL_SCANCODE_3;
+	game.MissionEvent(key);
+	game.ToggleControl();
+	assert(sarge.rank==Rank::Sarge && sarge.equipped_weapon==Weapon::Bazooka);
+	assert(Portrait(game,sarge)!=pistol);
 }
 
 static void Recoil(Game& game)
@@ -582,7 +623,7 @@ static void Medic(Game& game)
 static void ArcFire(Game& game)
 {
 	auto& m = game.mission;
-	game.ToggleControl(1);
+	game.ToggleControl(0);
 	auto& p = m.Local();
 	p.character.respawn({0,0,117});
 	p.yaw = 0;

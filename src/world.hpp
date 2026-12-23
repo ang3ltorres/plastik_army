@@ -18,7 +18,6 @@ struct DrawContext
 	const simplegl::PhongLighting& light;
 	float interpolation;
 	std::optional<simplegl::DistanceFog> fog;
-	const WeaponView& weapon_view;
 	double seconds{};
 
 	void DrawMesh(const simplegl::Mesh3D& mesh, const simplegl::Mat4& transform,

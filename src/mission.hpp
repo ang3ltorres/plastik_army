@@ -296,7 +296,7 @@ struct Mission
 	void Warn(unsigned side, Alarm::Kind kind, simplegl::Vec3 point);
 	void HitVehicle(Tank& vehicle, Team attacker, int damage);
 
-	explicit Mission(Map& world, WeaponView& weapons, unsigned count);
+	explicit Mission(Map& world, unsigned count);
 	void Tick(float dt);
 	void Capture();
 	Pickup Stock(int id) const;

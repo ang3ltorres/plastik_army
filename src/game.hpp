@@ -118,7 +118,6 @@ public:
 	simplegl::Renderer3D scene;
 	Map map;
 	Minimap minimap;
-	WeaponView weapons;
 	Mission mission;
 	HudFont label;
 	HudFont hud_font;

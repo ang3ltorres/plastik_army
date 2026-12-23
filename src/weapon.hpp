@@ -9,31 +9,28 @@
 
 struct DrawContext;
 struct Mission;
-class Player;
-struct SoldierModel;
 
 enum class Weapon { None, Rifle, Auto, Bazooka, Frag, Flame, Mortar, M60, Sniper, Sidearm };
 
 struct WeaponSpec
 {
 	const char* name;
-	const char* mesh;
 	int capacity;
 	bool automatic;
 	float interval, speed, range, gravity{}, blast{};
 };
 
 inline constexpr WeaponSpec arsenal[]{
-	{"Unarmed", "", 0, false, 0, 0, 0},
-	{"M16 Semi-Rifle", "rifle", 30, false, .16f, 80, 80},
-	{"M16 Auto-Rifle", "rifle", 30, true, .10f, 80, 80},
-	{"M1 Bazooka", "bazooka", 1, false, .8f, 45, 120, 0, 6},
-	{"FRAG Grenade", "frag", 1, false, .6f, 20, 65, 14, 7},
-	{"Flamethrower", "flame", 60, true, .06f, 27, 14, 0, 1.8f},
-	{"Mortar", "mortar", 1, false, 1, 36, 180, 15, 9},
-	{"M-60", "m60", 60, true, .13f, 95, 105},
-	{"Sniper rifle", "rifle", 5, false, 1.65f, 155, 140},
-	{"Sarge pistol", "rifle", 12, false, .23f, 96, 85}
+	{"Unarmed", 0, false, 0, 0, 0},
+	{"M16 Semi-Rifle", 30, false, .16f, 80, 80},
+	{"M16 Auto-Rifle", 30, true, .10f, 80, 80},
+	{"M1 Bazooka", 1, false, .8f, 45, 120, 0, 6},
+	{"FRAG Grenade", 1, false, .6f, 20, 65, 14, 7},
+	{"Flamethrower", 60, true, .06f, 27, 14, 0, 1.8f},
+	{"Mortar", 1, false, 1, 36, 180, 15, 9},
+	{"M-60", 60, true, .13f, 95, 105},
+	{"Sniper rifle", 5, false, 1.65f, 155, 140},
+	{"Sarge pistol", 12, false, .23f, 96, 85}
 };
 
 constexpr const WeaponSpec& Spec(Weapon id) { return arsenal[unsigned(id)]; }
@@ -129,14 +126,4 @@ struct ShotEffects
 	std::array<Impact, capacity> impacts{};
 	std::size_t impact_count{};
 	std::size_t next{};
-};
-
-struct WeaponView
-{
-	WeaponView(simplegl::Renderer3D& scene, const char* rifle_path);
-	void Draw(simplegl::Renderer& renderer, simplegl::Renderer3D& scene, const SoldierModel& model,
-		const Player& user, float aspect, bool aiming) const;
-	void DrawHeld(const DrawContext& context, Weapon equipped, simplegl::Color tint, const simplegl::Mat4& body) const;
-
-	std::array<simplegl::Mesh3D,std::size(arsenal)> meshes;
 };

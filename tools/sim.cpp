@@ -48,6 +48,17 @@ static void checks(Game& game)
 	game.ToggleControl(0);
 	assert(game.mission.Local().rank==Rank::Sarge && game.mission.Local().health==12);
 	game.mission.Local().Hit();
+	for (int id=1; id<=9; ++id)
+	{
+		game.Submit({Action::Equip,id});
+		assert(m.Local().equipped_weapon==Weapon(id));
+		assert(game.mission.Local().rounds==arsenal[id].capacity);
+		game.mission.Local().Tick(2);
+		const auto shot = game.mission.Local().FireRifle({0,1,0},{0,0,-10},false,game.map.rifle_random);
+		assert(shot && shot->weapon==Weapon(id) && shot->direction.z<0);
+		game.mission.Local().Tick(2);
+		game.Draw();
+	}
 	game.mission.Local().Equip(Weapon::None);
 	game.ToggleControl();
 	for (int i=0;i<12;++i) game.MissionStep(1.f/60);
@@ -64,16 +75,8 @@ static void checks(Game& game)
 	assert(m.Local().controlled==1 && !unit.Active() && game.mission.Local().health==3 && game.mission.Local().rounds==9);
 	game.Fire(m.Local(),false);
 	assert(game.mission.Local().rounds==8 && !Spec(Weapon::Rifle).automatic);
-	for (int id=2; id<=8; ++id)
-	{
-		game.mission.Local().Equip(Weapon(id));
-		assert(game.mission.Local().rounds==arsenal[id].capacity);
-		game.mission.Local().Tick(2);
-		const auto shot = game.mission.Local().FireRifle({0,1,0},{0,0,-10},false,game.map.rifle_random);
-		assert(shot && shot->weapon==Weapon(id) && shot->direction.z<0);
-		game.mission.Local().Tick(2);
-		game.Draw();
-	}
+	game.Submit({Action::Equip,int(Weapon::Bazooka)});
+	assert(m.Local().equipped_weapon==Weapon::Rifle);
 	game.mission.Local().Equip(Weapon::Rifle);
 	assert(game.mission.Local().rounds==8);
 	for (int i=0;i<90;++i) game.MissionStep(1.f/60);
@@ -143,14 +146,14 @@ static void teamColors(Game& game)
 	const Vec3 eye{2,1.4f,0};
 	const auto vp = perspective(.85f,aspect,.05f,6)*look_at(eye,{0,1.28f,-.37f});
 	const PhongLighting light{.toward_light={1,1,0},.ambient=.8f};
-	const DrawContext context{game.scene,vp,eye,light,1,{},player.weapon_view,0};
+	const DrawContext context{game.scene,vp,eye,light,1,{},0};
 	for (auto team : default_teams)
 		for (bool direct : {false,true})
 		{
 			player.team = team;
 			game.renderer.begin({0,0,0});
 			if (direct) player.DrawFirstPerson(game.map.soldier,game.renderer,game.scene,aspect,false);
-			else player.weapon_view.DrawHeld(context,Weapon::Rifle,TeamColor(team),{});
+			else player.animation.Draw(context,game.map.soldier,{},TeamColor(team),Weapon::Rifle,Motion::Standing,Rank::Grunt,10);
 			game.renderer.read_pixels(pixels);
 			game.renderer.end();
 			long r=0,g=0,b=0;
@@ -166,7 +169,7 @@ static void teamColors(Game& game)
 	const Vec3 above{0,18,10};
 	const auto overview = perspective(.88f,aspect,.1f,50)*look_at(above,{});
 	const PhongLighting flat{.ambient=1,.diffuse=0,.specular=0};
-	const DrawContext world{game.scene,overview,above,flat,1,{},player.weapon_view,0};
+	const DrawContext world{game.scene,overview,above,flat,1,{},0};
 	const auto check = [&](simplegl::Color tint, auto draw) {
 		game.renderer.begin({0,0,0});
 		draw();
@@ -195,7 +198,7 @@ static void teamColors(Game& game)
 		for (auto& building : game.map.structures)
 			check(TeamColor(team),[&]{ building.Draw(world,game.map.cube,{},TeamColor(team),0,false); });
 		SoldierAnimation animation;
-		check(Uniform::Tint(TeamColor(team)),[&]{ animation.Draw(world,game.map.soldier,{},TeamColor(team),Weapon::Rifle,Motion::Standing,0,Rank::Grunt,100); });
+		check(Uniform::Tint(TeamColor(team)),[&]{ animation.Draw(world,game.map.soldier,{},TeamColor(team),Weapon::Rifle,Motion::Standing,Rank::Grunt,100); });
 	}
 	std::puts("Soldiers, rifles, all vehicles and buildings match all four teams");
 }
@@ -414,7 +417,7 @@ static void manualDefenses(Game& game)
 	using simplegl::Vec3;
 	auto& m = game.mission;
 	auto& player = m.Local();
-	m.pilots.push_back(std::make_unique<Player>(game.map.physics,game.weapons,Team::Green));
+	m.pilots.push_back(std::make_unique<Player>(game.map.physics,Team::Green));
 	auto& ally = *m.pilots.back();
 	const auto original = m.armies[0].strength;
 	game.Execute(0,{Action::TakeDefense,0}); // A generator has no gun.
@@ -558,7 +561,7 @@ static void sharedSeats(Game& game)
 {
 	auto& m = game.mission;
 	for (int i=1;i<3;++i)
-		m.pilots.push_back(std::make_unique<Player>(game.map.physics,game.weapons,Team::Green));
+		m.pilots.push_back(std::make_unique<Player>(game.map.physics,Team::Green));
 	m.ConfigureTeams(true);
 	m.SetParticipants(7);
 	auto& driver = *m.pilots[0];
@@ -930,7 +933,7 @@ static auto jeepPixels(Game& game, const Tank& jeep)
 	const auto view = perspective(.6f,float(size.width)/float(size.height),.1f,15)*look_at(eye,target);
 	std::vector<Color> pixels(std::size_t(size.width)*size.height);
 	game.renderer.begin({0,0,0});
-	jeep.Draw({game.scene,view,eye,{},1,{},game.mission.Local().weapon_view,0});
+	jeep.Draw({game.scene,view,eye,{},1,{},0});
 	game.renderer.read_pixels(pixels);
 	game.renderer.end();
 	return pixels;

@@ -392,9 +392,8 @@ void Tank::Draw(const DrawContext& context) const
 	{
 		// The occupant follows the hull, independently of the gun traverse.
 		const auto* driver = crew[0]->soldier;
-		const auto& model = driver->model;
+		const auto& uniform = driver->model.uniforms[unsigned(driver->rank)];
 		const auto body = matrices[0]*simplegl::translation({-.378f,.79f,.435f});
-		context.renderer.draw_lit(model.asset.mesh,body,context.view_projection,context.eye,
-			context.light,TeamColor(driver->team),true,context.fog,model.seated);
+		uniform.DrawPose(context,body,TeamColor(driver->team),uniform.seated,0,true);
 	}
 }

@@ -159,11 +159,13 @@ static void CrewCommands(Game& game)
 	{
 		assert(me.controlled>=0 && me.mounted);
 		assert(heli.crew[role]->pilot==&me);
+		if (role>=2) game.Submit({Action::Equip,int(Weapon::Bazooka)});
 		game.Submit({Action::Input,role==0 ? int(Player::ForwardKey|Player::Fire) : 0,-1,0,me.yaw,0});
 	}
 	if (m.ticks==580)
 	{
 		assert(heli.shells==heli.spec.capacity && heli.patrol.position.y>1);
+		if (role>=2) assert(me.equipped_weapon==Weapon::Rifle);
 		if (role) game.Submit({Action::Shoot});
 	}
 	if (m.ticks==660)

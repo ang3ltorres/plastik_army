@@ -3,10 +3,9 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
-#include <filesystem>
 #include <stdexcept>
 
-void Uniform::Load(simplegl::Renderer3D& renderer, const char* path)
+void Uniform::Load(simplegl::Renderer3D& renderer, const char* path, bool captain)
 {
 	simplegl::MeshData source;
 	asset = simplegl::load_animated_gltf(renderer,path,&source,true);
@@ -30,7 +29,7 @@ void Uniform::Load(simplegl::Renderer3D& renderer, const char* path)
 		else if (name.ends_with("_root") || name.ends_with("_pelvis")) bone = 0;
 		else bone = 3;
 	}
-	Split(renderer,source);
+	Split(renderer,source,captain);
 }
 
 simplegl::Color Uniform::Tint(simplegl::Color team)
@@ -41,123 +40,131 @@ simplegl::Color Uniform::Tint(simplegl::Color team)
 }
 
 void Uniform::DrawPose(const DrawContext& context, const simplegl::Mat4& root, simplegl::Color tint,
-	std::span<const simplegl::Mat4,10> physics, float dissolve, bool local) const
+	std::span<const simplegl::Mat4,10> physics, float dissolve, bool driver) const
 {
 	// Remap by joint name once on load. No per-instance skeleton or dynamic mesh.
 	const auto& bind = asset.clips[actions[0]].frames;
 	std::array<simplegl::Mat4,simplegl::max_skin_joints> skin;
 	for (unsigned i=0;i<asset.joints.size();++i) skin[i] = physics[bones[i]]*bind[i];
-	context.renderer.draw_lit(local ? body : asset.mesh,root,context.view_projection,context.eye,context.light,Uniform::Tint(tint),false,
+	context.renderer.draw_lit(driver ? unarmed : asset.mesh,root,context.view_projection,context.eye,context.light,Uniform::Tint(tint),false,
 		context.fog,std::span(skin).first(asset.joints.size()),dissolve);
 }
 
-SoldierModel::SoldierModel(simplegl::Renderer3D& renderer, const char* path)
+SoldierModel::SoldierModel(simplegl::Renderer3D& renderer, const std::string& assets)
 {
-	const auto folder = std::filesystem::path(path).parent_path();
 	for (unsigned i=0;i<uniforms.size();++i)
-		uniforms[i].Load(renderer,(folder/("unit_"+std::string(infantry[i].asset)+".glb")).c_str());
-	flame.Load(renderer,(folder/"unit_scorch.glb").c_str());
-	asset = simplegl::load_animated_gltf(renderer,path);
-	constexpr std::array names{"standing", "walking", "running", "crouch", "prone"};
-	for (std::size_t i = 0; i < names.size(); ++i)
-	{
-		const auto clip = std::ranges::find(asset.clips, names[i], &simplegl::AnimationClip::name);
-		if (clip == asset.clips.end()) throw std::runtime_error("Missing Sarge animation");
-		clips[i] = static_cast<std::size_t>(clip - asset.clips.begin());
-	}
-	const auto joint = std::ranges::find(asset.joints, "Grip");
-	if (joint == asset.joints.end()) throw std::runtime_error("Missing Sarge rifle grip");
-	grip = static_cast<std::size_t>(joint - asset.joints.begin());
+		uniforms[i].Load(renderer,(assets+"unit_"+infantry[i].asset+".glb").c_str(),i==unsigned(Rank::Sarge));
+	flame.Load(renderer,(assets+"unit_scorch.glb").c_str());
+}
 
-	// Fold each thigh forward at the hip. The shin and boot translate with
-	// the knee but stay vertical. Share this bind-space pose across jeeps.
-	const auto bend = [](float y,float z,float angle) {
-		return simplegl::translation({0,y,z})*simplegl::rotation_x(angle)*simplegl::translation({0,-y,-z});
+void Uniform::BuildPoses(const std::array<simplegl::Vec3,10>& centers, bool captain)
+{
+	// The RTS rigs have different heights and strides. Fit the missing poses
+	// once per uniform, keeping the leg segments connected at each hinge.
+	using namespace simplegl;
+	constexpr float quarter = std::numbers::pi_v<float>*.5f;
+	const float hip = captain ? 1.05f : .90f;
+	const float shoulder = captain ? 1.61f : 1.43f;
+	const auto bend = [](Vec3 point, float angle) {
+		return translation(point)*rotation_x(angle)*translation(point*-1);
 	};
-	if (asset.joints.size()!=seated.size() || asset.joints[2]!="Head" || grip!=3 || asset.joints[4]!="Thigh.L" || asset.joints[7]!="Thigh.R")
-		throw std::runtime_error("Unexpected Sarge driving rig");
-	seated[grip] = bend(1.414f,0,-.20f);
-	for (unsigned thigh : {4u,7u})
+	seated[3] = bend({0,shoulder,0},.42f);
+	crouching.fill(translation({0,-.42f,0}));
+	prone.fill(translation({0,.23f,0})*rotation_x(-quarter)*translation({0,-hip,0}));
+	prone[2] = translation({0,.36f-shoulder,-.78f});
+	const float lift = std::clamp((shoulder-Wrist(asset.clips[actions[0]].frames).y)*2.f,0.f,1.25f);
+	prone[3] = translation({0,.37f,-.52f})*rotation_x(lift)*translation({0,-shoulder,0});
+	for (unsigned leg : {4u,7u})
 	{
-		seated[thigh] = bend(.93f,.02f,std::numbers::pi_v<float>*.5f);
-		seated[thigh+1] = seated[thigh+2] = simplegl::translation({0,.42f,-.42f});
+		const Vec3 pivot{0,hip,centers[leg].z};
+		const Vec3 knee{0,hip*.53f,centers[leg+1].z};
+		const Vec3 ankle{0,.10f,centers[leg+2].z};
+		const float upper = std::atan2(pivot.z-knee.z,pivot.y-knee.y);
+		const float lower = std::atan2(knee.z-ankle.z,knee.y-ankle.y);
+		const auto flex = [&](Pose& pose,float thigh,float shin,float foot) {
+			pose[leg] = pose[0]*bend(pivot,thigh-upper);
+			pose[leg+1] = pose[leg]*bend(knee,shin-lower-thigh+upper);
+			pose[leg+2] = pose[leg+1]*bend(ankle,foot-shin+lower);
+		};
+		flex(seated,quarter,0,0);
+		const float squat = captain ? .99f : 1.09f;
+		flex(crouching,squat,-squat,0);
+		flex(prone,-.14f,-.04f,0);
 	}
 }
 
-void SoldierAnimation::Draw(const DrawContext& context, const SoldierModel& model, const simplegl::Mat4& body,
-	simplegl::Color tint, Weapon equipped, Motion motion, float kick, Rank rank, float shotAge, bool local)
+unsigned SoldierModel::Equipment(Rank rank, Weapon weapon)
 {
-	if (motion != current)
+	if (rank!=Rank::Sarge || weapon==Weapon::None) return unsigned(rank);
+	if (weapon==Weapon::Auto) return unsigned(Rank::Grunt);
+	if (weapon==Weapon::Flame) return std::size(infantry);
+	return unsigned(std::ranges::find(infantry,weapon,&InfantrySpec::weapon)-std::begin(infantry));
+}
+
+simplegl::Vec3 Uniform::Wrist(std::span<const simplegl::Mat4> pose) const
+{
+	for (const auto& joint : anchors)
+		if (joint.wrist && joint.target.x>0)
+		{
+			const auto m = pose[joint.joint]*simplegl::translation(joint.center);
+			return {m.values[12],m.values[13],m.values[14]};
+		}
+	return {};
+}
+
+void SoldierAnimation::Draw(const DrawContext& context, const SoldierModel& model, const simplegl::Mat4& body,
+	simplegl::Color tint, Weapon equipped, Motion motion, Rank rank, float shotAge, bool local)
+{
+	using namespace simplegl;
+	if (motion!=current)
 	{
 		previous = current;
 		current = motion;
 		changed = context.seconds;
 	}
-	if (motion<=Motion::Running && (local || equipped==Spec(rank).weapon))
-	{
-		const auto& uniform = model.uniforms[unsigned(rank)];
-		const auto& mesh = uniform.asset;
-		std::array<simplegl::Mat4,simplegl::max_skin_joints> palette;
-		auto pose = std::span(palette).first(mesh.joints.size());
-		const double time = context.seconds+phase_offset;
-		const auto animate = [&](Motion state,std::span<simplegl::Mat4> target) {
-			const auto& fire = mesh.clips[uniform.actions[3]];
-			const auto& idle = mesh.clips[uniform.actions[2]];
-			const float rest = float(std::fmod(time,16.0));
-			if (!local && shotAge<fire.duration && equipped!=Weapon::None) fire.sample(shotAge,target);
-			else if (!local && state==Motion::Standing && shotAge>5 && rest<idle.duration) idle.sample(rest,target);
-			else
-			{
-				const auto& clip = mesh.clips[uniform.actions[state==Motion::Walking || state==Motion::Running]];
-				const float rate = state==Motion::Walking ? .74f : state==Motion::Running ? 1.32f : 1.f;
-				clip.sample(float(std::fmod(time*rate,clip.duration)),target);
-			}
-		};
-		animate(current,pose);
-		const float blend = std::clamp(float((context.seconds-changed)/.14),0.f,1.f);
-		if (blend<1 && shotAge>2)
+	const auto& uniform = model.uniforms[unsigned(rank)];
+	const auto& mesh = uniform.asset;
+	std::array<Mat4,max_skin_joints> palette;
+	auto pose = std::span(palette).first(mesh.joints.size());
+	const double time = context.seconds+phase_offset;
+	const auto animate = [&](Motion state,std::span<Mat4> target) {
+		const auto& fire = mesh.clips[uniform.actions[3]];
+		const auto& idle = mesh.clips[uniform.actions[2]];
+		const float rest = float(std::fmod(time,16.0));
+		if (state==Motion::Crouch || state==Motion::Prone)
 		{
-			std::array<simplegl::Mat4,simplegl::max_skin_joints> from;
-			animate(previous,std::span(from).first(pose.size()));
-			for (unsigned i=0;i<pose.size();++i)
-				for (unsigned j=0;j<16;++j)
-					pose[i].values[j]=std::lerp(from[i].values[j],pose[i].values[j],blend);
+			const auto& stance = uniform.Stance(state);
+			const auto& bind = mesh.clips[uniform.actions[0]].frames;
+			for (unsigned i=0;i<target.size();++i) target[i] = stance[uniform.bones[i]]*bind[i];
 		}
-		context.renderer.draw_lit(local ? uniform.body : mesh.mesh,body,context.view_projection,context.eye,context.light,Uniform::Tint(tint),false,context.fog,pose);
-		return;
-	}
-	const auto sample = [&](Motion state, std::span<simplegl::Mat4> pose) {
-		const auto& clip = model.asset.clips[model.clips[static_cast<std::size_t>(state)]];
-		clip.sample(static_cast<float>(std::fmod(context.seconds + phase_offset, clip.duration)), pose);
+		else if (!local && shotAge<fire.duration && equipped!=Weapon::None) fire.sample(shotAge,target);
+		else if (!local && state==Motion::Standing && shotAge>5 && rest<idle.duration) idle.sample(rest,target);
+		else
+		{
+			const auto& clip = mesh.clips[uniform.actions[state!=Motion::Standing]];
+			const float rate = state==Motion::Walking ? .74f : state==Motion::Running ? 1.32f : 1.f;
+			clip.sample(float(std::fmod(time*rate,clip.duration)),target);
+		}
 	};
-	std::array<simplegl::Mat4, simplegl::max_skin_joints> matrices;
-	auto pose = std::span(matrices).first(model.asset.joints.size());
-	sample(current, pose);
-	// A short crossfade keeps the rifle and body together through stance changes.
-	const float blend = static_cast<float>((context.seconds - changed) / 0.16);
-	if (blend < 1.0f)
+	animate(current,pose);
+	const float blend = std::clamp(float((context.seconds-changed)/.14),0.f,1.f);
+	if (blend<1 && shotAge>2)
 	{
-		std::array<simplegl::Mat4, simplegl::max_skin_joints> from;
-		sample(previous, std::span(from).first(pose.size()));
-		for (std::size_t i = 0; i < pose.size(); ++i)
-			for (std::size_t j = 0; j < 16; ++j)
-				pose[i].values[j] = std::lerp(from[i].values[j], pose[i].values[j], blend);
+		std::array<Mat4,max_skin_joints> from;
+		animate(previous,std::span(from).first(pose.size()));
+		for (unsigned i=0;i<pose.size();++i)
+			for (unsigned j=0;j<16;++j)
+				pose[i].values[j]=std::lerp(from[i].values[j],pose[i].values[j],blend);
 	}
-	// Move the grip and the arms it controls together, around the shoulder.
-	if (equipped != Weapon::None && kick > 0)
-	{
-		auto& grip = pose[model.grip];
-		grip = grip * simplegl::translation({0,1.414f,0.055f*kick})
-			* simplegl::rotation_x(0.10f*kick) * simplegl::translation({0,-1.414f,0});
-	}
-	if (local)
-	{
-		model.uniforms[unsigned(rank)].DrawPose(context,body,tint,std::span(matrices).first<10>(),0,true);
-		return;
-	}
-	context.renderer.draw_lit(model.asset.mesh, body, context.view_projection, context.eye,
-		context.light, tint, true, context.fog, pose);
-	context.weapon_view.DrawHeld(context, equipped, tint, body * pose[model.grip]);
+	// Sarge keeps his own head, uniform and skeleton. Only swap the gun.
+	const bool swap = rank==Rank::Sarge && equipped!=Weapon::Sidearm;
+	const auto& geometry = local ? uniform.body : swap ? uniform.unarmed : mesh.mesh;
+	context.renderer.draw_lit(geometry,body,context.view_projection,context.eye,context.light,Uniform::Tint(tint),false,context.fog,pose);
+	if (local || !swap || equipped==Weapon::None) return;
+	const auto& kit = model.Kit(SoldierModel::Equipment(rank,equipped));
+	const auto bind = std::span(kit.asset.clips[kit.actions[0]].frames).first(kit.asset.joints.size());
+	const auto mount = body*translation(uniform.Wrist(pose)-kit.Wrist(bind));
+	context.renderer.draw_lit(kit.gear,mount,context.view_projection,context.eye,context.light,Uniform::Tint(tint),false,context.fog,bind);
 }
 
 ArmyMen::Stance ArmyMen::StanceFor(Motion state) noexcept
@@ -180,7 +187,8 @@ bool ArmyMen::TrySetMotion(Motion next)
 
 void ArmyMen::Equip(Weapon weapon)
 {
-	if (weapon == equipped_weapon || reload > 0) return;
+	// This is also the authority for replayed LAN and passenger orders.
+	if (rank!=Rank::Sarge || unsigned(weapon)>=std::size(arsenal) || weapon==equipped_weapon || reload>0) return;
 	inventory[unsigned(equipped_weapon)] = {rounds,magazines};
 	const auto ammo = inventory[unsigned(weapon)];
 	equipped_weapon = weapon;
@@ -310,8 +318,8 @@ simplegl::Vec3 Player::ArcTarget(Mission& mission) const
 	return Shot{view.eye,view.direction,team,false,equipped_weapon}.AimPoint(mission);
 }
 
-Player::Player(simplegl::PhysicsWorld& world, WeaponView& view, Team assigned) :
-	ArmyMen(world, {0,-120,0}, assigned), mounted(true), weapon_view(view)
+Player::Player(simplegl::PhysicsWorld& world, Team assigned) :
+	ArmyMen(world, {0,-120,0}, assigned), mounted(true)
 {
 }
 
@@ -388,12 +396,6 @@ void Player::Draw(const DrawContext&) const
 	// Game draws the local body and weapon after the world pass.
 }
 
-void Player::DrawFirstPerson(const SoldierModel& model, simplegl::Renderer& renderer, simplegl::Renderer3D& scene, float aspect, bool aiming) const
-{
-	if (!health) return;
-	weapon_view.Draw(renderer,scene,model,*this,aspect,aiming);
-}
-
 Marksman::Marksman(simplegl::PhysicsWorld& world, const SoldierModel& soldier, Team assigned_team,
 	simplegl::Vec3 position) :
 	ArmyMen(world, position, assigned_team), model(soldier)
@@ -445,5 +447,5 @@ void Marksman::Draw(const DrawContext& context) const
 	const auto body = simplegl::translation(character.feet(context.interpolation))
 		* simplegl::rotation_y(heading + std::numbers::pi_v<float>);
 	animation.Draw(context, model, body,
-		TeamColor(team), equipped_weapon, motion, recoil, rank, shotAge);
+		TeamColor(team), equipped_weapon, motion, rank, shotAge);
 }

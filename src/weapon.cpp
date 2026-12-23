@@ -4,7 +4,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <filesystem>
 
 // Chase sight and live bullets must agree on cover, crew and friendly fire.
 static std::optional<float> Trace(Mission& mission, simplegl::Vec3 origin, simplegl::Vec3 step,
@@ -180,28 +179,6 @@ void ShotEffects::Update(Mission& mission, float seconds)
 			projectile.remaining -= distance;
 		}
 	}
-}
-
-WeaponView::WeaponView(simplegl::Renderer3D& scene, const char* rifle_path)
-{
-	const auto folder = std::filesystem::path(rifle_path).parent_path();
-	for (unsigned i=1; i<meshes.size(); ++i)
-	{
-		if (i == unsigned(Weapon::Auto) || i == unsigned(Weapon::Sniper) || i==unsigned(Weapon::Sidearm)) continue;
-		const auto path = folder / (std::string(arsenal[i].mesh)+".glb");
-		auto data = simplegl::load_gltf(path.c_str(), {.load_normals = true, .load_textures = true});
-		meshes[i] = CreateTeamMesh(scene,data);
-	}
-}
-
-void WeaponView::DrawHeld(const DrawContext& context, Weapon equipped, simplegl::Color tint, const simplegl::Mat4& body) const
-{
-	if (equipped == Weapon::None) return;
-
-	// Match the grip and forearm of the soldier's baked pose.
-	static const auto mount = simplegl::translation({0.043f, 1.28f, -0.37f})
-		* simplegl::rotation_y(0.41f) * simplegl::scaling({0.85f, 0.85f, 0.85f});
-	context.DrawMesh(meshes[unsigned(equipped == Weapon::Auto || equipped == Weapon::Sniper || equipped==Weapon::Sidearm ? Weapon::Rifle : equipped)], body * mount, tint, false);
 }
 
 // An obstruction absorbs the splash. A vehicle's own collider is a valid

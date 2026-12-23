@@ -25,8 +25,7 @@ Game::Game(const MultiplayerOptions& options, bool mute) :
 	scene(renderer),
 	map(scene, asset_directory()),
 	minimap(renderer,scene,map.yard),
-	weapons(scene,(asset_directory()+"rifle.glb").c_str()),
-	mission(map,weapons,multiplayer.Online() ? Multiplayer::capacity : 1),
+	mission(map,multiplayer.Online() ? Multiplayer::capacity : 1),
 	label{asset_directory(),19,1,{},{}},
 	hud_font{asset_directory(),28,1,{},{}},
 	window(SDL_GetWindowFromID(renderer.window_id()))
@@ -246,7 +245,7 @@ void Game::Draw()
 	const auto view_projection = command && !flying ? strategy.Projection(Width()) :
 		simplegl::perspective(flying ? flight.Lens(fov) : fov,aspect,.1f,fog.end_distance)
 		* simplegl::look_at(view.eye, view.eye + view.direction);
-	const DrawContext context{scene, view_projection, view.eye, plastic, interpolation, command && !flying ? std::nullopt : std::optional{fog}, player.weapon_view,
+	const DrawContext context{scene, view_projection, view.eye, plastic, interpolation, command && !flying ? std::nullopt : std::optional{fog},
 		static_cast<double>(frame_start) * 1e-9};
 	map.Draw(context);
 	player.Draw(context);
@@ -260,7 +259,7 @@ void Game::Draw()
 	{
 		if ((pilot.get()==&player && (!flying || flight.progress>.86f)) || pilot->mounted || !pilot->health) continue;
 		auto body = simplegl::translation(pilot->character.feet(interpolation))*simplegl::rotation_y(-pilot->yaw);
-		pilot->animation.Draw(context,map.soldier,body,TeamColor(pilot->team),pilot->equipped_weapon,pilot->motion,pilot->recoil,pilot->rank,pilot->shotAge);
+		pilot->animation.Draw(context,map.soldier,body,TeamColor(pilot->team),pilot->equipped_weapon,pilot->motion,pilot->rank,pilot->shotAge);
 	}
 	DrawMission(context);
 	shot_effects.Draw(context,map.ordnance);
@@ -268,7 +267,7 @@ void Game::Draw()
 	{
 		const auto forward = simplegl::Vec3{std::sin(lookYaw),0,-std::cos(lookYaw)};
 		const auto body = simplegl::translation(view.feet-forward*.27f)*simplegl::rotation_y(-lookYaw);
-		player.animation.Draw(context,map.soldier,body,TeamColor(player.team),Weapon::None,player.motion,0,player.rank,player.shotAge,true);
+		player.animation.Draw(context,map.soldier,body,TeamColor(player.team),player.equipped_weapon,player.motion,player.rank,player.shotAge,true);
 		player.DrawFirstPerson(map.soldier,renderer,scene,aspect,aiming);
 	}
 	if (!flying) DrawPanel(context);

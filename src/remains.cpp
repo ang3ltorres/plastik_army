@@ -27,34 +27,31 @@ static Vec3 Scatter(std::minstd_rand& random, float speed)
 
 void Map::Fall(Vec3 feet, float yaw, Motion motion, Team team, Vec3 hit, Rank rank)
 {
-	// Centers and pivots are in the Sarge mesh's bind space. Both arms share
-	// the Grip joint in this rig. The weapon follows the arm.
+	// Shared physical regions map to each uniform's own skinned joints.
 	struct Bone
 	{
-		const char* name;
 		int parent;
 		Vec3 center, half, pivot;
 		float mass, swing;
 	};
 	static constexpr Bone bones[]{
-		{"Hips",-1,{0,0.93f,0.02f},{0.15f,0.10f,0.12f},{},4,0},
-		{"Spine",0,{0,1.26f,0},{0.18f,0.25f,0.13f},{0,1,0.01f},7,0.52f},
-		{"Head",1,{0,1.66f,-0.02f},{0.14f,0.14f,0.15f},{0,1.535f,-0.01f},2,0.55f},
-		{"Grip",1,{0,1.29f,-0.22f},{0.23f,0.09f,0.17f},{0,1.414f,0},3,1.15f},
-		{"Thigh.L",0,{0.088f,0.72f,0.02f},{0.08f,0.2f,0.09f},{0.088f,0.93f,0.02f},3,1.05f},
-		{"Shin.L",4,{0.088f,0.30f,0.03f},{0.07f,0.2f,0.07f},{0.088f,0.51f,0.02f},2,1.18f},
-		{"Boot.L",5,{0.088f,0.07f,-0.025f},{0.08f,0.07f,0.13f},{0.088f,0.095f,0.045f},1,0.38f},
-		{"Thigh.R",0,{-0.088f,0.72f,0.02f},{0.08f,0.2f,0.09f},{-0.088f,0.93f,0.02f},3,1.05f},
-		{"Shin.R",7,{-0.088f,0.30f,0.03f},{0.07f,0.2f,0.07f},{-0.088f,0.51f,0.02f},2,1.18f},
-		{"Boot.R",8,{-0.088f,0.07f,-0.025f},{0.08f,0.07f,0.13f},{-0.088f,0.095f,0.045f},1,0.38f}
+		{-1,{0,0.93f,0.02f},{0.15f,0.10f,0.12f},{},4,0},
+		{0,{0,1.26f,0},{0.18f,0.25f,0.13f},{0,1,0.01f},7,0.52f},
+		{1,{0,1.66f,-0.02f},{0.14f,0.14f,0.15f},{0,1.535f,-0.01f},2,0.55f},
+		{1,{0,1.29f,-0.22f},{0.23f,0.09f,0.17f},{0,1.414f,0},3,1.15f},
+		{0,{0.088f,0.72f,0.02f},{0.08f,0.2f,0.09f},{0.088f,0.93f,0.02f},3,1.05f},
+		{4,{0.088f,0.30f,0.03f},{0.07f,0.2f,0.07f},{0.088f,0.51f,0.02f},2,1.18f},
+		{5,{0.088f,0.07f,-0.025f},{0.08f,0.07f,0.13f},{0.088f,0.095f,0.045f},1,0.38f},
+		{0,{-0.088f,0.72f,0.02f},{0.08f,0.2f,0.09f},{-0.088f,0.93f,0.02f},3,1.05f},
+		{7,{-0.088f,0.30f,0.03f},{0.07f,0.2f,0.07f},{-0.088f,0.51f,0.02f},2,1.18f},
+		{8,{-0.088f,0.07f,-0.025f},{0.08f,0.07f,0.13f},{-0.088f,0.095f,0.045f},1,0.38f}
 	};
 	Remains effect;
 	effect.origin = feet;
 	effect.rank = rank;
 	effect.worth = 12;
 	effect.tint = TeamColor(team);
-	const auto& clip = soldier.asset.clips[soldier.clips[unsigned(motion)]];
-	clip.sample(0,effect.transforms);
+	if (motion==Motion::Crouch || motion==Motion::Prone) effect.transforms = soldier.uniforms[unsigned(rank)].Stance(motion);
 	const auto root = translation(feet+Vec3{0,0.08f,0})*rotation_y(yaw);
 	const auto launch = hit+Vec3{0,Roll(debrisRandom,2.2f,3.8f),0}+Scatter(debrisRandom,0.85f);
 	const auto tumble = cross({0,1,0},hit)*1.6f+Scatter(debrisRandom,3.f);
@@ -62,7 +59,6 @@ void Map::Fall(Vec3 feet, float yaw, Motion motion, Team team, Vec3 hit, Rank ra
 	for (unsigned i=0; i<parts.size(); ++i)
 	{
 		const auto& bone = bones[i];
-		if (soldier.asset.joints[i] != bone.name) throw std::logic_error("unexpected soldier ragdoll rig");
 		const auto world = root*effect.transforms[i];
 		auto& part = parts[i];
 		part.pose = world*translation(bone.center);

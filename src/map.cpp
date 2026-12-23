@@ -46,7 +46,7 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets) :
 	physics(4096u, yard.field.mesh()),
 	navigation(yard.field, {-200,0,-200},201,201,2.f),
 	cube(renderer.create_mesh(make_unit_cube())),
-	soldier(renderer, (assets + "sarge.glb").c_str()),
+	soldier(renderer,assets),
 	tank(renderer, (assets + "tank.glb").c_str(),DriveType::Tracks)
 {
 	yard.Load(renderer,physics,assets);
