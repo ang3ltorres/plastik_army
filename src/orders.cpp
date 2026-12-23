@@ -59,14 +59,12 @@ void Game::Formation(int side, Command command)
 	for (int i=side*Mission::squad;i<(side+1)*Mission::squad;++i)
 		if (chosen(i)) ++n;
 	if (!n) { m.Notify("Select troops first"); return; }
-	// Leave the center of the formation clear for the flag carrier.
 	int slot = 0, vehicleSlot = 0;
 	FormationRoutes outbound[2], inbound[2];
 	for (int i=side*Mission::squad; i<(side+1)*Mission::squad; ++i)
 	{
 		auto& u = m.roster[unsigned(i)];
 		if (!chosen(i)) continue;
-		if (!m.Captain(i) && n > 1 && m.Carrying(i)) continue;
 		simplegl::Vec3 offset{};
 		if (n > 1)
 		{
@@ -161,6 +159,8 @@ static void StrategicOrder(Game& game, int side, Command command)
 	{
 		const auto type = Structure(arg);
 		if (m.Build(side,point,type,false,command.Mask(),unsigned(command.target))) m.Notify("Bulldozer dispatched");
+		else if (type==Structure::HQ)
+			m.Notify(!m.Open() ? "The ramps are still closed" : m.hill>=0 ? "A hill HQ already stands" : "Select a free bulldozer   /   Need 75 PLASTIK");
 		else if (type==Structure::Depot && m.DepotCount(point)>=Mission::depotLimit)
 			m.Notify("This plot already has four depots");
 		else if (type>=Structure::Garage && army.Site(SiteType(type)).built) m.Notify("You already have this building");

@@ -24,7 +24,7 @@ Vec3 Mission::Center(int tile)
 bool Mission::Buy(int side, Vec3 p, bool preview)
 {
 	const int tile = Tile(p);
-	if (tile < 0 || owners[unsigned(tile)] >= 0 || armies[unsigned(side)].plastik < 25) return false;
+	if (tile<0 || (std::abs(Center(tile).x)<20 && std::abs(Center(tile).z)<20) || owners[unsigned(tile)] >= 0 || armies[unsigned(side)].plastik < 25) return false;
 	for (int neighbor : {tile-1,tile+1,tile-columns,tile+columns})
 	{
 		if (neighbor < 0 || neighbor >= int(owners.size()) || std::abs(neighbor%columns-tile%columns)>1 ||
@@ -62,9 +62,18 @@ bool Mission::CanBuild(int side, Vec3 point, Structure type, const SquadMember* 
 {
 	const Vec3 p = map.yard.Surface(Snap(point,type));
 	const auto& force = armies[unsigned(side)];
-	if (force.eliminated || type==Structure::HQ) return false;
+	if (force.eliminated) return false;
 	const bool paid = worker && worker->work;
 	if (!paid && force.plastik < Cost(type)) return false;
+	if (type==Structure::HQ)
+	{
+		// The summit is neutral. Several rival dozers can race to pour a
+		// foundation. Only the first completed post controls the clock.
+		if (!Open() || hill>=0 || p.x!=0 || p.z!=0) return false;
+		return !std::ranges::any_of(roster,[&](const auto& u) {
+			return &u!=worker && u.work && u.work->type==Structure::HQ && int(u.soldier->team)==side;
+		});
+	}
 	if (type==Structure::Depot && DepotCount(p)>=depotLimit) return false;
 	const bool factory = type>=Structure::Garage;
 	const float radius = HalfFootprint(type);
@@ -165,7 +174,11 @@ void Mission::Work(SquadMember& member, float dt)
 {
 	auto& job = *member.work;
 	const auto side = unsigned(member.soldier->team);
-	if (owners[unsigned(Tile(job.point))]!=int(side)) { CancelWork(member); return; }
+	if (job.type==Structure::HQ ? hill>=0 : owners[unsigned(Tile(job.point))]!=int(side))
+	{
+		CancelWork(member);
+		return;
+	}
 	if (Range(member.Position(),member.order.goal)>1.1f) return;
 	job.elapsed += dt;
 	if (job.elapsed<job.Duration()) return;
@@ -174,7 +187,9 @@ void Mission::Work(SquadMember& member, float dt)
 	Construct(side,job.type,job.point,turns);
 	member.work.reset();
 	RefreshRoutes();
-	if (side==Side()) Notify("Construction complete");
+	sounds.push_back({SoundEvent::Complete,member.Position()});
+	if (hill>=0 && buildings.size()==unsigned(hill)+1) Plan();
+	else if (side==Side()) Notify("Construction complete");
 }
 
 void Mission::Construct(unsigned side, Structure type, Vec3 p, unsigned turns)
@@ -189,6 +204,13 @@ void Mission::Construct(unsigned side, Structure type, Vec3 p, unsigned turns)
 	{
 		++depots[unsigned(Tile(p))];
 		++force.depotsBuilt;
+	}
+	if (building.OnHill())
+	{
+		hill = int(buildings.size())-1;
+		holdTicks = 0;
+		Notify(side==Side() ? "Hill HQ complete   /   Defend for 4 minutes" : "Enemy hill HQ   /   Destroy it to reset the clock");
+		return;
 	}
 	if (!building.Production()) return;
 	auto& site = force.Site(SiteType(type));
@@ -253,6 +275,15 @@ void Mission::DamageBuilding(std::size_t index, int damage)
 		for (const auto& order : site.queue) force.plastik += order.Cost();
 		site = {};
 	}
+	if (b.OnHill())
+	{
+		hill = -1;
+		holdTicks = 0;
+		RefreshRoutes();
+		Plan();
+		Notify("Hill HQ destroyed   /   The summit is open");
+		return;
+	}
 	if (b.type==Structure::HQ)
 	{
 		Eliminate(unsigned(b.side));
@@ -301,7 +332,7 @@ void Mission::Rebuild(unsigned side)
 		return;
 	}
 	if (!Builder(side)) return;
-	const auto home = map.flags[side].home;
+	const auto home = Map::Home(side);
 	const auto type = !force.sites[0].built ? Structure::Barracks :
 		!force.depotsBuilt ? Structure::Depot : Structure::Clinic;
 	if (type==Structure::Clinic) return;
@@ -344,12 +375,7 @@ void Mission::Eliminate(unsigned side)
 		if (b.type==Structure::Depot) --depots[unsigned(Tile(b.point))];
 	}
 	for (auto& owner : owners) if (owner==int(side)) owner = -1;
-	for (auto& flag : map.flags)
-		if (unsigned(flag.team)==side || (flag.carrier && *flag.carrier/squad==side))
-		{
-			flag.carrier.reset();
-			flag.position = flag.home;
-		}
+	if (King()==int(side)) { hill = -1; holdTicks = 0; }
 	force.sites = {};
 	force.sargeWait = force.boost = 0;
 	force.strength = force.builders = force.purchases = force.depotsBuilt = force.plastik = 0;

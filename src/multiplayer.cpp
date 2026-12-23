@@ -8,7 +8,7 @@
 #include <stdexcept>
 
 using Event = simplegl::NetworkEvent;
-static constexpr unsigned protocol = 0x4b4f5401;
+static constexpr unsigned protocol = 0x4b4f5402;
 static constexpr unsigned maxTick = Mission::limit*60;
 
 // Same-build Linux LAN. Fixed-width, padding-free records, never pointers,
@@ -37,11 +37,11 @@ void Game::Start(unsigned seed)
 	map.debrisRandom.seed(seed+2);
 	sound_random.seed(seed+3);
 	mission.phase = Mission::Phase::Live;
-	strategy.center = map.flags[mission.Side()].home + Front(Facing(mission.Side(),0))*8;
+	strategy.center = Map::Home(mission.Side()) + Front(Facing(mission.Side(),0))*8;
 	strategy.zoom = strategy.targetZoom = 96;
 	strategy.Clamp();
 	multiplayer.started = true;
-	if (multiplayer.Online()) std::fprintf(stderr,"LAN slot %u starting Four Flags\n",mission.localSlot+1);
+	if (multiplayer.Online()) std::fprintf(stderr,"LAN slot %u starting King of the Hill\n",mission.localSlot+1);
 }
 
 void Multiplayer::Submit(Command command)
@@ -99,7 +99,7 @@ void Multiplayer::Receive(Game& game, const Event& event)
 		if (!welcomed)
 		{
 			if (cmd.action!=Action::Welcome || cmd.arg!=int(protocol) || !item.slot)
-				throw std::runtime_error("Incompatible Four Flags host");
+				throw std::runtime_error("Incompatible King of the Hill host");
 			seed = cmd.selection;
 			m.ConfigureTeams(cmd.target==1);
 			m.localSlot = item.slot;
@@ -187,7 +187,7 @@ static unsigned Checksum(const Mission& m)
 		add(unsigned(b.point.x+200)); add(unsigned(b.point.z+200));
 	}
 	for (const auto& pilot : m.pilots) add(unsigned(pilot->defense.value_or(m.buildings.size())));
-	for (const auto& flag : m.map.flags) add(unsigned(flag.carrier.value_or(m.roster.size())));
+	add(unsigned(m.hill)); add(unsigned(m.holdTicks));
 	for (const auto& resource : m.map.yard.resources) add(unsigned(resource.remaining));
 	for (const auto& remains : m.map.remains) { add(unsigned(remains.scrapId)); add(unsigned(remains.worth)); }
 	for (int owner : m.owners) add(unsigned(owner));

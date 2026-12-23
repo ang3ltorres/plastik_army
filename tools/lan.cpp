@@ -11,7 +11,7 @@ static void Commands(Game& game)
 {
 	auto& m = game.mission;
 	const auto first = game.First();
-	const auto home = game.map.flags[m.Side()].home;
+	const auto home = Map::Home(m.Side());
 	const bool leader = m.localSlot<4;
 	switch (m.ticks)
 	{

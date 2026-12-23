@@ -111,19 +111,11 @@ void Game::OrderAt(Vec3 point, int focus, int structure)
 		}
 		if (source || building>=0) { Submit({Action::Haul,source,building}); return; }
 	}
-	for (auto& flag : map.flags)
+	if (focus<0 && structure<0 && !patrolOrder && std::hypot(point.x,point.z)<12 && mission.Builder(mission.Side()))
 	{
-		if (mission.armies[unsigned(flag.team)].eliminated) continue;
-		if (focus >= 0 || structure>=0) break;
-		const auto p = Project(flag.home);
-		if (!strategy.Scale(flag.home)) continue;
-		const auto cursor = Project(point);
-		const float y = p.y+(flag.home.z < 0 ? -24.f : 0.f);
-		if (std::hypot(flag.home.x-point.x,flag.home.z-point.z)<9 ||
-			(cursor.x>=p.x-4 && cursor.x<=p.x+23 && cursor.y>=y && cursor.y<=y+20))
-			point = flag.home;
+		Submit({Action::Build,int(Structure::HQ),0});
+		return;
 	}
-
 	Submit({patrolOrder ? Action::Patrol : Action::Move,focus,structure,0,point.x,point.z});
 	patrolOrder = false;
 }
@@ -400,6 +392,13 @@ bool Game::MissionEvent(const SDL_Event& event)
 			ClearBuildingSelection();
 		}
 		else Submit({Action::Delete});
+		break;
+	case SDL_SCANCODE_K: Submit({Action::Build,int(Structure::HQ),0}); break;
+	case SDL_SCANCODE_M:
+		strategy.Stop();
+		strategy.center = Yard::summit;
+		strategy.targetZoom = 110;
+		strategy.Clamp();
 		break;
 	case SDL_SCANCODE_N: CommandAction(8); break;
 	case SDL_SCANCODE_V: CommandAction(6); break;

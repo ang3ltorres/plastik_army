@@ -16,13 +16,6 @@
 simplegl::MeshData CaptureRing();
 simplegl::MeshData Puddle();
 
-struct Flag
-{
-	Team team{};
-	simplegl::Vec3 home{}, position{};
-	std::optional<std::size_t> carrier;
-};
-
 class Map
 {
 public:
@@ -39,7 +32,7 @@ public:
 	std::vector<Shot> shots;
 	std::minstd_rand rifle_random{std::random_device{}()};
 	std::vector<Marksman*> units;
-	std::array<Flag, 4> flags{};
+	static simplegl::Vec3 Home(unsigned side) { return Front(Facing(side,0))*-130; }
 	void UpdateCollisions();
 
 	Yard yard;

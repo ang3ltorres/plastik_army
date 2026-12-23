@@ -87,12 +87,12 @@ Mission::Mission(Map& world, WeaponView& weapons, unsigned count) :
 	terrainCells = map.navigation.blocked;
 	vehicleCells = tracks.blocked;
 	owners.fill(-1);
-	for (auto& flag : map.flags)
+	for (unsigned side=0;side<armies.size();++side)
 		for (float x : {-19.f,0.f,19.f}) for (float z : {-19.f,0.f,19.f})
-			owners[unsigned(Tile(flag.home+Vec3{x,0,z}))] = int(flag.team);
+			owners[unsigned(Tile(Map::Home(side)+Vec3{x,0,z}))] = int(side);
 	for (auto team : default_teams)
 	{
-		const auto home = map.flags[unsigned(team)].home;
+		const auto home = Map::Home(unsigned(team));
 		Construct(unsigned(team),Structure::Depot,home-Front(Facing(unsigned(team),0))*4+Front(Facing(unsigned(team),1))*(team==Team::Green ? -18.f : 18.f));
 	}
 	for (auto team : default_teams) Construct(unsigned(team),Structure::HQ,Map::Headquarters(team));
@@ -289,7 +289,7 @@ void Mission::Release(Player& player)
 	}
 	else unit.parked = false;
 	if (Captain(controlled)) member.order = {point};
-	else if (unit.health && !Carrying(controlled)) member.order = {Ground(point,member.tank != nullptr)};
+	else if (unit.health) member.order = {Ground(point,member.tank != nullptr)};
 	player.mounted = true;
 	player.character.set_external_position({0,-120,0});
 	player.ClearInput();
@@ -301,7 +301,6 @@ void Mission::Board(Player& player)
 	const int controlled = player.controlled;
 	if (controlled<0) return;
 	auto& member = roster[unsigned(controlled)];
-	if (Carrying(controlled)) { Notify("Return the flag on foot"); return; }
 	auto* tank = member.tank;
 	if (tank && tank->Builder()) { Notify("Remote bulldozer   /   Tab returns to command"); return; }
 	if (!tank)
@@ -427,7 +426,7 @@ bool Mission::Reinforce(int side)
 	auto& site = force.Site(Factory(kind));
 	if (!site.built)
 	{
-		const auto home = map.flags[unsigned(side)].home;
+		const auto home = Map::Home(unsigned(side));
 		const auto type = Factory(kind)==Facility::Garage ? Structure::Garage : Structure::Airfield;
 		if (!Builder(unsigned(side))) return false;
 		const float x = home.x<0 ? -127.f : 127.f;
@@ -516,90 +515,41 @@ void Mission::Supply(int side)
 	if (unsigned(side)==Side()) Notify("Field repair  /  troops healed and resupplied");
 }
 
-bool Mission::Carrying(int index) const
-{
-	return std::ranges::any_of(map.flags,[index](const auto& flag) { return flag.carrier == unsigned(index); });
-}
-
 void Mission::Capture()
 {
-	for (auto& flag : map.flags)
+	if (ticks>=openTime*60 && !Open())
 	{
-		if (armies[unsigned(flag.team)].eliminated) continue;
-		if (flag.carrier)
-		{
-			const int id = int(*flag.carrier);
-			auto& member = roster[unsigned(id)];
-			auto& home = map.flags[unsigned(id/squad)];
-			flag.position = Position(id);
-			if (member.Alive() && !member.tank)
-			{
-				if (Range(flag.position,home.home) > 7) continue;
-				auto& winner = armies[unsigned(id/squad)];
-				++winner.score;
-
-				if (unsigned(id/squad)==Side()) Notify("Flag delivered   +1 point");
-				else if (flag.team == Team(Side())) Notify("Enemy scored with our flag");
-			}
-			else if (unsigned(id/squad)==Side()) Notify("Carrier lost  /  flag returned");
-			flag.position = flag.home;
-			flag.carrier.reset();
-			if (!Human(unsigned(id/squad))) member.order = {flag.home};
-			else if (!Captain(id)) member.order = {home.home};
-			continue;
-		}
-		for (unsigned i=0; i<roster.size(); ++i)
-		{
-			auto& member = roster[i];
-			if (!member.Alive() || member.tank || member.soldier->team == flag.team ||
-				Range(Position(int(i)),flag.home) > 7 || Carrying(int(i))) continue;
-			flag.carrier = i;
-			flag.position = Position(int(i));
-			if (!Captain(int(i))) member.order = {map.flags[i/squad].home};
-			if (i/squad==Side()) Notify("Flag taken  /  return to your HQ");
-			else if (flag.team == Team(Side())) Notify("Our flag was stolen! Stop the carrier");
-			break;
-		}
+		map.yard.Open(map.physics);
+		RefreshRoutes();
+		sounds.push_back({SoundEvent::Gates,Yard::summit});
+		Notify("Gates open   /   Select a bulldozer and press K to claim the hill");
+		Plan();
 	}
+	if (hill<0) return;
+	auto& owner = armies[unsigned(King())];
+	// A replacement HQ must defend the entire interval again. Keep each
+	// team's longest uninterrupted hold as a tiebreak at the time limit.
+	++holdTicks;
+	owner.score = std::max(owner.score,holdTicks/60);
 }
 
-// Keep one defender and split raiders between the two neighboring corners.
 void Mission::Plan()
 {
-	for (unsigned side=0; side<4; ++side)
+	for (unsigned side=0;side<armies.size();++side)
 	{
 		if (Human(side) || armies[side].eliminated) continue;
-		const auto home = map.flags[side].home;
-		for (unsigned slot=0; slot<squad; ++slot)
+		const auto forward = Front(Facing(side,0)), right = Front(Facing(side,1));
+		for (unsigned slot=0;slot<squad;++slot)
 		{
-			const auto id = side*squad+slot;
-			auto& u = roster[id];
-			if (!u.Alive() || u.Passenger() || Carrying(int(id)) || (u.tank && !u.tank->Armed())) continue;
-			const unsigned step = slot%2 ? 1 : 3;
-			unsigned enemy = (side+step)%4;
-			while (enemy!=side && armies[enemy].eliminated) enemy = (enemy+step)%4;
-			if (enemy==side) break;
-			auto destination = map.flags[enemy].home;
-			if (slot == 2) destination = home;
-			if (u.tank)
-			{
-				destination.x += destination.x < 0 ? 14.f : -14.f;
-				destination.z += (destination.z < 0 ? 1.f : -1.f)*(slot == 0 || slot == 7 ? 12.f : 24.f);
-			}
-			else destination.x += float(slot%3)*3-3;
-			// Send one squad member and ground crews after enemy production.
-			int structure = -1;
-			if (slot==4 || (u.tank && !u.tank->Airborne()))
-				for (const auto& site : armies[enemy].sites)
-					if (site.built)
-					{
-						structure = int(site.building);
-						destination = site.point;
-						break;
-					}
-			u.order = {Ground(destination,u.tank != nullptr)};
-			u.order.structure = structure;
+			auto& u = roster[side*squad+slot];
+			if (!u.Alive() || u.Passenger() || (u.tank && !u.tank->Armed())) continue;
+			const auto offset = right*(float(slot%5)*4-8);
+			const auto goal = slot==2 ? Map::Home(side)+forward*30 :
+				forward*(Open() ? -17.f : -82.f)+offset;
+			u.order = {Ground(goal,u.tank!=nullptr)};
+			if (Open() && slot!=2 && King()!=int(side)) u.order.structure = hill;
 		}
+		if (Open() && hill<0 && Builder(side)) Build(int(side),Yard::summit,Structure::HQ);
 	}
 }
 

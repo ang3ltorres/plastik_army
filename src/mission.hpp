@@ -14,7 +14,7 @@ inline constexpr Facility Factory(VehicleKind kind)
 }
 inline int Cost(Structure type)
 {
-	if (type==Structure::HQ) return 0;
+	if (type==Structure::HQ) return 75;
 	if (const auto* gun = Defense(type)) return gun->price;
 	return type==Structure::Clinic ? 45 : type==Structure::Garage ? 70 : type==Structure::Airfield ? 90 : 60;
 }
@@ -57,11 +57,12 @@ struct Building
 	int nextShot{};
 	simplegl::Vec3 SightOrigin() const;
 	Shot Sight(float yaw, float pitch) const;
-	bool Production() const { return type>=Structure::Garage; }
+	bool OnHill() const { return type==Structure::HQ && point.x==0 && point.z==0; }
+	bool Production() const { return type>=Structure::Garage && !OnHill(); }
 	int MaxHealth() const
 	{
 		if (const auto* spec = Defense(type)) return spec->health;
-		return type==Structure::HQ ? 150 : type==Structure::Barracks ? 100 : Production() ? 75 : 36;
+		return OnHill() ? 400 : type==Structure::HQ ? 150 : type==Structure::Barracks ? 100 : Production() ? 75 : 36;
 	}
 	float Radius() const
 	{
@@ -71,7 +72,7 @@ struct Building
 	float Height() const
 	{
 		if (const auto* spec = Defense(type)) return spec->height;
-		return type==Structure::Airfield ? 1.f : Production() ? 4.f : type==Structure::Depot ? 4.5f : 2.3f;
+		return type==Structure::Airfield ? 1.f : type>=Structure::Garage ? 4.f : type==Structure::Depot ? 4.5f : 2.3f;
 	}
 };
 
@@ -156,7 +157,11 @@ struct SquadMember
 // Each team owns a 64-bit selection mask. Only vacant slots may be reused.
 struct Mission
 {
-	static constexpr int limit = 720, target = 8;
+	static constexpr int limit = 20*60;
+	static constexpr int openTime = 5*60, target = 4*60;
+	int hill = -1, holdTicks{};
+	bool Open() const { return map.yard.barriers.empty(); }
+	int King() const { return hill<0 ? -1 : buildings[unsigned(hill)].side; }
 	static constexpr int squad = Map::teamSize;
 	enum class Phase { Briefing, Live, Paused, Victory, Defeat, Draw };
 	Phase phase = Phase::Briefing;
@@ -190,7 +195,6 @@ struct Mission
 	bool Build(int side, simplegl::Vec3 point, Structure type = Structure::Depot, bool preview = false,
 		std::optional<std::uint64_t> mask = {}, unsigned turns = 0);
 	void ServiceClinics();
-	bool Carrying(int index) const;
 	Map& map;
 	std::vector<std::unique_ptr<Player>> pilots;
 	unsigned localSlot{}, participants = 1;

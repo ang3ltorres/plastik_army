@@ -19,11 +19,11 @@ static void checks(Game& game)
 		assert(game.PollEvents() && !game.restart);
 		assert(m.phase==(paused ? Mission::Phase::Paused : Mission::Phase::Live));
 	}
-	for (auto& flag : game.map.flags)
+	for (unsigned side=0;side<4;++side)
 	{
-		const auto point = game.Unproject(game.Project(flag.home));
-		assert(simplegl::dot(point-flag.home,point-flag.home)<0.001f);
-		const auto& field = game.map.navigation.Distances(game.map.navigation.Index(flag.home));
+		const auto point = game.Unproject(game.Project(Map::Home(side)));
+		assert(simplegl::dot(point-Map::Home(side),point-Map::Home(side))<0.001f);
+		const auto& field = game.map.navigation.Distances(game.map.navigation.Index(Map::Home(side)));
 		for (auto& u : m.roster) assert(field[unsigned(game.map.navigation.Index(u.soldier->spawn))]<300);
 	}
 	assert(game.map.tanks.empty() && m.buildings.size()==8);
@@ -104,20 +104,7 @@ static void checks(Game& game)
 	unit.magazines = 1;
 	m.ServiceClinics();
 	assert(unit.health==3 && unit.magazines==2);
-	auto& flag = game.map.flags[2];
-	unit.character.respawn(flag.home);
-	m.Capture();
-	assert(flag.carrier==1 && !m.armies[0].score);
-	m.Take(m.Local(),1);
-	game.mission.Local().character.respawn(game.map.flags[0].home);
-	m.Capture();
-	assert(!flag.carrier && m.armies[0].score==1);
-	m.Release(m.Local());
-	unit.character.respawn(flag.home);
-	m.Capture();
-	unit.health=0;
-	m.Capture();
-	assert(!flag.carrier && flag.position==flag.home && m.armies[0].score==1);
+	m.armies[0].score = 1;
 	m.ticks = Mission::limit*60-1;
 	m.armies[1].score = 1;
 	game.MissionStep(1.f/60);
@@ -130,11 +117,8 @@ static void checks(Game& game)
 	m.phase = Mission::Phase::Live;
 	m.ticks = 0;
 	m.armies[0].score = Mission::target-1;
-	auto& runner = *m.roster[2].soldier;
-	runner.character.respawn(flag.home);
-	m.Capture();
-	assert(flag.carrier==2);
-	runner.character.respawn(game.map.flags[0].home);
+	m.Construct(0,Structure::HQ,Yard::summit);
+	m.holdTicks = Mission::target*60-1;
 	game.MissionStep(1.f/60);
 	assert(m.phase==Mission::Phase::Victory && m.armies[0].score==Mission::target);
 	game.Draw();
@@ -143,7 +127,7 @@ static void checks(Game& game)
 	enter.key.scancode = SDL_SCANCODE_RETURN;
 	game.MissionEvent(enter);
 	assert(game.restart);
-	std::puts("routes, possession, shots, simultaneous orders, Sarge, recovery, casting, land, clinics, flags, draw, defeat, victory and restart passed");
+	std::puts("routes, possession, shots, simultaneous orders, Sarge, recovery, casting, land, clinics, hill, draw, defeat, victory and restart passed");
 }
 
 static void teamColors(Game& game)
@@ -1250,13 +1234,10 @@ static void limits(Game& game)
 	captain.Kill();
 	game.MissionStep(1.f/60);
 	assert(tan.sargeWait>0);
-	m.map.flags[0].carrier = Mission::squad+1;
-	m.map.flags[1].carrier = 2;
 	tan.score=7;
 	m.DamageBuilding(tan.sites[3].building,999);
 	m.Tick(60);
 	assert(!captain.Active() && !tan.sargeWait && !tan.strength && !tan.plastik);
-	assert(!m.map.flags[0].carrier && !m.map.flags[1].carrier);
 	for (auto owner : m.owners) assert(owner!=1);
 	for (const auto& b : m.buildings) assert(b.side!=1 || !b.health);
 	for (const auto& site : tan.sites) assert(!site.built && site.queue.empty());
@@ -1368,10 +1349,10 @@ int main(int argc, char** argv)
 			for (unsigned i=0; i<Mission::squad; ++i)
 			{
 				auto& u = m.roster[i];
-				if (!i || !u.enlisted || u.tank || m.Carrying(int(i))) continue;
+				if (!i || !u.enlisted || u.tank) continue;
 				for (auto& member : m.roster) member.selected=false;
 				u.selected=true;
-				auto goal = game.map.flags[i==6 ? 0 : i==2 || i==8 || i==4 ? 3 : 1].home;
+				auto goal = Map::Home(i==6 ? 0 : i==2 || i==8 || i==4 ? 3 : 1);
 				if (u.tank) goal.x += goal.x<0 ? 14.f : -14.f;
 				game.OrderAt(goal);
 			}
@@ -1382,7 +1363,7 @@ int main(int argc, char** argv)
 			std::printf("%d sec",m.ticks/60);
 			for (auto& team : m.armies)
 				std::printf("  score %d kills %d units %d vehicles %d",team.score,team.kills,team.strength,team.purchases);
-			for (auto& flag : game.map.flags) std::printf("  carrier %d",flag.carrier ? int(*flag.carrier) : -1);
+			for (unsigned side=0;side<4;++side) std::printf("  carrier %d",flag.carrier ? int(*flag.carrier) : -1);
 			std::puts("");
 			std::fflush(stdout);
 		}

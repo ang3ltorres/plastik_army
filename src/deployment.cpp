@@ -18,8 +18,7 @@ void Map::Deploy()
 	{
 		const auto index = unsigned(team);
 		const auto forward = Front(Facing(index,0)), right = Front(Facing(index,1));
-		const auto home = forward*-130;
-		flags[index] = {team,home,home,{}};
+		const auto home = Home(index);
 		for (int i = 0; i < teamSize; ++i)
 		{
 			const auto spawn = home+forward*12+right*(4+4*float(i%3))+Vec3{0,.05f,0};
