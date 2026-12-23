@@ -357,6 +357,15 @@ static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy
 			anchor = f*(-standoff-float((count/5)%2)*5);
 			if (!holding) building = m.hill;
 		}
+		// Heavy weapons keep hitting the objective while small arms screen
+		// them against defenders and protect the construction crew.
+		if (building>=0 && m.difficulty>=Difficulty::Normal)
+		{
+			const auto rank = u.soldier->rank;
+			const bool siege = vehicle ? u.tank->Robot() || u.tank->kind==VehicleKind::Tank :
+				rank==Rank::Mortar || rank==Rank::Bazooka || rank==Rank::Grenadier;
+			if (!siege && m.buildings[unsigned(building)].health>30) building = -1;
+		}
 		auto target = anchor+lane;
 		if (vehicle && u.tank->Airborne()) target = anchor+lane*1.5f;
 		if (vehicle && u.tank->Robot())

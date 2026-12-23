@@ -230,7 +230,7 @@ static bool Develop(Mission& m, unsigned side, const ArmyReport& report, const S
 static Rank ChooseRecruit(const Commander& bot, const ArmyReport& report, bool advanced, bool attacking)
 {
 	if (!advanced) return bot.infantryOrders%3==1 ? Rank::Grenadier : Rank::Grunt;
-	if (report.heavy==0) return Rank::Bazooka;
+	if (report.heavy==0 || (attacking && report.heavy*5<report.fighters)) return Rank::Bazooka;
 	if (attacking && !report.roles[unsigned(Rank::Mortar)]) return Rank::Mortar;
 	if (!report.roles[unsigned(Rank::Gunner)]) return Rank::Gunner;
 	if (!report.roles[unsigned(Rank::Sniper)]) return Rank::Sniper;
@@ -268,13 +268,13 @@ static void TrainForces(Mission& m, Commander& bot, unsigned side, const Strateg
 	// Keep a line producing basic troops while the first upgrade is underway.
 	// Additional specialist lines are worthwhile only with sustained income.
 	if (m.difficulty>=Difficulty::Easy && age>=(m.difficulty==Difficulty::Easy ? 155 : 68) &&
-		report.fighters>=4 && spare()>=(report.upgrades ? 650 : 125))
+		report.fighters>=4 && spare()>=(report.upgrades ? 475 : 125))
 		for (auto& site : force.sites)
 			if (site.type==Facility::Barracks && site.built && !site.upgraded && site.queue.empty() &&
 				train(site,{.upgrade=true})) break;
 
-	if (m.difficulty>=Difficulty::Easy && age>=100 && report.fighters>=5 && report.guns &&
-		spare()>=(report.superGarages ? 800 : 175))
+	if (m.difficulty>=Difficulty::Easy && age>=100 && report.fighters>=7 && report.guns &&
+		spare()>=(report.superGarages ? 800 : 255))
 		for (auto& site : force.sites)
 			if (site.type==Facility::Garage && site.built && !site.upgraded && site.queue.empty() &&
 				train(site,{.upgrade=true,.upgradeSite=Facility::Garage})) break;
