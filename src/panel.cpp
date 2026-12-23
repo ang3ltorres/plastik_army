@@ -159,6 +159,34 @@ void Game::DrawMission(const DrawContext& context)
 	}
 }
 
+// Workers drive to a clear spot beside the object. The order line should
+// stay anchored to the object, even when the vehicle stops to work.
+Vec3 Game::OrderTarget(const SquadMember& unit) const
+{
+	if (unit.ammoGoal) return *unit.ammoGoal;
+	if (unit.work) return mission.projects.at(unit.work).point;
+	if (unit.tank && unit.tank->Collector() && unit.tank->haul.automatic)
+	{
+		const auto& haul = unit.tank->haul;
+		if (haul.returning)
+		{
+			if (haul.stop>=0 && mission.buildings[unsigned(haul.stop)].AcceptsCargo(mission.Side()))
+				return mission.buildings[unsigned(haul.stop)].point;
+			return unit.Position();
+		}
+		// The explicit order is visible before the next simulation tick.
+		if (haul.source || haul.assigned)
+		{
+			const auto stock = mission.Stock(haul.source ? haul.source : haul.assigned);
+			return stock.amount ? stock.point : unit.Position();
+		}
+	}
+	const auto& order = unit.order;
+	if (order.focus>=0) return mission.Position(order.focus);
+	if (order.structure>=0) return mission.buildings[unsigned(order.structure)].point;
+	return order.goal;
+}
+
 void Game::DrawPanel(const DrawContext& context)
 {
 	auto& m = mission;
@@ -218,6 +246,23 @@ void Game::DrawPanel(const DrawContext& context)
 	{
 		if (preview) DrawGrid(plan,previewColor);
 		const float zoom = strategy.zoom;
+		// Draw under the stock amounts and construction progress bars.
+		const int first = First();
+		for (int i=first;i<first+Mission::squad;++i)
+		{
+			const auto& u = m.roster[unsigned(i)];
+			if (!u.selected || !u.Alive() || u.Passenger()) continue;
+			const auto start = u.Position(), destination = OrderTarget(u);
+			if (!strategy.Scale(start) || !strategy.Scale(destination)) continue;
+			const auto p = strategy.Project(start,width), goal = strategy.Project(destination,width);
+			const float length = std::hypot(goal.x-p.x,goal.y-p.y);
+			if (length<=12) continue;
+			const bool attack = u.order.focus>=0 || u.order.structure>=0;
+			const float angle = std::atan2(goal.y-p.y,goal.x-p.x);
+			const Color line = u.ammoGoal ? gold : attack ? Color{255,109,56,145} : Color{205,255,203,140};
+			renderer.fill_rect({p.x*s,p.y*s,length*s,1.5f*s},line,{.rotation=angle});
+			outline(goal.x-4,goal.y-4,8,8,u.ammoGoal ? gold : attack ? amber : lime);
+		}
 		const auto worker = std::ranges::find_if(m.roster,[](const auto& u){ return u.selected && u.work; });
 		for (const auto& [id,job] : m.projects)
 		{
@@ -369,19 +414,6 @@ void Game::DrawPanel(const DrawContext& context)
 					rect(x-2,b-1,4,cap+2,ink);
 					rect(a,y-1,cap,2,paper);
 					rect(x-1,b,2,cap,paper);
-				}
-				const auto& order = u.order;
-				const bool attack = !u.ammoGoal && (order.focus>=0 || order.structure>=0);
-				const auto destination = u.ammoGoal ? *u.ammoGoal : order.focus>=0 ? m.Position(order.focus) :
-					order.structure>=0 ? m.buildings[unsigned(order.structure)].point : order.goal;
-				const auto goal = Project(destination);
-				const float length = std::hypot(goal.x-p.x,goal.y-p.y);
-				if (length > 12 && strategy.Scale(destination))
-				{
-					const float angle = std::atan2(goal.y-p.y,goal.x-p.x);
-					const Color line = u.ammoGoal ? gold : attack ? Color{255,109,56,145} : Color{205,255,203,140};
-					renderer.fill_rect({p.x*s,p.y*s,length*s,1.5f*s},line,{.rotation=angle});
-					outline(goal.x-4,goal.y-4,8,8,u.ammoGoal ? gold : attack ? amber : lime);
 				}
 			}
 			const float hp = u.tank ? float(u.tank->armor)/float(u.tank->spec.armor) : float(u.Actor().health)/float(u.soldier->MaxHealth());

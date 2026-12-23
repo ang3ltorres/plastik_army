@@ -51,6 +51,7 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | foundations | Full-height projectile hits, friendly fire protection, focus fire, paused splash damage, exact rebuild time, intact collider on completion, queue advancement, wall gaps and rival hill claims |
 | hill, routes, minimap, walls | Gate opening, construction race, win condition, reference BFS, map clicks, sandbag lines |
 | specialists | Train each role, try every weapon key and replicated equip command, compare rendered portraits across possession, then switch Sarge to the bazooka |
+| lines | Right-click the large robot, check the order endpoint before and during loading, orbit the camera, then check the return depot and an ordinary move |
 | topup | Three piles fill one truck, the remaining four return alone, and a closed ramp or depleted source ends a detour |
 | depots | HQ and enemy rejection, loss mid-unload, manual control, topping up from a yard object, replacement depot and AI recovery |
 | spill | Destroy a full truck, recover its 55 plastik in two trips, then check a partial wreck merging into an existing pile |

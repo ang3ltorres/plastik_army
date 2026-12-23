@@ -326,3 +326,9 @@ A partially loaded truck searches for safe pickups within six cells. The 24 m li
 The first test placed a third pile 24.57 m from the stopped truck. It correctly returned with 24 plastik. Moving the pile two metres closer produced a single 40-plastik delivery and four left for a second trip. In the depot replacement test, a truck released from direct control recovered an additional 25 from the nearby toy before parking. The test checks the full 40 until delivery resumes. The existing wreck formula preserves all cargo plus 15 for the chassis. A new test destroyed a full truck, recovered all 55 in two trips, then checked that a 7-plastik load and its chassis merged with a 12-plastik pile for 34.
 
 All 45 muted mission scenarios passed under Xvfb in GCC Debug and Release. Both eight-process Release loopback exercises passed with protocol `0x4b4f5416`. The crew exercise now checks a 12 plus 28 pickup on each team. Verified the depot-loss notice and loaded truck status at 960 × 640. On Normal seed 123, Green finished a four-minute hold at 572 seconds. This is one seed. Local evidence is in `build/haul-checks/`.
+
+## 2026-12-23 — Worker order lines
+
+Selected dump trucks show the active resource or salvage pile and then the receiving depot. Bulldozers point at their current construction section. The vehicle still drives to its separate approach position. Drawing lines under the resource labels keeps the remaining plastik readable. This HUD change leaves simulation and LAN commands unchanged.
+
+Eight focused GCC Debug checks and all 46 Release scenarios passed muted under Xvfb. The lines exercise right-clicked the large robot, checked the target before movement and during loading, orbited, verified the depot destination and issued a regular move. Inspected the 960 × 640 driving and loading captures under `build/line-checks/`.

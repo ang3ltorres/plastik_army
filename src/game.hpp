@@ -71,6 +71,7 @@ public:
 	void ClearBuildingSelection();
 	std::optional<std::size_t> PickBuilding(simplegl::Vec2 cursor, bool enemy = false) const;
 	const ProductionSite* PickSite(simplegl::Vec2 cursor) const;
+	[[nodiscard]] simplegl::Vec3 OrderTarget(const SquadMember& unit) const;
 	[[nodiscard]] simplegl::Vec2 Project(simplegl::Vec3 p) const;
 	[[nodiscard]] simplegl::Vec3 Unproject(simplegl::Vec2 p) const;
 	[[nodiscard]] int Pick(simplegl::Vec2 p, int side) const;

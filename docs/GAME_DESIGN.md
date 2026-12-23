@@ -49,7 +49,7 @@ Only a completed friendly resource depot can unload a dump truck and credit your
 
 A truck holds 40 plastik. After a partial pickup, an automatic truck checks for another safe object or salvage pile within six cells (24 m). It repeats this after each pickup until full, out of nearby sources or under fire. Long detours around obstacles do not qualify. If destroyed, a truck leaves 15 plastik from its chassis plus every unit still in its bed. A full truck leaves 55, enough for two trips.
 
-Select trucks with **8**. Right-click an object or pile to collect it, or a depot to immediately return a partial load. **J** resumes automatic hauling and **H** stops it. You can also possess a truck and park beside a source or a depot.
+Select trucks with **8**. The order line connects each truck to the object or pile it is collecting, then to its delivery depot. Right-click an object or pile to collect it, or a depot to immediately return a partial load. **J** resumes automatic hauling and **H** stops it. You can also possess a truck and park beside a source or a depot.
 
 ## Construction
 
@@ -58,7 +58,7 @@ All four teams can build on any accessible, clear ground, even beside a rival ba
 Select one or more bulldozers, choose a building and left-click to place it. **R** rotates the preview clockwise and **Shift + R** turns it back.
 
 - **Clear the site.** You can place a ghost over units. Friendly troops and vehicles move aside when a dozer starts the assignment. A queued order waits its turn. Construction stays at 0% until the footprint is empty. Move possessed units and driverless vehicles yourself. An enemy on the site keeps its orders and can delay your build until it moves or dies.
-- **Build together.** Every selected dozer drives to a work position. Each one that arrives adds its full build speed. The team pays once when placing the site. The building rises from a pool of plastik as work progresses.
+- **Build together.** Every selected dozer drives to a work position. Their order lines meet at the current building or wall section. Each one that arrives adds its full build speed. The team pays once when placing the site. The building rises from a pool of plastik as work progresses.
 - **Protect construction.** The first pour of plastik creates the finished building’s full hitbox. A depot at 50% has 18 of its 36 HP. Losing 9 HP sends it back to 25%. Dozers rebuild the lost progress. Even a paused site can be attacked. Right-click an enemy site to focus fire. At zero health the site is lost without a refund and its dozers move on to queued jobs. A wall loses only the section hit. At the summit, fire hits the visible leading claim.
 - **Queue sites.** Hold **Shift** while placing each building or releasing a wall drag. Choose another building with a hotkey or card as needed. Right-click to close the preview. The numbered markers show the first selected working dozer's route. Each dozer keeps its own queue.
 - **Automatic help.** When a dozer finishes its last queued job, it heads to the nearest reachable friendly site within eight cells (32 m). It can pick up a paused foundation, start a paid ghost or join another crew. Each completion triggers another search. A wall drag counts as one project. If there is no nearby work, the dozer parks.

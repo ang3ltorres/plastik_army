@@ -576,6 +576,7 @@ static void Builders(Game& game)
 	for (int i=0;i<420 && second.work==wall;++i) Step(game,1);
 	assert(second.work==depot && first.work==depot && first.buildQueue.empty());
 	assert(second.order.goal!=first.order.goal);
+	assert(game.OrderTarget(first)==b && game.OrderTarget(second)==b);
 	assert(force.plastik==48 && std::ranges::any_of(m.buildings,[](const Building& b) {
 		return b.Ready() && b.type==Structure::Wall;
 	}));
@@ -1200,6 +1201,37 @@ static void Salvage(Game& game)
 	assert(map.deposits.empty() && army.delivered==255 && army.plastik==655 && army.recycled==255);
 }
 
+static void OrderLines(Game& game)
+{
+	auto& m = game.mission;
+	auto& driver = m.roster[3];
+	const auto& haul = driver.tank->haul;
+	game.SelectGroup(256,false);
+	const auto toy = std::ranges::find_if(m.map.yard.resources,[](const auto& site) {
+		return site.point.x==-14 && site.point.z==160;
+	});
+	assert(toy!=m.map.yard.resources.end());
+	const auto target = toy->shape.center;
+	game.strategy.center = (driver.Position()+target)*.5f;
+	game.strategy.Orbit(1.45f,-.18f);
+	game.strategy.zoom = game.strategy.targetZoom = 42;
+	game.strategy.Clamp();
+	ClickAt(game,target,SDL_BUTTON_RIGHT);
+	assert(haul.assigned && game.OrderTarget(driver)==target);
+	Step(game,20);
+	assert(haul.source && game.OrderTarget(driver)==target && driver.order.goal!=target);
+	game.Draw();
+	for (int i=0;i<900 && !haul.progress;++i) Step(game,1);
+	assert(haul.progress && game.OrderTarget(driver)==target);
+	game.strategy.Orbit(-.6f,-.2f);
+	game.Draw();
+	Step(game,Tank::Haul::loading);
+	assert(haul.returning && haul.stop>=0);
+	assert(game.OrderTarget(driver)==m.buildings[unsigned(haul.stop)].point);
+	game.OrderAt({10,0,104});
+	assert(!haul.automatic && game.OrderTarget(driver)==driver.order.goal);
+}
+
 static void Hauling(Game& game)
 {
 	auto& m = game.mission;
@@ -1262,6 +1294,7 @@ static void TopUp(Game& game)
 	m.Dispatch(0,8,0,-1);
 	m.Haul(driver);
 	assert(truck.haul.source==near && !truck.haul.returning);
+	assert(game.OrderTarget(driver)==m.Stock(near).point);
 	// Another truck emptied our target before we reached it.
 	piles.pop_back();
 	m.Haul(driver);
@@ -1782,6 +1815,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="exits") Exits(game);
 	else if (name=="foundations") Foundations(game);
 	else if (name=="salvage") Salvage(game);
+	else if (name=="lines") OrderLines(game);
 	else if (name=="hauling") Hauling(game);
 	else if (name=="topup") TopUp(game);
 	else if (name=="depots") Depots(game);
