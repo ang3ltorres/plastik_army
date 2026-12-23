@@ -252,11 +252,26 @@ std::optional<Facility> Game::PickSite(Vec2 cursor) const
 	return {};
 }
 
+Construction Game::WallPlan(Vec3 end) const
+{
+	const auto cell = Snap(end,Structure::Wall);
+	const auto start = wallStart.value_or(cell);
+	const auto drag = cell-start;
+	const bool horizontal = std::abs(drag.x)>=std::abs(drag.z);
+	const float length = horizontal ? drag.x : drag.z;
+	const unsigned count = std::min(Construction::wallLimit,1u+unsigned(std::abs(length)/cellSize));
+	// The long side runs across the building's front. A single click keeps R rotation.
+	const unsigned along = (horizontal ? 0u : 1u)+(length<0 ? 2u : 0u);
+	const unsigned turns = count==1 ? rotation : (along+4-Facing(mission.Side(),1))%4;
+	return {Structure::Wall,start,turns,0,count};
+}
+
 void Game::CommandAction(int button)
 {
 	// Possession needs the current building selection, including on LAN.
 	if (button==5) { ToggleControl(); return; }
 	rotation = 0;
+	wallStart.reset();
 	ClearBuildingSelection();
 	placement = Placement::None;
 	switch (button)
@@ -272,6 +287,8 @@ void Game::CommandAction(int button)
 	case 9: placement = Placement::Turret; break;
 	case 11: placement = Placement::Tower; break;
 	case 12: placement = Placement::Pillbox; break;
+	case 13: placement = Placement::Wall; break;
+	case 14: Submit({Action::Build,int(Structure::HQ),0}); break;
 	case 10:
 		SelectGroup(64,false);
 		if (!mission.armies[mission.Side()].builders) mission.Notify("Select HQ and train a bulldozer");
@@ -315,6 +332,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 	if (code == SDL_SCANCODE_F5 && m.phase == Phase::Paused) { restart = true; return true; }
 	if (event.type==SDL_EVENT_WINDOW_FOCUS_LOST)
 	{
+		wallStart.reset();
 		strategy.Stop();
 		dragging = false;
 	}
@@ -398,7 +416,8 @@ bool Game::MissionEvent(const SDL_Event& event)
 		}
 		else Submit({Action::Delete});
 		break;
-	case SDL_SCANCODE_K: Submit({Action::Build,int(Structure::HQ),0}); break;
+	case SDL_SCANCODE_K: CommandAction(14); break;
+	case SDL_SCANCODE_L: CommandAction(13); break;
 	case SDL_SCANCODE_M:
 		strategy.Stop();
 		strategy.center = Yard::summit;
@@ -502,6 +521,26 @@ bool Game::MissionEvent(const SDL_Event& event)
 	if (spectating || strategy.drag!=Drag::None || strategy.rightDown) return true;
 	mouse = right ? strategy.rightStart : cursor;
 	const bool activate = click || right;
+	if (placement==Placement::Wall && wallStart)
+	{
+		if (right)
+		{
+			wallStart.reset();
+			placement = Placement::None;
+			return true;
+		}
+		if (!click && event.button.button==SDL_BUTTON_LEFT)
+		{
+			if (mouse.y>=57 && mouse.y<536)
+			{
+				const auto job = WallPlan(Unproject(mouse));
+				Submit({Action::Wall,int(job.sections),int(job.turns),0,job.point.x,job.point.z});
+				placement = Placement::None;
+			}
+			wallStart.reset();
+			return true;
+		}
+	}
 	if (debugMenu)
 	{
 		if (right) debugMenu=false;
@@ -526,13 +565,13 @@ bool Game::MissionEvent(const SDL_Event& event)
 	{
 		if (event.button.button != SDL_BUTTON_LEFT) { ClearBuildingSelection(); placement = Placement::None; return true; }
 		const int count = ActionCount();
-		const int button = count==10 ? int(mouse.x*5/Width()) + (mouse.y>=600 ? 5 : 0) :
+		const int button = count==12 ? int(mouse.x*6/Width()) + (mouse.y>=600 ? 6 : 0) :
 			int(mouse.x*float(count)/Width());
 		if (button<0 || button>=ActionCount()) return true;
 		if (selectedSite) Train(TrainingOption(button));
 		else if (m.Builder(m.Side()))
 		{
-			constexpr int actions[]{0,1,2,6,7,8,9,11,12,5};
+			constexpr int actions[]{0,1,2,6,7,8,9,11,12,13,14,5};
 			CommandAction(actions[button]);
 		}
 		else
@@ -547,6 +586,11 @@ bool Game::MissionEvent(const SDL_Event& event)
 		if (event.button.button == SDL_BUTTON_LEFT)
 		{
 			const auto point = Unproject(mouse);
+			if (placement==Placement::Wall)
+			{
+				wallStart = Snap(point,Structure::Wall);
+				return true;
+			}
 			const bool land = placement == Placement::Land;
 			const auto type = land ? Structure::Depot : PlacementType();
 			if (!land && !m.Build(int(m.Side()),point,type,true,{},rotation))

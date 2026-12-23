@@ -63,7 +63,13 @@ void Game::DrawGrid(bool preview, Vec3 point, Structure type, Color color)
 		tint.a = placement==Placement::None ? 36 : 72;
 		square(Mission::Center(int(i)),10,tint);
 	}
-	if (preview) { auto fill = color; fill.a = 60; square(point,half,fill); }
+	const auto plan = type==Structure::Wall ? WallPlan(point) : Construction{type,point,rotation};
+	if (preview)
+	{
+		auto fill = color;
+		fill.a = 60;
+		for (unsigned i=0;i<plan.sections;++i) square(plan.Section(mission.Side(),i),half,fill);
+	}
 	for (unsigned i=0;i<owners.size();++i)
 	{
 		const int owner = owners[i];
@@ -75,8 +81,8 @@ void Game::DrawGrid(bool preview, Vec3 point, Structure type, Color color)
 		if (building && owner==int(mission.Side())) grid(p,10,20/cellSize,{245,255,236,100},1);
 	}
 	if (!preview) return;
-	grid(point,half,building ? Cells(type) : 1,color,2);
-	if (!building) return;
+	for (unsigned i=0;i<plan.sections;++i) grid(plan.Section(mission.Side(),i),half,building ? Cells(type) : 1,color,2);
+	if (!building || type==Structure::Wall) return;
 	const auto facing = Facing(mission.Side(),rotation);
 	const auto front = Front(facing), side = Front(facing+1);
 	const float reach = type>=Structure::Garage ? 14.f : half+2;

@@ -102,15 +102,19 @@ bool Mission::CanBuild(int side, Vec3 point, Structure type, const SquadMember* 
 	for (const auto& body : map.tanks)
 	{
 		const auto at = body.actor->patrol.position;
-		if (body.actor->armor && at.y-p.y<4 && Overlap(at,body.actor->spec.clearance,p,radius)) return false;
+		if ((!worker || worker->tank!=body.actor) && body.actor->armor && at.y-p.y<4 && Overlap(at,body.actor->spec.clearance,p,radius)) return false;
 	}
 	unsigned pending = 0;
 	for (const auto& other : roster)
 	{
 		if (&other==worker || !other.work) continue;
 		const auto& job = *other.work;
-		if (Overlap(p,radius,job.point,HalfFootprint(job.type))) return false;
-		if (factory && Overlap(yard,4,job.point,HalfFootprint(job.type))) return false;
+		for (unsigned i=0;i<job.sections;++i)
+		{
+			const auto reserved = job.Section(unsigned(other.soldier->team),i);
+			if (Overlap(p,radius,reserved,HalfFootprint(job.type))) return false;
+			if (factory && Overlap(yard,4,reserved,HalfFootprint(job.type))) return false;
+		}
 		if (job.type>=Structure::Garage)
 		{
 			const auto exit = job.point+Front(Facing(unsigned(other.soldier->team),job.turns))*14;
@@ -135,37 +139,58 @@ SquadMember* Mission::Builder(unsigned side, std::optional<std::uint64_t> mask)
 	return nullptr;
 }
 
-bool Mission::Build(int side, Vec3 p, Structure type, bool preview, std::optional<std::uint64_t> mask, unsigned turns)
+bool Mission::ApproachSite(SquadMember& worker, const Construction& job, bool preview)
 {
-	p = map.yard.Surface(Snap(p,type));
-	auto* worker = Builder(unsigned(side),mask);
-	if (!worker || !CanBuild(side,p,type,worker,turns)) return false;
-	// Work from the edge. Check connectivity once on confirmation, not every frame.
-	const float reach = HalfFootprint(type)+6;
-	const auto start = worker->Position();
+	const auto start = worker.Position();
+	const auto side = unsigned(worker.soldier->team);
+	const auto face = Facing(side,job.turns);
+	const float reach = HalfFootprint(job.type)+6;
 	Vec3 approach{};
 	float shortest = 1e6f;
-	for (Vec3 direction : {Vec3{1,0,0},Vec3{-1,0,0},Vec3{0,0,1},Vec3{0,0,-1}})
+	// Work along the face of a wall. Driving ahead of the first section
+	// would trap the dozer behind its own work on the next segment.
+	for (unsigned turn : {0u,2u,1u,3u})
 	{
-		const auto cell = tracks.Index(p+direction*reach);
+		if (turn%2 && job.type==Structure::Wall && job.sections>1) continue;
+		const auto cell = tracks.Index(job.point+Front(face+turn)*reach);
 		const auto at = tracks.Position(cell);
-		if (tracks.blocked[unsigned(cell)] || Range(at,p)<reach-1.5f) continue;
-		if (!preview && tracks.Distances(cell)[unsigned(tracks.Index(start))]>10000) continue;
-		if (Range(start,at)<shortest) { approach = at; shortest = Range(start,at); }
+		const float distance = Range(start,at);
+		if (distance>=shortest || tracks.blocked[unsigned(cell)] || Range(at,job.point)<reach-1.5f) continue;
+		if (preview) return true;
+		// A single field from the worker covers all approaches, including
+		// alternate construction sites being considered by its commander.
+		if (!tracks.ClearSegment(start,at) && tracks.Distances(tracks.Index(start))[unsigned(cell)]>10000) continue;
+		approach = at;
+		shortest = distance;
 	}
 	if (shortest==1e6f) return false;
+	worker.order = {approach};
+	worker.tank->patrol.target = start;
+	return true;
+}
+
+bool Mission::Build(int side, Vec3 p, Structure type, bool preview, std::optional<std::uint64_t> mask,
+	unsigned turns, unsigned sections)
+{
+	if (!sections || sections>Construction::wallLimit || (type!=Structure::Wall && sections!=1)) return false;
+	auto* worker = Builder(unsigned(side),mask);
+	const int price = Cost(type)*int(sections);
+	auto& force = armies[unsigned(side)];
+	if (!worker || force.plastik<price) return false;
+	const Construction job{type,map.yard.Surface(Snap(p,type)),turns,0,sections};
+	for (unsigned i=0;i<sections;++i)
+		if (!CanBuild(side,job.Section(unsigned(side),i),type,worker,turns)) return false;
+	if (!ApproachSite(*worker,job,preview)) return false;
 	if (preview) return true;
-	armies[unsigned(side)].plastik -= Cost(type);
-	worker->work = Construction{type,p,turns};
-	worker->order = {approach};
-	worker->tank->patrol.target = start;
+	force.plastik -= price;
+	worker->work = job;
 	return true;
 }
 
 void Mission::CancelWork(SquadMember& member)
 {
 	if (!member.work) return;
-	armies[unsigned(member.soldier->team)].plastik += Cost(member.work->type);
+	armies[unsigned(member.soldier->team)].plastik += Cost(member.work->type)*int(member.work->sections);
 	member.work.reset();
 	if (member.soldier->team==Team(Side())) Notify("Construction cancelled   /   PLASTIK returned");
 }
@@ -185,8 +210,15 @@ void Mission::Work(SquadMember& member, float dt)
 	const auto turns = job.turns;
 	if (!CanBuild(int(side),job.point,job.type,&member,turns)) { CancelWork(member); return; }
 	Construct(side,job.type,job.point,turns);
-	member.work.reset();
 	RefreshRoutes();
+	if (--job.sections)
+	{
+		job.point = map.yard.Surface(job.Section(side,1));
+		job.elapsed = 0;
+		if (!ApproachSite(member,job,false)) CancelWork(member);
+		return;
+	}
+	member.work.reset();
 	sounds.push_back({SoundEvent::Complete,member.Position()});
 	if (hill>=0 && buildings.size()==unsigned(hill)+1) Plan();
 	else if (side==Side()) Notify("Construction complete");
@@ -199,7 +231,9 @@ void Mission::Construct(unsigned side, Structure type, Vec3 p, unsigned turns)
 	auto& building = buildings.emplace_back(p,int(side),type,Facing(side,turns));
 	building.health = building.MaxHealth();
 	const float h = building.Height()/2, r = building.Radius();
-	building.body = map.physics.add_kinematic_box(p+Vec3{0,h,0},{r,h,r});
+	Vec3 half{r,h,r};
+	if (type==Structure::Wall) (building.facing%2 ? half.z : half.x) = .9f;
+	building.body = map.physics.add_kinematic_box(p+Vec3{0,h,0},half);
 	if (type==Structure::Depot)
 	{
 		++depots[unsigned(Tile(p))];

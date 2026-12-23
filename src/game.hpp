@@ -70,19 +70,21 @@ public:
 	simplegl::Vec2 dragStart{}, mouse{};
 	StrategyCamera strategy;
 	CameraFlight flight;
-	enum class Placement { None, Land, Depot, Clinic, Turret, Tower, Pillbox, Garage, Airfield, Barracks };
+	enum class Placement { None, Land, Depot, Clinic, Wall, Turret, Tower, Pillbox, Garage, Airfield, Barracks };
 	std::optional<Facility> selectedSite;
 	// Support buildings are append-only. Indices survive vector reallocation.
 	std::optional<std::size_t> selectedBuilding;
 	Structure PlacementType() const { return Structure(unsigned(placement)-unsigned(Placement::Depot)); }
 	int ActionCount()
 	{
-		if (!selectedSite) return mission.Builder(mission.Side()) ? 10 : 5;
+		if (!selectedSite) return mission.Builder(mission.Side()) ? 12 : 5;
 		if (*selectedSite!=Facility::Barracks) return 2;
 		return mission.armies[mission.Side()].Site(*selectedSite).upgraded ? int(Rank::Sarge) : 4;
 	}
 	Recruitment TrainingOption(int button) const;
 	Placement placement{};
+	std::optional<simplegl::Vec3> wallStart;
+	Construction WallPlan(simplegl::Vec3 end) const;
 	unsigned rotation{};
 	float damageFlash{};
 	[[nodiscard]] PlayerView Listener() const;

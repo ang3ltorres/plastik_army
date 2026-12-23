@@ -16,6 +16,7 @@ inline constexpr Facility Factory(VehicleKind kind)
 inline int Cost(Structure type)
 {
 	if (type==Structure::HQ) return 75;
+	if (type==Structure::Wall) return 12;
 	if (const auto* gun = Defense(type)) return gun->price;
 	return type==Structure::Clinic ? 45 : type==Structure::Garage ? 70 : type==Structure::Airfield ? 90 : 60;
 }
@@ -30,6 +31,7 @@ constexpr int Cells(Structure type)
 {
 	switch (type)
 	{
+	case Structure::Wall:
 	case Structure::Depot: return 1;
 	case Structure::Tower:
 	case Structure::Pillbox:
@@ -62,16 +64,19 @@ struct Building
 	bool Production() const { return type>=Structure::Garage && !OnHill(); }
 	int MaxHealth() const
 	{
+		if (type==Structure::Wall) return 32;
 		if (const auto* spec = Defense(type)) return spec->health;
 		return OnHill() ? 400 : type==Structure::HQ ? 150 : type==Structure::Barracks ? 100 : Production() ? 75 : 36;
 	}
 	float Radius() const
 	{
+		if (type==Structure::Wall) return 2.04f;
 		if (type==Structure::Pillbox) return 2.8f;
 		return type>=Structure::Barracks ? 5.5f : Production() ? 4.7f : 2.f;
 	}
 	float Height() const
 	{
+		if (type==Structure::Wall) return 1.65f;
 		if (const auto* spec = Defense(type)) return spec->height;
 		return type==Structure::Airfield ? 1.f : type>=Structure::Garage ? 4.f : type==Structure::Depot ? 4.5f : 2.3f;
 	}
@@ -145,7 +150,13 @@ struct Construction
 	simplegl::Vec3 point;
 	unsigned turns{};
 	float elapsed{};
-	float Duration() const { return type>=Structure::Garage ? 14.f : 8.f; }
+	unsigned sections = 1;
+	static constexpr unsigned wallLimit = 16;
+	float Duration() const { return type==Structure::Wall ? 2.4f : type>=Structure::Garage ? 14.f : 8.f; }
+	simplegl::Vec3 Section(unsigned side, unsigned i) const
+	{
+		return point+Front(Facing(side,turns)+1)*float(cellSize*i);
+	}
 };
 
 struct SquadMember
@@ -203,7 +214,8 @@ struct Mission
 	static simplegl::Vec3 Center(int tile);
 	bool Buy(int side, simplegl::Vec3 point, bool preview = false);
 	bool Build(int side, simplegl::Vec3 point, Structure type = Structure::Depot, bool preview = false,
-		std::optional<std::uint64_t> mask = {}, unsigned turns = 0);
+		std::optional<std::uint64_t> mask = {}, unsigned turns = 0, unsigned sections = 1);
+	bool ApproachSite(SquadMember& worker, const Construction& job, bool preview);
 	void ServiceClinics();
 	Map& map;
 	std::vector<std::unique_ptr<Player>> pilots;

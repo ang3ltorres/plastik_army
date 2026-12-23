@@ -78,6 +78,8 @@ void Game::DrawMission(const DrawContext& context)
 			const auto& job = *member.work;
 			const auto facing = Facing(unsigned(member.soldier->team),job.turns);
 			const auto color = TeamColor(member.soldier->team);
+			for (unsigned i=1;i<job.sections;++i)
+				DrawBuilding(context,map,job.type,map.yard.Surface(job.Section(unsigned(member.soldier->team),i)),color,facing,true);
 			if (job.elapsed<=0) DrawBuilding(context,map,job.type,job.point,color,facing,true);
 			else
 			{
@@ -121,8 +123,10 @@ void Game::DrawPanel(const DrawContext& context)
 	const bool land = placement==Placement::Land;
 	const auto type = preview && !land ? PlacementType() : Structure::Depot;
 	const auto at = preview && !land ? map.yard.Surface(Snap(Unproject(mouse),type)) : Unproject(mouse);
-	const auto facing = Facing(m.Side(),rotation);
-	const bool valid = preview && (land ? m.Buy(int(m.Side()),at,true) : m.Build(int(m.Side()),at,type,true,{},rotation));
+	const auto plan = type==Structure::Wall ? WallPlan(at) : Construction{type,at,rotation};
+	const auto facing = Facing(m.Side(),plan.turns);
+	const bool valid = preview && (land ? m.Buy(int(m.Side()),at,true) :
+		m.Build(int(m.Side()),plan.point,type,true,{},plan.turns,plan.sections));
 	const Color previewColor = valid ? Color{82,255,102} : Color{255,55,38};
 	if (m.Strategic() && (preview || selectedBuilding))
 	{
@@ -138,7 +142,8 @@ void Game::DrawPanel(const DrawContext& context)
 	{
 		// Last 3D pass. Keep invalid previews visible even over an occupied plot.
 		renderer.clear_depth();
-		DrawBuilding(context,map,type,at,previewColor,facing,true);
+		for (unsigned i=0;i<plan.sections;++i)
+			DrawBuilding(context,map,type,map.yard.Surface(plan.Section(m.Side(),i)),previewColor,facing,true);
 	}
 	const auto& army = m.armies[m.Side()];
 	constexpr Color colors[]{lime,amber,{114,190,255},{212,209,217}};
@@ -356,6 +361,12 @@ void Game::DrawPanel(const DrawContext& context)
 				std::snprintf(buf,sizeof buf,"%s   /   Choose a unit   /   Right click to set rally",name);
 			text(mid,539,buf,gold);
 		}
+		else if (placement==Placement::Wall)
+		{
+			std::snprintf(buf,sizeof buf,"Drag sandbags   /   %u sections   /   %d PLASTIK   /   Release to build   /   Right cancel",
+				plan.sections,int(plan.sections)*Cost(Structure::Wall));
+			text(mid,539,buf,valid ? lime : gold);
+		}
 		else if (placement>=Placement::Depot)
 		{
 			const auto size = Cells(PlacementType());
@@ -373,6 +384,8 @@ void Game::DrawPanel(const DrawContext& context)
 				text(mid,539,buf,gold);
 			}
 			else if (b.OnHill()) text(mid,539,"Hill headquarters   /   Keep it standing for 4 minutes",gold);
+			else if (b.type==Structure::Wall)
+				text(mid,539,"Sandbag wall   /   Blocks movement and low shots   /   Delete to breach",gold);
 			else if (b.type==Structure::Clinic)
 				text(mid,539,"Field clinic   /   Repairs and resupplies nearby units every 5s",gold);
 			else
@@ -387,9 +400,9 @@ void Game::DrawPanel(const DrawContext& context)
 			"Buy a neighboring plot  /  Left click confirm  /  Right click cancel" :
 			"Build on your land  /  Left click confirm  /  Right click cancel",gold);
 		else text(mid,539,buf,patrolOrder ? gold : paper);
-		const char* construction[]{"G Resource depot","T Clinic","B Buy land","V Garage","Y Airfield",
-			"N Barracks","U AA gun","I Tower","O Pillbox","Tab Drive"};
-		const int prices[]{60,45,25,70,90,60,Cost(Structure::Turret),Cost(Structure::Tower),Cost(Structure::Pillbox),0};
+		const char* construction[]{"G Depot","T Clinic","B Land","V Garage","Y Airfield",
+			"N Barracks","U AA gun","I Tower","O Pillbox","L Wall","K Hill HQ","Tab Drive"};
+		const int prices[]{60,45,25,70,90,60,Cost(Structure::Turret),Cost(Structure::Tower),Cost(Structure::Pillbox),Cost(Structure::Wall),Cost(Structure::HQ),0};
 		const char* commands[]{"B   Buy land","F   Resupply","P   Patrol","Tab   Possess","7   Builders"};
 		const char* hints[]{"25 PLASTIK","30 PLASTIK","Right click","Double click","Train at HQ"};
 		const bool building = m.Builder(m.Side())!=nullptr;
@@ -401,7 +414,7 @@ void Game::DrawPanel(const DrawContext& context)
 			Color color = i<4 ? gold : lime;
 			if (building && !selectedSite)
 			{
-				const float cell = width/5, left = float(i%5)*cell, top = i<5 ? 565.f : 600.f;
+				const float cell = width/6, left = float(i%6)*cell, top = i<6 ? 565.f : 600.f;
 				const bool over = mouse.x>=left && mouse.x<left+cell && mouse.y>=top && mouse.y<top+35;
 				rect(left+2,top+1,cell-4,33,over ? Color{63,89,99} : Color{34,54,63});
 				const auto tint = prices[i]>army.plastik ? Color{170,176,177} : i>=6 && i<=8 ? lime : paper;

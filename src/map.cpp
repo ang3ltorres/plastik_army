@@ -74,6 +74,7 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets) :
 	const auto load = [&](Structure type, const char* file) {
 		structures[unsigned(type)].Load(renderer,assets+file,type);
 	};
+	load(Structure::Wall,"wall.glb");
 	load(Structure::Tower,"guard_tower.glb");
 	load(Structure::Pillbox,"pillbox.glb");
 	load(Structure::Turret,"turret.glb");

@@ -326,6 +326,20 @@ def export_defenses(source, output):
         mesh.save(output/(name+'.glb'))
 
 
+def fieldworks(art, output):
+    # One sandbag emplacement spans the width of a four-unit building cell.
+    for source, name, size in [('props/army_sandbag_wall_straight','wall',(4.12,1.65,1.95)),
+                               ('army_mine','mine',(1.24,.33,1.08))]:
+        model = Model(art/(source+'.god'))
+        low, high = model.v.min(0), model.v.max(0)
+        origin = (low+high)*.5
+        origin[1] = low[1]
+        mesh = Mesh()
+        scale = np.array(size)/(high-low)
+        mesh.add('base',model,np.unique(model.group),lambda *p:(np.array(p)-origin)*scale)
+        mesh.save(output/(name+'.glb'))
+
+
 def convert(source, output):
     output.mkdir(parents=True,exist_ok=True)
     def army(name):
@@ -342,6 +356,7 @@ def convert(source, output):
     mesh.save(output/'generator.glb')
 
     export_defenses(source/'army/art',output)
+    fieldworks(source/'army/art',output)
 
     tank = army('tank')
     mesh = Mesh()

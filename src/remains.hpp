@@ -2,7 +2,7 @@
 
 #include "armymen.hpp"
 
-enum class Structure { Depot, Clinic, Turret, Tower, Pillbox, Garage, Airfield, Barracks, HQ };
+enum class Structure { Depot, Clinic, Wall, Turret, Tower, Pillbox, Garage, Airfield, Barracks, HQ };
 
 // Clockwise quarter-turns from east. Each army starts facing inward.
 constexpr unsigned Facing(unsigned side, unsigned turns) { constexpr unsigned inward[]{3,1,0,2}; return (turns+inward[side])%4; }

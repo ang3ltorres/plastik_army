@@ -184,3 +184,7 @@ Rendered the standing, moving, firing and fallen lineups in muted Xvfb. Verified
 ### Recoil and terrain contact
 
 A local six-axis Jolt spring now receives the impulse at the firing point. Tanks have a sliding barrel, jeeps and helicopters have lighter kick, and heavy incoming rounds can rock the target. Idle and settled vehicles release their spring bodies. The four terrain samples orient each ground vehicle on slopes. Physics hulls, sights and the barrel share the same transform. Verified six firing angles across the tank, jeep and helicopter, exact muzzle positions, stable navigation centers and sleep within 150 ticks. Drove up the south ramp, dismounted and rechecked terrain projection.
+
+### Drag-to-build defenses
+
+Converted the local straight sandbag prop. Select an idle bulldozer, press L and drag a row or column on owned ground. A single click honors the R rotation. The preview shows all cells and their total cost. The server reserves the row, then the dozer builds one section at a time from a reachable side. H refunds the unfinished portion. Verified eight sections costing 96 PLASTIK via SDL events, refused an occupied run, breached the wall and canceled the next order after one section. The test also confirmed that demolishing a plot's last wall returns the plot to neutral.
