@@ -2196,6 +2196,46 @@ static void Recoil(Game& game)
 	}
 }
 
+// Give Gray the other teams' starting banks, keeping the mission's fixed
+// plastik total. Its depot has particularly little room for the left ramp.
+static void Expansion(Game& game)
+{
+	auto& m = game.mission;
+	m.participants = 7;
+	m.difficulty = Difficulty::Normal;
+	auto& army = m.armies[3];
+	Plastik balance(m);
+	for (unsigned side=0;side<3;++side)
+	{
+		army.plastik += m.armies[side].plastik;
+		m.armies[side].plastik = 0;
+	}
+	int infantryLines = 0, vehicleLines = 0, parallel = 0;
+	for (int tick=0;tick<210*60;++tick)
+	{
+		Step(game,1);
+		balance.Check(m);
+		if (tick%60) continue;
+		int training = 0, assembling = 0, building = 0;
+		for (const auto& site : army.sites)
+		{
+			if (!site.built || site.queue.empty() || site.Upgrading()) continue;
+			if (site.type==Facility::Barracks) ++training;
+			if (site.type==Facility::Garage) ++assembling;
+		}
+		for (const auto& [id,job] : m.projects)
+			if (job.side==3 && job.assigned) ++building;
+		infantryLines = std::max(infantryLines,training);
+		vehicleLines = std::max(vehicleLines,assembling);
+		parallel = std::max(parallel,building);
+		assert(army.plastik>=0 && army.strength<=Mission::squad);
+	}
+	std::printf("Gray at 210s: %d barracks, %d garages, %d projects in parallel, %d trained, %d trips, %d PLASTIK\n",
+		infantryLines,vehicleLines,parallel,army.trained,army.trips,army.plastik);
+	assert(infantryLines>=2 && vehicleLines>=2 && parallel>=2);
+	assert(army.trained>=22 && army.trips>=7 && army.plastik<1000);
+}
+
 static void CommanderCare(Game& game)
 {
 	auto& m = game.mission;
@@ -2546,6 +2586,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="specialists") Specialists(game);
 	else if (name=="mines") Mines(game);
 	else if (name=="recoil") Recoil(game);
+	else if (name=="expansion") Expansion(game);
 	else if (name=="care") CommanderCare(game);
 	else if (name=="medic") Medic(game);
 	else if (name=="arcs") ArcFire(game);
