@@ -31,7 +31,7 @@ static float Distance(Vec3 a, Vec3 b)
 // cannot independently order the same last truck or construction crew.
 struct Report
 {
-	int trucks{}, dozers{}, medics{}, guns{}, fighters{}, air{}, heavy{}, empty{};
+	int trucks{}, dozers{}, medics{}, guns{}, fighters{}, air{}, heavy{}, empty{}, wounded{};
 	int invaders{}, threat = -1, nearHill{}, siege{}, enemyAir{}, escort{};
 	bool building{}, claiming{}, enemyJeep{};
 	std::array<int,unsigned(Structure::HQ)+1> bases{};
@@ -72,6 +72,9 @@ struct Report
 				continue;
 			}
 			if (u.OutOfAmmo() && !u.ammoGoal) ++empty;
+			const int hp = u.tank ? u.tank->armor : u.Actor().health;
+			const int full = u.tank ? u.tank->spec.armor : u.Actor().MaxHealth();
+			if (2*hp<=full) ++wounded;
 			if (u.tank)
 			{
 				Count(u.tank->kind);
@@ -249,8 +252,14 @@ static void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strateg
 		{
 			if (m.Build(id,Yard::summit,Structure::HQ)) bot.nextSquads = 0;
 		}
-		// An exhausted army can afford a tent before it can afford the
-		// usual expansion budget. Keep the replacement truck fund intact.
+		// All difficulties react to casualties before discretionary expansion.
+		// One clinic can treat the entire squad. Keep a replacement truck fund.
+		else if (report.wounded && !report.Has(Structure::Clinic) && !report.building &&
+			m.ticks>=bot.nextBuild && force.plastik>=replacement+Cost(Structure::Clinic))
+		{
+			const bool built = Place(m,side,Structure::Clinic,28,16);
+			bot.nextBuild = m.ticks+60*(built ? plan.construction : std::max(plan.reaction,5));
+		}
 		else if (report.empty && !report.Has(Structure::AmmoTent) && !report.building &&
 			m.ticks>=bot.nextBuild && force.plastik>=replacement+Cost(Structure::AmmoTent))
 		{
@@ -278,8 +287,9 @@ static void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strateg
 	// A mobile repair crew sustains an established column. Never delay the
 	// first armored unit, or spend the budget for the next summit attempt.
 	auto& garage = force.Site(Facility::Garage);
-	if (garage.built && garage.queue.empty() && m.difficulty>=Difficulty::Normal &&
-		!report.medics && report.guns && report.fighters>=7 && age>=120 && force.plastik>=reserve+120)
+	const bool needMedic = report.wounded>=2 ||
+		(m.difficulty>=Difficulty::Normal && report.guns && report.fighters>=7 && age>=120);
+	if (garage.built && garage.queue.empty() && !report.medics && needMedic && force.plastik>=reserve+120)
 		m.Purchase(id,VehicleKind::Medic,garage.rally);
 
 	if (m.ticks>=bot.nextVehicle && report.guns<1+report.fighters/4 && force.plastik>=reserve+55)
@@ -310,7 +320,36 @@ static void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strateg
 	}
 }
 
-// Escort a summit dozer first, then support the front line.
+// Send idle crews beyond the local repair radius. Keep one crew per call
+// for help, with HQ survival and the last unloading point taking priority.
+static void SendRepairCrews(Mission& m, unsigned side)
+{
+	const int budget = m.RepairBudget(side);
+	if (budget<0 || !m.armies[side].builders) return;
+	auto units = std::span(m.roster).subspan(side*Mission::squad,Mission::squad);
+	for (auto& u : units)
+	{
+		if (!u.Alive() || !u.tank || !u.tank->Builder() || !u.autoRepair || u.work || u.pilot ||
+			u.clinicGoal || u.soldier->facility>=0 || u.order.repair>=0 || u.order.Yielding() ||
+			u.order.patrol || u.order.hold || Distance(u.Position(),u.order.goal)>1.1f) continue;
+		std::vector<std::pair<float,int>> calls;
+		for (unsigned i=0;i<m.buildings.size();++i)
+		{
+			const auto& b = m.buildings[i];
+			if (unsigned(b.side)!=side || !b.Ready() || b.health==b.MaxHealth() || b.RepairCost()>budget) continue;
+			if (std::ranges::any_of(units,[&](const auto& other){ return other.order.repair==int(i); })) continue;
+			const float priority = b.type==Structure::HQ ? 2000.f :
+				b.type==Structure::Depot && m.armies[side].depotsBuilt==1 ? 1000.f : 0.f;
+			const float damage = 100.f*(1.f-float(b.health)/float(b.MaxHealth()));
+			calls.emplace_back(Distance(b.point,u.Position())-priority-damage,int(i));
+		}
+		std::ranges::sort(calls);
+		for (const auto& [score,index] : calls)
+			if (m.SendToRepair(u,index)) break;
+	}
+}
+
+// Favor patients over healthy escorts. The jeep heals only mobile units.
 static void SendMedic(Mission& m, unsigned side, unsigned slot)
 {
 	auto& medic = m.roster[side*Mission::squad+slot];
@@ -320,10 +359,15 @@ static void SendMedic(Mission& m, unsigned side, unsigned slot)
 	{
 		const auto& other = m.roster[i];
 		if (!other.Alive() || other.Passenger() || other.order.escort>=0 || &other==&medic) continue;
-		if (other.work && m.projects.at(other.work).type==Structure::HQ) { leader = int(i); break; }
+		const bool claiming = other.work && m.projects.at(other.work).type==Structure::HQ;
 		if (other.tank && (other.tank->Airborne() || other.tank->Medic())) continue;
 		const float importance = other.tank ? other.tank->Armed() ? 25.f : -20.f : 0.f;
-		const float score = importance-Distance(other.order.goal,Yard::summit)-.2f*Distance(other.Position(),medic.Position());
+		const int hp = other.tank ? other.tank->armor : other.Actor().health;
+		const int full = other.tank ? other.tank->spec.armor : other.Actor().MaxHealth();
+		const float loss = 1.f-float(hp)/float(full);
+		const float travel = Distance(other.Position(),medic.Position());
+		const float score = loss>0 ? 200.f+loss*150.f-travel :
+			claiming ? 120.f : importance-Distance(other.order.goal,Yard::summit)-.2f*travel;
 		if (score>best) { leader = int(i); best = score; }
 	}
 	if (leader>=0 && leader!=medic.order.escort) m.Escort(side,1ULL<<slot,leader);
@@ -438,5 +482,6 @@ void Commander::Update(Mission& m, unsigned side)
 	if (age<plan.firstOrder) return;
 	const Report report(m,side);
 	ProduceArmy(m,*this,side,plan,report,age);
+	SendRepairCrews(m,side);
 	if (m.ticks>=nextSquads || report.invaders) DirectArmy(m,*this,side,plan,report,age);
 }

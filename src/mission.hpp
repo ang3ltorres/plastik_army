@@ -343,6 +343,7 @@ struct Mission
 	void ClearFootprint(int id, Construction& job);
 	void Work();
 	int RepairBudget(unsigned side) const;
+	bool SendToRepair(SquadMember& worker, int index);
 	void Repair(SquadMember& worker);
 	std::array<Force,4> armies{};
 	std::array<SquadMember,squad*4> roster{};

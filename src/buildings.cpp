@@ -90,7 +90,10 @@ std::uint64_t Mission::Builders(unsigned side, std::optional<std::uint64_t> mask
 		if (!u.Alive() || !u.tank || !u.tank->Builder() || u.pilot) continue;
 		if (!mask && !Human(side))
 		{
-			if (!u.work) return bit;
+			if (u.work || u.clinicGoal) continue;
+			if (u.order.repair<0) return bit;
+			// A new construction order can recall a repair crew if all are busy.
+			if (!chosen) chosen = bit;
 		}
 		else if (mask ? (*mask & bit)!=0 : u.selected) chosen |= bit;
 	}
@@ -158,6 +161,15 @@ int Mission::RepairBudget(unsigned side) const
 
 // Completed buildings keep their collider, production and weapons during repairs.
 // A repair order only borrows the construction approach search, never a project.
+bool Mission::SendToRepair(SquadMember& worker, int index)
+{
+	const auto& b = buildings[unsigned(index)];
+	const auto side = unsigned(worker.soldier->team);
+	if (b.side!=int(side) || !b.Ready() || b.health>=b.MaxHealth()) return false;
+	const Construction site{b.type,b.point,(b.facing+4-Facing(side,0))%4,0,1,side};
+	return ApproachSite(worker,site,false,0,index);
+}
+
 void Mission::Repair(SquadMember& worker)
 {
 	auto& order = worker.order;
@@ -167,18 +179,13 @@ void Mission::Repair(SquadMember& worker)
 	const auto damaged = [&](const Building& b) {
 		return b.side==int(side) && b.Ready() && b.health<b.MaxHealth();
 	};
-	const auto approach = [&](int index) {
-		const auto& b = buildings[unsigned(index)];
-		const Construction site{b.type,b.point,(b.facing+4-Facing(side,0))%4,0,1,side};
-		return ApproachSite(worker,site,false,0,index);
-	};
 	if (order.repair>=0)
 	{
 		auto& b = buildings[unsigned(order.repair)];
 		if (!damaged(b)) { worker.StopRepair(); return; }
 		if (tracks.blocked[unsigned(tracks.Index(order.goal))])
 		{
-			if (!approach(order.repair)) worker.StopRepair();
+			if (!SendToRepair(worker,order.repair)) worker.StopRepair();
 			return;
 		}
 		if (Range(here,order.goal)>1.1f) return;
@@ -208,7 +215,7 @@ void Mission::Repair(SquadMember& worker)
 	}
 	std::ranges::sort(candidates);
 	for (const auto& [distance,index] : candidates)
-		if (approach(index)) return;
+		if (SendToRepair(worker,index)) return;
 }
 
 bool Mission::Assign(unsigned side, int id, std::uint64_t mask, bool append)

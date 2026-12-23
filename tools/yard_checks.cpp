@@ -2196,6 +2196,68 @@ static void Recoil(Game& game)
 	}
 }
 
+static void CommanderCare(Game& game)
+{
+	auto& m = game.mission;
+	m.participants = 14;
+	for (auto& v : m.map.tanks) v.actor->haul.automatic = false;
+	auto& army = m.armies[0];
+	auto& bot = m.commanders[0];
+	const Vec3 post{-14,0,90};
+	auto& worker = *m.Deploy(0,{VehicleKind::Bulldozer},post,post);
+	auto& patient = m.roster[1].Actor();
+	patient.health = 1;
+	m.ticks = 45*60;
+	army.plastik = 90;
+	Plastik balance(m);
+	// Every level can buy a clinic with exactly the truck reserve left.
+	for (unsigned level=0;level<std::size(difficulties);++level)
+	{
+		m.difficulty = Difficulty(level);
+		bot = {};
+		bot.Update(m,0);
+		assert(army.plastik==45 && worker.work && m.projects.at(worker.work).type==Structure::Clinic);
+		balance.Check(m);
+		if (level+1<std::size(difficulties)) m.EndProject(worker.work,Mission::ProjectEnd::Cancelled);
+	}
+	bool routed = false;
+	for (int i=0;i<3000 && patient.health<patient.MaxHealth();++i)
+	{
+		Step(game,1);
+		routed |= m.roster[1].clinicGoal.has_value();
+		balance.Check(m);
+	}
+	assert(routed && patient.health==patient.MaxHealth() && !worker.work);
+
+	// Both structures are beyond the local radius. The farther HQ takes
+	// priority over the depot, then the same crew can restore the depot.
+	const auto hq = army.Site(Facility::HQ).building;
+	const auto far = m.Ground({-24,0,84},true);
+	auto& path = worker.tank->patrol;
+	path.position = path.previous = path.target = far;
+	worker.order = {far};
+	army.plastik += 30;
+	m.armies[1].plastik -= 30;
+	m.DamageBuilding(0,9);
+	m.DamageBuilding(hq,30);
+	bot.Update(m,0);
+	assert(worker.order.repair==int(hq) && army.plastik==75);
+	for (int i=0;i<3000 && army.plastik>45;++i)
+	{
+		Step(game,1);
+		balance.Check(m);
+	}
+	assert(m.buildings[hq].health==150 && m.buildings[0].health==36 && army.plastik==45);
+
+	// An available medic should choose a wounded soldier over a healthy escort.
+	const Vec3 yard{0,0,90};
+	auto& medic = *m.Deploy(0,{VehicleKind::Medic},yard,yard);
+	patient.health = 1;
+	bot.nextSquads = 0;
+	bot.Update(m,0);
+	assert(medic.order.escort==1);
+}
+
 static void Medic(Game& game)
 {
 	auto& m = game.mission;
@@ -2484,6 +2546,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="specialists") Specialists(game);
 	else if (name=="mines") Mines(game);
 	else if (name=="recoil") Recoil(game);
+	else if (name=="care") CommanderCare(game);
 	else if (name=="medic") Medic(game);
 	else if (name=="arcs") ArcFire(game);
 	else if (name=="effects") Effects(game);
