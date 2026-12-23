@@ -161,7 +161,7 @@ void ShotEffects::Update(Mission& mission, float seconds)
 				flashes[nextFlash] = {point,.095f,projectile.weapon==Weapon::Flame ? .62f : .29f};
 				nextFlash = (nextFlash+1)%flashes.size();
 			}
-			impacts[impact_count++] = {point,hurt,projectile.shell,0,radius};
+			impacts[impact_count++] = {projectile.position,hurt,projectile.shell,0,radius};
 		}
 		else
 		{

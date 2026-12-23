@@ -26,20 +26,20 @@ static void checks(Game& game)
 		const auto& field = game.map.navigation.Distances(game.map.navigation.Index(Map::Home(side)));
 		for (auto& u : m.roster) assert(field[unsigned(game.map.navigation.Index(u.soldier->spawn))]<300);
 	}
-	assert(game.map.tanks.empty() && m.buildings.size()==8);
+	assert(game.map.tanks.size()==4 && m.buildings.size()==8);
 	for (unsigned i=0;i<m.roster.size();++i)
 	{
 		const auto& member = m.roster[i];
 		const auto slot = i%Mission::squad;
-		assert(member.enlisted==(slot<3) && (member.soldier->rank==Rank::Sarge)==(slot==0));
+		assert(member.enlisted==(slot<4) && (member.soldier->rank==Rank::Sarge)==(slot==0));
 		assert(member.soldier->health==(slot ? 4 : 12));
 		if (!slot)
 		{
 			const auto side = i/Mission::squad;
-			assert(m.armies[side].strength==3 && m.armies[side].depotsBuilt==1 && m.armies[side].plastik==400);
+			assert(m.armies[side].strength==4 && m.armies[side].depotsBuilt==1 && m.armies[side].plastik==400);
 			assert(m.armies[side].sites[3].built && !m.armies[side].sites[0].built);
 			assert(m.buildings[side].type==Structure::Depot && unsigned(m.buildings[side].side)==side);
-			assert(member.soldier->equipped_weapon==Weapon::M60);
+			assert(member.soldier->equipped_weapon==Weapon::Sidearm);
 		}
 	}
 	game.ToggleControl(0);
@@ -51,7 +51,7 @@ static void checks(Game& game)
 	assert(m.roster[0].soldier->equipped_weapon==Weapon::None);
 	assert(m.roster[0].soldier->health==11);
 	game.SelectGroup(1,false);
-	game.OrderAt({0,0,-36});
+	game.OrderAt({0,0,82});
 	auto& unit = *m.roster[1].soldier;
 	auto& other = *m.roster[2].soldier;
 	const auto start = other.character.feet();
@@ -61,7 +61,7 @@ static void checks(Game& game)
 	assert(m.Local().controlled==1 && !unit.Active() && game.mission.Local().health==3 && game.mission.Local().rounds==9);
 	game.Fire(m.Local(),false);
 	assert(game.mission.Local().rounds==8 && !Spec(Weapon::Rifle).automatic);
-	for (int id=2; id<=7; ++id)
+	for (int id=2; id<=8; ++id)
 	{
 		game.mission.Local().Equip(Weapon(id));
 		assert(game.mission.Local().rounds==arsenal[id].capacity);
@@ -83,23 +83,23 @@ static void checks(Game& game)
 	assert(m.Strategic() && !unit.Active());
 	m.Recruit(0);
 	assert(!m.armies[0].sites[0].production);
-	m.Construct(0,Structure::Barracks,{-127,0,99});
+	m.Construct(0,Structure::Barracks,{-10,0,118});
 	m.RefreshRoutes();
 	m.Recruit(0);
 	assert(m.armies[0].plastik==360);
 	for (int i=0;i<750;++i) game.MissionStep(1.f/60);
-	assert(unit.Active() && m.armies[0].strength==3 && m.armies[0].trained==1);
+	assert(unit.Active() && m.armies[0].strength==4 && m.armies[0].trained==2);
 	for (int i=0;i<1120;++i) game.MissionStep(1.f/60);
 	assert(unit.Active() && unit.health==4);
 	m.armies[0].plastik = 85;
-	assert(!m.Build(0,{140,0,100}) && !m.Build(0,{-121,0,100}));
-	assert(!m.Buy(0,{0,0,0}) && !m.Buy(0,{-150,0,100}));
-	assert(m.Buy(0,{-150,0,60}) && !m.Buy(1,{-150,0,60}));
-	assert(m.CanBuild(0,{-150,0,60},Structure::Depot));
+	assert(!m.Build(0,{140,0,100}) && !m.Build(0,{-10,0,118}));
+	assert(!m.Buy(0,{0,0,0}) && !m.Buy(0,{0,0,110}));
+	assert(m.Buy(0,{-10,0,90}) && !m.Buy(1,{-10,0,90}));
+	assert(m.CanBuild(0,{-10,0,90},Structure::Depot));
 	m.armies[0].plastik = 45;
 	assert(!m.Build(0,{0,0,0},Structure::Clinic));
-	m.Construct(0,Structure::Clinic,{-140,0,100});
-	unit.character.respawn({-145,0,100});
+	m.Construct(0,Structure::Clinic,{-10,0,90});
+	unit.character.respawn({-15,0,90});
 	unit.health = 2;
 	unit.magazines = 1;
 	m.ServiceClinics();
@@ -164,12 +164,12 @@ static void teamColors(Game& game)
 	const auto overview = perspective(.88f,aspect,.1f,50)*look_at(above,{});
 	const PhongLighting flat{.ambient=1,.diffuse=0,.specular=0};
 	const DrawContext world{game.scene,overview,above,flat,1,{},player.weapon_view,0};
-	const auto check = [&](Team team, auto draw) {
+	const auto check = [&](simplegl::Color tint, auto draw) {
 		game.renderer.begin({0,0,0});
 		draw();
 		game.renderer.read_pixels(pixels);
 		game.renderer.end();
-		const auto tint = TeamColor(team);
+
 		int visible=0, matched=0;
 		for (auto c : pixels)
 		{
@@ -185,14 +185,14 @@ static void teamColors(Game& game)
 	{
 		for (unsigned i=0;i<std::size(fleet);++i)
 		{
-			Tank vehicle(i ? *game.map.models[i-1] : game.map.tank,{},VehicleKind(i));
+			Tank vehicle(game.map.physics,game.map.yard.field,i ? *game.map.models[i-1] : game.map.tank,{},VehicleKind(i));
 			vehicle.team = team;
-			check(team,[&]{ vehicle.Draw(world); });
+			check(TeamColor(team),[&]{ vehicle.Draw(world); });
 		}
 		for (auto& building : game.map.structures)
-			check(team,[&]{ building.Draw(world,game.map.cube,{},TeamColor(team),0,false); });
+			check(TeamColor(team),[&]{ building.Draw(world,game.map.cube,{},TeamColor(team),0,false); });
 		SoldierAnimation animation;
-		check(team,[&]{ animation.Draw(world,game.map.soldier,{},TeamColor(team),Weapon::Rifle,Motion::Standing,0); });
+		check(Uniform::Tint(TeamColor(team)),[&]{ animation.Draw(world,game.map.soldier,{},TeamColor(team),Weapon::Rifle,Motion::Standing,0,Rank::Grunt,100); });
 	}
 	std::puts("Soldiers, rifles, all vehicles and buildings match all four teams");
 }
@@ -232,40 +232,41 @@ static void demolition(Game& game)
 	assert(debris.building==&generator && debris.bodies);
 	assert(generator.blocks.empty() && generator.islands>1 && debris.partCount==generator.islands);
 	force.plastik=2000;
-	assert(m.Buy(0,{-130,0,60}));
-	for (float x : {-137.f,-130.f})
-		for (float z : {53.f,60.f})
+	assert(m.Buy(0,{-10,0,90}));
+	for (float x : {-18.f,-10.f})
+		for (float z : {82.f,90.f})
 		{
 			assert(m.CanBuild(0,{x,0,z},Structure::Depot));
 			m.Construct(0,Structure::Depot,{x,0,z});
 		}
 	m.RefreshRoutes();
-	const simplegl::Vec3 extra{-123,0,60};
+	const simplegl::Vec3 extra{-2,0,90};
 	assert(m.DepotCount(extra)==4 && !m.CanBuild(0,extra,Structure::Depot));
 	assert(!m.Build(0,extra) && force.depotsBuilt==4);
-	select({-137,0,53});
+	select({-18,0,82});
 	assert(game.selectedBuilding);
 	game.MissionEvent(del);
 	assert(m.DepotCount(extra)==3 && m.owners[unsigned(m.Tile(extra))]==0);
 	assert(m.CanBuild(0,extra,Structure::Depot));
 	m.Construct(0,Structure::Depot,extra);
 	m.RefreshRoutes();
-	// A distant AI unit has no infantry target and attacks the generator.
+	// A distant AI unit has no infantry target and attacks the depot.
 	auto& attacker = m.roster[Mission::squad+1];
-	attacker.soldier->character.respawn({-100,0,60});
+	m.roster[0].soldier->character.respawn({-6,0,146});
+	attacker.soldier->character.respawn({19,0,90});
 	attacker.order = {attacker.Position()};
 	auto& target = m.buildings.back();
 	const auto before = target.health;
 	for (int i=0;i<20;++i) game.MissionStep(1.f/60);
 	for (int i=20;i<120;++i) game.MissionStep(1.f/60);
 	assert(target.health<before);
-	for (int i=0;i<3;++i) game.shot_effects.Add({{-112,1,60},{-1,0,0},Team::Tan,false,Weapon::Bazooka});
+	for (int i=0;i<3;++i) game.shot_effects.Add({{9,1,90},{-1,0,0},Team::Tan,false,Weapon::Bazooka});
 	for (int i=0;i<30;++i) game.MissionStep(1.f/60);
 	assert(!target.health && m.DepotCount(extra)==3);
-	// Exercise all original building meshes through the active and frozen paths.
+	// Exercise all original building meshes through the active physics and salvage paths.
 	for (auto type : {Structure::Garage,Structure::Airfield,Structure::Barracks,Structure::Clinic})
 	{
-		const auto point = simplegl::Vec3{-40,0,20};
+		const auto point = simplegl::Vec3{-30,0,106};
 		m.Construct(0,type,point);
 		m.DamageBuilding(m.buildings.size()-1,999);
 		const auto& wreck = game.map.remains.back();
@@ -283,7 +284,7 @@ static void demolition(Game& game)
 	const auto first = game.map.remains.size();
 	for (unsigned facing=0;facing<4;++facing)
 	{
-		game.map.Shatter({-110,0,float(facing)*20-40},Team::Green,Structure::Barracks,facing);
+		game.map.Shatter({float(facing)*20-40,0,106},Team::Green,Structure::Barracks,facing);
 		const auto& model = game.map.remains.back();
 		for (unsigned i=1;i<7;++i)
 			for (unsigned j=0;j<16;++j)
@@ -323,35 +324,35 @@ static void demolition(Game& game)
 	for (int i=0;i<Remains::freeze;++i) game.map.Step(game.mission.pilots);
 	for (const auto& effect : game.map.remains) assert(!effect.bodies);
 	game.Draw();
-	std::puts("Supr, shared plots, generator limit, collision removal, AI gunfire and explosive damage passed");
+	std::puts("Supr, shared plots, depot limit, collision removal, AI gunfire and explosive damage passed");
 }
 
 static void defenses(Game& game)
 {
 	using simplegl::Vec3;
 	auto& m = game.mission;
-	const Vec3 site{-100,0,2}, yard{-100,0,12};
+	const Vec3 site{0,0,96}, yard{0,0,106};
 	game.strategy.center = site;
 	game.strategy.zoom = 75;
 	m.Deploy(0,{VehicleKind::Bulldozer},yard,yard);
-	auto& worker = m.roster[3];
+	auto& worker = m.roster[4];
 	int i=0;
 	for (auto type : {Structure::Turret,Structure::Tower,Structure::Pillbox})
 	{
 		game.SelectGroup(64,false);
-		assert(worker.selected && game.ActionCount()==10);
+		assert(worker.selected && game.ActionCount()==12);
 		int w,h;
 		SDL_GetWindowSize(game.window,&w,&h);
 		SDL_Event e{};
 		e.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
 		e.button.button = SDL_BUTTON_LEFT;
-		e.button.x = float(w)*(.3f+.2f*float(i++));
+		e.button.x = float(w)*((.5f+float(i++))/6);
 		e.button.y = float(h)*.96f;
 		game.MissionEvent(e);
 		assert(game.PlacementType()==type && Cells(type)==2);
 		game.mouse = game.Project(site);
 		assert(!m.Build(0,site,type,true));
-		for (float x : {-101.f,-99.f}) m.owners[unsigned(m.Tile({x,0,2}))]=0;
+		for (float x : {-1.f,1.f}) m.owners[unsigned(m.Tile({x,0,96}))]=0;
 		game.Draw();
 		const int before = m.armies[0].plastik;
 		assert(m.Build(0,site,type));
@@ -369,17 +370,17 @@ static void defenses(Game& game)
 		{
 			m.Defend(b);
 			assert(m.map.shots.empty());
-			const Vec3 foot{-100,0,-14}, air{-100,12,-20};
+			const Vec3 foot{0,0,80}, air{0,12,76};
 			m.Deploy(1,{},foot,foot);
 			m.Defend(b);
 			assert(m.map.shots.empty());
 			m.Deploy(1,{VehicleKind::Huey},air,air);
 			game.map.UpdateCollisions();
 		}
-		auto& soldier = m.roster[Mission::squad+3].Actor();
-		auto& aircraft = *m.roster[Mission::squad+4].tank;
+		auto& soldier = m.roster[Mission::squad+4].Actor();
+		auto& aircraft = *m.roster[Mission::squad+5].tank;
 		const int hp = soldier.health, armor = aircraft.armor;
-		const auto wall = game.map.physics.add_kinematic_box({-100,6,-6},{4,6,1});
+		const auto wall = game.map.physics.add_kinematic_box({0,6,88},{4,6,1});
 		m.Defend(b);
 		assert(m.map.shots.empty());
 		game.map.physics.remove_kinematic_box(wall);
@@ -485,10 +486,10 @@ static void vehicleSights(Game& game)
 	for (auto kind : {VehicleKind::Tank,VehicleKind::Jeep,VehicleKind::Huey,VehicleKind::Plane})
 	{
 		const auto altitude = fleet[unsigned(kind)].altitude;
-		constexpr float lanes[]{-124,-105,-90,-27};
-		const simplegl::Vec3 start{lanes[unsigned(kind)],altitude,0};
+		constexpr float lanes[]{-13,0,13,26};
+		const simplegl::Vec3 start{lanes[unsigned(kind)],altitude,113};
 		m.Deploy(0,{kind},start,start);
-		game.ToggleControl(3+int(kind));
+		game.ToggleControl(4+int(kind));
 		auto& rig = *game.vehicle;
 		assert(rig.kind==kind);
 		m.Local().buttons = Player::Aim;
@@ -517,21 +518,20 @@ static void vehicleSights(Game& game)
 		m.Local().buttons = 0;
 		assert(!game.UsingOptic() && game.Camera(1).eye!=rig.Shell().origin);
 
+		// A downward sight must stop on the same terrain triangle as the shot.
 		if (kind==VehicleKind::Plane)
 		{
-			// Aim exactly at the visual seam between two planks.
-			(void)rig.AimCannon(3.14159265f,0,false,false);
-			(void)rig.AimCannon(3.14159265f,-std::atan(rig.Shell().origin.y/70),false,false);
-			const auto seam = game.VehicleRay().AimPoint(m);
-			assert(std::abs(seam.y)<.001f && std::abs(seam.z+70)<.001f);
+			(void)rig.AimCannon(3.14159265f,-.67f,false,false);
+			const auto hit = game.VehicleRay().AimPoint(m);
+			assert(std::abs(hit.y-game.map.yard.Surface(hit).y)<.001f);
 		}
 		// A chase camera has substantial parallax beyond the old 50 m cutoff.
 		for (float distance : {12.f,74.f})
 		{
 			rig.cooldown = 0;
-			game.lookYaw = 0;
+			game.lookYaw = 1.5707963f;
 			game.lookPitch = altitude ? -std::atan(altitude/74.f) : -.01f;
-			const auto shot = rig.AimCannon(3.14159265f,game.lookPitch,true,false);
+			const auto shot = rig.AimCannon(1.5707963f,game.lookPitch,true,false);
 			assert(shot);
 			const auto target = shot->origin+shot->direction*distance;
 			const auto box = game.map.physics.add_kinematic_box(target,{.5f,.5f,.5f});
@@ -563,8 +563,8 @@ static void sharedSeats(Game& game)
 	auto& extra = *m.pilots[2];
 	for (auto kind : {VehicleKind::Tank,VehicleKind::Jeep,VehicleKind::Plane,VehicleKind::Bulldozer})
 	{
-		const int slot = 3;
-		const simplegl::Vec3 start{-90.f+30*float(unsigned(kind)),0,0};
+		const int slot = 4;
+		const simplegl::Vec3 start{0,0,90};
 		m.Deploy(0,{kind},start,start);
 		game.ToggleControl(slot);
 		auto& rig = *game.vehicle;
@@ -616,7 +616,7 @@ static void sharedSeats(Game& game)
 		game.MissionStep(1.f/60);
 		assert(driver.controlled<0 && gunner.controlled<0 && m.armies[1].kills==kills+1);
 		// Train a fresh passenger for the next independent fixture.
-		assert(!m.roster[1].enlisted && !m.roster[3].enlisted);
+		assert(!m.roster[1].enlisted && !m.roster[4].enlisted);
 		m.Deploy(0,{},start,start);
 	}
 	std::puts("Two-seat driving, turret ownership, promotion, shared knockout and remote bulldozer passed");
@@ -646,21 +646,21 @@ static void debugControls(Game& game)
 		e.type = SDL_EVENT_MOUSE_BUTTON_UP;
 		game.MissionEvent(e);
 	};
-	click({96,432});
+	click({96,478});
 	assert(m.armies[0].plastik==900);
 	for (int i=0;i<7;++i)
 	{
-		click({96,166+44.f*float(i%6)});
-		const auto cursor = game.Project({-70.f+20*float(i),0,0});
+		click({96,166+44.f*float(i%7)});
+		const auto cursor = game.Project({-15.f+15*float(i%4),0,92+16.f*float(i/4)});
 		click(cursor);
 		click(cursor);
-		assert(m.armies[0].strength==4+i);
-		if (i>0 && i<5) assert(m.roster[3+i].tank->crew[0]==&m.roster[3+i]);
+		assert(m.armies[0].strength==5+i);
+		if (i>0 && i<5) assert(m.roster[4+i].tank->crew[0]==&m.roster[4+i]);
 	}
 	assert(m.armies[0].plastik==900);
 	game.MissionEvent(key);
 	assert(!game.debugMenu);
-	for (int i=3;i<=8;++i)
+	for (int i=4;i<=10;++i)
 	{
 		game.ToggleControl(i);
 		assert(!m.Strategic());
@@ -675,11 +675,13 @@ static void debugControls(Game& game)
 		if (game.vehicle && game.vehicle->kind==VehicleKind::Jeep)
 		{
 			auto& path = game.vehicle->patrol;
-			path.previous = path.position = {155,0,0};
+			path.previous = path.position = {0,0,90};
+			const auto obstacle = game.map.physics.add_kinematic_box({5,5,90},{.4f,5,5});
 			game.lookYaw = -1.5707963f;
 			game.lookPitch = 0;
 			const auto wall = game.Camera(1);
-			assert(wall.eye.x>155 && wall.eye.x<160 && wall.direction.y<-.5f);
+			assert(wall.eye.x>0 && wall.eye.x<5 && wall.direction.y<-.5f);
+			game.map.physics.remove_kinematic_box(obstacle);
 			game.Draw();
 		}
 		game.ToggleControl();
@@ -768,27 +770,27 @@ static void barracksControls(Game& game)
 	game.MissionEvent(r);
 	auto& barracks = green.Site(Facility::Barracks);
 	const auto home = Map::Headquarters(Team::Green);
-	const simplegl::Vec3 foundation{-127,0,99};
+	const simplegl::Vec3 foundation{-10,0,118};
 	assert(!barracks.built && green.plastik==400 && !m.Build(0,foundation,Structure::Barracks));
 	click(game.Project(Map::Headquarters(Team::Tan)));
 	assert(!game.selectedSite);
 	click(game.Project(home));
-	assert(game.selectedSite==Facility::HQ && game.ActionCount()==1);
+	assert(game.selectedSite==Facility::HQ && game.ActionCount()==2);
 	game.MissionEvent(r);
 	assert(green.plastik==400);
-	click({game.Width()/2,600});
+	click({game.Width()/4,600});
 	assert(green.plastik==350 && green.sites[3].production==12);
 	for (int t=0;t<745;++t) game.MissionStep(1.f/60);
 	game.SelectGroup(64,false);
-	auto& dozer = m.roster[3];
+	auto& dozer = m.roster[4];
 	assert(dozer.selected && dozer.tank && dozer.tank->Builder());
 	assert(!dozer.tank->crew[0] && dozer.soldier->parked);
 	assert(!dozer.tank->AimCannon(0,0,true,false));
-	// Exercise the actual builder steering on clear ground and around a book.
+	// Exercise the actual builder steering on clear ground and through the yard.
 	auto path = dozer.tank->patrol;
-	path.position = {-120,0,0};
+	path.position = {-25,0,90};
 	int diagonal = 0;
-	for (simplegl::Vec3 goal : {simplegl::Vec3{-90,0,20}, {-24,0,44}})
+	for (simplegl::Vec3 goal : {simplegl::Vec3{5,0,110}, {26,0,90}})
 	{
 		for (int tick=0;tick<720 && path.position!=goal;++tick)
 		{
@@ -799,7 +801,7 @@ static void barracksControls(Game& game)
 			}
 			path.Update(1.f/60);
 			if (path.previous.x!=path.position.x && path.previous.z!=path.position.z) ++diagonal;
-			if (goal.x==-90) assert(tick<240);
+			if (goal.x==5) assert(tick<240);
 		}
 		assert(path.position==goal && diagonal>185);
 	}
@@ -811,64 +813,62 @@ static void barracksControls(Game& game)
 	}
 	game.MissionEvent(r);
 	assert(game.rotation==1);
-	click(game.Project(foundation)); // Facing off the table. Keep the ghost.
+	click(game.Project(home)); // Occupied footprint keeps the ghost.
 	assert(!dozer.work && game.placement==Game::Placement::Barracks);
 	r.key.mod = SDL_KMOD_SHIFT;
 	game.MissionEvent(r);
 	r.key.mod = 0;
 	assert(!game.rotation);
-	game.strategy.center = {-130,0,90};
+	game.strategy.center = {0,0,119};
 	game.strategy.zoom = 65;
 	game.strategy.Orbit(.68f,-.34f);
 	click(game.Project(foundation));
 	assert(dozer.work && dozer.work->point==Snap(foundation,Structure::Barracks));
-	game.strategy = {};
+	game.strategy.Orbit(-.68f,.34f);
 	assert(dozer.work && !barracks.built);
 	const auto start = dozer.Position();
 	for (int i=0;i<2700 && !barracks.built;++i) game.MissionStep(1.f/60);
 	assert(barracks.built && !dozer.work && start!=dozer.Position());
 	click(game.Project(foundation));
 	assert(game.selectedSite==Facility::Barracks && !dozer.selected);
-	const simplegl::Vec3 rally{-90,0,60};
+	const simplegl::Vec3 rally{2,0,102};
 	click(game.Project(rally),SDL_BUTTON_RIGHT);
 	game.Train({VehicleKind::Plane});
 	assert(!barracks.production);
 	game.MissionEvent(r);
-	assert(barracks.production==12);
+	assert(barracks.production==10);
 	game.SelectGroup(1,false);
 	m.Produce(0,13);
-	assert(m.roster[4].order.goal==m.tracks.Position(m.tracks.Index(rally)));
+	assert(m.roster[5].order.goal==m.tracks.Position(m.tracks.Index(rally)));
 	for (int i=0;i<6;++i) m.Recruit(0);
 	assert(barracks.Full());
-	for (unsigned side=1;side<4;++side)
-		assert(m.armies[side].builders==1 && (m.armies[side].sites[0].built || m.roster[side*Mission::squad+3].work));
+
 	game.SelectGroup(64,false);
 	green.plastik=500;
-	assert(m.Buy(0,{-130,0,60}));
+	assert(m.Buy(0,{30,0,130}));
 	game.CommandAction(6);
-	r.key.mod = SDL_KMOD_SHIFT;
 	game.MissionEvent(r);
-	click(game.Project({-126,0,58}));
-	assert(dozer.work && dozer.work->turns==3);
-	game.OrderAt({-105,0,60});
+	click(game.Project({30,0,130}));
+	assert(dozer.work && dozer.work->turns==1);
+	game.OrderAt({10,0,100});
 	assert(!dozer.work && green.plastik==475);
-	assert(m.Build(0,{-126,0,58},Structure::Garage));
+	assert(m.Build(0,{30,0,130},Structure::Garage));
 	SDL_Event del{};
 	del.type=SDL_EVENT_KEY_DOWN;
 	del.key.scancode=SDL_SCANCODE_DELETE;
 	game.MissionEvent(del);
 	game.MissionStep(1.f/60);
 	assert(!dozer.Alive() && !dozer.work && !green.sites[1].built && green.plastik==475);
-	std::puts("HQ, bulldozer travel, construction, production, AI builders, cancellation and builder loss passed");
+	std::puts("HQ, bulldozer travel, construction, production, cancellation and builder loss passed");
 }
 
 static void factories(Mission& m)
 {
 	// Set up an established base for tests unrelated to construction.
 	assert(!m.Purchase(0,VehicleKind::Tank,{-90,0,78}));
-	m.Construct(0,Structure::Garage,{-126,0,58});
-	m.Construct(0,Structure::Airfield,{-127,0,99});
-	m.Construct(0,Structure::Barracks,{-150,0,40});
+	m.Construct(0,Structure::Garage,{30,0,134});
+	m.Construct(0,Structure::Airfield,{-28,0,132});
+	m.Construct(0,Structure::Barracks,{-10,0,118});
 	m.RefreshRoutes();
 	m.armies[0].plastik=100;
 }
@@ -894,11 +894,11 @@ static void vehicleShop(Game& game)
 	auto& m = game.mission;
 	auto& force = m.armies[0];
 	factories(m);
-	const simplegl::Vec3 rally{-80,0,78};
+	const simplegl::Vec3 rally{4,0,88};
 	assert(m.Purchase(0,VehicleKind::Plane,rally,true));
 	assert(!m.Purchase(0,VehicleKind::Jeep,Map::Headquarters(Team::Green)));
-	assert(!m.Purchase(0,VehicleKind::Jeep,{161,0,0}));
-	assert(force.plastik==100 && !force.sites[0].production && game.map.tanks.empty());
+	assert(!m.Purchase(0,VehicleKind::Jeep,{201,0,0}));
+	assert(force.plastik==100 && !force.sites[0].production && game.map.tanks.size()==4);
 	force.plastik=1000;
 	for (unsigned type=0; type<4; ++type)
 	{
@@ -906,20 +906,20 @@ static void vehicleShop(Game& game)
 		assert(m.Purchase(0,VehicleKind(type),rally));
 		assert(force.plastik==before-fleet[type].price);
 		m.Produce(0,15);
-		assert(game.map.tanks.size()==type);
+		assert(game.map.tanks.size()==4+type);
 		m.Produce(0,10);
 		if (type%2)
 		{
 			// An occupied exit delays delivery without charging a second time.
-			assert(force.sites[type/2+1].production>0 && game.map.tanks.size()==type);
+			assert(force.sites[type/2+1].production>0 && game.map.tanks.size()==4+type);
 			auto& path = game.map.tanks.back().actor->patrol;
-			path.position = path.previous = path.target = {-90,0,20*float(type)};
+			path.position = path.previous = path.target = {-30,0,30+20*float(type)};
 			const auto& moved = game.map.tanks.back();
 			game.map.physics.set_kinematic_pose(moved.hull,path.position,0);
 			game.map.physics.set_kinematic_pose(moved.turret,path.position,0);
 			m.Produce(0,2);
 		}
-		auto& member = m.roster[3+type];
+		auto& member = m.roster[4+type];
 		assert(member.Alive() && member.tank && member.tank->crew[0]==&member);
 		assert(member.Position()==force.sites[type/2+1].yard && member.tank->kind==VehicleKind(type));
 		auto& vehicle = *member.tank;
@@ -934,7 +934,7 @@ static void vehicleShop(Game& game)
 			assert(!game.map.physics.cast_ray(shot->origin,shot->direction*3));
 			occupied = jeepPixels(game,vehicle);
 		}
-		game.ToggleControl(int(3+type));
+		game.ToggleControl(int(4+type));
 		assert(game.vehicle==member.tank);
 		m.Board(m.Local());
 		assert(!vehicle.crew[0] && !m.Local().mounted);
@@ -953,8 +953,8 @@ static void vehicleShop(Game& game)
 		game.ToggleControl();
 	}
 	assert(force.purchases==4 && m.Purchase(0,VehicleKind::Jeep,rally,true));
-	auto& first = *game.map.tanks[0].actor;
-	auto& second = *game.map.tanks[1].actor;
+	auto& first = *game.map.tanks[4].actor;
+	auto& second = *game.map.tanks[5].actor;
 	first.Damage(50);
 	second.Damage(50);
 	m.Tick(1.f/60);
@@ -962,17 +962,17 @@ static void vehicleShop(Game& game)
 	assert(!first.armor && !second.armor && force.purchases==2);
 	m.Recruit(0);
 	m.Produce(0,13);
-	assert(force.strength==6 && m.roster[3].Alive() && !m.roster[3].tank);
+	assert(force.strength==7 && m.roster[4].Alive() && !m.roster[4].tank);
 	for (unsigned side=1;side<4;++side)
 	{
 		m.armies[side].plastik = 500;
 		const auto kind = VehicleKind(side);
 		m.Construct(side,SiteType(Structure::Garage)==Factory(kind) ? Structure::Garage : Structure::Airfield,
-			{side==1 ? -126.f : 126.f,0,side==3 ? 58.f : -58.f});
+			Map::Home(side)+Front(Facing(side,1))*30);
 		m.RefreshRoutes();
-		assert(m.Reinforce(int(side)));
+		assert(m.Purchase(int(side),kind,m.armies[side].Site(Factory(kind)).rally));
 		m.Produce(side,25);
-		assert(m.armies[side].purchases==1 && m.roster[side*Mission::squad+3].tank);
+		assert(m.armies[side].purchases==1 && m.roster[side*Mission::squad+4].tank);
 	}
 	game.Draw();
 	std::puts("vehicle queues, prices, blocked exit, crews, seats, AI orders and recruitment passed");
@@ -994,33 +994,33 @@ static void arsenalChecks(Game& game)
 		assert(false);
 		return simplegl::Vec3{};
 	};
-	const auto grenade = impact(Weapon::Frag,{0,1,0},{.8f,.6f,0});
-	const auto mortar = impact(Weapon::Mortar,{0,1,0},{.6f,.8f,0});
-	assert(grenade.x>24 && grenade.x<32 && mortar.x>75 && mortar.x<90);
-	const auto fire = impact(Weapon::Flame,{0,1,0},{1,0,0});
+	const auto grenade = impact(Weapon::Frag,{-36,1,114},{.8f,.6f,0});
+	const auto mortar = impact(Weapon::Mortar,{-36,1,114},{.6f,.8f,0});
+	assert(grenade.x+36>24 && grenade.x+36<32 && mortar.x+36>75 && mortar.x+36<90);
+	const auto fire = impact(Weapon::Flame,{0,1,90},{1,0,0});
 	assert(std::abs(fire.x-14)<.1f);
-	victim->character.respawn({7,0,0});
+	victim->character.respawn({7,0,90});
 	auto* friendly = map.units[1];
-	friendly->character.respawn({7,0,1});
-	impact(Weapon::Bazooka,{0,1,0},{1,0,0});
+	friendly->character.respawn({7,0,91});
+	impact(Weapon::Bazooka,{0,1,90},{1,0,0});
 	assert(victim->health==0 && friendly->health==ArmyMen::full_health);
 	game.MissionStep(1.f/60);
-	assert(m.armies[0].kills==1 && m.armies[0].plastik==403);
+	assert(m.armies[0].kills==1 && m.armies[0].plastik==400);
 
 	factories(m);
 	m.armies[0].plastik=999;
-	for (int i : {3,4,5})
+	for (int i : {4,5,6})
 	{
-		assert(m.Purchase(0,VehicleKind(i-2),{-90,0,78}));
+		assert(m.Purchase(0,VehicleKind(i-3),{4,0,86}));
 		m.Produce(0,25);
 		game.ToggleControl(i);
-		assert(game.vehicle && game.vehicle==map.tanks[unsigned(i-3)].actor);
+		assert(game.vehicle && game.vehicle==map.tanks[unsigned(i)].actor);
 		const auto start = game.vehicle->patrol.position;
 		m.Local().buttons = Player::ForwardKey;
 		for (int tick=0; tick<130; ++tick) game.DriveTank(m.Local(),*game.vehicle,1.f/60);
 		const auto now = game.vehicle->patrol.position;
-		assert(now.x>start.x+10);
-		if (i!=3)
+		assert(now.z<start.z-10);
+		if (i!=4)
 		{
 			assert(now.y>=game.vehicle->spec.altitude);
 			m.Board(m.Local());
@@ -1029,8 +1029,8 @@ static void arsenalChecks(Game& game)
 		game.Draw();
 		game.ToggleControl();
 	}
-	auto* heli = map.tanks[1].actor;
-	auto* plane = map.tanks[2].actor;
+	auto* heli = map.tanks[5].actor;
+	auto* plane = map.tanks[6].actor;
 	for (auto* air : {heli,plane})
 	{
 		for (int i=0; i<1400; ++i) air->Approach({},1.f/60);
@@ -1046,20 +1046,20 @@ static void destruction(Game& game)
 {
 	auto& map = game.map;
 	factories(game.mission);
-	assert(game.mission.Purchase(0,VehicleKind::Tank,{-90,0,78}));
+	assert(game.mission.Purchase(0,VehicleKind::Tank,{3,0,90}));
 	game.mission.Produce(0,25);
 	map.debrisRandom.seed(177);
-	auto* tank = map.tanks.front().actor;
+	auto* tank = map.tanks.back().actor;
 	auto* victim = map.units[1];
-	victim->character.respawn({-45,0,-6});
+	victim->character.respawn({0,0,90});
 	victim->health = 1;
-	game.shot_effects.Add({{-46,1,-6},{1,0,0},Team::Tan});
+	game.shot_effects.Add({{-1,1,90},{1,0,0},Team::Tan});
 	tank->Damage(20);
 	game.MissionStep(1.f/60);
 	assert(!victim->health && map.remains.size()==2 && tank->wrecked);
 	assert(!map.physics.cast_ray(tank->patrol.start+simplegl::Vec3{0,6,0},{0,-5,0}));
 	assert(map.remains.front().vehicle);
-	game.strategy.center = {-51,0,-3};
+	game.strategy.center = {15,0,105};
 	game.strategy.zoom = game.strategy.targetZoom = 27;
 	game.Draw();
 	// Follow the same lifetime clock as MissionStep, with no further combat.
@@ -1081,19 +1081,12 @@ static void destruction(Game& game)
 			assert(height>0 && height<0.7f);
 		}
 	}
-	assert(!body.bodies && !wreck.bodies);
-	const auto hip = body.Pose(0,1);
-	for (auto& pose : body.transforms)
-		for (float value : pose.values) assert(std::isfinite(value));
-	for (int i=Remains::freeze; i<Remains::fade; ++i) map.Step(game.mission.pilots);
-	assert(body.Dissolve()==0 && body.Pose(0,1).values==hip.values);
-	for (int i=0;i<90;++i) map.Step(game.mission.pilots);
-	assert(body.Dissolve()==0.5f && wreck.Dissolve()==0.5f);
+	assert(map.remains.empty() && !map.deposits.empty());
+	int value = 0;
+	for (const auto& pile : map.deposits) value += pile.worth;
+	assert(value==12+tank->spec.price/3);
 	game.Draw();
-	for (int i=0;i<90;++i) map.Step(game.mission.pilots);
-	assert(map.remains.empty());
-	game.Draw();
-	std::puts("death, launch, terrain collisions, freeze and fade passed");
+	std::puts("death, launch, terrain collisions and salvage passed");
 }
 
 // Four full teams can produce 2,560 debris bodies in a single tick.
@@ -1104,7 +1097,7 @@ static void fullArmies(Game& game)
 	{
 		const float x = side<2 ? -1.f : 1.f;
 		const float z = side==0 || side==3 ? 1.f : -1.f;
-		for (int i=3;i<Mission::squad;++i)
+		for (int i=4;i<Mission::squad;++i)
 		{
 			const simplegl::Vec3 at{x*(98.f+float(i%8)*3),0,z*(20.f+float(i/8)*4)};
 			m.Deploy(side,{},at,at);
@@ -1122,19 +1115,22 @@ static void fullArmies(Game& game)
 	std::printf("Four full teams and simultaneous losses passed, %.2f ms per live tick\n",double(elapsed)/6e7);
 }
 
-// Reproduce a command from two sides of the desk, with a book in each path.
+// Reproduce a command from two sides of the yard, with a hedge in each path.
 static void formation(Game& game)
 {
 	auto& m = game.mission;
 	auto& grid = game.map.navigation;
-	for (int i=0;i<41;++i)
+	m.Construct(0,Structure::Wall,{-26,0,98},1);
+	m.RefreshRoutes();
+	for (int i=0;i<42;++i)
 	{
-		const simplegl::Vec3 p{(i<23 ? -1.f : 1.f)*(82+float(i%6)*3),0,54+float(i%5)*3};
-		if (i>=3) m.Deploy(0,{},p,p);
+		if (i==3) continue;
+		const auto p = game.map.yard.Surface({(i<23 ? -1.f : 1.f)*(42+float(i%6)*3),0,108+float(i%5)*3});
+		if (i>=4) m.Deploy(0,{},p,p);
 		else m.roster[unsigned(i)].soldier->character.respawn(p);
 	}
 	game.SelectGroup(0,false);
-	game.OrderAt({-12,0,0});
+	game.OrderAt({-12,0,86});
 	game.Draw();
 	for (int tick=0;tick<6;++tick) game.MissionStep(1.f/60);
 	assert(grid.fields.size()==1);
@@ -1144,15 +1140,16 @@ static void formation(Game& game)
 		game.MissionStep(1.f/60);
 		if (tick%30) continue;
 		arrived = 0;
-		for (unsigned i=0;i<41;++i)
+		for (unsigned i=0;i<42;++i)
 		{
+			if (i==3) continue;
 			const auto delta = m.roster[i].Position()-m.roster[i].order.goal;
 			if (simplegl::dot(delta,delta)<1.f) ++arrived;
 		}
 		if (arrived==41) break;
 	}
 	if (arrived!=41)
-		for (unsigned i=0;i<41;++i)
+		for (unsigned i=0;i<42;++i)
 		{
 			const auto p = m.roster[i].Position(), goal = m.roster[i].order.goal;
 			if (std::hypot(p.x-goal.x,p.z-goal.z)>1)
@@ -1160,11 +1157,12 @@ static void formation(Game& game)
 		}
 	assert(arrived==41);
 	game.Draw();
-	// Orders over a book snap to the closest free cell and split routes
+	// Orders over a hedge snap to the closest free cell and split routes
 	// where cover would prevent the final approach.
 	game.OrderAt({-56,0,-36});
-	for (unsigned i=0;i<41;++i)
+	for (unsigned i=0;i<42;++i)
 	{
+		if (i==3) continue;
 		const auto& order = m.roster[i].order;
 		assert(!grid.blocked[unsigned(grid.Index(order.goal))]);
 		assert(order.approach>=0 && grid.ClearSegment(grid.Position(order.approach),order.goal));
@@ -1187,7 +1185,7 @@ static void limits(Game& game)
 	auto& green = m.armies[0];
 	factories(m);
 	green.plastik = 2000;
-	for (int i=3;i<63;++i)
+	for (int i=4;i<63;++i)
 	{
 		const simplegl::Vec3 at{-110.f+3*float(i%10),0,5.f*float(i/10)};
 		m.Deploy(0,{},at,at);
@@ -1227,7 +1225,7 @@ static void limits(Game& game)
 	assert(!m.roster[0].Alive());
 	m.Tick(2);
 	assert(green.strength==64 && m.roster[0].Alive() && !m.roster[0].tank);
-	assert(!jeep.armor && m.roster[0].soldier->health==12 && m.roster[0].soldier->equipped_weapon==Weapon::M60);
+	assert(!jeep.armor && m.roster[0].soldier->health==12 && m.roster[0].soldier->equipped_weapon==Weapon::Sidearm);
 
 	auto& tan = m.armies[1];
 	auto& captain = *m.roster[Mission::squad].soldier;
@@ -1251,10 +1249,10 @@ static void limits(Game& game)
 int main(int argc, char** argv)
 {
 	Game game({},true);
-	assert(!game.music && game.gunshot.clear.empty() && game.impacts[0].clear.empty());
+	assert(!game.music && !game.battlefield.enabled && game.impacts[0].clear.empty());
 	auto& m = game.mission;
-	m.phase = Mission::Phase::Live;
-	game.map.rifle_random.seed(100);
+	game.Start(100);
+	m.participants=15;
 	if (argc==1)
 	{
 		checks(game);
@@ -1278,16 +1276,16 @@ int main(int argc, char** argv)
 	if (std::string_view(argv[1])=="traffic")
 	{
 		m.armies[0].plastik=300;
-		m.Construct(0,Structure::Garage,{-126,0,58});
-		m.Construct(0,Structure::Barracks,{-150,0,40});
+		m.Construct(0,Structure::Garage,{30,0,134});
+		m.Construct(0,Structure::Barracks,{-10,0,118});
 		m.RefreshRoutes();
-		assert(m.Purchase(0,VehicleKind::Tank,{-90,0,78}));
+		assert(m.Purchase(0,VehicleKind::Tank,{0,0,88}));
 		m.Produce(0,25);
 		m.Recruit(0);
 		m.Produce(0,13);
-		auto& tank = *m.roster[3].tank;
-		tank.patrol.previous = tank.patrol.position = tank.patrol.target = {-119,0,94};
-		m.roster[3].order = {tank.patrol.position};
+		auto& tank = *m.roster[4].tank;
+		tank.patrol.previous = tank.patrol.position = tank.patrol.target = {-7,0,94};
+		m.roster[4].order = {tank.patrol.position};
 		tank.wrecked = true;
 		game.map.UpdateCollisions();
 		// Keep combat away from the route so casualties cannot mask a blockage.
@@ -1295,17 +1293,17 @@ int main(int argc, char** argv)
 			m.roster[i].order = {m.roster[i].Position()};
 		game.SelectGroup(1,false);
 		for (int i=1; i<=2; ++i)
-			m.roster[unsigned(i)].soldier->character.respawn({-132,0,90+float(i)*2});
-		game.OrderAt({-86,0,94});
-		const auto guard = m.roster[3].order.goal;
+			m.roster[unsigned(i)].soldier->character.respawn({-20,0,90+float(i)*2});
+		game.OrderAt({16,0,94});
+		const auto guard = m.roster[4].order.goal;
 		float clearance = 0;
 		for (int tick=0; tick<1100; ++tick)
 		{
 			game.MissionStep(1.f/60);
-			clearance = std::max(clearance,std::abs(m.Position(3).z-guard.z));
+			clearance = std::max(clearance,std::abs(m.Position(4).z-guard.z));
 		}
-		assert(clearance>7 && m.roster[3].order.goal==guard);
-		assert(!m.roster[3].order.yieldUntil && std::abs(m.Position(3).z-guard.z)<1);
+		assert(clearance>7 && m.roster[4].order.goal==guard);
+		assert(!m.roster[4].order.yieldUntil && std::abs(m.Position(4).z-guard.z)<1);
 		for (int i=1; i<=2; ++i)
 		{
 			const auto gap = m.Position(i)-m.roster[unsigned(i)].order.goal;
@@ -1314,10 +1312,10 @@ int main(int argc, char** argv)
 		game.Draw();
 
 		// Recreate a queue on foot. A fresh order must cancel the sidestep.
-		auto& blocker = m.roster[4];
-		m.roster[1].soldier->character.respawn({-23.5f,0,-2});
-		m.roster[1].order = {{-16,0,-2}};
-		blocker.order = {{-22,0,-2}};
+		auto& blocker = m.roster[5];
+		m.roster[1].soldier->character.respawn({-23.5f,0,98});
+		m.roster[1].order = {{-16,0,98}};
+		blocker.order = {{-22,0,98}};
 		blocker.soldier->character.respawn(blocker.order.goal);
 		blocker.selected = true;
 		m.ClearLane(1,{1,0,0});
@@ -1363,7 +1361,7 @@ int main(int argc, char** argv)
 			std::printf("%d sec",m.ticks/60);
 			for (auto& team : m.armies)
 				std::printf("  score %d kills %d units %d vehicles %d",team.score,team.kills,team.strength,team.purchases);
-			for (unsigned side=0;side<4;++side) std::printf("  carrier %d",flag.carrier ? int(*flag.carrier) : -1);
+			std::printf("  hill %d hold %d",m.King(),m.holdTicks/60);
 			std::puts("");
 			std::fflush(stdout);
 		}
