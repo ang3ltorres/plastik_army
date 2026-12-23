@@ -8,7 +8,7 @@ Four armies fight over a raised backyard patio. From the strategy view you can r
 2. You start with 400 plastik, a home HQ, a resource depot, Sarge, two grunts and a crewed dump truck. The truck immediately looks for a reachable load. Buy a bulldozer at HQ for 50. A second truck costs 45.
 3. Select your bulldozer with **7**. Press **N**, check the ghost and build barracks on your land. Click the finished building to train troops. A garage adds tanks, jeeps and mobile repair. Leave a clear factory exit and a lane for trucks.
 4. Guard the ramp, put a squad beside the collector or raid a rival's supplies. Keep at least 75 plastik and a free dozer for the hill. A second dozer can keep working at home.
-5. At **5:00 elapsed**, the four ramp gates open. Press **M** to see the summit. Select a free dozer and press **K** or right-click the central ring. The dozer drives there and spends 14 seconds building. Multiple teams can race to the same foundation. The first completed HQ wins the site.
+5. At **5:00 elapsed**, the four ramp gates open. Press **M** to see the summit. Select one or more dozers and press **K** or right-click the central ring. One dozer takes 14 seconds on site. Two working together take seven. Multiple teams can race to the same foundation. The first completed HQ wins the site.
 6. Defend the hill HQ for **4:00 continuously**. Destroy an enemy hill HQ to reopen the site. A replacement starts a fresh clock. The central HQ has 400 health and no factory. Losing the home HQ, which has 150 health, eliminates the whole team.
 7. The last surviving team also wins. At **20:00 elapsed**, surviving teams compare their best uninterrupted hold in whole seconds. Equal best scores draw. Enter on the result screen starts another round in solo play.
 
@@ -49,7 +49,12 @@ Only a dump truck unloading at an accepting depot or HQ brings new plastik into 
 
 ## Construction
 
-Buy adjacent free plots with **B** for 25 plastik. Each 20 × 20 plot has 25 cells. The footprint must be on owned ground with space for the exit. The summit is the one shared exception. Select an idle bulldozer, choose a building and place its ghost. **R** turns it clockwise, **Shift + R** turns it back. Right click cancels the preview. An assigned dozer has to reach the job before the building rises out of a pool of plastik. Changing orders or losing a dozer refunds unfinished work.
+Buy adjacent free plots with **B** for 25 plastik. Each 20 × 20 plot has 25 cells. The footprint must be on owned ground with space for the exit. The summit is the one shared exception. Select one or more bulldozers, choose a building and left-click to place it. **R** rotates the preview clockwise and **Shift + R** turns it back.
+
+- **Build together.** Every selected dozer drives to a work position. Each one that arrives adds its full build speed. The team pays once when placing the site. The building rises from a pool of plastik as work progresses.
+- **Queue sites.** Hold **Shift** while placing each building or releasing a wall drag. Choose another building with a hotkey or card as needed. Right-click to close the preview. The numbered markers show the first selected working dozer's route. Each dozer keeps its own queue.
+- **Interrupt and resume.** Moving, pressing **H**, taking control or losing a dozer clears its assignments. Paid sites keep their footprints and progress. Right-click an unfinished site with dozers selected to resume or help. **Shift + right-click** adds it after existing jobs. For a wall, click any unfinished section. **K** also rejoins your team's hill project.
+- **Cancel.** Left-click the unfinished site and press **Delete / Supr** to refund it. Completed wall sections stay built. Losing a required plot or losing the hill race also refunds unfinished work. A unit on the footprint can delay completion until it moves.
 
 | Key | Building | Cells | Plastik | Purpose |
 | --- | --- | --- | ---: | --- |

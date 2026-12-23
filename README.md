@@ -14,6 +14,8 @@ cmake --build build --parallel 8 --target plastik_army
 
 Choose the difficulty with the arrows and press Enter. Select HQ and order a bulldozer. Your dump truck is already collecting plastik. Select the dozer with **7**, then press **N** to build barracks. Train a squad, right-click to send it to the ramp and press **Tab** to take control. Tab again returns to command.
 
-The ramp gates open after five minutes. Use **M** to see the summit. Select an idle dozer and press **K** with 75 plastik to build the hill HQ. Defend it for four uninterrupted minutes. Losing your home HQ eliminates the team.
+Select multiple bulldozers to build faster. Hold **Shift** while placing buildings to queue them, then right-click to leave placement. Redirecting a dozer preserves the site. Right-click the site with dozers selected to resume or assist. Select the site and press **Delete** for a refund.
+
+The ramp gates open after five minutes. Use **M** to see the summit. Select your dozers and press **K** with 75 plastik to build the hill HQ. Defend it for four uninterrupted minutes. Losing your home HQ eliminates the team.
 
 [Controls and rules](docs/GAME_DESIGN.md) · [Build, local media and LAN tests](docs/TESTING.md) · [Architecture](docs/ARCHITECTURE.md) · [Development log](docs/DEVELOPMENT_LOG.md) · [Roadmap](docs/ROADMAP.md) · [Next steps](docs/NEXT_STEPS.md)

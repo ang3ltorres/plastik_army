@@ -18,6 +18,7 @@ The harness links a replacement main against the actual game objects in a Unix M
 ```sh
 export SDL_VIDEO_DRIVER=x11 LP_NUM_THREADS=2
 xvfb-run -a python3 tools/check_mission.py all
+xvfb-run -a python3 tools/check_mission.py builders
 xvfb-run -a python3 tools/check_mission.py pursuit
 xvfb-run -a python3 tools/check_mission.py battle 2 123
 ```
@@ -30,6 +31,7 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | crew, shop, manual, sights, defenses, arsenal | Deployment, boarding, sight alignment, automatic and manual defenses, weapons and flight |
 | formation, pursuit, traffic, limits, full | Shared routing, moving focus, blocked lanes, roster reservations and 256 soldiers |
 | destruction, demolition, salvage | Projectiles outliving vehicles, part motion, physics release, merging, value and building loss |
+| builders | SDL Shift placement and assistance, additive work, selective interruption, reservations, no-cost resume, queue progression and plot loss |
 | hill, routes, minimap, walls | Gate opening, construction race, win condition, reference BFS, map clicks, sandbag lines |
 | hauling, recovery, specialists, mines, medic | Finite collection, danger and replacement, upgrades, mine detection, following and repair |
 | recoil, arcs, effects, audio | Jolt impulse response, aim, impact lifetime, effect cleanup and offline sample mixing |
@@ -52,12 +54,12 @@ SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_lan.py
 PLASTIK_TEST_CREW=1 SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_lan.py
 ```
 
-These run eight independent muted processes on loopback. The 7,201-tick match includes order ownership, cancellation, competing requests, combat, dozers, defense control and elimination of the host team. The 1,081-tick crew test uses two helicopters with four occupants each. Test physical machines independently. Late join cost grows with the length of command history.
+These run eight independent muted processes on loopback. The 7,201-tick match includes order ownership, cancellation, competing requests, combat, shared dozer sites, enemy cancellation rejection, queued wall refunds, defense control and elimination of the host team. The 1,081-tick crew test uses two helicopters with four occupants each. Test physical machines independently. Late join cost grows with the length of command history.
 
 ## Render and interaction checks
 
 1. Run `./build/plastik_army --mute --cheats`. Verify the briefing, arrows, Enter, F11, Esc twice and F5 from pause. Check font sharpness at native size and fullscreen.
-2. Watch a truck's wheels, depleted source, beam, bed load and delivery. Select HQ. Queue truck, dozer, truck. Cancel one truck and verify the first timer keeps running. Place a rotated factory. Drag a wall and interrupt the dozer halfway.
+2. Watch a truck's wheels, depleted source, beam, bed load and delivery. Select HQ. Queue truck, dozer, truck. Cancel one truck and verify the first timer keeps running. Select two dozers, place a rotated factory and Shift-drag a wall. Close placement with right click. Move one away, then stop the other with H. Confirm the model and progress stay visible. Right-click the site with both selected and Shift-right-click the wall. Check that two beams appear and the queue advances. Select the unfinished wall and press Delete. Only unbuilt sections should refund.
 3. Use F3 in command view to deploy units. Test group selection, formations around a prop, right-click escort, mine placement and sweeping. Trigger an attack on a truck or base and use F2 to locate it. Check the minimap and camera frustum while orbiting and zooming.
 4. Use C, aim, look down, switch weapons and try both ballistic sights. E boards a nearby friendly vehicle with an open seat. Compare a ground or wall impact against the reticle. Check the turret kick from the side. Death should return control, launch the model pieces and leave one collectible pile after five seconds.
 5. Check a complete round including the gate opening, hill construction, assault, loss, replacement and restart. A scripted win does not measure human pacing or input feel.

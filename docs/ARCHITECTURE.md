@@ -14,7 +14,7 @@ The executable owns one King of the Hill session at a time. It uses the sibling 
 
 `Map` stores shared art, the baked yard, the physics world and owning entity pointers. The soldier and vehicle views are non-owning. Four teams have 64 fixed roster slots each. Each soldier has an independent Jolt virtual character. Vacant, mounted and transferred bodies are parked outside play. Slot zero stays reserved for Sarge. Production reserves slots up front, except upgrades. A vehicle with a driver uses the driver's slot and each extra passenger already owns a slot.
 
-A `SquadMember` links its soldier, optional human pilot, vehicle, orders, selection groups and optional job. `Mission::Take` and `Release` transfer state between the soldier and the local or remote player. Seat promotion is stable, with active human pilots first. The first seat drives and shares the weapon until a gunner takes over. A bulldozer uses a command slot with no physical crew. Automated defense guns have independent operator ownership.
+A `SquadMember` links its soldier, optional human pilot, vehicle, orders, selection groups and a queue of construction IDs. `Mission::Take` and `Release` transfer state between the soldier and the local or remote player. Seat promotion is stable, with active human pilots first. The first seat drives and shares the weapon until a gunner takes over. A bulldozer uses a command slot with no physical crew. Automated defense guns have independent operator ownership.
 
 A casualty releases possession and invalidates follow and focus orders before a roster slot can be reused. After crew release, `Map::UpdateCollisions` removes a destroyed vehicle's boxes, creates its independent wreck and retires the active vehicle. Shots store the launch platform's stable collider handles. Wrecks borrow the shared rig and never hold a freed vehicle pointer.
 
@@ -28,7 +28,11 @@ Infantry and vehicles have separate 201 × 201 navigation grids at spacing two. 
 
 ## Production and resource accounting
 
-`buildings.cpp` owns territory, footprint checks, exit reservations, adjacent work positions, construction and demolition. A job reserves the cost of all sections. Only a completed section creates collision or services. Cancellation returns the value of the remaining sections. Plot ownership is checked per footprint cell. Summit construction is a distinct rule. A hill HQ shares the model of the home HQ but has no production site and does not control team survival.
+`buildings.cpp` owns territory, footprint checks, exit reservations, adjacent work positions, construction and demolition. Each paid site lives in `Mission::projects` under a monotonically increasing ID. Footprints, pending depot limits, factory exits and the cost of all remaining sections stay reserved while paused. Only completed sections create collision and services. Plot ownership is checked at all footprint corners, which covers every touched plot because the largest building spans 16 units and each plot spans 20. Losing a required plot cancels and refunds the remaining work.
+
+`SquadMember::work` names the current project and `buildQueue` holds subsequent IDs. `LeaveWork` clears only the individual dozer's assignments. `Mission::Work` counts arrivals before applying one fixed tick per contributor. The approach search favors separate work positions. At completion, a temporary blocker delays placement and triggers a retry every half second. `EndProject` removes the ID from every friendly queue, advances affected dozers and refunds unfinished sections only on cancellation. A replacement AI dozer can rejoin paid work.
+
+Summit construction allows one project per team. The first completion wins and refunds the other teams' outstanding claims. A hill HQ shares the model of the home HQ but has no production site and does not control team survival.
 
 `Force::Enqueue` spends once. `Mission::Deliver` spawns only when the exit is clear. `Force::Cancel` removes the newest matching queued order and returns its original cost. The active timer restarts only when its item is removed. `Force::HasSlot` includes outstanding orders and Sarge's return.
 
@@ -52,4 +56,4 @@ Infantry and vehicles have separate 201 × 201 navigation grids at spacing two. 
 
 ## LAN
 
-`multiplayer.cpp` runs host-ordered input replication over simplegl's ENet transport. The host assigns slots, shares seed, participants, difficulty and team layout, and releases commands for fixed ticks. Clients replay the history on late joins. The host checks mission state every 120 ticks. Protocol `0x4b4f540a` includes production cancellation. Bump it when changing the wire format or command meanings. Use matching Linux builds and local content on a trusted LAN. State checks detect divergence. There is no snapshot correction, platform-independent physics guarantee or public matchmaking.
+`multiplayer.cpp` runs host-ordered input replication over simplegl's ENet transport. The host assigns slots, shares seed, participants, difficulty and team layout, and releases commands for fixed ticks. Clients replay the history on late joins. The host checks mission state every 120 ticks. Protocol `0x4b4f540b` includes queued construction, assisting and cancelling sites. Checksums cover the next ID, paid projects, progress and individual queues. Bump it when changing the wire format or command meanings. Use matching Linux builds and local content on a trusted LAN. State checks detect divergence. There is no snapshot correction, platform-independent physics guarantee or public matchmaking.
