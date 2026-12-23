@@ -736,5 +736,7 @@ void Game::MissionStep(float dt)
 		m.sounds.push_back({Mission::SoundEvent::Explosion,blast.point});
 	}
 	map.explosions.clear();
+	PlayEvents();
+	m.sounds.clear();
 	if (m.Finished()) SDL_SetWindowRelativeMouseMode(window,false);
 }

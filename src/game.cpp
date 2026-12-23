@@ -37,7 +37,7 @@ Game::Game(const MultiplayerOptions& options, bool mute) :
 	if (mute) return;
 	// The loaded sound keeps the audio engine state alive after setup.
 	simplegl::AudioEngine audio;
-	gunshot.Load(audio, (asset_directory() + "sfx_gunshot.wav").c_str());
+	battlefield.Load(audio,asset_directory());
 	for (unsigned i = 0; i < Impact::variants; ++i)
 	{
 		const auto suffix = std::to_string(i + 1) + ".wav";
@@ -195,19 +195,6 @@ PlayerView Game::Listener() const
 	if (!mission.Strategic()) return Camera(1.f);
 	// The command camera is far outside the audible range of small arms.
 	return {strategy.center,strategy.center+simplegl::Vec3{0,strategy.zoom*.16f,0},strategy.forward};
-}
-
-void Game::PlayImpact(const Impact& impact)
-{
-	if (Replaying()) return;
-	auto& sounds = impact.hurt ? hurts : impacts;
-	sounds[impact.variant].Play(map.Physics(), Listener(), impact.position, impact.hurt ? 65.f : 90.f);
-}
-
-void Game::AddShot(const Shot& shot)
-{
-	shot_effects.Add(shot);
-	if (!Replaying()) gunshot.Play(map.Physics(), Listener(), shot.origin, shot.shell ? 300.f : 180.f);
 }
 
 void Game::Fire(Player& player, bool aiming)

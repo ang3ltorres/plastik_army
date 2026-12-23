@@ -51,6 +51,7 @@ simplegl::Vec3 Shot::AimPoint(Mission& mission) const
 
 void ShotEffects::Add(const Shot& shot)
 {
+	if (shot.weapon==Weapon::None) return;
 	// Prefer expired slots even when a slow mortar shell outlives its peers.
 	for (std::size_t i=0;i<capacity && projectiles[next].remaining>0;++i)
 		next = (next+1)%capacity;
@@ -99,7 +100,8 @@ void ShotEffects::Update(Mission& mission, float seconds)
 			{
 				target->attacker = projectile.team;
 				target->lastHit = projectile.direction * (projectile.shell ? 6.f : 3.f);
-				const int damage = projectile.shell ? (hurt ? ArmyMen::full_health : 5) : projectile.weapon == Weapon::Sniper ? 4 : (projectile.weapon == Weapon::M60 || projectile.weapon==Weapon::Sidearm) ? 2 : 1;
+				const int damage = projectile.shell || projectile.weapon==Weapon::Sniper ? 4 :
+					projectile.weapon==Weapon::M60 || projectile.weapon==Weapon::Sidearm ? 2 : 1;
 				for (int i = 0; i < damage; ++i) target->Hit();
 			}
 			else if (body)

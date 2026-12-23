@@ -3,6 +3,8 @@
 #include <simplegl/audio.hpp>
 #include <simplegl/physics.hpp>
 
+#include <array>
+#include <string>
 #include <vector>
 
 struct PlayerView;
@@ -11,10 +13,29 @@ struct PlayerView;
 struct SpatialEffect
 {
 	void Load(simplegl::AudioEngine& audio, const char* path, unsigned voices = 24);
-	void Play(const simplegl::PhysicsWorld& world, const PlayerView& listener,
+	bool Play(const simplegl::PhysicsWorld& world, const PlayerView& listener,
 		simplegl::Vec3 source, float reach = 180.f);
 
 	std::vector<simplegl::Sound> clear;
 	std::vector<simplegl::Sound> muffled;
 	unsigned next_clear{}, next_muffled{};
+};
+
+struct Soundscape
+{
+	enum Cue
+	{
+		Gather, Deposit, Complete, Explosion, Gates, Plant, Detect, Cannon, Rocket, Mortar,
+		Blast, Chopper, MachineGun, Pistol, Sniper, Flame, Rifle, Count
+	};
+	enum Radio { Move, MoveAlt, Attack, AttackAlt, Sarge, SargeAttack, Haul, Build, Tank, Channels };
+	void Load(simplegl::AudioEngine& mixer, const std::string& directory);
+	void Play(Cue cue, const simplegl::PhysicsWorld& world, const PlayerView& listener,
+		simplegl::Vec3 point, int tick);
+	std::array<SpatialEffect,Count> clips;
+	std::array<int,Count> next{};
+	std::array<simplegl::Sound,Channels> voices;
+	int nextResponse{};
+	bool alternate{};
+	bool enabled{};
 };

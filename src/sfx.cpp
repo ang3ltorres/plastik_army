@@ -1,5 +1,5 @@
 #include "sfx.hpp"
-#include "armymen.hpp"
+#include "game.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -12,12 +12,12 @@ void SpatialEffect::Load(simplegl::AudioEngine& audio, const char* path, unsigne
 	for (auto& voice : muffled) voice = audio.load_sound(path, {.low_pass_hz = 950.f});
 }
 
-void SpatialEffect::Play(const simplegl::PhysicsWorld& world, const PlayerView& listener,
+bool SpatialEffect::Play(const simplegl::PhysicsWorld& world, const PlayerView& listener,
 	simplegl::Vec3 source, float reach)
 {
 	const auto offset = source - listener.eye;
 	const float distance = std::sqrt(simplegl::dot(offset, offset));
-	if (clear.empty() || distance >= reach) return;
+	if (clear.empty() || distance >= reach) return false;
 
 	// Sample once at emission. Trim the ray to avoid grazing the listener or muzzle.
 	const bool blocked = distance > 2.f && world.cast_ray(
@@ -34,4 +34,107 @@ void SpatialEffect::Play(const simplegl::PhysicsWorld& world, const PlayerView& 
 	voice.set_pan(0.8f * pan);
 	voice.set_volume(gain * (blocked ? 0.18f : 0.65f));
 	voice.play();
+	return true;
+}
+
+void Soundscape::Load(simplegl::AudioEngine& mixer, const std::string& directory)
+{
+	constexpr std::array files{
+		"dumptruck_collect","unload_plastic","barracks_finish","tank_death","gates","mine-construct","mine_spotted",
+		"tank_fire","bazooka_fire","mortar_fire","mortar_exp","chopper_fire","machinegun_fire",
+		"sarge_fire","sniper_fire","flame_fire","gunshot"};
+	constexpr std::array orders{"grunt_move-0","grunt_move-1","grunt_attack-0","grunt_attack-1",
+		"sarge_move-0","sarge_attack-1","dumptruck_move-1","bulldozer_move-0","tank_move-1"};
+	static_assert(files.size()==Count && orders.size()==Channels);
+	for (unsigned i=0;i<Count;++i)
+	{
+		const auto path = directory+(i==Rifle ? "sfx_" : "rts_")+files[i]+".wav";
+		clips[i].Load(mixer,path.c_str(),i==Rifle ? 18 : i<Cannon ? 3 : 6);
+	}
+	for (unsigned i=0;i<Channels;++i)
+	{
+		voices[i] = mixer.load_sound((directory+"rts_"+orders[i]+".wav").c_str());
+		voices[i].set_volume(.56f);
+	}
+	enabled = true;
+}
+
+void Soundscape::Play(Cue cue, const simplegl::PhysicsWorld& world, const PlayerView& listener,
+	simplegl::Vec3 point, int tick)
+{
+	if (!enabled) return;
+	// Limit volleys and continuous flame loops. A distant event must never
+	// silence a nearby gun or the weapon we are firing in first person.
+	const auto delta = point-listener.eye;
+	const bool personal = simplegl::dot(delta,delta)<4.f;
+	if (tick<next[cue] && (!personal || cue==Flame)) return;
+	const bool loud = cue==Cannon || cue==Explosion || cue==Blast;
+	const float reach = loud ? 270.f : cue>=Cannon ? 165.f : 95.f;
+	if (clips[cue].Play(world,listener,point,reach))
+		next[cue] = tick+(cue==Flame ? 35 : cue<Cannon ? 10 : 2);
+}
+
+void Game::PlayEvents()
+{
+	if (!battlefield.enabled || mission.sounds.empty() || Replaying()) return;
+	const auto listener = Listener();
+	for (const auto& event : mission.sounds)
+	{
+		const auto source = event.type==Mission::SoundEvent::Gates ? listener.eye :
+			event.point+simplegl::Vec3{0,1,0};
+		battlefield.Play(Soundscape::Cue(event.type),map.Physics(),listener,source,mission.ticks);
+	}
+}
+
+void Game::PlayImpact(const Impact& impact)
+{
+	if (Replaying() || !battlefield.enabled) return;
+	const auto listener = Listener();
+	if (impact.blast>=2.f)
+		battlefield.Play(Soundscape::Blast,map.Physics(),listener,impact.position,mission.ticks);
+	if (impact.hurt || !impact.blast)
+	{
+		auto& sounds = impact.hurt ? hurts : impacts;
+		sounds[impact.variant].Play(map.Physics(),listener,impact.position,impact.hurt ? 65.f : 90.f);
+	}
+}
+
+void Game::AddShot(const Shot& shot)
+{
+	shot_effects.Add(shot);
+	if (Replaying() || !battlefield.enabled || shot.weapon==Weapon::Frag) return;
+	using Bank = Soundscape;
+	const auto cue = shot.shell ? Bank::Cannon :
+		shot.weapon==Weapon::Bazooka ? Bank::Rocket : shot.weapon==Weapon::Mortar ? Bank::Mortar :
+		shot.weapon==Weapon::Flame ? Bank::Flame : shot.weapon==Weapon::Sidearm ? Bank::Pistol :
+		shot.weapon==Weapon::Sniper ? Bank::Sniper : shot.weapon==Weapon::M60 ? Bank::MachineGun :
+		shot.weapon==Weapon::Auto ? Bank::Chopper : Bank::Rifle;
+	battlefield.Play(cue,map.Physics(),Listener(),shot.origin,mission.ticks);
+}
+
+// One local response per order, regardless of army size or network latency.
+// Never advance the shared sound-variant RNG on a local selection.
+void Game::Acknowledge(const Command& command)
+{
+	using Bank = Soundscape;
+	if (!battlefield.enabled || !command.Mask() || mission.ticks<battlefield.nextResponse || Replaying()) return;
+	const bool build = command.action==Action::Build || command.action==Action::Wall;
+	const bool haul = command.action==Action::Haul;
+	if (command.action!=Action::Move && command.action!=Action::Patrol && !build && !haul) return;
+	const bool attack = command.arg>=0 || command.target>=0;
+	for (int i=0;i<Mission::squad;++i)
+	{
+		const auto& unit = mission.roster[unsigned(First()+i)];
+		if (!(command.Mask()&(1ULL<<i)) || !unit.Alive() || unit.pilot || unit.Passenger()) continue;
+		if (build && (!unit.tank || !unit.tank->Builder())) continue;
+		if (haul && (!unit.tank || !unit.tank->Collector())) continue;
+		const auto voice = unit.tank ? (unit.tank->Builder() ? Bank::Build : unit.tank->Collector() ? Bank::Haul : Bank::Tank) :
+			unit.soldier->rank==Rank::Sarge ? (attack ? Bank::SargeAttack : Bank::Sarge) :
+			attack ? (battlefield.alternate ? Bank::AttackAlt : Bank::Attack) :
+			(battlefield.alternate ? Bank::MoveAlt : Bank::Move);
+		battlefield.voices[voice].play();
+		battlefield.alternate = !battlefield.alternate;
+		battlefield.nextResponse = mission.ticks+115;
+		return;
+	}
 }

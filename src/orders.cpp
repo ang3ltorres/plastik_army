@@ -25,6 +25,7 @@ void Game::Submit(Command command)
 		for (int i=0;i<Mission::squad;++i)
 			if (mission.roster[unsigned(First()+i)].selected)
 				(i<32 ? command.selection : command.upper) |= 1u<<(i%32);
+	Acknowledge(command);
 	if (multiplayer.Online()) multiplayer.Submit(command);
 	else Execute(0,command);
 }

@@ -11,7 +11,7 @@ import numpy as np
 from PIL import Image
 
 
-def extract(archive, output):
+def extract(archive, output, selected=None):
     data = archive.read_bytes()
     magic, version, folders, table, count, index = struct.unpack_from('<4s5I', data)
     if magic != b'NORK' or version != 1:
@@ -33,6 +33,8 @@ def extract(archive, output):
         path = Path(paths[folder])/filename
         if path.is_absolute() or '..' in path.parts or start+size > len(data):
             raise ValueError(path)
+        if selected is not None and path.as_posix() not in selected:
+            continue
         if path.suffix.lower() not in ('.god', '.tga', '.bmp', '.cfg', '.fpd', '.blk', '.wav'):
             continue
         dest = output/path

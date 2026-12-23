@@ -31,6 +31,8 @@ public:
 	void Formation(int side, Command command);
 	void Start(unsigned seed);
 	bool Replaying() const { return unsigned(mission.ticks)<multiplayer.joinTick; }
+	void PlayEvents();
+	void Acknowledge(const Command& command);
 	void PlayImpact(const Impact& impact);
 	void AddShot(const Shot& shot);
 	[[nodiscard]] PlayerView Camera(float interpolation) const;
@@ -104,7 +106,7 @@ public:
 	HudFont hud_font;
 	SDL_Window* window;
 	simplegl::Sound music;
-	SpatialEffect gunshot;
+	Soundscape battlefield;
 	std::array<SpatialEffect, Impact::variants> impacts, hurts;
 	std::minstd_rand sound_random{std::random_device{}()};
 	ShotEffects shot_effects;

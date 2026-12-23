@@ -836,7 +836,6 @@ void Mission::Defend(Building& b)
 void Mission::Tick(float dt)
 {
 	++ticks;
-	sounds.clear();
 	noticeTime -= dt;
 	map.shots.clear();
 	for (auto& building : buildings)
