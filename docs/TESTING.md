@@ -31,6 +31,12 @@ xvfb-run -a python3 tools/check_mission.py conservation
 xvfb-run -a python3 tools/check_mission.py clumps
 xvfb-run -a python3 tools/check_mission.py medic
 xvfb-run -a python3 tools/check_mission.py pursuit
+xvfb-run -a python3 tools/check_mission.py workshop
+xvfb-run -a python3 tools/check_mission.py scorch
+xvfb-run -a python3 tools/check_mission.py dumdum
+xvfb-run -a python3 tools/check_mission.py expansion
+xvfb-run -a python3 tools/check_mission.py perimeter
+xvfb-run -a python3 tools/check_mission.py raid
 xvfb-run -a python3 tools/check_mission.py battle 2 123
 ```
 
@@ -51,7 +57,7 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | retreat | Last-HP combat, route choice, obstruction, destroyed clinics, manual takeover, full healing, armor threshold, aircraft landing and ammo priority |
 | care | All five commanders budget for a clinic, a patient recovers, a crew repairs a distant HQ before a depot and the medic selects the wounded |
 | ammo | Blocked or lost tents, possession during a trip, infantry, tanks, helicopters, planes, restoration of orders, absence of global resupply and AI replacement on an 80-plastik budget |
-| groups | Three barracks and two airfields, Shift selection and batches, Ctrl-drag, queue balancing, mixed upgrades, refunds, rally on terrain and minimap, destruction, sparse building IDs, all 15 cards, limited funds and camera centering |
+| groups | Three barracks and two airfields, Shift selection and batches, Ctrl-drag, queue balancing, mixed upgrades, refunds, rally on terrain and minimap, destruction, sparse building IDs, all 19 cards, limited funds and camera centering |
 | factories | A second barracks at the southwest edge of Green’s base, resource bounds, simultaneous training, separate rallies and upgrades, cancellations, destruction refunds, stale orders and additional vehicle factories |
 | exits | Nine queued recruits, sealed barracks and garage, side and rear delivery after demolition, blocked Sarge spawn and a paid 20-cell wall |
 | clumps | Strike a finished depot, destroy it during flight, verify the rebound and final value, then overload the 128-piece budget and eliminate the owner |
@@ -59,6 +65,9 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | conservation | Count the opening 12,720 plastik, kill and respawn Sarge four times, hit a two-dozer site 144 times, exhaust funds, recycle lost material, resume, cancel and eliminate an army carrying cargo and orders |
 | foundations | Full-height projectile hits, friendly fire protection, focus fire, paused splash damage, exact rebuild time, intact collider on completion, queue advancement, wall gaps and rival hill claims |
 | hill, routes, minimap, walls | Gate opening, construction race, win condition, reference BFS, map clicks, sandbag lines |
+| expansion, perimeter, raid | Transfer surplus from idle teams, check simultaneous production and independent defenses, then follow an early raiding party to a rival base and back |
+| workshop | Regular and upgraded garages, duplicate and premature orders, group eligibility, refunds, helicopter access, crew and upgrade debris |
+| dumdum, scorch | Timed demolition, manual detonation, flamethrower range, a clustered enemy pair, friendly immunity, possession, loadout and salvage |
 | specialists | Train each role, try every weapon key and replicated equip command, compare rendered portraits across possession, then switch Sarge to the bazooka |
 | lines | Right-click the large robot, check the order endpoint before and during loading, orbit the camera, then check the return depot and an ordinary move |
 | extraction | Verify the first unit on tick six, a 12-unit stain on tick 72, Hold during extraction and two trucks splitting an odd remainder |
@@ -83,7 +92,7 @@ xvfb-run -a sh -ec '
   done'
 ```
 
-`battle` runs four AI teams. `idle` and `attack` exercise a human side with scripted behavior. The numeric difficulty is 0 through 4, followed by the seed. Use several seeds and record the winner, best hold, time, trucks left and deliveries. A timeout with a unique leader is a valid outcome. Simulation throughput excludes normal frame presentation.
+`battle` runs four AI teams and remains an observer even after Green falls. Each simulated minute and the final tick report army size, training, economy, deliveries, kills, hold time, active factories, upgrades, defenses, trucks, Half-tracks and Dumdums by side. These are snapshots. Units lost between samples can be missed. `idle` and `attack` exercise a human side with scripted behavior. The numeric difficulty is 0 through 4, followed by the seed. Use several seeds and record the winner, best hold, time, trucks left and deliveries. A timeout with a unique leader is a valid outcome. Simulation throughput excludes normal frame presentation.
 
 ## LAN
 
@@ -101,7 +110,7 @@ SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_lan.py
 PLASTIK_TEST_CREW=1 SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_lan.py
 ```
 
-These run eight independent muted processes on loopback. The 7,201-tick match verifies that teammates can change Auto-Repair without dropping a build queue. It includes order ownership, cancellation, competing requests, combat, shared dozer sites, simulated fire against four unfinished barracks, enemy cancellation rejection, queued wall refunds, automatic completion of an unqueued wall after the Green barracks, a teammate training from the second barracks, a shared rally across two barracks and HQ, rapid grouped orders and cancellation, defense control and elimination of the host team. The 1,081-tick crew test uses two helicopters with four occupants each. It verifies that both factions also route a wounded soldier into clinic range and restore full HP. It checks that both teams combine piles worth 12 and 88 into one load, with cargo checks at 12, 83 and 100. It also covers crew and helicopter refills, an empty infantryman running to a tent on each side, and door grunts firing rifles after requesting bazookas. Test physical machines independently. Late join cost grows with the length of command history.
+These run eight independent muted processes on loopback. The 7,201-tick match verifies that teammates can change Auto-Repair without dropping a build queue. It includes order ownership, cancellation, competing requests, combat, shared dozer sites, simulated fire against four unfinished barracks, enemy cancellation rejection, queued wall refunds, automatic completion of an unqueued wall after the Green barracks, a teammate training from the second barracks, a shared rally across two barracks and HQ, rapid grouped orders and cancellation, defense control and elimination of the host team. The 1,081-tick crew test uses two helicopters with four occupants each. It rejects a duplicate Super garage upgrade and an early Dumdum order while accepting the following Half-track. It verifies that both factions also route a wounded soldier into clinic range and restore full HP. It checks that both teams combine piles worth 12 and 88 into one load, with cargo checks at 12, 83 and 100. It also covers crew and helicopter refills, an empty infantryman running to a tent on each side, and door grunts firing rifles after requesting bazookas. Test physical machines independently. Late join cost grows with the length of command history.
 
 ## Render and interaction checks
 
@@ -112,7 +121,7 @@ These run eight independent muted processes on loopback. The 7,201-tick match ve
 3. Use F3 in command view to deploy units. Test group selection, formations around a prop, right-click escort, mine placement and sweeping. Trigger an attack on a truck or base and use F2 to locate it. Check the minimap and camera frustum while orbiting and zooming.
 4. Possess a grunt, try keys 0 through 9, crouch with C, go prone with Z and return with Tab. Check the uniform, weapon and ammunition. Repeat on Sarge and try both ballistic sights. E boards a nearby friendly vehicle with an open seat. Compare a ground or wall impact against the reticle. Check the turret kick from the side. Death should return control, launch the model pieces and leave one collectible pile after five seconds.
 5. Check a complete round including the gate opening, hill construction, assault, loss, replacement and restart. A scripted win does not measure human pacing or input feel.
-6. Shift-click three barracks and two airfields. Set a rally on open ground and check five lines. Shift-click Grunt and Helicopter with sufficient funds. Expect five busy factories, three grunts and two helicopters. Right-click Helicopter to cancel one. Upgrade one barracks and check that both specialists and the upgrade are available. Ctrl-drag across nearby soldiers and factories, press Space and check the group center.
+6. Upgrade one garage. Shift-click three barracks and two airfields. Set a rally on open ground and check five lines. Shift-click Grunt and Helicopter with sufficient funds. Expect five busy factories, three grunts and two helicopters. Right-click Helicopter to cancel one. Upgrade one barracks and check that both specialists and the upgrade are available. Ctrl-drag across nearby soldiers and factories, press Space and check the group center.
 7. Build the clinic and ammo tent with T and E. Rotate the ghosts, check the roof symbols, and fire the last round of a magazine near a tent. Verify spare counts, normal reload time and the gold icon. Send an empty squad toward an attack, then demolish its nearest tent. Watch the gold route switch to another tent and the original order resume. The audio check renders clips in memory with the output device disabled.
 
 ## Local prototype media
@@ -128,10 +137,12 @@ python3 tools/effects.py "$root" "$root/converted"
 python3 tools/sounds.py "$root" "$root/converted"
 ```
 
-- `rts_assets.py` exports 20 models including the resource depot under the historical filename `generator.glb`. The jeep combines available vehicle components, the pillbox borrows a gun barrel and the airfield uses adapted structures. The yard props `worlds/yard.x/art/tent/army_tent_base.god` and `army_tent.god` plus their matching TGA files produce `clinic.glb` and `ammo_tent.glb`. The truck, medic, sandbags, mines and four salvage shapes come from the same local material.
+- `rts_assets.py` exports 23 models including the resource depot under the historical filename `generator.glb`. The jeep combines available vehicle components, the pillbox borrows a gun barrel and the airfield uses adapted structures. The yard props `worlds/yard.x/art/tent/army_tent_base.god` and `army_tent.god` plus their matching TGA files produce `clinic.glb` and `ammo_tent.glb`. The truck, medic, sandbags, mines and four salvage shapes come from the same local material.
+- `army_halftrack.god` and `army_dum_dum.god` supply `halftrack.glb` and `dumdum.glb`. The rig separates the gun, front wheels, tracks and robot boots. `army_barracks_mold_upgrade.god` and `army_garagemold_upgrade1.god` supply `upgrades.glb`. Use the local `objects/army/configs` unit prerequisites as a reference. Scorch is trainable here and aircraft retain their own airfield.
 - The machine poses use measurements from the local `objects/army/art` files `army_barracks_mold.god`, `army_garagemold.god` and `army_resource_depot.god`. The game scales the existing depot platform to 12 m at load time. The converted meshes need no re-export. The timing curves approximate the source clips and fit the existing units. Keep source files and captures local.
 - `yard.py` uses `missions/mp/4koth.x`, `worlds/yard.x`, `base.x` and `mods/ruleset/koth.x`. It produces `hill.yard` and four `hill_*.glb` files. The converter applies terrain triangles, tile rotations and object placement. The game approximates collision with a height field and simple boxes.
-- `infantry.py` creates nine `unit_*.glb` files with equipment and animation clips. Scorch supplies the flamethrower view. `effects.py` makes `ordnance.glb` from the grenade, mortar shell, adapted finned bomb, explosion meshes and effect textures. `sounds.py` selects 28 local cues and responses from `base.x` and `base.x-e`.
+- `infantry.py` creates nine `unit_*.glb` files with equipment and animation clips. `army_scorch.god` supplies the Scorch unit and Sarge’s flamethrower view. `effects.py` makes `ordnance.glb` from the grenade, mortar shell, adapted finned bomb, explosion meshes and effect textures. `sounds.py` selects 33 local cues and responses from `base.x` and `base.x-e`.
+- For explosion changes, regenerate `ordnance.glb`. The supplied `base.x/effects` files contain the spiked shell, geometric burst, fire, shock ring, crater, debris and beam textures. The timing references are `fx_dumdum.cfg`, `fx_tank_death.cfg`, `fx_barracks_death.cfg` and `fx_weapon_flame_particles.cfg`. Check a simultaneous robot and building explosion up close, then watch the smoke, scorch mark and salvage separately. Verify the jet from both cameras.
 - The refill cue comes from the private Sarge’s Heroes N64 extraction. Copy `assets/ripp/extracted/sfx/sfx_019.wav` to `assets/sfx_019.wav` before rebuilding. It is a mono 11,025 Hz PCM sample.
 - Stage the reviewed GLBs, `hill.yard` and `rts_*.wav` files in `assets/`. The CMake asset list is authoritative. The original user-supplied `attack.flac`, gunshot, three impacts, three hurt sounds and fonts remain separate inputs. All infantry and personal weapons come from the nine RTS models, including `unit_sarge.glb`.
 - [Army Rust](https://www.dafont.com/army-rust.font) is staged as `army_rust.ttf`. `comic.ttf` covers missing glyphs. Obtain rights or replace all restricted models, art, music, voices, fonts and sounds before distribution. Never commit game archives or derivative media.

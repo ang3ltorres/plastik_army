@@ -16,6 +16,8 @@ Choose the difficulty with the arrows and press Enter. Select HQ and order a bul
 
 Select multiple bulldozers to build faster. Hold **Shift** while placing buildings to queue them, then right-click to leave placement. Redirecting a dozer preserves the site. Right-click the site with dozers selected to resume or assist. Damage knocks collectible plastik off a site. Working dozers spend from the bank to replace it. Select the site and press **Delete** to refund the material still reserved.
 
+Watch both approaches while you build. Select a barracks and buy **Super barracks** for heavy weapons and Scorch. Select a garage to order a Half-track or upgrade it to **Super garage** for a remote Dumdum. A finished Super garage also unlocks helicopters at your airfields. Shift-click several factories to share a rally or split production.
+
 The ramp gates open after five minutes. Use **M** to see the summit. Select your dozers and press **K** with 75 plastik to build the hill HQ. Defend it for four uninterrupted minutes. Losing your home HQ eliminates the team.
 
 [Controls and rules](docs/GAME_DESIGN.md) · [Build, local media and LAN tests](docs/TESTING.md) · [Architecture](docs/ARCHITECTURE.md) · [Development log](docs/DEVELOPMENT_LOG.md) · [Roadmap](docs/ROADMAP.md) · [Next steps](docs/NEXT_STEPS.md)

@@ -27,7 +27,7 @@ Four armies fight over a raised backyard patio. From the strategy view you can r
 | Ctrl + drag | Select completed friendly factories even among troops. Shift-drag adds to a factory selection |
 | Q | Select infantry and combat vehicles, leaving support vehicles at work |
 | 1, 2 | Starting grunts, new infantry |
-| 3, 4, 5, 6 | Tanks, armed jeeps, helicopters, planes |
+| 3, 4, 5, 6 | Tanks / jeeps, Half-tracks and Dumdums / helicopters / planes |
 | 7, 8, 9 | Bulldozers, dump trucks, medic jeeps |
 | F | Toggle Auto-Repair for selected bulldozers |
 | Ctrl + 1 through 9 | Replace the corresponding selection group |
@@ -118,14 +118,14 @@ When the last round and all reserves are gone, autonomous troops and armed vehic
 
 ## Training
 
-You can build multiple barracks, garages and airfields. They produce units in parallel. Each has its own rally point and queue. Any one factory can use all available team slots. Upgrading a barracks unlocks specialists there. All buildings draw from the same team supply of plastik and share the 64-unit limit.
+You can build multiple barracks, garages and airfields. They produce units in parallel. Each has its own rally point and queue. Any one factory can use all available team slots. An upgrade takes 25 seconds and 125 plastik. It occupies that factory’s queue and needs no population slot. Watch the attachment rise on the factory and the label change when the upgrade completes. All buildings draw from the same team supply of plastik and share the 64-unit limit.
 
 Select a finished barracks, garage, airfield or home HQ, then Shift-click others to add or remove them. Dragging a box picks units first and picks factories when no units are inside. Ctrl-drag always targets factories. Press Space to center the camera on the group.
 
-The panel combines every available unit and upgrade into one set of cards. The summary counts buildings by type, busy factories and all queued orders including work in progress. Each card shows the total for that type and progress toward the next completion. Hover to see the price, training time and number of eligible and active factories. With a mix of regular and Super barracks, you can train specialists at the upgraded sites and order upgrades at the others.
+The panel combines every available unit and upgrade into one set of cards. The summary counts buildings by type, busy factories and all queued orders including work in progress. Each card shows the total for that type and progress toward the next completion. Hover to see the price, training time and number of eligible and active factories. With a mix of regular and upgraded buildings, specialists go to eligible sites. You can upgrade the others while production continues.
 
 - **Click** a card to spend once at the eligible factory with the least training time left in its queue.
-- **Shift-click** a card to order one per eligible factory, up to your remaining plastik and team slots. For example, with three barracks and two airfields, Shift-click Grunt and then Helicopter to start five orders in parallel.
+- **Shift-click** a card to order one per eligible factory, up to your remaining plastik and team slots. For example, with three barracks and two airfields, Shift-click Grunt and then Plane to start five orders in parallel.
 - **Right-click a card** to refund one matching order. Waiting orders go first. If every matching order is active, the least advanced one is cancelled.
 - **Right-click open ground** on the field or minimap to send new units from every selected factory to that point. Select an individual building to give it a separate rally again.
 
@@ -142,8 +142,19 @@ If the front exit is blocked, infantry and vehicles try nearby lanes on all four
 | Barracks | Super barracks upgrade | 125 | 25 |
 | Super barracks | Bazooka man / machine gunner | 75 / 70 | 16 / 15 |
 | Super barracks | Sniper / mortar man | 80 / 90 | 17 / 18 |
+| Super barracks | Scorch | 80 | 16 |
 | Garage | Tank / jeep / medic jeep | 90 / 55 / 75 | 24 / 16 / 24 |
-| Airfield | Helicopter / plane | 85 / 100 | 24 / 24 |
+| Garage | Half-track | 80 | 21 |
+| Garage | Super garage upgrade | 125 | 25 |
+| Super garage | Dumdum | 50 | 15 |
+| Airfield | Plane | 100 | 24 |
+| Airfield with a completed friendly Super garage | Helicopter | 85 | 24 |
+
+A Super barracks or Super garage keeps its original production choices. Its neighbors still need their own upgrades. Helicopters use the airfield for takeoff and require one completed Super garage anywhere on the team at order time. Losing the last one blocks new helicopter orders. A paid order can still finish or be cancelled.
+
+**Scorch** carries a flamethrower with 60 fuel per tank and has 7 HP. Close to within 14 m. Hold fire to sweep a small group. The stream travels through the air and stops at cover. On his own he fires short bursts from within 13 m. You can train more than one Scorch. Sarge is still the only soldier who returns for free.
+
+**Half-track** has 15 armor, a two-person crew capacity and 64 rounds. It gives aircraft priority when it has no explicit target. Use one to cover tanks and trucks. **Dumdum** is a small remote demolition robot with 7 armor. Send it near an enemy on the ground or a building to light its fuse. Take direct control and press left mouse to time the blast yourself. The fuse burns for 0.3 seconds, so the enemy can intercept it. The blast can reach 13 m and a direct hit on a building deals 55 damage. Its chassis still leaves salvage.
 
 Select or drive an armed jeep and press **X** to drop a mine behind it. It costs 15 plastik, arms after two seconds and needs eight seconds to reload. Mine sweepers reveal enemy mines within 21 units and disarm them within seven. Medic jeeps heal friendly infantry and repair friendly vehicles within 15 m, one target at a time. They require line of sight and cannot service buildings or themselves. Right-click your lead tank with a medic selected to keep it nearby.
 
@@ -162,11 +173,23 @@ Each soldier keeps the equipment assigned to their role, including when firing f
 
 **E** boards or exits a grounded friendly vehicle. **Tab** returns to command, leaving the soldier aboard. W/S drives, A/D steers and the mouse aims. Hold right mouse for the sight. Use Space to climb and left Ctrl to descend. Land before leaving an aircraft.
 
-The driver also controls the gun when alone in a tank, jeep, plane or helicopter. A second player takes the gun. The helicopter has two extra door seats with individual weapons and ammunition. A truck and a medic jeep each have one driver. The bulldozer is operated remotely. Every other vehicle starts with a driver.
+The driver also controls the gun when alone in a tank, jeep, Half-track, plane or helicopter. A second player takes the gun. The helicopter has two extra door seats with individual weapons and ammunition. A truck and a medic jeep each have one driver. Bulldozers and Dumdums are remote. All other vehicles start with a driver.
 
 ## Opponents and sandbox
 
-The five settings change how soon commanders react, save, expand and attack. Higher levels protect collectors, counter air and mine threats, raid neighboring bases and regroup before a new push. AI players use the same queues and finite economy. They build an ammo tent near their departure road as they mobilize. A team with empty weapons can prioritize a replacement while saving enough for a new dump truck. A human player taking a team over LAN replaces that team's strategic planner.
+Commanders can run multiple production lines and send a group around the perimeter before the ramp gates open. Their first raid needs enough available troops and an unthreatened base. A rally at the bend helps keep the faster vehicles with their infantry. Guards respond to local threats. When a push fails, survivors can regroup for another attempt.
+
+| Difficulty | Planning interval | Earliest raid | Minimum available fighters | Ordinary truck target |
+| --- | ---: | ---: | ---: | ---: |
+| Very easy | 9 s | 3:05 | 11 | 1 |
+| Easy | 6 s | 2:42 | 10 | 2 |
+| Normal | 4 s | 1:54 | 8 | 3 |
+| Hard | 2 s | 1:28 | 7 | 3 |
+| Very hard | 1 s | 1:12 | 6 | 3 |
+
+A prosperous commander can run up to three barracks, two garages and two airfields on Normal and above. Towers cover the departure roads. Pillboxes, AA guns and short runs of wall protect exposed approaches. On Normal and above, siege units concentrate on the objective and lighter guns cover them.
+
+AI players use the same queues and finite economy. They build an ammo tent near their departure road as they mobilize. A team with empty weapons can prioritize a replacement while saving enough for a new dump truck. A human player taking a team over LAN replaces that team's strategic planner.
 
 On every difficulty, a commander can prioritize building a field clinic after a soldier or vehicle loses at least half its health. A mobile medic favors wounded units. Idle AI bulldozers can be sent beyond their usual eight-cell radius to repair damaged buildings. The HQ and last depot take priority. The cost comes from the same plastik bank as construction.
 
