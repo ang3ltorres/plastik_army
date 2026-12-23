@@ -705,18 +705,4 @@ void Remains::Draw(const Map& map, const DrawContext& context) const
 			context.renderer.draw_lit(*parts[i],Pose(i,context.interpolation),context.view_projection,context.eye,
 				context.light,scorched,false,context.fog,{},Dissolve());
 	}
-
-	// Short incandescent burst and a loose spiral of smoke above the hull.
-	const float seconds = float(age)/rate;
-	if (seconds >= 1.6f) return;
-	for (int i=0; i<18; ++i)
-	{
-		const float t = seconds+float(i%5)*0.03f;
-		const float angle = float(i)*2.4f;
-		const auto point = origin+Vec3{std::cos(angle)*3*t,1+t*(4+float(i%6)),std::sin(angle)*3*t};
-		const float size = std::max(0.02f,(1.8f-t)*(i%2 ? 1.3f : 0.8f));
-		const auto model = translation(point)*rotation_y(angle+t)*rotation_x(angle-t)*scaling({size,size,size});
-		const Color color = t < 0.55f ? (i%2 ? Color{255,114,16} : Color{255,224,99}) : Color{72,69,65};
-		context.renderer.draw(map.cube,context.view_projection*model,color);
-	}
 }
