@@ -6,7 +6,7 @@ Four armies fight over a raised backyard patio. From the strategy view you can r
 
 1. Choose Very easy, Easy, Normal, Hard or Very hard with the arrows or mouse. Enter starts the match. Green starts in the south, Tan in the north, Blue in the west and Gray in the east. The minimap keeps north at the top.
 2. You start with 400 plastik, a home HQ, a resource depot, Sarge, two grunts and a crewed dump truck. The truck immediately looks for a reachable load. Buy a bulldozer at HQ for 50. A second truck costs 45.
-3. Select your bulldozer with **7**. Press **N**, check the ghost and build barracks on your land. Click the finished building to train troops. A garage adds tanks, jeeps and mobile repair. Leave a clear factory exit and a lane for trucks.
+3. Select your bulldozer with **7**. Press **N**, check the ghost and build barracks on clear ground. Click the finished building to train troops. A garage adds tanks, jeeps and mobile repair. Leave a clear factory exit and a lane for trucks.
 4. Guard the ramp, put a squad beside the collector or raid a rival's supplies. Keep at least 75 plastik and a free dozer for the hill. A second dozer can keep working at home.
 5. At **5:00 elapsed**, the four ramp gates open. Press **M** to see the summit. Select one or more dozers and press **K** or right-click the central ring. One dozer takes 14 seconds on site. Two working together take seven. Multiple teams can race to the same foundation. The first completed HQ wins the site.
 6. Defend the hill HQ for **4:00 continuously**. Destroy an enemy hill HQ to reopen the site. A replacement starts a fresh clock. The central HQ has 400 health and no factory. Losing the home HQ, which has 150 health, eliminates the whole team.
@@ -45,23 +45,25 @@ Sarge on a human team waits for your orders. Other infantry engage visible enemi
 
 There are 20 finite objects, including toy guns, robots, watches and dog bowls. Broken soldiers, vehicles, buildings and spilled cargo can also be reclaimed. After five seconds of flying parts, the material becomes a small pile. Nearby piles merge without losing value. Anyone can collect them.
 
-Only a dump truck unloading at an accepting depot or HQ brings new plastik into the treasury. Kills, land and elapsed time pay nothing. Green rays show loading and gold rays show unloading. A truck holds 40. Select trucks with **8** and right-click an object, pile or unloading building. **J** returns to automatic hauling and **H** stops it. You can also possess a truck and stop beside a source and then a depot. The load is still at risk on the return trip. Protect trucks and keep enough to replace one.
+Only a dump truck unloading at an accepting depot or HQ brings new plastik into the treasury. Kills and elapsed time pay nothing. Green rays show loading and gold rays show unloading. A truck holds 40. Select trucks with **8** and right-click an object, pile or unloading building. **J** returns to automatic hauling and **H** stops it. You can also possess a truck and stop beside a source and then a depot. The load is still at risk on the return trip. Protect trucks and keep enough to replace one.
 
 ## Construction
 
-Buy adjacent free plots with **B** for 25 plastik. Each 20 × 20 plot has 25 cells. Build as many structures as your land and plastik allow. Choose owned, buildable cells clear of resources, buildings and other reserved sites. The summit is the one shared exception. Select one or more bulldozers, choose a building and left-click to place it. **R** rotates the preview clockwise and **Shift + R** turns it back.
+All four teams can build on any accessible, clear ground, even beside a rival base. Pay only the listed building price. The guide around the preview shows four-metre cells. The entire footprint must fit on suitable terrain inside the map, clear of resources, closed gates, other buildings and reserved construction sites. The central 4 × 4 cells are reserved for the hill HQ.
+
+Select one or more bulldozers, choose a building and left-click to place it. **R** rotates the preview clockwise and **Shift + R** turns it back.
 
 - **Clear the site.** You can place a ghost over units. Friendly troops and vehicles move aside when a dozer starts the assignment. A queued order waits its turn. Construction stays at 0% until the footprint is empty. Move possessed units and driverless vehicles yourself. An enemy on the site keeps its orders and can delay your build until it moves or dies.
 - **Build together.** Every selected dozer drives to a work position. Each one that arrives adds its full build speed. The team pays once when placing the site. The building rises from a pool of plastik as work progresses.
 - **Protect construction.** The first pour of plastik creates the finished building’s full hitbox. A depot at 50% has 18 of its 36 HP. Losing 9 HP sends it back to 25%. Dozers rebuild the lost progress. Even a paused site can be attacked. Right-click an enemy site to focus fire. At zero health the site is lost without a refund and its dozers move on to queued jobs. A wall loses only the section hit. At the summit, fire hits the visible leading claim.
 - **Queue sites.** Hold **Shift** while placing each building or releasing a wall drag. Choose another building with a hotkey or card as needed. Right-click to close the preview. The numbered markers show the first selected working dozer's route. Each dozer keeps its own queue.
 - **Interrupt and resume.** Moving, pressing **H**, taking control or losing a dozer clears its assignments. Paid sites keep their footprints and progress. Right-click an unfinished site with dozers selected to resume or help. **Shift + right-click** adds it after existing jobs. For a wall, click any unfinished section. **K** also rejoins your team's hill project.
-- **Cancel.** Left-click the unfinished site and press **Delete / Supr** to refund it. Completed wall sections stay built. Losing a required plot or losing the hill race also refunds unfinished work. Unstarted ghosts are passable.
+- **Cancel.** Left-click the unfinished site and press **Delete / Supr** to refund it. Completed wall sections stay built. Losing the hill race refunds unfinished work on the summit. Demolishing a nearby building leaves your other projects intact. Unstarted ghosts are passable.
 
 | Key | Building | Cells | Plastik | Purpose |
 | --- | --- | --- | ---: | --- |
 | G | Depot | 1 × 1 | 60 | Shorter unloading route |
-| L | Sandbag wall | 1 × 1 | 12 each | Click one or drag a straight line across owned plots. The dozer builds it section by section |
+| L | Sandbag wall | 1 × 1 | 12 each | Click one or drag a straight line across clear cells. The dozer builds it section by section |
 | T | Field clinic | 2 × 2 | 45 | Restore 1 health or 2 armor and one spare magazine every five seconds |
 | E | Ammo tent | 1 × 1 | 35 | Restore one spare magazine per weapon every half second |
 | U | AA gun | 2 × 2 | 85 | Automatic air defense out to 48 |
@@ -72,7 +74,7 @@ Buy adjacent free plots with **B** for 25 plastik. Each 20 × 20 plot has 25 cel
 | Y | Airfield | 4 × 4 | 90 | Aircraft |
 | K | Hill HQ | 4 × 4 | 75 | Summit objective |
 
-Automatic defenses need no soldier. You can possess them with Tab or double click and shoot manually. Their normal cooldowns still apply. Destroyed buildings lose their collision and services immediately. Empty affected plots return to neutral ownership.
+Automatic defenses need no soldier. You can possess them with Tab or double click and shoot manually. Their normal cooldowns still apply. Destroyed buildings lose their collision and services immediately. Any team can reuse the freed cells.
 
 ## Field support
 

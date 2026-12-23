@@ -37,14 +37,15 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | core, camera, controls, debug, colors | Mission loop, camera transitions, construction and queue clicks, refunds, rendering and team paint |
 | crew, shop, manual, sights, defenses, arsenal | Deployment, boarding, sight alignment, automatic and manual defenses, weapons and flight |
 | formation, pursuit, traffic, limits, full | Shared routing, moving focus, blocked lanes, roster reservations and 256 soldiers |
-| destruction, demolition, salvage | Projectiles outliving vehicles, part motion, physics release, merging, five depots in one plot, value and building loss |
-| builders | SDL Shift placement and assistance, additive work, selective interruption, reservations, no-cost resume, queue progression and plot loss |
+| destruction, demolition, salvage | Projectiles outliving vehicles, part motion, physics release, merging, five nearby depots, value and building loss |
+| grid | All four teams can build on the same clear ground. Check the retired B key, exact depot cost, hill and fence exclusions, map bounds, reservations, construction and reuse by rivals after demolition |
+| builders | SDL Shift placement and assistance, additive work, selective interruption, reservations, no-cost resume, queue progression and preservation of a paused project through nearby demolition |
 | clearance | Garage placement over Sarge, a grunt and a jeep, alternate airfield delivery, hostile and possessed blockers, postponed clearance, pause and resume with three selected dozers and one idle dozer |
 | tents | Build card, E shortcut, actual construction, unfinished and destroyed sites, half-second refill, team and radius limits, overlap, Sarge, vehicle reload and silent full reserves |
 | ammo | Blocked or lost tents, possession during a trip, infantry, tanks, helicopters, planes, restoration of orders, removal of F and AI replacement on an 80-plastik budget |
 | groups | Three barracks and two airfields, Shift selection and batches, Ctrl-drag, queue balancing, mixed upgrades, refunds, rally on terrain and minimap, destruction, sparse building IDs, all 15 cards, limited funds and camera centering |
-| factories | A second barracks at Green’s southwest plot, resource bounds, simultaneous training, separate rallies and upgrades, cancellations, destruction refunds, stale orders and additional vehicle factories |
-| exits | Nine queued recruits, sealed barracks and garage, side and rear delivery after demolition, blocked Sarge spawn and a paid 20-cell wall across plots |
+| factories | A second barracks at the southwest edge of Green’s base, resource bounds, simultaneous training, separate rallies and upgrades, cancellations, destruction refunds, stale orders and additional vehicle factories |
+| exits | Nine queued recruits, sealed barracks and garage, side and rear delivery after demolition, blocked Sarge spawn and a paid 20-cell wall |
 | foundations | Full-height projectile hits, friendly fire protection, focus fire, paused splash damage, exact rebuild time, intact collider on completion, queue advancement, wall gaps and rival hill claims |
 | hill, routes, minimap, walls | Gate opening, construction race, win condition, reference BFS, map clicks, sandbag lines |
 | specialists | Train each role, try every weapon key and replicated equip command, compare rendered portraits across possession, then switch Sarge to the bazooka |
