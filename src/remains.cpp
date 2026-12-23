@@ -185,7 +185,9 @@ static std::vector<unsigned> MachineParts(const MeshData& mesh, Structure type)
 		else
 		{
 			using enum GaragePart;
-			parts[i] = unsigned(box.top<.6f ? Platform : box.right<3 && box.right>0 ? Press : Pillars);
+			// The moving crossbar spans both guide rails (x up to 3.30).
+			// The fixed right pillar extends to x = 3.8.
+			parts[i] = unsigned(box.top<.6f ? Platform : box.right>0 && box.right<3.5f ? Press : Pillars);
 		}
 	}
 	return parts;

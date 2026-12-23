@@ -76,8 +76,10 @@ class Model:
         names = re.findall(rb'[\w-]+\.tga', data[materials:offset], re.I)
         self.textures = [path.parent/n.decode().lower() for n in names]
         if len(names) != data[materials]:
-            # HQ's untextured helpers follow the pistons. Slot 3 is its landing ramp.
-            helper = {'army_hq_1.god':len(names), 'army_dum_dum.god':0}.get(path.name,3)
+            # The HQ and garage put the untextured helper last. Slot 3
+            # contains real geometry, including the garage's press shaft.
+            helper = {'army_hq_1.god':len(names), 'army_garagemold.god':len(names),
+                      'army_dum_dum.god':0}.get(path.name,3)
             self.textures.insert(helper, None)
         if skinned:
             self.read_skin(data,offset)
@@ -198,6 +200,21 @@ class Mesh:
         header += b' '*(-len(header)%4)
         path.write_bytes(struct.pack('<4s4I',b'glTF',2,28+len(header)+len(blob),len(header),0x4e4f534a)
                          +header+struct.pack('<I4s',len(blob),b'BIN\0')+blob)
+
+
+def export_garage(garage, output):
+    # Extend the moving yoke's two rails inside the fixed pillars so they
+    # remain seated at the top of the 3.7 m press stroke and its overshoot.
+    x,y,_ = garage.v.T*.39
+    rails = (garage.group==3) & (np.abs(x)>3) & (y<2)
+    garage.v[rails,1] = .60/.39
+    mesh = Mesh()
+    mesh.add('base',garage,[2,3,4],lambda x,y,z:(x*.39,y*.39,z*.39))
+    # Only the helper at the origin should be missing from the mold.
+    visible = sum(len(corners) for corners in mesh.parts['base'].values())
+    if visible != 3*np.count_nonzero(garage.group[garage.faces[:,1]] != 8):
+        raise ValueError('garage press geometry is incomplete')
+    mesh.save(output/'garage.glb')
 
 
 def export_upgrades(art, output):
@@ -466,9 +483,7 @@ def convert(source, output):
     mesh.save(output/'bulldozer.glb')
 
     garage = army('garagemold')
-    mesh = Mesh()
-    mesh.add('base',garage,[2,3,4],lambda x,y,z:(x*.39,y*.39,z*.39))
-    mesh.save(output/'garage.glb')
+    export_garage(garage,output)
 
     # The original helicopter uses the upgraded garage. For a separate
     # airfield, retain the mold platform and fit the HQ control tower.
