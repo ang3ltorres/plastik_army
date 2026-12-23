@@ -91,6 +91,34 @@ static int Danger(const Mission& m, const Tank& truck, const Pickup& target)
 	return std::max(0,danger-guards);
 }
 
+// Rank by horizontal distance to the nearest edge of the source. Keep
+// the square loading zones in Pickup::Distance separate from this metric.
+static float DistanceSquared(Vec3 from, const Pickup& target)
+{
+	const float x = std::max(0.f,std::abs(from.x-target.point.x)-target.half.x);
+	const float z = std::max(0.f,std::abs(from.z-target.point.z)-target.half.z);
+	return x*x+z*z;
+}
+
+static int NearestDepot(Mission& mission, const Tank& truck, bool manual)
+{
+	const auto here = truck.patrol.position;
+	int depot = -1;
+	float nearest = std::numeric_limits<float>::max();
+	for (unsigned i=0;i<mission.buildings.size();++i)
+	{
+		const auto& b = mission.buildings[i];
+		if (!b.AcceptsCargo(unsigned(truck.team))) continue;
+		const Pickup receiver{0,0,b.point,{b.Radius(),0,b.Radius()}};
+		const float distance = DistanceSquared(here,receiver);
+		if (distance>=nearest) continue;
+		if (manual ? receiver.Distance(here)>=8.f : !Approach(mission.tracks,here,receiver)) continue;
+		nearest = distance;
+		depot = int(i);
+	}
+	return depot;
+}
+
 Pickup Mission::FindPickup(Tank& truck, bool manual)
 {
 	// Partly loaded trucks make short detours only. Limit both the distance
@@ -101,33 +129,32 @@ Pickup Mission::FindPickup(Tank& truck, bool manual)
 	Pickup result;
 	float contested = std::numeric_limits<float>::max();
 	truck.haul.escort = 0;
-	float best = manual ? 7.5f : std::numeric_limits<float>::max();
+	float best = std::numeric_limits<float>::max();
 	const auto here = truck.patrol.position;
-	const unsigned side = unsigned(truck.team);
+	// Use the chosen drop-off, or the closest working depot. With no
+	// reachable depot, a truck can still gather around its own position.
+	auto origin = here;
+	if (!manual)
+	{
+		int depot = truck.haul.stop;
+		if (depot<0 || !buildings[unsigned(depot)].AcceptsCargo(unsigned(truck.team)))
+			depot = NearestDepot(*this,truck,false);
+		if (depot>=0) origin = buildings[unsigned(depot)].point;
+	}
 	const auto consider = [&](Pickup candidate) {
 		if (candidate.amount<=0) return;
-		float cost = candidate.Distance(here);
-		if (cost>=best || (toppingUp && cost>nearby)) return;
+		const float reach = candidate.Distance(here);
+		if ((manual && reach>=7.5f) || (toppingUp && reach>nearby)) return;
+		const float distance = manual ? reach : DistanceSquared(origin,candidate);
+		if (distance>=best) return;
 		if (!manual)
 		{
-			// Spread automatic routes across nearby sources. A direct order
-			// always takes priority, even when another driver is en route.
-			for (const auto& vehicle : map.tanks)
-			{
-				const auto* other = vehicle.actor;
-				if (other!=&truck && other->armor && other->team==truck.team && other->haul.source==candidate.id)
-					cost += 24;
-			}
-			// A small pile close to home can be a better trip than driving
-			// all the way to a large prop behind the rival army.
-			if (!toppingUp) cost += .25f*candidate.Distance(Map::Home(side));
-			cost += float(std::max(0,Tank::capacity-truck.cargo-candidate.amount))*.55f;
-			if (cost>=best || (truck.haul.avoid==candidate.id && ticks<truck.haul.avoidUntil)) return;
+			if (truck.haul.avoid==candidate.id && ticks<truck.haul.avoidUntil) return;
 			const int risk = Danger(*this,truck,candidate);
 			if (risk)
 			{
 				if (toppingUp) return;
-				cost += float(risk)*55;
+				const float cost = std::sqrt(distance)+float(risk)*55;
 				if (cost<contested && Approach(tracks,here,candidate))
 				{
 					contested = cost;
@@ -137,7 +164,7 @@ Pickup Mission::FindPickup(Tank& truck, bool manual)
 			}
 			if (!Approach(tracks,here,candidate,maxHops)) return;
 		}
-		best = cost;
+		best = distance;
 		result = candidate;
 	};
 	for (unsigned i=0;i<map.yard.resources.size();++i) consider(Stock(int(i)+1));
@@ -245,18 +272,7 @@ void Mission::Haul(SquadMember& driver)
 		h.returning = true;
 		if (h.stop<0 || !buildings[unsigned(h.stop)].AcceptsCargo(side) || manual)
 		{
-			h.stop = -1;
-			float nearest = manual ? 8.f : std::numeric_limits<float>::max();
-			for (unsigned i=0;i<buildings.size();++i)
-			{
-				const auto& b = buildings[i];
-				if (!b.AcceptsCargo(side)) continue;
-				const Pickup receiver{0,0,b.point,{b.Radius(),0,b.Radius()}};
-				const float distance = receiver.Distance(here);
-				if (distance>=nearest || (!manual && !Approach(tracks,here,receiver))) continue;
-				nearest = distance;
-				h.stop = int(i);
-			}
+			h.stop = NearestDepot(*this,truck,manual);
 			if (h.stop<0)
 			{
 				// Keep the load and park until a friendly depot is reachable.

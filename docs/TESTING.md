@@ -53,6 +53,7 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | specialists | Train each role, try every weapon key and replicated equip command, compare rendered portraits across possession, then switch Sarge to the bazooka |
 | lines | Right-click the large robot, check the order endpoint before and during loading, orbit the camera, then check the return depot and an ordinary move |
 | extraction | Verify the first unit on tick six, a 12-unit stain on tick 72, Hold during extraction and two trucks splitting an odd remainder |
+| priority | A one-plastik stain by the depot wins over 500 plastik at the truck. Check a second depot, explicit pickup and drop-off commands, destruction and fallback |
 | topup | Three piles fill one truck, the remaining four return alone, and a closed ramp or depleted source ends a detour |
 | depots | HQ and enemy rejection, loss mid-unload, manual control, topping up from a yard object, replacement depot and AI recovery |
 | spill | Destroy a full truck, recover its 115 plastik in two trips, then check a partial wreck merging into an existing pile |

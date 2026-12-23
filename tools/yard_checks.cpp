@@ -1290,6 +1290,50 @@ static void Extraction(Game& game)
 	assert(m.armies[0].recycled==32 && !m.armies[0].delivered);
 }
 
+static void PickupPriority(Game& game)
+{
+	auto& m = game.mission;
+	auto& driver = m.roster[3];
+	auto& truck = *driver.tank;
+	const auto pile = [&](int amount, Vec3 at) {
+		const int id = m.map.nextScrap--;
+		m.map.deposits.push_back({id,amount,m.map.yard.Surface(at),{}});
+		return id;
+	};
+
+	// The biggest pile is right under the truck. The smallest is beside
+	// our unloading point, ahead of both the large pile and the yard toys.
+	const Vec3 start{-14,0,104};
+	truck.patrol.position = truck.patrol.target = start;
+	const int large = pile(500,start);
+	const int small = pile(1,m.buildings[0].point+Vec3{0,0,-8});
+	const int forward = pile(12,{-14,0,96});
+	assert(m.FindPickup(truck,true).id==large);
+	m.Haul(driver);
+	assert(truck.haul.source==small);
+
+	// A closer depot changes the reference point. Explicit source and
+	// depot commands still win over the automatic choice.
+	m.Construct(0,Structure::Depot,{-14,0,86});
+	m.RefreshRoutes();
+	m.Dispatch(0,8,0,-1);
+	m.Haul(driver);
+	assert(truck.haul.source==forward);
+	m.Dispatch(0,8,0,0);
+	m.Haul(driver);
+	assert(truck.haul.source==small);
+	m.Dispatch(0,8,large,-1);
+	m.Haul(driver);
+	assert(truck.haul.source==large);
+
+	m.DamageBuilding(m.buildings.size()-1,100);
+	m.Dispatch(0,8,0,-1);
+	m.Haul(driver);
+	assert(truck.haul.source==small);
+	for (int i=0;i<600 && !truck.cargo;++i) Step(game,1);
+	assert(truck.cargo==1 && !m.Stock(small).amount && m.Stock(large).amount==500);
+}
+
 static void TopUp(Game& game)
 {
 	auto& m = game.mission;
@@ -1866,6 +1910,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="lines") OrderLines(game);
 	else if (name=="hauling") Hauling(game);
 	else if (name=="extraction") Extraction(game);
+	else if (name=="priority") PickupPriority(game);
 	else if (name=="topup") TopUp(game);
 	else if (name=="depots") Depots(game);
 	else if (name=="spill") TruckWreck(game);

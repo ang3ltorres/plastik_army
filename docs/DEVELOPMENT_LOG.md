@@ -338,3 +338,9 @@ Eight focused GCC Debug checks and all 46 Release scenarios passed muted under X
 Raised the truck bed capacity to 100 and kept the original full-load rate of 10 plastik per second. Each six-tick transfer deducts one unit from the source and adds one to the bed. The load display, stock marker and bed model reflect the transfer. Interrupted extraction preserves collected units. Unloading still takes 100 ticks.
 
 All 47 muted scenarios passed in GCC Debug and Release under Xvfb. The new extraction case covers exact tick boundaries, an interruption and two trucks sharing 17 units. At 50 and 100 cargo the robot showed 550 and 500 remaining in the rendered checks. A destroyed full truck left 115 recoverable plastik. A second truck destroyed during loading retained seven units in its wreck. Both eight-process LAN tests passed on protocol `0x4b4f5417`. The Normal seed 123 AI match ended in a Green win after 712 seconds. Local evidence is in `build/extraction-checks/`.
+
+## 2026-12-23 — Collect from the closest source to the depot
+
+Automatic trucks rank safe, reachable sources by distance from the unloading depot to the edge of each object or the origin of a stain. The old score penalized a one-plastik pile by 54.45 m and added 24 m for each other truck heading there. Both penalties are gone. A truck uses the requested depot or the nearest reachable friendly one. The short detour limit still applies to partial loads. Direct orders and manual collection retain priority.
+
+The new priority case collected a one-plastik stain near the depot ahead of 500 plastik under the truck. It also exercised a forward depot, explicit commands and recovery after its loss. Eight focused Debug cases, all 48 Release cases and both eight-process loopback exercises passed muted under Xvfb with protocol `0x4b4f5418`. Normal seed 123 ended at 761 seconds with a Green win. Logs are under `build/priority-checks/`.
