@@ -12,12 +12,26 @@ static void Commands(Game& game)
 	auto& m = game.mission;
 	const auto first = game.First();
 	const auto home = Map::Home(m.Side());
+	const auto forward = Front(Facing(m.Side(),0));
+	const auto right = Front(Facing(m.Side(),1));
+	const auto construct = [&](Structure type) {
+		game.SelectGroup(64,false);
+		for (float z : {12.f,20.f,4.f,-20.f})
+			for (float x : {-12.f,12.f,-8.f,8.f})
+			{
+				const auto p = Snap(home+right*x+forward*z,type);
+				if (!m.Build(int(m.Side()),p,type,true)) continue;
+				game.Submit({Action::Build,int(type),0,0,p.x,p.z});
+				return;
+			}
+		assert(false && "No legal construction site");
+	};
 	const bool leader = m.localSlot<4;
 	switch (m.ticks)
 	{
 	case 20:
 		if (leader) game.Submit({Action::Train,int(VehicleKind::Bulldozer)});
-		// A commander cannot possess another team or demolish its generator.
+		// A commander cannot possess another team or demolish its depot.
 		game.Submit({Action::Take,(first+Mission::squad)%int(m.roster.size())});
 		game.Submit({Action::Demolish,int((m.Side()+1)%4)});
 		break;
@@ -27,19 +41,19 @@ static void Commands(Game& game)
 		break;
 	case 270:
 		assert(m.roster[unsigned(first)].pilot);
-		game.Submit({Action::Input,Player::ForwardKey|Player::Fire,-1,0,home.x<0 ? 1.57f : -1.57f,0});
+		if (m.Local().InControl())
+		{
+			game.Submit({Action::Input,Player::ForwardKey,-1,0,m.Local().yaw,0});
+			game.Submit({Action::Shoot});
+		}
 		break;
 	case 420:
-		assert(m.roster[unsigned(first)].Actor().rounds<60);
+		assert(m.roster[unsigned(first)].Actor().rounds==Spec(Weapon::Sidearm).capacity-1);
 		game.Submit({Action::Release});
 		break;
 	case 850:
 		assert(m.Strategic() && m.armies[m.Side()].builders==1);
-		if (leader)
-		{
-			game.SelectGroup(64,false);
-			game.Submit({Action::Build,int(Structure::Barracks),0,0,home.x<0 ? -127.f : 127.f,home.z<0 ? -99.f : 99.f});
-		}
+		if (leader) construct(Structure::Barracks);
 		break;
 	case 2300:
 		assert(m.armies[m.Side()].sites[0].built);
@@ -48,12 +62,7 @@ static void Commands(Game& game)
 	case 4300:
 		if (leader)
 		{
-			game.SelectGroup(64,false);
-			const auto type = m.Side()==0 ? Structure::Turret : m.Side()==1 ? Structure::Tower : Structure::Pillbox;
-			// Let the departing squad clear the front of the base first.
-			const simplegl::Vec3 p{home.x<0 ? -124.f : 124.f,0,home.z<0 ? -74.f : 74.f};
-			assert(m.Build(int(m.Side()),p,type,true));
-			game.Submit({Action::Build,int(type),0,0,p.x,p.z});
+			construct(m.Side()==0 ? Structure::Turret : m.Side()==1 ? Structure::Tower : Structure::Pillbox);
 		}
 		break;
 	case 6360:
@@ -85,11 +94,11 @@ static void Commands(Game& game)
 		if (!m.localSlot) game.Submit({Action::Demolish,int(m.armies[0].sites[3].building)});
 		break;
 	case 3250:
-		assert(m.armies[m.Side()].strength==5);
+		assert(m.armies[m.Side()].strength==6 && m.armies[m.Side()].delivered>0);
 		if (leader)
 		{
 			game.SelectGroup(1,false);
-			game.OrderAt({0,0,0});
+			game.OrderAt(home+forward*48);
 		}
 		break;
 	}
@@ -103,9 +112,9 @@ static void CrewCommands(Game& game)
 	const unsigned role = m.localSlot%4;
 	assert(m.Side()==m.localSlot/4);
 	const int first = game.First();
-	auto& heli = *m.roster[unsigned(first+3)].tank;
+	auto& heli = *m.roster[unsigned(first+4)].tank;
 	auto& me = m.Local();
-	if (m.ticks==40) game.ToggleControl(first+int((role+3)%4));
+	if (m.ticks==40) game.ToggleControl(first+(role ? int(role)-1 : 4));
 	if (role && m.ticks==100+int(role)*100) game.Submit({Action::Board});
 	if (m.ticks==500)
 	{
@@ -157,7 +166,7 @@ int main(int argc,char** argv)
 	if (crew)
 		for (unsigned side=0;side<2;++side)
 		{
-			const simplegl::Vec3 yard{side ? 80.f : -80.f,0,0};
+			const simplegl::Vec3 yard{0,0,side ? -92.f : 92.f};
 			m.Deploy(side,{VehicleKind::Huey},yard,yard);
 			for (unsigned i=0;i<3;++i)
 			{
@@ -200,9 +209,7 @@ int main(int argc,char** argv)
 		while (lan.connected!=1 && SDL_GetTicks()<deadline)
 		{
 			lan.Poll(game);
-			// The crew script schedules remote actions only 80 ticks apart.
-		// Give the eight local processes time to submit between checkpoints.
-		SDL_Delay(lan.Client() ? 1 : crew ? 16 : 3);
+			SDL_Delay(3);
 		}
 	std::printf("slot %u passed %d ticks\n",m.localSlot+1,m.ticks);
 }
