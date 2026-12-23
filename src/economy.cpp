@@ -85,7 +85,7 @@ static int Danger(const Mission& m, const Tank& truck, const Pickup& target)
 		}
 	}
 	for (const auto& b : m.buildings)
-		if (b.Ready() && Defense(b.type) && target.Distance(b.point)<46)
+		if (const auto* spec = Defense(b.type); spec && b.Ready() && target.Distance(b.point)<spec->range+4.f)
 			(Team(b.side)==truck.team ? guards : danger) += 2;
 	return std::max(0,danger-guards);
 }

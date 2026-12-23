@@ -23,7 +23,7 @@ inline const DefenseSpec* Defense(Structure type)
 {
 	static constexpr DefenseSpec guns[]{
 		{"AA gun",85,55,10,48,3.3f,2.83f,4.07f},
-		{"Guard tower",75,40,30,42,10,7.9f,2.59f},
+		{"Guard tower",75,40,30,Shot::towerReach,10,7.9f,2.59f},
 		{"Pillbox",65,85,16,26,2.4f,1.82f,3.6f}
 	};
 	return type>=Structure::Turret && type<=Structure::Pillbox ? &guns[unsigned(type)-unsigned(Structure::Turret)] : nullptr;

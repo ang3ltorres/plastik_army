@@ -444,6 +444,7 @@ static void manualDefenses(Game& game)
 		game.MissionStep(1.f/60);
 		const auto round = std::ranges::find(m.map.shots,ShotSource(b.body),&Shot::source);
 		assert(round!=m.map.shots.end() && round->team==Team::Green);
+		assert(round->Range()==b.Sight(player.yaw,player.pitch).Range());
 		const auto next = b.nextShot;
 		assert(next==m.ticks+interval);
 		game.Draw();
@@ -643,6 +644,46 @@ static void pointerClick(Game& game, simplegl::Vec2 p, std::optional<simplegl::V
 		e.button.y = p.y*float(h)/640;
 		game.MissionEvent(e);
 	}
+}
+
+static void tower(Game& game)
+{
+	using simplegl::Vec3;
+	auto& m = game.mission;
+	// Isolate the two gunners from the initial forces on the nearby road.
+	for (auto& u : m.roster) u.enlisted = false;
+	for (auto& base : m.buildings) base.health = 0;
+	m.Construct(0,Structure::Tower,{-28,0,92});
+	auto& b = m.buildings.back();
+	const auto origin = b.point;
+	const auto start = origin+Vec3{61,0,0};
+	auto& member = *m.Deploy(1,{VehicleKind::Tank},start,start);
+	auto& tank = *member.tank;
+	const int id = int(&member-m.roster.data());
+	member.order.structure = int(m.buildings.size()-1);
+	const auto duel = [&](float separation, bool towerFires, bool tankFires) {
+		tank.patrol.previous = tank.patrol.position = m.map.yard.Surface(origin+Vec3{separation,0,0});
+		tank.cooldown = 0;
+		m.map.UpdateCollisions();
+		m.map.shots.clear();
+		m.Act(id);
+		assert(m.map.shots.size()==unsigned(tankFires));
+		m.map.shots.clear();
+		m.Defend(b);
+		assert(m.map.shots.size()==unsigned(towerFires));
+		if (!towerFires) return;
+		const int hp = tank.armor;
+		ShotEffects flight;
+		flight.Add(m.map.shots.front());
+		for (int t=0;t<60 && !flight.impact_count;++t) flight.Update(m,1.f/60);
+		assert(tank.armor==hp-1);
+	};
+	duel(61,false,false);
+	duel(60,true,false);
+	duel(58,true,false);
+	duel(56,true,true);
+	assert(b.Sight(0,0).Range()==tank.Shell().Range()+20);
+	std::puts("Guard tower fires first at 60, tank answers at 56, manual reach advantage passed");
 }
 
 static void siege(Game& game)
@@ -1583,6 +1624,7 @@ int main(int argc, char** argv)
 		return 0;
 	}
 	if (YardCheck(game,argv[1])) return 0;
+	if (std::string_view(argv[1])=="tower") { tower(game); return 0; }
 	if (std::string_view(argv[1])=="siege") { siege(game); return 0; }
 	if (std::string_view(argv[1])=="defenses") { defenses(game); return 0; }
 	if (std::string_view(argv[1])=="manual") { manualDefenses(game); return 0; }

@@ -710,7 +710,7 @@ void Mission::Act(int index)
 	// structures opportunistically while carrying out their original order.
 	const auto excluded = tank ? std::span<const std::size_t>(tank->colliders) : std::span<const std::size_t>{};
 	const bool flame = !tank && unit.equipped_weapon==Weapon::Flame;
-	const float reach = tank ? (tank->Armed() ? 56.f : 0.f) : flame ? Spec(Rank::Scorch).reach : Spec(unit.rank).reach;
+	const float reach = tank ? (tank->Armed() ? Shot::vehicleReach : 0.f) : flame ? Spec(Rank::Scorch).reach : Spec(unit.rank).reach;
 	Vec3 aim{};
 	float best = reach;
 	const auto sight = [&](const Building& b) {
@@ -857,7 +857,7 @@ Shot Building::Sight(float yaw, float pitch) const
 {
 	const float horizontal = std::cos(pitch);
 	const Vec3 axis{std::sin(yaw)*horizontal,std::sin(pitch),-std::cos(yaw)*horizontal};
-	return {SightOrigin(),axis,Team(side),false,Weapon::Auto,body};
+	return {SightOrigin(),axis,Team(side),false,Weapon::Auto,body,type==Structure::Tower};
 }
 
 // Converge both AA barrels onto the sight line. Shorten the muzzle offset
@@ -877,7 +877,7 @@ static Shot GunRound(Building& b, Vec3 aim, int ticks)
 	}
 	const auto line = eye+aim-muzzle;
 	b.nextShot = ticks+spec.interval;
-	return {muzzle,line*(1.f/std::sqrt(simplegl::dot(line,line))),Team(b.side),false,Weapon::Auto,b.body};
+	return {muzzle,line*(1.f/std::sqrt(simplegl::dot(line,line))),Team(b.side),false,Weapon::Auto,b.body,b.gunner && b.type==Structure::Tower};
 }
 
 void Mission::Operate(Building& b)

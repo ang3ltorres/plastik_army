@@ -52,14 +52,19 @@ struct Shot
 {
 	static constexpr float range = 80.0f;
 	static constexpr float speed = 80.0f;
+	// Automatic gunners acquire much closer than the ballistic limit of
+	// a manually aimed shot. The guard tower outranges armor in both modes.
+	static constexpr float vehicleReach = 56.f, towerReach = vehicleReach+4.f;
+	static constexpr float shellRange = 300.f, towerRange = shellRange+20.f;
 	simplegl::Vec3 origin{};
 	simplegl::Vec3 direction{};
 	Team team = Team::Green;
 	bool shell{};
 	Weapon weapon = Weapon::Rifle;
 	ShotSource source{};
+	bool tower{};
 
-	[[nodiscard]] float Range() const { return shell ? 300.f : Spec(weapon).range; }
+	[[nodiscard]] float Range() const { return tower ? towerRange : shell ? shellRange : Spec(weapon).range; }
 	[[nodiscard]] simplegl::Vec3 AimPoint(Mission& mission) const;
 };
 
