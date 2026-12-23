@@ -19,6 +19,7 @@ The harness links a replacement main against the actual game objects in a Unix M
 export SDL_VIDEO_DRIVER=x11 LP_NUM_THREADS=2
 xvfb-run -a python3 tools/check_mission.py all
 xvfb-run -a python3 tools/check_mission.py builders
+xvfb-run -a python3 tools/check_mission.py autobuild
 xvfb-run -a python3 tools/check_mission.py tents
 xvfb-run -a python3 tools/check_mission.py ammo
 xvfb-run -a python3 tools/check_mission.py clearance
@@ -39,6 +40,7 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | formation, pursuit, traffic, limits, full | Shared routing, moving focus, blocked lanes, roster reservations and 256 soldiers |
 | destruction, demolition, salvage | Projectiles outliving vehicles, part motion, physics release, merging, five nearby depots, value and building loss |
 | grid | All four teams can build on the same clear ground. Check the retired B key, exact depot cost, hill and fence exclusions, map bounds, reservations, construction and reuse by rivals after demolition |
+| autobuild | Explicit queue priority, automatic work on paid ghosts and paused foundations, range and team filtering, Hold, cancellation and destruction |
 | builders | SDL Shift placement and assistance, additive work, selective interruption, reservations, no-cost resume, queue progression and preservation of a paused project through nearby demolition |
 | clearance | Garage placement over Sarge, a grunt and a jeep, alternate airfield delivery, hostile and possessed blockers, postponed clearance, pause and resume with three selected dozers and one idle dozer |
 | tents | Build card, E shortcut, actual construction, unfinished and destroyed sites, half-second refill, team and radius limits, overlap, Sarge, vehicle reload and silent full reserves |
@@ -70,7 +72,7 @@ SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_lan.py
 PLASTIK_TEST_CREW=1 SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_lan.py
 ```
 
-These run eight independent muted processes on loopback. The 7,201-tick match includes order ownership, cancellation, competing requests, combat, shared dozer sites, simulated fire against four unfinished barracks, enemy cancellation rejection, queued wall refunds, a teammate training from the second barracks, a shared rally across two barracks and HQ, rapid grouped orders and cancellation, defense control and elimination of the host team. The 1,081-tick crew test uses two helicopters with four occupants each. It checks crew and helicopter refills, an empty infantryman running to a tent on each side, and door grunts firing rifles after requesting bazookas. Test physical machines independently. Late join cost grows with the length of command history.
+These run eight independent muted processes on loopback. The 7,201-tick match includes order ownership, cancellation, competing requests, combat, shared dozer sites, simulated fire against four unfinished barracks, enemy cancellation rejection, queued wall refunds, automatic completion of an unqueued wall after the Green barracks, a teammate training from the second barracks, a shared rally across two barracks and HQ, rapid grouped orders and cancellation, defense control and elimination of the host team. The 1,081-tick crew test uses two helicopters with four occupants each. It checks crew and helicopter refills, an empty infantryman running to a tent on each side, and door grunts firing rifles after requesting bazookas. Test physical machines independently. Late join cost grows with the length of command history.
 
 ## Render and interaction checks
 
