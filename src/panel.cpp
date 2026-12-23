@@ -308,14 +308,6 @@ void Game::DrawPanel(const DrawContext& context)
 			rect(p.x-bar-1,top-11,2*bar+2,5,ink);
 			rect(p.x-bar,top-10,2*bar*hp,3,color);
 		}
-		for (const auto& shot : shot_effects.projectiles)
-		{
-			if (shot.remaining <= 0 && shot.impact_time <= 0) continue;
-			const auto p = Project(shot.position);
-			const float r = shot.shell ? 4.f : 2.f;
-			rect(p.x-r-1,p.y-r-1,2*r+2,2*r+2,{129,53,22});
-			rect(p.x-r,p.y-r,2*r,2*r,shot.remaining > 0 ? gold : paper);
-		}
 		if (dragging)
 		{
 			const float x = std::min(mouse.x,dragStart.x), y = std::min(mouse.y,dragStart.y);

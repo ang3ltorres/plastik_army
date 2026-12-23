@@ -2,6 +2,7 @@
 
 #include <simplegl/mesh3d.hpp>
 #include <array>
+#include <string>
 #include "team.hpp"
 
 struct DrawContext;
@@ -59,13 +60,27 @@ struct Impact
 	bool hurt;
 	bool shell;
 	unsigned variant{};
+	float blast{};
+};
+
+struct Ordnance
+{
+	Ordnance(simplegl::Renderer3D& renderer, const std::string& directory);
+	simplegl::Mesh3D rocket, grenade, shell, tracer, dome, ring, smoke, flame, flare, jet;
+};
+
+struct Explosion
+{
+	simplegl::Vec3 point;
+	float radius;
 };
 
 struct ShotEffects
 {
 	void Add(const Shot& shot);
 	void Update(Mission& mission, float seconds);
-	void Draw(const DrawContext& context, const simplegl::Mesh3D& cube) const;
+	void Draw(const DrawContext& context, const Ordnance& art) const;
+	void Explode(Explosion event);
 
 	struct Projectile
 	{
@@ -73,14 +88,21 @@ struct ShotEffects
 		simplegl::Vec3 position{};
 		simplegl::Vec3 direction{};
 		float remaining{};
-		float impact_time{};
+		float age{};
 		Team team{};
 		bool shell{};
 		Weapon weapon = Weapon::Rifle;
 		const Tank* source{};
 		std::optional<std::size_t> emplacement{};
 	};
-	static constexpr std::size_t capacity = 192;
+	// Visuals are expendable under load. Recycling one never cancels a
+	// projectile in flight or changes gameplay random numbers.
+	struct Burst { Explosion blast; float age{}; float angle{}; };
+	struct Flash { simplegl::Vec3 point; float life{}, size{}; };
+	std::array<Burst,64> bursts{};
+	std::array<Flash,192> flashes{};
+	std::size_t nextBurst{}, nextFlash{};
+	static constexpr std::size_t capacity = 512;
 	std::array<Projectile, capacity> projectiles{};
 	// A projectile can produce at most one contact per tick.
 	std::array<Impact, capacity> impacts{};

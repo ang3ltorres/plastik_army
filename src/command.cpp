@@ -730,5 +730,11 @@ void Game::MissionStep(float dt)
 	for (const auto& entity : map.Entities()) entity->Update(dt);
 	map.UpdateCollisions();
 	map.Step(m.pilots);
+	for (const auto& blast : map.explosions)
+	{
+		shot_effects.Explode(blast);
+		m.sounds.push_back({Mission::SoundEvent::Explosion,blast.point});
+	}
+	map.explosions.clear();
 	if (m.Finished()) SDL_SetWindowRelativeMouseMode(window,false);
 }

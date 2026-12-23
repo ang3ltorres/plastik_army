@@ -272,8 +272,8 @@ void Game::Draw()
 		auto body = simplegl::translation(pilot->character.feet(interpolation))*simplegl::rotation_y(-pilot->yaw);
 		pilot->animation.Draw(context,map.soldier,body,TeamColor(pilot->team),pilot->equipped_weapon,pilot->motion,pilot->recoil,pilot->rank,pilot->shotAge);
 	}
-	shot_effects.Draw(context, map.cube);
 	DrawMission(context);
+	shot_effects.Draw(context,map.ordnance);
 	if (!flying && player.controlled>=0 && !vehicle && player.health)
 	{
 		const auto forward = simplegl::Vec3{std::sin(lookYaw),0,-std::cos(lookYaw)};

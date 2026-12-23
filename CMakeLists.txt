@@ -38,6 +38,7 @@ add_executable(plastik_army
     src/first_person.cpp
     src/vehicle.cpp
     src/weapon.cpp
+    src/effects.cpp
     src/multiplayer.cpp
 )
 target_link_libraries(plastik_army PRIVATE simplegl::three_d simplegl::audio simplegl::text simplegl::network)
@@ -64,7 +65,7 @@ set(game_assets hill.yard hill_ground.glb hill_scenery.glb hill_gates.glb hill_s
     attack.flac sfx_gunshot.wav army_rust.ttf comic.ttf tank.glb sarge.glb
     unit_grunt.glb unit_grenadier.glb unit_minesweeper.glb unit_bazooka.glb
     unit_machinegunner.glb unit_sniper.glb unit_mortar.glb unit_sarge.glb unit_scorch.glb
-    salvage.glb wall.glb hq.glb turret.glb pillbox.glb guard_tower.glb generator.glb bulldozer.glb dumptruck.glb barracks.glb garage.glb airfield.glb rifle.glb bazooka.glb frag.glb m60.glb mortar.glb flame.glb huey.glb plane.glb jeep.glb)
+    ordnance.glb salvage.glb wall.glb hq.glb turret.glb pillbox.glb guard_tower.glb generator.glb bulldozer.glb dumptruck.glb barracks.glb garage.glb airfield.glb rifle.glb bazooka.glb frag.glb m60.glb mortar.glb flame.glb huey.glb plane.glb jeep.glb)
 foreach(variant 01 02 03)
     list(APPEND game_assets "sfx_bullet_impact_${variant}.wav" "sfx_armymen_hurt_${variant}.wav")
 endforeach()

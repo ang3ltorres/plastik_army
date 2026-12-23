@@ -51,6 +51,14 @@ simplegl::Vec3 Shot::AimPoint(Mission& mission) const
 
 void ShotEffects::Add(const Shot& shot)
 {
+	// Prefer expired slots even when a slow mortar shell outlives its peers.
+	for (std::size_t i=0;i<capacity && projectiles[next].remaining>0;++i)
+		next = (next+1)%capacity;
+	if (shot.weapon!=Weapon::Frag && shot.weapon!=Weapon::Flame)
+	{
+		flashes[nextFlash] = {shot.origin,.072f,shot.shell ? .99f : .35f};
+		nextFlash = (nextFlash+1)%flashes.size();
+	}
 	projectiles[next] = {shot.origin, shot.origin, shot.direction, shot.Range(), 0, shot.team, shot.shell, shot.weapon, shot.source, shot.emplacement};
 	next = (next + 1) % projectiles.size();
 }
@@ -59,14 +67,13 @@ void ShotEffects::Update(Mission& mission, float seconds)
 {
 	auto& map = mission.map;
 	impact_count = 0;
+	for (auto& fx : flashes) if (fx.life>0) fx.life -= seconds;
+	for (auto& fx : bursts)
+		if (fx.blast.radius>0 && (fx.age+=seconds)>=1.55f) fx.blast.radius = 0;
 	for (auto& projectile : projectiles)
 	{
-		if (projectile.remaining <= 0.0f)
-		{
-			if (projectile.impact_time > 0.0f) projectile.impact_time -= seconds;
-			continue;
-		}
-
+		if (projectile.remaining<=0) continue;
+		projectile.age += seconds;
 		projectile.previous = projectile.position;
 		if (mission.armies[unsigned(projectile.team)].eliminated)
 		{
@@ -74,15 +81,18 @@ void ShotEffects::Update(Mission& mission, float seconds)
 			continue;
 		}
 		const auto& spec = Spec(projectile.weapon);
+		const float radius = projectile.shell ? 4.2f : spec.blast;
 		const float distance = std::min(spec.speed * seconds, projectile.remaining);
-		projectile.direction.y -= spec.gravity*seconds/spec.speed;
-		const auto step = projectile.direction * distance;
+		// Exact displacement under constant gravity matches the AI firing solution.
+		const float drop = spec.gravity*distance/(spec.speed*spec.speed);
+		const auto step = (projectile.direction-simplegl::Vec3{0,.5f*drop,0})*distance;
+		projectile.direction.y -= drop;
 		// Sweep only this tick's travel so thin walls still stop the projectile.
 		std::optional<std::size_t> body;
 		ArmyMen* target = nullptr;
 		auto hit = Trace(mission,projectile.position,step,projectile.team,projectile.source,projectile.emplacement,target,&body);
 		const bool hurt = target!=nullptr;
-		if (!hit && spec.blast && projectile.remaining <= distance) hit = 1.f;
+		if (!hit && radius && projectile.remaining <= distance) hit = 1.f;
 		if (hit)
 		{
 			if (target)
@@ -106,25 +116,25 @@ void ShotEffects::Update(Mission& mission, float seconds)
 			}
 
 			projectile.position = projectile.position + step * *hit;
-			if (body || spec.blast)
+			if (body || radius)
 			{
 				const int damage = projectile.shell ? 15 : projectile.weapon==Weapon::Bazooka ? 24 :
 					projectile.weapon==Weapon::Mortar ? 18 : projectile.weapon==Weapon::Frag ? 10 :
 					projectile.weapon==Weapon::M60 ? 2 : 1;
 				mission.Strike(projectile.team,target ? std::nullopt : body,
-					projectile.position-projectile.direction*.08f,damage,spec.blast);
+					projectile.position-projectile.direction*.08f,damage,radius);
 			}
-			if (spec.blast)
+			if (radius)
 			{
 				const auto blast = projectile.position - projectile.direction*.08f;
 				const auto splash = [&](ArmyMen& unit) {
 					if (!unit.health || unit.team == projectile.team) return;
 					const auto delta = unit.character.feet()+simplegl::Vec3{0,.8f,0}-blast;
 					const float d = std::sqrt(simplegl::dot(delta,delta));
-					if (d >= spec.blast || map.Physics().cast_ray(blast,delta)) return;
+					if (d >= radius || map.Physics().cast_ray(blast,delta)) return;
 					unit.attacker = projectile.team;
 					unit.lastHit = delta*(5.f/std::max(d,.1f));
-					const int damage = projectile.weapon == Weapon::Flame ? 1 : int(6*(1-d/spec.blast))+1;
+					const int damage = projectile.weapon == Weapon::Flame ? 1 : int(6*(1-d/radius))+1;
 					for (int i=0; i<damage; ++i) unit.Hit();
 				};
 				for (auto* unit : map.units) if (unit->Active()) splash(*unit);
@@ -132,9 +142,9 @@ void ShotEffects::Update(Mission& mission, float seconds)
 				for (auto& vehicle : map.tanks)
 				{
 					auto& actor = *vehicle.actor;
-					if (!actor.armor || actor.team == projectile.team || spec.blast < 2) continue;
+					if (!actor.armor || actor.team == projectile.team || radius < 2) continue;
 					const auto delta = actor.patrol.position+simplegl::Vec3{0,1,0}-blast;
-					if (simplegl::dot(delta,delta) > spec.blast*spec.blast) continue;
+					if (simplegl::dot(delta,delta) > radius*radius) continue;
 					std::optional<std::size_t> blocker;
 					if (map.Physics().cast_ray(blast,delta,&blocker) && blocker != vehicle.hull && blocker != vehicle.turret) continue;
 					actor.attacker = projectile.team;
@@ -142,56 +152,20 @@ void ShotEffects::Update(Mission& mission, float seconds)
 				}
 			}
 			projectile.remaining = 0.0f;
-			projectile.impact_time = 0.12f;
-			impacts[impact_count++] = {projectile.position, hurt, projectile.shell};
+			const auto point = projectile.position - projectile.direction*.08f;
+			if (radius>=2.f) Explode({point,radius});
+			else
+			{
+				flashes[nextFlash] = {point,.095f,projectile.weapon==Weapon::Flame ? .62f : .29f};
+				nextFlash = (nextFlash+1)%flashes.size();
+			}
+			impacts[impact_count++] = {point,hurt,projectile.shell,0,radius};
 		}
 		else
 		{
 			projectile.position = projectile.position + step;
 			projectile.remaining -= distance;
 		}
-	}
-}
-
-void ShotEffects::Draw(const DrawContext& context, const simplegl::Mesh3D& cube) const
-{
-	using simplegl::Vec3;
-	for (const auto& projectile : projectiles)
-	{
-		const auto axis = projectile.direction;
-		if (projectile.impact_time > 0.0f)
-		{
-			const float size = .11f+Spec(projectile.weapon).blast*projectile.impact_time*3;
-			const Vec3 spark_size{size,size,size};
-			const auto point = projectile.position - axis * 0.035f - Vec3{0, spark_size.y * 0.5f, 0};
-			const auto spark = simplegl::translation(point) * simplegl::scaling(spark_size);
-			context.renderer.draw(cube, context.view_projection * spark, {255, 233, 153});
-		}
-		if (projectile.remaining <= 0.0f) continue;
-
-		const auto head = projectile.previous + (projectile.position - projectile.previous) * context.interpolation;
-		// Keep the near end of a vehicle tracer from filling the sight.
-		const auto toEye = context.eye-head;
-		if ((projectile.source || projectile.emplacement) && simplegl::dot(toEye,toEye)<16.f) continue;
-		if (projectile.weapon == Weapon::Flame)
-		{
-			const float size = .24f+(14-projectile.remaining)*.056f;
-			context.renderer.draw(cube,context.view_projection*simplegl::translation(head)*simplegl::scaling({size,size,size}),{255,91,15});
-			continue;
-		}
-		const float travel = (projectile.shell ? 300.f : Spec(projectile.weapon).range) - projectile.remaining - simplegl::dot(projectile.position - head, axis);
-		const float length = std::clamp(travel, 0.0f, projectile.shell ? 0.65f : 0.17f);
-		if (length < 0.001f) continue;
-		const auto line = axis * length;
-		const auto tail = head - line;
-		const auto reference = std::abs(axis.y) < 0.95f ? Vec3{0, 1, 0} : Vec3{1, 0, 0};
-		auto side = simplegl::cross(reference, axis);
-		side = side * ((projectile.shell ? 0.045f : 0.022f) / std::sqrt(simplegl::dot(side, side)));
-		const auto normal = simplegl::cross(axis, side);
-		// Stretch the unit cube from the short trail's tail to the projectile head.
-		const simplegl::Mat4 beam{{normal.x, normal.y, normal.z, 0, line.x, line.y, line.z, 0,
-			side.x, side.y, side.z, 0, tail.x, tail.y, tail.z, 1}};
-		context.renderer.draw(cube, context.view_projection * beam, {255, 194, 88});
 	}
 }
 

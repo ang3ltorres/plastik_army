@@ -40,6 +40,7 @@ static simplegl::MeshData make_unit_cube()
 }
 
 Map::Map(simplegl::Renderer3D& renderer, const std::string& assets) :
+	ordnance(renderer,assets),
 	yard(assets),
 	// Allow simultaneous ten-part ragdolls for all four armies plus buildings.
 	physics(4096u, yard.field.mesh()),

@@ -30,6 +30,8 @@ public:
 	static simplegl::Vec3 Headquarters(Team team);
 	Tank& SpawnVehicle(Team team, VehicleKind kind, simplegl::Vec3 start);
 	std::vector<Shot> shots;
+	std::vector<Explosion> explosions;
+	Ordnance ordnance;
 	std::minstd_rand rifle_random{std::random_device{}()};
 	std::vector<Marksman*> units;
 	static simplegl::Vec3 Home(unsigned side) { return Front(Facing(side,0))*-130; }

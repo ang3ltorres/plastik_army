@@ -137,7 +137,7 @@ class Mesh:
                 tri.reverse()
             self.parts[part][texture].extend(tri)
 
-    def save(self, path, scale=1, cutouts=False, rig=None):
+    def save(self, path, scale=1, cutouts=False, rig=None, translucent=False):
         blob = bytearray()
         doc = dict(asset={'version':'2.0'}, scene=0, scenes=[dict(nodes=list(range(len(self.parts))))],
                    nodes=[], meshes=[], accessors=[], bufferViews=[], images=[], materials=[], textures=[])
@@ -167,7 +167,7 @@ class Mesh:
                             # Normalize the original monochrome uniforms and attachments for team tinting.
                             channel = np.asarray(image.convert('RGB'),dtype=float).max(axis=2)
                             image = Image.fromarray(np.minimum(255,channel*(1.64-channel/400)).astype('u1'))
-                        image.convert('RGBA' if alpha else 'RGB').save(png,'PNG')
+                        image.convert('RGBA' if alpha or translucent else 'RGB').save(png,'PNG')
                     i = len(materials)
                     materials[texture] = i
                     doc['images'].append(dict(bufferView=view(png.getvalue()),mimeType='image/png'))
