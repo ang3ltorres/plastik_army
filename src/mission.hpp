@@ -64,6 +64,7 @@ struct Building
 	int nextShot{};
 	int project{}; // Active foundations are targets but provide no services.
 	bool Ready() const { return health>0 && !project; }
+	bool AcceptsCargo(unsigned team) const { return type==Structure::Depot && unsigned(side)==team && Ready(); }
 	simplegl::Vec3 SightOrigin() const;
 	Shot Sight(float yaw, float pitch) const;
 	bool OnHill() const { return type==Structure::HQ && point.x==0 && point.z==0; }

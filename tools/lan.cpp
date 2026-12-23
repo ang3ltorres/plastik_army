@@ -212,8 +212,15 @@ static void CrewCommands(Game& game)
 		game.ToggleControl(first+(role ? int(role)-1 : 4));
 	}
 	if (role && m.ticks==100+int(role)*100) game.Submit({Action::Board});
+	if (m.ticks==340)
+	{
+		const auto& truck = *m.roster[unsigned(first+3)].tank;
+		assert(truck.cargo==12 && !truck.haul.returning && truck.haul.source<0);
+	}
 	if (m.ticks==500)
 	{
+		const auto& truck = *m.roster[unsigned(first+3)].tank;
+		assert(truck.cargo==40 && truck.haul.returning && m.armies[m.Side()].recycled==40);
 		assert(me.controlled>=0 && me.mounted);
 		assert(heli.crew[role]->pilot==&me);
 		assert(heli.magazines==Tank::reserves && me.magazines==ArmyMen::reserves);
@@ -267,6 +274,12 @@ int main(int argc,char** argv)
 	if (crew)
 		for (unsigned side=0;side<2;++side)
 		{
+			// Two salvage piles per truck. Only the first is explicitly ordered.
+			auto& truck = *m.roster[side*Mission::squad+3].tank;
+			const auto start = truck.patrol.position;
+			truck.haul.assigned = m.map.nextScrap;
+			m.map.deposits.push_back({m.map.nextScrap--,12,start,{}});
+			m.map.deposits.push_back({m.map.nextScrap--,28,start+simplegl::Vec3{6,0,0},{}});
 			const simplegl::Vec3 yard{0,0,side ? -92.f : 92.f};
 			m.Deploy(side,{VehicleKind::Huey},yard,yard);
 			m.roster[side*Mission::squad+4].tank->magazines = 0;

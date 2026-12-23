@@ -28,15 +28,11 @@ Pickup Mission::Stock(int id) const
 	return {};
 }
 
-static bool Receives(const Building& b, unsigned side)
-{
-	return b.Ready() && unsigned(b.side)==side && (b.type==Structure::Depot || b.type==Structure::HQ);
-}
-
 // A model can have a blocked near face and a clear loading bay on its far
 // side. Look at all reachable cells along the perimeter. A single cached
 // distance field from the truck covers every source and depot considered.
-static std::optional<Vec3> Approach(NavigationGrid& grid, Vec3 from, Pickup target)
+static constexpr int anyRoute = std::numeric_limits<NavigationGrid::Distance>::max()-1;
+static std::optional<Vec3> Approach(NavigationGrid& grid, Vec3 from, Pickup target, int hops = anyRoute)
 {
 	if (target.Distance(from)<=7.5f) return from;
 	const auto span = target.half+Vec3{7.5f,0,7.5f};
@@ -44,7 +40,6 @@ static std::optional<Vec3> Approach(NavigationGrid& grid, Vec3 from, Pickup targ
 	const int origin = grid.Index(grid.NearestOpen(from));
 	const auto& routes = grid.Distances(origin);
 	std::optional<Vec3> best;
-	int hops = 10000;
 	float nearest = 1e8f;
 	for (int z=a/grid.width;z<=b/grid.width;++z)
 		for (int x=a%grid.width;x<=b%grid.width;++x)
@@ -98,6 +93,11 @@ static int Danger(const Mission& m, const Tank& truck, const Pickup& target)
 
 Pickup Mission::FindPickup(Tank& truck, bool manual)
 {
+	// Partly loaded trucks make short detours only. Limit both the distance
+	// to the object's edge and the route to a reachable loading position.
+	constexpr float nearby = 6*cellSize;
+	const bool toppingUp = truck.cargo>0;
+	const int maxHops = toppingUp ? int(nearby/tracks.step) : anyRoute;
 	Pickup result;
 	float contested = std::numeric_limits<float>::max();
 	truck.haul.escort = 0;
@@ -107,7 +107,7 @@ Pickup Mission::FindPickup(Tank& truck, bool manual)
 	const auto consider = [&](Pickup candidate) {
 		if (candidate.amount<=0) return;
 		float cost = candidate.Distance(here);
-		if (cost>=best) return;
+		if (cost>=best || (toppingUp && cost>nearby)) return;
 		if (!manual)
 		{
 			// Spread automatic routes across nearby sources. A direct order
@@ -120,12 +120,13 @@ Pickup Mission::FindPickup(Tank& truck, bool manual)
 			}
 			// A small pile close to home can be a better trip than driving
 			// all the way to a large prop behind the rival army.
-			cost += .25f*candidate.Distance(Map::Home(side));
-			cost += float(std::max(0,Tank::capacity-candidate.amount))*.55f;
+			if (!toppingUp) cost += .25f*candidate.Distance(Map::Home(side));
+			cost += float(std::max(0,Tank::capacity-truck.cargo-candidate.amount))*.55f;
 			if (cost>=best || (truck.haul.avoid==candidate.id && ticks<truck.haul.avoidUntil)) return;
 			const int risk = Danger(*this,truck,candidate);
 			if (risk)
 			{
+				if (toppingUp) return;
 				cost += float(risk)*55;
 				if (cost<contested && Approach(tracks,here,candidate))
 				{
@@ -134,7 +135,7 @@ Pickup Mission::FindPickup(Tank& truck, bool manual)
 				}
 				return;
 			}
-			if (!Approach(tracks,here,candidate)) return;
+			if (!Approach(tracks,here,candidate,maxHops)) return;
 		}
 		best = cost;
 		result = candidate;
@@ -149,19 +150,21 @@ Pickup Mission::FindPickup(Tank& truck, bool manual)
 void Mission::Dispatch(unsigned side, std::uint64_t mask, int source, int building)
 {
 	if (source && !Stock(source).amount) return;
-	if (building>=0 && (unsigned(building)>=buildings.size() || !Receives(buildings[unsigned(building)],side))) return;
+	if (building>=0 && (unsigned(building)>=buildings.size() || !buildings[unsigned(building)].AcceptsCargo(side))) return;
 	bool assigned = false;
 	for (unsigned slot=0;slot<squad;++slot)
 	{
 		auto& member = roster[side*squad+slot];
 		auto* truck = member.tank;
 		if (!(mask & (1ULL<<slot)) || !member.Alive() || !truck || !truck->Collector() || member.pilot) continue;
-		truck->haul = {.assigned=source,.stop=building,.returning=truck->cargo>0};
+		const bool unload = truck->cargo==Tank::capacity || (building>=0 && truck->cargo>0);
+		truck->haul = {.assigned=source,.stop=building,.returning=unload};
 		member.order = {member.Position()};
 		truck->patrol.target = member.Position();
 		assigned = true;
 	}
-	if (side==Side()) Notify(!assigned ? "Select a dump truck" : source ? "Collecting PLASTIK" : "Automatic collection");
+	if (side==Side()) Notify(!assigned ? "Select a dump truck" : source ? "Collecting PLASTIK" :
+		building>=0 ? "Resource depot selected" : "Automatic collection");
 }
 
 void Mission::Collect(Tank& truck)
@@ -187,7 +190,9 @@ void Mission::Collect(Tank& truck)
 		if (!scrap->worth) map.deposits.erase(scrap);
 		armies[unsigned(truck.team)].recycled += amount;
 	}
-	h.returning = true;
+	// A partial pickup exhausted this source. Reuse the normal search on
+	// the next tick so competing trucks see the updated stock immediately.
+	h.returning = truck.cargo==Tank::capacity || h.stop>=0;
 	h.progress = h.source = 0;
 }
 
@@ -203,23 +208,28 @@ void Mission::Haul(SquadMember& driver)
 	if (manual && (driver.pilot->buttons & (Player::ForwardKey|Player::Back)))
 	{
 		h.progress = h.source = 0;
-		h.returning = truck.cargo>0;
+		h.returning = truck.cargo==Tank::capacity;
 		h.stop = -1;
 		return;
 	}
 
 	// Explicit orders and direct possession override self-preservation.
-	// Empty autonomous trucks break contact instead of loading under fire.
-	if (!manual && !h.assigned && !truck.cargo && h.lastArmor>truck.armor && h.source)
+	// A truck under fire protects its cargo instead of making a detour.
+	if (!manual && !h.assigned && h.lastArmor>truck.armor && h.source)
 	{
-		h.escort = h.avoid = h.source;
-		h.avoidUntil = ticks+25*60;
-		h.retry = ticks+8*60;
+		if (!truck.cargo)
+		{
+			h.escort = h.avoid = h.source;
+			h.avoidUntil = ticks+25*60;
+			h.retry = ticks+8*60;
+			h.source = h.progress = 0;
+			h.lastArmor = truck.armor;
+			driver.order = {Ground(Map::Home(side),true)};
+			truck.patrol.target = here;
+			return;
+		}
+		h.returning = true;
 		h.source = h.progress = 0;
-		h.lastArmor = truck.armor;
-		driver.order = {Ground(Map::Home(side),true)};
-		truck.patrol.target = here;
-		return;
 	}
 	h.lastArmor = truck.armor;
 	if (!manual && h.routeVersion!=tracks.version)
@@ -229,24 +239,33 @@ void Mission::Haul(SquadMember& driver)
 	}
 	if (h.returning || truck.cargo==Tank::capacity)
 	{
-		if (h.stop<0 || !Receives(buildings[unsigned(h.stop)],side) || manual)
+		h.returning = true;
+		if (h.stop<0 || !buildings[unsigned(h.stop)].AcceptsCargo(side) || manual)
 		{
 			h.stop = -1;
 			float nearest = manual ? 8.f : std::numeric_limits<float>::max();
 			for (unsigned i=0;i<buildings.size();++i)
 			{
 				const auto& b = buildings[i];
-				if (!Receives(b,side)) continue;
+				if (!b.AcceptsCargo(side)) continue;
 				const Pickup receiver{0,0,b.point,{b.Radius(),0,b.Radius()}};
-				const auto goal = manual ? std::optional{here} : Approach(tracks,here,receiver);
-				if (!goal) continue;
-				// Prefer a depot, but keep HQ usable when a wall isolates it.
-				const float distance = receiver.Distance(here)+(!manual && b.type==Structure::HQ ? 14.f : 0.f);
-				if (distance>=nearest) continue;
+				const float distance = receiver.Distance(here);
+				if (distance>=nearest || (!manual && !Approach(tracks,here,receiver))) continue;
 				nearest = distance;
 				h.stop = int(i);
 			}
-			if (h.stop<0) { h.progress = 0; h.retry = ticks+90; return; }
+			if (h.stop<0)
+			{
+				// Keep the load and park until a friendly depot is reachable.
+				h.progress = 0;
+				if (!manual)
+				{
+					driver.order = {here};
+					truck.patrol.target = here;
+					h.retry = ticks+90;
+				}
+				return;
+			}
 			if (!manual) driver.order = {};
 		}
 		const auto& b = buildings[unsigned(h.stop)];
@@ -287,6 +306,12 @@ void Mission::Haul(SquadMember& driver)
 		if (!h.assigned || manual) source = FindPickup(truck,manual);
 		if (!source.amount)
 		{
+			if (truck.cargo)
+			{
+				// No safe local pickup remains. Skip the empty-truck retry delay.
+				h.returning = true;
+				return;
+			}
 			h.retry = ticks+150;
 			if (!manual) driver.order = {h.escort ? Ground(Map::Home(side),true) : here};
 			return;

@@ -132,7 +132,6 @@ static bool Develop(Mission& m, unsigned side, const Report& report, int age, in
 	const auto skill = m.difficulty;
 	const auto& force = m.armies[side];
 	if (!report.Has(Structure::Barracks)) return Place(m,side,Structure::Barracks,-12,12);
-	if (!force.depotsBuilt) return Place(m,side,Structure::Depot,-16,-8);
 	// Every difficulty can answer a shortage. Stock the road to the
 	// ramp preemptively once the first wave is ready to march.
 	const bool mobilized = report.fighters>=4 && age>=plans[unsigned(skill)].advance && spare>=95;
@@ -187,6 +186,26 @@ static void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strateg
 	const int claimCost = Cost(Structure::HQ);
 	constexpr int replacement = fleet[unsigned(VehicleKind::Truck)].price;
 	constexpr int dozer = fleet[unsigned(VehicleKind::Bulldozer)].price;
+	// Restore unloading before spending the remaining plastik on expansion.
+	// A paid foundation can be resumed even when the treasury is empty.
+	if (!force.depotsBuilt && report.trucks)
+	{
+		if (!report.dozers)
+		{
+			if (hq.queue.empty() && force.HasSlot()) m.Purchase(id,VehicleKind::Bulldozer,hq.rally);
+			return;
+		}
+		const auto crew = m.Builders(side,{});
+		if (!crew) return;
+		for (const auto& [project,job] : m.projects)
+			if (job.side==side && job.type==Structure::Depot)
+			{
+				m.Assign(side,project,crew);
+				return;
+			}
+		Place(m,side,Structure::Depot,-16,-8);
+		return;
+	}
 	// Economic recovery comes first. A truck is the only source of income.
 	if (hq.queue.empty() && force.HasSlot())
 	{

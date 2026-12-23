@@ -120,11 +120,19 @@ void Game::OrderAt(Vec3 point, int focus, int structure, bool fromMap)
 	{
 		const int source = fromMap ? 0 : PickStock(Project(point));
 		int building = -1;
+		bool headquarters = false;
 		for (unsigned i=0;i<mission.buildings.size();++i)
 		{
-			auto& b = mission.buildings[i];
+			const auto& b = mission.buildings[i];
 			if (!b.Ready() || b.side!=int(mission.Side()) || (b.type!=Structure::Depot && b.type!=Structure::HQ)) continue;
-			if (std::hypot(b.point.x-point.x,b.point.z-point.z)<b.Radius()+3) building = int(i);
+			if (std::hypot(b.point.x-point.x,b.point.z-point.z)>=b.Radius()+3) continue;
+			if (b.AcceptsCargo(mission.Side())) { building = int(i); break; }
+			headquarters = true;
+		}
+		if (headquarters && building<0 && !source)
+		{
+			mission.Notify("Unload PLASTIK at a resource depot");
+			return;
 		}
 		if (source || building>=0) { Submit({Action::Haul,source,building}); return; }
 	}

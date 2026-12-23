@@ -283,7 +283,7 @@ void Mission::Release(Player& player)
 	{
 		Park(unit);
 		if (member.tank->armor) member.tank->ArrangeCrew();
-		if (member.tank->Collector()) member.tank->haul = {.returning=member.tank->cargo>0};
+		if (member.tank->Collector()) member.tank->haul = {.returning=member.tank->cargo==Tank::capacity};
 		if (!member.Passenger()) member.tank->patrol.target = point;
 	}
 	else unit.parked = false;

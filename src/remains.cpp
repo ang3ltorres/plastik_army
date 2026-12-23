@@ -83,6 +83,7 @@ void Map::Wreck(const Tank& vehicle)
 	explosions.push_back({vehicle.patrol.position+Vec3{0,.68f,0},4.4f});
 	Remains effect;
 	effect.vehicle = &vehicle.parts;
+	// Only the chassis is discounted. The entire undelivered load survives.
 	effect.worth = vehicle.spec.price/3 + vehicle.cargo;
 	effect.partCount = 3;
 	effect.origin = vehicle.patrol.position;

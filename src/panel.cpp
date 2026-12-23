@@ -433,7 +433,9 @@ void Game::DrawPanel(const DrawContext& context)
 			else if (driver!=m.roster.end() && placement==Placement::None && selected==1)
 			{
 				auto& v = *driver->tank;
-				const char* status = !v.haul.automatic ? "Stopped" : v.haul.returning ? "Returning" :
+				const char* status = !v.haul.automatic ? "Stopped" :
+					v.haul.returning && !army.depotsBuilt ? "Need depot" :
+					v.haul.returning ? (v.haul.progress ? "Unloading" : "Returning") :
 					v.haul.progress ? "Loading" : v.haul.source ? "Collecting" : v.haul.escort ? "Need escort" : "Searching";
 				std::snprintf(buf,sizeof buf,"%s   %d/%d PLASTIK   /   Right click salvage   /   J auto   /   H stop   /   Tab drive",status,v.cargo,Tank::capacity);
 				text(mid,539,buf,gold);
@@ -671,9 +673,16 @@ void Game::DrawPanel(const DrawContext& context)
 		if (defense)
 			std::snprintf(buf,sizeof buf,"%s   /   HP %d/%d   /   %s",Defense(defense->type)->name,
 				defense->health,defense->MaxHealth(),m.ticks<defense->nextShot ? "Cycling" : "Ready");
-		else if (vehicle && vehicle->Collector()) std::snprintf(buf,sizeof buf,"Dump truck   /   HP %d   /   %d of %d PLASTIK   /   %s",
-			vehicle->armor,vehicle->cargo,Tank::capacity,vehicle->haul.progress ? (vehicle->cargo ? "Unloading" : "Loading") :
-			vehicle->cargo ? "Return to depot" : "Stop by a resource");
+		else if (vehicle && vehicle->Collector())
+		{
+			const auto& haul = vehicle->haul;
+			const char* status = vehicle->cargo ? "Resource or depot" : "Stop by a resource";
+			if (haul.progress) status = haul.returning ? "Unloading" : "Loading";
+			else if (vehicle->cargo && !army.depotsBuilt) status = "Build a depot";
+			else if (vehicle->cargo==Tank::capacity) status = "Return to depot";
+			std::snprintf(buf,sizeof buf,"Dump truck   /   HP %d   /   %d of %d PLASTIK   /   %s",
+				vehicle->armor,vehicle->cargo,Tank::capacity,status);
+		}
 		else if (vehicle && vehicle->Medic()) std::snprintf(buf,sizeof buf,"Medic jeep   /   HP %d   /   %s",
 			vehicle->armor,vehicle->aidUntil>m.ticks ? "Repairing" : "Auto repair within 15 m");
 		else if (vehicle && vehicle->Builder()) std::snprintf(buf,sizeof buf,"Bulldozer   /   HP %d   /   Tab to issue construction orders",vehicle->armor);
