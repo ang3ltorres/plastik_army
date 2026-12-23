@@ -8,6 +8,7 @@ bool Command::Valid() const
 	if (!std::isfinite(x) || !std::isfinite(z) || std::abs(x)>512 || std::abs(z)>512) return false;
 	switch (action)
 	{
+	case Action::AutoRepair: return arg==0 || arg==1;
 	case Action::Escort: return arg>=0 && arg<4*Mission::squad;
 	case Action::FactoryMask: return target>=0 && (arg==0 || arg==1) && Mask()!=0;
 	case Action::TrainEach:
@@ -127,6 +128,7 @@ static void StrategicOrder(Game& game, int side, Command command)
 			u.LeaveWork();
 			if (u.tank && u.tank->Collector()) u.tank->haul = {.automatic=false};
 			u.order = {u.Position()};
+			u.order.hold = true;
 			u.soldier->brain.velocity = {};
 			if (u.tank) u.tank->patrol.target = u.Position();
 		}
@@ -139,6 +141,16 @@ static void StrategicOrder(Game& game, int side, Command command)
 		break;
 	case Action::Escort:
 		m.Notify(m.Escort(unsigned(side),command.Mask(),arg) ? "Escorting friendly unit" : "Select an escort first");
+		break;
+	case Action::AutoRepair:
+		for (int i=0;i<Mission::squad;++i)
+		{
+			auto& u = m.roster[unsigned(side*Mission::squad+i)];
+			if (!(command.Mask() & (1ULL<<i)) || !u.Alive() || u.pilot || !u.tank || !u.tank->Builder()) continue;
+			u.autoRepair = arg!=0;
+			if (!u.autoRepair) u.StopRepair();
+			else u.order.hold = false;
+		}
 		break;
 	case Action::Haul: m.Dispatch(unsigned(side),command.Mask(),arg,command.target); break;
 	case Action::CancelSite:

@@ -60,9 +60,15 @@ static void Commands(Game& game)
 		break;
 	case 850:
 		assert(m.Strategic() && m.armies[m.Side()].builders==1);
-		if (leader) construct(Structure::Barracks);
+		assert(m.roster[unsigned(first+4)].autoRepair);
+		if (leader)
+		{
+			construct(Structure::Barracks);
+			game.Submit({Action::AutoRepair,0});
+		}
 		break;
 	case 940:
+		assert(!m.roster[unsigned(first+4)].autoRepair && m.roster[unsigned(first+4)].work);
 		assert(m.projects.size()==4);
 		if (leader)
 		{
@@ -79,12 +85,13 @@ static void Commands(Game& game)
 			for (const auto& [id,job] : m.projects)
 				if (job.side==m.Side()) game.Submit({Action::Assist,id});
 			construct(Structure::Wall,Action::QueueBuild);
+			game.Submit({Action::AutoRepair,1});
 		}
 		break;
 	case 1160:
 	{
 		const auto& dozer = m.roster[unsigned(first+4)];
-		assert(dozer.work && m.projects.at(dozer.work).type==Structure::Barracks);
+		assert(dozer.autoRepair && dozer.work && m.projects.at(dozer.work).type==Structure::Barracks);
 		assert(dozer.buildQueue.size()==1 && m.projects.at(dozer.buildQueue.front()).type==Structure::Wall);
 		// Green replaces its queue but leaves the paid wall for automatic help.
 		if (leader && !m.Side()) game.Submit({Action::Assist,dozer.work});

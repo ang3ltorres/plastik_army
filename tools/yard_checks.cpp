@@ -508,7 +508,7 @@ static void Builders(Game& game)
 	ClickAt(game,a);
 	const int id = first.work;
 	assert(id && id==second.work && first.order.goal!=second.order.goal);
-	assert(game.ActionCount()==12 && game.placement==Game::Placement::Depot);
+	assert(game.ActionCount()==int(std::size(buildMenu)) && game.placement==Game::Placement::Depot);
 	ClickAt(game,b);
 	ClickAt(game,b); // Already reserved. No second charge or duplicate queue entry.
 	assert(game.placement==Game::Placement::Depot && first.buildQueue.size()==1);
@@ -592,6 +592,122 @@ static void Builders(Game& game)
 	m.DamageBuilding(m.buildings.size()-1,100);
 	assert(m.projects.contains(depot) && force.plastik==48);
 	assert(m.Assign(0,depot,1ULL<<4) && first.work==depot && force.plastik==48);
+}
+
+// Run real dozers, with no other spending or income. Recount the whole map
+// each tick so even a one-tick double charge or free repair is visible.
+static void AutoRepair(Game& game)
+{
+	auto& m = game.mission;
+	m.participants = 15;
+	for (auto& v : m.map.tanks) v.actor->haul.automatic = false;
+	auto& bank = m.armies[0].plastik;
+	const Vec3 center{-14,0,106};
+	const auto id = m.buildings.size();
+	m.Construct(0,Structure::Depot,center);
+	m.RefreshRoutes();
+	for (float x : {-14.f,-6.f}) m.Deploy(0,{VehicleKind::Bulldozer},{x,0,88},{x,0,88});
+	auto& a = m.roster[4];
+	auto& b = m.roster[5];
+	auto& plant = m.buildings[id];
+	game.SelectGroup(64,false);
+	game.strategy.center = center;
+	game.strategy.zoom = game.strategy.targetZoom = 49;
+	game.strategy.Clamp();
+	assert(a.autoRepair && b.autoRepair && game.SelectedRepairMode()==Game::RepairMode::On);
+	assert((!Command{Action::AutoRepair,2}.Valid()));
+	Plastik total(m);
+	const auto run = [&](int ticks) {
+		for (int i=0;i<ticks;++i)
+		{
+			Step(game,1);
+			total.Check(m);
+		}
+	};
+	m.DamageBuilding(id,9);
+	run(16);
+	assert(a.order.repair==int(id) && b.order.repair==int(id) && a.order.goal!=b.order.goal);
+	assert(game.OrderTarget(a)==center && bank==400);
+	game.Draw();
+	SDL_Event key{};
+	key.type = SDL_EVENT_KEY_DOWN;
+	key.key.scancode = SDL_SCANCODE_F;
+	game.MissionEvent(key);
+	assert(!a.autoRepair && !b.autoRepair && a.order.repair<0 && b.order.repair<0);
+	run(120);
+	assert(plant.health==27 && bank==400);
+
+	// Mixed selection and a click on the actual command card.
+	game.Execute(0,{Action::AutoRepair,1,-1,1u<<4});
+	assert(game.SelectedRepairMode()==Game::RepairMode::Mixed);
+	const auto* card = std::ranges::find(buildMenu,repairButton,&BuildCard::action);
+	const auto box = ActionBox(game.ActionCount(),int(card-buildMenu),game.Width());
+	int w,h;
+	SDL_GetWindowSize(game.window,&w,&h);
+	SDL_Event click{};
+	click.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+	click.button.button = SDL_BUTTON_LEFT;
+	const auto [x,y,width,height] = box;
+	click.button.x = (x+width/2)*float(w)/game.Width();
+	click.button.y = (y+height/2)*float(h)/640;
+	game.MissionEvent(click);
+	assert(a.autoRepair && b.autoRepair);
+	for (int i=0;i<300 && plant.health==27;++i) run(1);
+	assert(plant.health>27 && plant.health<36);
+	game.Draw();
+	run(240);
+	assert(plant.health==36 && bank==385 && a.order.repair<0 && b.order.repair<0);
+
+	// A full repair costs exactly the amount shed. Two workers cannot
+	// buy a two-plastik HP with the last single unit in the bank.
+	m.DamageBuilding(id,9);
+	m.armies[1].plastik += bank-1;
+	bank = 1;
+	run(120);
+	assert(plant.health==27 && bank==1);
+	m.armies[1].plastik -= 14;
+	bank += 14;
+	run(200);
+	assert(plant.health==36 && !bank);
+
+	// A move wins over repair. AI crews also run the same service loop,
+	// with funds reserved for replacing the last truck.
+	game.Submit({Action::Move,-1,-1,0,14,96});
+	m.DamageBuilding(id,9);
+	run(16);
+	assert(a.order.repair<0 && b.order.repair<0);
+	game.Submit({Action::Hold});
+	m.armies[1].plastik -= 60;
+	bank = 60;
+	run(90);
+	assert(bank==60 && plant.health==27 && game.SelectedRepairMode()==Game::RepairMode::Off);
+	game.MissionEvent(key);
+	assert(a.autoRepair && b.autoRepair && !a.order.hold && !b.order.hold);
+	m.participants = 14;
+	m.commanders[0].nextThink = m.ticks+2000;
+	run(500);
+	assert(plant.health==36 && bank==45);
+	m.DamageBuilding(id,9);
+	run(90);
+	assert(plant.health==27 && bank==45);
+	m.DamageBuilding(id,100);
+	run(32);
+	assert(!plant.health && a.order.repair<0 && b.order.repair<0);
+
+	// Whole plastik rounding must be reversible for every structure,
+	// including the high-HP hill HQ and the inexpensive wall.
+	for (unsigned type=0;type<=unsigned(Structure::HQ);++type)
+	{
+		Building sample{Yard::summit,0,Structure(type)};
+		for (int hp=1;hp<sample.MaxHealth();++hp)
+		{
+			sample.health = hp;
+			const int lost = Cost(sample.type)-sample.Salvage();
+			int spent = 0;
+			for (;sample.health<sample.MaxHealth();++sample.health) spent += sample.RepairCost();
+			assert(spent==lost);
+		}
+	}
 }
 
 static void AutoBuild(Game& game)
@@ -2239,6 +2355,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="minimap") Chart(game);
 	else if (name=="walls") Walls(game);
 	else if (name=="grid") OpenGrid(game);
+	else if (name=="repair") AutoRepair(game);
 	else if (name=="autobuild") AutoBuild(game);
 	else if (name=="builders") Builders(game);
 	else if (name=="tents") Tents(game);

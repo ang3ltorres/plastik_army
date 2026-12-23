@@ -331,10 +331,28 @@ Construction Game::WallPlan(Vec3 end) const
 	return {Structure::Wall,start,turns,0,count,mission.Side()};
 }
 
+Game::RepairMode Game::SelectedRepairMode() const
+{
+	bool on = false, off = false;
+	for (const auto& u : std::span(mission.roster).subspan(unsigned(First()),Mission::squad))
+		if (u.selected && u.Alive() && !u.pilot && u.tank && u.tank->Builder())
+		{
+			if (u.autoRepair && !u.order.hold) on = true;
+			else off = true;
+		}
+	return on && off ? RepairMode::Mixed : on ? RepairMode::On : RepairMode::Off;
+}
+
 void Game::CommandAction(int button, bool append)
 {
 	// Possession needs the current building selection, including on LAN.
 	if (button==5) { ToggleControl(); return; }
+	if (button==repairButton)
+	{
+		if (mission.Builder(mission.Side()))
+			Submit({Action::AutoRepair,int(SelectedRepairMode()!=RepairMode::On)});
+		return;
+	}
 	rotation = 0;
 	wallStart.reset();
 	ClearBuildingSelection();
@@ -529,6 +547,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 		break;
 	case SDL_SCANCODE_8: SelectGroup(256,mods & SDL_KMOD_CTRL); break;
 	case SDL_SCANCODE_9: SelectGroup(512,mods & SDL_KMOD_CTRL); break;
+	case SDL_SCANCODE_F: CommandAction(repairButton); break;
 	case SDL_SCANCODE_J: Submit({Action::Haul,0}); break;
 	case SDL_SCANCODE_Q: SelectGroup(0,false); break;
 	case SDL_SCANCODE_HOME: strategy = {}; strategy.field = &map.yard.field; strategy.Clamp(); dragging = false; break;

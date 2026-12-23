@@ -103,7 +103,7 @@ SquadMember* Mission::Builder(unsigned side, std::optional<std::uint64_t> mask)
 	return chosen ? &roster[side*squad+unsigned(std::countr_zero(chosen))] : nullptr;
 }
 
-bool Mission::ApproachSite(SquadMember& worker, const Construction& job, bool preview, int id)
+bool Mission::ApproachSite(SquadMember& worker, const Construction& job, bool preview, int id, int repair)
 {
 	const auto start = worker.Position();
 	const auto face = Facing(job.side,job.turns);
@@ -128,7 +128,7 @@ bool Mission::ApproachSite(SquadMember& worker, const Construction& job, bool pr
 			for (unsigned i=job.side*squad;i<(job.side+1)*squad;++i)
 			{
 				const auto& other = roster[i];
-				if (&other==&worker || other.work!=id) continue;
+				if (&other==&worker || other.work!=id || other.order.repair!=repair) continue;
 				sharing = true;
 				if (Range(other.order.goal,at)<5.9f) distance += occupied;
 			}
@@ -141,8 +141,74 @@ bool Mission::ApproachSite(SquadMember& worker, const Construction& job, bool pr
 	if (shortest==1e6f) return false;
 	worker.work = id;
 	worker.order = {approach};
+	worker.order.repair = repair;
 	worker.tank->patrol.target = start;
 	return true;
+}
+
+int Mission::RepairBudget(unsigned side) const
+{
+	const auto& force = armies[side];
+	if (Human(side)) return force.plastik;
+	// An AI commander retains the cost of replacing a truck, or a depot
+	// when it has lost its last unloading point.
+	const int reserve = force.depotsBuilt ? fleet[unsigned(VehicleKind::Truck)].price : Cost(Structure::Depot);
+	return force.plastik-reserve;
+}
+
+// Completed buildings keep their collider, production and weapons during repairs.
+// A repair order only borrows the construction approach search, never a project.
+void Mission::Repair(SquadMember& worker)
+{
+	auto& order = worker.order;
+	const auto side = unsigned(worker.soldier->team);
+	const int budget = RepairBudget(side);
+	const auto here = worker.Position();
+	const auto damaged = [&](const Building& b) {
+		return b.side==int(side) && b.Ready() && b.health<b.MaxHealth();
+	};
+	const auto approach = [&](int index) {
+		const auto& b = buildings[unsigned(index)];
+		const Construction site{b.type,b.point,(b.facing+4-Facing(side,0))%4,0,1,side};
+		return ApproachSite(worker,site,false,0,index);
+	};
+	if (order.repair>=0)
+	{
+		auto& b = buildings[unsigned(order.repair)];
+		if (!damaged(b)) { worker.StopRepair(); return; }
+		if (tracks.blocked[unsigned(tracks.Index(order.goal))])
+		{
+			if (!approach(order.repair)) worker.StopRepair();
+			return;
+		}
+		if (Range(here,order.goal)>1.1f) return;
+
+		// Reverse damage accounting exactly. Each worker reads the HP left by
+		// the previous worker, including fractional-value rounding boundaries.
+		const int price = b.RepairCost();
+		if (budget<price) return;
+		armies[side].plastik -= price;
+		++b.health;
+		if (b.health==b.MaxHealth()) worker.StopRepair();
+		return;
+	}
+
+	// Wait for the current move (including a factory rally) to finish.
+	if (order.hold || order.patrol || order.focus>=0 || order.structure>=0 ||
+		order.escort>=0 || Range(here,order.goal)>1.1f || budget<0) return;
+	constexpr float radius = 8*cellSize;
+	std::vector<std::pair<float,int>> candidates;
+	for (unsigned i=0;i<buildings.size();++i)
+	{
+		const auto& b = buildings[i];
+		if (!damaged(b)) continue;
+		const auto d = b.point-here;
+		const float distance = d.x*d.x+d.z*d.z;
+		if (distance<=radius*radius) candidates.emplace_back(distance,int(i));
+	}
+	std::ranges::sort(candidates);
+	for (const auto& [distance,index] : candidates)
+		if (approach(index)) return;
 }
 
 bool Mission::Assign(unsigned side, int id, std::uint64_t mask, bool append)

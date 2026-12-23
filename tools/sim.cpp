@@ -346,7 +346,7 @@ static void defenses(Game& game)
 	for (auto type : {Structure::Turret,Structure::Tower,Structure::Pillbox})
 	{
 		game.SelectGroup(64,false);
-		assert(worker.selected && game.ActionCount()==12);
+		assert(worker.selected && game.ActionCount()==int(std::size(buildMenu)));
 		int w,h;
 		SDL_GetWindowSize(game.window,&w,&h);
 		SDL_Event e{};

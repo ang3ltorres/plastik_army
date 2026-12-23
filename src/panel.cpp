@@ -112,6 +112,15 @@ void Game::DrawMission(const DrawContext& context)
 	}
 	for (const auto& member : m.roster)
 	{
+		if (member.order.repair>=0 && member.Alive() && !member.order.Yielding())
+		{
+			const auto& b = m.buildings[unsigned(member.order.repair)];
+			const auto d = member.Position()-member.order.goal;
+			if (b.Ready() && b.health<b.MaxHealth() && std::hypot(d.x,d.z)<=1.1f &&
+				m.RepairBudget(unsigned(b.side))>=b.RepairCost())
+				Flow(context,map.cube,member.Position()+Vec3{0,2.2f,0},b.point+Vec3{0,b.Height()*.5f,0},
+					{126,255,212},float(m.ticks)/60);
+		}
 		if (!member.work || !member.Alive()) continue;
 		const auto& job = m.projects.at(member.work);
 		const auto d = member.Position()-member.order.goal;
@@ -171,6 +180,7 @@ void Game::DrawMission(const DrawContext& context)
 Vec3 Game::OrderTarget(const SquadMember& unit) const
 {
 	if (unit.ammoGoal) return *unit.ammoGoal;
+	if (unit.order.repair>=0) return mission.buildings[unsigned(unit.order.repair)].point;
 	if (unit.work) return mission.projects.at(unit.work).point;
 	if (unit.tank && unit.tank->Collector() && unit.tank->haul.automatic)
 	{
@@ -503,7 +513,19 @@ void Game::DrawPanel(const DrawContext& context)
 				text(mid,539,buf,gold);
 			}
 			else if (placement==Placement::None && m.Builder(m.Side()))
-				text(mid,539,"Bulldozers   /   Right click a site to build   /   Shift queues sites   /   H stop",gold);
+			{
+				const auto fixing = std::ranges::find_if(m.roster,[](const auto& u){ return u.selected && u.order.repair>=0; });
+				if (fixing==m.roster.end())
+					text(mid,539,"F Auto-Repair   /   Right click to build   /   Shift queue   /   H hold",gold);
+				else
+				{
+					const auto& b = m.buildings[unsigned(fixing->order.repair)];
+					std::snprintf(buf,sizeof buf,"%s   /   HP %d of %d   /   %d PLASTIK to finish   /   F toggle",
+						army.plastik<b.RepairCost() ? "Need PLASTIK" : "Auto-Repair",
+						b.health,b.MaxHealth(),Cost(b.type)-b.Salvage());
+					text(mid,539,buf,gold);
+				}
+			}
 			else if (placement==Placement::Wall)
 			{
 				std::snprintf(buf,sizeof buf,"Drag sandbags   /   %u sections   /   %d PLASTIK   /   Shift queue   /   Right cancel",
@@ -555,6 +577,14 @@ void Game::DrawPanel(const DrawContext& context)
 					const bool over = mouse.x>=left && mouse.x<left+cell && mouse.y>=top && mouse.y<top+height;
 					rect(left+2,top+1,cell-4,height-2,over ? Color{63,89,99} : Color{34,54,63});
 					const auto& card = buildMenu[i];
+					if (card.action==repairButton)
+					{
+						const auto mode = SelectedRepairMode();
+						text(left+cell/2,top+5,mode==RepairMode::On ? "F Repair On" :
+							mode==RepairMode::Off ? "F Repair Off" : "F Repair +/-",
+							mode==RepairMode::On ? lime : gold);
+						continue;
+					}
 					const int price = card.Price();
 					const auto tint = price>army.plastik ? Color{170,176,177} : card.type && Defense(*card.type) ? lime : paper;
 					if (price) std::snprintf(buf,sizeof buf,"%s   %d",card.label,price);

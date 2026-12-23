@@ -58,6 +58,8 @@ public:
 	void DrawMinimap();
 	int First() const { return int(mission.Side())*Mission::squad; }
 	void SelectGroup(unsigned group, bool save);
+	enum class RepairMode { Off, On, Mixed };
+	RepairMode SelectedRepairMode() const;
 	void CommandAction(int button, bool append = false);
 	int PickProject(simplegl::Vec3 point) const;
 	int PickProject(simplegl::Vec2 cursor) const;

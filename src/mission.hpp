@@ -78,7 +78,9 @@ struct Building
 	Passage passage{};
 	bool Ready() const { return health>0 && !project; }
 	// Round up the intact fraction so small hits accumulate before a drop.
-	int Salvage() const { return (Cost(type)*health+MaxHealth()-1)/MaxHealth(); }
+	int ValueAt(int hp) const { return (Cost(type)*hp+MaxHealth()-1)/MaxHealth(); }
+	int Salvage() const { return ValueAt(health); }
+	int RepairCost() const { return health<MaxHealth() ? ValueAt(health+1)-Salvage() : 0; }
 	bool AcceptsCargo(unsigned team) const { return type==Structure::Depot && unsigned(side)==team && Ready(); }
 	simplegl::Vec3 SightOrigin() const;
 	Shot Sight(float yaw, float pitch) const;
@@ -211,6 +213,8 @@ struct Order
 	// Grid cells shared with other formation slots on the same side of cover.
 	int approach = -1, returnApproach = -1;
 	int escort = -1;
+	int repair = -1; // Finished building index. A new order supersedes it.
+	bool hold{};
 	int clearing{}; // Temporary detour for this active construction project.
 	bool Yielding() const { return yieldUntil || clearing; }
 };
@@ -255,6 +259,13 @@ struct SquadMember
 	Order order;
 	// Only IDs cross orders or frames. A completed site cannot alias a later one.
 	int work{};
+	bool autoRepair = true;
+	void StopRepair()
+	{
+		if (order.repair<0) return;
+		order = {Position()};
+		tank->patrol.target = order.goal;
+	}
 	std::vector<int> buildQueue;
 	std::optional<simplegl::Vec3> ammoGoal;
 	bool OutOfAmmo() const;
@@ -330,11 +341,13 @@ struct Mission
 	void SyncHillSite();
 	void ClearFootprint(int id, Construction& job);
 	void Work();
+	int RepairBudget(unsigned side) const;
+	void Repair(SquadMember& worker);
 	std::array<Force,4> armies{};
 	std::array<SquadMember,squad*4> roster{};
 	bool Build(int side, simplegl::Vec3 point, Structure type = Structure::Depot, bool preview = false,
 		std::optional<std::uint64_t> mask = {}, unsigned turns = 0, unsigned sections = 1, bool append = false);
-	bool ApproachSite(SquadMember& worker, const Construction& job, bool preview, int id = 0);
+	bool ApproachSite(SquadMember& worker, const Construction& job, bool preview, int id = 0, int repair = -1);
 	void ServiceTents();
 	void SeekAmmo(SquadMember& member);
 	Map& map;

@@ -225,6 +225,7 @@ void Mission::Take(Player& player, int index)
 	auto& member = roster[unsigned(index)];
 	auto& unit = *member.soldier;
 	const auto point = member.Position();
+	member.StopRepair();
 	Park(unit);
 	member.LeaveWork();
 	member.ammoGoal.reset();
@@ -598,7 +599,7 @@ void Mission::ClearLane(int index, Vec3 travel)
 		// A parked aircraft must wait for a flight order. Otherwise a
 		// passenger walking up to board can make it take off to yield.
 		if (ally.tank && ally.tank->Airborne()) continue;
-		if (ally.Passenger() || ally.work || (Captain(i) && !mover.tank) || i == index || ally.pilot || !ally.Alive() || (pilots.size()==1 && ally.selected) ||
+		if (ally.Passenger() || ally.work || ally.order.repair>=0 || (Captain(i) && !mover.tank) || i == index || ally.pilot || !ally.Alive() || (pilots.size()==1 && ally.selected) ||
 			order.patrol || order.Yielding()) continue;
 		const auto at = ally.Position();
 		const auto delta = at-from;
@@ -988,6 +989,10 @@ void Mission::Tick(float dt)
 			AdvancePassage(member);
 			continue;
 		}
+		// Stagger searches and payments across the roster. Construction,
+		// direct control and temporary clearance always take precedence.
+		if (tank && tank->Builder() && member.autoRepair && !member.work && !member.pilot &&
+			!order.Yielding() && (ticks+i)%15==0) Repair(member);
 		if (tank && tank->Medic() && (ticks+i)%90==0) Assist(*tank);
 		if (member.pilot || member.Passenger()) continue;
 		// The human captain keeps the player's stance and loadout while idle.
