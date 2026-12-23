@@ -2291,6 +2291,41 @@ static void Perimeter(Game& game)
 	}
 }
 
+// An idle neighbor gives the squad a clear approach, so reaching it is a
+// reproducible check of the orders, movement and actual combat together.
+static void Raid(Game& game)
+{
+	auto& m = game.mission;
+	m.participants = 14;
+	m.difficulty = Difficulty::Normal;
+	auto& raid = m.commanders[0].raid;
+	Plastik balance(m);
+	bool gathered = false, arrived = false, attacked = false;
+	for (int i=0;i<60*275 && !m.Finished();++i)
+	{
+		Step(game,1);
+		balance.Check(m);
+		if (!raid.units) continue;
+		assert(raid.enemy==2 || raid.enemy==3);
+		const auto target = Map::Home(unsigned(raid.enemy));
+		for (unsigned slot=0;slot<Mission::squad;++slot)
+		{
+			if (!(raid.units & (1ULL<<slot))) continue;
+			auto& u = m.roster[slot];
+			if (!u.Alive()) continue;
+			assert(!u.tank || u.tank->Armed());
+			gathered |= raid.gather>m.ticks && u.order.structure<0;
+			const auto delta = u.Position()-target;
+			arrived |= dot(delta,delta)<60*60;
+			attacked |= u.order.structure>=0;
+		}
+	}
+	assert(gathered && arrived && attacked && !raid.units);
+	assert(m.armies[0].kills || std::ranges::any_of(m.buildings,[](const auto& b){
+		return b.side && b.health<b.MaxHealth();
+	}));
+}
+
 static void CommanderCare(Game& game)
 {
 	auto& m = game.mission;
@@ -2643,6 +2678,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="recoil") Recoil(game);
 	else if (name=="expansion") Expansion(game);
 	else if (name=="perimeter") Perimeter(game);
+	else if (name=="raid") Raid(game);
 	else if (name=="care") CommanderCare(game);
 	else if (name=="medic") Medic(game);
 	else if (name=="arcs") ArcFire(game);

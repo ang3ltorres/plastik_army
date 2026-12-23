@@ -14,6 +14,7 @@ struct Strategy
 // cannot independently order the same last truck or construction crew.
 struct ArmyReport
 {
+	std::uint64_t ready{};
 	int trucks{}, dozers{}, medics{}, guns{}, fighters{}, air{}, heavy{}, empty{}, wounded{};
 	int invaders{}, threat = -1, nearHill{}, upgrades{}, hillGuns{}, escort{};
 	struct Flank

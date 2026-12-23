@@ -277,27 +277,32 @@ static void TrainForces(Mission& m, Commander& bot, unsigned side, const Strateg
 	// When flush, run all idle production lines and grow past the usual
 	// standing force. The same 64 slots and actual training times still apply.
 	const auto mobilize = [&] { return report.fighters<plan.formation || spare()>=160; };
+	// Give flight crews the first chance at an air order. Iterating the
+	// site list just once lets the older garage spend every cooldown.
 	const bool armor = m.ticks>=bot.nextVehicle;
-	for (auto& site : force.sites)
-	{
-		if (!mobilize() || !force.HasSlot() || report.guns>=1+report.fighters/3) break;
-		if (site.type!=Facility::Garage && site.type!=Facility::Airfield) continue;
-		if ((!armor && spare()<220) || !Available(site,plan,spare())) continue;
-		const auto cycle = bot.vehicleOrders+bot.doctrine;
-		VehicleKind kind;
-		if (site.type==Facility::Airfield)
+	const bool fly = report.guns>0 && report.air*3<report.guns+1;
+	const auto first = fly ? Facility::Airfield : Facility::Garage;
+	const auto second = fly ? Facility::Garage : Facility::Airfield;
+	for (const auto type : {first,second})
+		for (auto& site : force.sites)
 		{
-			if (report.air>report.guns/2) continue;
-			kind = cycle%2 ? VehicleKind::Huey : VehicleKind::Plane;
+			if (!mobilize() || !force.HasSlot() || report.guns>=1+report.fighters/3) break;
+			if (site.type!=type || (!armor && spare()<220) || !Available(site,plan,spare())) continue;
+			const auto cycle = bot.vehicleOrders+bot.doctrine;
+			VehicleKind kind;
+			if (type==Facility::Airfield)
+			{
+				if (report.air>report.guns/2) continue;
+				kind = cycle%2 ? VehicleKind::Huey : VehicleKind::Plane;
+			}
+			else kind = (report.guns && cycle%3==0) || spare()<fleet[unsigned(VehicleKind::Tank)].price ?
+				VehicleKind::Jeep : VehicleKind::Tank;
+			if (train(site,{kind}))
+			{
+				++bot.vehicleOrders;
+				bot.nextVehicle = m.ticks+plan.armor*60;
+			}
 		}
-		else kind = (report.heavy+report.guns && cycle%3==0) || spare()<fleet[unsigned(VehicleKind::Tank)].price ?
-			VehicleKind::Jeep : VehicleKind::Tank;
-		if (train(site,{kind}))
-		{
-			++bot.vehicleOrders;
-			bot.nextVehicle = m.ticks+plan.armor*60;
-		}
-	}
 	const bool recruit = m.ticks>=bot.nextRecruit;
 	for (auto& site : force.sites)
 	{

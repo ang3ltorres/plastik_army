@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 struct Mission;
 
 enum class Difficulty { VeryEasy, Easy, Normal, Hard, VeryHard };
@@ -9,6 +11,11 @@ inline constexpr const char* difficulties[]{"Very easy","Easy","Normal","Hard","
 // so joining players reconstruct the same decisions from the command log.
 struct Commander
 {
+	struct Raid
+	{
+		std::uint64_t units{};
+		int enemy = -1, gather{}, end{}, next{};
+	} raid;
 	int nextThink{}, nextSquads{}, nextBuild{}, nextRecruit{}, nextVehicle{}, regroupUntil{}, nextTrap{};
 	unsigned infantryOrders{}, vehicleOrders{}, doctrine{};
 	void Update(Mission& mission, unsigned side);

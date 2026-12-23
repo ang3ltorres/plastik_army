@@ -143,6 +143,7 @@ void Mission::SetParticipants(unsigned mask)
 	{
 		const auto slots = Slots(side);
 		if ((previous & slots) || !Human(side)) continue;
+		commanders[side].raid = {};
 		// A captain inherited from the AI may still be running an assault.
 		auto& captain = roster[side*squad];
 		captain.order = {captain.Position()};
@@ -1057,6 +1058,8 @@ void Mission::Casualty(unsigned id)
 	auto& member = roster[id];
 	auto& unit = *member.soldier;
 	auto& force = armies[id/squad];
+	// A later recruit reusing this slot has no part in the original raid.
+	commanders[id/squad].raid.units &= ~(std::uint64_t{1}<<(id%squad));
 	auto* tank = member.tank;
 	Leave(member);
 	const bool passenger = member.Passenger();
