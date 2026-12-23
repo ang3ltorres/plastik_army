@@ -205,6 +205,16 @@ struct SquadMember
 	[[nodiscard]] simplegl::Vec3 Position() const;
 };
 
+// A local warning can be heard while possessing a unit and revisited
+// from command view. Its lifetime never drives a simulation decision.
+struct Alarm
+{
+	enum Kind { Truck, Dozer, Base, Hill, Home } kind{};
+	simplegl::Vec3 point{};
+	int until{}, nextRadio{};
+	bool call{};
+};
+
 // Each team owns a 64-bit selection mask. Only vacant slots may be reused.
 struct Mission
 {
@@ -269,6 +279,9 @@ struct Mission
 	int ticks{};
 	float noticeTime{};
 	std::string notice;
+	Alarm alarm;
+	void Warn(unsigned side, Alarm::Kind kind, simplegl::Vec3 point);
+	void HitVehicle(Tank& vehicle, Team attacker, int damage);
 
 	explicit Mission(Map& world, WeaponView& weapons, unsigned count);
 	void Tick(float dt);

@@ -722,6 +722,16 @@ void Game::DrawPanel(const DrawContext& context)
 		rect(mid-w/2,62,w,28,ink);
 		text(mid,64,m.notice,gold);
 	}
+	if (m.ticks<m.alarm.until && m.phase==Phase::Live && !army.eliminated)
+	{
+		constexpr const char* names[]{"Truck", "Bulldozer", "Base", "Hill HQ", "Home HQ"};
+		std::snprintf(buf,sizeof buf,"%s under fire   /   %s",names[m.alarm.kind],m.Strategic() ? "F2 locate" : "Tab then F2");
+		const float w = label.Width(buf)+28;
+		const float y = m.noticeTime>0 || army.sargeWait>0 ? 94.f : 62.f;
+		rect(mid-w/2,y,w,28,ink);
+		rect(mid-w/2,y,4,28,{255,94,53});
+		text(mid,y+2,buf,amber);
+	}
 	if (army.eliminated && m.phase==Phase::Live)
 	{
 		rect(0,536,width,104,ink);
@@ -782,7 +792,7 @@ void Game::DrawPanel(const DrawContext& context)
 					text(x+58,387,difficulties[i],chosen ? ink : paper);
 				}
 			}
-			else text(mid,384,"Click a building to train   /   F resupply   /   H stop");
+			else text(mid,384,"F2 last attack   /   F resupply   /   H stop");
 
 		}
 		rect(mid-195,429,390,44,lime);

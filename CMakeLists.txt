@@ -71,7 +71,8 @@ set(game_assets hill.yard hill_ground.glb hill_scenery.glb hill_gates.glb hill_s
     ordnance.glb mine.glb salvage.glb wall.glb hq.glb turret.glb pillbox.glb guard_tower.glb generator.glb bulldozer.glb dumptruck.glb medic.glb barracks.glb garage.glb airfield.glb rifle.glb bazooka.glb frag.glb m60.glb mortar.glb flame.glb huey.glb plane.glb jeep.glb)
 foreach(sound dumptruck_collect unload_plastic barracks_finish tank_death gates mine-construct mine_spotted
     tank_fire bazooka_fire mortar_fire mortar_exp chopper_fire machinegun_fire sarge_fire sniper_fire flame_fire
-    grunt_move-0 grunt_move-1 grunt_attack-0 grunt_attack-1 sarge_move-0 sarge_attack-1 dumptruck_move-1 bulldozer_move-0 tank_move-1)
+    grunt_move-0 grunt_move-1 grunt_attack-0 grunt_attack-1 sarge_move-0 sarge_attack-1 dumptruck_move-1 bulldozer_move-0 tank_move-1
+    bulldozer_attacked-0 dumptruck_attacked-0 baseunderattack)
     list(APPEND game_assets "rts_${sound}.wav")
 endforeach()
 foreach(variant 01 02 03)

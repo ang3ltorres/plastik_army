@@ -44,7 +44,8 @@ void Soundscape::Load(simplegl::AudioEngine& mixer, const std::string& directory
 		"tank_fire","bazooka_fire","mortar_fire","mortar_exp","chopper_fire","machinegun_fire",
 		"sarge_fire","sniper_fire","flame_fire","gunshot"};
 	constexpr std::array orders{"grunt_move-0","grunt_move-1","grunt_attack-0","grunt_attack-1",
-		"sarge_move-0","sarge_attack-1","dumptruck_move-1","bulldozer_move-0","tank_move-1"};
+		"sarge_move-0","sarge_attack-1","dumptruck_move-1","bulldozer_move-0","tank_move-1",
+		"bulldozer_attacked-0","dumptruck_attacked-0","baseunderattack"};
 	static_assert(files.size()==Count && orders.size()==Channels);
 	for (unsigned i=0;i<Count;++i)
 	{
@@ -76,7 +77,17 @@ void Soundscape::Play(Cue cue, const simplegl::PhysicsWorld& world, const Player
 
 void Game::PlayEvents()
 {
-	if (!battlefield.enabled || mission.sounds.empty() || Replaying()) return;
+	auto& alarm = mission.alarm;
+	const bool call = alarm.call;
+	alarm.call = false;
+	if (!battlefield.enabled || Replaying()) return;
+	if (call)
+	{
+		battlefield.voices[alarm.kind==Alarm::Truck ? Soundscape::TruckHit :
+			alarm.kind==Alarm::Dozer ? Soundscape::BuilderHit : Soundscape::BaseHit].play();
+		battlefield.nextResponse = mission.ticks+120;
+	}
+	if (mission.sounds.empty()) return;
 	const auto listener = Listener();
 	for (const auto& event : mission.sounds)
 	{

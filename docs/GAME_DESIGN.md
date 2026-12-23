@@ -21,6 +21,7 @@ Four armies fight over a raised backyard patio. From the strategy view you can r
 | Right drag or Shift + middle drag | Pan along the ground |
 | Middle + right drag | Turn and travel at the same time |
 | Home, Space, M | Reset view, frame the selection, view summit |
+| F2 | Locate the last attack on your base, bulldozer or collector. A flashing square lasts eight seconds. Use Tab first when in direct control |
 | F4 | Toggle minimap. Click or drag to look, wheel to zoom, right-click to order |
 | Left click or drag, Shift | Pick a unit or building, box select, toggle units in the selection |
 | Q | Select infantry and combat vehicles, leaving support vehicles at work |

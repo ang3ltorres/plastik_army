@@ -28,7 +28,7 @@ struct Soundscape
 		Gather, Deposit, Complete, Explosion, Gates, Plant, Detect, Cannon, Rocket, Mortar,
 		Blast, Chopper, MachineGun, Pistol, Sniper, Flame, Rifle, Count
 	};
-	enum Radio { Move, MoveAlt, Attack, AttackAlt, Sarge, SargeAttack, Haul, Build, Tank, Channels };
+	enum Radio { Move, MoveAlt, Attack, AttackAlt, Sarge, SargeAttack, Haul, Build, Tank, BuilderHit, TruckHit, BaseHit, Channels };
 	void Load(simplegl::AudioEngine& mixer, const std::string& directory);
 	void Play(Cue cue, const simplegl::PhysicsWorld& world, const PlayerView& listener,
 		simplegl::Vec3 point, int tick);

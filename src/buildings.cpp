@@ -338,13 +338,31 @@ void Mission::DamageBuilding(std::size_t index, int damage)
 	if (unsigned(b.side)==Side()) Notify(empty ? "Building lost   /   Plot now neutral" : "Building lost");
 }
 
+void Mission::Warn(unsigned side, Alarm::Kind kind, Vec3 point)
+{
+	if (side!=Side() || armies[side].eliminated) return;
+	if (alarm.until>ticks && kind<alarm.kind) return;
+	if (ticks>=alarm.nextRadio || (kind==Alarm::Home && alarm.kind<Alarm::Hill))
+	{
+		alarm.call = true;
+		alarm.nextRadio = ticks+12*60;
+	}
+	alarm.kind = kind;
+	alarm.point = point;
+	alarm.until = ticks+8*60;
+}
+
 void Mission::Strike(Team attacker, std::optional<std::size_t> body, Vec3 hit, int damage, float blast)
 {
 	for (std::size_t i=0;i<buildings.size();++i)
 	{
 		const auto& b = buildings[i];
 		if (!b.health || Team(b.side)==attacker) continue;
-		if (body==b.body) { DamageBuilding(i,damage); continue; }
+		const auto strike = [&](int amount) {
+			Warn(unsigned(b.side),b.OnHill() ? Alarm::Hill : b.type==Structure::HQ ? Alarm::Home : Alarm::Base,b.point);
+			DamageBuilding(i,amount);
+		};
+		if (body==b.body) { strike(damage); continue; }
 		if (blast<2) continue;
 		// Measure splash from the nearest wall, not the center of a large factory.
 		const auto local = hit-b.point;
@@ -354,7 +372,7 @@ void Mission::Strike(Team attacker, std::optional<std::size_t> body, Vec3 hit, i
 		if (d2>blast*blast) continue;
 		std::optional<std::size_t> blocker;
 		if (d2>.001f && map.physics.cast_ray(hit,delta,&blocker) && blocker!=b.body) continue;
-		DamageBuilding(i,6);
+		strike(6);
 	}
 }
 

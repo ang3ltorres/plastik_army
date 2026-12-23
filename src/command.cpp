@@ -450,6 +450,16 @@ bool Game::MissionEvent(const SDL_Event& event)
 		}
 		else Submit({Action::Delete});
 		break;
+	case SDL_SCANCODE_F2:
+		if (!m.alarm.until) m.Notify("No attack reported");
+		else
+		{
+			strategy.Stop();
+			strategy.center = m.alarm.point;
+			strategy.targetZoom = 55;
+			strategy.Clamp();
+		}
+		break;
 	case SDL_SCANCODE_K: CommandAction(14); break;
 	case SDL_SCANCODE_L: CommandAction(13); break;
 	case SDL_SCANCODE_M:

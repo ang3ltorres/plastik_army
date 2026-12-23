@@ -6,7 +6,8 @@ FX = ('dumptruck_collect','unload_plastic','barracks_finish','tank_death','mine-
 GUNS = ('tank_fire','bazooka_fire','mortar_fire','mortar_exp','chopper_fire',
         'machinegun_fire','sarge_fire','sniper_fire','flame_fire')
 VOICES = ('grunt_move-0','grunt_move-1','grunt_attack-0','grunt_attack-1',
-          'sarge_move-0','sarge_attack-1','dumptruck_move-1','bulldozer_move-0','tank_move-1')
+          'sarge_move-0','sarge_attack-1','dumptruck_move-1','bulldozer_move-0','tank_move-1',
+          'bulldozer_attacked-0','dumptruck_attacked-0')
 
 
 def convert(root, output):
@@ -14,6 +15,7 @@ def convert(root, output):
     normal.update({f'sound/army/weapon/{name}.wav':name for name in GUNS})
     normal['sound/interface/goal.wav'] = 'gates'
     voices = {f'sounds/army/{name.split("_")[0]}/army.unit.{name}.wav':name for name in VOICES}
+    voices['sounds/messages/narr_baseunderattack.wav'] = 'baseunderattack'
     output.mkdir(parents=True,exist_ok=True)
     for archive, files in [('base.x',normal),('base.x-e',voices)]:
         folder = root/'extracted'/archive

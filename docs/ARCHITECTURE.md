@@ -48,7 +48,7 @@ Infantry and vehicles have separate 201 × 201 navigation grids at spacing two. 
 - `effects.cpp` separates simulation from bounded visual pools. Tracers, rockets, spinning grenades, mortar shells and flame jets use the local ordnance art. A blast expands through a dome, ground ring, flash and drifting smoke. Opaque geometry writes depth first. Alpha and additive passes depth-test without overwriting it.
 - `vehicle.cpp` uses traveled distance for wheels and track UVs, terrain samples for suspension and an on-demand simplegl spring body for physical impacts. Hull, turret, muzzle and sight derive from the same sampled pose. Vehicle pathing stays kinematic. The local suspension settles and releases its dynamic body.
 - `armymen.cpp` selects native uniform clips. `first_person.cpp` partitions the skinned mesh by joint influence. The camera sees a headless lower body, arms and weapon sharing the original GPU textures. The older rig is still used for some seats, alternate loadouts and poses missing from the source clips. `world.cpp` handles team tint. `sfx.cpp` applies distance, direction and cover filtering and handles order acknowledgments.
-- `--mute` skips the audio device. Effects and sound choices must never change the gameplay random sequence.
+- `--mute` skips the audio device. Effects and sound choices must never change the gameplay random sequence. Attack warnings are local. Home HQ and hill HQ reports take priority over ordinary buildings and supply units. F2 can revisit the last position after the warning fades.
 
 ## LAN
 

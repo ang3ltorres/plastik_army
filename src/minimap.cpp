@@ -132,6 +132,18 @@ void Game::DrawMinimap()
 	for (const auto& u : mission.roster)
 		if (u.Alive() && !u.Passenger())
 			marker(u.Position(),u.tank ? 1.8f : 1.2f,u.selected ? white : hudTeams[unsigned(u.Actor().team)]);
+	if (mission.ticks<mission.alarm.until)
+	{
+		const auto at = plot(mission.alarm.point);
+		const float phase = float(mission.ticks%60)/60;
+		const float r = 7+phase*10;
+		const Color flash{255,76,45,static_cast<std::uint8_t>(255-155*phase)};
+		for (float sign : {-1.f,1.f})
+		{
+			rect(at.x-r,at.y+sign*r-1,2*r,2,flash);
+			rect(at.x+sign*r-1,at.y-r,2,2*r,flash);
+		}
+	}
 	// Show the visible ground, including the perspective widening at the far edge.
 	const Vec2 corners[]{plot(Unproject({0,57})),plot(Unproject({Width(),57})),
 		plot(Unproject({Width(),536})),plot(Unproject({0,536}))};

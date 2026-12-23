@@ -591,6 +591,26 @@ static void Audio(Game& game)
 	game.mission.sounds.push_back({Mission::SoundEvent::Gates,{}});
 	game.PlayEvents();
 	assert(bank.clips[Soundscape::Gates].next_clear);
+	auto& m = game.mission;
+	m.HitVehicle(*m.roster[Mission::squad+3].tank,Team::Green,1);
+	assert(!m.alarm.until);
+	m.HitVehicle(*m.roster[3].tank,Team::Tan,1);
+	game.PlayEvents();
+	assert(bank.voices[Soundscape::TruckHit].is_playing() && m.alarm.kind==Alarm::Truck);
+	m.HitVehicle(*m.roster[3].tank,Team::Tan,1);
+	assert(!m.alarm.call);
+	const auto& hq = m.buildings[m.armies[0].Site(Facility::HQ).building];
+	m.Strike(Team::Gray,hq.body,hq.point,1,0);
+	game.PlayEvents();
+	assert(bank.voices[Soundscape::BaseHit].is_playing());
+	m.HitVehicle(*m.roster[3].tank,Team::Tan,1);
+	assert(m.alarm.kind==Alarm::Home && m.alarm.point==hq.point && !m.alarm.call);
+	SDL_Event key{};
+	key.type = SDL_EVENT_KEY_DOWN;
+	key.key.scancode = SDL_SCANCODE_F2;
+	game.MissionEvent(key);
+	assert(game.strategy.center.x==hq.point.x && game.strategy.center.z==hq.point.z);
+	game.Draw();
 	game.AddShot({game.Listener().eye,{1,0,0},Team::Green,true});
 	assert(bank.clips[Soundscape::Cannon].next_clear);
 }

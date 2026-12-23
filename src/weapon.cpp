@@ -92,6 +92,15 @@ void ShotEffects::Add(const Shot& shot)
 	next = (next + 1) % projectiles.size();
 }
 
+void Mission::HitVehicle(Tank& vehicle, Team attacker, int damage)
+{
+	if (!vehicle.armor || vehicle.team==attacker) return;
+	if (vehicle.Collector() || vehicle.Builder())
+		Warn(unsigned(vehicle.team),vehicle.Collector() ? Alarm::Truck : Alarm::Dozer,vehicle.patrol.position);
+	vehicle.attacker = attacker;
+	vehicle.Damage(damage);
+}
+
 void ShotEffects::Update(Mission& mission, float seconds)
 {
 	auto& map = mission.map;
@@ -133,13 +142,14 @@ void ShotEffects::Update(Mission& mission, float seconds)
 			{
 				for (const auto& tank : map.tanks)
 					if ((*body == tank.hull || *body == tank.turret) && projectile.team != tank.actor->team)
-						{
-							tank.actor->attacker = projectile.team;
-							if (projectile.shell || projectile.weapon==Weapon::Bazooka)
-								tank.actor->Impulse(projectile.direction*(projectile.shell ? 2900.f : 1700.f),
-									projectile.position+step*(*hit));
-							tank.actor->Damage(projectile.shell ? 5 : projectile.weapon == Weapon::Bazooka ? 10 : 1);
-						}
+					{
+						if (projectile.shell || projectile.weapon==Weapon::Bazooka)
+							tank.actor->Impulse(projectile.direction*(projectile.shell ? 2900.f : 1700.f),
+								projectile.position+step*(*hit));
+						mission.HitVehicle(*tank.actor,projectile.team,
+							projectile.shell ? 5 : projectile.weapon == Weapon::Bazooka ? 10 : 1);
+						break;
+					}
 			}
 
 			projectile.position = projectile.position + step * *hit;
@@ -221,8 +231,7 @@ void Mission::Splash(Team side, simplegl::Vec3 point, float radius, int damage, 
 		if (dot(delta,delta)>radius*radius) continue;
 		std::optional<std::size_t> blocker;
 		if (map.physics.cast_ray(point,delta,&blocker) && blocker!=vehicle.hull && blocker!=vehicle.turret) continue;
-		actor.attacker = side;
-		actor.Damage(armorDamage);
+		HitVehicle(actor,side,armorDamage);
 		if (actor.armor && armorDamage>4)
 			actor.Impulse({0,2100,0},point);
 	}
