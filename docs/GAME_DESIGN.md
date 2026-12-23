@@ -49,13 +49,14 @@ Only a dump truck unloading at an accepting depot or HQ brings new plastik into 
 
 ## Construction
 
-Buy adjacent free plots with **B** for 25 plastik. Each 20 × 20 plot has 25 cells. The footprint must be on owned ground with space for the exit. The summit is the one shared exception. Select one or more bulldozers, choose a building and left-click to place it. **R** rotates the preview clockwise and **Shift + R** turns it back.
+Buy adjacent free plots with **B** for 25 plastik. Each 20 × 20 plot has 25 cells. Choose owned, buildable cells clear of resources, buildings and other reserved sites. The summit is the one shared exception. Select one or more bulldozers, choose a building and left-click to place it. **R** rotates the preview clockwise and **Shift + R** turns it back.
 
+- **Clear the site.** You can place a ghost over units. Friendly troops and vehicles move aside when a dozer starts the assignment. A queued order waits its turn. Construction stays at 0% until the footprint is empty. Move possessed units and driverless vehicles yourself. An enemy on the site keeps its orders and can delay your build until it moves or dies.
 - **Build together.** Every selected dozer drives to a work position. Each one that arrives adds its full build speed. The team pays once when placing the site. The building rises from a pool of plastik as work progresses.
 - **Protect construction.** The first pour of plastik creates the finished building’s full hitbox. A depot at 50% has 18 of its 36 HP. Losing 9 HP sends it back to 25%. Dozers rebuild the lost progress. Even a paused site can be attacked. Right-click an enemy site to focus fire. At zero health the site is lost without a refund and its dozers move on to queued jobs. A wall loses only the section hit. At the summit, fire hits the visible leading claim.
 - **Queue sites.** Hold **Shift** while placing each building or releasing a wall drag. Choose another building with a hotkey or card as needed. Right-click to close the preview. The numbered markers show the first selected working dozer's route. Each dozer keeps its own queue.
 - **Interrupt and resume.** Moving, pressing **H**, taking control or losing a dozer clears its assignments. Paid sites keep their footprints and progress. Right-click an unfinished site with dozers selected to resume or help. **Shift + right-click** adds it after existing jobs. For a wall, click any unfinished section. **K** also rejoins your team's hill project.
-- **Cancel.** Left-click the unfinished site and press **Delete / Supr** to refund it. Completed wall sections stay built. Losing a required plot or losing the hill race also refunds unfinished work. Unstarted ghosts are passable. A unit crossing a base plot can delay the first pour until it moves.
+- **Cancel.** Left-click the unfinished site and press **Delete / Supr** to refund it. Completed wall sections stay built. Losing a required plot or losing the hill race also refunds unfinished work. Unstarted ghosts are passable.
 
 | Key | Building | Cells | Plastik | Purpose |
 | --- | --- | --- | ---: | --- |
@@ -74,7 +75,7 @@ One production building of each kind is available per side. Automatic defenses n
 
 ## Training
 
-Select the corresponding building. Left-click a card to order and right-click it to refund the newest matching unfinished order. Dots show how many copies are queued. The active card fills a progress bar. A queue holds five entries. A blocked vehicle exit pauses delivery. Losing the building refunds pending orders.
+Select the corresponding building. Left-click a card to order and right-click it to refund the newest matching unfinished order. Dots show how many copies are queued. The active card fills a progress bar. A queue holds five entries. If construction blocks the preferred vehicle exit, the factory tries nearby pads on all four sides. Delivery waits if none is clear or a unit is parked on the usual exit. Losing the building refunds pending orders.
 
 | Producer | Unit or upgrade | Plastik | Seconds |
 | --- | --- | ---: | ---: |

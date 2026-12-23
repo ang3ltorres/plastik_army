@@ -19,6 +19,7 @@ The harness links a replacement main against the actual game objects in a Unix M
 export SDL_VIDEO_DRIVER=x11 LP_NUM_THREADS=2
 xvfb-run -a python3 tools/check_mission.py all
 xvfb-run -a python3 tools/check_mission.py builders
+xvfb-run -a python3 tools/check_mission.py clearance
 xvfb-run -a python3 tools/check_mission.py foundations
 xvfb-run -a python3 tools/check_mission.py pursuit
 xvfb-run -a python3 tools/check_mission.py battle 2 123
@@ -33,6 +34,7 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | formation, pursuit, traffic, limits, full | Shared routing, moving focus, blocked lanes, roster reservations and 256 soldiers |
 | destruction, demolition, salvage | Projectiles outliving vehicles, part motion, physics release, merging, value and building loss |
 | builders | SDL Shift placement and assistance, additive work, selective interruption, reservations, no-cost resume, queue progression and plot loss |
+| clearance | Garage placement over Sarge, a grunt and a jeep, alternate airfield delivery, hostile and possessed blockers, postponed clearance, pause and resume with three selected dozers and one idle dozer |
 | foundations | Full-height projectile hits, friendly fire protection, focus fire, paused splash damage, exact rebuild time, intact collider on completion, queue advancement, wall gaps and rival hill claims |
 | hill, routes, minimap, walls | Gate opening, construction race, win condition, reference BFS, map clicks, sandbag lines |
 | specialists | Train each role, try every weapon key and replicated equip command, compare rendered portraits across possession, then switch Sarge to the bazooka |
