@@ -333,6 +333,84 @@ static void TrainForces(Mission& m, Commander& bot, unsigned side, const Strateg
 	}
 }
 
+// A team with neither income nor cash can still have paid orders. Reclaim
+// the least work first, and only when the entire supply line can be restored.
+static void RecoverBudget(Force& army, int need, int slots)
+{
+	int available = army.FreeSlots();
+	if (army.plastik>=need && available>=slots) return;
+
+	struct Refund { ProductionSite* site; Recruitment order; float work; };
+	std::vector<Refund> options;
+	int funds = army.plastik, space = available;
+	for (auto& site : army.sites)
+	{
+		// Orders at HQ are the replacement trucks and dozers themselves.
+		if (!site.built || site.type==Facility::HQ) continue;
+		for (unsigned i=0;i<site.queue.size();++i)
+		{
+			const auto& order = site.queue[i];
+			const float work = i==0 ? float(order.Seconds())-site.production : 0.f;
+			options.push_back({&site,order,work});
+			funds += order.Cost();
+			space += !order.upgrade;
+		}
+	}
+	if (funds<need || space<slots) return;
+	std::stable_sort(options.begin(),options.end(),[](const auto& a, const auto& b) { return a.work<b.work; });
+	for (const auto& item : options)
+	{
+		if (army.plastik>=need && available>=slots) break;
+		if (army.plastik>=need && item.order.upgrade) continue;
+		if (army.Cancel(*item.site,item.order)) available += !item.order.upgrade;
+	}
+}
+
+static void RestoreSupply(Mission& m, unsigned side, const ArmyReport& report)
+{
+	auto& army = m.armies[side];
+	auto& hq = army.Site(Facility::HQ);
+	constexpr int truck = fleet[unsigned(VehicleKind::Truck)].price;
+	const bool needsCrew = !army.depotsBuilt && !report.dozers;
+	const int labor = needsCrew ? fleet[unsigned(VehicleKind::Bulldozer)].price : 0;
+	int depot = 0, cost = 0;
+	if (!army.depotsBuilt)
+	{
+		cost = Cost(Structure::Depot);
+		for (const auto& [id,job] : m.projects)
+			if (job.side==side && job.type==Structure::Depot && (!depot || job.missing<cost))
+			{
+				depot = id;
+				cost = job.missing;
+			}
+	}
+	RecoverBudget(army,cost+labor+(report.trucks ? 0 : truck),int(needsCrew)+!report.trucks);
+	if (!report.trucks || needsCrew)
+	{
+		if (!hq.queue.empty() || !army.HasSlot()) return;
+		if (needsCrew) m.Purchase(int(side),VehicleKind::Bulldozer,hq.rally);
+		else if (!report.invaders || report.fighters>=report.invaders || army.plastik>=2*truck)
+			m.Purchase(int(side),VehicleKind::Truck,hq.rally);
+		return;
+	}
+
+	// A stalled wall cannot be allowed to hold the last builder forever.
+	// Leaving the assignment keeps its paid foundation available to resume.
+	if (army.plastik<cost) return;
+	if (!m.Builder(side))
+	{
+		for (auto& u : std::span(m.roster).subspan(side*Mission::squad,Mission::squad))
+		{
+			if (!u.work || u.pilot || u.clinicGoal || m.projects.at(u.work).type==Structure::HQ) continue;
+			if (u.work==depot) return;
+			u.LeaveWork();
+			break;
+		}
+	}
+	if (depot) m.Assign(side,depot,m.Builders(side,{}));
+	else if (m.Builder(side)) Place(m,side,Structure::Depot,-16,-8);
+}
+
 void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strategy& plan, ArmyReport& report, int age)
 {
 	auto& force = m.armies[side];
@@ -344,37 +422,13 @@ void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strategy& plan
 	const int claimCost = Cost(Structure::HQ);
 	constexpr int replacement = fleet[unsigned(VehicleKind::Truck)].price;
 	constexpr int dozer = fleet[unsigned(VehicleKind::Bulldozer)].price;
-	// Restore unloading before spending the remaining plastik on expansion.
-	// A paid foundation can be resumed even when the treasury is empty.
-	if (!force.depotsBuilt && report.trucks)
+	if (!force.depotsBuilt || !report.trucks)
 	{
-		if (!report.dozers)
-		{
-			if (hq.queue.empty() && force.HasSlot()) m.Purchase(id,VehicleKind::Bulldozer,hq.rally);
-			return;
-		}
-		const auto crew = m.Builders(side,{});
-		if (!crew) return;
-		for (const auto& [project,job] : m.projects)
-			if (job.side==side && job.type==Structure::Depot)
-			{
-				m.Assign(side,project,crew);
-				return;
-			}
-		Place(m,side,Structure::Depot,-16,-8);
+		RestoreSupply(m,side,report);
 		return;
 	}
-	// Economic recovery comes first. A truck is the only source of income.
 	if (hq.queue.empty() && force.HasSlot())
 	{
-		if (!report.trucks)
-		{
-			// A defenseless HQ under attack is a bad place to spend the
-			// last truck. Let the garrison clear its exit before deploying.
-			if (!report.invaders || report.fighters>=report.invaders || force.plastik>=2*replacement)
-				m.Purchase(id,VehicleKind::Truck,hq.rally);
-			return;
-		}
 		if (!report.dozers)
 		{
 			if (force.plastik>=dozer+replacement) m.Purchase(id,VehicleKind::Bulldozer,hq.rally);

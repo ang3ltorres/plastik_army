@@ -374,11 +374,16 @@ ProductionSite* Force::FindSite(std::size_t building)
 	return nullptr;
 }
 
-bool Force::HasSlot() const
+int Force::FreeSlots() const
 {
 	int reserved = strength + (sargeWait>0);
 	for (const auto& site : sites) reserved += int(site.queue.size()) - site.Upgrading();
-	return !eliminated && reserved<Map::teamSize;
+	return eliminated ? 0 : Map::teamSize-reserved;
+}
+
+bool Force::HasSlot() const
+{
+	return FreeSlots()>0;
 }
 
 void Force::Enqueue(ProductionSite& site, Recruitment order)

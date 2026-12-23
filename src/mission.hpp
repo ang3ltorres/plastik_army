@@ -230,6 +230,7 @@ struct Force
 	{
 		return std::ranges::any_of(sites,[](const auto& site){ return site.built && site.type==Facility::Barracks; });
 	}
+	int FreeSlots() const;
 	bool HasSlot() const;
 	void Enqueue(ProductionSite& site, Recruitment order);
 	bool Cancel(ProductionSite& site, Recruitment order);

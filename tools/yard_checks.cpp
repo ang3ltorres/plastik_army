@@ -2040,6 +2040,47 @@ static void TruckWreck(Game& game)
 	assert(map.deposits.size()==1 && map.deposits[0].worth==64 && army.plastik==545);
 }
 
+// A lost depot can strand all income in the beds of waiting trucks.
+// Cancel a queued grunt before touching an almost completed upgrade.
+static void Rescue(Game& game)
+{
+	auto& m = game.mission;
+	auto& army = m.armies[0];
+	auto& treasury = army.plastik;
+	m.participants = 14;
+	m.difficulty = Difficulty::Normal;
+	m.ticks = 90*60;
+	Plastik total(m);
+	m.Construct(0,Structure::Barracks,{22,0,118});
+	treasury -= Cost(Structure::Barracks);
+	auto& factory = army.Site(Facility::Barracks);
+	assert(m.Train(0,factory,{.upgrade=true}) && m.Train(0,factory,{}));
+	m.Produce(0,22);
+	const Vec3 at{-14,0,100};
+	auto& crew = *m.Deploy(0,{VehicleKind::Bulldozer},at,at);
+	treasury -= Recruitment{VehicleKind::Bulldozer}.Cost();
+	assert(m.Build(0,{26,0,86},Structure::Tower));
+	const auto tower = crew.work;
+	m.armies[2].plastik += treasury-20;
+	treasury = 20;
+	m.DamageBuilding(0,999);
+	total.Check(m);
+	m.commanders[0].Update(m,0);
+	assert(!treasury && !army.depotsBuilt);
+	assert(m.projects.contains(tower) && crew.work!=tower && m.projects.at(crew.work).type==Structure::Depot);
+	assert(factory.Upgrading() && factory.queue.size()==1 && factory.production==3);
+	total.Check(m);
+	for (int tick=0;tick<90*60 && (!army.trips || m.projects.contains(tower));++tick)
+	{
+		Step(game,1);
+		total.Check(m);
+	}
+	assert(army.trips && army.depotsBuilt && factory.upgraded && !m.projects.contains(tower));
+	assert(std::ranges::any_of(m.buildings,[](const Building& b){
+		return !b.side && b.Ready() && b.type==Structure::Tower;
+	}));
+}
+
 static void Recovery(Game& game)
 {
 	auto& m = game.mission;
@@ -2484,7 +2525,7 @@ static void Raid(Game& game)
 			if (!(raid.units & (1ULL<<slot))) continue;
 			auto& u = m.roster[slot];
 			if (!u.Alive()) continue;
-			assert(!u.tank || u.tank->Armed());
+			assert(!u.tank || u.tank->Combat());
 			gathered |= raid.gather>m.ticks && u.order.structure<0;
 			const auto delta = u.Position()-target;
 			arrived |= dot(delta,delta)<60*60;
@@ -2863,6 +2904,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="depots") Depots(game);
 	else if (name=="spill") TruckWreck(game);
 	else if (name=="recovery") Recovery(game);
+	else if (name=="rescue") Rescue(game);
 	else if (name=="specialists") Specialists(game);
 	else if (name=="scorch") Scorch(game);
 	else if (name=="mines") Mines(game);
