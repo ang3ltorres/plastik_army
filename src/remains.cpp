@@ -530,8 +530,6 @@ void Map::DrawDeposits(const DrawContext& context) const
 		const auto at = chip.previous+(chip.position-chip.previous)*context.interpolation;
 		const float angle = chip.spin*(float(chip.age)-1+context.interpolation)/Remains::rate;
 		const float s = chip.size;
-		const auto shadow = yard.Surface(at)+Vec3{0,.035f,0};
-		context.DrawMesh(puddle,translation(shadow)*scaling({s*.37f,1,s*.37f}),{99,80,42},false);
 		const auto pose = translation(at)*rotation_y(angle)*rotation_x(angle*1.4f)*
 			scaling({s,2.8f*s,s})*translation({0,-.115f,0});
 		const auto lift = [](int c) { return std::uint8_t(std::min(255,12+c*5/4)); };
