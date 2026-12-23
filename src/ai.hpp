@@ -11,14 +11,14 @@ struct NavigationGrid
 {
 	using Point = simplegl::Vec3;
 	NavigationGrid(const simplegl::HeightField& field, Point corner, int columns, int rows, float spacing);
-	[[nodiscard]] Point Next(Point start, Point goal);
+	using Distance = std::uint16_t;
 
 	void Block(Point center, Point half, float margin);
 	bool ClearSegment(Point start, Point goal) const;
 	Point Waypoint(Point start, Point goal, int approach = -1);
 	Point RouteGoal(Point goal, int approach) const;
 	Point NearestOpen(Point point) const;
-	const std::vector<int>& Distances(int destination);
+	const std::vector<Distance>& Distances(int destination);
 	int Index(Point p) const;
 	Point Position(int index) const;
 
@@ -29,11 +29,11 @@ struct NavigationGrid
 	std::vector<unsigned char> blocked;
 	struct Field
 	{
-		std::vector<int> distance;
+		std::vector<Distance> distance;
 		std::uint64_t used{};
 	};
 	std::unordered_map<int, Field> fields;
-	std::vector<int> queue;
+	std::vector<std::uint16_t> queue;
 	std::uint64_t lookups{};
 	unsigned version{};
 };

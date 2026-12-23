@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstdio>
 #include <numbers>
+#include <limits>
 #include <string_view>
 
 using simplegl::Vec3;
@@ -54,6 +55,45 @@ static void Hill(Game& game)
 	m.holdTicks = Mission::target*60-1;
 	Step(game,1);
 	assert(m.phase==Mission::Phase::Victory && force.score==240);
+}
+
+// Cross-check a complete flood against the original bounds and slope
+// tests, including a blocked goal on each edge of both grids.
+static void Routes(Game& game)
+{
+	for (bool open : {false,true})
+	{
+		if (open)
+		{
+			game.map.yard.Open(game.map.physics);
+			game.mission.RefreshRoutes();
+		}
+		for (auto* grid : {&game.map.navigation,&game.mission.tracks})
+		{
+			const int width = grid->width, size = int(grid->blocked.size());
+			for (int start : {0,width-1,size-width,size-1,width*8,14*width-1,
+				grid->Index(Yard::summit),grid->Index(Map::Home(0)),grid->Index(Map::Home(3))})
+			{
+				std::vector<unsigned> reference(unsigned(size),std::numeric_limits<NavigationGrid::Distance>::max());
+				std::vector<int> queue{start};
+				reference[unsigned(start)] = 0;
+				for (std::size_t i=0;i<queue.size();++i)
+				{
+					const int here = queue[i];
+					for (int cell : {here-1,here+1,here-width,here+width})
+					{
+						if (cell<0 || cell>=size || std::abs(cell%width-here%width)>1 || grid->blocked[unsigned(cell)]) continue;
+						if (std::abs(grid->Position(cell).y-grid->Position(here).y)>grid->step*.5f) continue;
+						auto& cost = reference[unsigned(cell)];
+						if (cost<=reference[unsigned(here)]+1) continue;
+						cost = reference[unsigned(here)]+1;
+						queue.push_back(cell);
+					}
+				}
+				assert(std::ranges::equal(reference,grid->Distances(start)));
+			}
+		}
+	}
 }
 
 static void Chart(Game& game)
@@ -417,6 +457,7 @@ static void Audio(Game& game)
 bool YardCheck(Game& game, std::string_view name)
 {
 	if (name=="hill") Hill(game);
+	else if (name=="routes") Routes(game);
 	else if (name=="minimap") Chart(game);
 	else if (name=="walls") Walls(game);
 	else if (name=="salvage") Salvage(game);

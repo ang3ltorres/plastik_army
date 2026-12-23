@@ -3,12 +3,23 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <stdexcept>
 
 using simplegl::Vec3;
 
+// A shortest path visits a cell at most once. One value is reserved
+// for unreachable cells. Check the size before allocating or multiplying.
+static unsigned CellCount(int columns, int rows)
+{
+	constexpr int limit = std::numeric_limits<NavigationGrid::Distance>::max();
+	if (columns<3 || rows<3 || rows>limit/columns)
+		throw std::invalid_argument("Invalid navigation grid size");
+	return unsigned(columns*rows);
+}
+
 NavigationGrid::NavigationGrid(const simplegl::HeightField& field, Point corner, int columns, int rows, float spacing) :
 	origin(corner), width(columns), height(rows), step(spacing),
-	elevation(static_cast<std::size_t>(width * height)), blocked(elevation.size())
+	elevation(CellCount(width,height)), blocked(elevation.size()), queue(elevation.size())
 {
 	for (int i = 0; i < width * height; ++i)
 	{
@@ -83,7 +94,7 @@ Vec3 NavigationGrid::NearestOpen(Point point) const
 	return Position(best);
 }
 
-const std::vector<int>& NavigationGrid::Distances(int destination)
+const std::vector<NavigationGrid::Distance>& NavigationGrid::Distances(int destination)
 {
 	// Flood out from the goal once. A whole squad can then follow the gradient.
 	auto [it, fresh] = fields.try_emplace(destination);
@@ -98,45 +109,34 @@ const std::vector<int>& NavigationGrid::Distances(int destination)
 		distance.swap(oldest->second.distance);
 		fields.erase(oldest);
 	}
-	constexpr int unreachable = std::numeric_limits<int>::max();
-	distance.assign(blocked.size(), unreachable);
-	queue.clear();
-	queue.reserve(blocked.size());
-	queue.push_back(destination);
-	distance[static_cast<std::size_t>(destination)] = 0;
-	for (std::size_t head = 0; head < queue.size(); ++head)
+	constexpr auto unreachable = std::numeric_limits<Distance>::max();
+	distance.assign(blocked.size(),unreachable);
+	distance[unsigned(destination)] = 0;
+	unsigned tail = 0;
+	const auto visit = [&](unsigned cell, Distance cost) {
+		if (distance[cell]!=unreachable || blocked[cell]) return;
+		distance[cell] = cost;
+		queue[tail++] = std::uint16_t(cell);
+	};
+
+	// The requested goal may itself be blocked or on the outer boundary.
+	// Every subsequent cell is interior. The terrain mask already excludes
+	// steep steps, so the hot loop needs no division or elevation lookups.
+	const auto root = unsigned(destination), stride = unsigned(width);
+	if (root%stride) visit(root-1,1);
+	if (root%stride+1<stride) visit(root+1,1);
+	if (root>=stride) visit(root-stride,1);
+	if (root+stride<blocked.size()) visit(root+stride,1);
+	for (unsigned head=0;head<tail;++head)
 	{
-		const int i = queue[head];
-		const auto current = static_cast<std::size_t>(i);
-		for (int next : {i-1,i+1,i-width,i+width})
-		{
-			if (next < 0 || next >= width*height || std::abs(next%width-i%width)>1) continue;
-			const auto index = static_cast<std::size_t>(next);
-			if (blocked[index] || distance[index] != unreachable ||
-				std::abs(elevation[index]-elevation[current]) > step*.5f) continue;
-			distance[index] = distance[current]+1;
-			queue.push_back(next);
-		}
+		const unsigned cell = queue[head];
+		const auto cost = Distance(distance[cell]+1);
+		visit(cell-1,cost);
+		visit(cell+1,cost);
+		visit(cell-stride,cost);
+		visit(cell+stride,cost);
 	}
 	return distance;
-}
-
-Vec3 NavigationGrid::Next(Point start, Point goal)
-{
-	const int i = Index(start), last = Index(goal);
-	if (i == last) return goal;
-	const auto& field = Distances(last);
-	int best = i;
-	float shortest = std::numeric_limits<float>::max();
-	for (int next : {i-1,i+1,i-width,i+width})
-	{
-		if (next < 0 || next >= width*height || std::abs(next%width-i%width)>1) continue;
-		if (field[static_cast<std::size_t>(next)] >= field[static_cast<std::size_t>(i)]) continue;
-		const auto delta = goal-Position(next);
-		const float cost = simplegl::dot(delta,delta);
-		if (cost < shortest) { best = next; shortest = cost; }
-	}
-	return best == i ? start : Position(best);
 }
 
 // Walk the cells crossed by the segment. At an exact corner both flanks
@@ -177,15 +177,27 @@ Vec3 NavigationGrid::Waypoint(Point start, Point goal, int approach)
 	const auto shared = RouteGoal(goal,approach);
 	if (shared!=goal && ClearSegment(start,shared)) return shared;
 	goal = shared;
-	// Follow the shared distance field only until the first blind turn.
+	// Follow the gradient until the first blind turn. Reuse one lookup for
+	// every hop and break ties by closeness to the actual destination.
+	const int last = Index(goal);
+	int cell = Index(start);
+	const auto& field = Distances(last);
 	auto point = start;
-	// Bound the work at long detours. Once the waypoint is reached the
-	// shared field is still cached, and another straight segment is cheap.
-	for (int hops=0;hops<24 && Index(point)!=Index(goal);++hops)
+	for (int hops=0;hops<24 && cell!=last;++hops)
 	{
-		const auto next = Next(point,goal);
-		if (next==point || !ClearSegment(start,next)) break;
-		point = next;
+		int best = cell;
+		float shortest = std::numeric_limits<float>::max();
+		for (int next : {cell-1,cell+1,cell-width,cell+width})
+		{
+			if (next<0 || next>=width*height || std::abs(next%width-cell%width)>1) continue;
+			if (field[unsigned(next)]>=field[unsigned(cell)]) continue;
+			const auto delta = goal-Position(next);
+			const float cost = simplegl::dot(delta,delta);
+			if (cost<shortest) { best = next; shortest = cost; }
+		}
+		if (best==cell || !ClearSegment(start,Position(best))) break;
+		cell = best;
+		point = Position(cell);
 	}
 	return point;
 }

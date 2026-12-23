@@ -28,7 +28,7 @@ if __name__ == "__main__":
     binary = link("sim")
     if sys.argv[1:] == ["all"]:
         modes = ("core camera controls debug colors crew shop manual sights defenses arsenal "
-                 "formation traffic limits destruction demolition full hill minimap walls salvage hauling "
+                 "formation traffic limits destruction demolition full hill routes minimap walls salvage hauling "
                  "recovery specialists mines recoil effects audio")
         for mode in modes.split():
             subprocess.run([binary,mode],cwd=build,check=True)
