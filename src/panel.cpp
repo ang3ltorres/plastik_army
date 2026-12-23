@@ -455,8 +455,8 @@ void Game::DrawPanel(const DrawContext& context)
 			const auto& site = *selectedSite;
 			const auto* name = site.upgraded ? "Super barracks" : siteNames[unsigned(site.type)];
 			if (!site.queue.empty())
-				std::snprintf(buf,sizeof buf,"%s   /   %s   %.1fs   /   %zu of %u   /   Right click card to cancel",
-					name,site.queue.front().Name(),double(site.production),site.queue.size(),ProductionSite::queueLimit);
+				std::snprintf(buf,sizeof buf,"%s   /   %s   %.1fs   /   %zu queued   /   Right click card to cancel",
+					name,site.queue.front().Name(),double(site.production),site.queue.size());
 			else
 				std::snprintf(buf,sizeof buf,"%s   /   Choose a unit   /   Right click to set rally",name);
 			text(mid,539,buf,gold);
@@ -490,9 +490,7 @@ void Game::DrawPanel(const DrawContext& context)
 				text(mid,539,"Field clinic   /   Repairs and resupplies nearby units every 5s",gold);
 			else
 			{
-				const auto location = selectedBuilding ? m.buildings[*selectedBuilding].point : at;
-				std::snprintf(buf,sizeof buf,"Resource depot   /   Truck drop off   /   %u of %u on this plot   /   %s",
-					m.DepotCount(location),Mission::depotLimit,selectedBuilding ? "Online" : "Right click cancel");
+				std::snprintf(buf,sizeof buf,"Resource depot   /   Truck drop off   /   %u on this plot",m.DepotCount(b.point));
 				text(mid,539,buf,gold);
 			}
 		}
@@ -531,9 +529,9 @@ void Game::DrawPanel(const DrawContext& context)
 				name = order.Name();
 				const bool full = !order.upgrade && !army.HasSlot();
 				const bool pending = order.upgrade && site.Upgrading();
-				color = full || pending || site.Full() || army.plastik<order.Cost() ? Color{170,176,177} : gold;
+				color = full || pending || army.plastik<order.Cost() ? Color{170,176,177} : gold;
 				std::snprintf(buf,sizeof buf,count>5 ? "%d P  /  %ds" : "%d PLASTIK  /  %ds",order.Cost(),order.Seconds());
-				tip = pending ? "Upgrading" : full ? "Slots full" : site.Full() ? "Queue full" : buf;
+				tip = pending ? "Upgrading" : full ? "Slots full" : buf;
 			}
 			else if (!building && i==1 && army.boost>0)
 			{
@@ -549,7 +547,13 @@ void Game::DrawPanel(const DrawContext& context)
 				const auto& site = *selectedSite;
 				const int code = TrainingOption(i).Code();
 				const int copies = int(std::ranges::count(site.queue,code,&Recruitment::Code));
-				for (int j=0; j<copies; ++j) rect(x+w/2+10*float(j)-5*float(copies),571,7,4,lime);
+				if (copies>5)
+				{
+					std::snprintf(buf,sizeof buf,"x%d",copies);
+					rect(x+w/2-18,558,36,19,ink);
+					text(x+w/2,557,buf,lime);
+				}
+				else for (int j=0; j<copies; ++j) rect(x+w/2+10*float(j)-5*float(copies),571,7,4,lime);
 				if (copies && site.queue.front().Code()==code)
 				{
 					const float fraction = 1-site.production/float(site.queue.front().Seconds());

@@ -108,7 +108,6 @@ const char* Mission::FootprintError(int side, Vec3 point, Structure type,
 	// starts the job and factories can use a different side for delivery.
 	for (const auto& b : buildings)
 		if (b.Ready() && Overlap(b.point,HalfFootprint(b.type),p,radius)) return "Building in the way";
-	unsigned pending = 0;
 	for (const auto& [id,job] : projects)
 	{
 		if (&job==paid) continue;
@@ -117,10 +116,7 @@ const char* Mission::FootprintError(int side, Vec3 point, Structure type,
 			const auto reserved = job.Section(i);
 			if (Overlap(p,radius,reserved,HalfFootprint(job.type))) return "Cells already reserved";
 		}
-		if (job.type!=type || int(job.side)!=side) continue;
-		if (Tile(p)==Tile(job.point)) ++pending;
 	}
-	if (type==Structure::Depot && DepotCount(p)+pending>=depotLimit) return "This plot already has four depots";
 	return nullptr;
 }
 
@@ -217,7 +213,7 @@ bool Mission::Assign(unsigned side, int id, std::uint64_t mask, bool append)
 bool Mission::Build(int side, Vec3 p, Structure type, bool preview, std::optional<std::uint64_t> mask,
 	unsigned turns, unsigned sections, bool append)
 {
-	if (!sections || sections>Construction::wallLimit || (type!=Structure::Wall && sections!=1)) return false;
+	if (!sections || sections>Construction::mapCells || (type!=Structure::Wall && sections!=1)) return false;
 	const auto team = unsigned(side);
 	const auto builders = Builders(team,mask);
 	if (!builders) return false;

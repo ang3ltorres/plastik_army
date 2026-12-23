@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <numbers>
 #include <stdexcept>
 
@@ -401,9 +402,8 @@ bool Force::Cancel(ProductionSite& site, Recruitment order)
 	return false;
 }
 
-bool Mission::YardClear(Vec3 yard, VehicleKind kind) const
+bool Mission::YardClear(Vec3 yard, float clearance) const
 {
-	const auto clearance = fleet[unsigned(kind)].clearance;
 	for (const auto& body : map.tanks)
 	{
 		const auto at = body.actor->patrol.position;
@@ -419,7 +419,7 @@ bool Mission::Purchase(int side, VehicleKind kind, Vec3 point, bool preview)
 	auto& force = armies[unsigned(side)];
 	const auto& spec = fleet[unsigned(kind)];
 	auto& site = force.Site(Factory(kind));
-	if (!site.built || site.Full() || !force.HasSlot() || force.plastik < spec.price) return false;
+	if (!site.built || !force.HasSlot() || force.plastik < spec.price) return false;
 
 	if (Tile(point)<0 || tracks.blocked[unsigned(tracks.Index(point))]) return false;
 	if (preview) return true;
@@ -435,48 +435,69 @@ void Mission::Produce(unsigned side, float dt)
 		if (!site.queue.empty()) Deliver(side,site,dt);
 }
 
-void Mission::Deliver(unsigned side, ProductionSite& site, float dt)
+// Try the painted front first, then both flanks and the rear. Check the
+// strip from the door to the pad and the ground route to the rally point.
+std::optional<Vec3> Mission::ExitPoint(const ProductionSite& site, std::optional<VehicleKind> vehicle)
 {
-	auto& force = armies[side];
-	if (site.production<=0 || (site.production-=dt)>0) return;
-	const auto order = site.queue.front();
-	// Try another side of the factory if construction blocks the preferred exit.
-	auto exit = site.yard;
-	if (order.vehicle && tracks.blocked[unsigned(tracks.Index(exit))])
+	const auto& building = buildings[site.building];
+	auto& grid = vehicle ? tracks : map.navigation;
+	const float clearance = vehicle ? fleet[unsigned(*vehicle)].clearance : 1.f;
+	const bool flying = vehicle && fleet[unsigned(*vehicle)].altitude>0;
+	const float reach = vehicle ? 14.f : 8.f;
+	std::array<float,13> offsets{0,2,-2,4,-4,6,-6,8,-8,10,-10,12,-12};
+	if (!vehicle) std::swap(offsets[0],offsets[unsigned(armies[unsigned(building.side)].trained)%7]);
+	std::optional<Vec3> slope;
+	const std::vector<NavigationGrid::Distance>* routes = nullptr;
+	for (unsigned turn : {0u,1u,3u,2u})
 	{
-		const unsigned front = buildings[site.building].facing;
-		for (unsigned turn : {0u,1u,3u,2u})
+		const auto front = Front(building.facing+turn), right = Front(building.facing+turn+1);
+		for (float offset : offsets)
 		{
-			for (float offset : {0.f,6.f,-6.f,12.f,-12.f})
+			if (std::abs(offset)>=reach) break;
+			const auto door = site.point+front*8+right*std::clamp(offset,-4.f,4.f);
+			const auto pad = map.yard.Surface(site.point+front*reach+right*offset);
+			const auto cell = unsigned(grid.Index(pad));
+			if (Tile(pad)<0 || grid.blocked[cell] || map.navigation.blocked[unsigned(map.navigation.Index(door))] ||
+				!map.navigation.ClearSegment(door,pad) || !YardClear(pad,clearance)) continue;
+			if (!flying && !grid.ClearSegment(pad,site.rally))
 			{
-				const auto pad = site.point+Front(front+turn)*14+Front(front+turn+1)*offset;
-				if (Tile(pad)<0 || tracks.blocked[unsigned(tracks.Index(pad))] || !YardClear(pad,*order.vehicle)) continue;
-				exit = pad;
-				break;
+				if (!routes) routes = &grid.Distances(grid.Index(site.rally));
+				if ((*routes)[cell]==std::numeric_limits<NavigationGrid::Distance>::max()) continue;
 			}
-			if (exit!=site.yard) break;
+			if (!vehicle) return pad+Vec3{0,.05f,0};
+			// Prefer level ground under the wheels. Keep the first usable
+			// slope as a fallback when every other lane is closed.
+			bool level = true;
+			for (unsigned axis=0;axis<4;++axis)
+			{
+				const auto edge = map.yard.Surface(pad+Front(axis)*clearance);
+				if (std::abs(edge.y-pad.y)>.1f) { level = false; break; }
+			}
+			if (level) return pad;
+			if (!slope) slope = pad;
 		}
 	}
-	if (order.vehicle && (tracks.blocked[unsigned(tracks.Index(exit))] || !YardClear(exit,*order.vehicle)))
-	{
-		site.production = 1.f;
-		if (side==Side()) Notify("Clear the vehicle exit");
-		return;
-	}
-	auto point = map.yard.Surface(exit);
-	if (!order.vehicle && !order.upgrade)
-	{
-		const auto facing = buildings[site.building].facing;
-		const float lane = -7.f+2.f*float(force.trained%7);
-		point = Ground(site.point+Front(facing)*8.f+Front(facing+1)*lane)+Vec3{0,.05f,0};
-	}
+	return slope;
+}
+
+void Mission::Deliver(unsigned side, ProductionSite& site, float dt)
+{
+	if (site.production<=0 || (site.production-=dt)>0) return;
+	const auto order = site.queue.front();
 	if (order.upgrade)
 	{
 		site.upgraded = true;
 		sounds.push_back({SoundEvent::Complete,site.point});
 		if (side==Side()) Notify("Super barracks ready   /   Specialists unlocked");
 	}
-	else Deploy(side,order,point,site.rally);
+	else if (const auto point = ExitPoint(site,order.vehicle))
+		Deploy(side,order,*point,site.rally);
+	else
+	{
+		site.production = 1.f;
+		if (side==Side()) Notify(std::string("Clear an exit or change rally   /   ")+siteNames[unsigned(site.type)]);
+		return;
+	}
 	site.PopFront();
 	commanders[side].nextSquads = 0;
 }
@@ -484,7 +505,7 @@ void Mission::Deliver(unsigned side, ProductionSite& site, float dt)
 bool Mission::Train(unsigned side, ProductionSite& site, Recruitment order)
 {
 	auto& force = armies[side];
-	if (!site.built || site.type!=order.Site() || site.Full() || force.plastik<order.Cost()) return false;
+	if (!site.built || site.type!=order.Site() || force.plastik<order.Cost()) return false;
 	if (order.upgrade)
 	{
 		if (site.upgraded || site.Upgrading()) return false;
@@ -942,18 +963,26 @@ void Mission::Tick(float dt)
 	{
 		auto& force = armies[side];
 		if (force.eliminated) continue;
-		if (force.Site(Facility::HQ).built && force.sargeWait>0 && (force.sargeWait-=dt)<=0)
+		auto& hq = force.Site(Facility::HQ);
+		if (hq.built && force.sargeWait>0 && (force.sargeWait-=dt)<=0)
 		{
-			force.sargeWait = 0;
 			auto& captain = roster[side*squad];
 			auto& unit = *captain.soldier;
-			unit.ResetAt(unit.spawn);
-			unit.parked = false;
-			captain.enlisted = true;
-			captain.groups = 128;
-			captain.order = {unit.spawn};
-			++force.strength;
-			if (side==Side()) Notify("Sarge is back at HQ");
+			auto point = std::optional{unit.spawn};
+			if (map.navigation.blocked[unsigned(map.navigation.Index(*point))] || !YardClear(*point,1.f))
+				point = ExitPoint(hq,{});
+			if (point)
+			{
+				force.sargeWait = 0;
+				unit.ResetAt(*point);
+				unit.parked = false;
+				captain.enlisted = true;
+				captain.groups = 128;
+				captain.order = {*point};
+				++force.strength;
+				if (side==Side()) Notify("Sarge is back at HQ");
+			}
+			else force.sargeWait = 1.f;
 		}
 		force.boost = std::max(0.f,force.boost-dt);
 		Produce(side,dt);

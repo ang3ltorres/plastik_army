@@ -280,3 +280,13 @@ All 35 muted scenarios passed in GCC Debug and Release. Repeated builders and cl
 Recreated the Green layout at x = −10, z = 150 with a garage and barracks on the north edge. Even after clearing the nearby toy, adding the first barracks turned a valid preview red. Removed the one-per-type rule from completed and pending factories. Placement now uses each resource's horizontal collision bounds and reports the specific reason for rejected clicks. Production, upgrades, cancellation and rallies belong to the selected building. Protocol `0x4b4f540f` identifies each by its building index.
 
 All 36 muted scenarios passed in GCC Debug and Release under Xvfb. Checked the green preview, two completed barracks, parallel deliveries, separate upgrades, refunds and stale commands after replacement. Captures and logs are in `build/repeat-checks/`. Both eight-process LAN runs passed on loopback, including one teammate training troops at a second barracks built by the other. A Normal four-AI game at seed 123 ended at 774 seconds with Green holding the summit for 240 seconds.
+
+## 2026-12-23 — Building capacity and accessible exits
+
+Removed the remaining four-depot plot limit, 16-section wall drag limit and five-order queue limit. Wall validation uses the full width of the map. Factories share the 64-unit roster reservation rule. The summit remains the single King of the Hill objective. Existing occupied cells, owned land, terrain and plastik costs still apply. LAN protocol advanced to `0x4b4f5410`.
+
+Exit selection checks all four sides, the strip of ground from the building to the pad, nearby units and the route to the rally point. An early run deployed a jeep on a bank at x = 40, z = 120 beside a parked tank, changing its sight elevation and seat rendering. Preferring level pads moved the jeep to x = 20, z = 120 and restored the existing aim and rendering checks. Slopes remain available when necessary. A sealed building keeps its order and retries once per second. Sarge also tries an HQ exit if construction covers his return point.
+
+The new exits scenario queued nine grunts inside a walled base and removed only the western wall. One grunt left through the opening and eight remained queued. A sealed garage delivered one tank through the reopened rear at no extra cost. The same scenario verified a blocked Sarge spawn and a paid 20-cell wall. Demolition coverage includes five depots on one plot. Captures and logs stay in `build/exit-checks/`.
+
+All 37 muted scenarios passed in GCC Debug and Release under Xvfb. Both eight-process Release LAN exercises passed on loopback at 7,201 and 1,081 ticks. The Normal seed 123 four-AI game ended at 1,048 seconds with Blue completing the 240-second hold. No simplegl changes.

@@ -124,14 +124,12 @@ struct ProductionSite
 	std::size_t building{};
 	simplegl::Vec3 point{}, yard{}, rally{};
 	float production{};
-	static constexpr unsigned queueLimit = 5;
 	std::vector<Recruitment> queue;
 	void PopFront()
 	{
 		queue.erase(queue.begin());
 		production = queue.empty() ? 0.f : float(queue.front().Seconds());
 	}
-	bool Full() const { return queue.size()>=queueLimit; }
 };
 
 struct Pickup
@@ -203,7 +201,7 @@ struct Construction
 	Blocker blocker{};
 	bool assigned{};
 	int Value() const { return Cost(type)*int(sections); }
-	static constexpr unsigned wallLimit = 16;
+	static constexpr unsigned mapCells = 400/cellSize;
 	// Fixed point keeps both a worker tick and one hit point exact, even
 	// when construction time is not divisible by the building's HP.
 	int Duration() const { return type==Structure::Wall ? 144 : type>=Structure::Garage ? 840 : 480; }
@@ -261,7 +259,6 @@ struct Mission
 	bool Finished() const { return phase >= Phase::Victory; }
 	static constexpr int columns = 20, rows = 20;
 	std::array<int,columns*rows> owners;
-	static constexpr unsigned depotLimit = 4;
 	std::array<unsigned,columns*rows> depots{};
 	unsigned DepotCount(simplegl::Vec3 point) const;
 	void KillSelected(unsigned side, std::uint64_t mask);
@@ -355,7 +352,8 @@ struct Mission
 	void Produce(unsigned side, float dt);
 	void Deliver(unsigned side, ProductionSite& site, float dt);
 	void Deploy(unsigned side, Recruitment order, simplegl::Vec3 point, simplegl::Vec3 rally);
-	bool YardClear(simplegl::Vec3 yard, VehicleKind kind) const;
+	bool YardClear(simplegl::Vec3 yard, float clearance) const;
+	std::optional<simplegl::Vec3> ExitPoint(const ProductionSite& site, std::optional<VehicleKind> vehicle);
 	bool Purchase(int side, VehicleKind kind, simplegl::Vec3 point, bool preview = false);
 	void Supply(int side);
 	void Take(Player& player, int index);

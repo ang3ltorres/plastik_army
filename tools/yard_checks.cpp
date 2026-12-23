@@ -564,6 +564,83 @@ static void Factories(Game& game)
 	}
 }
 
+static void Exits(Game& game)
+{
+	auto& m = game.mission;
+	auto& army = m.armies[0];
+	army.plastik = 5000;
+	m.roster[3].tank->haul.automatic = false;
+	const Vec3 center{-10,0,110};
+	m.Construct(0,Structure::Barracks,center);
+	auto& site = army.Site(Facility::Barracks);
+	// Enclose the whole barracks, including the diagonal corners.
+	const auto start = m.buildings.size();
+	for (int x=-2;x<=2;++x) for (int z=-2;z<=2;++z)
+		if (std::max(std::abs(x),std::abs(z))==2)
+			m.Construct(0,Structure::Wall,center+Vec3{4.f*float(x),0,4.f*float(z)});
+	m.RefreshRoutes();
+	for (int i=0;i<9;++i) assert(m.Recruit(0));
+	const int paid = army.plastik;
+	m.Produce(0,11);
+	assert(site.queue.size()==9 && site.production>0 && !m.roster[4].Alive());
+	game.selectedSite = &site;
+	game.strategy.center = center;
+	game.strategy.zoom = game.strategy.targetZoom = 55;
+	game.strategy.Clamp();
+	game.Draw();
+	// Open only one side. Production should resume there with no extra cost.
+	for (auto i=start;i<m.buildings.size();++i)
+		if (m.buildings[i].point.x==center.x-8) m.DamageBuilding(i,999);
+	m.Produce(0,2);
+	assert(army.plastik==paid && site.queue.size()==8);
+	assert(m.roster[4].Alive() && m.roster[4].Position().x<=center.x-8);
+	assert(m.roster[4].order.goal==site.rally);
+	game.Draw();
+
+	// A vehicle also waits behind sealed walls. Open only the rear
+	// and verify that the tank leaves without a second charge.
+	const Vec3 garage{34,0,110};
+	m.Construct(0,Structure::Garage,garage);
+	auto& shop = army.Site(Facility::Garage);
+	const auto wall = m.buildings.size();
+	for (int x=-2;x<=2;++x) for (int z=-2;z<=2;++z)
+		if (std::max(std::abs(x),std::abs(z))==2)
+			m.Construct(0,Structure::Wall,garage+Vec3{4.f*float(x),0,4.f*float(z)});
+	m.RefreshRoutes();
+	assert(m.Purchase(0,VehicleKind::Tank,{34,0,84}));
+	const int balance = army.plastik;
+	m.Produce(0,25);
+	assert(shop.queue.size()==1 && army.plastik==balance && m.map.tanks.size()==4);
+	for (auto i=wall;i<m.buildings.size();++i)
+		if (m.buildings[i].point.z==garage.z+8) m.DamageBuilding(i,999);
+	m.Produce(0,2);
+	assert(shop.queue.empty() && m.map.tanks.size()==5 && army.plastik==balance);
+	assert(m.map.tanks.back().actor->patrol.position.z>garage.z);
+
+	// A new building may also occupy Sarge's original return point.
+	auto& sarge = m.roster[0];
+	const auto spawn = sarge.soldier->spawn;
+	sarge.soldier->Kill();
+	Step(game,1);
+	m.Construct(0,Structure::Depot,spawn);
+	m.RefreshRoutes();
+	army.sargeWait = .01f;
+	Step(game,1);
+	assert(sarge.Alive() && sarge.Position()!=spawn);
+	assert(!m.map.navigation.blocked[unsigned(m.map.navigation.Index(sarge.Position()))]);
+
+	// A wall drag can cross multiple plots without stopping at 16 cells.
+	for (float x : {-10.f,10.f,-30.f,30.f}) assert(m.Buy(0,{x,0,90}));
+	m.Deploy(0,{VehicleKind::Bulldozer},{-30,0,76},{-30,0,76});
+	game.SelectGroup(64,false);
+	game.wallStart = Vec3{-38,0,90};
+	const auto line = game.WallPlan({38,0,90});
+	assert(line.sections==20);
+	assert(m.Build(0,line.point,line.type,false,{},line.turns,line.sections));
+	assert((Command{Action::Wall,20,0}.Valid()));
+	assert((!Command{Action::Wall,10000,0}.Valid()));
+}
+
 static void Foundations(Game& game)
 {
 	auto& m = game.mission;
@@ -1135,6 +1212,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="builders") Builders(game);
 	else if (name=="clearance") Clearance(game);
 	else if (name=="factories") Factories(game);
+	else if (name=="exits") Exits(game);
 	else if (name=="foundations") Foundations(game);
 	else if (name=="salvage") Salvage(game);
 	else if (name=="hauling") Hauling(game);

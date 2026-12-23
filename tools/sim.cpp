@@ -247,15 +247,15 @@ static void demolition(Game& game)
 		}
 	m.RefreshRoutes();
 	const simplegl::Vec3 extra{-2,0,90};
-	assert(m.DepotCount(extra)==4 && !m.CanBuild(0,extra,Structure::Depot));
-	assert(!m.Build(0,extra) && force.depotsBuilt==4);
+	assert(m.DepotCount(extra)==4 && m.CanBuild(0,extra,Structure::Depot));
+	m.Construct(0,Structure::Depot,extra);
+	m.RefreshRoutes();
+	assert(m.DepotCount(extra)==5 && force.depotsBuilt==5);
 	select({-18,0,82});
 	assert(game.selectedBuilding);
 	game.MissionEvent(del);
-	assert(m.DepotCount(extra)==3 && m.owners[unsigned(m.Tile(extra))]==0);
-	assert(m.CanBuild(0,extra,Structure::Depot));
-	m.Construct(0,Structure::Depot,extra);
-	m.RefreshRoutes();
+	assert(m.DepotCount(extra)==4 && m.owners[unsigned(m.Tile(extra))]==0);
+	assert(!m.CanBuild(0,extra,Structure::Depot));
 	// A distant AI unit has no infantry target and attacks the depot.
 	auto& attacker = m.roster[Mission::squad+1];
 	m.roster[0].soldier->character.respawn({-6,0,146});
@@ -330,7 +330,7 @@ static void demolition(Game& game)
 	for (int i=0;i<Remains::freeze;++i) game.map.Step(game.mission.pilots);
 	for (const auto& effect : game.map.remains) assert(!effect.bodies);
 	game.Draw();
-	std::puts("Supr, shared plots, depot limit, collision removal, AI gunfire and explosive damage passed");
+	std::puts("Supr, shared plots, five depots, collision removal, AI gunfire and explosive damage passed");
 }
 
 static void defenses(Game& game)
@@ -882,7 +882,7 @@ static void barracksControls(Game& game)
 	m.Produce(0,13);
 	assert(m.roster[5].order.goal==m.tracks.Position(m.tracks.Index(rally)));
 	for (int i=0;i<6;++i) m.Recruit(0);
-	assert(barracks.Full());
+	assert(barracks.queue.size()==6);
 
 	game.SelectGroup(64,false);
 	green.plastik=500;
@@ -958,20 +958,21 @@ static void vehicleShop(Game& game)
 		m.Produce(0,15);
 		assert(game.map.tanks.size()==4+type);
 		m.Produce(0,10);
-		if (type%2)
-		{
-			// An occupied exit delays delivery without charging a second time.
-			assert(force.sites[type/2+1].production>0 && game.map.tanks.size()==4+type);
-			auto& path = game.map.tanks.back().actor->patrol;
-			path.position = path.previous = path.target = {-30,0,30+20*float(type)};
-			const auto& moved = game.map.tanks.back();
-			game.map.physics.set_kinematic_pose(moved.hull,path.position,0);
-			game.map.physics.set_kinematic_pose(moved.turret,path.position,0);
-			m.Produce(0,2);
-		}
+		// A parked vehicle at the preferred pad must leave the next order
+		// free to deploy through another lane without moving the first.
+		assert(game.map.tanks.size()==5+type);
+		assert(force.plastik==before-fleet[type].price);
 		auto& member = m.roster[4+type];
 		assert(member.Alive() && member.tank && member.tank->crew[0]==&member);
-		assert(member.Position()==force.sites[type/2+1].yard && member.tank->kind==VehicleKind(type));
+		assert(member.tank->kind==VehicleKind(type));
+		if (type%2)
+		{
+			const auto& previous = m.roster[3+type];
+			const auto d = member.Position()-previous.Position();
+			assert(previous.Position()==force.sites[type/2+1].yard);
+			assert(std::hypot(d.x,d.z)>=previous.tank->spec.clearance+member.tank->spec.clearance);
+		}
+		else assert(member.Position()==force.sites[type/2+1].yard);
 		auto& vehicle = *member.tank;
 		assert(member.soldier->parked);
 		const auto shot = vehicle.AimCannon(vehicle.patrol.heading,-.32f,true,false);

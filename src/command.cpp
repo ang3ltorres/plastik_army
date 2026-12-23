@@ -170,7 +170,7 @@ void Game::DebugSpawn(Vec3 point)
 	const int cell = grid.Index(point);
 	const auto at = grid.Position(cell);
 	if (Mission::Tile(point)<0 || grid.blocked[unsigned(cell)] ||
-		!m.YardClear(at,order.vehicle.value_or(VehicleKind::Jeep)))
+		!m.YardClear(at,order.vehicle ? fleet[unsigned(*order.vehicle)].clearance : 1.f))
 	{
 		m.Notify("Choose clear ground");
 		return;
@@ -313,7 +313,7 @@ Construction Game::WallPlan(Vec3 end) const
 	const auto drag = cell-start;
 	const bool horizontal = std::abs(drag.x)>=std::abs(drag.z);
 	const float length = horizontal ? drag.x : drag.z;
-	const unsigned count = std::min(Construction::wallLimit,1u+unsigned(std::abs(length)/cellSize));
+	const unsigned count = std::min(Construction::mapCells,1u+unsigned(std::abs(length)/cellSize));
 	// The long side runs across the building's front. A single click keeps R rotation.
 	const unsigned along = (horizontal ? 0u : 1u)+(length<0 ? 2u : 0u);
 	const unsigned turns = count==1 ? rotation : (along+4-Facing(mission.Side(),1))%4;

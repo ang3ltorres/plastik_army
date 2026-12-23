@@ -39,7 +39,7 @@ Four armies fight over a raised backyard patio. From the strategy view you can r
 | F11 | Toggle fullscreen |
 | Esc, F5 | Solo pause or resume, restart from pause. Esc leaves an active LAN match |
 
-Sarge on a human team waits for your orders. Other infantry engage visible enemies on their own. Only Sarge returns after death, after 30 seconds with the home HQ still standing. The team cap is 64, including queued units and a reserved slot for Sarge.
+Sarge on a human team waits for your orders. Other infantry engage visible enemies on their own. Sarge returns 30 seconds after death if the home HQ is standing. If his usual spot is blocked, he uses a clear HQ exit or waits until one opens. The team cap is 64, including queued units and a reserved slot for Sarge.
 
 ## How plastik moves
 
@@ -49,7 +49,7 @@ Only a dump truck unloading at an accepting depot or HQ brings new plastik into 
 
 ## Construction
 
-Buy adjacent free plots with **B** for 25 plastik. Each 20 × 20 plot has 25 cells. Choose owned, buildable cells clear of resources, buildings and other reserved sites. The summit is the one shared exception. Select one or more bulldozers, choose a building and left-click to place it. **R** rotates the preview clockwise and **Shift + R** turns it back.
+Buy adjacent free plots with **B** for 25 plastik. Each 20 × 20 plot has 25 cells. Build as many structures as your land and plastik allow. Choose owned, buildable cells clear of resources, buildings and other reserved sites. The summit is the one shared exception. Select one or more bulldozers, choose a building and left-click to place it. **R** rotates the preview clockwise and **Shift + R** turns it back.
 
 - **Clear the site.** You can place a ghost over units. Friendly troops and vehicles move aside when a dozer starts the assignment. A queued order waits its turn. Construction stays at 0% until the footprint is empty. Move possessed units and driverless vehicles yourself. An enemy on the site keeps its orders and can delay your build until it moves or dies.
 - **Build together.** Every selected dozer drives to a work position. Each one that arrives adds its full build speed. The team pays once when placing the site. The building rises from a pool of plastik as work progresses.
@@ -60,8 +60,8 @@ Buy adjacent free plots with **B** for 25 plastik. Each 20 × 20 plot has 25 cel
 
 | Key | Building | Cells | Plastik | Purpose |
 | --- | --- | --- | ---: | --- |
-| G | Depot | 1 × 1 | 60 | Shorter unloading route. Four per plot at most |
-| L | Sandbag wall | 1 × 1 | 12 each | Click one or drag a straight line of up to 16. The dozer builds it section by section |
+| G | Depot | 1 × 1 | 60 | Shorter unloading route |
+| L | Sandbag wall | 1 × 1 | 12 each | Click one or drag a straight line across owned plots. The dozer builds it section by section |
 | T | Clinic | 2 × 2 | 45 | Health, armor and ammunition every five seconds nearby |
 | U | AA gun | 2 × 2 | 85 | Automatic air defense out to 48 |
 | I | Guard tower | 2 × 2 | 75 | Elevated ground defense out to 42 |
@@ -75,9 +75,9 @@ Automatic defenses need no soldier. You can possess them with Tab or double clic
 
 ## Training
 
-You can build multiple barracks, garages and airfields. They produce units in parallel. Each has its own rally point and five queue slots. Upgrading a barracks unlocks specialists there. All buildings draw from the same team supply of plastik and share the 64-unit limit.
+You can build multiple barracks, garages and airfields. They produce units in parallel. Each has its own rally point and queue. Any one factory can use all available team slots. Upgrading a barracks unlocks specialists there. All buildings draw from the same team supply of plastik and share the 64-unit limit.
 
-Select the building you want to use. Left-click a card to order and right-click it to refund the newest matching unfinished order. Dots show how many copies are queued. The active card fills a progress bar. If construction blocks the preferred vehicle exit, the factory tries nearby pads on all four sides. Delivery waits if none is clear or a unit is parked on the usual exit. Losing a building refunds only its own pending orders.
+Select the building you want to use. Left-click a card to order and right-click it to refund the newest matching unfinished order. Dots show up to five copies of an order. Larger groups display a count. The active card fills a progress bar. If the front exit is blocked, infantry and vehicles try nearby lanes on all four sides. Ground units need a route to their rally. If every lane is blocked, the factory keeps the paid order and retries once a second. Open a gap or change the rally point to resume delivery. Losing a building refunds only its own pending orders.
 
 | Producer | Unit or upgrade | Plastik | Seconds |
 | --- | --- | ---: | ---: |

@@ -15,7 +15,7 @@ bool Command::Valid() const
 	case Action::QueueAssist:
 	case Action::CancelSite: return arg>0;
 	case Action::QueueWall:
-	case Action::Wall: return arg>0 && arg<=int(Construction::wallLimit) && target>=0 && target<4;
+	case Action::Wall: return arg>0 && arg<=int(Construction::mapCells) && target>=0 && target<4;
 	case Action::QueueBuild:
 	case Action::Build: return target>=0 && target<4 && arg>=0 && arg<=int(Structure::HQ);
 	case Action::Equip: return arg>=0 && arg<int(std::size(arsenal));
@@ -154,8 +154,7 @@ static void StrategicOrder(Game& game, int side, Command command)
 		const auto order = Recruitment::Decode(arg);
 		auto* site = army.FindSite(unsigned(command.target));
 		if (!site || site->type!=order.Site()) return;
-		if (site->Full()) m.Notify("Production queue full");
-		else if (!order.upgrade && !army.HasSlot()) m.Notify("Unit slots full");
+		if (!order.upgrade && !army.HasSlot()) m.Notify("Unit slots full");
 		else if (army.plastik<order.Cost()) m.Notify("Need "+std::to_string(order.Cost())+" PLASTIK");
 		else if (!m.Train(unsigned(side),*site,order))
 		{
