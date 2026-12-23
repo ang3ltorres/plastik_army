@@ -53,6 +53,15 @@ struct Shot
 	[[nodiscard]] simplegl::Vec3 AimPoint(Mission& mission) const;
 };
 
+// Six physics steps per sample, up to the five-second mortar flight.
+struct Trajectory
+{
+	std::array<simplegl::Vec3,51> points;
+	std::size_t count{};
+	float seconds{};
+	explicit Trajectory(Mission& mission, const Shot& shot);
+};
+
 struct Impact
 {
 	static constexpr unsigned variants = 3;

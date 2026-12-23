@@ -474,7 +474,7 @@ void Game::DrawPanel(const DrawContext& context)
 		const auto& matrix = context.view_projection.values;
 		for (unsigned i = 0; i < 4; ++i)
 		{
-			if (m.armies[i].eliminated || optic) continue;
+			if (m.armies[i].eliminated || optic || (player.buttons&Player::Aim)) continue;
 			const auto point = Map::Headquarters(Team(i))+Vec3{0,8,0};
 			const auto project = [&](unsigned row) {
 				return matrix[row]*point.x+matrix[row+4]*point.y+matrix[row+8]*point.z+matrix[row+12];
@@ -503,6 +503,48 @@ void Game::DrawPanel(const DrawContext& context)
 				double(std::hypot(delta.x,delta.z)),angle > .3f ? ">>>" : "");
 			rect(mid-105,523,210,30,ink);
 			text(mid,525,buf,gold);
+		}
+		if (!vehicle && !player.defense && Spec(player.equipped_weapon).gravity && (player.buttons&Player::Aim))
+		{
+			const auto target = player.ArcTarget(m);
+			const auto eye = player.View(1).eye;
+			const auto arc = player.Launch(eye,target-eye,true,0,0,true);
+			Color color = amber;
+			if (arc)
+			{
+				const Trajectory path(m,*arc);
+				const auto impact = path.points[path.count-1];
+				const auto offset = impact-target;
+				const bool blocked = simplegl::dot(offset,offset)>1.f;
+				color = blocked ? amber : lime;
+				for (std::size_t i=0;i<path.count;++i)
+				{
+					const auto v = path.points[i];
+					const auto clip = [&](unsigned row) {
+						return matrix[row]*v.x+matrix[row+4]*v.y+matrix[row+8]*v.z+matrix[row+12];
+					};
+					const float depth = clip(3);
+					if (depth<.1f) continue;
+					const float px = mid*(1+clip(0)/depth), py = 320*(1-clip(1)/depth);
+					if (py<60 || py>=562) continue;
+					if (i+1==path.count)
+					{
+						outline(px-10,py-10,20,20,ink);
+						outline(px-9,py-9,18,18,color);
+					}
+					else
+					{
+						rect(px-2,py-2,4,4,ink);
+						rect(px-1,py-1,2,2,color);
+					}
+				}
+				std::snprintf(buf,sizeof buf,"%s  %.0f m   /   %.1f s",blocked ? "Cover" : "Land",
+					double(std::hypot(impact.x-eye.x,impact.z-eye.z)),double(path.seconds));
+			}
+			else std::snprintf(buf,sizeof buf,"Out of range");
+			const float half = label.Width(buf)*.5f+10;
+			rect(mid-half,353,2*half,27,ink);
+			text(mid,354,buf,color);
 		}
 		// A chase camera sits above the bore. Project its actual line of fire.
 		const auto* defense = m.LocalDefense();
@@ -590,6 +632,7 @@ void Game::DrawPanel(const DrawContext& context)
 			driverOnly && !vehicle->Airborne() ? "W/S drive   A/D turn   E dismount   Tab command" :
 			vehicle ? (vehicle->Airborne() ? "WASD fly   Right sight   Space climb   Ctrl land   E exit" :
 			"W/S drive    A/D turn    Right sight    E dismount    Tab command") :
+			Spec(player.equipped_weapon).gravity ? "Right aim at landing point   Left launch   R reload   Tab command" :
 			player.rank==Rank::Sweeper ? "Detect within 21 m   Approach within 7 m to disarm   Tab command" :
 			player.rank==Rank::Sarge ? "9 pistol   1-8 weapons   Shift run   R reload   E board   Tab command" :
 			"1-8 weapons   Shift run   R reload   Right aim   E board   Tab command");

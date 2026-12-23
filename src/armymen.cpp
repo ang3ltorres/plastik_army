@@ -242,11 +242,9 @@ void ArmyMen::Tick(float seconds)
 	if (recoil < 0.001f) recoil = 0;
 }
 
-std::optional<Shot> ArmyMen::FireRifle(simplegl::Vec3 eye, simplegl::Vec3 aim,
-	bool aiming, std::minstd_rand& random, bool solveArc)
+std::optional<Shot> ArmyMen::Launch(simplegl::Vec3 eye, simplegl::Vec3 aim, bool aiming,
+	float radius, float angle, bool solveArc) const
 {
-	if (!health || equipped_weapon == Weapon::None || reload > 0 || !rounds || cooldown > 0.0001f)
-		return {};
 	using simplegl::Vec3;
 	const auto length = [](Vec3 v) { return std::sqrt(simplegl::dot(v,v)); };
 	if (length(aim) < 0.001f) return {};
@@ -256,13 +254,6 @@ std::optional<Shot> ArmyMen::FireRifle(simplegl::Vec3 eye, simplegl::Vec3 aim,
 	const auto up = simplegl::cross(right,forward);
 	const auto origin = eye + forward*0.18f + right*(aiming ? 0.02f : 0.21f) - up*(aiming ? 0.06f : 0.22f);
 
-	// Sample a disk around the sight line. Prior shots lift the next round.
-	const float movement = motion == Motion::Running ? 3.f : motion == Motion::Walking ? 1.6f : 1.f;
-	const float support = motion == Motion::Prone ? 0.55f : motion == Motion::Crouch ? 0.75f : 1.f;
-	const float spread = (aiming ? (equipped_weapon==Weapon::Sniper ? .001f : .004f) : .013f)*support*movement + recoil*0.009f;
-	std::uniform_real_distribution<float> uniform(0.f,1.f);
-	const float radius = spread*std::sqrt(uniform(random));
-	const float angle = uniform(random)*2.f*std::numbers::pi_v<float>;
 	const Vec3 delta = aim + eye - origin;
 	auto direction = delta*(1.f/std::max(length(delta),0.001f))
 		+ right*(radius*std::cos(angle)) + up*(radius*std::sin(angle) + recoil*0.044f);
@@ -280,10 +271,6 @@ std::optional<Shot> ArmyMen::FireRifle(simplegl::Vec3 eye, simplegl::Vec3 aim,
 		const float scale = std::cos(pitch)/horizontal;
 		direction = {delta.x*scale,std::sin(pitch),delta.z*scale};
 	}
-	recoil = std::min(1.f, recoil + support*(aiming ? 0.45f : 0.76f));
-	shotAge = 0;
-	cooldown = spec.interval;
-	if (--rounds == 0) Reload();
 	auto launch = direction*(1.f/length(direction));
 	if (spec.gravity && !solveArc)
 	{
@@ -293,6 +280,34 @@ std::optional<Shot> ArmyMen::FireRifle(simplegl::Vec3 eye, simplegl::Vec3 aim,
 		launch = Vec3{right.z*std::cos(pitch),std::sin(pitch),-right.x*std::cos(pitch)};
 	}
 	return Shot{origin, launch, team, false, equipped_weapon};
+}
+
+std::optional<Shot> ArmyMen::FireRifle(simplegl::Vec3 eye, simplegl::Vec3 aim,
+	bool aiming, std::minstd_rand& random, bool solveArc)
+{
+	if (!health || equipped_weapon == Weapon::None || reload > 0 || !rounds || cooldown > 0.0001f)
+		return {};
+	// Sample a disk around the sight line. Prior shots lift the next round.
+	const float movement = motion == Motion::Running ? 3.f : motion == Motion::Walking ? 1.6f : 1.f;
+	const float support = motion == Motion::Prone ? 0.55f : motion == Motion::Crouch ? 0.75f : 1.f;
+	const float spread = (aiming ? (equipped_weapon==Weapon::Sniper ? .001f : .004f) : .013f)*support*movement + recoil*0.009f;
+	std::uniform_real_distribution<float> uniform(0.f,1.f);
+	const float radius = spread*std::sqrt(uniform(random));
+	const float angle = uniform(random)*2.f*std::numbers::pi_v<float>;
+	const auto shot = Launch(eye,aim,aiming,radius,angle,solveArc);
+	if (!shot) return {};
+	const auto& spec = Spec(equipped_weapon);
+	recoil = std::min(1.f, recoil + support*(aiming ? 0.45f : 0.76f));
+	shotAge = 0;
+	cooldown = spec.interval;
+	if (--rounds == 0) Reload();
+	return shot;
+}
+
+simplegl::Vec3 Player::ArcTarget(Mission& mission) const
+{
+	const auto view = View(1);
+	return Shot{view.eye,view.direction,team,false,equipped_weapon}.AimPoint(mission);
 }
 
 Player::Player(simplegl::PhysicsWorld& world, WeaponView& view, Team assigned) :

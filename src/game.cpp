@@ -202,7 +202,9 @@ void Game::Fire(Player& player, bool aiming)
 {
 	const auto eye = player.character.feet()+simplegl::Vec3{0,ArmyMen::StanceFor(player.motion).eye_height,0};
 	const auto aim = player.Forward()*std::cos(player.pitch)+simplegl::Vec3{0,std::sin(player.pitch),0};
-	if (auto shot = player.FireRifle(eye,aim*20.f,aiming,random)) AddShot(*shot);
+	const bool lob = aiming && Spec(player.equipped_weapon).gravity>0;
+	const auto target = lob ? player.ArcTarget(mission)-eye : aim*20.f;
+	if (auto shot = player.FireRifle(eye,target,aiming,random,lob)) AddShot(*shot);
 }
 
 void Game::Draw()

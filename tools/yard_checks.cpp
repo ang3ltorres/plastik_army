@@ -353,6 +353,54 @@ static void Recoil(Game& game)
 	}
 }
 
+static void ArcFire(Game& game)
+{
+	auto& m = game.mission;
+	game.ToggleControl(1);
+	auto& p = m.Local();
+	p.character.respawn({0,0,117});
+	p.yaw = 0;
+	p.buttons = Player::Aim;
+	auto& shots = game.shot_effects;
+	for (auto weapon : {Weapon::Frag,Weapon::Mortar})
+	{
+		p.Tick(2.f);
+		p.Equip(weapon);
+		p.cooldown = p.recoil = p.reload = 0;
+		p.pitch = .35f;
+		const int before = p.rounds;
+		const auto slot = shots.next;
+		game.Fire(p,true);
+		assert(p.rounds==before && slot==shots.next);
+		const auto eye = p.View(1).eye;
+		const float distance = weapon==Weapon::Frag ? 19.f : 43.f;
+		p.pitch = -std::atan2(eye.y,distance);
+		const auto target = p.ArcTarget(m);
+		const auto arc = p.Launch(eye,target-eye,true,0,0,true);
+		assert(arc && std::abs(target.z-(117-distance))<.1f);
+		const Trajectory guide(m,*arc);
+		const auto predicted = guide.points[guide.count-1];
+		const auto error = target-predicted;
+		assert(dot(error,error)<.03f);
+		// An overhang cuts the arc while leaving the line of sight clear.
+		const auto roof = game.map.physics.add_kinematic_box({0,2.16f,114},{3,.2f,4});
+		const Trajectory shortPath(m,*arc);
+		assert(shortPath.seconds<guide.seconds && p.ArcTarget(m)==target);
+		game.map.physics.remove_kinematic_box(roof);
+		const auto random = game.random;
+		game.Draw();
+		assert(game.random==random && p.rounds==before);
+		game.Fire(p,true);
+		assert(shots.projectiles[slot].direction==arc->direction);
+		int ticks = 0;
+		do { shots.Update(m,1.f/60); ++ticks; }
+		while (shots.projectiles[slot].remaining>0 && ticks<320);
+		assert(shots.impact_count==1 && std::abs(float(ticks)/60-guide.seconds)<.03f);
+		const auto delta = shots.impacts[0].position-predicted;
+		assert(dot(delta,delta)<.03f);
+	}
+}
+
 static void Effects(Game& game)
 {
 	auto& fx = game.shot_effects;
@@ -466,6 +514,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="specialists") Specialists(game);
 	else if (name=="mines") Mines(game);
 	else if (name=="recoil") Recoil(game);
+	else if (name=="arcs") ArcFire(game);
 	else if (name=="effects") Effects(game);
 	else if (name=="audio") Audio(game);
 	else return false;

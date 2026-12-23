@@ -117,6 +117,9 @@ public:
 	void Reload();
 	void ResetAt(simplegl::Vec3 point);
 	void Tick(float seconds);
+	// The preview and the actual throw share the same muzzle and launch velocity.
+	[[nodiscard]] std::optional<Shot> Launch(simplegl::Vec3 eye, simplegl::Vec3 aim, bool aiming,
+		float radius, float angle, bool solveArc) const;
 	[[nodiscard]] std::optional<Shot> FireRifle(simplegl::Vec3 eye, simplegl::Vec3 aim,
 		bool aiming, std::minstd_rand& random, bool solveArc = false);
 };
@@ -136,6 +139,7 @@ public:
 	void Move(float advance, float strafe, bool running);
 	void ClearInput() noexcept;
 	[[nodiscard]] PlayerView View(float interpolation) const;
+	[[nodiscard]] simplegl::Vec3 ArcTarget(Mission& mission) const;
 	void DrawFirstPerson(const SoldierModel& model, simplegl::Renderer& renderer, simplegl::Renderer3D& scene, float aspect, bool aiming) const;
 
 	void Update(float seconds) override;

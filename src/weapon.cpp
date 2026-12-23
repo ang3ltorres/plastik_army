@@ -49,6 +49,36 @@ simplegl::Vec3 Shot::AimPoint(Mission& mission) const
 	return origin+ray*Trace(mission,origin,ray,team,source,emplacement,target,nullptr).value_or(1.f);
 }
 
+// Integrate displacement exactly over the segment and update the tangent.
+// Distance here measures time at the original muzzle speed.
+static simplegl::Vec3 Travel(const WeaponSpec& spec, simplegl::Vec3& direction, float distance)
+{
+	const float drop = spec.gravity*distance/(spec.speed*spec.speed);
+	const auto step = (direction-simplegl::Vec3{0,.5f*drop,0})*distance;
+	direction.y -= drop;
+	return step;
+}
+
+Trajectory::Trajectory(Mission& mission, const Shot& shot)
+{
+	const auto& spec = Spec(shot.weapon);
+	auto direction = shot.direction, point = shot.origin;
+	float left = shot.Range();
+	while (left>0 && count<points.size())
+	{
+		const float distance = std::min(left,spec.speed*.1f);
+		const auto step = Travel(spec,direction,distance);
+		ArmyMen* target{};
+		const auto hit = Trace(mission,point,step,shot.team,shot.source,shot.emplacement,target,nullptr);
+		const float fraction = hit.value_or(1.f);
+		seconds += distance*fraction/spec.speed;
+		point = point+step*fraction;
+		points[count++] = point;
+		if (hit) break;
+		left -= distance;
+	}
+}
+
 void ShotEffects::Add(const Shot& shot)
 {
 	if (shot.weapon==Weapon::None) return;
@@ -84,10 +114,7 @@ void ShotEffects::Update(Mission& mission, float seconds)
 		const auto& spec = Spec(projectile.weapon);
 		const float radius = projectile.shell ? 4.2f : spec.blast;
 		const float distance = std::min(spec.speed * seconds, projectile.remaining);
-		// Exact displacement under constant gravity matches the AI firing solution.
-		const float drop = spec.gravity*distance/(spec.speed*spec.speed);
-		const auto step = (projectile.direction-simplegl::Vec3{0,.5f*drop,0})*distance;
-		projectile.direction.y -= drop;
+		const auto step = Travel(spec,projectile.direction,distance);
 		// Sweep only this tick's travel so thin walls still stop the projectile.
 		std::optional<std::size_t> body;
 		ArmyMen* target = nullptr;
