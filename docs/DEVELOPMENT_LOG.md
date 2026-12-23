@@ -332,3 +332,9 @@ All 45 muted mission scenarios passed under Xvfb in GCC Debug and Release. Both 
 Selected dump trucks show the active resource or salvage pile and then the receiving depot. Bulldozers point at their current construction section. The vehicle still drives to its separate approach position. Drawing lines under the resource labels keeps the remaining plastik readable. This HUD change leaves simulation and LAN commands unchanged.
 
 Eight focused GCC Debug checks and all 46 Release scenarios passed muted under Xvfb. The lines exercise right-clicked the large robot, checked the target before movement and during loading, orbited, verified the depot destination and issued a regular move. Inspected the 960 × 640 driving and loading captures under `build/line-checks/`.
+
+## 2026-12-23 — Gradual extraction and 100-plastik trucks
+
+Raised the truck bed capacity to 100 and kept the original full-load rate of 10 plastik per second. Each six-tick transfer deducts one unit from the source and adds one to the bed. The load display, stock marker and bed model reflect the transfer. Interrupted extraction preserves collected units. Unloading still takes 100 ticks.
+
+All 47 muted scenarios passed in GCC Debug and Release under Xvfb. The new extraction case covers exact tick boundaries, an interruption and two trucks sharing 17 units. At 50 and 100 cargo the robot showed 550 and 500 remaining in the rendered checks. A destroyed full truck left 115 recoverable plastik. A second truck destroyed during loading retained seven units in its wreck. Both eight-process LAN tests passed on protocol `0x4b4f5417`. The Normal seed 123 AI match ended in a Green win after 712 seconds. Local evidence is in `build/extraction-checks/`.

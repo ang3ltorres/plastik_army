@@ -47,7 +47,9 @@ There are 20 finite objects, including toy guns, robots, watches and dog bowls. 
 
 Only a completed friendly resource depot can unload a dump truck and credit your treasury. Neither HQ accepts deliveries. Green rays show loading and gold rays show unloading. If your last depot falls, loaded trucks keep their cargo and wait for another reachable depot. Keep 60 plastik and a bulldozer available to rebuild.
 
-A truck holds 40 plastik. After a partial pickup, an automatic truck checks for another safe object or salvage pile within six cells (24 m). It repeats this after each pickup until full, out of nearby sources or under fire. Long detours around obstacles do not qualify. If destroyed, a truck leaves 15 plastik from its chassis plus every unit still in its bed. A full truck leaves 55, enough for two trips.
+A truck holds **100 plastik**. It extracts 10 plastik per second from both objects and stains. A 12-plastik stain takes 1.2 seconds. A truck already carrying 85 needs only 1.5 seconds to fill from a larger source. The stock counter drops as the bed fills, and an interrupted truck keeps every unit it has collected.
+
+After a partial pickup, an automatic truck checks for another safe object or salvage pile within six cells (24 m). It repeats this after each pickup until full, out of nearby sources or under fire. Long detours around obstacles do not qualify. If destroyed, a truck leaves 15 plastik from its chassis plus every unit still in its bed. A full truck leaves 115, enough for two trips.
 
 Select trucks with **8**. The order line connects each truck to the object or pile it is collecting, then to its delivery depot. Right-click an object or pile to collect it, or a depot to immediately return a partial load. **J** resumes automatic hauling and **H** stops it. You can also possess a truck and park beside a source or a depot.
 
