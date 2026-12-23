@@ -16,7 +16,7 @@ struct BuildingModel
 		simplegl::Color tint;
 	};
 	std::vector<Block> blocks;
-	void Load(simplegl::Renderer3D& renderer, const std::string& path);
+	void Load(simplegl::Renderer3D& renderer, const std::string& path, Structure type);
 	void Draw(const DrawContext& context, const simplegl::Mesh3D& cube, simplegl::Vec3 point,
 		simplegl::Color color, bool ghost) const;
 };

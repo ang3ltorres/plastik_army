@@ -232,7 +232,15 @@ static void demolition(Game& game)
 	select(Map::Headquarters(Team::Green));
 	assert(game.selectedSite);
 	game.MissionEvent(del);
-	assert(!force.sites[3].built && game.map.remains.back().building->islands>1 && m.owners[unsigned(m.Tile(Map::Headquarters(Team::Green)))]==-1);
+	assert(!force.sites[3].built && m.owners[unsigned(m.Tile(Map::Headquarters(Team::Green)))]==-1);
+	const auto hqIndex = game.map.remains.size()-1;
+	const auto& hq = *game.map.remains[hqIndex].building;
+	assert(hq.islands==5);
+	const auto extent = [&](int i){ return hq.bounds[i].max-hq.bounds[i].min; };
+	assert(extent(0).x>11 && extent(0).y<.43f); // Low platform
+	assert(extent(1).z>8 && extent(1).x>6 && extent(1).y>3); // Whole can
+	assert(extent(2).y>5 && extent(2).z<.2f); // Mast
+	assert(extent(3).z<3 && extent(4).z>4); // Separate panels
 	assert(!game.map.physics.cast_ray(Map::Headquarters(Team::Green)+simplegl::Vec3{0,8,0},{0,-7,0}));
 	game.Draw();
 	// A distant AI unit has no infantry target and attacks the generator.
@@ -241,7 +249,11 @@ static void demolition(Game& game)
 	attacker.order = {attacker.Position()};
 	auto& target = m.buildings.back();
 	const auto before = target.health;
-	for (int i=0;i<120;++i) game.MissionStep(1.f/60);
+	for (int i=0;i<20;++i) game.MissionStep(1.f/60);
+	const auto& pieces = *game.map.remains[hqIndex].bodies;
+	assert(pieces.transform(0,1).values[13]<.5f);
+	assert(pieces.transform(1,1).values[13]>3.f);
+	for (int i=20;i<120;++i) game.MissionStep(1.f/60);
 	assert(target.health<before);
 	for (int i=0;i<3;++i) game.shot_effects.Add({{-112,1,60},{-1,0,0},Team::Tan,false,Weapon::Bazooka});
 	for (int i=0;i<30;++i) game.MissionStep(1.f/60);

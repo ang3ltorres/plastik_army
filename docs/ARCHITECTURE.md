@@ -34,7 +34,7 @@ Map::Step consumes recorded deaths, advances Jolt and ages the remains in fixed 
 
 After 600 ticks the interpolated transforms are baked and the assembly is destroyed. Rendering uses a depth-writing Bayer dissolve from tick 3600 to 3780. The sibling simplegl branch feat/physics-debris supplies both APIs. Its physics and mesh3d tests cover body recycling, ray exclusion, landing and pixel coverage.
 
-BuildingModel::Load partitions the original textured triangles by centroid into rigid sections. One joint per section and duplicated corners prevent torn or stretched triangles. The standing model, placement ghost and remains share the same mesh. Shatter builds Jolt bodies from the section bounds. The generator, depot and helipad markings reuse their visible component dimensions and transforms, including the generator rotor angle.
+BuildingModel::Load partitions textured triangles into rigid sections. HQ uses gaps between the platform, can, mast and two panels in the scaled army_hq_1 mesh. Other mesh buildings use triangle centroids. One joint per section and duplicated corners prevent torn or stretched triangles. The standing model, placement ghost and remains share the same mesh. Shatter builds Jolt bodies from the section bounds. The generator uses the original RTS melting tank. Field depot blocks and helipad markings reuse their visible dimensions and transforms.
 
 ## Four Flags networking
 

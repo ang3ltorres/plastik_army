@@ -88,3 +88,9 @@ The GCC build and all eight short simulation and rendering checks passed. The CL
 Escape resumes a paused solo game. Enter still resumes and F5 resets. The muted GCC simulation exercised the SDL event queue. An X11 run verified the updated prompt and returning to command and first-person play. LAN exit behavior is unchanged.
 
 Compared the existing generator against two local Army Men RTS models through BuildingModel::Draw. The 544-triangle army_resource_depot.god with all rigid groups and original textures fits 4 × 4.43 × 3.94 units after centering X/Z, grounding Y and uniformly scaling by 0.164285. The standing 9V battery looks like a pickup. The private comparison is under assets/ripp/army_men_rts/generator_preview. No runtime model changed.
+
+## Generator replacement and HQ destruction
+
+Converted army_resource_depot.god into the live generator.glb and verified it matches the private preview. The existing footprint and economy remain unchanged. Removed the old rotor and its timing parameters. Bumped the LAN protocol because the debris count affects the shared simulation. Keep both converted models local.
+
+Inspected connected components of army_hq_1.god. The can shell, end caps and inset door stay together. The platform, mast and two panels each have separate Jolt bodies. The hollow can tips away with a small randomized roll. Fixed the HQ material offset that hid the landing ramp. Rebuilt with GCC and ran muted mission, controls, demolition and eight-process LAN checks. Rendered the generator placement ghost, finished model, generator debris and HQ before and during separation. The final demolition test checks dimensions and relative launch heights.

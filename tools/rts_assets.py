@@ -67,7 +67,9 @@ class Model:
         names = re.findall(rb'[\w-]+\.tga', data[materials:offset], re.I)
         self.textures = [path.parent/n.decode().lower() for n in names]
         if len(names) != data[materials]:
-            self.textures.insert(3, None)  # hidden helper triangle
+            # HQ's untextured helpers follow the pistons. Slot 3 is its landing ramp.
+            helper = len(names) if path.name=='army_hq_1.god' else 3
+            self.textures.insert(helper, None)
         weights = table('IfH')
         if len(weights)<len(self.v) or not np.all(weights[:,0]==1):
             raise ValueError('expected rigid groups')

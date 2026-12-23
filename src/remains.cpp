@@ -107,33 +107,52 @@ void Map::Wreck(const Tank& vehicle)
 	remains.push_back(std::move(effect));
 }
 
-void BuildingModel::Load(Renderer3D& renderer, const std::string& path)
+enum class HQPart : unsigned { Platform, Can, Mast, SmallPanel, LargePanel, Count };
+
+// These planes run through gaps between the authored components of army_hq_1.
+// Test the entire triangle so the can keeps both end caps and the inset door.
+static HQPart HeadquartersPart(Vec3 a, Vec3 b, Vec3 c)
+{
+	if (std::max({a.y,b.y,c.y}) < .43f) return HQPart::Platform;
+	if (std::max({a.z,b.z,c.z}) < -4.6f) return HQPart::Mast;
+	if (std::min({a.x,b.x,c.x}) > 2.05f)
+		return std::min({a.z,b.z,c.z}) > 1.55f ? HQPart::SmallPanel : HQPart::LargePanel;
+	return HQPart::Can;
+}
+
+void BuildingModel::Load(Renderer3D& renderer, const std::string& path, Structure type)
 {
 	auto source = load_gltf(path.c_str(),{.load_normals=true,.load_textures=true});
 	MeshData data;
 	data.textures = std::move(source.textures);
 	data.draw_ranges = std::move(source.draw_ranges);
 	data.bounds = source.bounds;
-	// Split by triangle centroid, keeping the original material order. Duplicate
-	// corners at seams so no triangle stretches between two flying pieces.
+	// Keep materials in draw order. Each triangle follows one rigid body.
 	const auto middle = (source.bounds.min+source.bounds.max)*.5f;
-	std::array<int,7> groups;
-	groups.fill(-1);
+	std::array<bool,7> used{};
+	std::array<unsigned,7> groups{};
 	for (std::size_t face=0;face<source.indices.size();face+=3)
 	{
-		Vec3 center{};
-		for (unsigned i=0;i<3;++i) center = center+source.vertices[source.indices[face+i]].position;
-		center = center*(1.f/3)-middle;
-		const unsigned sector = center.y>0 ? (center.x>0 ? 4u : 5u)+(center.z>0 && center.x<=0 ? 1u : 0u) :
-			(center.x>0 ? 2u : 0u)+(center.z>0 ? 1u : 0u);
-		int& group = groups[sector];
-		if (group<0)
+		const auto a = source.vertices[source.indices[face]].position;
+		const auto b = source.vertices[source.indices[face+1]].position;
+		const auto c = source.vertices[source.indices[face+2]].position;
+		unsigned sector;
+		if (type==Structure::HQ) sector = unsigned(HeadquartersPart(a,b,c));
+		else
 		{
-			group=int(islands++);
-			const auto p=source.vertices[source.indices[face]].position;
-			bounds[unsigned(group)]={p,p};
+			const auto center = (a+b+c)*(1.f/3)-middle;
+			sector = center.y>0 ? (center.x>0 ? 4u : 5u)+(center.z>0 && center.x<=0 ? 1u : 0u) :
+				(center.x>0 ? 2u : 0u)+(center.z>0 ? 1u : 0u);
 		}
-		auto& box = bounds[unsigned(group)];
+		if (!used[sector])
+		{
+			used[sector] = true;
+			groups[sector] = type==Structure::HQ ? sector : islands;
+			bounds[groups[sector]] = {a,a};
+			++islands;
+		}
+		const unsigned group = groups[sector];
+		auto& box = bounds[group];
 		for (unsigned i=0;i<3;++i)
 		{
 			const auto index = source.indices[face+i];
@@ -147,6 +166,8 @@ void BuildingModel::Load(Renderer3D& renderer, const std::string& path)
 			data.skin.push_back({{std::uint8_t(group)},{1.f}});
 		}
 	}
+	if (type==Structure::HQ && islands!=unsigned(HQPart::Count))
+		throw std::runtime_error("HQ mesh is missing a breakaway component");
 	mesh = renderer.create_mesh(data);
 }
 
@@ -170,6 +191,32 @@ void BuildingModel::Draw(const DrawContext& context, const Mesh3D& cube, Vec3 po
 		const auto pose = translation(point+block.offset)*scaling(block.size);
 		context.renderer.draw_lit(cube,pose,context.view_projection,context.eye,context.light,
 			ghost || block.tint==Color{} ? color : block.tint,true,context.fog,{},fade);
+	}
+}
+
+static void LaunchHQPart(DebrisPart& part, HQPart id, Vec3 point, std::minstd_rand& random)
+{
+	// The can lies along local Z. Both base orientations face the board center.
+	const float facing = point.x<0 ? -1.f : 1.f;
+	switch (id)
+	{
+	case HQPart::Platform:
+		part.velocity = {0,1,0};
+		part.spin = {};
+		break;
+	case HQPart::Can:
+		part.velocity = {Roll(random,-1.f,1.f),Roll(random,6.f,8.f),facing*4.f};
+		// The shelter is half a can with an open underside. Tip it off
+		// the platform without spinning the label out of sight.
+		part.spin = {facing*Roll(random,.7f,1.f),Roll(random,-.5f,.5f),0};
+		break;
+	case HQPart::Mast:
+		part.velocity = {-facing*4.f,9.f,facing*3.f};
+		part.spin = {0,0,facing*Roll(random,4.f,6.f)};
+		break;
+	default:
+		part.velocity = {facing*(id==HQPart::SmallPanel ? 4.f : -3.f),Roll(random,8.f,12.f),-facing*4.f};
+		part.spin = Scatter(random,5.f);
 	}
 }
 
@@ -202,6 +249,11 @@ void Map::Shatter(Vec3 point, Team team, Structure type)
 			const auto center = point+block.offset+Vec3{0,part.half_extent.y,0};
 			part.pose = translation(center);
 			effect.transforms[i] = scaling(block.size)*translation({0,-.5f,0});
+		}
+		if (type==Structure::HQ)
+		{
+			LaunchHQPart(part,HQPart(i),point,debrisRandom);
+			continue;
 		}
 		const auto out = Offset(part.pose)-point;
 		part.velocity = out*1.6f+Scatter(debrisRandom,4.f);
