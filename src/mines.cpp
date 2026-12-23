@@ -51,6 +51,7 @@ void Mission::Sweep()
 				}
 				if (squared<Mine::sweep*Mine::sweep)
 				{
+					map.Spill(mine.point,Mine::price,TeamColor(Team(mine.side)));
 					if (side==Side()) Notify("Mine disarmed");
 					return true;
 				}
@@ -60,6 +61,7 @@ void Mission::Sweep()
 		if (trigger<0) return false;
 		armies[unsigned(trigger)].mineAlert = ticks+90*60;
 		const auto origin = mine.point+Vec3{0,.4f,0};
+		map.Spill(mine.point,Mine::price,TeamColor(Team(mine.side)));
 		Splash(Team(mine.side),origin,6.f,8,11);
 		map.explosions.push_back({origin,5.5f});
 		return true;

@@ -1,5 +1,6 @@
 // Exercise the real fixed-step loop with no render pacing. See docs/TESTING.md.
 #include "game.hpp"
+#include "plastik.hpp"
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <cassert>
@@ -1103,7 +1104,7 @@ static void destruction(Game& game)
 	victim->health = 1;
 	game.shot_effects.Add({{-1,1,90},{1,0,0},Team::Tan});
 	const auto start = tank->patrol.start;
-	const int scrap = tank->spec.price/3;
+	const int scrap = tank->spec.price;
 	const auto count = map.Entities().size();
 	auto shell = tank->Shell();
 	shell.origin.y += 10;
@@ -1146,7 +1147,7 @@ static void destruction(Game& game)
 	assert(map.remains.empty() && !map.deposits.empty());
 	int value = 0;
 	for (const auto& pile : map.deposits) value += pile.worth;
-	assert(value==12+scrap);
+	assert(value==Spec(Rank::Grunt).price+scrap);
 	game.Draw();
 	std::puts("death, launch, terrain collisions and salvage passed");
 }
@@ -1406,6 +1407,8 @@ int main(int argc, char** argv)
 	if (difficulty<0 || difficulty>=int(std::size(difficulties))) return 2;
 	m.difficulty = Difficulty(difficulty);
 	m.participants = mode=="battle" ? 0 : 1;
+	Plastik balance(m);
+	balance.Print(m.ticks);
 	std::printf("Simulating %s\n",difficulties[difficulty]);
 	while (!m.Finished())
 	{
@@ -1432,6 +1435,7 @@ int main(int argc, char** argv)
 			}
 		}
 		game.MissionStep(1.f/60);
+		balance.Check(m);
 		if (m.ticks%3600==0 || m.Finished())
 		{
 			std::printf("%ds hill %d hold %d",m.ticks/60,m.King(),m.holdTicks/60);
@@ -1444,5 +1448,6 @@ int main(int argc, char** argv)
 			std::fflush(stdout);
 		}
 	}
+	balance.Print(m.ticks);
 	assert(m.Finished() && m.ticks<=Mission::limit*60);
 }

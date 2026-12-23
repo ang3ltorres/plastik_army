@@ -209,10 +209,14 @@ struct Construction
 	unsigned sections = 1;
 	unsigned side{}, builders{};
 	int building = -1;
-	enum class Blocker { None, Ally, Manual, Enemy };
+	enum class Blocker { None, Ally, Manual, Enemy, Funds };
 	Blocker blocker{};
 	bool assigned{};
-	int Value() const { return Cost(type)*int(sections); }
+	// The initial reservation pays for every section. Only the current
+	// section can lose material. Carry fractional damage across repairs.
+	int missing{}, wear{};
+	int Value() const { return Cost(type)*int(sections)-missing; }
+	bool Advance(int& plastik);
 	static constexpr unsigned mapCells = unsigned(2*Yard::extent)/cellSize;
 	// Fixed point keeps both a worker tick and one hit point exact, even
 	// when construction time is not divisible by the building's HP.

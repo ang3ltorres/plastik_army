@@ -1,0 +1,64 @@
+#pragma once
+
+#include "mission.hpp"
+
+#include <cstdio>
+#include <cstdlib>
+
+// Recount live objects independently of cumulative delivery and KO stats.
+// At a tick boundary a site owns its reservation OR a finished building does.
+struct Plastik
+{
+	int sources{}, banks{}, infantry{}, vehicles{}, cargo{}, buildings{}, projects{};
+	int orders{}, upgrades{}, mines{}, debris{}, clumps{};
+
+	explicit Plastik(const Mission& m)
+	{
+		for (const auto& source : m.map.yard.resources) sources += source.remaining;
+		for (const auto& army : m.armies)
+		{
+			banks += army.plastik;
+			for (const auto& site : army.sites)
+			{
+				if (site.upgraded) upgrades += Recruitment{.upgrade=true}.Cost();
+				for (const auto& card : site.queue) orders += card.Cost();
+			}
+		}
+		for (const auto& member : m.roster)
+			if (member.enlisted) infantry += member.Actor().material;
+		for (const auto& body : m.map.tanks)
+		{
+			vehicles += body.actor->spec.price;
+			cargo += body.actor->cargo;
+		}
+		for (const auto& b : m.buildings) if (b.Ready()) buildings += Cost(b.type);
+		for (const auto& [id,job] : m.projects) projects += job.Value();
+		mines = int(m.mines.size())*Mine::price;
+		for (const auto& effect : m.map.remains) debris += effect.worth;
+		for (const auto& pool : m.map.deposits) clumps += pool.worth;
+	}
+
+	int Total() const
+	{
+		return sources+banks+infantry+vehicles+cargo+buildings+projects+orders+upgrades+mines+debris+clumps;
+	}
+
+	void Print(int tick) const
+	{
+		std::fprintf(stderr,"Tick %d   %d PLASTIK   sources %d  banks %d  infantry %d  vehicles %d  cargo %d"
+			"  buildings %d  projects %d  orders %d  upgrades %d  mines %d  debris %d  clumps %d\n",
+			tick,Total(),sources,banks,infantry,vehicles,cargo,buildings,projects,orders,upgrades,mines,debris,clumps);
+	}
+
+	void Check(const Mission& m)
+	{
+		const Plastik next(m);
+		if (next.Total()!=Total())
+		{
+			Print(m.ticks-1);
+			next.Print(m.ticks);
+			std::abort();
+		}
+		*this = next;
+	}
+};

@@ -25,7 +25,7 @@ static Vec3 Scatter(std::minstd_rand& random, float speed)
 	return {Roll(random,-speed,speed),Roll(random,-speed,speed),Roll(random,-speed,speed)};
 }
 
-void Map::Fall(Vec3 feet, float yaw, Motion motion, Team team, Vec3 hit, Rank rank)
+void Map::Fall(Vec3 feet, float yaw, Motion motion, Team team, Vec3 hit, Rank rank, int worth)
 {
 	// Shared physical regions map to each uniform's own skinned joints.
 	struct Bone
@@ -49,7 +49,7 @@ void Map::Fall(Vec3 feet, float yaw, Motion motion, Team team, Vec3 hit, Rank ra
 	Remains effect;
 	effect.origin = feet;
 	effect.rank = rank;
-	effect.worth = 12;
+	effect.worth = worth;
 	effect.tint = TeamColor(team);
 	if (motion==Motion::Crouch || motion==Motion::Prone) effect.transforms = soldier.uniforms[unsigned(rank)].Stance(motion);
 	const auto root = translation(feet+Vec3{0,0.08f,0})*rotation_y(yaw);
@@ -83,8 +83,7 @@ void Map::Wreck(const Tank& vehicle)
 	explosions.push_back({vehicle.patrol.position+Vec3{0,.68f,0},4.4f});
 	Remains effect;
 	effect.vehicle = &vehicle.parts;
-	// Only the chassis is discounted. The entire undelivered load survives.
-	effect.worth = vehicle.spec.price/3 + vehicle.cargo;
+	effect.worth = vehicle.spec.price + vehicle.cargo;
 	effect.partCount = 3;
 	effect.origin = vehicle.patrol.position;
 	effect.tint = TeamColor(vehicle.team);
@@ -361,7 +360,7 @@ void Map::Shatter(Vec3 point, Team team, Structure type, unsigned facing, GunPos
 	effect.origin = point;
 	effect.tint = TeamColor(team);
 	effect.building = &model;
-	effect.worth = Cost(type)/4;
+	effect.worth = Cost(type);
 	effect.partCount = model.islands+unsigned(model.blocks.size());
 	std::array<DebrisPart,10> parts;
 	for (unsigned i=0;i<effect.partCount;++i)
@@ -427,6 +426,12 @@ void Map::Melt(const Remains& effect)
 	// their material at the foundation even if the roof flew over a wall.
 	Vec3 point = effect.origin;
 	if (!effect.building) point = Offset(effect.bodies->transform(0));
+	Spill(point,effect.worth,effect.tint);
+}
+
+void Map::Spill(Vec3 point, int worth, Color tint)
+{
+	if (!worth) return;
 	point = yard.Surface(point);
 	Deposit* pool = nullptr;
 	float best = 5.5f*5.5f;
@@ -441,16 +446,16 @@ void Map::Melt(const Remains& effect)
 	}
 	if (!pool)
 	{
-		deposits.push_back({nextScrap--,effect.worth,point,effect.tint});
+		deposits.push_back({nextScrap--,worth,point,tint});
 		return;
 	}
 	// Keep the older location as well as its ID. A truck that already
 	// started loading will finish and leave any overflow for another trip.
 	const auto mix = [&](int a,int b) {
-		return std::uint8_t((a*pool->worth+b*effect.worth)/(pool->worth+effect.worth));
+		return std::uint8_t((a*pool->worth+b*worth)/(pool->worth+worth));
 	};
-	pool->tint = {mix(pool->tint.r,effect.tint.r),mix(pool->tint.g,effect.tint.g),mix(pool->tint.b,effect.tint.b)};
-	pool->worth += effect.worth;
+	pool->tint = {mix(pool->tint.r,tint.r),mix(pool->tint.g,tint.g),mix(pool->tint.b,tint.b)};
+	pool->worth += worth;
 }
 
 void Map::DrawDeposits(const DrawContext& context) const
@@ -469,7 +474,7 @@ void Map::Step(std::span<const std::unique_ptr<Player>> pilots)
 	const auto check = [&](ArmyMen& actor,float yaw) {
 		if (!actor.fallen) return;
 		if (actor.fallen->y < -30) { actor.fallen.reset(); return; }
-		Fall(*actor.fallen,yaw,actor.motion,actor.team,actor.lastHit,actor.rank);
+		Fall(*actor.fallen,yaw,actor.motion,actor.team,actor.lastHit,actor.rank,actor.material);
 		actor.fallen.reset();
 		actor.lastHit = {};
 	};

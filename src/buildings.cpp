@@ -300,6 +300,7 @@ void Mission::NextSection(int id)
 	--job.sections;
 	job.point = map.yard.Surface(job.Section(1));
 	job.progress = 0;
+	job.missing = job.wear = 0;
 	job.builders = 0;
 	for (auto& u : roster)
 		if (u.work==id && u.Alive() && !ApproachSite(u,job,false,id)) AdvanceQueue(u);
@@ -400,6 +401,27 @@ void Mission::ClearFootprint(int id, Construction& job)
 	}
 }
 
+bool Construction::Advance(int& plastik)
+{
+	// Each working dozer replaces one missing unit from the bank per tick.
+	// A paused job costs nothing. Never bill two dozers for the same chip.
+	if (missing)
+	{
+		if (!plastik)
+		{
+			blocker = Blocker::Funds;
+			builders = 0;
+			return false;
+		}
+		if (plastik<missing) builders = std::min(builders,unsigned(plastik));
+		const int replaced = std::min(missing,int(builders));
+		plastik -= replaced;
+		missing -= replaced;
+	}
+	progress = std::min(Required(),progress+int(builders)*MaxHealth());
+	return true;
+}
+
 void Mission::Work()
 {
 	// Count arrivals before resolving any completions. Each dozer contributes
@@ -439,7 +461,7 @@ void Mission::Work()
 			buildings[unsigned(job.building)].project = id;
 			RefreshRoutes();
 		}
-		job.progress = std::min(job.Required(),job.progress+int(job.builders)*job.MaxHealth());
+		if (!job.Advance(armies[job.side].plastik)) continue;
 		if (job.type==Structure::HQ) hillChanged = true;
 		else buildings[unsigned(job.building)].health = job.Health();
 		if (job.progress<job.Required()) continue;
@@ -568,7 +590,20 @@ void Mission::DamageBuilding(std::size_t index, int damage)
 	{
 		const int id = b.project;
 		auto& job = projects.at(id);
-		job.progress = std::max(0,job.progress-std::min(damage,b.health)*job.Duration());
+		const int hit = std::min(damage,b.health);
+		job.progress = std::max(0,job.progress-hit*job.Duration());
+		// Split hits and sustained fire must shed the same amount. A lethal
+		// hit also releases the unused reservation for this section only.
+		const int price = Cost(job.type);
+		job.wear += hit*price;
+		const int lost = job.progress ? job.wear/job.MaxHealth() : price-job.missing;
+		job.wear %= job.MaxHealth();
+		job.missing += lost;
+		if (lost)
+		{
+			const auto edge = b.point+Front(b.facing+unsigned(ticks/30))*(HalfFootprint(b.type)+4.f);
+			map.Spill(Ground(edge,true),lost,TeamColor(Team(job.side)));
+		}
 		if (job.progress)
 		{
 			b.health = job.Health();
@@ -598,6 +633,7 @@ void Mission::DamageBuilding(std::size_t index, int damage)
 	if (b.Production())
 	{
 		auto& site = *force.FindSite(index);
+		if (site.upgraded) map.remains.back().worth += Recruitment{.upgrade=true}.Cost();
 		for (const auto& order : site.queue) force.plastik += order.Cost();
 		site = {site.type};
 	}
@@ -664,9 +700,19 @@ void Mission::Eliminate(unsigned side)
 {
 	auto& force = armies[side];
 	force.eliminated = true;
-	std::erase_if(projects,[side](const auto& item){ return item.second.side==side; });
+	const auto tint = TeamColor(Team(side));
+	std::erase_if(projects,[&](const auto& item) {
+		const auto& job = item.second;
+		if (job.side!=side) return false;
+		map.Spill(job.point,job.Value(),tint);
+		return true;
+	});
 	if (hillSite>=0) SyncHillSite();
-	std::erase_if(mines,[side](const Mine& mine) { return mine.side==side; });
+	std::erase_if(mines,[&](const Mine& mine) {
+		if (mine.side!=side) return false;
+		map.Spill(mine.point,Mine::price,tint);
+		return true;
+	});
 	for (auto& body : map.tanks)
 		if (unsigned(body.actor->team)==side) body.actor->Damage(body.actor->armor);
 	for (unsigned i=side*squad;i<(side+1)*squad;++i)
@@ -675,6 +721,7 @@ void Mission::Eliminate(unsigned side)
 		if (!member.enlisted) continue;
 		if (member.pilot) Release(*member.pilot);
 		auto& unit = *member.soldier;
+		if (member.tank) map.Spill(member.Position(),unit.material,tint);
 		unit.Kill();
 		unit.health = 0;
 		unit.parked = true;
@@ -691,7 +738,16 @@ void Mission::Eliminate(unsigned side)
 		map.Shatter(b.point,Team(side),b.type,b.facing,b.gun);
 	}
 	if (King()==int(side)) { hill = -1; holdTicks = 0; }
-	for (auto& site : force.sites) site = {site.type};
+	// The bank and outstanding orders become neutral salvage, never an
+	// immediate payout to the attacker. The HQ site may already be gone.
+	map.Spill(Map::Headquarters(Team(side)),force.plastik,tint);
+	for (auto& site : force.sites)
+	{
+		int stock = site.upgraded ? Recruitment{.upgrade=true}.Cost() : 0;
+		for (const auto& order : site.queue) stock += order.Cost();
+		map.Spill(site.point,stock,tint);
+		site = {site.type};
+	}
 	force.sargeWait = 0;
 	force.strength = force.builders = force.purchases = force.depotsBuilt = force.plastik = 0;
 	RefreshRoutes();

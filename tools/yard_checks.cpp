@@ -1,6 +1,7 @@
 // Run against the same mission loop, physics world, meshes and GL context as
 // the game. No display pacing, audio hardware, artificial income or network.
 #include "game.hpp"
+#include "plastik.hpp"
 
 #include <SDL3/SDL.h>
 #include <algorithm>
@@ -1065,6 +1066,7 @@ static void Foundations(Game& game)
 		worker.tank->patrol.position = worker.order.goal;
 		while (ticks--) m.Work();
 	};
+	Plastik balance(m);
 	const auto initial = m.buildings.size();
 	const int depots = force.depotsBuilt;
 	assert(m.Build(0,site,Structure::Depot));
@@ -1108,6 +1110,8 @@ static void Foundations(Game& game)
 	m.Work();
 	m.Strike(Team::Blue,{},at+Vec3{3,1,0},24,4);
 	assert(!worker.work && job.Health()==11 && m.buildings[index].health==11);
+	balance.Check(m);
+	assert(job.missing==11 && balance.clumps==11 && force.plastik==340);
 	game.Draw();
 	game.selectedProject = 0;
 	assert(m.Assign(0,id,1ULL<<4));
@@ -1117,6 +1121,8 @@ static void Foundations(Game& game)
 	work(1);
 	assert(!worker.work && m.buildings[index].Ready() && m.buildings[index].body==body);
 	assert(m.buildings[index].health==36 && force.depotsBuilt==depots+1);
+	balance.Check(m);
+	assert(force.plastik==329);
 
 	// Destruction frees the target, skips the lost job and retains the paid queue.
 	const Vec3 tower{12,0,108};
@@ -1153,12 +1159,15 @@ static void Foundations(Game& game)
 	work(144);
 	assert(!worker.work && m.buildings.back().Ready() && m.buildings.back().point==following);
 
+	balance.Check(m);
+
 	// Rival hill claims share one body. Damage can change which team leads.
 	m.map.yard.Open(m.map.physics);
 	m.RefreshRoutes();
 	const Vec3 rival{0,0,-84};
 	m.Deploy(1,{VehicleKind::Bulldozer},rival,rival);
 	auto& other = m.roster[Mission::squad+4];
+	Plastik race(m);
 	assert(m.Build(0,Yard::summit,Structure::HQ));
 	work(21);
 	const auto hill = unsigned(m.hillSite);
@@ -1173,6 +1182,134 @@ static void Foundations(Game& game)
 	assert(!other.work && m.buildings[hill].side==0 && m.buildings[hill].health==8);
 	m.Strike(Team::Tan,shared,Yard::summit,8,0);
 	assert(m.hillSite<0 && m.hill<0 && !worker.work && m.projects.empty() && !force.eliminated);
+	race.Check(m);
+}
+
+static void Conservation(Game& game)
+{
+	auto& m = game.mission;
+	auto& army = m.armies[0];
+	auto& map = m.map;
+	Plastik totals(m);
+	totals.Print(0);
+	assert(map.yard.resources.size()==20 && totals.sources==10080 && totals.banks==1600);
+	assert(totals.buildings==540 && totals.infantry==320 && totals.vehicles==180 && totals.Total()==12720);
+	const auto step = [&](int count) {
+		while (count--)
+		{
+			game.MissionStep(1.f/60);
+			totals.Check(m);
+		}
+	};
+	for (auto& body : map.tanks) body.actor->haul.automatic = false;
+
+	// Alternate a human and a computer-controlled Sarge. Count the ragdoll
+	// and let it expire, so a free respawn cannot become a source of income.
+	for (int life=0;life<4;++life)
+	{
+		if (life%2) m.Take(m.Local(),0);
+		m.roster[0].Actor().Kill();
+		step(1);
+		assert(army.sargeWait>0 && map.remains.size()==1 && !map.remains.front().worth);
+		step(1810);
+		assert(m.roster[0].Alive() && map.remains.empty() && map.deposits.empty());
+	}
+
+	// Pay for both dozers through production. Pin them at their assigned
+	// work positions to isolate construction from steering and combat.
+	for (unsigned i=0;i<2;++i)
+	{
+		auto& hq = army.Site(Facility::HQ);
+		army.Enqueue(hq,{VehicleKind::Bulldozer});
+		totals.Check(m);
+		m.Produce(0,60);
+		totals.Check(m);
+		assert(m.roster[4+i].tank);
+		m.roster[4+i].tank->patrol.position = {-16,0,90};
+	}
+	constexpr auto crew = 3ULL<<4;
+	assert(m.Build(0,{-14,0,106},Structure::Depot,false,crew));
+	const int id = m.roster[4].work;
+	auto& job = m.projects.at(id);
+	auto work = [&] {
+		for (auto i : {4,5})
+		{
+			auto& u = m.roster[i];
+			u.tank->patrol.position = u.tank->patrol.target = u.order.goal;
+		}
+		m.Work();
+		totals.Check(m);
+	};
+	for (int i=0;i<120;++i) work();
+	assert(job.builders==2 && job.Health()==18 && army.plastik==240);
+	const auto site = unsigned(job.building);
+	for (int hit=1;hit<=144;++hit)
+	{
+		m.DamageBuilding(site,1);
+		totals.Check(m);
+		assert(totals.clumps==hit*60/36);
+		for (int i=0;i<7 && job.progress<job.Required()/2;++i) work();
+		assert(job.progress>=job.Required()/2);
+		assert(!job.missing && army.plastik==240-totals.clumps);
+	}
+	assert(!army.plastik && totals.clumps==240);
+	m.DamageBuilding(site,3);
+	const int paused = job.progress;
+	for (int i=0;i<60;++i) work();
+	assert(job.blocker==Construction::Blocker::Funds && paused==job.progress && job.missing==5);
+	m.roster[4].LeaveWork();
+	m.roster[5].LeaveWork();
+	m.Work();
+	assert(!job.assigned && job.missing==5);
+	totals.Check(m);
+
+	// Haul the lost material through a real unloading cycle. Resume, hit
+	// again and cancel before another dozer tick. Only intact stock returns.
+	auto& truck = *m.roster[3].tank;
+	const auto pile = map.deposits.front();
+	truck.patrol.position = truck.patrol.target = pile.origin;
+	m.Dispatch(0,8,pile.scrapId,-1);
+	for (int i=0;i<3000 && !army.trips;++i) step(1);
+	assert(army.plastik==100 && job.missing==5);
+	assert(m.Assign(0,id,crew));
+	for (int i=0;i<3;++i) work();
+	assert(!job.missing && army.plastik==95);
+	m.DamageBuilding(site,3);
+	assert(job.Value()==55);
+	m.EndProject(id,Mission::ProjectEnd::Cancelled);
+	totals.Check(m);
+	assert(army.plastik==150 && !m.buildings[site].health);
+
+	// Eliminate a rival with cargo, a paid passenger, a planted mine,
+	// a partially built project and money reserved in production.
+	auto& rival = m.armies[1];
+	const Vec3 yard{0,0,-90};
+	const auto deploy = [&](VehicleKind kind) {
+		const Recruitment card{kind};
+		rival.plastik -= card.Cost();
+		m.Deploy(1,card,yard,yard);
+		totals.Check(m);
+	};
+	deploy(VehicleKind::Jeep);
+	auto& jeep = m.roster[Mission::squad+4];
+	m.SetCrew(m.roster[Mission::squad+1],jeep.tank);
+	assert(m.Plant(jeep));
+	deploy(VehicleKind::Bulldozer);
+	assert(m.Build(1,{14,0,-106},Structure::Depot,false,1ULL<<5));
+	auto& dozer = m.roster[Mission::squad+5];
+	dozer.tank->patrol.position = dozer.order.goal;
+	for (int i=0;i<120;++i) m.Work();
+	m.DamageBuilding(unsigned(m.projects.at(dozer.work).building),3);
+	auto& hq = rival.Site(Facility::HQ);
+	rival.Enqueue(hq,{VehicleKind::Truck});
+	auto& load = m.roster[Mission::squad+3].tank->cargo;
+	load = 37;
+	map.yard.resources.front().remaining -= load;
+	totals.Check(m);
+	m.DamageBuilding(hq.building,999);
+	step(Remains::freeze);
+	assert(rival.eliminated && !rival.plastik && m.mines.empty() && !totals.debris);
+	totals.Print(m.ticks);
 }
 
 static void Salvage(Game& game)
@@ -1183,7 +1320,7 @@ static void Salvage(Game& game)
 	auto& army = m.armies[0];
 	for (auto& vehicle : map.tanks) vehicle.actor->haul.automatic = false;
 	for (int i=0;i<20;++i)
-		map.Fall({-9,0,116},.12f*float(i),Motion::Standing,Team(i%4),{},Rank(i%7));
+		map.Fall({-9,0,116},.12f*float(i),Motion::Standing,Team(i%4),{},Rank(i%7),12);
 	Step(game,299);
 	assert(map.remains.size()==20 && map.deposits.empty());
 	Step(game,1);
@@ -1195,10 +1332,10 @@ static void Salvage(Game& game)
 	game.OrderAt(pile.origin);
 	assert(truck.haul.assigned==pile.scrapId);
 	Step(game,2);
-	assert(map.remains.empty() && map.deposits.size()==1 && map.deposits[0].worth==255);
+	assert(map.remains.empty() && map.deposits.size()==1 && map.deposits[0].worth==300);
 	assert(truck.haul.assigned==pile.scrapId && map.deposits[0].scrapId==pile.scrapId);
-	for (int i=0;i<60*160 && army.delivered<255;++i) Step(game,1);
-	assert(map.deposits.empty() && army.delivered==255 && army.plastik==655 && army.recycled==255);
+	for (int i=0;i<60*160 && army.delivered<300;++i) Step(game,1);
+	assert(map.deposits.empty() && army.delivered==300 && army.plastik==700 && army.recycled==300);
 }
 
 static void OrderLines(Game& game)
@@ -1460,16 +1597,16 @@ static void TruckWreck(Game& game)
 	assert(truck.cargo==100 && map.deposits.empty());
 	m.HitVehicle(truck,Team::Tan,100);
 	Step(game,Remains::freeze-1);
-	assert(map.remains.size()==1 && map.remains.back().worth==115 && !army.trips);
+	assert(map.remains.size()==1 && map.remains.back().worth==145 && !army.trips);
 	Step(game,1);
-	assert(map.remains.empty() && map.deposits.size()==1 && map.deposits[0].worth==115);
+	assert(map.remains.empty() && map.deposits.size()==1 && map.deposits[0].worth==145);
 	const auto pile = map.deposits[0];
 
 	// Recover the entire spill and the chassis in two trips.
 	m.Deploy(0,{VehicleKind::Truck},site,site);
 	m.Dispatch(0,8,pile.scrapId,-1);
-	for (int i=0;i<3600 && army.delivered<115;++i) Step(game,1);
-	assert(army.delivered==115 && army.trips==2 && army.plastik==515 && map.deposits.empty());
+	for (int i=0;i<3600 && army.delivered<145;++i) Step(game,1);
+	assert(army.delivered==145 && army.trips==2 && army.plastik==545 && map.deposits.empty());
 
 	// A partially loaded wreck can also melt into an existing pile.
 	auto& second = *m.roster[3].tank;
@@ -1479,11 +1616,11 @@ static void TruckWreck(Game& game)
 	assert(second.cargo==7 && map.deposits.back().worth==12);
 	m.HitVehicle(second,Team::Tan,100);
 	Step(game,Remains::freeze-1);
-	assert(map.remains.size()==1 && map.remains.back().worth==22);
+	assert(map.remains.size()==1 && map.remains.back().worth==52);
 	const auto chassis = map.remains.back().bodies->transform(0).values;
 	map.deposits.back().origin = map.yard.Surface({chassis[12],0,chassis[14]});
 	Step(game,1);
-	assert(map.deposits.size()==1 && map.deposits[0].worth==34 && army.plastik==515);
+	assert(map.deposits.size()==1 && map.deposits[0].worth==64 && army.plastik==545);
 }
 
 static void Recovery(Game& game)
@@ -1812,6 +1949,7 @@ static void Mines(Game& game)
 	scout.character.respawn(target+Vec3{6,0,0});
 	m.Sweep();
 	assert(m.mines.empty() && enemy.health==4);
+	assert(Plastik(m).clumps==Mine::price);
 	scout.character.respawn(target+Vec3{50,0,0});
 	m.ticks = 480;
 	game.ToggleControl(4);
@@ -1825,6 +1963,7 @@ static void Mines(Game& game)
 	enemy.character.respawn(target);
 	m.Sweep();
 	assert(m.mines.empty() && !enemy.health && m.roster[1].Actor().health==4);
+	assert(Plastik(m).clumps==2*Mine::price);
 	assert(m.armies[1].mineAlert>m.ticks && m.map.explosions.size()==1);
 	Step(game,1);
 	assert(game.shot_effects.nextBurst==1 && force.plastik==400-Mine::price*2);
@@ -1906,6 +2045,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="groups") FactoryGroups(game);
 	else if (name=="exits") Exits(game);
 	else if (name=="foundations") Foundations(game);
+	else if (name=="conservation") Conservation(game);
 	else if (name=="salvage") Salvage(game);
 	else if (name=="lines") OrderLines(game);
 	else if (name=="hauling") Hauling(game);

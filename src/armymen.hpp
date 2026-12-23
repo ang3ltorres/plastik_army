@@ -110,6 +110,9 @@ public:
 	int health = full_health, rounds = capacity, magazines = reserves;
 	float reload{}, cooldown{}, recoil{};
 	bool jump_requested{};
+	// Bundled drivers are included in their vehicle's price. A passenger
+	// trained separately keeps their own material through seat changes.
+	int material{};
 	std::optional<simplegl::Vec3> fallen;
 	simplegl::Vec3 lastHit{};
 

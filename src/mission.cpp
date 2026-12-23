@@ -109,6 +109,7 @@ Mission::Mission(Map& world, unsigned count) :
 		if (!member.enlisted) Park(unit);
 		unit.pace = .45f;
 		unit.rank = slot==0 ? Rank::Sarge : Rank::Grunt;
+		unit.material = member.enlisted ? Spec(unit.rank).price : 0;
 		if (unit.rank==Rank::Sarge)
 		{
 			unit.health = unit.MaxHealth();
@@ -194,6 +195,7 @@ Vec3 Mission::Ground(Vec3 point, bool tank) const
 static void Transfer(ArmyMen& from, ArmyMen& to, Vec3 point)
 {
 	to.rank = from.rank;
+	to.material = from.material;
 	to.shotAge = from.shotAge;
 	to.pace = from.pace;
 	to.health = from.health;
@@ -1022,6 +1024,7 @@ void Mission::Casualty(unsigned id)
 		auto& foe = armies[unsigned(attacker)];
 		++foe.kills;
 	}
+	if (tank) map.Spill(tank->patrol.position,unit.material,TeamColor(unit.team));
 	if (tank && tank->Builder()) --force.builders;
 	--force.strength;
 	if (unit.rank==Rank::Sarge && force.Site(Facility::HQ).built) force.sargeWait = 30.f;
@@ -1052,6 +1055,7 @@ void Mission::Deploy(unsigned side, Recruitment order, Vec3 point, Vec3 rally)
 	auto& member = *free;
 	auto& unit = *member.soldier;
 	unit.rank = order.rank;
+	unit.material = order.vehicle ? 0 : order.Cost();
 	unit.ResetAt(point);
 	unit.brain = {};
 	unit.animation = {};

@@ -15,6 +15,7 @@ static const char* SiteStatus(const Construction& job)
 {
 	switch (job.blocker)
 	{
+		case Construction::Blocker::Funds: return "Need PLASTIK";
 		case Construction::Blocker::Enemy: return "Enemy on site";
 		case Construction::Blocker::Manual: return "Move unit off site";
 		case Construction::Blocker::Ally: return "Clearing site";
