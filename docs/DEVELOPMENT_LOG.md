@@ -200,3 +200,13 @@ Four converted resource blob meshes replace long-lived poses. After exactly 300 
 ### Routes and supply recovery
 
 A truck using the nearest face of a destination could reject an entire depot or stay on a stale route after a building changed. Evaluate reachable cells around the target with a shared field from the truck, remember the navigation revision, and use HQ if the preferred depot is unavailable. The commanders protect funds for another truck. The Normal seed 123 green team rose from 28 trips in the first run to 71 in the next. Four reruns through the time limit or a win completed. Infantry now follow longer clear segments and ease into turns at the simulation rate. Rechecked manual movement, deliveries, walls, salvage and hill capture.
+
+## 2026-12-23 — King of the Hill
+
+Started on game branch `feat/hill-salvage` and library branch `feat/terrain-and-salvage`. The earlier tray and Four Flags entries above are historical. The current mission uses the local 4koth terrain, surface tile rotations, props, four starts, resource objects, gates and original five-minute preparation and four-minute summit defense rule. The yard is 400 by 400 world units. The only ongoing income comes from unloading a dump truck. Every side gets a crewed truck in addition to Sarge, two Grunts, the primary HQ, depot and 400 PLASTIK.
+
+Converted the original infantry rigs, role weapons, fire cycles and idle gestures. First-person meshes use the same skin data with camera-relative elbow and shoulder anchors. Reviewed ten loadouts at hip, aim and recoil in the muted renderer. A simplegl test verifies derived meshes can still sample shared textures after the source mesh is released. Tested Jolt suspension at zero and 90 degrees on the tank, jeep and helicopter. A cannon's rendered muzzle and physical ray agree throughout recoil.
+
+The demolition and salvage test combined 20 casualties and a barracks in one 255-PLASTIK pile. Drivers can finish a pickup as new wrecks are added. Only the first five seconds retain a physics rig. Rendered and checked a rocket impact at tick 24 from the side and overhead. Smoke, flashes and waves are depth tested. The radio and soundscape test mixed 43 clear, filtered and radio voices offline without opening a playback device.
+
+Ran five full four-way matches at seed 123. Adding truck retreat, contested-source escorts and regrouping increased the number of factions still fielding a truck at the finish from 14 to 18 out of 20. Very Easy and Easy ran to the tiebreaker. Normal, Hard and Very Hard finished at 826, 958 and 978 seconds respectively. These are observations on one seed. Local eight-process tests passed 7,201 standard ticks and 1,081 shared helicopter ticks.

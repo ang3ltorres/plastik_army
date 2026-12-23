@@ -6,6 +6,9 @@
 #include <cstdio>
 #include <cmath>
 #include <string_view>
+#include <cstdlib>
+
+bool YardCheck(Game& game, std::string_view name);
 
 static void checks(Game& game)
 {
@@ -1251,13 +1254,14 @@ int main(int argc, char** argv)
 	Game game({},true);
 	assert(!game.music && !game.battlefield.enabled && game.impacts[0].clear.empty());
 	auto& m = game.mission;
-	game.Start(100);
+	game.Start(argc>=4 ? unsigned(std::strtoul(argv[3],nullptr,10)) : 100);
 	m.participants=15;
-	if (argc==1)
+	if (argc==1 || std::string_view(argv[1])=="core")
 	{
 		checks(game);
 		return 0;
 	}
+	if (YardCheck(game,argv[1])) return 0;
 	if (std::string_view(argv[1])=="defenses") { defenses(game); return 0; }
 	if (std::string_view(argv[1])=="manual") { manualDefenses(game); return 0; }
 	if (std::string_view(argv[1])=="sights") { vehicleSights(game); return 0; }
@@ -1329,10 +1333,20 @@ int main(int argc, char** argv)
 		std::puts("squad passage, tank return, infantry yield, selection and command priority passed");
 		return 0;
 	}
-	const bool attack = std::string_view(argv[1])=="attack";
+	const std::string_view mode = argv[1];
+	if (mode!="battle" && mode!="idle" && mode!="attack")
+	{
+		std::fprintf(stderr,"Unknown test case %s\n",argv[1]);
+		return 2;
+	}
+	const int difficulty = argc>2 ? std::atoi(argv[2]) : int(Difficulty::Normal);
+	if (difficulty<0 || difficulty>=int(std::size(difficulties))) return 2;
+	m.difficulty = Difficulty(difficulty);
+	m.participants = mode=="battle" ? 0 : 1;
+	std::printf("Simulating %s\n",difficulties[difficulty]);
 	while (!m.Finished())
 	{
-		if (attack && m.ticks%300 == 0)
+		if (mode=="attack" && m.ticks%300==0)
 		{
 			auto& army = m.armies[0];
 			if (!army.builders && army.sites[3].built && army.sites[3].queue.empty())
@@ -1340,28 +1354,29 @@ int main(int argc, char** argv)
 			else if (!army.sites[0].built)
 			{
 				game.SelectGroup(64,false);
-				m.Build(0,{-127,0,99},Structure::Barracks);
+				m.Build(0,{-10,0,118},Structure::Barracks);
 			}
-			else if (army.strength < 12 && !army.sites[0].production) m.Recruit(0);
-			else if (!army.boost) m.Supply(0);
-			for (unsigned i=0; i<Mission::squad; ++i)
+			else
 			{
-				auto& u = m.roster[i];
-				if (!i || !u.enlisted || u.tank) continue;
-				for (auto& member : m.roster) member.selected=false;
-				u.selected=true;
-				auto goal = Map::Home(i==6 ? 0 : i==2 || i==8 || i==4 ? 3 : 1);
-				if (u.tank) goal.x += goal.x<0 ? 14.f : -14.f;
-				game.OrderAt(goal);
+				if (army.strength<18 && !army.sites[0].production) m.Recruit(0);
+				if (m.Open() && m.hill<0)
+				{
+					game.SelectGroup(64,false);
+					m.Build(0,Yard::summit,Structure::HQ);
+				}
+				game.SelectGroup(0,false);
+				game.OrderAt({-6,0,m.Open() ? 20.f : 82.f},-1,m.King()>0 ? m.hill : -1);
 			}
 		}
 		game.MissionStep(1.f/60);
-		if (m.ticks%3600 == 0 || m.Finished())
+		if (m.ticks%3600==0 || m.Finished())
 		{
-			std::printf("%d sec",m.ticks/60);
-			for (auto& team : m.armies)
-				std::printf("  score %d kills %d units %d vehicles %d",team.score,team.kills,team.strength,team.purchases);
-			std::printf("  hill %d hold %d",m.King(),m.holdTicks/60);
+			std::printf("%ds hill %d hold %d",m.ticks/60,m.King(),m.holdTicks/60);
+			for (const auto& team : m.armies)
+			{
+				assert(team.plastik>=0 && team.strength<=Mission::squad);
+				std::printf(" | %d units %d PLASTIK %d trips %d KO %ds",team.strength,team.plastik,team.trips,team.kills,team.score);
+			}
 			std::puts("");
 			std::fflush(stdout);
 		}

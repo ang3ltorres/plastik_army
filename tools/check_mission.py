@@ -1,11 +1,12 @@
 """Link the mission exercise against a built Unix Makefiles game (GCC)."""
 from pathlib import Path
+import os
 import shlex
 import subprocess
 import sys
 
 root = Path(__file__).resolve().parents[1]
-build = root / "build"
+build = Path(os.environ.get("PLASTIK_BUILD_DIR", root / "build")).resolve()
 target = build / "CMakeFiles/plastik_army.dir"
 
 def link(source):
@@ -16,10 +17,20 @@ def link(source):
     flags = (target / "flags.make").read_text().splitlines()
     includes = next(line.split("=", 1)[1] for line in flags if line.startswith("CXX_INCLUDES"))
     args[args.index("CMakeFiles/plastik_army.dir/src/main.cpp.o")] = str(root / f"tools/{source}.cpp")
+    if source == "sim":
+        args.insert(1, str(root / "tools/yard_checks.cpp"))
     args[args.index("-o") + 1] = output
-    subprocess.run([args[0], "-std=c++20", "-I../src", "-UNDEBUG", *shlex.split(includes), *args[1:]], cwd=build, check=True)
+    subprocess.run([args[0], "-std=c++20", "-O2", "-I"+str(root / "src"), "-UNDEBUG", *shlex.split(includes), *args[1:]], cwd=build, check=True)
     return build / output
 
 
 if __name__ == "__main__":
-    subprocess.run([link("sim"), *sys.argv[1:]], cwd=build, check=True)
+    binary = link("sim")
+    if sys.argv[1:] == ["all"]:
+        modes = ("core camera controls debug colors crew shop manual sights defenses arsenal "
+                 "formation traffic limits destruction demolition full hill walls salvage hauling "
+                 "recovery specialists recoil effects audio")
+        for mode in modes.split():
+            subprocess.run([binary,mode],cwd=build,check=True)
+    else:
+        subprocess.run([binary, *sys.argv[1:]], cwd=build, check=True)

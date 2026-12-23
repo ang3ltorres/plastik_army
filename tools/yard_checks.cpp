@@ -1,0 +1,335 @@
+// Run against the same mission loop, physics world, meshes and GL context as
+// the game. No display pacing, audio hardware, artificial income or network.
+#include "game.hpp"
+
+#include <SDL3/SDL.h>
+#include <algorithm>
+#include <cassert>
+#include <cmath>
+#include <cstdio>
+#include <numbers>
+#include <string_view>
+
+using simplegl::Vec3;
+
+static void Step(Game& game, int count)
+{
+	for (int i=0;i<count;++i) game.MissionStep(1.f/60);
+}
+
+static SquadMember& TrainBuilder(Game& game)
+{
+	game.selectedSite = Facility::HQ;
+	game.Train({VehicleKind::Bulldozer});
+	Step(game,750);
+	game.SelectGroup(64,false);
+	auto* worker = game.mission.Builder(0);
+	assert(worker);
+	return *worker;
+}
+
+static void Hill(Game& game)
+{
+	auto& m = game.mission;
+	auto& worker = TrainBuilder(game);
+	assert(!m.Open() && !m.Build(0,Yard::summit,Structure::HQ));
+	m.ticks = Mission::openTime*60-1;
+	Step(game,1);
+	assert(m.Open());
+	SDL_Event key{.type=SDL_EVENT_KEY_DOWN};
+	key.key.scancode = SDL_SCANCODE_K;
+	game.MissionEvent(key);
+	assert(worker.work);
+	for (int i=0;i<42*60 && m.hill<0;++i) Step(game,1);
+	assert(m.King()==0);
+	Step(game,120);
+	auto& force = m.armies[0];
+	assert(m.holdTicks>=120 && force.score>=2 && force.Site(Facility::HQ).built);
+	m.DamageBuilding(unsigned(m.hill),1000);
+	Step(game,20);
+	assert(m.King()==-1 && !m.holdTicks && !force.eliminated && force.Site(Facility::HQ).built);
+	assert(m.Build(0,Yard::summit,Structure::HQ));
+	Step(game,1200);
+	assert(m.King()==0);
+	m.holdTicks = Mission::target*60-1;
+	Step(game,1);
+	assert(m.phase==Mission::Phase::Victory && force.score==240);
+}
+
+static void Walls(Game& game)
+{
+	auto& m = game.mission;
+	m.roster[3].tank->haul.automatic = false;
+	auto& worker = TrainBuilder(game);
+	auto& force = m.armies[0];
+	int budget = force.plastik;
+	assert(!m.Build(0,{18,0,106},Structure::Wall,false,{},0,4) && force.plastik==budget);
+	game.strategy.center = {0,0,110};
+	game.strategy.zoom = game.strategy.targetZoom = 60;
+	game.strategy.Clamp();
+	auto drag = [&](Vec3 start,Vec3 end) {
+		SDL_Event key{.type=SDL_EVENT_KEY_DOWN};
+		key.key.scancode = SDL_SCANCODE_L;
+		game.MissionEvent(key);
+		assert(game.placement==Game::Placement::Wall);
+		int w,h;
+		SDL_GetWindowSize(game.window,&w,&h);
+		for (auto point : {start,end})
+		{
+			const auto p = game.Project(m.map.yard.Surface(point));
+			SDL_Event e{};
+			e.type = point==start ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
+			e.button.button = SDL_BUTTON_LEFT;
+			e.button.x = p.x*float(w)/game.Width();
+			e.button.y = p.y*float(h)/640;
+			game.MissionEvent(e);
+		}
+		assert(worker.work);
+	};
+	drag({-14,0,106},{14,0,106});
+	assert(worker.work->sections==8 && force.plastik==budget-8*12);
+	const auto before = m.buildings.size();
+	for (int i=0;i<50 && worker.work;++i) Step(game,60);
+	assert(m.buildings.size()==before+8 && budget-8*12==force.plastik);
+	auto clear = [&] { return m.map.navigation.ClearSegment({0,0,100},{0,0,112}); };
+	assert(!clear());
+	for (auto i=before;i<before+8;++i) m.DamageBuilding(i,100);
+	assert(clear() && m.Buy(0,{-14,0,106}));
+	budget = force.plastik;
+	drag({-6,0,106},{-6,0,118});
+	assert(worker.work->sections==4 && force.plastik==budget-4*12);
+	for (int i=0;i<24 && m.buildings.size()==before+8;++i) Step(game,60);
+	assert(m.buildings.size()==before+9);
+	game.Submit({Action::Hold});
+	assert(force.plastik==budget-12 && !worker.work);
+}
+
+static void Salvage(Game& game)
+{
+	auto& m = game.mission;
+	auto& map = m.map;
+	auto& truck = *m.roster[3].tank;
+	auto& army = m.armies[0];
+	for (auto& vehicle : map.tanks) vehicle.actor->haul.automatic = false;
+	for (int i=0;i<20;++i)
+		map.Fall({-9,0,116},.12f*float(i),Motion::Standing,Team(i%4),{},Rank(i%7));
+	Step(game,299);
+	assert(map.remains.size()==20 && map.deposits.empty());
+	Step(game,1);
+	assert(map.remains.empty() && map.deposits.size()==1 && map.deposits[0].worth==240);
+	const auto pile = map.deposits[0];
+	map.Shatter(pile.origin,Team::Tan,Structure::Barracks,0);
+	Step(game,298);
+	game.SelectGroup(256,false);
+	game.OrderAt(pile.origin);
+	assert(truck.haul.assigned==pile.scrapId);
+	Step(game,2);
+	assert(map.remains.empty() && map.deposits.size()==1 && map.deposits[0].worth==255);
+	assert(truck.haul.assigned==pile.scrapId && map.deposits[0].scrapId==pile.scrapId);
+	for (int i=0;i<60*160 && army.delivered<255;++i) Step(game,1);
+	assert(map.deposits.empty() && army.delivered==255 && army.plastik==655 && army.recycled==255);
+}
+
+static void Hauling(Game& game)
+{
+	auto& m = game.mission;
+	for (int t=0;t<60*140;++t)
+	{
+		Step(game,1);
+		for (auto& army : m.armies) assert(army.plastik==400+army.delivered);
+	}
+	for (auto& army : m.armies)
+	{
+		assert(army.delivered>=120);
+		std::printf("%d PLASTIK in %d deliveries\n",army.delivered,army.trips);
+	}
+}
+
+static void Recovery(Game& game)
+{
+	auto& m = game.mission;
+	auto& driver = m.roster[3];
+	auto& truck = *driver.tank;
+	auto& job = truck.haul;
+	m.Haul(driver);
+	const int first = job.source;
+	assert(job.source && job.lastArmor==truck.armor);
+	truck.Damage(1);
+	m.Haul(driver);
+	assert(job.avoid==first && !job.source && job.escort==first && job.retry>m.ticks);
+	m.Dispatch(0,8,first,-1);
+	m.Haul(driver);
+	truck.Damage(1);
+	m.Haul(driver);
+	assert(job.source==first && job.assigned==first && !job.escort);
+	auto& army = m.armies[0];
+	army.plastik = 45;
+	m.participants = 14;
+	m.ticks = 60*90;
+	m.commanders[0].Update(m,0);
+	assert(army.plastik==45);
+	truck.Damage(100);
+	m.Casualty(3);
+	m.commanders[0].Update(m,0);
+	const auto& orders = army.Site(Facility::HQ).queue;
+	assert(!army.plastik && orders.size()==1 && orders[0].vehicle==VehicleKind::Truck);
+}
+
+static void Specialists(Game& game)
+{
+	auto& m = game.mission;
+	auto& force = m.armies[0];
+	auto& barracks = force.Site(Facility::Barracks);
+	assert(!m.Recruit(0) && !m.Upgrade(0));
+	m.Construct(0,Structure::Barracks,{-10,0,110});
+	m.RefreshRoutes();
+	force.plastik = 1100;
+	game.selectedSite = Facility::Barracks;
+	assert(!m.Recruit(0,Rank::Bazooka) && !m.Recruit(0,Rank::Sarge) && game.ActionCount()==4);
+	game.Train(game.TrainingOption(3));
+	assert(barracks.Upgrading() && force.plastik==975 && !m.Upgrade(0));
+	m.Produce(0,26);
+	assert(barracks.upgraded && game.ActionCount()==7);
+	int budget = 975;
+	for (unsigned i=0;i<unsigned(Rank::Sarge);++i)
+	{
+		const auto rank = Rank(i);
+		const auto& spec = Spec(rank);
+		game.selectedSite = Facility::Barracks;
+		game.Train(game.TrainingOption(int(i)));
+		budget -= spec.price;
+		assert(force.plastik==budget);
+		m.Produce(0,26);
+		auto& member = m.roster[4+i];
+		auto& unit = *member.soldier;
+		assert(unit.rank==rank && unit.equipped_weapon==spec.weapon && unit.health==spec.health);
+		game.ToggleControl(4+int(i));
+		assert(m.Local().rank==rank && m.Local().equipped_weapon==spec.weapon);
+		game.Draw();
+		game.ToggleControl();
+		assert(member.soldier->rank==rank && member.Alive());
+		const float range = rank==Rank::Grenadier ? 21.f : 49.f;
+		const auto shot = unit.FireRifle({0,1.6f,0},{0,-.6f,-range},true,m.map.rifle_random,true);
+		assert(bool(shot)==(rank!=Rank::Sweeper));
+		if (shot && Spec(shot->weapon).gravity)
+		{
+			const auto& gun = Spec(shot->weapon);
+			const float t = (-range-shot->origin.z)/(gun.speed*shot->direction.z);
+			const float y = shot->origin.y+t*shot->direction.y*gun.speed-.5f*gun.gravity*t*t;
+			assert(std::abs(y-1)<.02f && t<gun.range/gun.speed);
+		}
+	}
+}
+
+static void Recoil(Game& game)
+{
+	auto& m = game.mission;
+	auto& map = m.map;
+	map.yard.Open(map.physics);
+	m.RefreshRoutes();
+	const auto length = [](Vec3 p) { return std::sqrt(dot(p,p)); };
+	const auto at = [](const simplegl::Mat4& matrix,Vec3 p) {
+		const auto v = (matrix*simplegl::translation(p)).values;
+		return Vec3{v[12],v[13],v[14]};
+	};
+	for (auto kind : {VehicleKind::Tank,VehicleKind::Jeep,VehicleKind::Huey})
+	{
+		auto origin = map.yard.Surface({8.f+13*float(kind),0,54});
+		if (kind==VehicleKind::Huey) origin.y += 12;
+		m.Deploy(0,{kind},origin,origin);
+		auto& tank = *m.roster[4+unsigned(kind)].tank;
+		for (float angle : {0.f,std::numbers::pi_v<float>*.5f})
+		{
+			for (int i=0;i<40;++i) tank.Update(1.f/60);
+			const auto before = at(tank.Hull(1),{});
+			auto shot = tank.AimCannon(tank.patrol.heading+angle,.03f,true,false);
+			assert(shot && tank.mount && !tank.AimCannon(0,.03f,true,false));
+			float recoil = 0, travel = 0;
+			for (int i=0;i<150;++i)
+			{
+				tank.Update(1.f/60);
+				map.UpdateCollisions();
+				map.Step(m.pilots);
+				const auto delta = at(tank.Hull(1),{})-before;
+				recoil = std::max(recoil,-dot(delta,shot->direction));
+				travel = std::max(travel,length(delta));
+				assert(tank.patrol.position==origin);
+				const auto ray = tank.Shell();
+				const auto poses = tank.PartTransforms(1);
+				const auto cannon = kind==VehicleKind::Huey ? tank.CannonTransform(poses[0],tank.turret_yaw) : poses[2];
+				assert(length(at(cannon,tank.parts.muzzle)-ray.origin)<.001f);
+				assert(std::abs(1-length(ray.direction))<.001f);
+			}
+			assert(recoil>.0005f && !tank.mount && travel<.4f);
+		}
+	}
+}
+
+static void Effects(Game& game)
+{
+	auto& fx = game.shot_effects;
+	fx.Add({{-16,5,100},{.957826f,-.287348f,0},Team::Green,false,Weapon::Bazooka});
+	const auto& projectile = fx.projectiles[0];
+	int ticks = 0;
+	while (projectile.remaining>0 && ticks++<300) fx.Update(game.mission,1.f/60);
+	assert(ticks==24 && fx.impact_count==1 && fx.impacts[0].blast==6 && fx.nextBurst==1);
+	assert(std::abs(fx.impacts[0].position.y)<.001f);
+	assert(fx.impacts[0].position==projectile.position);
+	for (int i=0;i<100;++i)
+	{
+		if (i==3 || i==12 || i==35 || i==68) game.Draw();
+		fx.Update(game.mission,1.f/60);
+		assert(fx.impact_count==0);
+	}
+	assert(fx.bursts[0].blast.radius==0);
+}
+
+static void Audio(Game& game)
+{
+	simplegl::AudioEngine offline({.device=false});
+	auto& bank = game.battlefield;
+	assert(!bank.enabled);
+	bank.Load(offline,std::string(SDL_GetBasePath())+"assets/");
+	const auto check = [&](simplegl::Sound& sound) {
+		assert(sound && sound.duration_seconds()>.1);
+		std::array<float,4096> samples;
+		float peak = 0;
+		sound.play();
+		for (int i=0;i<20;++i)
+		{
+			offline.render(samples);
+			for (float sample : samples)
+			{
+				assert(std::isfinite(sample));
+				peak = std::max(std::abs(sample),peak);
+			}
+		}
+		assert(peak>.002f);
+		sound.stop();
+	};
+	for (auto& track : bank.clips) { check(track.clear[0]); check(track.muffled[0]); }
+	for (auto& track : bank.voices) check(track);
+	game.Submit({Action::Move,-1,-1,2,4,115});
+	assert(bank.voices[Soundscape::Move].is_playing());
+	game.mission.sounds.push_back({Mission::SoundEvent::Gates,{}});
+	game.PlayEvents();
+	assert(bank.clips[Soundscape::Gates].next_clear);
+	game.AddShot({game.Listener().eye,{1,0,0},Team::Green,true});
+	assert(bank.clips[Soundscape::Cannon].next_clear);
+}
+
+bool YardCheck(Game& game, std::string_view name)
+{
+	if (name=="hill") Hill(game);
+	else if (name=="walls") Walls(game);
+	else if (name=="salvage") Salvage(game);
+	else if (name=="hauling") Hauling(game);
+	else if (name=="recovery") Recovery(game);
+	else if (name=="specialists") Specialists(game);
+	else if (name=="recoil") Recoil(game);
+	else if (name=="effects") Effects(game);
+	else if (name=="audio") Audio(game);
+	else return false;
+	std::printf("%.*s passed\n",int(name.size()),name.data());
+	return true;
+}
