@@ -58,7 +58,7 @@ void Game::Run()
 
 bool Game::IsAiming() const
 {
-	return !mission.Strategic() && (vehicle || mission.Local().equipped_weapon!=Weapon::None) &&
+	return !mission.Strategic() && (vehicle || mission.Local().defense || mission.Local().equipped_weapon!=Weapon::None) &&
 		(SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0 &&
 		(SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_RMASK) != 0;
 }
@@ -99,8 +99,11 @@ bool Game::PollEvents()
 			{
 				const float speed = .0028f*(IsAiming() ? .7f : 1.f);
 				lookYaw = std::remainder(lookYaw+event.motion.xrel*speed,6.2831853f);
-				lookPitch = std::clamp(lookPitch-event.motion.yrel*speed,
-					vehicle ? (mission.roster[unsigned(mission.Local().controlled)].Seat()>=2 ? -1.45f : vehicle->MinPitch()) : -1.4835f,vehicle ? .95f : 1.4835f);
+				const auto& player = mission.Local();
+				const bool door = vehicle && mission.roster[unsigned(player.controlled)].Seat()>=2;
+				const float low = player.defense || door ? -1.45f : vehicle ? vehicle->MinPitch() : -1.4835f;
+				const float high = player.defense ? 1.45f : vehicle ? .95f : 1.4835f;
+				lookPitch = std::clamp(lookPitch-event.motion.yrel*speed,low,high);
 			}
 			break;
 		case SDL_EVENT_MOUSE_BUTTON_DOWN:
@@ -156,7 +159,7 @@ bool Game::Update()
 		if (!client) accumulated -= physics_step;
 	}
 	if (client) accumulated = physics_step;
-	if (!Replaying()) flight.Update(float(elapsed),strategy,mission.Local().controlled,Camera(1));
+	if (!Replaying()) flight.Update(float(elapsed),strategy,mission.Local().controlled,Camera(1),mission.Local().defense);
 	multiplayer.Publish(*this);
 	return true;
 }
@@ -259,7 +262,7 @@ void Game::Draw()
 	for (const auto& entity : map.Entities())
 	{
 		if (optic && entity.get()==vehicle) continue;
-		if (flying && command && flight.progress>.86f && entity.get()==mission.roster[unsigned(flight.actor)].soldier) continue;
+		if (flying && command && flight.actor>=0 && flight.progress>.86f && entity.get()==mission.roster[unsigned(flight.actor)].soldier) continue;
 		entity->Draw(context);
 	}
 	for (auto& pilot : mission.pilots)
@@ -271,7 +274,7 @@ void Game::Draw()
 	}
 	shot_effects.Draw(context, map.cube);
 	DrawMission(context);
-	if (!flying && !command && !vehicle && player.health)
+	if (!flying && player.controlled>=0 && !vehicle && player.health)
 	{
 		const auto forward = simplegl::Vec3{std::sin(lookYaw),0,-std::cos(lookYaw)};
 		const auto body = simplegl::translation(view.feet-forward*.27f)*simplegl::rotation_y(-lookYaw);

@@ -169,7 +169,7 @@ void ShotEffects::Draw(const DrawContext& context, const simplegl::Mesh3D& cube)
 		const auto head = projectile.previous + (projectile.position - projectile.previous) * context.interpolation;
 		// Keep the near end of a vehicle tracer from filling the sight.
 		const auto toEye = context.eye-head;
-		if (projectile.source && simplegl::dot(toEye,toEye)<16.f) continue;
+		if ((projectile.source || projectile.emplacement) && simplegl::dot(toEye,toEye)<16.f) continue;
 		if (projectile.weapon == Weapon::Flame)
 		{
 			const float size = .24f+(14-projectile.remaining)*.056f;

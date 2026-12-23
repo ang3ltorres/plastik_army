@@ -34,6 +34,7 @@ xvfb-run -a build/mission_check limits
 xvfb-run -a build/mission_check crew
 xvfb-run -a build/mission_check sights
 xvfb-run -a build/mission_check defenses
+xvfb-run -a build/mission_check manual
 xvfb-run -a build/mission_check camera
 xvfb-run -a build/mission_check debug
 xvfb-run -a build/mission_check controls
@@ -51,7 +52,9 @@ The short exercise checks routes to every corner, possession, all weapon selecti
 
 Full runs omit frame pacing. Idle should lose. Attack issues orders every five seconds and invests in production and supply. Both log all four scores and carrier IDs, with -1 for a flag at home. Inspect results for stalemates and pacing. The scripts do not require any specific team to win.
 
-The defenses check clicks the bulldozer menu, checks ownership, prices and completion, screens enemies with a temporary wall, and runs the firing tick and projectile contacts for each model. It also checks the number of wreck parts. The eight-player LAN scenario builds all three defense types across the four teams.
+The defenses check clicks the bulldozer menu, checks ownership, prices and completion, screens enemies with a temporary wall, and runs the firing tick and projectile contacts for each model. It also checks the number of wreck parts. The eight-player LAN scenario builds all three defense types across the four teams. Both teammates request each gun and verify exclusive control, firing and release.
+
+The manual check exercises the three gun sights against solid targets, verifies firing intervals and checks handoff, destruction and HQ elimination. To reproduce with a mouse, double-click a completed defense, aim at a stationary building and fire with and without right mouse held. Press Tab to return and check that the defense can engage targets independently.
 
 The sights check fires each mounted weapon at physical targets in two directions, checks the contact against the optical axis and returns to chase view. It compares the chase prediction with actual projectile contacts at 12 and 74 units and checks the tabletop seam at z = -70. The crew check also verifies that a split driver has observation optics.
 

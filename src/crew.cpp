@@ -55,11 +55,12 @@ static void Drive(Map& map, Tank& tank, unsigned keys, float seconds)
 
 bool Game::UsingOptic() const
 {
-	return vehicle && !mission.Strategic() && (mission.Local().buttons & Player::Aim);
+	return (vehicle || mission.Local().defense) && !mission.Strategic() && (mission.Local().buttons & Player::Aim);
 }
 
 bool Game::HasGunControl() const
 {
+	if (mission.Local().defense) return true;
 	if (!vehicle || vehicle->Builder() || mission.Strategic()) return false;
 	const auto seat = mission.roster[unsigned(mission.Local().controlled)].Seat();
 	if (seat>=2) return mission.Local().equipped_weapon!=Weapon::None;
@@ -77,6 +78,11 @@ PlayerView Game::Camera(float interpolation) const
 {
 	if (mission.Strategic()) return strategy.View();
 	const auto& player = mission.Local();
+	if (const auto* gun = mission.LocalDefense())
+	{
+		const auto sight = gun->Sight(lookYaw,lookPitch);
+		return {gun->point,sight.origin,sight.direction};
+	}
 	if (!vehicle)
 	{
 		auto view = player.View(interpolation);

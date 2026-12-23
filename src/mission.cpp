@@ -208,7 +208,7 @@ static void Transfer(ArmyMen& from, ArmyMen& to, Vec3 point)
 void Mission::Take(Player& player, int index)
 {
 	auto& controlled = player.controlled;
-	if (controlled>=0 || unsigned(index)>=roster.size() || index/squad!=int(player.team)) return;
+	if (player.InControl() || unsigned(index)>=roster.size() || index/squad!=int(player.team)) return;
 	// Tab can reclaim a seated soldier that returned to command mode.
 	auto& requested = roster[unsigned(index)];
 	if (requested.pilot && requested.tank)
@@ -235,8 +235,31 @@ void Mission::Take(Player& player, int index)
 	if (&player==&Local()) noticeTime = 0;
 }
 
+bool Mission::TakeDefense(Player& player, std::size_t index)
+{
+	if (player.InControl() || index>=buildings.size()) return false;
+	auto& b = buildings[index];
+	if (b.side!=int(player.team) || !b.health || !Defense(b.type) || b.gunner) return false;
+	b.gunner = &player;
+	player.defense = index;
+	player.buttons = 0;
+	player.trigger = player.reloadRequested = false;
+	player.yaw = std::remainder(float(b.facing+1)*pi*.5f-b.gun.yaw,2*pi);
+	player.pitch = std::clamp(b.gun.pitch,-1.45f,1.45f);
+	if (&player==&Local()) noticeTime = 0;
+	return true;
+}
+
 void Mission::Release(Player& player)
 {
+	if (player.defense)
+	{
+		buildings[*player.defense].gunner = nullptr;
+		player.defense.reset();
+		player.buttons = 0;
+		player.trigger = false;
+		return;
+	}
 	auto& controlled = player.controlled;
 	if (controlled<0) return;
 	auto& member = roster[unsigned(controlled)];
@@ -766,12 +789,55 @@ void Mission::Act(int index)
 	}
 }
 
+Vec3 Building::SightOrigin() const
+{
+	return point+Vec3{0,Defense(type)->muzzleHeight,0};
+}
+
+Shot Building::Sight(float yaw, float pitch) const
+{
+	const float horizontal = std::cos(pitch);
+	const Vec3 axis{std::sin(yaw)*horizontal,std::sin(pitch),-std::cos(yaw)*horizontal};
+	return {SightOrigin(),axis,Team(side),false,Weapon::Auto,nullptr,body};
+}
+
+// Converge both AA barrels onto the sight line. Shorten the muzzle offset
+// for point-blank targets so a gun pressed against cover cannot shoot through it.
+static Shot GunRound(Building& b, Vec3 aim, int ticks)
+{
+	const auto& spec = *Defense(b.type);
+	const auto eye = b.SightOrigin();
+	const float length = std::sqrt(simplegl::dot(aim,aim));
+	const auto axis = aim*(1.f/length);
+	auto muzzle = eye+axis*std::min(spec.barrel,length*.8f);
+	if (b.type==Structure::Turret)
+	{
+		const float barrel = (ticks/spec.interval)%2 ? .35f : -.35f;
+		const float yaw = b.gun.yaw-float(b.facing+1)*pi*.5f;
+		muzzle = muzzle+Vec3{std::cos(yaw)*barrel,0,-std::sin(yaw)*barrel};
+	}
+	const auto line = eye+aim-muzzle;
+	b.nextShot = ticks+spec.interval;
+	return {muzzle,line*(1.f/std::sqrt(simplegl::dot(line,line))),Team(b.side),false,Weapon::Auto,nullptr,b.body};
+}
+
+void Mission::Operate(Building& b)
+{
+	const auto& player = *b.gunner;
+	b.gun.yaw = float(b.facing+1)*pi*.5f-player.yaw;
+	b.gun.pitch = player.pitch;
+	if (ticks<b.nextShot || !(player.trigger || (player.buttons&Player::Fire))) return;
+	const auto sight = b.Sight(player.yaw,player.pitch);
+	const auto aim = sight.AimPoint(*this)-sight.origin;
+	if (simplegl::dot(aim,aim)>.0001f) map.shots.push_back(GunRound(b,aim,ticks));
+}
+
 // Acquire only on a firing tick. Stagger batteries so a wall of defenses
 // doesn't perform every visibility query on the same frame.
 void Mission::Defend(Building& b)
 {
 	const auto& spec = *Defense(b.type);
-	const auto eye = b.point+Vec3{0,spec.muzzleHeight,0};
+	const auto eye = b.SightOrigin();
 	const bool antiAir = b.type==Structure::Turret;
 	float best = spec.range*spec.range;
 	Vec3 aim{};
@@ -810,15 +876,7 @@ void Mission::Defend(Building& b)
 	const auto axis = aim*(1.f/length);
 	b.gun.yaw = std::atan2(-axis.x,-axis.z)+float(b.facing+1)*pi*.5f;
 	b.gun.pitch = std::atan2(axis.y,std::hypot(axis.x,axis.z));
-	auto muzzle = eye+axis*std::min(spec.barrel,length*.8f);
-	if (antiAir)
-	{
-		const float barrel = (ticks/spec.interval)%2 ? .35f : -.35f;
-		const float yaw = b.gun.yaw-float(b.facing+1)*pi*.5f;
-		muzzle = muzzle+Vec3{std::cos(yaw)*barrel,0,-std::sin(yaw)*barrel};
-	}
-	const auto line = eye+aim-muzzle;
-	map.shots.push_back({muzzle,line*(1.f/std::sqrt(simplegl::dot(line,line))),Team(b.side),false,Weapon::Auto,nullptr,b.body});
+	map.shots.push_back(GunRound(b,aim,ticks));
 }
 
 void Mission::Tick(float dt)
@@ -827,8 +885,12 @@ void Mission::Tick(float dt)
 	noticeTime -= dt;
 	map.shots.clear();
 	for (auto& building : buildings)
-		if (const auto* spec = Defense(building.type); spec && building.health &&
+	{
+		if (!building.health) continue;
+		if (building.gunner) Operate(building);
+		else if (const auto* spec = Defense(building.type); spec && ticks>=building.nextShot &&
 			(ticks+int(building.body))%spec->interval==0) Defend(building);
+	}
 	for (unsigned side = 0; side < 4; ++side)
 	{
 		auto& force = armies[side];

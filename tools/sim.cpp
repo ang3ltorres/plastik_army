@@ -421,6 +421,80 @@ static void defenses(Game& game)
 	std::puts("Defense placement, cost, cover, ground and air damage and destruction passed");
 }
 
+static void manualDefenses(Game& game)
+{
+	using simplegl::Vec3;
+	auto& m = game.mission;
+	auto& player = m.Local();
+	m.pilots.push_back(std::make_unique<Player>(game.map.physics,game.weapons,Team::Green));
+	auto& ally = *m.pilots.back();
+	const auto original = m.armies[0].strength;
+	game.Execute(0,{Action::TakeDefense,0}); // A generator has no gun.
+	assert(m.Strategic());
+	for (auto type : {Structure::Turret,Structure::Tower,Structure::Pillbox})
+	{
+		const auto index = m.buildings.size();
+		m.Construct(0,type,{-100,0,2});
+		auto& b = m.buildings[index];
+		const auto interval = Defense(type)->interval;
+		game.selectedBuilding = index;
+		game.ToggleControl();
+		assert(!m.Strategic() && m.LocalDefense()==&b && player.controlled<0 && b.gunner==&player);
+		assert(!m.TakeDefense(ally,index) && m.armies[0].strength==original);
+		assert(game.HasGunControl() && !game.UsingOptic());
+		game.Draw();
+		game.lookPitch = -.06f;
+		game.lookYaw = .6f;
+		game.Execute(0,{Action::Input,Player::Aim|Player::Fire,-1,0,game.lookYaw,game.lookPitch});
+		const auto view = game.Camera(1);
+		assert(game.UsingOptic() && view.eye==b.SightOrigin());
+		const auto target = view.eye+view.direction*18.f;
+		const auto box = m.map.physics.add_kinematic_box(target,{.6f,.6f,.6f});
+		game.MissionStep(1.f/60);
+		const auto round = std::ranges::find(m.map.shots,b.body,&Shot::emplacement);
+		assert(round!=m.map.shots.end() && round->team==Team::Green);
+		const auto next = b.nextShot;
+		assert(next==m.ticks+interval);
+		game.Draw();
+		ShotEffects test;
+		test.Add(*round);
+		for (int t=0;t<20 && !test.impact_count;++t) test.Update(m,1.f/60);
+		assert(test.impact_count==1);
+		const auto contact = test.impacts[0].position;
+		const auto offset = simplegl::cross(contact-view.eye,view.direction);
+		assert(simplegl::dot(offset,offset)<.00001f && simplegl::dot(contact-target,contact-target)<1);
+		for (int t=0;t<interval-1;++t) game.MissionStep(1.f/60);
+		assert(b.nextShot==next);
+		game.MissionStep(1.f/60);
+		assert(b.nextShot==next+interval);
+		m.map.physics.remove_kinematic_box(box);
+		game.ToggleControl();
+		assert(m.Strategic() && !b.gunner && !player.buttons);
+		game.selectedBuilding = index;
+		game.CommandAction(5); // Possess button on the command bar.
+		assert(b.gunner==&player);
+		m.DamageBuilding(index,999);
+		assert(m.Strategic() && !b.gunner && !m.TakeDefense(player,index));
+		game.Draw();
+	}
+	// An idle gunner suppresses automatic fire. Yielding returns the gun to AI.
+	m.Construct(0,Structure::Pillbox,{-100,0,2});
+	const auto index = m.buildings.size()-1;
+	m.Deploy(1,{},Vec3{-100,0,-11},Vec3{-100,0,-11});
+	game.Execute(0,{Action::TakeDefense,int(index)});
+	for (int i=0;i<20;++i) game.MissionStep(1.f/60);
+	assert(!m.buildings[index].nextShot);
+	game.Execute(0,{Action::Release});
+	for (int i=0;i<20;++i) game.MissionStep(1.f/60);
+	assert(m.buildings[index].nextShot>0);
+	ally.team = Team::Tan;
+	assert(!m.TakeDefense(ally,index));
+	game.Execute(0,{Action::TakeDefense,int(index)});
+	m.DamageBuilding(m.armies[0].Site(Facility::HQ).building,999);
+	assert(m.Strategic() && !m.buildings[index].gunner);
+	std::puts("Manual defenses, sight alignment, cooldown, release and destruction passed");
+}
+
 static void vehicleSights(Game& game)
 {
 	auto& m = game.mission;
@@ -1206,6 +1280,7 @@ int main(int argc, char** argv)
 		return 0;
 	}
 	if (std::string_view(argv[1])=="defenses") { defenses(game); return 0; }
+	if (std::string_view(argv[1])=="manual") { manualDefenses(game); return 0; }
 	if (std::string_view(argv[1])=="sights") { vehicleSights(game); return 0; }
 	if (std::string_view(argv[1])=="formation") { formation(game); return 0; }
 	if (std::string_view(argv[1])=="full") { fullArmies(game); return 0; }

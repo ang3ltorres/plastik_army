@@ -69,7 +69,7 @@ Only Sarge respawns. He returns on foot at HQ after 30 seconds with full health 
 
 Select an idle bulldozer to open construction commands. A green ghost indicates a potential site. Red indicates a blocked, unaffordable or unowned site. A confirmed order reserves the PLASTIK. The bulldozer drives into position and spends 8 seconds building a generator, depot or defense, or 14 seconds on a production building. H, a new move order, loss of the builder or invalidation of the site cancels work and refunds the cost.
 
-### Automatic defenses
+### Defensive buildings
 
 Select an idle bulldozer with 7. The bottom row shows three defenses and their PLASTIK prices. Each occupies 2 × 2 cells. The ring shows horizontal reach during placement and when selected. Cover still blocks shots.
 
@@ -80,6 +80,10 @@ Select an idle bulldozer with 7. The bottom row shows three defenses and their P
 | O | Pillbox | 65 | 85 | 26 m | Fast ground defense at close range |
 
 These emplacements work automatically without a crew or a roster slot. Ground defenses also engage landed aircraft. They fire traveling rounds and can miss a target that changes direction. Computer commanders retain their existing construction priorities.
+
+Double-click a friendly AA gun, guard tower or pillbox to operate it. You can also select it and press Tab or click Possess. Move the mouse to aim, hold left mouse to fire, and hold right mouse for the 2× sight. Tab hands control back to the automatic gunner. Manual control uses no soldier or additional roster slot. Only one teammate can operate a defense at a time.
+
+The range ring and target categories govern automatic acquisition. In manual control you can aim freely at air or ground targets. The same gun cooldown applies and rounds still travel through the world. Destroying the defense returns its operator to command.
 
 ### Demolition
 

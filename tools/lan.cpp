@@ -57,9 +57,28 @@ static void Commands(Game& game)
 		}
 		break;
 	case 6360:
-		assert(std::ranges::any_of(m.buildings,[&](const auto& b) {
+	{
+		const auto site = std::ranges::find_if(m.buildings,[&](const auto& b) {
 			return b.health && unsigned(b.side)==m.Side() && Defense(b.type);
-		}));
+		});
+		assert(site!=m.buildings.end());
+		// Both teammates request the same mount. The first committed order wins.
+		game.Submit({Action::TakeDefense,int(site-m.buildings.begin())});
+		break;
+	}
+	case 6460:
+		assert(bool(m.pilots[m.Side()]->defense)!=bool(m.pilots[m.Side()+4]->defense));
+		if (m.Local().defense) game.Submit({Action::Input,Player::Aim|Player::Fire,-1,0,0,.48f});
+		break;
+	case 6570:
+		if (const auto* gun = m.LocalDefense())
+		{
+			assert(gun->gunner==&m.Local() && gun->nextShot>=m.ticks && game.UsingOptic());
+			game.Submit({Action::Release});
+		}
+		break;
+	case 6680:
+		assert(m.Strategic() && !m.pilots[m.Side()]->defense && !m.pilots[m.Side()+4]->defense);
 		break;
 	case 6700:
 		// Losing the host's HQ must leave the shared clock running.

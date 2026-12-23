@@ -22,7 +22,7 @@ struct MultiplayerOptions
 enum class Action : std::uint32_t
 {
 	Move, Patrol, Hold, Delete, Demolish, Supply, Train, Rally, Buy, Build,
-	Take, Release, Board, Equip, Jump, Crouch, Prone, Reload, Input, Shoot,
+	Take, TakeDefense, Release, Board, Equip, Jump, Crouch, Prone, Reload, Input, Shoot,
 	// Host-only messages.
 	Participants, Check, Welcome, Advance
 };

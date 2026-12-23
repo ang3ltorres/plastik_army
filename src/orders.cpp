@@ -1,5 +1,6 @@
 #include "game.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 bool Command::Valid() const
@@ -174,9 +175,18 @@ void Game::Execute(unsigned slot, Command command)
 	auto& player = *m.pilots[slot];
 	const unsigned side = unsigned(player.team);
 	if (m.armies[side].eliminated) return;
+	if (command.action==Action::TakeDefense)
+	{
+		if (m.TakeDefense(player,unsigned(command.arg)))
+		{
+			if (local) SyncControl();
+		}
+		else if (local) m.Notify("Defense unavailable or already occupied");
+		return;
+	}
 	if (command.action==Action::Take)
 	{
-		if (player.controlled>=0) return;
+		if (player.InControl()) return;
 		m.Take(player,command.arg);
 		if (player.controlled<0)
 		{
@@ -186,9 +196,11 @@ void Game::Execute(unsigned slot, Command command)
 		if (local) SyncControl();
 		return;
 	}
-	if (player.controlled>=0)
+	if (player.InControl())
 	{
-		const bool personal = !player.mounted || m.roster[unsigned(player.controlled)].Seat()>=2;
+		if (player.defense && command.action!=Action::Input && command.action!=Action::Shoot &&
+			command.action!=Action::Release) return;
+		const bool personal = !player.defense && (!player.mounted || m.roster[unsigned(player.controlled)].Seat()>=2);
 		switch (command.action)
 		{
 		case Action::Release:
@@ -196,7 +208,7 @@ void Game::Execute(unsigned slot, Command command)
 			{
 				if (flight.progress==1 && strategy.zoom<245)
 				{
-					strategy.center = m.Position(player.controlled);
+					strategy.center = player.defense ? m.buildings[*player.defense].point : m.Position(player.controlled);
 					strategy.Clamp();
 				}
 			}
@@ -210,7 +222,7 @@ void Game::Execute(unsigned slot, Command command)
 		case Action::Input:
 			player.buttons = unsigned(command.arg);
 			player.yaw = command.x;
-			player.pitch = command.z;
+			player.pitch = player.defense ? std::clamp(command.z,-1.45f,1.45f) : command.z;
 			break;
 		case Action::Shoot: player.trigger = true; break;
 		case Action::Reload:

@@ -45,8 +45,14 @@ void Game::DrawMission(const DrawContext& context)
 			const auto& job = *member.work;
 			DrawBuilding(context,map,job.type,job.point,TeamColor(member.soldier->team),Facing(unsigned(member.soldier->team),job.turns),true);
 		}
-	for (const auto& plant : m.buildings)
-		if (plant.health) DrawBuilding(context,map,plant.type,plant.point,TeamColor(Team(plant.side)),plant.facing,false,plant.gun);
+	// Hide the local roof and shield only for the last part of the camera flight.
+	const auto hidden = flight.Active() ? (flight.progress>.86f ? flight.defense : std::nullopt) : m.Local().defense;
+	for (std::size_t i=0;i<m.buildings.size();++i)
+	{
+		const auto& plant = m.buildings[i];
+		if (plant.health && hidden!=i)
+			DrawBuilding(context,map,plant.type,plant.point,TeamColor(Team(plant.side)),plant.facing,false,plant.gun);
+	}
 }
 
 void Game::DrawPanel(const DrawContext& context)
@@ -264,8 +270,9 @@ void Game::DrawPanel(const DrawContext& context)
 			const auto& b = m.buildings[*selectedBuilding];
 			if (const auto* gun = Defense(b.type))
 			{
-				std::snprintf(buf,sizeof buf,"%s   /   %s   /   %.0f m   /   %d HP",gun->name,
-					b.type==Structure::Turret ? "Air targets" : "Ground targets",double(gun->range),b.health);
+				std::snprintf(buf,sizeof buf,"%s   /   %s   /   %.0f m   /   %d HP   /   %s",gun->name,
+					b.type==Structure::Turret ? "Air targets" : "Ground targets",double(gun->range),b.health,
+					b.gunner ? "Occupied" : "Tab to operate");
 				text(mid,539,buf,gold);
 			}
 			else if (b.type==Structure::Depot)
@@ -360,7 +367,7 @@ void Game::DrawPanel(const DrawContext& context)
 			rect(mid-130,514,260,36,ink);
 			text(mid,521,buf,clear ? lime : amber);
 		}
-		if (m.Carrying(player.controlled))
+		if (player.controlled>=0 && m.Carrying(player.controlled))
 		{
 			const auto delta = map.flags[m.Side()].home-m.Position(player.controlled);
 			const float angle = std::remainder(std::atan2(delta.x,-delta.z)-player.yaw,6.2831853f);
@@ -370,11 +377,12 @@ void Game::DrawPanel(const DrawContext& context)
 			text(mid,521,buf,gold);
 		}
 		// A chase camera sits above the bore. Project its actual line of fire.
-		const auto seat = m.roster[unsigned(player.controlled)].Seat();
+		const auto* defense = m.LocalDefense();
+		const auto seat = vehicle ? m.roster[unsigned(player.controlled)].Seat() : 0u;
 		const bool split = vehicle && vehicle->crew[1] && vehicle->crew[1]->pilot;
 		const bool driverOnly = split && seat==0;
 		float x=mid, y=320;
-		if (HasGunControl() && !optic)
+		if (vehicle && HasGunControl() && !optic)
 		{
 			const auto target = VehicleRay().AimPoint(m);
 			const auto clip = [&](unsigned row) {
@@ -426,7 +434,10 @@ void Game::DrawPanel(const DrawContext& context)
 			rect(x-3,y-1,7,2,paper); rect(x,y-3,2,7,paper);
 		}
 		rect(0,570,width,70,ink);
-		if (vehicle && vehicle->Builder()) std::snprintf(buf,sizeof buf,"Bulldozer   /   HP %d   /   Tab to issue construction orders",vehicle->armor);
+		if (defense)
+			std::snprintf(buf,sizeof buf,"%s   /   HP %d/%d   /   %s",Defense(defense->type)->name,
+				defense->health,defense->MaxHealth(),m.ticks<defense->nextShot ? "Cycling" : "Ready");
+		else if (vehicle && vehicle->Builder()) std::snprintf(buf,sizeof buf,"Bulldozer   /   HP %d   /   Tab to issue construction orders",vehicle->armor);
 		else if (vehicle)
 		{
 			const char* role = !split ? "Drive + gun" : seat==0 ? "Driver" : seat==1 ? "Gunner" :
@@ -440,7 +451,7 @@ void Game::DrawPanel(const DrawContext& context)
 		else std::snprintf(buf,sizeof buf,"%s  HP %d/%d    /    %s   %d/%d    MAGS %d   %s",player.sarge ? "Sarge" : "Rifleman",player.health,player.MaxHealth(),
 			Spec(player.equipped_weapon).name,player.rounds,Spec(player.equipped_weapon).capacity,player.magazines,player.reload>0?"RELOAD":"");
 		title(mid,570,buf,lime);
-		text(mid,607,seat>=2 ? "1-7 weapons   Mouse aim   R reload   E exit after landing" :
+		text(mid,607,defense ? "Mouse aim   Left fire   Right sight   Tab command" : seat>=2 ? "1-7 weapons   Mouse aim   R reload   E exit after landing" :
 			seat==1 ? "Right sight   Left fire   R reload   E exit   Tab command" :
 			vehicle && vehicle->Builder() ? "Remote control   /   WASD drive   /   Tab command" :
 			driverOnly && !vehicle->Airborne() ? "W/S drive   A/D turn   E dismount   Tab command" :

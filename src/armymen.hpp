@@ -6,6 +6,7 @@
 #include <simplegl/physics.hpp>
 
 #include <array>
+#include <optional>
 
 class Tank;
 
@@ -102,6 +103,9 @@ public:
 	bool mounted{};
 	WeaponView& weapon_view;
 	int controlled = -1;
+	// Keep a building index because new construction can move the vector.
+	std::optional<std::size_t> defense;
+	bool InControl() const { return controlled>=0 || defense.has_value(); }
 	enum Button : unsigned { ForwardKey=1, Back=2, Left=4, Right=8, Sprint=16, Aim=32, Fire=64, Climb=128, Land=256 };
 	unsigned buttons{};
 	bool trigger{}, reloadRequested{};

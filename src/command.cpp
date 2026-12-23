@@ -133,6 +133,11 @@ void Game::ToggleControl(int index)
 	damageFlash = 0;
 	if (m.Strategic())
 	{
+		if (index<0 && selectedBuilding && Defense(m.buildings[*selectedBuilding].type))
+		{
+			Submit({Action::TakeDefense,int(*selectedBuilding)});
+			return;
+		}
 		if (index < 0)
 			for (int i = First(); i < First()+Mission::squad; ++i)
 				if (m.roster[unsigned(i)].selected && m.roster[unsigned(i)].Alive()) { index = i; break; }
@@ -145,7 +150,7 @@ void Game::SyncControl()
 {
 	auto& m = mission;
 	auto& player = m.Local();
-	vehicle = m.Strategic() ? nullptr : m.roster[unsigned(player.controlled)].tank;
+	vehicle = player.controlled<0 ? nullptr : m.roster[unsigned(player.controlled)].tank;
 	lookYaw = player.yaw;
 	lookPitch = player.pitch;
 	lastInput = {Action::Input,-1};
@@ -221,6 +226,8 @@ std::optional<Facility> Game::PickSite(Vec2 cursor) const
 
 void Game::CommandAction(int button)
 {
+	// Possession needs the current building selection, including on LAN.
+	if (button==5) { ToggleControl(); return; }
 	rotation = 0;
 	ClearBuildingSelection();
 	placement = Placement::None;
@@ -231,7 +238,6 @@ void Game::CommandAction(int button)
 	case 2: placement = Placement::Land; break;
 	case 3: Submit({Action::Supply}); break;
 	case 4: patrolOrder = !patrolOrder; break;
-	case 5: ToggleControl(); break;
 	case 6: placement = Placement::Garage; break;
 	case 7: placement = Placement::Airfield; break;
 	case 8: placement = Placement::Barracks; break;
@@ -528,7 +534,10 @@ bool Game::MissionEvent(const SDL_Event& event)
 	if (click)
 	{
 		const int id = Pick(mouse,0);
-		if (event.button.clicks >= 2 && id >= 0 && !PickSite(mouse) && !PickBuilding(mouse)) ToggleControl(id);
+		const auto building = event.button.clicks>=2 ? PickBuilding(mouse) : std::nullopt;
+		if (building && Defense(m.buildings[*building].type))
+			Submit({Action::TakeDefense,int(*building)});
+		else if (event.button.clicks>=2 && id>=0 && !PickSite(mouse) && !building) ToggleControl(id);
 		else { strategy.Stop(); dragStart = mouse; dragging = true; }
 	}
 	else if (dragging)
@@ -563,12 +572,14 @@ void Game::MissionStep(float dt)
 	auto& m = mission;
 	auto& player = m.Local();
 	const bool direct = !m.Strategic();
-	const int hp = vehicle ? vehicle->armor : player.health;
+	const auto defense = player.defense;
+	const auto health = [&] { return defense ? m.buildings[*defense].health : vehicle ? vehicle->armor : player.health; };
+	const int hp = health();
 	damageFlash = std::max(0.f,damageFlash-dt);
 	shot_effects.Update(m,dt);
 	if ((selectedSite && !m.armies[m.Side()].Site(*selectedSite).built) ||
 		(selectedBuilding && !m.buildings[*selectedBuilding].health)) ClearBuildingSelection();
-	if (direct && (vehicle ? vehicle->armor : player.health) < hp) damageFlash = 0.3f;
+	if (direct && health()<hp) damageFlash = 0.3f;
 	for (auto& impact : std::span(shot_effects.impacts).first(shot_effects.impact_count))
 	{
 		impact.variant = std::uniform_int_distribution<unsigned>(0,Impact::variants-1)(sound_random);
@@ -583,7 +594,7 @@ void Game::MissionStep(float dt)
 	if ((direct || vehicle) && m.Strategic())
 	{
 		SyncControl();
-		if (!m.armies[m.Side()].eliminated) m.Notify("Unit lost  /  returning to command");
+		if (!m.armies[m.Side()].eliminated) m.Notify(defense ? "Defense lost  /  returning to command" : "Unit lost  /  returning to command");
 		SDL_SetWindowRelativeMouseMode(window,false);
 	}
 	for (auto& shot : map.shots) AddShot(shot);

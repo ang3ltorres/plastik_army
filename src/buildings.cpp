@@ -234,6 +234,7 @@ void Mission::DamageBuilding(std::size_t index, int damage)
 	if (!b.health) return;
 	b.health = std::max(0,b.health-damage);
 	if (b.health) return;
+	if (b.gunner) Release(*b.gunner);
 	auto& force = armies[unsigned(b.side)];
 	map.physics.remove_kinematic_box(b.body);
 	map.Shatter(b.point,Team(b.side),b.type,b.facing,b.gun);
@@ -334,6 +335,7 @@ void Mission::Eliminate(unsigned side)
 	{
 		if (!b.health || unsigned(b.side)!=side) continue;
 		b.health = 0;
+		if (b.gunner) Release(*b.gunner);
 		map.physics.remove_kinematic_box(b.body);
 		map.Shatter(b.point,Team(side),b.type,b.facing,b.gun);
 		if (b.type==Structure::Generator) --generators[unsigned(Tile(b.point))];

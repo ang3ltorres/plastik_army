@@ -42,9 +42,10 @@ struct CameraFlight
 	float progress{}, turn{};
 	PlayerView destination{};
 	int actor = -1;
+	std::optional<std::size_t> defense;
 
 	bool Active() const { return progress>0 && progress<1; }
-	void Update(float dt, const StrategyCamera& camera, int controlled, PlayerView view);
+	void Update(float dt, const StrategyCamera& camera, int controlled, PlayerView view, std::optional<std::size_t> emplacement = {});
 	PlayerView View(const StrategyCamera& camera) const;
 	float Lens(float directFov) const;
 };

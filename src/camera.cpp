@@ -114,15 +114,16 @@ static float Ease(float t)
 	return t*t*t*(10+t*(6*t-15));
 }
 
-void CameraFlight::Update(float dt, const StrategyCamera& camera, int controlled, PlayerView view)
+void CameraFlight::Update(float dt, const StrategyCamera& camera, int controlled, PlayerView view, std::optional<std::size_t> emplacement)
 {
-	if (controlled<0)
+	if (controlled<0 && !emplacement)
 	{
 		progress = std::max(0.f,progress-dt/.9f);
 		return;
 	}
 	destination = view;
 	actor = controlled;
+	defense = emplacement;
 	// Unwrap mouse look across north while the camera is turning.
 	const auto yaw = std::atan2(view.direction.x,-view.direction.z);
 	if (progress==0 || progress==1) turn = 0;

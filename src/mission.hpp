@@ -53,6 +53,10 @@ struct Building
 	int health{};
 	std::size_t body{};
 	GunPose gun{};
+	Player* gunner{};
+	int nextShot{};
+	simplegl::Vec3 SightOrigin() const;
+	Shot Sight(float yaw, float pitch) const;
 	bool Production() const { return type>=Structure::Garage; }
 	int MaxHealth() const
 	{
@@ -149,7 +153,7 @@ struct Mission
 	static constexpr int squad = Map::teamSize;
 	enum class Phase { Briefing, Live, Paused, Victory, Defeat, Draw };
 	Phase phase = Phase::Briefing;
-	bool Strategic() const { return Local().controlled < 0; }
+	bool Strategic() const { return !Local().InControl(); }
 	bool Finished() const { return phase >= Phase::Victory; }
 	static constexpr int columns = 16, rows = 11;
 	std::array<int,columns*rows> owners;
@@ -212,6 +216,9 @@ struct Mission
 	bool Reinforce(int side);
 	void Supply(int side);
 	void Take(Player& player, int index);
+	bool TakeDefense(Player& player, std::size_t index);
+	const Building* LocalDefense() const { return Local().defense ? &buildings[*Local().defense] : nullptr; }
+	void Operate(Building& building);
 	void Release(Player& player);
 	void Board(Player& player);
 	void SetCrew(SquadMember& member, Tank* tank);
