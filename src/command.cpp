@@ -345,6 +345,29 @@ bool Game::MissionEvent(const SDL_Event& event)
 	}
 	if (m.phase != Phase::Live)
 	{
+		if (m.phase==Phase::Briefing && !multiplayer.Client())
+		{
+			if (code==SDL_SCANCODE_LEFT || code==SDL_SCANCODE_RIGHT)
+			{
+				const int count = int(std::size(difficulties));
+				m.difficulty = Difficulty((int(m.difficulty)+(code==SDL_SCANCODE_RIGHT ? 1 : count-1))%count);
+				return true;
+			}
+			if (click && event.button.button==SDL_BUTTON_LEFT)
+			{
+				int w,h;
+				SDL_GetWindowSize(window,&w,&h);
+				if (w<=0 || h<=0) return true;
+				const float x = event.button.x*Width()/float(w)-Width()/2;
+				const float y = event.button.y*640/float(h);
+				if (y>=379 && y<418 && std::abs(x)<290)
+				{
+					m.difficulty = Difficulty(int((x+290)/116));
+					return true;
+				}
+				if (y<429 || y>=473 || std::abs(x)>195) return true;
+			}
+		}
 		if (code == SDL_SCANCODE_ESCAPE)
 		{
 			if (m.phase!=Phase::Paused) return false;

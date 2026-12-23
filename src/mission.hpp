@@ -1,6 +1,7 @@
 #pragma once
 
 #include "map.hpp"
+#include "commander.hpp"
 #include <algorithm>
 #include <cstdint>
 #include <string>
@@ -200,7 +201,6 @@ struct Mission
 	void RefreshRoutes();
 	void DamageBuilding(std::size_t index, int damage);
 	void Strike(Team attacker, std::optional<std::size_t> body, simplegl::Vec3 hit, int damage, float blast);
-	void Rebuild(unsigned side);
 	void Defend(Building& turret);
 	void Eliminate(unsigned side);
 	void Casualty(unsigned id);
@@ -229,7 +229,9 @@ struct Mission
 	void SetParticipants(unsigned mask);
 	bool Captain(int i) const { return i%squad==0 && Human(unsigned(i/squad)); }
 	NavigationGrid tracks;
-	int ticks{}, nextWave = 45;
+	Difficulty difficulty = Difficulty::Normal;
+	std::array<Commander,4> commanders{};
+	int ticks{};
 	float noticeTime{};
 	std::string notice;
 
@@ -258,7 +260,6 @@ struct Mission
 	void Deploy(unsigned side, Recruitment order, simplegl::Vec3 point, simplegl::Vec3 rally);
 	bool YardClear(simplegl::Vec3 yard, VehicleKind kind) const;
 	bool Purchase(int side, VehicleKind kind, simplegl::Vec3 point, bool preview = false);
-	bool Reinforce(int side);
 	void Supply(int side);
 	void Take(Player& player, int index);
 	bool TakeDefense(Player& player, std::size_t index);

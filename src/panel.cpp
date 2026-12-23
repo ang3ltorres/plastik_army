@@ -654,12 +654,24 @@ void Game::DrawPanel(const DrawContext& context)
 		}
 		else
 		{
-			text(mid,218,"Gates open after 5 minutes. Build a hill HQ and hold it for 4.",paper);
-			text(mid,249,"Lose your home HQ and you are out. Longest hold wins at 20 min.",lime);
-			text(mid,293,"Right drag pan   /   Middle orbit   /   Both steer   /   Wheel zoom");
-			text(mid,322,"8 trucks   /   Right click salvage   /   J auto   /   M show hill");
-			text(mid,351,"C to play as Sarge   /   Double click any unit   /   Tab returns");
-			text(mid,380,"HQ trains dozers. Press 7 to select one, K to claim the hill.",gold);
+			text(mid,207,"Gates open at 5 min. Build a hill HQ and hold it for 4 min.",paper);
+			text(mid,233,"Protect your home HQ. Longest hold wins at 20 min.",lime);
+			text(mid,269,"Right drag pan   /   Middle orbit   /   Wheel zoom   /   M summit");
+			text(mid,294,"8 trucks   /   Right click salvage   /   J auto   /   C Sarge");
+			text(mid,319,"Double click to possess   /   Tab returns to command");
+			text(mid,344,"Train dozers at HQ.   7 select   /   L walls   /   K hill HQ",gold);
+			if (m.phase==Phase::Briefing)
+			{
+				for (unsigned i=0;i<std::size(difficulties);++i)
+				{
+					const bool chosen = unsigned(m.difficulty)==i;
+					const float x = mid-290+116*float(i);
+					rect(x+1,379,114,39,chosen ? gold : Color{35,56,65});
+					text(x+58,387,difficulties[i],chosen ? ink : paper);
+				}
+			}
+			else text(mid,384,"Click a building to train   /   F resupply   /   H stop");
+
 		}
 		rect(mid-195,429,390,44,lime);
 		text(mid,439,multiplayer.Online() ? multiplayer.Status(*this) : m.Finished() ? "Enter   /   Play again" : m.phase == Phase::Paused ? "Esc or Enter resume   /   F5 reset" : "Enter   /   Start mission",ink);

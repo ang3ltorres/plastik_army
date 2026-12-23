@@ -1,0 +1,327 @@
+#include "mission.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+using simplegl::Vec3;
+
+// Difficulty changes planning cadence and priorities. Every commander uses
+// the same queues, build rules, weapons and finite stock as a human player.
+struct Strategy
+{
+	int reaction, firstOrder, construction, infantry, armor, advance;
+	int trucks, formation, garrison, reserve, claimDelay;
+};
+
+static constexpr Strategy plans[]{
+	{9,30,44,44,120,250, 1, 8,3, 25,65},
+	{6,16,30,32, 96,200, 1,12,3, 45,34},
+	{4, 4,16,21, 65,145, 2,18,3, 80,10},
+	{2, 1, 9,15, 52,105, 3,23,4,100, 4},
+	{1, 0, 5,11, 38, 78, 3,28,4,115, 0}
+};
+static_assert(std::size(plans)==std::size(difficulties));
+
+static float Distance(Vec3 a, Vec3 b)
+{
+	return std::hypot(a.x-b.x,a.z-b.z);
+}
+
+// Snapshot once per decision. Counts include queued units so several factories
+// cannot independently order the same last truck or construction crew.
+struct Report
+{
+	int trucks{}, dozers{}, guns{}, fighters{}, air{}, heavy{}, wounded{}, empty{};
+	int invaders{}, threat = -1, nearHill{}, siege{}, enemyAir{};
+	bool building{}, claiming{};
+	std::array<int,unsigned(Structure::HQ)+1> bases{};
+	std::array<int,std::size(infantry)> roles{};
+
+	void Count(VehicleKind kind)
+	{
+		if (kind==VehicleKind::Truck) ++trucks;
+		else if (kind==VehicleKind::Bulldozer) ++dozers;
+		else
+		{
+			++fighters;
+			++guns;
+			if (kind==VehicleKind::Huey || kind==VehicleKind::Plane) ++air;
+		}
+	}
+
+	Report(const Mission& m, unsigned side)
+	{
+		const auto home = Map::Home(side);
+		float nearest = 60;
+		for (const auto& b : m.buildings)
+			if (b.health && unsigned(b.side)==side) ++bases[unsigned(b.type)];
+		for (unsigned i=0;i<m.roster.size();++i)
+		{
+			const auto& u = m.roster[i];
+			if (!u.Alive() || u.Passenger()) continue;
+			const auto at = u.Position();
+			if (i/Mission::squad!=side)
+			{
+				if (u.tank && !u.tank->Armed()) continue;
+				const float range = Distance(at,home);
+				if (u.tank && u.tank->Airborne() && range<125) ++enemyAir;
+				if (range<60) ++invaders;
+				if (range<nearest) { nearest = range; threat = int(i); }
+				continue;
+			}
+			if (u.tank)
+			{
+				Count(u.tank->kind);
+				if (u.work)
+				{
+					building = true;
+					claiming = u.work->type==Structure::HQ;
+				}
+				if (u.tank->armor*2<u.tank->spec.armor) ++wounded;
+				if (!u.tank->Armed()) continue;
+				if (!u.tank->magazines && !u.tank->shells && !u.tank->reload) ++empty;
+			}
+			else
+			{
+				const auto& soldier = u.Actor();
+				++roles[unsigned(soldier.rank)];
+				++fighters;
+				if (soldier.health*2<=soldier.MaxHealth()) ++wounded;
+				if (!soldier.rounds && !soldier.magazines && !soldier.reload) ++empty;
+			}
+			if (Distance(at,Yard::summit)<48) ++nearHill;
+		}
+		for (const auto& site : m.armies[side].sites)
+			for (const auto& item : site.queue)
+			{
+				if (item.vehicle) Count(*item.vehicle);
+				else if (!item.upgrade) { ++roles[unsigned(item.rank)]; ++fighters; }
+			}
+		heavy = roles[unsigned(Rank::Bazooka)]+roles[unsigned(Rank::Mortar)];
+		siege = heavy+guns;
+	}
+
+	bool Has(Structure type) const { return bases[unsigned(type)]>0; }
+};
+
+// Search outward from an intended function of the base. Production faces
+// the battlefield, defenses cover the mouth of the road, and logistics stay
+// behind it. Rotate this layout into each of the four different home frames.
+static bool Place(Mission& m, unsigned side, Structure type, float lateral, float advance)
+{
+	auto& force = m.armies[side];
+	if (force.plastik<Cost(type)) return false;
+	const auto facing = Facing(side,0);
+	const auto f = Front(facing), r = Front(facing+1);
+	const auto target = Snap(Map::Home(side)+f*advance+r*lateral,type);
+	const int tile = Mission::Tile(target);
+	if (tile<0) return false;
+	if (m.owners[unsigned(tile)]<0 && force.plastik>=Cost(type)+25)
+		m.Buy(int(side),target);
+	for (int radius=0;radius<=8;++radius)
+		for (int x=-radius;x<=radius;++x)
+			for (int z=-radius;z<=radius;++z)
+			{
+				if (std::max(std::abs(x),std::abs(z))!=radius) continue;
+				const auto p = target+r*float(4*x)+f*float(4*z);
+				// Keep an open corridor for the bulldozer and returning loads.
+				if (std::abs(simplegl::dot(p,r))<HalfFootprint(type)+3) continue;
+				if (m.Build(int(side),p,type)) return true;
+			}
+	return false;
+}
+
+static bool Develop(Mission& m, unsigned side, const Report& report, int age, int spare)
+{
+	const auto skill = m.difficulty;
+	const auto& force = m.armies[side];
+	if (!report.Has(Structure::Barracks)) return Place(m,side,Structure::Barracks,-12,12);
+	if (!force.depotsBuilt) return Place(m,side,Structure::Depot,-16,-8);
+	if (skill==Difficulty::VeryEasy) return false;
+	if (!report.Has(Structure::Garage) && spare>=95 && age>38)
+		if (Place(m,side,Structure::Garage,30,-2)) return true;
+	if (!report.Has(Structure::Tower) && spare>=75 && (age>80 || report.invaders))
+		if (Place(m,side,Structure::Tower,16,26)) return true;
+	if (skill<Difficulty::Normal) return false;
+	if (!report.Has(Structure::Turret) && report.enemyAir && spare>=85)
+		if (Place(m,side,Structure::Turret,-14,26)) return true;
+	if (!report.Has(Structure::Airfield) && spare>=115 && age>110)
+		if (Place(m,side,Structure::Airfield,-30,-2)) return true;
+	if (!report.Has(Structure::Clinic) && spare>=100 && age>140)
+		if (Place(m,side,Structure::Clinic,28,16)) return true;
+	if (!report.Has(Structure::Wall) && age>165 && age<235 && spare>=90)
+	{
+		const unsigned facing = Facing(side,0);
+		const auto corner = Map::Home(side)+Front(facing)*28-Front(facing+1)*18;
+		if (m.Build(int(side),corner,Structure::Wall,false,{},0,3)) return true;
+	}
+	if (skill>=Difficulty::Hard && !report.Has(Structure::Pillbox) && age>165 && spare>=100)
+		return Place(m,side,Structure::Pillbox,-26,24);
+	return false;
+}
+
+static Rank ChooseRecruit(const Commander& bot, const Report& report, bool advanced, bool attacking)
+{
+	if (!advanced) return bot.infantryOrders%3==1 ? Rank::Grenadier : Rank::Grunt;
+	if (report.heavy==0) return Rank::Bazooka;
+	if (attacking && !report.roles[unsigned(Rank::Mortar)]) return Rank::Mortar;
+	if (!report.roles[unsigned(Rank::Gunner)]) return Rank::Gunner;
+	if (!report.roles[unsigned(Rank::Sniper)]) return Rank::Sniper;
+	constexpr Rank rotation[]{Rank::Grunt,Rank::Bazooka,Rank::Gunner,Rank::Grunt,Rank::Mortar,Rank::Grenadier,Rank::Sniper};
+	return rotation[(bot.infantryOrders+bot.doctrine)%std::size(rotation)];
+}
+
+static void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strategy& plan, const Report& report, int age)
+{
+	auto& force = m.armies[side];
+	auto& hq = force.Site(Facility::HQ);
+	auto& barracks = force.Site(Facility::Barracks);
+	const int id = int(side);
+	if (!hq.built) return;
+	const bool attack = m.Open() && m.King()!=id;
+	const bool claim = attack && m.hill<0;
+	const int claimCost = Cost(Structure::HQ);
+	// Economic recovery comes first. A truck is the only source of income.
+	if (hq.queue.empty() && force.HasSlot())
+	{
+		if (!report.trucks)
+		{
+			m.Purchase(id,VehicleKind::Truck,hq.rally);
+			return;
+		}
+		if (!report.dozers)
+		{
+			m.Purchase(id,VehicleKind::Bulldozer,hq.rally);
+			return;
+		}
+		if (report.trucks<plan.trucks && age<540 && force.plastik>125)
+			m.Purchase(id,VehicleKind::Truck,hq.rally);
+		else if (m.difficulty>=Difficulty::Hard && report.dozers==1 && age>190 && force.plastik>240)
+			m.Purchase(id,VehicleKind::Bulldozer,hq.rally);
+	}
+	const int reserve = claim && !report.claiming ? claimCost+45 : plan.reserve;
+	// Stage a construction crew just below the ramp. On the higher settings
+	// wait for an escort before sending another dozer into an occupied ring.
+	if (auto* builder=m.Builder(side); builder && !report.claiming)
+	{
+		if (claim && age>=Mission::openTime+plan.claimDelay && force.plastik>=claimCost &&
+			(m.difficulty<Difficulty::Hard || report.nearHill || age<Mission::openTime+15 || report.fighters<=2))
+		{
+			if (m.Build(id,Yard::summit,Structure::HQ)) bot.nextSquads = 0;
+		}
+		else if (!m.Open() && age>=Mission::openTime-32 && m.difficulty>=Difficulty::Normal)
+		{
+			const auto post = m.Ground(Front(Facing(side,0))*-78+Front(Facing(side,1))*6,true);
+			if (builder->order.goal!=post) builder->order = {post};
+		}
+		else if (!report.building && m.ticks>=bot.nextBuild && (!claim || report.fighters>5))
+		{
+			const bool built = Develop(m,side,report,age,force.plastik-reserve);
+			bot.nextBuild = m.ticks+60*(built ? plan.construction : std::max(plan.reaction,5));
+		}
+	}
+
+	if (force.boost<=0 && force.plastik>=reserve+30 && (report.empty || report.wounded>=2))
+		m.Supply(id);
+	if (!barracks.built) return;
+	if (m.difficulty>=Difficulty::Easy && !barracks.upgraded && barracks.queue.empty() &&
+		report.fighters>=4 && age>=(m.difficulty==Difficulty::Easy ? 175 : 73) && force.plastik>=reserve+125)
+		m.Upgrade(side);
+	if (!force.HasSlot() || report.fighters>=plan.formation) return;
+
+	if (m.ticks>=bot.nextVehicle && report.guns<1+report.fighters/4 && force.plastik>=reserve+55)
+	{
+		const bool fly = force.Site(Facility::Airfield).built && report.air<report.guns/2+1 &&
+			(bot.vehicleOrders+bot.doctrine)%3!=0;
+		const auto kind = fly ? ((bot.vehicleOrders+bot.doctrine)%2 ? VehicleKind::Huey : VehicleKind::Plane) :
+			report.siege && (bot.vehicleOrders+bot.doctrine)%3==0 ? VehicleKind::Jeep : VehicleKind::Tank;
+		auto& site = force.Site(Factory(kind));
+		if (site.built && site.queue.empty() && force.plastik>=reserve+fleet[unsigned(kind)].price &&
+			m.Purchase(id,kind,site.rally))
+		{
+			++bot.vehicleOrders;
+			bot.nextVehicle = m.ticks+plan.armor*60;
+		}
+	}
+	if (m.ticks<bot.nextRecruit || !barracks.queue.empty()) return;
+	auto role = ChooseRecruit(bot,report,barracks.upgraded,attack);
+	const int budget = force.plastik-(report.fighters<4 ? (report.trucks ? 0 : 45) : reserve);
+	if (Spec(role).price>budget) role = Rank::Grunt;
+	if (Spec(role).price<=budget && m.Recruit(id,role))
+	{
+		++bot.infantryOrders;
+		bot.nextRecruit = m.ticks+plan.infantry*60;
+	}
+}
+
+// Use common approach cells for members of the same formation. The last
+// few meters split into individual positions and leave a lane for trucks.
+static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy& plan, const Report& report, int age)
+{
+	const auto facing = Facing(side,0);
+	const auto f = Front(facing), r = Front(facing+1);
+	const auto home = Map::Home(side);
+	const bool holding = m.King()==int(side);
+	const bool threatened = report.threat>=0;
+	const int defend = threatened ? std::min(report.fighters,report.invaders*2+plan.garrison) :
+		report.fighters>5 ? plan.garrison : report.fighters>2 ? 1 : 0;
+	const unsigned neighbor = (side<2 ? 2u : 0u)+((side+bot.doctrine/2)%2);
+	const bool raid = m.difficulty>=Difficulty::Hard && report.fighters>=9 && !holding &&
+		!m.armies[neighbor].eliminated && age>plan.advance && age<Mission::openTime-35;
+	int count = 0;
+	for (unsigned slot=0;slot<Mission::squad;++slot)
+	{
+		auto& u = m.roster[side*Mission::squad+slot];
+		if (!u.Alive() || u.pilot || u.Passenger() || (u.tank && !u.tank->Armed())) continue;
+		const bool vehicle = u.tank;
+		const auto lane = r*((count%2 ? -1.f : 1.f)*(4+4*float((count/2)%4)));
+		const bool guard = count<defend && (slot!=0 || threatened || !m.Open());
+		Vec3 anchor{};
+		int building = -1, focus = -1;
+		if (guard && threatened)
+		{
+			focus = report.threat;
+			anchor = m.Position(focus);
+		}
+		else if (guard || age<plan.advance)
+			anchor = home+f*(24+float(count/5)*7);
+		else if (raid && count>=defend && count<defend+3)
+		{
+			const auto& base = m.armies[neighbor].Site(Facility::HQ);
+			anchor = base.point+Front(Facing(neighbor,0))*20;
+			building = int(base.building);
+		}
+		else if (!m.Open())
+			anchor = f*(-78.f-float((count/5)%3)*6);
+		else
+		{
+			const bool ranged = !vehicle && (u.soldier->rank==Rank::Mortar || u.soldier->rank==Rank::Sniper);
+			const float standoff = holding ? 22.f : ranged ? 38.f : vehicle ? 26.f : 16.f;
+			anchor = f*(-standoff-float((count/5)%2)*5);
+			if (!holding) building = m.hill;
+		}
+		auto target = anchor+lane;
+		if (vehicle && u.tank->Airborne()) target = anchor+lane*1.5f;
+		const auto goal = m.Ground(target,vehicle);
+		const auto& grid = vehicle ? m.tracks : m.map.navigation;
+		if (u.order.goal!=goal || u.order.structure!=building || u.order.focus!=focus)
+		{
+			u.order = {goal,u.Position(),focus};
+			u.order.structure = building;
+			u.order.approach = grid.Index(m.Ground(anchor,vehicle));
+		}
+		++count;
+	}
+	bot.nextSquads = m.ticks+60*(threatened ? plan.reaction : plan.reaction*2);
+}
+
+void Commander::Update(Mission& m, unsigned side)
+{
+	const auto& plan = plans[unsigned(m.difficulty)];
+	const int age = m.ticks/60;
+	nextThink = m.ticks+plan.reaction*60;
+	if (age<plan.firstOrder) return;
+	const Report report(m,side);
+	ProduceArmy(m,*this,side,plan,report,age);
+	if (m.ticks>=nextSquads || report.invaders) DirectArmy(m,*this,side,plan,report,age);
+}

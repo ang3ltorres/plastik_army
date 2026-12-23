@@ -356,29 +356,6 @@ void Mission::Strike(Team attacker, std::optional<std::size_t> body, Vec3 hit, i
 	}
 }
 
-void Mission::Rebuild(unsigned side)
-{
-	auto& force = armies[side];
-	auto& hq = force.Site(Facility::HQ);
-	if (hq.built && !force.builders && hq.queue.empty())
-	{
-		Purchase(int(side),VehicleKind::Bulldozer,hq.rally);
-		return;
-	}
-	if (!Builder(side)) return;
-	const auto home = Map::Home(side);
-	const auto type = !force.sites[0].built ? Structure::Barracks :
-		!force.depotsBuilt ? Structure::Depot : Structure::Clinic;
-	if (type==Structure::Clinic) return;
-	const auto preferred = type==Structure::Barracks ? Vec3{home.x<0 ? -127.f : 127.f,0,home.z<0 ? -99.f : 99.f} :
-		Vec3{home.x<0 ? -154.f : 154.f,0,home.z<0 ? -100.f : 100.f};
-	if (owners[unsigned(Tile(preferred))]<0) Buy(int(side),preferred);
-	if (std::ranges::find(owners,int(side))==owners.end()) Buy(int(side),home);
-	if (Build(int(side),preferred,type)) return;
-	for (int tile=0;tile<int(owners.size());++tile)
-		if (owners[unsigned(tile)]==int(side) && Build(int(side),Center(tile),type)) return;
-}
-
 // Losing the HQ retires the whole faction in one simulation step. Keep
 // building and roster indices stable for in-flight orders and LAN replay.
 void Mission::Eliminate(unsigned side)

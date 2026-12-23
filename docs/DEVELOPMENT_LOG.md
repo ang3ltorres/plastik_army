@@ -188,3 +188,7 @@ A local six-axis Jolt spring now receives the impulse at the firing point. Tanks
 ### Drag-to-build defenses
 
 Converted the local straight sandbag prop. Select an idle bulldozer, press L and drag a row or column on owned ground. A single click honors the R rotation. The preview shows all cells and their total cost. The server reserves the row, then the dozer builds one section at a time from a reachable side. H refunds the unfinished portion. Verified eight sections costing 96 PLASTIK via SDL events, refused an occupied run, breached the wall and canceled the next order after one section. The test also confirmed that demolishing a plot's last wall returns the plot to neutral.
+
+### Commander baseline
+
+Replaced timed purchases and tabletop coordinates with a per-side economy report, rebuilding priorities, construction search, specialist and vehicle production, home reserves and assaults. The five host-selectable levels share the human economy. Left/right or the briefing buttons choose the level. Played a full 20-minute simulation per level at seed 123. At gate opening Normal had 16–20 units per side and all four teams had a garage, upgraded barracks and airfield. Found late-match issues with trucks trying to reach isolated depot approaches and the last reserves being spent too soon. These are the next tuning targets.

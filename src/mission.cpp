@@ -422,33 +422,7 @@ void Mission::Deliver(unsigned side, ProductionSite& site, float dt)
 	else Deploy(side,order,point,site.rally);
 	site.queue.erase(site.queue.begin());
 	site.production = site.queue.empty() ? 0.f : float(site.queue.front().Seconds());
-	if (!Human(side) && ticks>=45*60) Plan();
-}
-
-bool Mission::Reinforce(int side)
-{
-	auto& force = armies[unsigned(side)];
-	if (!force.HasSlot()) return false;
-	const auto kind = VehicleKind((unsigned(side)+unsigned(force.purchases))%4);
-	auto& site = force.Site(Factory(kind));
-	if (!site.built)
-	{
-		const auto home = Map::Home(unsigned(side));
-		const auto type = Factory(kind)==Facility::Garage ? Structure::Garage : Structure::Airfield;
-		if (!Builder(unsigned(side))) return false;
-		const float x = home.x<0 ? -127.f : 127.f;
-		const float z = home.z<0 ? -1.f : 1.f;
-		// Extend along the side lane. Either factory may be the first one.
-		for (float row : {58.f,38.f,18.f})
-		{
-			const Vec3 pad{x,0,z*row};
-			const int tile = Tile(pad);
-			if (owners[unsigned(tile)]<0 && !Buy(side,pad)) break;
-			if (Build(side,pad,type)) return true;
-		}
-		return false;
-	}
-	return Purchase(side,kind,site.rally);
+	commanders[side].nextSquads = 0;
 }
 
 bool Mission::Recruit(int side, Rank rank)
@@ -556,21 +530,12 @@ void Mission::Capture()
 
 void Mission::Plan()
 {
-	for (unsigned side=0;side<armies.size();++side)
+	// Major changes wake all commanders, staggered over four simulation ticks.
+	for (unsigned i=0;i<commanders.size();++i)
 	{
-		if (Human(side) || armies[side].eliminated) continue;
-		const auto forward = Front(Facing(side,0)), right = Front(Facing(side,1));
-		for (unsigned slot=0;slot<squad;++slot)
-		{
-			auto& u = roster[side*squad+slot];
-			if (!u.Alive() || u.Passenger() || (u.tank && !u.tank->Armed())) continue;
-			const auto offset = right*(float(slot%5)*4-8);
-			const auto goal = slot==2 ? Map::Home(side)+forward*30 :
-				forward*(Open() ? -17.f : -82.f)+offset;
-			u.order = {Ground(goal,u.tank!=nullptr)};
-			if (Open() && slot!=2 && King()!=int(side)) u.order.structure = hill;
-		}
-		if (Open() && hill<0 && Builder(side)) Build(int(side),Yard::summit,Structure::HQ);
+		auto& bot = commanders[i];
+		bot.nextSquads = 0;
+		bot.nextThink = ticks+1+int(i);
 	}
 }
 
@@ -897,32 +862,9 @@ void Mission::Tick(float dt)
 		Produce(side,dt);
 	}
 	if (ticks%300 == 0) ServiceClinics();
-	// Builders spend the opening grace period establishing the AI bases.
-	if (ticks==1 || ticks%300==0)
-		for (unsigned side=0;side<4;++side) if (!Human(side) && !armies[side].eliminated) Rebuild(side);
-	if (ticks == nextWave*60)
-	{
-		nextWave += 45;
-		for (int side=0; side<4; ++side)
-		{
-			if (Human(unsigned(side)) || armies[unsigned(side)].eliminated) continue;
-			auto& force = armies[unsigned(side)];
-			if (!force.sites[0].built || force.sites[0].production>0) continue;
-			if (force.strength>=5 && force.purchases < force.strength/5 && Reinforce(side)) continue;
-			if (force.HasSlot() && (force.strength<5 || ticks%8100!=0)) Recruit(side);
-			else if (force.plastik >= 90)
-			{
-				for (int i=0; i<int(owners.size()); ++i)
-					if (Buy(side,Center(i)))
-					{
-						Build(side,Center(i),force.depotsBuilt >= 3 ? Structure::Clinic : Structure::Depot);
-						break;
-					}
-			}
-			else Supply(side);
-		}
-		Plan();
-	}
+	for (unsigned side=0;side<armies.size();++side)
+		if (!Human(side) && !armies[side].eliminated && ticks>=commanders[side].nextThink)
+			commanders[side].Update(*this,side);
 	for (auto& pilot : pilots) if (pilot->controlled>=0) pilot->Tick(dt);
 	for (int i = 0; i < int(roster.size()); ++i)
 	{

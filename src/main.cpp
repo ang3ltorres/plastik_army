@@ -63,14 +63,17 @@ int main(int argc, char** argv)
 	}
 	try
 	{
+		Difficulty difficulty = Difficulty::Normal;
 		for (;;)
 		{
 			Game game(options, mute);
 			game.cheats = cheats;
+			game.mission.difficulty = difficulty;
 			if (options.mode == MultiplayerOptions::Mode::Host)
 				std::printf("LAN host listening on UDP port %u for up to %zu players.\n",
 					static_cast<unsigned>(options.port), Multiplayer::capacity);
 			game.Run();
+			difficulty = game.mission.difficulty;
 			if (!game.restart) break;
 		}
 	}

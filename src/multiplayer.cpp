@@ -8,7 +8,7 @@
 #include <stdexcept>
 
 using Event = simplegl::NetworkEvent;
-static constexpr unsigned protocol = 0x4b4f5404;
+static constexpr unsigned protocol = 0x4b4f5405;
 static constexpr unsigned maxTick = Mission::limit*60;
 
 // Same-build Linux LAN. Fixed-width, padding-free records, never pointers,
@@ -36,6 +36,12 @@ void Game::Start(unsigned seed)
 	map.rifle_random.seed(seed+1);
 	map.debrisRandom.seed(seed+2);
 	sound_random.seed(seed+3);
+	for (unsigned side=0;side<mission.commanders.size();++side)
+	{
+		auto& bot = mission.commanders[side];
+		bot.nextThink = int(side)+1;
+		bot.doctrine = (seed+side)%4;
+	}
 	mission.phase = Mission::Phase::Live;
 	strategy.center = Map::Home(mission.Side()) + Front(Facing(mission.Side(),0))*8;
 	strategy.zoom = strategy.targetZoom = 96;
@@ -114,7 +120,12 @@ void Multiplayer::Receive(Game& game, const Event& event)
 			if (item.tick<through) throw std::runtime_error("Invalid LAN clock");
 			connected = cmd.selection;
 			through = item.tick;
-			if (cmd.arg && !started) game.Start(seed);
+			if (!started)
+			{
+				if (unsigned(cmd.target)>=std::size(difficulties)) throw std::runtime_error("Invalid host difficulty");
+				m.difficulty = Difficulty(cmd.target);
+				if (cmd.arg) game.Start(seed);
+			}
 			continue;
 		}
 		if (item.tick<through || (!history.empty() && item.tick<history.back().tick) ||
@@ -148,7 +159,7 @@ void Multiplayer::Publish(const Game& game)
 			peer.sent += batch.size();
 		}
 		const auto limit = peer.sent<history.size() ? history[peer.sent].tick : cursorTick;
-		Send(*transport,i,Record{limit,0,{Action::Advance,int(started),0,connected}});
+		Send(*transport,i,Record{limit,0,{Action::Advance,int(started),int(game.mission.difficulty),connected}});
 	}
 	transport->flush();
 }
@@ -159,6 +170,7 @@ static unsigned Checksum(const Mission& m)
 {
 	unsigned sum = 2166136261u;
 	const auto add = [&](unsigned v) { sum = (sum^v)*16777619u; };
+	add(unsigned(m.difficulty));
 	for (const auto& army : m.armies)
 	{
 		add(army.eliminated); add(unsigned(army.sargeWait*60));
