@@ -839,7 +839,7 @@ void Game::MissionStep(float dt)
 		auto& pilot = *ptr;
 		if (pilot.controlled<0) continue;
 		auto& member = m.roster[unsigned(pilot.controlled)];
-		if (member.Passenger()) continue;
+		if (member.Passenger() || member.soldier->facility>=0) continue;
 		if (auto* tank = member.tank) DriveTank(pilot,*tank,dt);
 		else
 		{

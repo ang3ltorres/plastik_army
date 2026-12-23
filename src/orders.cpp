@@ -65,7 +65,7 @@ void Game::Formation(int side, Command command)
 	int n = 0;
 	const auto chosen = [&](int i) {
 		const auto& u = m.roster[unsigned(i)];
-		return (command.Mask() & (1ULL<<(i%Mission::squad))) && u.Alive() && !u.pilot && !u.Passenger();
+		return (command.Mask() & (1ULL<<(i%Mission::squad))) && u.Alive() && !u.pilot && !u.Passenger() && u.soldier->facility<0;
 	};
 	for (int i=side*Mission::squad;i<(side+1)*Mission::squad;++i)
 		if (chosen(i)) ++n;
@@ -123,7 +123,7 @@ static void StrategicOrder(Game& game, int side, Command command)
 		for (int i=0;i<Mission::squad;++i)
 		{
 			auto& u = m.roster[unsigned(side*Mission::squad+i)];
-			if (!(command.Mask() & (1ULL<<i)) || u.pilot || u.Passenger() || !u.Alive()) continue;
+			if (!(command.Mask() & (1ULL<<i)) || u.pilot || u.Passenger() || !u.Alive() || u.soldier->facility>=0) continue;
 			u.LeaveWork();
 			if (u.tank && u.tank->Collector()) u.tank->haul = {.automatic=false};
 			u.order = {u.Position()};

@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
-#include <numbers>
 
 using simplegl::Vec3;
 
@@ -100,6 +99,38 @@ static float DistanceSquared(Vec3 from, const Pickup& target)
 	return x*x+z*z;
 }
 
+// The deck crosses the painted front. Prefer entering from the right.
+// A blocked side can still serve a truck backing out of the open end.
+struct Lane { Vec3 entry, exit; };
+static std::optional<Lane> DepotLane(Mission& m, const Building& depot, Vec3 from)
+{
+	auto& grid = m.tracks;
+	const auto center = depot.point+Front(depot.facing)*4;
+	const auto right = Front(depot.facing+1);
+	const auto& routes = grid.Distances(grid.Index(grid.NearestOpen(from)));
+	const auto gate = [&](float sign) -> std::optional<Vec3> {
+		// The truck grid includes the depot's own turning clearance.
+		// Use the tighter grid for the last straight stretch to its deck.
+		const auto ramp = center+right*(8*sign);
+		const auto& ground = m.map.navigation;
+		if (!Yard::Contains(ramp) || ground.blocked[unsigned(ground.Index(ramp))]) return {};
+		for (float side : {12.f,14.f,10.f})
+			for (float offset : {0.f,2.f,-2.f,4.f})
+			{
+				const auto point = center+right*(side*sign)+Front(depot.facing)*offset;
+				const int cell = grid.Index(point);
+				if (Yard::Contains(point) && routes[unsigned(cell)]<=anyRoute && !grid.blocked[unsigned(cell)] &&
+					ground.ClearSegment(ramp,point))
+					return grid.Position(cell);
+			}
+		return {};
+	};
+	const auto a = gate(1), b = gate(-1);
+	if (a) return Lane{*a,b.value_or(*a)};
+	if (b) return Lane{*b,*b};
+	return {};
+}
+
 static int NearestDepot(Mission& mission, const Tank& truck, bool manual)
 {
 	const auto here = truck.patrol.position;
@@ -112,7 +143,7 @@ static int NearestDepot(Mission& mission, const Tank& truck, bool manual)
 		const Pickup receiver{0,0,b.point,{b.Radius(),0,b.Radius()}};
 		const float distance = DistanceSquared(here,receiver);
 		if (distance>=nearest) continue;
-		if (manual ? receiver.Distance(here)>=8.f : !Approach(mission.tracks,here,receiver)) continue;
+		if ((manual && receiver.Distance(here)>=8.f) || !DepotLane(mission,b,here)) continue;
 		nearest = distance;
 		depot = int(i);
 	}
@@ -183,7 +214,7 @@ void Mission::Dispatch(unsigned side, std::uint64_t mask, int source, int buildi
 	{
 		auto& member = roster[side*squad+slot];
 		auto* truck = member.tank;
-		if (!(mask & (1ULL<<slot)) || !member.Alive() || !truck || !truck->Collector() || member.pilot) continue;
+		if (!(mask & (1ULL<<slot)) || !member.Alive() || !truck || !truck->Collector() || member.pilot || member.soldier->facility>=0) continue;
 		const bool unload = truck->cargo==Tank::capacity || (building>=0 && truck->cargo>0);
 		truck->haul = {.assigned=source,.stop=building,.returning=unload};
 		member.order = {member.Position()};
@@ -288,27 +319,21 @@ void Mission::Haul(SquadMember& driver)
 			if (!manual) driver.order = {};
 		}
 		const auto& b = buildings[unsigned(h.stop)];
-		const Pickup receiver{0,0,b.point,{b.Radius(),0,b.Radius()}};
-		if (!manual && (!driver.order.commanded || tracks.blocked[unsigned(tracks.Index(driver.order.goal))]))
+		if (manual || !driver.order.commanded || tracks.blocked[unsigned(tracks.Index(driver.order.goal))])
 		{
-			const auto bay = Approach(tracks,here,receiver);
-			if (!bay) { h.stop = -1; return; }
-			driver.order = {*bay};
+			const auto lane = DepotLane(*this,b,here);
+			if (!lane) { h.stop = -1; h.retry = ticks+30; return; }
+			// A human can stop at either end. Automatic vehicles use
+			// the same direction so queued trucks leave the exit open.
+			const bool reverse = manual && dot(here-b.point,Front(b.facing+1))<0;
+			driver.order = {reverse ? lane->exit : lane->entry};
 			driver.order.commanded = true;
+			h.exit = reverse ? lane->entry : lane->exit;
 		}
-		if (receiver.Distance(here)>9.1f) { h.progress = 0; return; }
-		driver.order = {here};
+		const auto delta = here-driver.order.goal;
+		if (delta.x*delta.x+delta.z*delta.z>(manual ? 20.f : 4.f)) return;
 		truck.patrol.target = here;
-		h.beam = b.point+Vec3{0,2,0};
-		truck.tipping = .92f*std::sin(float(++h.progress)*std::numbers::pi_v<float>/Tank::Haul::unloading);
-		if (h.progress<Tank::Haul::unloading) return;
-		auto& force = armies[side];
-		force.plastik += truck.cargo;
-		force.delivered += truck.cargo;
-		++force.trips;
-		sounds.push_back({SoundEvent::Deposit,here});
-		truck.cargo = 0;
-		h = {.assigned=h.assigned};
+		if (b.passage.slot<0) Enter(driver,unsigned(h.stop),here,h.exit);
 		return;
 	}
 

@@ -377,7 +377,10 @@ void Tank::Draw(const DrawContext& context) const
 			tint,false,context.fog,pose);
 		if (cargo && parts.load)
 		{
-			const float scale = float(cargo)/capacity;
+			const float remaining = haul.returning ? std::clamp(float(Passage::suctionEnd-haul.progress)/
+				(Passage::suctionEnd-Passage::suctionStart),0.f,1.f) : 1.f;
+			const float scale = float(cargo)/capacity*remaining;
+			if (scale<=0) return;
 			context.DrawMesh(parts.load,matrices[1]*simplegl::translation({0,2.3f*(1-scale),0})
 				*simplegl::scaling({1,scale,1}),{},false);
 		}

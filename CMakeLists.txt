@@ -29,6 +29,7 @@ add_executable(plastik_army
     src/commander.cpp
     src/economy.cpp
     src/buildings.cpp
+    src/passage.cpp
     src/camera.cpp
     src/grid.cpp
     src/command.cpp

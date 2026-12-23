@@ -180,6 +180,7 @@ public:
 	const SoldierModel& model;
 	mutable SoldierAnimation animation;
 	Agent brain;
+	int facility = -1; // Owns movement while being released or unloaded.
 	bool parked{}; // Reserve, crew member or currently under direct control.
 	float heading{};
 	[[nodiscard]] bool Active() const;

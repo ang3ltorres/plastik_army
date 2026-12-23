@@ -63,3 +63,17 @@ struct Plastik
 		*this = next;
 	}
 };
+
+// Fixture setup jumps over training time. Finish the matching exit animation
+// too, so later orders are issued to a free unit on the actual launch pad.
+inline void FastProduce(Mission& m, unsigned side, float seconds)
+{
+	m.Produce(side,seconds);
+	for (const auto& site : m.armies[side].sites)
+	{
+		if (!site.built) continue;
+		const auto& passage = m.buildings[site.building].passage;
+		for (int i=0;i<Passage::vehicle && passage.slot>=0;++i)
+			m.AdvancePassage(m.roster[unsigned(passage.slot)]);
+	}
+}

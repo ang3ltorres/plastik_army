@@ -35,12 +35,12 @@ constexpr int Cells(Structure type)
 	switch (type)
 	{
 	case Structure::AmmoTent:
-	case Structure::Wall:
-	case Structure::Depot: return 1;
+	case Structure::Wall: return 1;
 	case Structure::Tower:
 	case Structure::Pillbox:
 	case Structure::Turret:
 	case Structure::Clinic: return 2;
+	case Structure::Depot:
 	case Structure::Garage:
 	case Structure::Barracks: return 3;
 	case Structure::HQ:
@@ -50,6 +50,18 @@ constexpr int Cells(Structure type)
 }
 constexpr float HalfFootprint(Structure type) { return float(Cells(type)*cellSize)/2; }
 simplegl::Vec3 Snap(simplegl::Vec3 point, Structure type);
+
+// A factory exit or depot lane admits one roster slot at a time.
+struct Passage
+{
+	static constexpr int infantry = 82, vehicle = 112;
+	static constexpr int approach = 84, unload = 150, departure = 84;
+	static constexpr int suctionStart = 30, suctionEnd = 130;
+	static constexpr float lane = 3.86f, bedOffset = 1.2f;
+	int slot = -1, tick{};
+	simplegl::Vec3 start{}, end{};
+	float heading{};
+};
 
 struct Building
 {
@@ -63,6 +75,7 @@ struct Building
 	Player* gunner{};
 	int nextShot{};
 	int project{}; // Active foundations are targets but provide no services.
+	Passage passage{};
 	bool Ready() const { return health>0 && !project; }
 	// Round up the intact fraction so small hits accumulate before a drop.
 	int Salvage() const { return (Cost(type)*health+MaxHealth()-1)/MaxHealth(); }
@@ -82,7 +95,7 @@ struct Building
 		if (type==Structure::Wall) return 2.04f;
 		if (type==Structure::Clinic) return 3.3f;
 		if (type==Structure::Pillbox) return 2.8f;
-		return type>=Structure::Barracks ? 5.5f : Production() ? 4.7f : 2.f;
+		return type==Structure::Depot || type>=Structure::Barracks ? 5.5f : Production() ? 4.7f : 2.f;
 	}
 	float Height() const
 	{
@@ -90,7 +103,7 @@ struct Building
 		if (type==Structure::AmmoTent) return 2.5f;
 		if (type==Structure::Wall) return 1.65f;
 		if (const auto* spec = Defense(type)) return spec->height;
-		return type==Structure::Airfield ? 1.f : type>=Structure::Garage ? 4.f : type==Structure::Depot ? 4.5f : 2.3f;
+		return type==Structure::Airfield ? 1.f : type>=Structure::Garage ? 4.f : type==Structure::Depot ? 13.3f : 2.3f;
 	}
 };
 
@@ -368,7 +381,11 @@ struct Mission
 	bool Upgrade(unsigned side);
 	void Produce(unsigned side, float dt);
 	void Deliver(unsigned side, ProductionSite& site, float dt);
-	void Deploy(unsigned side, Recruitment order, simplegl::Vec3 point, simplegl::Vec3 rally);
+	SquadMember* Deploy(unsigned side, Recruitment order, simplegl::Vec3 point, simplegl::Vec3 rally);
+	void Enter(SquadMember& unit, std::size_t building, simplegl::Vec3 start, simplegl::Vec3 end);
+	void AdvancePassage(SquadMember& unit);
+	void Leave(SquadMember& unit);
+	void DestroyPassage(Building& building);
 	bool YardClear(simplegl::Vec3 yard, float clearance) const;
 	std::optional<simplegl::Vec3> ExitPoint(const ProductionSite& site, std::optional<VehicleKind> vehicle);
 	bool Purchase(int side, VehicleKind kind, simplegl::Vec3 point, bool preview = false);

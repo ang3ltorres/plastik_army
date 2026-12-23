@@ -27,9 +27,9 @@ static const char* SiteStatus(const Construction& job)
 
 // Built structures and their cursor previews share the same geometry and pose.
 static void DrawBuilding(const DrawContext& context, const Map& map, Structure type, Vec3 p,
-	Color tint, unsigned facing, bool ghost = false, GunPose gun = {})
+	Color tint, unsigned facing, bool ghost = false, GunPose gun = {}, float cycle = 0)
 {
-	map.structures[unsigned(type)].Draw(context,map.cube,p,tint,facing,ghost,gun);
+	map.structures[unsigned(type)].Draw(context,map.cube,p,tint,facing,ghost,gun,1,cycle);
 	if (type==Structure::Clinic || type==Structure::AmmoTent)
 		context.renderer.draw_lit(map.ring,simplegl::translation(p),context.view_projection,context.eye,
 			context.light,type==Structure::AmmoTent && !ghost ? gold : tint,true,context.fog,{},ghost ? .375f : 0.f);
@@ -133,8 +133,13 @@ void Game::DrawMission(const DrawContext& context)
 				Flow(context,map.cube,v.patrol.position+Vec3{0,2.94f,0},v.aidPoint,paint,float(m.ticks)/60);
 		}
 		if (!v.Collector() || !v.haul.progress) continue;
-		const auto bed = v.patrol.previous+(v.patrol.position-v.patrol.previous)*context.interpolation+Vec3{0,3.7f,0};
+		auto bed = v.patrol.previous+(v.patrol.position-v.patrol.previous)*context.interpolation+Vec3{0,3.7f,0};
 		const bool dump = v.haul.returning;
+		if (dump)
+		{
+			if (v.haul.progress>Passage::suctionEnd) continue;
+			bed = bed-Vec3{std::sin(v.patrol.heading),-.35f,std::cos(v.patrol.heading)}*Passage::bedOffset;
+		}
 		Flow(context,map.cube,dump ? bed : v.haul.beam,dump ? v.haul.beam : bed,
 			dump ? gold : lime,float(v.haul.progress)/60);
 	}
@@ -156,7 +161,8 @@ void Game::DrawMission(const DrawContext& context)
 	{
 		const auto& plant = m.buildings[i];
 		if (plant.Ready() && hidden!=i)
-			DrawBuilding(context,map,plant.type,plant.point,TeamColor(Team(plant.side)),plant.facing,false,plant.gun);
+			DrawBuilding(context,map,plant.type,plant.point,TeamColor(Team(plant.side)),plant.facing,false,plant.gun,
+				plant.passage.slot<0 ? 0 : float(plant.passage.tick)-1+context.interpolation);
 	}
 }
 
@@ -465,9 +471,11 @@ void Game::DrawPanel(const DrawContext& context)
 			else if (driver!=m.roster.end() && placement==Placement::None && selected==1)
 			{
 				auto& v = *driver->tank;
-				const char* status = !v.haul.automatic ? "Stopped" :
+				const char* status = driver->soldier->facility>=0 ?
+					(!v.cargo ? "Leaving platform" : v.haul.progress ? "Unloading" : "Docking") :
+					!v.haul.automatic ? "Stopped" :
 					v.haul.returning && !army.depotsBuilt ? "Need depot" :
-					v.haul.returning ? (v.haul.progress ? "Unloading" : "Returning") :
+					v.haul.returning ? "Returning" :
 					v.haul.progress ? "Loading" : v.haul.source ? "Collecting" : v.haul.escort ? "Need escort" : "Searching";
 				std::snprintf(buf,sizeof buf,"%s   %d/%d PLASTIK   /   Right click salvage   /   J auto   /   H stop   /   Tab drive",status,v.cargo,Tank::capacity);
 				text(mid,539,buf,gold);
@@ -709,7 +717,9 @@ void Game::DrawPanel(const DrawContext& context)
 		{
 			const auto& haul = vehicle->haul;
 			const char* status = vehicle->cargo ? "Resource or depot" : "Stop by a resource";
-			if (haul.progress) status = haul.returning ? "Unloading" : "Loading";
+			if (vehicle->crew[0]->soldier->facility>=0)
+				status = !vehicle->cargo ? "Leaving platform" : haul.progress ? "Unloading" : "Docking";
+			else if (haul.progress) status = "Loading";
 			else if (vehicle->cargo && !army.depotsBuilt) status = "Build a depot";
 			else if (vehicle->cargo==Tank::capacity) status = "Return to depot";
 			std::snprintf(buf,sizeof buf,"Dump truck   /   HP %d   /   %d of %d PLASTIK   /   %s",
@@ -737,7 +747,7 @@ void Game::DrawPanel(const DrawContext& context)
 			(player.rank==Rank::Sarge ? "1-9 weapons   Mouse aim   R reload   E exit after landing" :
 			"Mouse aim   R reload   E exit after landing   Tab command") :
 			seat==1 ? "Right sight   Left fire   R reload   E exit   Tab command" :
-			vehicle && vehicle->Collector() ? "WASD drive   /   Park beside an object or depot   /   E exit   /   Tab auto" :
+			vehicle && vehicle->Collector() ? "WASD drive   /   Stop by a resource or ramp   /   E exit   /   Tab auto" :
 			vehicle && vehicle->Medic() ? "WASD drive   /   Heal friendly troops or buildings   /   E exit   /   Tab command" :
 			vehicle && vehicle->Builder() ? "Remote control   /   WASD drive   /   Tab command" :
 			vehicle && vehicle->kind==VehicleKind::Jeep ? "WASD drive   X drop mine 15 PLASTIK   E exit   Tab command" :

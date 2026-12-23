@@ -90,7 +90,7 @@ Mission::Mission(Map& world, unsigned count) :
 	for (auto team : default_teams)
 	{
 		const auto home = Map::Home(unsigned(team));
-		Construct(unsigned(team),Structure::Depot,home-Front(Facing(unsigned(team),0))*4+Front(Facing(unsigned(team),1))*(team==Team::Green ? -18.f : 18.f));
+		Construct(unsigned(team),Structure::Depot,home-Front(Facing(unsigned(team),0))*4-Front(Facing(unsigned(team),1))*18);
 	}
 	for (auto team : default_teams) Construct(unsigned(team),Structure::HQ,Map::Headquarters(team));
 	RefreshRoutes();
@@ -221,7 +221,7 @@ void Mission::Take(Player& player, int index)
 	if (requested.pilot && requested.tank)
 		for (auto* rider : requested.tank->crew)
 			if (rider && !rider->pilot) { index = int(rider-roster.data()); break; }
-	if (roster[unsigned(index)].pilot || !roster[unsigned(index)].Alive()) return;
+	if (roster[unsigned(index)].pilot || !roster[unsigned(index)].Alive() || roster[unsigned(index)].soldier->facility>=0) return;
 	auto& member = roster[unsigned(index)];
 	auto& unit = *member.soldier;
 	const auto point = member.Position();
@@ -285,7 +285,7 @@ void Mission::Release(Player& player)
 	{
 		Park(unit);
 		if (member.tank->armor) member.tank->ArrangeCrew();
-		if (member.tank->Collector()) member.tank->haul = {.returning=member.tank->cargo==Tank::capacity};
+		if (member.tank->Collector() && unit.facility<0) member.tank->haul = {.returning=member.tank->cargo==Tank::capacity};
 		if (!member.Passenger()) member.tank->patrol.target = point;
 	}
 	else unit.parked = false;
@@ -302,6 +302,7 @@ void Mission::Board(Player& player)
 	const int controlled = player.controlled;
 	if (controlled<0) return;
 	auto& member = roster[unsigned(controlled)];
+	if (member.soldier->facility>=0) return;
 	auto* tank = member.tank;
 	if (tank && tank->Builder()) { Notify("Remote bulldozer   /   Tab returns to command"); return; }
 	if (!tank)
@@ -311,6 +312,7 @@ void Mission::Board(Player& player)
 		{
 			auto* candidate = body.actor;
 			if (candidate->team!=player.team || !candidate->armor || candidate->Builder() ||
+				(candidate->crew[0] && candidate->crew[0]->soldier->facility>=0) ||
 				candidate->crew[candidate->Seats()-1] || candidate->patrol.position.y-map.yard.Surface(candidate->patrol.position).y>1) continue;
 			const float distance = Range(player.character.feet(),candidate->patrol.position);
 			if (distance<nearest) { tank = candidate; nearest = distance; }
@@ -444,7 +446,8 @@ std::optional<Vec3> Mission::ExitPoint(const ProductionSite& site, std::optional
 	const bool flying = vehicle && fleet[unsigned(*vehicle)].altitude>0;
 	const float reach = vehicle ? 14.f : 8.f;
 	std::array<float,13> offsets{0,2,-2,4,-4,6,-6,8,-8,10,-10,12,-12};
-	if (!vehicle) std::swap(offsets[0],offsets[unsigned(armies[unsigned(building.side)].trained)%7]);
+	if (building.type==Structure::Barracks) offsets[0] = -3.f;
+	else if (!vehicle) std::swap(offsets[0],offsets[unsigned(armies[unsigned(building.side)].trained)%7]);
 	std::optional<Vec3> slope;
 	const std::vector<NavigationGrid::Distance>* routes = nullptr;
 	for (unsigned turn : {0u,1u,3u,2u})
@@ -489,8 +492,21 @@ void Mission::Deliver(unsigned side, ProductionSite& site, float dt)
 		sounds.push_back({SoundEvent::Complete,site.point});
 		if (side==Side()) Notify("Super barracks ready   /   Specialists unlocked");
 	}
+	else if (buildings[site.building].passage.slot>=0) { site.production = .1f; return; }
 	else if (const auto point = ExitPoint(site,order.vehicle))
-		Deploy(side,order,*point,site.rally);
+	{
+		auto* unit = Deploy(side,order,*point,site.rally);
+		if (!unit) { site.production = 1.f; return; }
+		const auto& b = buildings[site.building];
+		const auto forward = Front(b.facing), right = Front(b.facing+1);
+		Vec3 start = b.point;
+		if (b.type==Structure::Barracks) start = start+forward*2.73f-right*2.96f;
+		else if (b.type==Structure::HQ) start = start-forward*1.12f-right*1.49f;
+		// When the painted door is sealed the existing exit search may
+		// reserve a different side. Keep that escape route usable.
+		if (dot(*point-b.point,forward)<7) start = b.point+(*point-b.point)*.52f;
+		Enter(*unit,site.building,start,*point);
+	}
 	else
 	{
 		site.production = 1.f;
@@ -966,7 +982,12 @@ void Mission::Tick(float dt)
 					order.goal = order.yieldPoint;
 			}
 		}
-		if (tank && tank->Collector() && !order.clearing) Haul(member);
+		if (unit.facility<0 && tank && tank->Collector() && !order.clearing) Haul(member);
+		if (unit.facility>=0)
+		{
+			AdvancePassage(member);
+			continue;
+		}
 		if (tank && tank->Medic() && (ticks+i)%90==0) Assist(*tank);
 		if (member.pilot || member.Passenger()) continue;
 		// The human captain keeps the player's stance and loadout while idle.
@@ -1015,6 +1036,7 @@ void Mission::Casualty(unsigned id)
 	auto& unit = *member.soldier;
 	auto& force = armies[id/squad];
 	auto* tank = member.tank;
+	Leave(member);
 	const bool passenger = member.Passenger();
 	const auto attacker = tank ? tank->attacker : member.Actor().attacker;
 	member.LeaveWork();
@@ -1044,14 +1066,14 @@ void Mission::Casualty(unsigned id)
 	}
 }
 
-void Mission::Deploy(unsigned side, Recruitment order, Vec3 point, Vec3 rally)
+SquadMember* Mission::Deploy(unsigned side, Recruitment order, Vec3 point, Vec3 rally)
 {
 	auto& force = armies[side];
-	if (force.eliminated) return;
+	if (force.eliminated) return nullptr;
 	// Slot zero belongs to Sarge, even during his recovery countdown.
 	auto first = roster.begin()+side*squad;
 	auto free = std::find_if(first+1,first+squad,[](const auto& u){ return !u.enlisted; });
-	if (free==first+squad) return;
+	if (free==first+squad) return nullptr;
 	auto& member = *free;
 	auto& unit = *member.soldier;
 	unit.rank = order.rank;
@@ -1085,4 +1107,5 @@ void Mission::Deploy(unsigned side, Recruitment order, Vec3 point, Vec3 rally)
 	member.enlisted = true;
 	++force.strength;
 	++force.trained;
+	return &member;
 }

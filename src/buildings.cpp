@@ -512,6 +512,12 @@ int Mission::Place(unsigned side, Structure type, Vec3 p, unsigned turns)
 	// The tent entrances follow local -Z. Rotate the narrow side with the ghost.
 	if (type==Structure::Clinic) (building.facing%2 ? half.x : half.z) = 2.7f;
 	if (type==Structure::AmmoTent) (building.facing%2 ? half.x : half.z) = 1.6f;
+	// Keep the truck lane in front of the blender open to incoming fire.
+	if (type==Structure::Depot)
+	{
+		(building.facing%2 ? half.z : half.x) = 3.5f;
+		p = p-Front(building.facing)*2;
+	}
 	building.body = map.physics.add_kinematic_box(p+Vec3{0,h,0},half);
 	return int(buildings.size())-1;
 }
@@ -626,6 +632,8 @@ void Mission::DamageBuilding(std::size_t index, int damage, std::optional<Vec3> 
 		ScatterPlastik(b,impact,remaining-b.Salvage());
 		return;
 	}
+	const int cycle = b.passage.tick;
+	DestroyPassage(b);
 	if (b.gunner) Release(*b.gunner);
 	auto& force = armies[unsigned(b.side)];
 	map.physics.remove_kinematic_box(b.body);
@@ -637,7 +645,7 @@ void Mission::DamageBuilding(std::size_t index, int damage, std::optional<Vec3> 
 		for (const auto& order : site.queue) force.plastik += order.Cost();
 		site = {site.type};
 	}
-	map.Shatter(b.point,Team(b.side),b.type,b.facing,remaining,b.gun);
+	map.Shatter(b.point,Team(b.side),b.type,b.facing,remaining,b.gun,cycle);
 	if (b.OnHill())
 	{
 		hill = -1;
@@ -720,6 +728,7 @@ void Mission::Eliminate(unsigned side)
 	{
 		auto& member = roster[i];
 		if (!member.enlisted) continue;
+		Leave(member);
 		if (member.pilot) Release(*member.pilot);
 		auto& unit = *member.soldier;
 		if (member.tank) map.Spill(member.Position(),unit.material,tint);

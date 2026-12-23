@@ -424,7 +424,7 @@ void Marksman::Update(float seconds)
 {
 	if (parked) return;
 	Tick(seconds);
-	if (!health) return;
+	if (!health || facility>=0) return;
 	if (brain.jump) RequestJump();
 	// The planner runs at 10 Hz. Ease velocity and yaw on physics ticks so
 	// a new path corner can't snap a soldier through a quarter turn.

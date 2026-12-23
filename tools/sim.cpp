@@ -239,22 +239,22 @@ static void demolition(Game& game)
 	assert(debris.building==&generator && debris.bodies);
 	assert(generator.blocks.empty() && generator.islands>1 && debris.partCount==generator.islands);
 	force.plastik=2000;
-	for (float x : {-18.f,-10.f})
-		for (float z : {82.f,90.f})
+	for (float x : {-22.f,-10.f})
+		for (float z : {78.f,90.f})
 		{
 			assert(m.CanBuild(0,{x,0,z},Structure::Depot));
 			m.Construct(0,Structure::Depot,{x,0,z});
 		}
 	m.RefreshRoutes();
-	const simplegl::Vec3 extra{-2,0,90};
+	const simplegl::Vec3 extra{2,0,90};
 	assert(force.depotsBuilt==4 && m.CanBuild(0,extra,Structure::Depot));
 	m.Construct(0,Structure::Depot,extra);
 	m.RefreshRoutes();
 	assert(force.depotsBuilt==5);
-	select({-18,0,82});
+	select({-22,0,78});
 	assert(game.selectedBuilding);
 	game.MissionEvent(del);
-	assert(force.depotsBuilt==4 && m.CanBuild(1,{-18,0,82},Structure::Depot));
+	assert(force.depotsBuilt==4 && m.CanBuild(1,{-22,0,78},Structure::Depot));
 	assert(!m.CanBuild(0,extra,Structure::Depot));
 	// A distant AI unit has no infantry target and attacks the depot.
 	auto& attacker = m.roster[Mission::squad+1];
@@ -281,10 +281,10 @@ static void demolition(Game& game)
 		assert(wreck.building->islands>=2);
 	}
 	const auto& barracks = game.map.structures[unsigned(Structure::Barracks)];
-	assert(barracks.islands==7);
+	assert(barracks.islands==9);
 	const auto size = [&](unsigned i){ return barracks.bounds[i].max-barracks.bounds[i].min; };
 	assert(size(0).x>11 && size(0).y<.45f && size(0).z>11);
-	assert(size(1).x>6 && size(2).x>5 && size(3).x>3);
+	assert(size(1).x>6 && size(2).x>5 && size(3).x>1.4f && size(7).x>1.4f);
 	assert(size(4).z>4 && size(4).x<1.1f);
 	assert(size(5).y>2 && size(6).y>1.8f);
 	const auto first = game.map.remains.size();
@@ -292,7 +292,7 @@ static void demolition(Game& game)
 	{
 		game.map.Shatter({float(facing)*20-40,0,106},Team::Green,Structure::Barracks,facing,Cost(Structure::Barracks));
 		const auto& model = game.map.remains.back();
-		for (unsigned i=1;i<7;++i)
+		for (unsigned i=1;i<barracks.islands;++i)
 			for (unsigned j=0;j<16;++j)
 				assert(std::abs(model.Pose(i,1).values[j]-model.Pose(0,1).values[j])<.001f);
 	}
@@ -801,7 +801,7 @@ static void barracksControls(Game& game)
 	click({game.Width()/4,600});
 	auto& hq = green.Site(Facility::HQ);
 	assert(green.plastik==350 && hq.production==12);
-	m.Produce(0,2);
+	FastProduce(m,0,2);
 	click({game.Width()*3/4,600});
 	click({game.Width()/4,600});
 	assert(hq.queue.size()==3 && green.plastik==255);
@@ -878,7 +878,7 @@ static void barracksControls(Game& game)
 	game.MissionEvent(r);
 	assert(barracks.production==10);
 	game.SelectGroup(1,false);
-	m.Produce(0,13);
+	FastProduce(m,0,13);
 	assert(m.roster[5].order.goal==m.tracks.Position(m.tracks.Index(rally)));
 	for (int i=0;i<6;++i) m.Recruit(0);
 	assert(barracks.queue.size()==6);
@@ -953,9 +953,9 @@ static void vehicleShop(Game& game)
 		const int before = force.plastik;
 		assert(m.Purchase(0,VehicleKind(type),rally));
 		assert(force.plastik==before-fleet[type].price);
-		m.Produce(0,15);
+		FastProduce(m,0,15);
 		assert(game.map.tanks.size()==4+type);
-		m.Produce(0,10);
+		FastProduce(m,0,10);
 		// A parked vehicle at the preferred pad must leave the next order
 		// free to deploy through another lane without moving the first.
 		assert(game.map.tanks.size()==5+type);
@@ -1010,7 +1010,7 @@ static void vehicleShop(Game& game)
 	m.Tick(50);
 	assert(!first.armor && !second.armor && force.purchases==2);
 	m.Recruit(0);
-	m.Produce(0,13);
+	FastProduce(m,0,13);
 	assert(force.strength==7 && m.roster[4].Alive() && !m.roster[4].tank);
 	for (unsigned side=1;side<4;++side)
 	{
@@ -1020,7 +1020,7 @@ static void vehicleShop(Game& game)
 			Map::Home(side)+Front(Facing(side,1))*30);
 		m.RefreshRoutes();
 		assert(m.Purchase(int(side),kind,m.armies[side].Site(Factory(kind)).rally));
-		m.Produce(side,25);
+		FastProduce(m,side,25);
 		assert(m.armies[side].purchases==1 && m.roster[side*Mission::squad+4].tank);
 	}
 	game.Draw();
@@ -1061,7 +1061,7 @@ static void arsenalChecks(Game& game)
 	for (int i : {4,5,6})
 	{
 		assert(m.Purchase(0,VehicleKind(i-3),{4,0,86}));
-		m.Produce(0,25);
+		FastProduce(m,0,25);
 		game.ToggleControl(i);
 		assert(game.vehicle && game.vehicle==map.tanks[unsigned(i)].actor);
 		const auto start = game.vehicle->patrol.position;
@@ -1096,7 +1096,7 @@ static void destruction(Game& game)
 	auto& map = game.map;
 	factories(game.mission);
 	assert(game.mission.Purchase(0,VehicleKind::Tank,{3,0,90}));
-	game.mission.Produce(0,25);
+	FastProduce(game.mission,0,25);
 	map.debrisRandom.seed(177);
 	auto* tank = map.tanks.back().actor;
 	auto* victim = map.units[1];
@@ -1173,7 +1173,8 @@ static void fullArmies(Game& game)
 	const auto elapsed = SDL_GetTicksNS()-start;
 	for (unsigned side=0;side<4;++side) m.KillSelected(side,~0ULL);
 	for (int i=0;i<5;++i) game.MissionStep(1.f/60);
-	assert(game.map.remains.size()==256);
+	// The outer squads can also destroy a nearby depot during the first second.
+	assert(std::ranges::count_if(game.map.remains,[](const auto& r) { return !r.building; })==256);
 	game.Draw();
 	std::printf("Four full teams and simultaneous losses passed, %.2f ms per live tick\n",double(elapsed)/6e7);
 }
@@ -1255,7 +1256,7 @@ static void limits(Game& game)
 	}
 	m.Recruit(0);
 	assert(!green.HasSlot() && !m.Purchase(0,VehicleKind::Tank,{-90,0,78}));
-	m.Produce(0,13);
+	FastProduce(m,0,13);
 	assert(green.strength==64 && !green.HasSlot());
 	game.SelectGroup(0,false);
 	game.OrderAt({-90,0,0});
@@ -1349,9 +1350,9 @@ int main(int argc, char** argv)
 		m.Construct(0,Structure::Barracks,{-10,0,118});
 		m.RefreshRoutes();
 		assert(m.Purchase(0,VehicleKind::Tank,{0,0,88}));
-		m.Produce(0,25);
+		FastProduce(m,0,25);
 		m.Recruit(0);
-		m.Produce(0,13);
+		FastProduce(m,0,13);
 		auto& tank = *m.roster[4].tank;
 		tank.patrol.previous = tank.patrol.position = tank.patrol.target = {-7,0,94};
 		m.roster[4].order = {tank.patrol.position};
