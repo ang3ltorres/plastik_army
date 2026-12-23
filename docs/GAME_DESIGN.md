@@ -105,7 +105,7 @@ Soldier bodies and wreck parts simulate for ten seconds, freeze and dissolve bet
 
 ## Direct view and sandbox controls
 
-On foot, look down to see the animated uniform and boots. Hands follow the weapon through recoil and aiming. Boarding with E or possessing a crewed vehicle gives a third-person view. Mouse look orbits independently of driving. The vehicle reticle projects the bore line toward the nearest cover or 50 units ahead. The jeep driver is visible in the open cab.
+On foot, look down to see the animated uniform and boots. Hands follow the weapon through recoil and aiming. Boarding with E or possessing a crewed vehicle gives a third-person view. Mouse look orbits independently of driving. The chase reticle marks the first obstruction or enemy on the firing line. In open space it marks maximum range, 80 units for mounted machine guns and 300 for tank shells. It disappears when that point leaves the playable view. The jeep driver is visible in the open cab.
 
 Hold right mouse for a 2× gun sight in a tank, jeep, helicopter or plane. Left mouse fires. Release right mouse to return to chase view. The gold dot follows the mounted gun even at its elevation limits. Lead moving targets because rounds take time to arrive. Helicopter door seats keep the spread and drop of their own weapons. A driver with a human gunner and a bulldozer operator get observation optics without a firing dot.
 

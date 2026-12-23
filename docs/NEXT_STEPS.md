@@ -14,6 +14,6 @@ If the HQ model or conversion scale changes, verify HeadquartersPart against the
 
 When adding team assets, run the colors check and compare all four teams at command zoom. Ensure textured additions use CreateTeamMesh. Keep environmental props on the normal upload path.
 
-Use matching jeep.glb, updated huey.glb with its gun node and protocol 0x464c4708 on LAN peers. Check the sight under network latency while a separate pilot banks or lands. If the infantry rig or jeep changes, recheck the seated hands, boot clearance and gun depression. The shop test renders boarding and dismounting.
+Use matching jeep.glb, updated huey.glb with its gun node and protocol 0x464c4709 on LAN peers. Try a moving target near the edge of machine gun range. The chase marker shows the current line of fire without predictive lead. Check the sight under network latency while a separate pilot banks or lands. If the infantry rig or jeep changes, recheck the seated hands, boot clearance and gun depression. The shop test renders boarding and dismounting.
 
 When changing the soldier rig, verify the Head and Grip joints, shoulder openings and unarmed view. Check hand alignment on each weapon. Try the chase camera against corners and the edges of the books with different aspect ratios.

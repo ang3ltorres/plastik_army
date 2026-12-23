@@ -50,7 +50,7 @@ The short exercise checks routes to every corner, possession, all weapon selecti
 
 Full runs omit frame pacing. Idle should lose. Attack issues orders every five seconds and invests in production and supply. Both log all four scores and carrier IDs, with -1 for a flag at home. Inspect results for stalemates and pacing. The scripts do not require any specific team to win.
 
-The sights check fires each mounted weapon at physical targets in two directions, checks the contact against the optical axis and returns to chase view. The crew check also verifies that a split driver has observation optics.
+The sights check fires each mounted weapon at physical targets in two directions, checks the contact against the optical axis and returns to chase view. It compares the chase prediction with actual projectile contacts at 12 and 74 units and checks the tabletop seam at z = -70. The crew check also verifies that a split driver has observation optics.
 
 The camera check covers projection round trips, wheel anchoring, both mouse button orders and flight endpoints. The controls check turns a barracks toward the map edge, verifies rejection, rotates back and confirms from an oblique view.
 

@@ -12,7 +12,8 @@
 #include <string>
 #include <vector>
 
-simplegl::MeshData Desktop();
+enum class DeskSurface { Planks, Solid };
+simplegl::MeshData Desktop(DeskSurface surface);
 simplegl::MeshData DeskPaint();
 simplegl::MeshData CaptureRing();
 
@@ -32,7 +33,6 @@ public:
 	[[nodiscard]] std::span<const std::unique_ptr<WorldEntity>> Entities() const noexcept { return entities; }
 	void Draw(const DrawContext& context) const;
 
-	Map(simplegl::Renderer3D& renderer, const std::string& asset_directory, const simplegl::MeshData& terrain_data);
 	static constexpr int teamSize = 64;
 	void Deploy();
 	static simplegl::Vec3 Headquarters(Team team);

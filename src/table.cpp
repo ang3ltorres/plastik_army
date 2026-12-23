@@ -6,8 +6,7 @@
 using simplegl::Vec3;
 using simplegl::Color;
 
-// Build one static mesh for both GLES and Jolt. All three lanes stay level.
-simplegl::MeshData Desktop()
+simplegl::MeshData Desktop(DeskSurface surface)
 {
 	simplegl::MeshData mesh;
 	mesh.bounds = {{-164,-2,-114},{164,9,114}};
@@ -27,8 +26,13 @@ simplegl::MeshData Desktop()
 		}
 	};
 	// Desk planks, pencil tray rim and two pairs of hardcover books.
-	for (int i = -5; i <= 5; ++i)
-		box({0,-2,10.f*float(i)}, {160,2,10}, i%2 ? Color{182,131,84} : Color{193,143,95});
+	// Long sight rays and short projectile sweeps can disagree at plank seams.
+	// Use one slab for Jolt and keep the alternating grain in the render mesh.
+	if (surface==DeskSurface::Solid)
+		box({0,-2,0},{160,2,110},{});
+	else
+		for (int i = -5; i <= 5; ++i)
+			box({0,-2,10.f*float(i)}, {160,2,10}, i%2 ? Color{182,131,84} : Color{193,143,95});
 	for (float s : {-1.f,1.f})
 	{
 		box({81*s,-2,0},{2,9,114},{115,64,39});

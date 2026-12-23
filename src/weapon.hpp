@@ -42,6 +42,9 @@ struct Shot
 	bool shell{};
 	Weapon weapon = Weapon::Rifle;
 	const Tank* source{};
+
+	[[nodiscard]] float Range() const { return shell ? 300.f : Spec(weapon).range; }
+	[[nodiscard]] simplegl::Vec3 AimPoint(Mission& mission) const;
 };
 
 struct Impact

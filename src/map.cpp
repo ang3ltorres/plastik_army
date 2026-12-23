@@ -40,14 +40,9 @@ static simplegl::MeshData make_unit_cube()
 }
 
 Map::Map(simplegl::Renderer3D& renderer, const std::string& assets) :
-	Map(renderer, assets, Desktop())
-{
-}
-
-Map::Map(simplegl::Renderer3D& renderer, const std::string& assets, const simplegl::MeshData& terrain_data) :
-	terrain(renderer.create_mesh(terrain_data)),
+	terrain(renderer.create_mesh(Desktop(DeskSurface::Planks))),
 	// Allow simultaneous ten-part ragdolls for all four armies plus buildings.
-	physics(4096u, terrain_data),
+	physics(4096u, Desktop(DeskSurface::Solid)),
 	navigation(physics, {-160,0,-110},161,111,2.f),
 	cube(renderer.create_mesh(make_unit_cube())),
 	soldier(renderer, (assets + "sarge.glb").c_str()),

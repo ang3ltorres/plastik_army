@@ -347,7 +347,8 @@ static void vehicleSights(Game& game)
 	for (auto kind : {VehicleKind::Tank,VehicleKind::Jeep,VehicleKind::Huey,VehicleKind::Plane})
 	{
 		const auto altitude = fleet[unsigned(kind)].altitude;
-		const simplegl::Vec3 start{-110.f+24*float(unsigned(kind)),altitude,0};
+		constexpr float lanes[]{-124,-105,-90,-27};
+		const simplegl::Vec3 start{lanes[unsigned(kind)],altitude,0};
 		m.Deploy(0,{kind},start,start);
 		game.ToggleControl(3+int(kind));
 		auto& rig = *game.vehicle;
@@ -377,6 +378,36 @@ static void vehicleSights(Game& game)
 		}
 		m.Local().buttons = 0;
 		assert(!game.UsingOptic() && game.Camera(1).eye!=rig.Shell().origin);
+
+		if (kind==VehicleKind::Plane)
+		{
+			// Aim exactly at the visual seam between two planks.
+			(void)rig.AimCannon(3.14159265f,0,false,false);
+			(void)rig.AimCannon(3.14159265f,-std::atan(rig.Shell().origin.y/70),false,false);
+			const auto seam = game.VehicleRay().AimPoint(m);
+			assert(std::abs(seam.y)<.001f && std::abs(seam.z+70)<.001f);
+		}
+		// A chase camera has substantial parallax beyond the old 50 m cutoff.
+		for (float distance : {12.f,74.f})
+		{
+			rig.cooldown = 0;
+			game.lookYaw = 0;
+			game.lookPitch = altitude ? -std::atan(altitude/74.f) : -.01f;
+			const auto shot = rig.AimCannon(3.14159265f,game.lookPitch,true,false);
+			assert(shot);
+			const auto target = shot->origin+shot->direction*distance;
+			const auto box = game.map.physics.add_kinematic_box(target,{.5f,.5f,.5f});
+			const auto predicted = game.VehicleRay().AimPoint(m);
+			game.Draw();
+			ShotEffects test;
+			test.Add(*shot);
+			for (int i=0;i<65 && !test.impact_count;++i) test.Update(m,1.f/60);
+			assert(test.impact_count==1);
+			const auto impact = test.impacts[0].position;
+			assert(simplegl::dot(impact-target,impact-target)<1.f);
+			assert(simplegl::dot(impact-predicted,impact-predicted)<.00001f);
+			game.map.physics.remove_kinematic_box(box);
+		}
 		game.ToggleControl();
 	}
 	std::puts("Vehicle sights and physical impact alignment passed");

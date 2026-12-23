@@ -348,15 +348,14 @@ void Game::DrawPanel(const DrawContext& context)
 		float x=mid, y=320;
 		if (HasGunControl() && !optic)
 		{
-			const auto shot = VehicleRay();
-			const auto ray = shot.direction*50;
-			const auto target = shot.origin+ray*map.physics.cast_ray(shot.origin,ray,nullptr,vehicle->colliders).value_or(1.f);
+			const auto target = VehicleRay().AimPoint(m);
 			const auto clip = [&](unsigned row) {
 				return matrix[row]*target.x+matrix[row+4]*target.y+matrix[row+8]*target.z+matrix[row+12];
 			};
-			const float w = std::max(.01f,clip(3));
-			x = std::clamp(mid*(1+clip(0)/w),8.f,width-8);
-			y = std::clamp(320*(1-clip(1)/w),65.f,560.f);
+			// Never pin the dot to a different point when the shot leaves the view.
+			const float w = clip(3);
+			x = w>0 ? mid*(1+clip(0)/w) : -10.f;
+			y = w>0 ? 320*(1-clip(1)/w) : -10.f;
 		}
 		if (optic)
 		{
@@ -393,7 +392,7 @@ void Game::DrawPanel(const DrawContext& context)
 				rect(mid-1.5f,318.5f,3,3,gold);
 			}
 		}
-		else if (!vehicle || HasGunControl())
+		else if (!vehicle || (HasGunControl() && x>=4 && x<=width-4 && y>=62 && y<=565))
 		{
 			rect(x-4,y-2,9,5,ink); rect(x-2,y-4,5,9,ink);
 			rect(x-3,y-1,7,2,paper); rect(x,y-3,2,7,paper);

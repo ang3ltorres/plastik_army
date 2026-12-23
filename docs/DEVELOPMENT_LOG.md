@@ -144,3 +144,9 @@ All 14 short exercises passed in Debug and Release, including all 41 units arriv
 Adapted a fixed side gun from the supplied RTS helicopter into a wider central chin mount. The local GLB now has a fourth node. Regeneration produced the same bytes as the staged asset. Both rotors still spin separately. Mounted sights share the firing pose and use the 2× overlay. A close tracer obscured the dot in sustained fire, so vehicle tracers within four units of the eye are hidden. Updated simplegl to d9990c1 for shooter exclusions and bumped the LAN protocol to 0x464c4708.
 
 Passed the simplegl physics exercise, 15 muted Debug game checks, Release sights, crew, shop and arsenal, and both eight-slot loopback checks. Verified eight physical impacts across four vehicles. Xvfb captures showed the gun turning and a simulated mouse press firing six rounds before release restored chase view. Physical GPU and separate-machine latency remain untested.
+
+## 2026-12-23 — Chase reticle alignment
+
+The chase HUD stopped tracing at 50 units and missed infantry. Shared the projectile trace and weapon range with the marker. Removed edge clamping that could place the cross over an unrelated target. A plane test aimed at z = -70 exposed a ray slipping through the planks and hitting the underside. Jolt now uses one slab. LAN protocol advanced to 0x464c4709 for the collision change.
+
+Muted Xvfb tests fired all four vehicles at the desktop and opposing barracks. At 960 × 640 the old helicopter marker was 13.1 pixels below the ground contact and 8.6 below the barracks contact. Projected heights now match the measured contacts to 0.001 logical pixels in those fixtures. Inspected rendered frames. All 15 Debug checks, four Release checks and both eight-slot loopback tests passed. Building collisions remain boxes. Door weapons with spread or gravity show the initial firing line.

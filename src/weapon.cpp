@@ -6,9 +6,51 @@
 #include <cmath>
 #include <filesystem>
 
+// Chase sight and live bullets must agree on cover, crew and friendly fire.
+static std::optional<float> Trace(Mission& mission, simplegl::Vec3 origin, simplegl::Vec3 step,
+	Team team, const Tank* source, ArmyMen*& target, std::optional<std::size_t>* body)
+{
+	auto& map = mission.map;
+	const auto excluded = source ? std::span<const std::size_t>(source->colliders) :
+		std::span<const std::size_t>{};
+	auto hit = map.Physics().cast_ray(origin, step, body, excluded);
+	// Clip the swept bullet against the nearest opposing soldier.
+	const auto intersect = [&](Team other, simplegl::Vec3 feet, float height) {
+		if (other == team) return false;
+		const auto local = origin - feet;
+		const float t = std::clamp(-(local.x*step.x + local.z*step.z) /
+			std::max(1e-8f, step.x*step.x + step.z*step.z), 0.f, 1.f);
+		const auto point = local + step*t;
+		if ((hit && t >= *hit) || point.y < 0 || point.y > height ||
+			point.x*point.x + point.z*point.z > 0.09f) return false;
+		hit = t;
+		return true;
+	};
+	for (auto* unit : map.units)
+	{
+		if (unit->Active() && intersect(unit->team, unit->character.feet(),
+			ArmyMen::StanceFor(unit->motion).capsule.height))
+			target = unit;
+	}
+	for (auto& pilot : mission.pilots)
+		if (pilot->health && !pilot->mounted && intersect(pilot->team,pilot->character.feet(),
+			ArmyMen::StanceFor(pilot->motion).capsule.height))
+		{
+			target = pilot.get();
+		}
+	return hit;
+}
+
+simplegl::Vec3 Shot::AimPoint(Mission& mission) const
+{
+	const auto ray = direction*Range();
+	ArmyMen* target = nullptr;
+	return origin+ray*Trace(mission,origin,ray,team,source,target,nullptr).value_or(1.f);
+}
+
 void ShotEffects::Add(const Shot& shot)
 {
-	projectiles[next] = {shot.origin, shot.origin, shot.direction, shot.shell ? 300.f : Spec(shot.weapon).range, 0, shot.team, shot.shell, shot.weapon, shot.source};
+	projectiles[next] = {shot.origin, shot.origin, shot.direction, shot.Range(), 0, shot.team, shot.shell, shot.weapon, shot.source};
 	next = (next + 1) % projectiles.size();
 }
 
@@ -36,37 +78,9 @@ void ShotEffects::Update(Mission& mission, float seconds)
 		const auto step = projectile.direction * distance;
 		// Sweep only this tick's travel so thin walls still stop the projectile.
 		std::optional<std::size_t> body;
-		const auto excluded = projectile.source ? std::span<const std::size_t>(projectile.source->colliders) :
-			std::span<const std::size_t>{};
-		auto hit = map.Physics().cast_ray(projectile.position, step, &body, excluded);
 		ArmyMen* target = nullptr;
-		// Clip the swept bullet against the nearest opposing soldier.
-		const auto intersect = [&](Team team, simplegl::Vec3 feet, float height) {
-			if (team == projectile.team) return false;
-			const auto local = projectile.position - feet;
-			const float t = std::clamp(-(local.x*step.x + local.z*step.z) /
-				std::max(1e-8f, step.x*step.x + step.z*step.z), 0.f, 1.f);
-			const auto point = local + step*t;
-			if ((hit && t >= *hit) || point.y < 0 || point.y > height ||
-				point.x*point.x + point.z*point.z > 0.09f) return false;
-			hit = t;
-			return true;
-		};
-		bool hurt = false;
-		for (auto* unit : map.units)
-		{
-			if (!unit->Active() || !intersect(unit->team, unit->character.feet(),
-				ArmyMen::StanceFor(unit->motion).capsule.height)) continue;
-			target = unit;
-			hurt = true;
-		}
-		for (auto& pilot : mission.pilots)
-			if (pilot->health && !pilot->mounted && intersect(pilot->team,pilot->character.feet(),
-				ArmyMen::StanceFor(pilot->motion).capsule.height))
-			{
-				target = pilot.get();
-				hurt = true;
-			}
+		auto hit = Trace(mission,projectile.position,step,projectile.team,projectile.source,target,&body);
+		const bool hurt = target!=nullptr;
 		if (!hit && spec.blast && projectile.remaining <= distance) hit = 1.f;
 		if (hit)
 		{
