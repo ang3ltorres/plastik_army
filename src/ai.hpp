@@ -1,6 +1,7 @@
 #pragma once
 
 #include <simplegl/physics.hpp>
+#include <cstdint>
 #include <vector>
 #include <unordered_map>
 
@@ -13,7 +14,9 @@ struct NavigationGrid
 	[[nodiscard]] Point Next(Point start, Point goal);
 
 	bool ClearSegment(Point start, Point goal) const;
-	Point Waypoint(Point start, Point goal);
+	Point Waypoint(Point start, Point goal, int approach = -1);
+	Point RouteGoal(Point goal, int approach) const;
+	Point NearestOpen(Point point) const;
 	const std::vector<int>& Distances(int destination);
 	int Index(Point p) const;
 	Point Position(int index) const;
@@ -23,7 +26,14 @@ struct NavigationGrid
 	float step;
 	std::vector<float> elevation;
 	std::vector<unsigned char> blocked;
-	std::unordered_map<int, std::vector<int>> fields;
+	struct Field
+	{
+		std::vector<int> distance;
+		std::uint64_t used{};
+	};
+	std::unordered_map<int, Field> fields;
+	std::vector<int> queue;
+	std::uint64_t lookups{};
 };
 
 struct Agent
@@ -34,5 +44,5 @@ struct Agent
 	float stalled{};
 	bool jump{};
 
-	void Navigate(NavigationGrid& grid, simplegl::Vec3 start, simplegl::Vec3 goal, float speed);
+	void Navigate(NavigationGrid& grid, simplegl::Vec3 start, simplegl::Vec3 goal, float speed, int approach);
 };

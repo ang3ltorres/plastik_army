@@ -11,7 +11,8 @@ target = build / "CMakeFiles/plastik_army.dir"
 def link(source):
     output = "mission_check" if source == "sim" else "lan_check"
     args = shlex.split((target / "link.txt").read_text())
-    args = [arg for arg in args if not arg.startswith("-Wl,--dependency-file")]
+    # Release link flags can redefine NDEBUG after -UNDEBUG and skip fixture setup.
+    args = [arg for arg in args if arg != "-DNDEBUG" and not arg.startswith("-Wl,--dependency-file")]
     flags = (target / "flags.make").read_text().splitlines()
     includes = next(line.split("=", 1)[1] for line in flags if line.startswith("CXX_INCLUDES"))
     args[args.index("CMakeFiles/plastik_army.dir/src/main.cpp.o")] = str(root / f"tools/{source}.cpp")

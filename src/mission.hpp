@@ -96,6 +96,8 @@ struct Order
 	simplegl::Vec3 yieldPoint{};
 	int yieldUntil{};
 	int structure = -1;
+	// Grid cells shared with other formation slots on the same side of cover.
+	int approach = -1, returnApproach = -1;
 };
 
 struct Construction

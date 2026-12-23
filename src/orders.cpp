@@ -27,6 +27,21 @@ void Game::Submit(Command command)
 	else Execute(0,command);
 }
 
+// Share a route only when a unit can walk from its endpoint to its own
+// slot. A book or building cutting the formation in two creates another route.
+struct FormationRoutes
+{
+	std::array<int,Mission::squad> cells;
+	unsigned count{};
+
+	int Add(const NavigationGrid& grid, simplegl::Vec3 point)
+	{
+		for (unsigned i=0;i<count;++i)
+			if (grid.ClearSegment(grid.Position(cells[i]),point)) return cells[i];
+		return cells[count++] = grid.Index(point);
+	}
+};
+
 void Game::Formation(int side, Command command)
 {
 	auto& m = mission;
@@ -45,6 +60,7 @@ void Game::Formation(int side, Command command)
 	if (!n) { m.Notify("Select troops first"); return; }
 	// Leave the center of the formation clear for the flag carrier.
 	int slot = 0, vehicleSlot = 0;
+	FormationRoutes outbound[2], inbound[2];
 	for (int i=side*Mission::squad; i<(side+1)*Mission::squad; ++i)
 	{
 		auto& u = m.roster[unsigned(i)];
@@ -68,7 +84,13 @@ void Game::Formation(int side, Command command)
 		}
 		m.CancelWork(u);
 		const bool tank = u.tank != nullptr;
-		u.order = {m.Ground(point+offset,tank),m.Ground(u.Alive()?u.Position():u.soldier->spawn,tank),focus,patrol,true};
+		u.order = {m.Ground(point+offset,tank),patrol ? m.Ground(u.Position(),tank) : u.Position(),focus,patrol,true};
+		if (n>1 && (!tank || !u.tank->Airborne()))
+		{
+			const auto& grid = tank ? m.tracks : map.navigation;
+			u.order.approach = outbound[tank].Add(grid,u.order.goal);
+			if (patrol) u.order.returnApproach = inbound[tank].Add(grid,u.order.anchor);
+		}
 		u.order.structure = structure;
 		if (tank) u.tank->patrol.target = u.Position();
 	}

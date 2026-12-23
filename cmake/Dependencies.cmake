@@ -16,3 +16,7 @@ set(SIMPLEGL_BUILD_NETWORK ON)
 set(SIMPLEGL_OPTIMIZE_SIZE ON)
 
 add_subdirectory("${SIMPLEGL_SOURCE_DIR}" "${PROJECT_BINARY_DIR}/simplegl" EXCLUDE_FROM_ALL)
+
+# Jolt's character sweeps depend on inlining. Keep its checks and symbols
+# in Debug, but leave unoptimized stepping to the game code.
+target_compile_options(Jolt PRIVATE $<$<CONFIG:Debug>:-O2>)

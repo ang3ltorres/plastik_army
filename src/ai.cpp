@@ -37,15 +37,60 @@ Vec3 NavigationGrid::Position(int index) const
 	return origin + Point{float(index % width)*step, 0, float(index / width)*step};
 }
 
+Vec3 NavigationGrid::NearestOpen(Point point) const
+{
+	const int center = Index(point);
+	if (!blocked[unsigned(center)]) return Position(center);
+
+	// Search outward on each axis, stopping as soon as even the nearest
+	// cell on the next row is too far away. Break ties in map order.
+	int best = center;
+	float bestSquared = std::numeric_limits<float>::max();
+	const int column = center%width;
+	for (int dz : {width,-width})
+	{
+		for (int row = center-column+(dz<0 ? dz : 0); row>=0 && row<width*height; row+=dz)
+		{
+			const float z = Position(row).z-point.z;
+			if (z*z>bestSquared) break;
+			for (int dx : {1,-1})
+			{
+				for (int x=column+(dx<0 ? -1 : 0); x>=0 && x<width; x+=dx)
+				{
+					const int i = row+x;
+					const float d = Position(i).x-point.x;
+					const float squared = d*d+z*z;
+					if (squared>bestSquared) break;
+					if (blocked[unsigned(i)]) continue;
+					if (squared<bestSquared || i<best) { best = i; bestSquared = squared; }
+					break;
+				}
+			}
+		}
+	}
+	return Position(best);
+}
+
 const std::vector<int>& NavigationGrid::Distances(int destination)
 {
 	// Flood out from the goal once. A whole squad can then follow the gradient.
-	if (const auto found = fields.find(destination); found != fields.end()) return found->second;
+	auto [it, fresh] = fields.try_emplace(destination);
+	it->second.used = ++lookups;
+	auto& distance = it->second.distance;
+	if (!fresh) return distance;
+	// Recycle one cold buffer. A full cache must not invalidate every
+	// active order and cause another burst of floods on the following tick.
+	if (fields.size()>128)
+	{
+		auto oldest = std::ranges::min_element(fields,{},[](const auto& item){ return item.second.used; });
+		distance.swap(oldest->second.distance);
+		fields.erase(oldest);
+	}
 	constexpr int unreachable = std::numeric_limits<int>::max();
-	if (fields.size() >= 128) fields.clear();
-	auto& distance = fields[destination];
 	distance.assign(blocked.size(), unreachable);
-	std::vector<int> queue{destination};
+	queue.clear();
+	queue.reserve(blocked.size());
+	queue.push_back(destination);
 	distance[static_cast<std::size_t>(destination)] = 0;
 	for (std::size_t head = 0; head < queue.size(); ++head)
 	{
@@ -106,9 +151,20 @@ bool NavigationGrid::ClearSegment(Point start, Point goal) const
 	return true;
 }
 
-Vec3 NavigationGrid::Waypoint(Point start, Point goal)
+Vec3 NavigationGrid::RouteGoal(Point goal, int approach) const
+{
+	// Construction can close the last stretch after a move order was issued.
+	if (approach>=0 && !blocked[unsigned(approach)] && ClearSegment(Position(approach),goal))
+		return Position(approach);
+	return goal;
+}
+
+Vec3 NavigationGrid::Waypoint(Point start, Point goal, int approach)
 {
 	if (ClearSegment(start,goal)) return goal;
+	const auto shared = RouteGoal(goal,approach);
+	if (shared!=goal && ClearSegment(start,shared)) return shared;
+	goal = shared;
 	// Follow the shared distance field only until the first blind turn.
 	auto point = start;
 	while (Index(point)!=Index(goal))
@@ -120,9 +176,11 @@ Vec3 NavigationGrid::Waypoint(Point start, Point goal)
 	return point;
 }
 
-void Agent::Navigate(NavigationGrid& grid, Vec3 start, Vec3 goal, float speed)
+void Agent::Navigate(NavigationGrid& grid, Vec3 start, Vec3 goal, float speed, int approach)
 {
-	auto delta = grid.Next(start, goal) - start;
+	// Fan out to individual slots as soon as each has a clear path.
+	const auto target = grid.ClearSegment(start,goal) ? goal : grid.Next(start,grid.RouteGoal(goal,approach));
+	auto delta = target - start;
 	delta.y = 0;
 	const float length = std::sqrt(simplegl::dot(delta, delta));
 	velocity = delta * (speed / std::max(length, 0.1f));

@@ -183,17 +183,7 @@ Vec3 Mission::Ground(Vec3 point, bool tank) const
 {
 	const auto& grid = tank ? tracks : map.navigation;
 	point.y = 0;
-	const int index = grid.Index(point);
-	if (!grid.blocked[unsigned(index)]) return grid.Position(index);
-	float best = 1e6f;
-	Vec3 nearest{};
-	for (int i = 0; i < grid.width*grid.height; ++i)
-	{
-		if (grid.blocked[unsigned(i)]) continue;
-		const float distance = Range(grid.Position(i),point);
-		if (distance < best) { best = distance; nearest = grid.Position(i); }
-	}
-	return nearest;
+	return grid.NearestOpen(point);
 }
 
 // Control borrows a soldier's combat state. Only one capsule can be live at a time.
@@ -684,7 +674,12 @@ void Mission::Act(int index)
 	const bool firing = order.structure>=0 && sight(buildings[unsigned(order.structure)]);
 	const auto distance = firing ? 0.f : Range(feet,goal);
 	if (order.focus >= 0 && !roster[unsigned(order.focus)].Alive()) order.focus = -1;
-	if (order.patrol && distance < 2) std::swap(order.anchor,order.goal);
+	if (order.patrol && distance < 2)
+	{
+		std::swap(order.anchor,order.goal);
+		std::swap(order.approach,order.returnApproach);
+	}
+	const int approach = order.yieldUntil ? -1 : order.approach;
 	if (Captain(index) && !order.patrol && order.focus<0 && order.structure<0 && distance<.9f && !(tank && tank->Airborne()))
 		order.commanded = false;
 	if (tank)
@@ -696,7 +691,7 @@ void Mission::Act(int index)
 		{
 			// A human driver can park closer to the wall than AI turn clearance.
 			path.target = tracks.blocked[unsigned(tracks.Index(feet))] ?
-				Ground(feet,true) : tracks.Waypoint(feet,goal);
+				Ground(feet,true) : tracks.Waypoint(feet,goal,approach);
 			path.routeGoal = goal;
 		}
 		if (!order.yieldUntil && distance>=1) ClearLane(index,path.target-feet);
@@ -711,7 +706,8 @@ void Mission::Act(int index)
 		if (motion == Motion::Standing) unit.brain.velocity = {};
 		else
 		{
-			unit.brain.Navigate(map.navigation,feet,goal,ArmyMen::StanceFor(motion).move_speed*(motion==Motion::Running ? unit.pace : 1.f));
+			const float speed = ArmyMen::StanceFor(motion).move_speed;
+			unit.brain.Navigate(map.navigation,feet,goal,motion==Motion::Running ? speed*unit.pace : speed,approach);
 			const auto v = unit.brain.velocity;
 			if (!order.yieldUntil) ClearLane(index,v);
 			unit.heading = std::atan2(v.x,v.z);

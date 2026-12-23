@@ -909,6 +909,65 @@ static void fullArmies(Game& game)
 	std::printf("Four full teams and simultaneous losses passed, %.2f ms per live tick\n",double(elapsed)/6e7);
 }
 
+// Reproduce a command from two sides of the desk, with a book in each path.
+static void formation(Game& game)
+{
+	auto& m = game.mission;
+	auto& grid = game.map.navigation;
+	for (int i=0;i<41;++i)
+	{
+		const simplegl::Vec3 p{(i<23 ? -1.f : 1.f)*(82+float(i%6)*3),0,54+float(i%5)*3};
+		if (i>=3) m.Deploy(0,{},p,p);
+		else m.roster[unsigned(i)].soldier->character.respawn(p);
+	}
+	game.SelectGroup(0,false);
+	game.OrderAt({-12,0,0});
+	game.Draw();
+	for (int tick=0;tick<6;++tick) game.MissionStep(1.f/60);
+	assert(grid.fields.size()==1);
+	int arrived = 0;
+	for (int tick=6;tick<3000;++tick)
+	{
+		game.MissionStep(1.f/60);
+		if (tick%30) continue;
+		arrived = 0;
+		for (unsigned i=0;i<41;++i)
+		{
+			const auto delta = m.roster[i].Position()-m.roster[i].order.goal;
+			if (simplegl::dot(delta,delta)<1.f) ++arrived;
+		}
+		if (arrived==41) break;
+	}
+	if (arrived!=41)
+		for (unsigned i=0;i<41;++i)
+		{
+			const auto p = m.roster[i].Position(), goal = m.roster[i].order.goal;
+			if (std::hypot(p.x-goal.x,p.z-goal.z)>1)
+				std::fprintf(stderr,"Unit %u at %.1f %.1f expected %.1f %.1f\n",i,p.x,p.z,goal.x,goal.z);
+		}
+	assert(arrived==41);
+	game.Draw();
+	// Orders over a book snap to the closest free cell and split routes
+	// where cover would prevent the final approach.
+	game.OrderAt({-56,0,-36});
+	for (unsigned i=0;i<41;++i)
+	{
+		const auto& order = m.roster[i].order;
+		assert(!grid.blocked[unsigned(grid.Index(order.goal))]);
+		assert(order.approach>=0 && grid.ClearSegment(grid.Position(order.approach),order.goal));
+	}
+	const auto hot = grid.Index({0,0,0});
+	for (int i=0;i<140;++i)
+	{
+		grid.Distances(hot);
+		grid.Distances(grid.Index({float(2*i-140),0,0}));
+	}
+	assert(grid.fields.size()==128 && grid.fields.contains(hot));
+	m.RefreshRoutes();
+	assert(grid.fields.empty());
+	std::puts("41 infantry shared one route, arrived around cover and passed cache checks");
+}
+
 static void limits(Game& game)
 {
 	auto& m = game.mission;
@@ -991,6 +1050,7 @@ int main(int argc, char** argv)
 		checks(game);
 		return 0;
 	}
+	if (std::string_view(argv[1])=="formation") { formation(game); return 0; }
 	if (std::string_view(argv[1])=="full") { fullArmies(game); return 0; }
 	if (std::string_view(argv[1])=="limits") { limits(game); return 0; }
 	if (std::string_view(argv[1])=="crew") { sharedSeats(game); return 0; }
