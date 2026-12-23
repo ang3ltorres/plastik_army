@@ -20,7 +20,7 @@ static void Step(Game& game, int count)
 
 static SquadMember& TrainBuilder(Game& game)
 {
-	game.selectedSite = &game.mission.armies[0].Site(Facility::HQ);
+	game.factories = {&game.mission.armies[0].Site(Facility::HQ)};
 	game.Train({VehicleKind::Bulldozer});
 	Step(game,750);
 	game.SelectGroup(64,false);
@@ -171,7 +171,7 @@ static void Chart(Game& game)
 	const auto& site = game.map.yard.resources.front();
 	command(site.shape.center);
 	assert(m.roster[3].tank->haul.assigned==1);
-	game.selectedSite = &game.mission.armies[0].Site(Facility::HQ);
+	game.factories = {&game.mission.armies[0].Site(Facility::HQ)};
 	command({12,0,115});
 	assert(std::abs(m.armies[0].Site(Facility::HQ).rally.x-12)<=2);
 	SDL_Event key{.type=SDL_EVENT_KEY_DOWN};
@@ -512,14 +512,14 @@ static void Factories(Game& game)
 	for (int i=0;i<1500 && m.roster[4].work;++i) Step(game,1);
 	assert(!m.roster[4].work && first.built);
 	ClickAt(game,point);
-	const auto* second = game.selectedSite;
+	const auto* second = game.factories.at(0);
 	assert(second && second!=&first && second->type==Facility::Barracks && second->point==point);
 	const auto oldRally = first.rally;
 	ClickAt(game,{-32,0,136},SDL_BUTTON_RIGHT);
 	assert(first.rally==oldRally && second->rally!=oldRally);
 	game.Train({});
 	ClickAt(game,first.point);
-	assert(game.selectedSite==&first);
+	assert(game.factories.front()==&first);
 	game.Train({});
 	assert(first.queue.size()==1 && second->queue.size()==1);
 	m.Produce(0,11);
@@ -554,7 +554,7 @@ static void Factories(Game& game)
 		if (!original.built) m.Construct(0,type,{34,0,132});
 		m.Construct(0,type,type==Structure::Garage ? Vec3{-32,0,108} : Vec3{-36,0,144});
 		auto& extra = army.sites.back();
-		game.selectedSite = &extra;
+		game.factories = {&extra};
 		const auto order = game.TrainingOption(0);
 		assert(order.Site()==extra.type && order.vehicle);
 		game.Train(order);
@@ -562,6 +562,128 @@ static void Factories(Game& game)
 		game.Submit({Action::Cancel,order.Code(),int(extra.building)});
 		assert(extra.queue.empty());
 	}
+}
+
+static void FactoryGroups(Game& game)
+{
+	auto& m = game.mission;
+	auto& army = m.armies[0];
+	army.plastik = 4000;
+	m.roster[3].tank->haul.automatic = false;
+	game.strategy.center = {0,0,118};
+	game.strategy.zoom = game.strategy.targetZoom = 91;
+	game.strategy.Clamp();
+	const Vec3 bases[]{{-22,0,106},{-2,0,106},{18,0,106},{-32,0,128},{32,0,128}};
+	for (int i=0;i<5;++i) m.Construct(0,i<3 ? Structure::Barracks : Structure::Airfield,bases[i]);
+	m.RefreshRoutes();
+	const auto& hq = army.Site(Facility::HQ);
+	const auto hqRally = hq.rally;
+	int w,h;
+	SDL_GetWindowSize(game.window,&w,&h);
+	auto press = [&](simplegl::Vec2 at, Uint8 button, bool down) {
+		SDL_Event e{};
+		e.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
+		e.button.button = button;
+		e.button.x = at.x*float(w)/game.Width();
+		e.button.y = at.y*float(h)/640;
+		game.MissionEvent(e);
+	};
+	auto card = [&](int i,Uint8 button=SDL_BUTTON_LEFT) {
+		const auto b = ProductionMenu(game.factories).Box(i,game.Width());
+		const simplegl::Vec2 p{b.x+b.width/2,b.y+b.height/2};
+		press(p,button,true);
+		press(p,button,false);
+	};
+	ClickAt(game,bases[0]);
+	SDL_SetModState(SDL_KMOD_LSHIFT);
+	for (int i=1;i<5;++i) ClickAt(game,bases[i]);
+	assert(game.factories.size()==5 && game.ActionCount()==6);
+	ClickAt(game,bases[3]);
+	assert(game.factories.size()==4);
+	ClickAt(game,bases[3]);
+	SDL_SetModState(SDL_KMOD_NONE);
+	assert(game.factories.size()==5);
+	ClickAt(game,{0,0,86},SDL_BUTTON_RIGHT);
+	for (const auto* site : game.factories) assert(site->rally==Vec3(0,0,86));
+	assert(hq.rally==hqRally);
+	// A single click spends once. Three rapid orders fill three idle lines.
+	for (int i=0;i<3;++i) card(0);
+	for (const auto* site : game.factories)
+		assert(site->queue.size()==unsigned(site->type==Facility::Barracks));
+	SDL_SetModState(SDL_KMOD_LSHIFT);
+	card(4);
+	SDL_SetModState(SDL_KMOD_NONE);
+	assert(army.plastik==4000-3*Spec(Rank::Grunt).price-2*fleet[unsigned(VehicleKind::Huey)].price);
+	auto summary = ProductionMenu(game.factories);
+	assert(summary.active==5 && summary.queued==5 && summary.cards[4].queued==2);
+	game.mouse = {0,0};
+	game.Draw();
+	m.Produce(0,5);
+	card(0);
+	card(0,SDL_BUTTON_RIGHT);
+	for (const auto* site : game.factories)
+		if (site->type==Facility::Barracks) assert(site->queue.size()==1 && site->production==5);
+	card(3);
+	m.Produce(0,20);
+	m.Produce(0,26);
+	assert(game.ActionCount()==10);
+	card(3);
+	assert(ProductionMenu(game.factories).cards[3].eligible==1);
+	assert(ProductionMenu(game.factories).cards[3].queued==1);
+	card(9);
+	card(7);
+	game.Draw();
+
+	// Ctrl-drag targets production even across units. A regular drag
+	// still selects the soldiers inside this same screen rectangle.
+	auto box = [&] {
+		press(game.Project({-40,0,98}),SDL_BUTTON_LEFT,true);
+		press(game.Project({40,0,132}),SDL_BUTTON_LEFT,false);
+	};
+	box();
+	assert(game.factories.empty() && m.roster[1].selected);
+	SDL_SetModState(SDL_KMOD_LCTRL);
+	box();
+	SDL_SetModState(SDL_KMOD_NONE);
+	assert(game.factories.size()==5 && !m.roster[1].selected);
+	const auto p = Minimap::Plot({0,0,84});
+	press(p,SDL_BUTTON_RIGHT,true);
+	press(p,SDL_BUTTON_RIGHT,false);
+	for (const auto* site : game.factories) assert(site->rally==Vec3(0,0,84));
+	assert(hq.rally==hqRally);
+	m.DamageBuilding(game.factories.back()->building,999);
+	Step(game,1);
+	assert(game.factories.size()==4);
+
+	// A group can span multiple 64-ID records. Never target the slot
+	// of a previously destroyed factory or another team's building.
+	for (int i=0;i<66;++i)
+		m.Construct(0,Structure::Wall,{-146.f+4.f*float(i),0,174});
+	m.Construct(0,Structure::Garage,{52,0,116});
+	m.Construct(0,Structure::Airfield,{32,0,128});
+	m.RefreshRoutes();
+	assert(game.factories.size()==4);
+	game.factories.push_back(&army.Site(Facility::Garage));
+	game.factories.push_back(&hq);
+	assert(game.ActionCount()==ProductionMenu::capacity);
+	game.FactoryOrder(Action::Rally,0,{0,0,86});
+	for (const auto* site : game.factories) assert(site->rally==Vec3(0,0,86));
+	game.mouse = {0,0};
+	game.Draw();
+
+	// A batch with only enough plastik for one grunt must charge once.
+	army.plastik = Spec(Rank::Grunt).price;
+	const auto before = ProductionMenu(game.factories).cards[0].queued;
+	game.Train({},true);
+	assert(!army.plastik && ProductionMenu(game.factories).cards[0].queued==before+1);
+	game.FactoryOrder(Action::Cancel,-1);
+	assert(army.plastik==Spec(Rank::Grunt).price);
+
+	Vec3 center{};
+	for (const auto* site : game.factories) center = center+site->point;
+	center = center*(1.f/float(game.factories.size()));
+	game.FocusSelection();
+	assert(std::hypot(game.strategy.center.x-center.x,game.strategy.center.z-center.z)<.01f);
 }
 
 static void Exits(Game& game)
@@ -583,7 +705,7 @@ static void Exits(Game& game)
 	const int paid = army.plastik;
 	m.Produce(0,11);
 	assert(site.queue.size()==9 && site.production>0 && !m.roster[4].Alive());
-	game.selectedSite = &site;
+	game.factories = {&site};
 	game.strategy.center = center;
 	game.strategy.zoom = game.strategy.targetZoom = 55;
 	game.strategy.Clamp();
@@ -863,7 +985,7 @@ static void Specialists(Game& game)
 	m.Construct(0,Structure::Barracks,{-10,0,110});
 	m.RefreshRoutes();
 	force.plastik = 1100;
-	game.selectedSite = &game.mission.armies[0].Site(Facility::Barracks);
+	game.factories = {&game.mission.armies[0].Site(Facility::Barracks)};
 	assert(!m.Recruit(0,Rank::Bazooka) && !m.Recruit(0,Rank::Sarge) && game.ActionCount()==4);
 	game.Train(game.TrainingOption(3));
 	assert(barracks.Upgrading() && force.plastik==975 && !m.Upgrade(0));
@@ -874,7 +996,7 @@ static void Specialists(Game& game)
 	{
 		const auto rank = Rank(i);
 		const auto& spec = Spec(rank);
-		game.selectedSite = &game.mission.armies[0].Site(Facility::Barracks);
+		game.factories = {&game.mission.armies[0].Site(Facility::Barracks)};
 		game.Train(game.TrainingOption(int(i)));
 		budget -= spec.price;
 		assert(force.plastik==budget);
@@ -971,7 +1093,7 @@ static void Medic(Game& game)
 	auto& map = game.map;
 	m.Construct(0,Structure::Garage,{30,0,134});
 	m.RefreshRoutes();
-	game.selectedSite = &game.mission.armies[0].Site(Facility::Garage);
+	game.factories = {&game.mission.armies[0].Site(Facility::Garage)};
 	assert(game.ActionCount()==3);
 	game.Train(game.TrainingOption(2));
 	auto& garage = force.Site(Facility::Garage);
@@ -1212,6 +1334,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="builders") Builders(game);
 	else if (name=="clearance") Clearance(game);
 	else if (name=="factories") Factories(game);
+	else if (name=="groups") FactoryGroups(game);
 	else if (name=="exits") Exits(game);
 	else if (name=="foundations") Foundations(game);
 	else if (name=="salvage") Salvage(game);

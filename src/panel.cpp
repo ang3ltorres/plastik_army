@@ -252,7 +252,7 @@ void Game::DrawPanel(const DrawContext& context)
 		{
 			const auto& b = m.buildings[i];
 			if (!b.Ready() || (b.health==b.MaxHealth() && enemy!=i && selectedBuilding!=i &&
-				!(selectedSite && selectedSite->building==i))) continue;
+				!std::ranges::any_of(factories,[i](const auto* site){ return site->building==i; }))) continue;
 			const auto box = BuildingBox(b);
 			const float w = std::max(24.f,box.width);
 			const float x = box.x+(box.width-w)*.5f;
@@ -274,7 +274,7 @@ void Game::DrawPanel(const DrawContext& context)
 			const auto base = Project(site.point);
 			const auto box = BuildingBox(m.buildings[site.building]);
 			if (!box.width) continue;
-			const bool active = selectedSite==&site;
+			const bool active = Selected(site);
 			outline(box.x,box.y,box.width,box.height,active ? lime : Color{230,230,190,120});
 			if (active && strategy.Scale(site.rally))
 			{
@@ -409,156 +409,118 @@ void Game::DrawPanel(const DrawContext& context)
 		}
 		if (ChartVisible() && !dragging) DrawMinimap();
 		rect(0,536,width,104,ink);
-		std::snprintf(buf,sizeof buf,"%d selected   /   Q army   /   1-6 squads   /   7 build   /   8 trucks   /   C Sarge   /   Right click %s",
-			selected,patrolOrder ? "patrol" : "order");
-		if (ChartVisible() && !dragging && (minimap.dragging || Minimap::Contains(mouse)))
-			text(mid,539,selectedSite ? "Map   /   Drag to look   /   Right click rally point   /   F4 hide" :
-				"Map   /   Drag to look   /   Right click order   /   Gold is PLASTIK   /   F4 hide",gold);
-		else if (selected==1 && !preview && std::ranges::any_of(m.roster,[](const auto& u){
-			return u.selected && u.tank && u.tank->Medic();
-		}))
-			text(mid,539,"Medic jeep   /   Auto repair within 15 m   /   Right click ally to follow   /   Tab drive",gold);
-		else if (driver!=m.roster.end() && placement==Placement::None && selected==1)
+		if (!factories.empty()) DrawProduction(ProductionMenu(factories));
+		else
 		{
-			auto& v = *driver->tank;
-			const char* status = !v.haul.automatic ? "Stopped" : v.haul.returning ? "Returning" :
-				v.haul.progress ? "Loading" : v.haul.source ? "Collecting" : v.haul.escort ? "Need escort" : "Searching";
-			std::snprintf(buf,sizeof buf,"%s   %d/%d PLASTIK   /   Right click salvage   /   J auto   /   H stop   /   Tab drive",status,v.cargo,Tank::capacity);
-			text(mid,539,buf,gold);
-		}
-		else if (placement==Placement::None && selected==1 && std::ranges::any_of(m.roster,[](const auto& u){
-			return u.selected && u.tank && u.tank->kind==VehicleKind::Jeep;
-		}))
-			text(mid,539,"Jeep   /   X drop mine   /   15 PLASTIK   /   Arms in 2s   /   Tab drive",gold);
-		else if (placement==Placement::None && selected==1 && std::ranges::any_of(m.roster,[](const auto& u){
-			return u.selected && !u.tank && u.soldier->rank==Rank::Sweeper;
-		}))
-			text(mid,539,"Mine Sweeper   /   Detect within 21 m   /   Approach within 7 m to disarm",gold);
-		else if (selectedProject)
-		{
-			const auto& job = m.projects.at(selectedProject);
-			std::snprintf(buf,sizeof buf,"%s   %d%%   HP %d/%d   /   %u working   /   Delete refunds %d PLASTIK   /   Right click to assist",
-				SiteStatus(job),int(job.Fraction()*100),job.Health(),job.MaxHealth(),job.builders,job.Value());
-			text(mid,539,buf,gold);
-		}
-		else if (worker!=m.roster.end() && placement==Placement::None)
-		{
-			const auto& job = m.projects.at(worker->work);
-			std::snprintf(buf,sizeof buf,"%s   %d%%   HP %d/%d   /   %u working   /   %zu queued   /   Shift queue   /   H stop",
-				SiteStatus(job),int(job.Fraction()*100),job.Health(),job.MaxHealth(),job.builders,worker->buildQueue.size());
-			text(mid,539,buf,gold);
-		}
-		else if (placement==Placement::None && m.Builder(m.Side()))
-			text(mid,539,"Bulldozers   /   Right click a site to build   /   Shift queues sites   /   H stop",gold);
-		else if (selectedSite)
-		{
-			const auto& site = *selectedSite;
-			const auto* name = site.upgraded ? "Super barracks" : siteNames[unsigned(site.type)];
-			if (!site.queue.empty())
-				std::snprintf(buf,sizeof buf,"%s   /   %s   %.1fs   /   %zu queued   /   Right click card to cancel",
-					name,site.queue.front().Name(),double(site.production),site.queue.size());
-			else
-				std::snprintf(buf,sizeof buf,"%s   /   Choose a unit   /   Right click to set rally",name);
-			text(mid,539,buf,gold);
-		}
-		else if (placement==Placement::Wall)
-		{
-			std::snprintf(buf,sizeof buf,"Drag sandbags   /   %u sections   /   %d PLASTIK   /   Shift queue   /   Right cancel",
-				plan.sections,int(plan.sections)*Cost(Structure::Wall));
-			text(mid,539,buf,valid ? lime : gold);
-		}
-		else if (placement>=Placement::Depot)
-		{
-			const auto size = Cells(PlacementType());
-			std::snprintf(buf,sizeof buf,"%dx%d   /   R rotate   /   Left place   /   Shift queue   /   Right cancel",size,size);
-			text(mid,539,buf,gold);
-		}
-		else if (selectedBuilding)
-		{
-			const auto& b = m.buildings[*selectedBuilding];
-			if (const auto* gun = Defense(b.type))
+			std::snprintf(buf,sizeof buf,"%d selected   /   Q army   /   1-6 squads   /   7 build   /   8 trucks   /   C Sarge   /   Right click %s",
+				selected,patrolOrder ? "patrol" : "order");
+			if (ChartVisible() && !dragging && (minimap.dragging || Minimap::Contains(mouse)))
+				text(mid,539,"Map   /   Drag to look   /   Right click order   /   Gold is PLASTIK   /   F4 hide",gold);
+			else if (selected==1 && !preview && std::ranges::any_of(m.roster,[](const auto& u){
+				return u.selected && u.tank && u.tank->Medic();
+			}))
+				text(mid,539,"Medic jeep   /   Auto repair within 15 m   /   Right click ally to follow   /   Tab drive",gold);
+			else if (driver!=m.roster.end() && placement==Placement::None && selected==1)
 			{
-				std::snprintf(buf,sizeof buf,"%s   /   %s   /   %.0f m   /   %d HP   /   %s",gun->name,
-					b.type==Structure::Turret ? "Air targets" : "Ground targets",double(gun->range),b.health,
-					b.gunner ? "Occupied" : "Tab to operate");
+				auto& v = *driver->tank;
+				const char* status = !v.haul.automatic ? "Stopped" : v.haul.returning ? "Returning" :
+					v.haul.progress ? "Loading" : v.haul.source ? "Collecting" : v.haul.escort ? "Need escort" : "Searching";
+				std::snprintf(buf,sizeof buf,"%s   %d/%d PLASTIK   /   Right click salvage   /   J auto   /   H stop   /   Tab drive",status,v.cargo,Tank::capacity);
 				text(mid,539,buf,gold);
 			}
-			else if (b.OnHill()) text(mid,539,"Hill headquarters   /   Keep it standing for 4 minutes",gold);
-			else if (b.type==Structure::Wall)
-				text(mid,539,"Sandbag wall   /   Blocks movement and low shots   /   Delete to breach",gold);
-			else if (b.type==Structure::Clinic)
-				text(mid,539,"Field clinic   /   Repairs and resupplies nearby units every 5s",gold);
-			else
+			else if (placement==Placement::None && selected==1 && std::ranges::any_of(m.roster,[](const auto& u){
+				return u.selected && u.tank && u.tank->kind==VehicleKind::Jeep;
+			}))
+				text(mid,539,"Jeep   /   X drop mine   /   15 PLASTIK   /   Arms in 2s   /   Tab drive",gold);
+			else if (placement==Placement::None && selected==1 && std::ranges::any_of(m.roster,[](const auto& u){
+				return u.selected && !u.tank && u.soldier->rank==Rank::Sweeper;
+			}))
+				text(mid,539,"Mine Sweeper   /   Detect within 21 m   /   Approach within 7 m to disarm",gold);
+			else if (selectedProject)
 			{
-				std::snprintf(buf,sizeof buf,"Resource depot   /   Truck drop off   /   %u on this plot",m.DepotCount(b.point));
+				const auto& job = m.projects.at(selectedProject);
+				std::snprintf(buf,sizeof buf,"%s   %d%%   HP %d/%d   /   %u working   /   Delete refunds %d PLASTIK   /   Right click to assist",
+					SiteStatus(job),int(job.Fraction()*100),job.Health(),job.MaxHealth(),job.builders,job.Value());
 				text(mid,539,buf,gold);
 			}
-		}
-		else if (placement != Placement::None) text(mid,539,placement == Placement::Land ?
-			"Buy a neighboring plot  /  Left click confirm  /  Right click cancel" :
-			"Build on your land  /  Left click confirm  /  Right click cancel",gold);
-		else text(mid,539,buf,patrolOrder ? gold : paper);
-		const char* construction[]{"G Depot","T Clinic","B Land","V Garage","Y Airfield",
-			"N Barracks","U AA gun","I Tower","O Pillbox","L Wall","K Hill HQ","Tab Drive"};
-		const int prices[]{60,45,25,70,90,60,Cost(Structure::Turret),Cost(Structure::Tower),Cost(Structure::Pillbox),Cost(Structure::Wall),Cost(Structure::HQ),0};
-		const char* commands[]{"B   Buy land","F   Resupply","P   Patrol","Tab   Possess","7   Builders"};
-		const char* hints[]{"25 PLASTIK","30 PLASTIK","Right click","Double click","Train at HQ"};
-		const bool building = m.Builder(m.Side())!=nullptr;
-		const int count = ActionCount();
-		for (int i = 0; i < count; ++i)
-		{
-			const float w = width/float(count), x = w*float(i);
-			const bool hover = mouse.y >= 565 && mouse.x>=x && mouse.x<x+w;
-			Color color = i<4 ? gold : lime;
-			if (building && !selectedSite)
+			else if (worker!=m.roster.end() && placement==Placement::None)
 			{
-				const float cell = width/6, left = float(i%6)*cell, top = i<6 ? 565.f : 600.f;
-				const bool over = mouse.x>=left && mouse.x<left+cell && mouse.y>=top && mouse.y<top+35;
-				rect(left+2,top+1,cell-4,33,over ? Color{63,89,99} : Color{34,54,63});
-				const auto tint = prices[i]>army.plastik ? Color{170,176,177} : i>=6 && i<=8 ? lime : paper;
-				if (prices[i]) std::snprintf(buf,sizeof buf,"%s   %d",construction[i],prices[i]);
-				text(left+cell/2,top+5,prices[i] ? buf : construction[i],tint);
-				continue;
+				const auto& job = m.projects.at(worker->work);
+				std::snprintf(buf,sizeof buf,"%s   %d%%   HP %d/%d   /   %u working   /   %zu queued   /   Shift queue   /   H stop",
+					SiteStatus(job),int(job.Fraction()*100),job.Health(),job.MaxHealth(),job.builders,worker->buildQueue.size());
+				text(mid,539,buf,gold);
 			}
-			const char* name = selectedSite ? "" : commands[i];
-			const char* tip = selectedSite ? "" : hints[i];
-			if (selectedSite)
+			else if (placement==Placement::None && m.Builder(m.Side()))
+				text(mid,539,"Bulldozers   /   Right click a site to build   /   Shift queues sites   /   H stop",gold);
+			else if (placement==Placement::Wall)
 			{
-				const auto& site = *selectedSite;
-				const auto order = TrainingOption(i);
-				name = order.Name();
-				const bool full = !order.upgrade && !army.HasSlot();
-				const bool pending = order.upgrade && site.Upgrading();
-				color = full || pending || army.plastik<order.Cost() ? Color{170,176,177} : gold;
-				std::snprintf(buf,sizeof buf,count>5 ? "%d P  /  %ds" : "%d PLASTIK  /  %ds",order.Cost(),order.Seconds());
-				tip = pending ? "Upgrading" : full ? "Slots full" : buf;
+				std::snprintf(buf,sizeof buf,"Drag sandbags   /   %u sections   /   %d PLASTIK   /   Shift queue   /   Right cancel",
+					plan.sections,int(plan.sections)*Cost(Structure::Wall));
+				text(mid,539,buf,valid ? lime : gold);
 			}
-			else if (!building && i==1 && army.boost>0)
+			else if (placement>=Placement::Depot)
 			{
-				std::snprintf(buf,sizeof buf,"Ready in %.0fs",double(army.boost));
-				tip = buf;
+				const auto size = Cells(PlacementType());
+				std::snprintf(buf,sizeof buf,"%dx%d   /   R rotate   /   Left place   /   Shift queue   /   Right cancel",size,size);
+				text(mid,539,buf,gold);
 			}
-			rect(x+3,566,w-6,69,hover ? Color{63,89,99} : Color{34,54,63});
-			rect(x+3,566,w-6,3,color);
-			text(x+w/2,576,name);
-			text(x+w/2,603,tip,color);
-			if (selectedSite)
+			else if (selectedBuilding)
 			{
-				const auto& site = *selectedSite;
-				const int code = TrainingOption(i).Code();
-				const int copies = int(std::ranges::count(site.queue,code,&Recruitment::Code));
-				if (copies>5)
+				const auto& b = m.buildings[*selectedBuilding];
+				if (const auto* gun = Defense(b.type))
 				{
-					std::snprintf(buf,sizeof buf,"x%d",copies);
-					rect(x+w/2-18,558,36,19,ink);
-					text(x+w/2,557,buf,lime);
+					std::snprintf(buf,sizeof buf,"%s   /   %s   /   %.0f m   /   %d HP   /   %s",gun->name,
+						b.type==Structure::Turret ? "Air targets" : "Ground targets",double(gun->range),b.health,
+						b.gunner ? "Occupied" : "Tab to operate");
+					text(mid,539,buf,gold);
 				}
-				else for (int j=0; j<copies; ++j) rect(x+w/2+10*float(j)-5*float(copies),571,7,4,lime);
-				if (copies && site.queue.front().Code()==code)
+				else if (b.OnHill()) text(mid,539,"Hill headquarters   /   Keep it standing for 4 minutes",gold);
+				else if (b.type==Structure::Wall)
+					text(mid,539,"Sandbag wall   /   Blocks movement and low shots   /   Delete to breach",gold);
+				else if (b.type==Structure::Clinic)
+					text(mid,539,"Field clinic   /   Repairs and resupplies nearby units every 5s",gold);
+				else
 				{
-					const float fraction = 1-site.production/float(site.queue.front().Seconds());
-					rect(x+3,631,(w-6)*fraction,4,lime);
+					std::snprintf(buf,sizeof buf,"Resource depot   /   Truck drop off   /   %u on this plot",m.DepotCount(b.point));
+					text(mid,539,buf,gold);
 				}
+			}
+			else if (placement != Placement::None) text(mid,539,placement == Placement::Land ?
+				"Buy a neighboring plot  /  Left click confirm  /  Right click cancel" :
+				"Build on your land  /  Left click confirm  /  Right click cancel",gold);
+			else text(mid,539,buf,patrolOrder ? gold : paper);
+			const char* construction[]{"G Depot","T Clinic","B Land","V Garage","Y Airfield",
+				"N Barracks","U AA gun","I Tower","O Pillbox","L Wall","K Hill HQ","Tab Drive"};
+			const int prices[]{60,45,25,70,90,60,Cost(Structure::Turret),Cost(Structure::Tower),Cost(Structure::Pillbox),Cost(Structure::Wall),Cost(Structure::HQ),0};
+			const char* commands[]{"B   Buy land","F   Resupply","P   Patrol","Tab   Possess","7   Builders"};
+			const char* hints[]{"25 PLASTIK","30 PLASTIK","Right click","Double click","Train at HQ"};
+			const bool building = m.Builder(m.Side())!=nullptr;
+			const int count = ActionCount();
+			for (int i = 0; i < count; ++i)
+			{
+				const float w = width/float(count), x = w*float(i);
+				const bool hover = mouse.y >= 565 && mouse.x>=x && mouse.x<x+w;
+				Color color = i<4 ? gold : lime;
+				if (building)
+				{
+					const float cell = width/6, left = float(i%6)*cell, top = i<6 ? 565.f : 600.f;
+					const bool over = mouse.x>=left && mouse.x<left+cell && mouse.y>=top && mouse.y<top+35;
+					rect(left+2,top+1,cell-4,33,over ? Color{63,89,99} : Color{34,54,63});
+					const auto tint = prices[i]>army.plastik ? Color{170,176,177} : i>=6 && i<=8 ? lime : paper;
+					if (prices[i]) std::snprintf(buf,sizeof buf,"%s   %d",construction[i],prices[i]);
+					text(left+cell/2,top+5,prices[i] ? buf : construction[i],tint);
+					continue;
+				}
+				const char* tip = hints[i];
+				if (i==1 && army.boost>0)
+				{
+					std::snprintf(buf,sizeof buf,"Ready in %.0fs",double(army.boost));
+					tip = buf;
+				}
+				rect(x+3,566,w-6,69,hover ? Color{63,89,99} : Color{34,54,63});
+				rect(x+3,566,w-6,3,color);
+				text(x+w/2,576,commands[i]);
+				text(x+w/2,603,tip,color);
 			}
 		}
 	}
@@ -871,4 +833,79 @@ void Game::DrawPanel(const DrawContext& context)
 		text(mid,439,multiplayer.Online() ? multiplayer.Status(*this) : m.Finished() ? "Enter   /   Play again" : m.phase == Phase::Paused ? "Esc or Enter resume   /   F5 reset" : "Enter   /   Start mission",ink);
 	}
 	renderer.reset_view();
+}
+
+void Game::DrawProduction(const ProductionMenu& menu)
+{
+	const auto& army = mission.armies[mission.Side()];
+	const float width = Width(), scale = label.scale;
+	const int hover = menu.Pick(mouse,width);
+	const auto rect = [&](float x,float y,float w,float h,Color color) {
+		renderer.fill_rect({x*scale,y*scale,w*scale,h*scale},color);
+	};
+	const auto center = [&](float x,float y,std::string_view line,Color color) {
+		label.draw(renderer,line,{x-label.Width(line)/2,y},color);
+	};
+	char buf[160];
+	if (hover>=0)
+	{
+		const auto& card = menu.cards[unsigned(hover)];
+		const auto& order = card.order;
+		std::snprintf(buf,sizeof buf,"%s   %d PLASTIK   %ds   /   %u eligible   /   %u active   /   %u queued   /   Shift all   /   Right cancel",
+			order.Name(),order.Cost(),order.Seconds(),card.eligible,card.active,card.queued);
+	}
+	else if (factories.size()==1)
+	{
+		const auto& site = *factories.front();
+		const auto* name = site.upgraded ? "Super barracks" : siteNames[unsigned(site.type)];
+		if (!site.queue.empty())
+			std::snprintf(buf,sizeof buf,"%s   /   %s   %.1fs   /   %zu queued   /   Right click card to cancel",
+				name,site.queue.front().Name(),double(site.production),site.queue.size());
+		else std::snprintf(buf,sizeof buf,"%s   /   Shift click to add   /   Ctrl drag factories   /   Right click rally",name);
+	}
+	else
+	{
+		const auto& n = menu.buildings;
+		std::string summary;
+		for (unsigned i=0;i<n.size();++i)
+			if (n[i])
+			{
+				if (!summary.empty()) summary += "   /   ";
+				summary += std::to_string(n[i])+" "+siteNames[i];
+				if (n[i]>1 && i!=unsigned(Facility::Barracks)) summary += "s";
+			}
+		std::snprintf(buf,sizeof buf,"%s   /   %u busy   /   %u queued   /   Right click rally all",
+			summary.c_str(),menu.active,menu.queued);
+	}
+	center(width/2,539,buf,gold);
+
+	const bool room = army.HasSlot();
+	const bool compact = menu.count>7;
+	for (int i=0;i<menu.count;++i)
+	{
+		const auto& card = menu.cards[unsigned(i)];
+		const auto& order = card.order;
+		const auto [x,y,w,h] = menu.Box(i,width);
+		const bool full = !order.upgrade && !room;
+		const auto tint = full || !card.eligible || army.plastik<order.Cost() ? Color{170,176,177} : gold;
+		rect(x+2,y+1,w-4,h-3,hover==i ? Color{63,89,99} : Color{34,54,63});
+		rect(x+2,y+1,w-4,2,card.queued ? lime : tint);
+		if (card.active) rect(x+2,y+h-5,(w-4)*card.progress,3,lime);
+		const float middle = x+w/2;
+		std::snprintf(buf,sizeof buf,"%s  x%u",order.Name(),card.queued);
+		const char* name = card.queued ? buf : order.Name();
+		if (label.Width(name)>w-6)
+		{
+			static constexpr const char* troops[]{"Grunt","Grenade","Sweeper","Bazooka","M60","Sniper","Mortar"};
+			static constexpr const char* vehicles[]{"Tank","Jeep","Heli","Plane","Dozer","Truck","Medic"};
+			const char* shortName = order.upgrade ? "Upgrade" :
+				order.vehicle ? vehicles[unsigned(*order.vehicle)] : troops[unsigned(order.rank)];
+			std::snprintf(buf,sizeof buf,"%s  x%u",shortName,card.queued);
+			name = card.queued ? buf : shortName;
+		}
+		center(middle,y+(compact ? 6.f : 12.f),name,card.queued ? lime : paper);
+		if (compact) continue;
+		std::snprintf(buf,sizeof buf,menu.count>5 ? "%d P  /  %ds" : "%d PLASTIK  /  %ds",order.Cost(),order.Seconds());
+		center(middle,y+38,!card.eligible ? "Upgrading" : full ? "Slots full" : buf,tint);
+	}
 }

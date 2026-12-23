@@ -5,6 +5,7 @@
 #include "map.hpp"
 #include "minimap.hpp"
 #include "mission.hpp"
+#include "production.hpp"
 #include "sfx.hpp"
 #include "multiplayer.hpp"
 
@@ -61,7 +62,12 @@ public:
 	int PickProject(simplegl::Vec3 point) const;
 	int PickProject(simplegl::Vec2 cursor) const;
 	simplegl::Vec2 SiteMarker(const Construction& job) const;
-	void Train(Recruitment order);
+	void Train(Recruitment order, bool each = false);
+	void FactoryOrder(Action action, int code, simplegl::Vec3 point = {});
+	void ExecuteProduction(unsigned slot, Command command);
+	void DrawProduction(const ProductionMenu& menu);
+	bool SelectFactories(bool box, SDL_Keymod mods);
+	bool Selected(const ProductionSite& site) const;
 	void ClearBuildingSelection();
 	std::optional<std::size_t> PickBuilding(simplegl::Vec2 cursor, bool enemy = false) const;
 	const ProductionSite* PickSite(simplegl::Vec2 cursor) const;
@@ -90,17 +96,18 @@ public:
 	CameraFlight flight;
 	enum class Placement { None, Land, Depot, Clinic, Wall, Turret, Tower, Pillbox, Garage, Airfield, Barracks };
 	int selectedProject{};
-	const ProductionSite* selectedSite{};
+	std::vector<const ProductionSite*> factories;
+	// Received building IDs are independent of the local player's selection.
+	std::array<std::vector<unsigned>,Multiplayer::capacity> productionTargets;
 	// Support buildings are append-only. Indices survive vector reallocation.
 	std::optional<std::size_t> selectedBuilding;
 	Structure PlacementType() const { return Structure(unsigned(placement)-unsigned(Placement::Depot)); }
 	int ActionCount()
 	{
-		if (!selectedSite) return mission.Builder(mission.Side()) ? 12 : 5;
-		if (selectedSite->type!=Facility::Barracks) return selectedSite->type==Facility::Garage ? 3 : 2;
-		return selectedSite->upgraded ? int(Rank::Sarge) : 4;
+		if (factories.empty()) return mission.Builder(mission.Side()) ? 12 : 5;
+		return ProductionMenu(factories).count;
 	}
-	Recruitment TrainingOption(int button) const;
+	Recruitment TrainingOption(int button) const { return ProductionMenu(factories).cards[unsigned(button)].order; }
 	Placement placement{};
 	std::optional<simplegl::Vec3> wallStart;
 	Construction WallPlan(simplegl::Vec3 end) const;

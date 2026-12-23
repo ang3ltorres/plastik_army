@@ -307,7 +307,7 @@ static void demolition(Game& game)
 		assert(simplegl::dot(Front(facing+1),{hopper[12]-press[12],0,hopper[14]-press[14]})>7.f);
 	}
 	select(Map::Headquarters(Team::Green));
-	assert(game.selectedSite);
+	assert(!game.factories.empty());
 	const auto beforeHQ = game.map.remains.size();
 	game.MissionEvent(del);
 	assert(!force.sites[3].built && m.owners[unsigned(m.Tile(Map::Headquarters(Team::Green)))]==-1);
@@ -794,9 +794,9 @@ static void barracksControls(Game& game)
 	const simplegl::Vec3 foundation{-10,0,118};
 	assert(!barracks.built && green.plastik==400 && !m.Build(0,foundation,Structure::Barracks));
 	click(game.Project(Map::Headquarters(Team::Tan)));
-	assert(!game.selectedSite);
+	assert(game.factories.empty());
 	click(game.Project(home));
-	assert(game.selectedSite==&green.Site(Facility::HQ) && game.ActionCount()==2);
+	assert(game.factories.front()==&green.Site(Facility::HQ) && game.ActionCount()==2);
 	game.MissionEvent(r);
 	assert(green.plastik==400);
 	click({game.Width()/4,600});
@@ -812,7 +812,7 @@ static void barracksControls(Game& game)
 	assert(hq.queue.size()==1 && hq.production==12 && green.plastik==355);
 	click({game.Width()*3/4,600},SDL_BUTTON_RIGHT);
 	click({game.Width()*3/4,600},SDL_BUTTON_RIGHT);
-	assert(hq.queue.empty() && !hq.production && green.plastik==400 && game.selectedSite==&green.Site(Facility::HQ));
+	assert(hq.queue.empty() && !hq.production && green.plastik==400 && game.factories.front()==&green.Site(Facility::HQ));
 	click({game.Width()/4,600});
 	for (int t=0;t<745;++t) game.MissionStep(1.f/60);
 	game.SelectGroup(64,false);
@@ -864,7 +864,7 @@ static void barracksControls(Game& game)
 	for (int i=0;i<2700 && !barracks.built;++i) game.MissionStep(1.f/60);
 	assert(barracks.built && !dozer.work && start!=dozer.Position());
 	click(game.Project(foundation));
-	assert(game.selectedSite==&barracks && !dozer.selected);
+	assert(game.factories.front()==&barracks && !dozer.selected);
 	const simplegl::Vec3 rally{2,0,102};
 	click(game.Project(rally),SDL_BUTTON_RIGHT);
 	game.Train({VehicleKind::Plane});

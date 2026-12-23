@@ -30,17 +30,20 @@ void Game::FocusSelection()
 	Vec3 sum{};
 	int count = 0;
 	if (selectedProject) sum = mission.projects.at(selectedProject).point;
-	else if (selectedSite) sum = selectedSite->point;
+	else if (!factories.empty())
+	{
+		for (const auto* site : factories) sum = sum+site->point;
+		count = int(factories.size());
+	}
 	else if (selectedBuilding) sum = mission.buildings[*selectedBuilding].point;
 	else
 	{
 		for (const auto& u : mission.roster)
 			if (u.selected && u.Alive()) { sum = sum+u.Position(); ++count; }
 		if (!count) return;
-		sum = sum*(1.f/float(count));
 	}
 	strategy.Stop();
-	strategy.center = sum;
+	strategy.center = count ? sum*(1.f/float(count)) : sum;
 	strategy.Clamp();
 	strategy.targetZoom = std::min(65.f,strategy.zoom);
 	strategy.anchor = {};
@@ -214,7 +217,7 @@ void Game::SyncControl()
 void Game::ClearBuildingSelection()
 {
 	selectedProject = 0;
-	selectedSite = nullptr;
+	factories.clear();
 	selectedBuilding.reset();
 }
 
@@ -355,26 +358,6 @@ void Game::CommandAction(int button, bool append)
 	}
 }
 
-Recruitment Game::TrainingOption(int button) const
-{
-	if (selectedSite->type==Facility::HQ) return {button ? VehicleKind::Truck : VehicleKind::Bulldozer};
-	if (selectedSite->type==Facility::Garage && button==2) return {VehicleKind::Medic};
-	if (selectedSite->type==Facility::Barracks)
-	{
-		if (button==3 && !selectedSite->upgraded) return {.upgrade=true};
-		return {.rank=Rank(button)};
-	}
-	return {VehicleKind((selectedSite->type==Facility::Garage ? 0 : 2)+button)};
-}
-
-void Game::Train(Recruitment order)
-{
-	auto& m = mission;
-	const auto required = order.Site();
-	if (!selectedSite || selectedSite->type!=required) { m.Notify(std::string("Select your ")+siteNames[unsigned(required)]); return; }
-	Submit({Action::Train,order.Code(),int(selectedSite->building)});
-}
-
 bool Game::MissionEvent(const SDL_Event& event)
 {
 	auto& m = mission;
@@ -503,9 +486,10 @@ bool Game::MissionEvent(const SDL_Event& event)
 			Submit({Action::CancelSite,selectedProject});
 			ClearBuildingSelection();
 		}
-		else if (selectedSite || selectedBuilding)
+		else if (factories.size()>1) m.Notify("Select one building to demolish");
+		else if (!factories.empty() || selectedBuilding)
 		{
-			const auto index = selectedSite ? selectedSite->building : *selectedBuilding;
+			const auto index = !factories.empty() ? factories.front()->building : *selectedBuilding;
 			Submit({Action::Demolish,int(index)});
 			ClearBuildingSelection();
 		}
@@ -698,15 +682,23 @@ bool Game::MissionEvent(const SDL_Event& event)
 	if (activate && (mouse.y < 57 || (mouse.y >= 536 && mouse.y < 565))) return true;
 	if (activate && mouse.y >= 565)
 	{
-		if (right && !selectedSite) { ClearBuildingSelection(); placement = Placement::None; return true; }
+		if (!factories.empty())
+		{
+			const ProductionMenu menu(factories);
+			const int choice = menu.Pick(mouse,Width());
+			if (choice<0) return true;
+			const auto order = menu.cards[unsigned(choice)].order;
+			if (right) FactoryOrder(Action::Cancel,order.Code());
+			else if (event.button.button==SDL_BUTTON_LEFT) Train(order,mods & SDL_KMOD_SHIFT);
+			return true;
+		}
+		if (right) { ClearBuildingSelection(); placement = Placement::None; return true; }
 		const int count = ActionCount();
 		const int button = count==12 ? int(mouse.x*6/Width()) + (mouse.y>=600 ? 6 : 0) :
 			int(mouse.x*float(count)/Width());
 		if (button<0 || button>=count) return true;
-		if (selectedSite && right) Submit({Action::Cancel,TrainingOption(button).Code(),int(selectedSite->building)});
-		else if (event.button.button!=SDL_BUTTON_LEFT) return true;
-		else if (selectedSite) Train(TrainingOption(button));
-		else if (m.Builder(m.Side()))
+		if (event.button.button!=SDL_BUTTON_LEFT) return true;
+		if (m.Builder(m.Side()))
 		{
 			constexpr int actions[]{0,1,2,6,7,8,9,11,12,13,14,5};
 			CommandAction(actions[button],mods & SDL_KMOD_SHIFT);
@@ -745,11 +737,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 	}
 	if (right)
 	{
-		if (selectedSite)
-		{
-			const auto at = Unproject(mouse);
-			Submit({Action::Rally,int(selectedSite->type),int(selectedSite->building),0,at.x,at.z});
-		}
+		if (!factories.empty()) FactoryOrder(Action::Rally,int(factories.front()->type),Unproject(mouse));
 		else if (selectedBuilding || selectedProject) ClearBuildingSelection();
 		else if (const int id=PickProject(mouse); id && !patrolOrder && m.Builder(m.Side()))
 			Submit({mods & SDL_KMOD_SHIFT ? Action::QueueAssist : Action::Assist,id});
@@ -774,10 +762,23 @@ bool Game::MissionEvent(const SDL_Event& event)
 	{
 		dragging = false;
 		const bool box = std::hypot(mouse.x-dragStart.x,mouse.y-dragStart.y)>5;
+		const auto inside = [&](Vec2 p) {
+			return (p.x-mouse.x)*(p.x-dragStart.x)<=0 && (p.y-mouse.y)*(p.y-dragStart.y)<=0;
+		};
+		const bool forceFactories = box && (mods & SDL_KMOD_CTRL);
+		bool troops = false;
+		if (box && !forceFactories && !((mods & SDL_KMOD_SHIFT) && !factories.empty()))
+			for (int i=First();i<First()+Mission::squad;++i)
+			{
+				const auto& u = m.roster[unsigned(i)];
+				if (u.Alive() && inside(Project(u.Position()))) { troops = true; break; }
+			}
 		selectedProject = box ? 0 : PickProject(mouse);
-		selectedSite = box || selectedProject ? nullptr : PickSite(mouse);
-		selectedBuilding = box || selectedSite || selectedProject ? std::nullopt : PickBuilding(mouse);
-		if (selectedProject || selectedSite || selectedBuilding)
+		bool pickedFactory = false;
+		if (selectedProject || troops) factories.clear();
+		else pickedFactory = SelectFactories(box,mods);
+		selectedBuilding = box || pickedFactory || selectedProject ? std::nullopt : PickBuilding(mouse);
+		if (selectedProject || pickedFactory || selectedBuilding || forceFactories)
 		{
 			for (auto& u : m.roster) u.selected = false;
 			patrolOrder = false;
@@ -790,8 +791,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 			auto& member = m.roster[unsigned(i)];
 			if (!member.Alive()) { member.selected = false; continue; }
 			const auto p = Project(member.Position());
-			const bool inside = box ? (p.x-mouse.x)*(p.x-dragStart.x)<=0 && (p.y-mouse.y)*(p.y-dragStart.y)<=0 : i==id;
-			if (inside) member.selected = !(mods & SDL_KMOD_SHIFT) || !member.selected;
+			if (box ? inside(p) : i==id) member.selected = !(mods & SDL_KMOD_SHIFT) || !member.selected;
 			else if (!(mods & SDL_KMOD_SHIFT)) member.selected = false;
 		}
 	}
@@ -809,8 +809,7 @@ void Game::MissionStep(float dt)
 	damageFlash = std::max(0.f,damageFlash-dt);
 	for (auto& body : map.tanks) body.actor->previous_yaw = body.actor->turret_yaw;
 	shot_effects.Update(m,dt);
-	if ((selectedSite && !selectedSite->built) ||
-		(selectedBuilding && !m.buildings[*selectedBuilding].health)) ClearBuildingSelection();
+	if (selectedBuilding && !m.buildings[*selectedBuilding].health) ClearBuildingSelection();
 	if (direct && health()<hp) damageFlash = 0.3f;
 	for (auto& impact : std::span(shot_effects.impacts).first(shot_effects.impact_count))
 	{
@@ -818,6 +817,7 @@ void Game::MissionStep(float dt)
 		PlayImpact(impact);
 	}
 	m.Tick(dt);
+	std::erase_if(factories,[](const auto* site){ return !site->built; });
 	if (selectedProject && !m.projects.contains(selectedProject)) selectedProject = 0;
 	if (m.armies[m.Side()].eliminated)
 	{

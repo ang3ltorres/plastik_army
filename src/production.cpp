@@ -1,0 +1,211 @@
+#include "game.hpp"
+
+#include <algorithm>
+#include <bit>
+#include <cmath>
+
+using simplegl::Vec3;
+
+static bool Offers(const ProductionSite& site, Recruitment order)
+{
+	if (site.type!=order.Site()) return false;
+	if (order.upgrade) return !site.upgraded;
+	return order.vehicle || order.rank<Rank::Bazooka || site.upgraded;
+}
+
+ProductionMenu::ProductionMenu(std::span<const ProductionSite* const> sites)
+{
+	// Keep card order independent of click order. A regular barracks can
+	// still upgrade while a different one is already training specialists.
+	const auto add = [&](Recruitment order) {
+		ProductionCard card{order};
+		for (const auto* site : sites)
+		{
+			if (!Offers(*site,order)) continue;
+			if (!order.upgrade || !site->Upgrading()) ++card.eligible;
+			card.queued += unsigned(std::ranges::count(site->queue,order.Code(),&Recruitment::Code));
+			if (site->queue.empty() || site->queue.front().Code()!=order.Code()) continue;
+			++card.active;
+			card.progress = std::max(card.progress,1-site->production/float(order.Seconds()));
+		}
+		if (card.eligible || card.queued) cards[unsigned(count++)] = card;
+	};
+	for (const auto* site : sites)
+	{
+		++buildings[unsigned(site->type)];
+		queued += unsigned(site->queue.size());
+		active += !site->queue.empty();
+	}
+	if (buildings[unsigned(Facility::Barracks)])
+	{
+		for (unsigned i=0;i<unsigned(Rank::Sarge);++i) add({.rank=Rank(i)});
+		add({.upgrade=true});
+	}
+	for (auto kind : {VehicleKind::Tank,VehicleKind::Jeep,VehicleKind::Medic,VehicleKind::Huey,
+		VehicleKind::Plane,VehicleKind::Bulldozer,VehicleKind::Truck})
+		if (buildings[unsigned(Factory(kind))]) add({kind});
+}
+
+simplegl::Rect ProductionMenu::Box(int index, float width) const
+{
+	const int columns = count>7 ? (count+1)/2 : count;
+	const float height = count>7 ? 35.f : 70.f;
+	const int row = index/columns;
+	const float cell = width/float(row ? count-columns : columns);
+	return {cell*float(index%columns),565+height*float(row),cell,height};
+}
+
+int ProductionMenu::Pick(simplegl::Vec2 cursor, float width) const
+{
+	for (int i=0;i<count;++i)
+	{
+		const auto box = Box(i,width);
+		if (cursor.x>=box.x && cursor.x<box.x+box.width && cursor.y>=box.y && cursor.y<box.y+box.height) return i;
+	}
+	return -1;
+}
+
+bool Game::Selected(const ProductionSite& site) const
+{
+	return std::ranges::find(factories,&site)!=factories.end();
+}
+
+bool Game::SelectFactories(bool box, SDL_Keymod mods)
+{
+	const bool shift = mods & SDL_KMOD_SHIFT;
+	if (!shift) factories.clear();
+	if (!box)
+	{
+		const auto* site = PickSite(mouse);
+		if (!site) { factories.clear(); return false; }
+		if (shift && Selected(*site)) std::erase(factories,site);
+		else factories.push_back(site);
+		return true;
+	}
+	for (const auto& site : mission.armies[mission.Side()].sites)
+	{
+		if (!site.built || !strategy.Scale(site.point)) continue;
+		const auto p = Project(site.point);
+		if ((p.x-mouse.x)*(p.x-dragStart.x)>0 || (p.y-mouse.y)*(p.y-dragStart.y)>0) continue;
+		if (!shift || !Selected(site)) factories.push_back(&site);
+	}
+	return !factories.empty();
+}
+
+void Game::Train(Recruitment order, bool each)
+{
+	if (!std::ranges::any_of(factories,[&](const auto* site){ return Offers(*site,order); }))
+	{
+		mission.Notify(std::string("Select your ")+siteNames[unsigned(order.Site())]);
+		return;
+	}
+	FactoryOrder(each ? Action::TrainEach : Action::Train,order.Code());
+}
+
+// Group commands carry permanent building IDs. Masks cover sparse runs
+// of up to 64 IDs, so the usual five-factory group needs just one mask.
+void Game::FactoryOrder(Action action, int code, Vec3 point)
+{
+	if (factories.empty()) return;
+	if (factories.size()==1)
+	{
+		Submit({action,code,int(factories.front()->building),0,point.x,point.z});
+		return;
+	}
+	std::ranges::sort(factories,{},&ProductionSite::building);
+	for (std::size_t i=0;i<factories.size();)
+	{
+		const auto base = factories[i]->building;
+		Command page{Action::FactoryMask,int(i!=0),int(base)};
+		while (i<factories.size() && factories[i]->building-base<64)
+		{
+			const auto bit = factories[i++]->building-base;
+			(bit<32 ? page.selection : page.upper) |= 1u<<(bit%32);
+		}
+		Submit(page);
+	}
+	Submit({action,code,-int(factories.size()),0,point.x,point.z});
+}
+
+// Choose on the simulation tick so rapid clicks and LAN teammates see
+// the work already assigned by earlier commands on the same tick.
+void Game::ExecuteProduction(unsigned slot, Command command)
+{
+	auto& m = mission;
+	auto& ids = productionTargets[slot];
+	const unsigned side = unsigned(m.pilots[slot]->team);
+	auto& army = m.armies[side];
+	if (command.action==Action::FactoryMask)
+	{
+		if (!command.arg) ids.clear();
+		else if (ids.empty()) return;
+		for (auto bits=command.Mask();bits;bits&=bits-1)
+		{
+			const unsigned id = unsigned(command.target)+unsigned(std::countr_zero(bits));
+			if (id>=m.buildings.size() || (!ids.empty() && id<=ids.back())) { ids.clear(); return; }
+			ids.push_back(id);
+		}
+		return;
+	}
+	if (command.target>=0) ids.assign(1,unsigned(command.target));
+	else if (command.target!=-int(ids.size())) { ids.clear(); return; }
+	const auto selected = [&](const ProductionSite& site) {
+		return site.built && std::ranges::binary_search(ids,unsigned(site.building));
+	};
+	if (command.action==Action::Rally)
+	{
+		const Vec3 point{command.x,0,command.z};
+		const auto cell = m.tracks.Index(point);
+		unsigned changed = 0;
+		if (Mission::Tile(point)>=0 && !m.tracks.blocked[unsigned(cell)])
+			for (auto& site : army.sites)
+				if (selected(site) && (command.target<0 || site.type==Facility(command.arg)))
+				{
+					site.rally = m.tracks.Position(cell);
+					++changed;
+				}
+		ids.clear();
+		m.Notify(changed ? "Rally point set" : "Choose open ground for the rally point");
+		return;
+	}
+
+	const auto order = Recruitment::Decode(command.arg);
+	const bool cancel = command.action==Action::Cancel;
+	ProductionSite* best = nullptr;
+	float score = -1e9f;
+	unsigned placed = 0;
+	for (auto& site : army.sites)
+	{
+		if (!selected(site) || !Offers(site,order)) continue;
+		if (!cancel && order.upgrade && site.Upgrading()) continue;
+		if (!cancel && order.vehicle && m.tracks.blocked[unsigned(m.tracks.Index(site.rally))]) continue;
+		if (command.action==Action::TrainEach)
+		{
+			placed += m.Train(side,site,order);
+			continue;
+		}
+		// For cancellation prefer a waiting order over a partially trained
+		// unit. Among active orders preserve the most advanced one.
+		float time = 0, candidate = -1e9f;
+		for (std::size_t i=0;i<site.queue.size();++i)
+		{
+			const auto& item = site.queue[i];
+			time += i==0 ? site.production : float(item.Seconds());
+			if (cancel && item.Code()==order.Code()) candidate = time;
+		}
+		if (!cancel) candidate = -time;
+		if (candidate>score) { best = &site; score = candidate; }
+	}
+	ids.clear();
+	if (cancel)
+	{
+		if (best && army.Cancel(*best,order))
+			m.Notify(std::string(order.Name())+" cancelled   /   "+std::to_string(order.Cost())+" PLASTIK refunded");
+		else m.Notify("No matching order in the queue");
+	}
+	else if (placed) m.Notify(std::to_string(placed)+" ordered   /   "+order.Name());
+	else if (!order.upgrade && !army.HasSlot()) m.Notify("Unit slots full");
+	else if (army.plastik<order.Cost()) m.Notify("Need "+std::to_string(order.Cost())+" PLASTIK");
+	else if (!best || !m.Train(side,*best,order))
+		m.Notify(order.upgrade ? "Check upgrade queue" : "Check factory and rally point");
+}

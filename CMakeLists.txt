@@ -33,6 +33,7 @@ add_executable(plastik_army
     src/grid.cpp
     src/command.cpp
     src/orders.cpp
+    src/production.cpp
     src/panel.cpp
     src/minimap.cpp
     src/armymen.cpp

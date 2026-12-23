@@ -8,7 +8,7 @@
 #include <stdexcept>
 
 using Event = simplegl::NetworkEvent;
-static constexpr unsigned protocol = 0x4b4f5410;
+static constexpr unsigned protocol = 0x4b4f5411;
 static constexpr unsigned maxTick = Mission::limit*60;
 
 // Same-build Linux LAN. Fixed-width, padding-free records, never pointers,
@@ -85,10 +85,13 @@ void Multiplayer::Receive(Game& game, const Event& event)
 			std::fprintf(stderr,"LAN left slot %u at tick %d\n",slot+1,m.ticks);
 		}
 		else if (event.kind==Event::Kind::packet && started && peer.active &&
-			event.payload.size()==sizeof(Command) && peer.requests++<16)
+			event.payload.size()==sizeof(Command) && peer.requests<16)
 		{
 			Command command;
 			std::memcpy(&command,event.payload.data(),sizeof command);
+			// Selection pages accompany the order and do not spend another
+			// action. Poll still bounds the total packets processed per frame.
+			if (command.action!=Action::FactoryMask) ++peer.requests;
 			if (command.Valid()) pending.push_back({0,slot,command});
 		}
 		return;

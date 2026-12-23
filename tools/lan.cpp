@@ -124,7 +124,25 @@ static void Commands(Game& game)
 		{
 			construct(m.Side()==0 ? Structure::Turret : m.Side()==1 ? Structure::Tower : Structure::Pillbox);
 		}
+		else
+		{
+			// One client issues several orders before the host advances a tick.
+			// Only the barracks can train, but all three share the rally.
+			const auto& sites = m.armies[m.Side()].sites;
+			game.factories = {&sites.front(),&sites.back(),&sites[3]};
+			game.FactoryOrder(Action::Rally,int(Facility::Barracks),home+forward*42);
+			game.Train({});
+			game.Train({});
+			game.FactoryOrder(Action::Cancel,-1);
+		}
 		break;
+	case 4460:
+	{
+		const auto& sites = m.armies[m.Side()].sites;
+		assert(sites.front().queue.size()==1 && sites.back().queue.size()==1 && sites[3].queue.empty());
+		assert(sites.front().rally==sites.back().rally && sites[3].rally==sites.front().rally);
+		break;
+	}
 	case 6360:
 	{
 		const auto site = std::ranges::find_if(m.buildings,[&](const auto& b) {

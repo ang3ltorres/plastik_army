@@ -9,8 +9,10 @@ bool Command::Valid() const
 	switch (action)
 	{
 	case Action::Escort: return arg>=0 && arg<4*Mission::squad;
+	case Action::FactoryMask: return target>=0 && (arg==0 || arg==1) && Mask()!=0;
+	case Action::TrainEach:
 	case Action::Train:
-	case Action::Cancel: return target>=0 && arg>=Recruitment::upgradeCode && arg<int(std::size(fleet));
+	case Action::Cancel: return target!=-1 && arg>=Recruitment::upgradeCode && arg<int(std::size(fleet));
 	case Action::Assist:
 	case Action::QueueAssist:
 	case Action::CancelSite: return arg>0;
@@ -19,7 +21,7 @@ bool Command::Valid() const
 	case Action::QueueBuild:
 	case Action::Build: return target>=0 && target<4 && arg>=0 && arg<=int(Structure::HQ);
 	case Action::Equip: return arg>=0 && arg<int(std::size(arsenal));
-	case Action::Rally: return target>=0 && arg>=0 && arg<=int(Facility::HQ);
+	case Action::Rally: return target!=-1 && arg>=0 && arg<=int(Facility::HQ);
 	case Action::Input: return arg>=0 && arg<512 && std::abs(z)<=1.5f;
 	default: return action<=Action::Shoot;
 	}
@@ -28,7 +30,7 @@ bool Command::Valid() const
 void Game::Submit(Command command)
 {
 	if (!command.Valid()) return;
-	if (command.action<Action::Take)
+	if (command.action<Action::Take && command.action!=Action::FactoryMask)
 		for (int i=0;i<Mission::squad;++i)
 			if (mission.roster[unsigned(First()+i)].selected)
 				(i<32 ? command.selection : command.upper) |= 1u<<(i%32);
@@ -111,7 +113,6 @@ void Game::Formation(int side, Command command)
 static void StrategicOrder(Game& game, int side, Command command)
 {
 	auto& m = game.mission;
-	auto& army = m.armies[unsigned(side)];
 	const auto arg = command.arg;
 	const simplegl::Vec3 point{command.x,0,command.z};
 	switch (command.action)
@@ -141,41 +142,6 @@ static void StrategicOrder(Game& game, int side, Command command)
 		m.Notify(m.Escort(unsigned(side),command.Mask(),arg) ? "Escorting friendly unit" : "Select an escort first");
 		break;
 	case Action::Haul: m.Dispatch(unsigned(side),command.Mask(),arg,command.target); break;
-	case Action::Cancel:
-	{
-		const auto order = Recruitment::Decode(arg);
-		if (auto* site = army.FindSite(unsigned(command.target)); site && army.Cancel(*site,order))
-			m.Notify(std::string(order.Name())+" cancelled   /   "+std::to_string(order.Cost())+" PLASTIK refunded");
-		else m.Notify("No matching order in the queue");
-		break;
-	}
-	case Action::Train:
-	{
-		const auto order = Recruitment::Decode(arg);
-		auto* site = army.FindSite(unsigned(command.target));
-		if (!site || site->type!=order.Site()) return;
-		if (!order.upgrade && !army.HasSlot()) m.Notify("Unit slots full");
-		else if (army.plastik<order.Cost()) m.Notify("Need "+std::to_string(order.Cost())+" PLASTIK");
-		else if (!m.Train(unsigned(side),*site,order))
-		{
-			if (order.upgrade) m.Notify("Check upgrade queue");
-			else if (order.vehicle) m.Notify("Choose a clear rally point");
-		}
-		break;
-	}
-	case Action::Rally:
-	{
-		auto* site = army.FindSite(unsigned(command.target));
-		if (!site || site->type!=Facility(arg)) return;
-		const auto cell = m.tracks.Index(point);
-		if (m.Tile(point)<0 || m.tracks.blocked[unsigned(cell)]) m.Notify("Choose open ground for the rally point");
-		else
-		{
-			site->rally = m.tracks.Position(cell);
-			m.Notify("Rally point set");
-		}
-		break;
-	}
 	case Action::Buy:
 		m.Notify(m.Buy(side,point) ? "Plot purchased" : "Need 25 PLASTIK and a neighboring free plot");
 		break;
@@ -298,5 +264,7 @@ void Game::Execute(unsigned slot, Command command)
 	}
 	if (command.action>=Action::Take) return;
 
-	StrategicOrder(*this,int(side),command);
+	if (command.action>=Action::FactoryMask && command.action<=Action::Rally)
+		ExecuteProduction(slot,command);
+	else StrategicOrder(*this,int(side),command);
 }
