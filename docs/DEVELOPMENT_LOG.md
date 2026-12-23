@@ -234,3 +234,11 @@ With a previous commander profile Green won all four sampled Normal matches. Add
 - The queue UI shows copy marks and progress. Right click refunds the newest matching item. Duplicate orders, head removal, upgrade refund, invalid codes and host/client queue agreement were checked. Eight peers finished 7,201 ticks. The new command changes the protocol to 0x4b4f540a.
 - Focus orders follow moving enemies in formation and stop with a clear shot. Tested a moving enemy stepping into and out of range and casualty invalidation. Seed 123 finished by timeout on Very easy and Easy and by full hold on Normal, Hard and Very hard.
 - Rebuilt 58 files in a separate directory from the supplied RTS material and compared them byte for byte to local game inputs. All matched. The complete library build exposed a missing matrix link for physics-only clients. Moved terrain and matrices into the shared core for configurations using either feature. Standalone Release CTest passed five tests with rendering and two with 3D disabled.
+
+### Final hill validation, December 23
+
+- All 32 scenarios passed in Debug, Release and a GCC ASan/UBSan run of the game and harness with prebuilt dependencies and leak detection disabled. Fixed a stale pointer in the jeep destruction test.
+- Reproduced a helicopter taking off at tick 8 when an approaching passenger requested lane clearance. Excluded aircraft from that behavior. Eight loopback peers completed the crew and team checks at 1,081 and 7,201 ticks respectively.
+- The five Normal matches ended by full summit holds. Seeds 123, 333, 731, 1979 and 2468 took 1,110, 835, 851, 639 and 886 seconds respectively. All four teams won at least once. The 256-unit Release simulation took 2.67 ms per tick without rendering.
+- Checked fullscreen restart, possession, aiming, pause and effects with muted audio under Xvfb and Openbox. Compared contested construction at tick 19,036 before and after showing only one rising HQ. Rebuilt both configurations and reran ten targeted scenarios after that visual change.
+- All 61 regenerated local RTS files matched the game inputs byte for byte. Captures and logs stay local in build/hill-validation-2026-12-23. Physical LAN, hardware GPU frame rates, speaker playback and human balance still need playtesting.
