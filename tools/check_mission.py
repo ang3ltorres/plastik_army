@@ -30,7 +30,7 @@ if __name__ == "__main__":
     binary = link("sim")
     if sys.argv[1:] == ["all"]:
         modes = ("core camera controls debug speed debugbuild colors crew shop manual sights missiles defenses tower siege arsenal "
-                 "formation traffic limits destruction demolition full hill pursuit routes minimap walls joins doors grid builders repair autobuild tents retreat ammo clearance factories groups exits foundations conservation clumps salvage lines hauling extraction priority topup machinery passages lane ramps driving contacts depots spill "
+                 "formation traffic limits destruction demolition full hill gnomes pursuit routes minimap walls joins doors grid builders repair autobuild tents retreat ammo clearance factories groups exits foundations conservation clumps salvage lines hauling extraction priority topup machinery passages lane ramps driving contacts depots spill "
                  "salvageai recovery rescue soldiers specialists scorch workshop dumdum mines medic care expansion perimeter flanks towercover encircled diamond blockade breakout shortcut raid motors recoil arcs effects audio")
         for mode in modes.split():
             subprocess.run([binary,mode],cwd=build,check=True)

@@ -65,7 +65,7 @@ Vec2 StrategyCamera::Project(Vec3 point, float width) const
 // Screen offsets use the HUD's 640-unit height, relative to the viewport center.
 Vec3 StrategyCamera::Ground(Vec2 offset) const
 {
-	const auto ray = direction*focal+right*offset.x-up*offset.y;
+	const auto ray = Ray(offset);
 	const auto eye = View().eye;
 	if (field)
 		if (auto fraction = field->cast_ray(eye,ray*8)) return eye+ray*(8 * *fraction);

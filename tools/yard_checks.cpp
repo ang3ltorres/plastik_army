@@ -1740,7 +1740,7 @@ static void Conservation(Game& game)
 	auto& map = m.map;
 	Plastik totals(m);
 	totals.Print(0);
-	assert(map.yard.resources.size()==20 && totals.sources==10080 && totals.banks==1600);
+	assert(map.yard.resources.size()==24 && totals.sources==10080 && totals.banks==1600);
 	assert(totals.buildings==540 && totals.infantry==320 && totals.vehicles==180 && totals.Total()==12720);
 	const auto step = [&](int count) {
 		while (count--)
@@ -1942,6 +1942,61 @@ static void Salvage(Game& game)
 	assert(truck.haul.assigned==pile.scrapId && map.deposits[0].scrapId==pile.scrapId);
 	for (int i=0;i<60*160 && army.delivered<300;++i) Step(game,1);
 	assert(map.deposits.empty() && army.delivered==300 && army.plastik==700 && army.recycled==300);
+}
+
+static void Gnomes(Game& game)
+{
+	auto& m = game.mission;
+	auto& map = m.map;
+	map.yard.Open(map.physics);
+	m.RefreshRoutes();
+	Plastik ledger(m);
+	assert(ledger.Total()==12720 && map.yard.resources.size()==24);
+	const auto hit = [&](const Resource& site, float x, float y) {
+		const Vec3 right{std::cos(site.heading),0,-std::sin(site.heading)};
+		const Vec3 back{-right.z,0,right.x};
+		const auto from = site.point+right*x+Vec3{0,y,0}+back*6;
+		std::optional<std::size_t> body;
+		(void)map.physics.cast_ray(from,back*-12,&body);
+		return body==site.body;
+	};
+	// Route all four teams to separate gnomes, through all four ramps.
+	const int targets[]{22,24,21,23};
+	for (unsigned side=0;side<4;++side)
+	{
+		const int id = targets[side];
+		const auto& site = map.yard.resources[unsigned(id-1)];
+		assert(m.Stock(id).amount==240 && map.navigation.Blocked(unsigned(map.navigation.Index(site.point))));
+		assert(hit(site,0,.6f) && hit(site,3.8f,6) && hit(site,0,15.4f));
+		assert(!hit(site,3,14) && !hit(site,3,3) && !hit(site,0,16.5f));
+		game.strategy.center = site.shape.center;
+		game.strategy.zoom = game.strategy.targetZoom = 45;
+		game.strategy.Orbit(.9f,-.3f);
+		const Vec3 hat = site.point+Vec3{std::sin(site.heading),15,std::cos(site.heading)};
+		assert(game.PickStock(game.Project(hat))==id);
+		if (!side)
+		{
+			game.SelectGroup(256,false);
+			game.OrderAt(game.Unproject(game.Project(hat)));
+			game.Draw();
+		}
+		else m.Dispatch(side,1ULL<<3,id,-1);
+		assert(m.roster[side*Mission::squad+3].tank->haul.assigned==id);
+	}
+	for (int tick=0;tick<250*60;++tick)
+	{
+		Step(game,1);
+		ledger.Check(m);
+		if (std::ranges::all_of(targets,[&](int id){ return !m.Stock(id).amount; })) break;
+	}
+	for (unsigned side=0;side<4;++side)
+	{
+		const auto& site = map.yard.resources[unsigned(targets[side]-1)];
+		assert(!site.remaining && !hit(site,0,6) && m.armies[side].delivered>=200);
+		assert(!map.navigation.Blocked(unsigned(map.navigation.Index(site.point))));
+		assert(!game.PickStock(game.Project(site.shape.center)));
+	}
+	game.Draw();
 }
 
 static void OrderLines(Game& game)
@@ -4316,6 +4371,7 @@ static void Audio(Game& game)
 bool YardCheck(Game& game, std::string_view name)
 {
 	if (name=="hill") Hill(game);
+	else if (name=="gnomes") Gnomes(game);
 	else if (name=="pursuit") Pursuit(game);
 	else if (name=="routes") Routes(game);
 	else if (name=="minimap") Chart(game);

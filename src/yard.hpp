@@ -48,6 +48,6 @@ struct Yard
 	std::vector<Resource> resources;
 	simplegl::HeightField field;
 	std::vector<std::size_t> barriers;
-	std::array<simplegl::Mesh3D,7> salvage;
+	std::array<simplegl::Mesh3D,8> salvage;
 	simplegl::Mesh3D ground, props, gates;
 };

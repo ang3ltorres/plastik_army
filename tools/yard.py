@@ -95,7 +95,9 @@ class Yard:
         for index,(kind,position,basis) in enumerate(self.objects()):
             model = self.model(kind)
             name = kind.split('.')[-1]
-            if kind.startswith('resource.'):
+            # The four garden gnomes are removable PLASTIK. Never bake
+            # them into either the scenery batch or its permanent blockers.
+            if kind.startswith('resource.') or name=='gnome':
                 if name not in self.resources.parts:
                     self.resources.add(name,model,np.unique(model.group),lambda *p: np.array(p)*.5)
                 self.sites.append((name,position[0],-position[2],np.arctan2(basis[0,2],basis[0,0])))
@@ -127,7 +129,7 @@ class Yard:
                 pts.append(array[:,:3])
             # Only substantial props affect routes. Grass, petals and paper
             # stay permeable so they cannot trap a unit or absorb a shot.
-            if name.startswith(('gnome','rock','doghouse','pot','basket','baseball','skateboard','ball1','plant','mushroom')):
+            if name.startswith(('rock','doghouse','pot','basket','baseball','skateboard','ball1','plant','mushroom')):
                 pts = np.vstack(pts)
                 lo,hi = pts.min(0),pts.max(0)
                 half = .42*(hi-lo)
@@ -140,13 +142,14 @@ class Yard:
         for tag,mesh in [('ground',self.surface),('scenery',self.scenery),('gates',self.gates),('salvage',self.resources)]:
             mesh.save(output/('hill_'+tag+'.glb'),cutouts=True)
         with (output/'hill.yard').open('w') as file:
-            print('KOTH1 125 125 -256 -248 4',file=file)
+            print('YARD2 125 125 -256 -248 4',file=file)
             np.savetxt(file,self.heights[::-1],fmt='%.6f')
             print(len(self.solid),file=file)
             for row in self.solid:
                 print(*(round(float(n),5) for n in row),file=file)
             print(len(self.sites),file=file)
-            for name,*row in self.sites:
+            # Keep the existing harvest order IDs stable.
+            for name,*row in sorted(self.sites,key=lambda s:s[0]=='gnome'):
                 print(name,*(round(float(n),5) for n in row),file=file)
 
 

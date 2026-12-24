@@ -55,10 +55,11 @@ The demo starts with **12,720 plastik**. Each team owns 660, including 400 in th
 | Walkie-talkie | 4 | 400 | 1,600 |
 | Dog bowl | 4 | 800 | 3,200 |
 | Battery | 4 | 240 | 960 |
-| Watches, both models | 4 | 480 | 1,920 |
+| Watches, both models | 4 | 240 | 960 |
+| Garden gnomes | 4 | 240 | 960 |
 | **Map stock** | **20** | | **10,080** |
 
-There are 20 finite objects, including toy guns, robots, watches and dog bowls. Broken soldiers, vehicles, buildings and spilled cargo can also be reclaimed. After five seconds of flying parts, the material becomes a small pile. Nearby piles merge without losing value. Anyone can collect them. Vehicles retain the price of their bundled driver even if the driver gets out. A separately trained passenger still carries their own value. Spent and disarmed mines leave their full 15 plastik. A defeated team's remaining money and orders become salvage at its base and factories. Debug grants are the only exception to the fixed supply.
+There are 24 finite objects, including toy guns, robots, watches and dog bowls. Broken soldiers, vehicles, buildings and spilled cargo can also be reclaimed. After five seconds of flying parts, the material becomes a small pile. Nearby piles merge without losing value. Anyone can collect them. Vehicles retain the price of their bundled driver even if the driver gets out. A separately trained passenger still carries their own value. Spent and disarmed mines leave their full 15 plastik. A defeated team's remaining money and orders become salvage at its base and factories. Debug grants are the only exception to the fixed supply.
 
 Hits on foundations and finished buildings throw team-colored clumps from the impact. They tumble and bounce before trucks can pick them up. Small hits may throw a fleck before enough damage has accumulated to release a whole unit of plastik. A completed depot that loses 9 of its 36 HP releases 15 of its original 60 plastik. Destroying it then leaves 45 in the wreck.
 

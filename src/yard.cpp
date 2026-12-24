@@ -5,6 +5,7 @@
 #include <cmath>
 #include <fstream>
 #include <stdexcept>
+#include <string_view>
 
 using simplegl::Vec3;
 
@@ -16,7 +17,7 @@ struct Source
 
 static constexpr Source sources[]{
 	{"watergun",600}, {"megarobo",600}, {"walkietalkie",400}, {"dogbowl",800},
-	{"battery",240}, {"watch",480}, {"watchdigital",480}
+	{"battery",240}, {"watch",240}, {"watchdigital",240}, {"gnome",240}
 };
 
 static simplegl::HeightField ReadYard(Yard& yard, const std::string& directory)
@@ -26,7 +27,7 @@ static simplegl::HeightField ReadYard(Yard& yard, const std::string& directory)
 	unsigned columns{}, rows{};
 	float x{}, z{}, step{};
 	file >> name >> columns >> rows >> x >> z >> step;
-	if (!file || name!="KOTH1" || columns!=125 || rows!=125 || step!=4)
+	if (!file || name!="YARD2" || columns!=125 || rows!=125 || step!=4)
 		throw std::runtime_error("Missing or incompatible hill.yard. Run tools/yard.py.");
 	std::vector<float> samples(columns*rows);
 	for (auto& h : samples) file >> h;
@@ -77,6 +78,26 @@ bool Yard::TouchesFence(simplegl::Vec3 point, float half) const
 	return false;
 }
 
+// The gnome's overhanging arms and tapered hat leave a lot of air in a
+// single box. Keep the pieces in mesh space so all four facings share one
+// collider description and collecting the last unit removes the whole body.
+static void GnomeCollider(simplegl::PhysicsWorld& physics, const Resource& site)
+{
+	using simplegl::translation;
+	const simplegl::ColliderBox parts[]{
+		{translation({.1f,.75f,-.55f}),{3.55f,1.f,2.45f}},
+		{translation({.1f,.75f,2.55f}),{1.8f,.85f,1.15f}},
+		{translation({.1f,2.85f,.85f}),{2.1f,1.25f,1.55f}},
+		{translation({.1f,6.1f,.25f}),{4.15f,2.f,2.1f}},
+		{translation({.1f,9.55f,.4f}),{3.25f,1.5f,2.f}},
+		{translation({.1f,12.1f,.7f}),{1.85f,1.1f,1.65f}},
+		{translation({.1f,13.95f,1.f}),{1.1f,.8f,1.2f}},
+		{translation({.1f,15.2f,1.1f}),{.5f,.6f,.65f}}
+	};
+	physics.set_kinematic_boxes(site.body,parts);
+	physics.set_kinematic_pose(site.body,site.point,site.heading);
+}
+
 void Yard::Load(simplegl::Renderer3D& renderer, simplegl::PhysicsWorld& physics, const std::string& directory)
 {
 	const auto mesh = [&](const char* name) {
@@ -102,7 +123,8 @@ void Yard::Load(simplegl::Renderer3D& renderer, simplegl::PhysicsWorld& physics,
 	ground = mesh("ground");
 	props = mesh("scenery");
 	gates = mesh("gates");
-	std::array<simplegl::Bounds3D,7> extents;
+	static_assert(std::tuple_size_v<decltype(salvage)> == std::size(sources));
+	std::array<simplegl::Bounds3D,std::size(sources)> extents;
 	for (unsigned i=0;i<salvage.size();++i)
 	{
 		auto model = simplegl::load_gltf((directory+"hill_salvage.glb").c_str(),
@@ -117,6 +139,7 @@ void Yard::Load(simplegl::Renderer3D& renderer, simplegl::PhysicsWorld& physics,
 		if (std::abs(std::sin(site.heading))>.7f) std::swap(size.x,size.z);
 		site.shape = {site.point+Vec3{0,size.y,0},{size.x*.83f,size.y,size.z*.83f}};
 		site.body = physics.add_kinematic_box(site.shape.center,site.shape.half);
+		if (std::string_view(sources[site.model].name)=="gnome") GnomeCollider(physics,site);
 	}
 	for (auto& [p,r] : scenery)
 	{

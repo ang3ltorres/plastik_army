@@ -93,6 +93,7 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | exits | Nine queued recruits, sealed barracks and garage, side and rear delivery after demolition, blocked Sarge spawn and a paid 20-cell wall |
 | clumps | Strike a finished depot, destroy it during flight, verify the rebound and final value, then overload the 128-piece budget and eliminate the owner |
 | medic | Wounded infantry, truck repair, line of sight, unchanged HQ health during direct control and AI escort selection beside a damaged HQ |
+| gnomes | All four trucks harvest the garden gnomes. Check boot, arm and hat hits, open air, mouse picking, deposits, bank transfers and route clearance on depletion |
 | conservation | Count the opening 12,720 plastik, kill and respawn Sarge four times, hit a two-dozer site 144 times, exhaust funds, recycle lost material, resume, cancel and eliminate an army carrying cargo and orders |
 | foundations | Full-height projectile hits, friendly fire protection, focus fire, paused splash damage, exact rebuild time, intact collider on completion, queue advancement, wall gaps and rival hill claims |
 | doors | B and mouse placement, cancellation, loss of a support, 12,720 PLASTIK recount, model keyframes, clear shooting lane, splash, owner passage, hostile lock, driving AI and demolition |

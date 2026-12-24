@@ -34,6 +34,7 @@ struct StrategyCamera
 	float Depth(Vec3 point) const;
 	float Scale(Vec3 point) const;
 	Vec2 Project(Vec3 point, float width) const;
+	Vec3 Ray(Vec2 offset) const { return direction*focal+right*offset.x-up*offset.y; }
 	Vec3 Ground(Vec2 offset) const;
 	Vec3 right, forward, direction, up;
 };

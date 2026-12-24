@@ -32,7 +32,7 @@ A casualty releases possession and invalidates follow and focus orders before a 
 
 ## Yard, navigation and orders
 
-`tools/yard.py` converts the local 4koth mission to four GLBs and the text file `hill.yard`. The KOTH1 header describes 125 × 125 samples with spacing four. The remaining records describe scenery bounds and finite resource instances. `Yard` loads these, retains the seven resource meshes and creates the removable barriers. `simplegl::HeightField` supplies matching triangle interpolation, collision geometry and picking. The playable area spans 400 × 400 around the origin. The summit is at (0, 5, 0).
+`tools/yard.py` converts the local 4koth mission to four GLBs and the text file `hill.yard`. The YARD2 header describes 125 × 125 samples with spacing four. The remaining records describe scenery bounds and finite resource instances. `Yard` loads these, retains the eight resource meshes and creates the removable barriers. `simplegl::HeightField` supplies matching triangle interpolation, collision geometry and picking. The playable area spans 400 × 400 around the origin. The summit is at (0, 5, 0).
 
 Infantry and vehicles have separate 201 × 201 navigation grids at spacing two. The vehicle grid expands obstacle clearance. `RefreshRoutes` rebuilds the dynamic masks when obstacles, timed hill barriers, resources or structures change. Sliding a door keeps the same route masks. Version changes invalidate cached plans. `NavigationGrid` caches up to 128 reverse distance fields per grid and uses 16-bit distances and cell IDs. Keep the cell count within 65,535 or widen both types. A formation shares a field whenever each destination has a clear last leg. Long straight segments remove grid turns. Jolt still resolves local character motion.
 

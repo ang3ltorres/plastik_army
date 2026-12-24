@@ -79,6 +79,11 @@ int Game::Pick(Vec2 p, int side) const
 
 int Game::PickStock(Vec2 cursor) const
 {
+	// Pick the actual visible height of a toy, including the gnome's hat.
+	// Retain a minimum screen target for small objects and flat stains.
+	std::optional<std::size_t> body;
+	const auto ray = strategy.Ray({cursor.x-Width()/2,cursor.y-320});
+	(void)map.physics.cast_ray(strategy.View().eye,ray*1.5f,&body);
 	int found = 0;
 	float best = 1e6f;
 	const auto test = [&](int id,Vec3 center,float size) {
@@ -91,7 +96,9 @@ int Game::PickStock(Vec2 cursor) const
 	for (unsigned i=0;i<map.yard.resources.size();++i)
 	{
 		const auto& site = map.yard.resources[i];
-		if (site.remaining) test(int(i+1),site.shape.center,std::max(site.shape.half.x,site.shape.half.z));
+		if (!site.remaining) continue;
+		if (body==site.body) return int(i+1);
+		test(int(i+1),site.shape.center,std::max(site.shape.half.x,site.shape.half.z));
 	}
 	for (const auto& scrap : map.deposits)
 		test(scrap.scrapId,scrap.origin,scrap.Width()*.55f);
