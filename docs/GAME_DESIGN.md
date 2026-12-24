@@ -201,7 +201,7 @@ The driver also controls the gun when alone in a tank, jeep, Half-track, plane o
 
 ## Opponents and sandbox
 
-Commanders can run multiple production lines and attack from the perimeter or across the middle. Their first raid needs enough available troops and an unthreatened base. A rally at the bend helps keep the faster vehicles with their infantry. Guards respond to local threats. If a wave loses over half its fighters, the survivors fall back, leaving a guard while they build a larger force. An opponent close to finishing your HQ can press the attack. Repeated losses to towers make a mortar crew a priority. A commander with too little income to reach the larger target eventually tries a smaller group again.
+Commanders can run multiple production lines and attack from the perimeter or across the middle. Their first raid needs enough available troops and an unthreatened base. A rally at the bend helps keep the faster vehicles with their infantry. Guards respond to local threats. If a wave loses over half its fighters, the survivors fall back, leaving a guard while they build a larger force. An opponent close to finishing your HQ can press the attack. After a failed attack through the middle, watch the sides of the yard. An opponent can march through a fallen base to reach your weaker flank. Repeated losses to towers make a mortar crew a priority. A commander with too little income to reach the larger target eventually tries a smaller group again.
 
 | Difficulty | Planning interval | Earliest raid | First assault size before reserves | Ordinary truck target |
 | --- | ---: | ---: | ---: | ---: |

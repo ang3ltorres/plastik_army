@@ -20,6 +20,7 @@ struct Commander
 	struct Rally
 	{
 		int minimum{}, until{}, failures{}, enemy = -1;
+		int road = -1; // Last approach via a fallen base. Negative means direct.
 		bool Active(int ticks) const { return ticks<until; }
 	} rally;
 	struct Watch

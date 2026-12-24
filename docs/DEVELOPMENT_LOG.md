@@ -608,3 +608,9 @@ All 98 Release cases passed. The AI state is part of LAN checksums. Updated the 
 ### 2026-12-24 · Backup unloading lanes
 
 A defense replay lost the last truck and its remote depot, then lost the home depot while the next truck was training. Keeping the price of two trucks left only 45 for a new ramp. With 105 saved, `lostroute` logged a real delivery 34.7 s after the first loss. Across the same 40 matches, teams going at least 120 s without an unloading point or truck through the end of their run fell from ten to two. The opening attacks still started on schedule and all 40 simulations resolved. Checked the live collection and removal of the four central gnomes in a separate Xvfb run.
+
+### 2026-12-24 · Outer roads
+
+Long matches often ended in a duel across the same pair of central ramps. After a failed frontal attack, a new wave can use a fallen base to outflank those ramps. Each of two mirrored checks sent nine soldiers through the less defended bend and into the opposing base in about 45 s. All 101 muted cases and both eight-client checks passed.
+
+Compared 40 battles and 45 more on seeds 25008, 61469, 74710, 88893, 77669, 46136, 14028, 51012 and 99245. In the first group, the median opposing-base duel rose from 395 s to 414 s. In the second, it fell from 286.5 s to 220 s. Normal 74710 finished at 13:08 after previously passing 40 minutes. Hard 731 took 41:05 in a longer run. The new CSV fields distinguish actual flanking orders, rallies, defense holds and income restored through new deliveries. A four-match Normal check reported 14 of 78 waves flanking, 9 of 14 interrupted supply lines earning again and all 16 armies using forward depots.

@@ -10,6 +10,32 @@ import subprocess
 from check_mission import build, link
 
 
+def recovery(army):
+    """A new delivery proves that the entire supply chain is working again."""
+    lost = None
+    outages = resumed = longest = waves = flank = rallies = alerts = 0
+    previous = {}
+    for row in army:
+        if row["out"]:
+            break
+        if row["attackers"] and not previous.get("attackers"):
+            waves += 1
+            flank += row["road"] >= 0
+        rallies += row["regroup"] and not previous.get("regroup")
+        alerts += row["guard"] and not previous.get("guard")
+        if lost is None and (not row["trucks"] or not row["depots"]):
+            outages += 1
+            lost = row
+        if lost is not None:
+            longest = max(longest, row["tick"] - lost["tick"])
+            if row["delivered"] > lost["delivered"]:
+                resumed += 1
+                lost = None
+        previous = row
+    return dict(outages=outages, resumed=resumed, longest_outage_s=round(longest/60, 1),
+                waves=waves, flanking=flank, regroups=rallies, alerts=alerts)
+
+
 def play(game, level, seed, minutes=40):
     # Each process owns a separate game and a 60 Hz conservation check.
     result = subprocess.run([game, "battle", str(level), str(seed), "--csv", str(minutes)],
@@ -40,6 +66,7 @@ def play(game, level, seed, minutes=40):
                      "airfields", "defenses", "trucks", "halftracks", "dumdums", "scorch", "aircraft", "walls",
                      "doors", "depots", "dozers", "attackers", "outposts"):
             row["peak_"+name] = max(r[name] for r in army)
+        row.update(recovery(army))
         rows.append(row)
     return rows
 
@@ -65,6 +92,9 @@ def report(level, rows):
           f"{mean(r['opening_delivered'] for r in rows):.0f} PLASTIK delivered at 5 min")
     print(f"  {fielded('outposts')} teams built forward depots, {sum(r['remote']>0 for r in rows)} "
           f"used them for a total of {sum(r['remote'] for r in rows)} PLASTIK")
+    print(f"  {sum(r['resumed'] for r in rows)}/{sum(r['outages'] for r in rows)} supply losses recovered  "
+          f"{sum(r['regroups'] for r in rows)} regroups  {sum(r['alerts'] for r in rows)} defensive holds  "
+          f"{sum(r['flanking'] for r in rows)}/{sum(r['waves'] for r in rows)} waves flanked")
 
 
 if __name__ == "__main__":

@@ -534,6 +534,52 @@ static void Repulse(Game& game, bool breakthrough)
 	assert((bot.raid.units&keep)!=0 && ArmyReport(m,0).defenders>=2);
 }
 
+// Destroy both neighboring HQs, leave the far one standing and close
+// one side with a tower. A failed frontal attack should change the next
+// actual route, including which side of the base the column reaches.
+static void Outflank(Game& game, int direction)
+{
+	auto& m = game.mission;
+	Plastik ledger(m);
+	m.participants = 14;
+	m.difficulty = Difficulty::Normal;
+	m.ticks = 360*60;
+	for (auto& body : m.map.tanks) body.actor->haul.automatic = false;
+	for (unsigned side : {2u,3u}) m.DamageBuilding(m.armies[side].Headquarters().building,999);
+	const auto post = Snap(Map::Home(1)+Vec3{-30.f*direction,0,26},Structure::Tower);
+	assert(m.CanBuild(1,post,Structure::Tower));
+	m.Construct(1,Structure::Tower,post);
+	m.armies[1].plastik -= Cost(Structure::Tower);
+	m.RefreshRoutes();
+	for (int i=0;i<9;++i) PaidUnit(m,0,{},m.Ground({float(i*4)-16,0,102}));
+	auto& bot = m.commanders[0];
+	bot.raid.next = m.ticks;
+	bot.rally = {.minimum=8,.until=m.ticks+120*60,.failures=1,.enemy=1};
+	const int start = m.ticks;
+	int atBend = 0, reached = 0;
+	while (m.ticks<start+115*60 && !reached)
+	{
+		game.MissionStep(1.f/60);
+		ledger.Check(m);
+		if (m.ticks==start+1)
+		{
+			assert(bot.raid.enemy==1 && std::popcount(bot.raid.units)>=8);
+			assert(bot.rally.road==(direction>0 ? 3 : 2));
+		}
+		int nearby = 0;
+		for (auto members=bot.raid.units;members;members&=members-1)
+		{
+			const auto p = m.Position(std::countr_zero(members));
+			if (p.x*direction>75 && std::abs(p.z)<38) ++nearby;
+			if (p.x*direction>15 && GroundDistance(p,Map::Home(1))<60) reached = m.ticks-start;
+		}
+		atBend = std::max(atBend,nearby);
+	}
+	assert(atBend>=4 && reached);
+	std::printf("Flank %d, %d fighters at bend, entered enemy base from open side after %.1f s\n",
+		direction,atBend,double(reached)/60);
+}
+
 // Repeated attacks on a tower can exhaust a basic army. Check that even
 // a late Very Easy commander pays for both an upgrade and a mortar crew,
 // waits for the factory exit and sends that crew on the next assault.
@@ -593,6 +639,7 @@ bool CommanderCheck(Game& game, std::string_view name)
 	else if (name=="rearm") Rearm(game);
 	else if (name=="repulse" || name=="breakthrough") Repulse(game,name=="breakthrough");
 	else if (name=="siegeresponse") SiegeTraining(game);
+	else if (name=="west" || name=="east") Outflank(game,name=="east" ? 1 : -1);
 	else return false;
 	std::printf("%.*s passed\n",int(name.size()),name.data());
 	return true;

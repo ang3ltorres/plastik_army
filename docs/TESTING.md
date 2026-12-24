@@ -123,6 +123,7 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | lane | Two waiting trucks, possession from the far end, collapse after credit, a rotated depot with both ramps blocked and a single-ramp return |
 | depots | HQ and enemy rejection, loss on approach, manual control, topping up from a yard object, replacement depot and AI recovery |
 | spill | Destroy a full truck, recover its 145 plastik in two trips, then check a partial wreck merging into an existing pile |
+| east, west | Leave two opposing HQs, cover one route with a tower and check that a new wave assembles on the open road and reaches the enemy from that side. Mirror the setup. |
 | repulse, breakthrough | Break a six-member squad at the bend. Check that survivors return, the army earns reinforcements and eight march together. Repeat with the target HQ at 20 HP and check the finishing order. |
 | siegeresponse | Check that even a Very Easy opponent pays for a Super Barracks and a mortar after repeated losses, and waits until the crew exits before counting it in the next sortie. |
 | blackout, damageddepot | Test a 154/155 PLASTIK cutoff with a reserved tower and a queued recruit, then the exact cost of restoring a damaged half-built depot with a new worker and truck. Verify the next real delivery. |
@@ -217,7 +218,9 @@ Configure the sibling repository separately with `SIMPLEGL_BUILD_TESTS=ON` and `
 
 ## Commander comparison
 
-Run against the Release build with the same five seeds on each level. The diagnostic cutoff defaults to 40 simulated minutes. Adjust it with `--minutes`. The `remote` field counts lifetime deliveries through depots more than 50 m from home, including buildings later destroyed. `peak_outposts` counts simultaneous active forward depots. A match with multiple survivors is recorded as unresolved. Reported mean time includes only completed matches. Each match checks the 12,720 plastik balance every simulation tick and records a sample each second.
+Run against the Release build with the same five seeds on each level. The diagnostic cutoff defaults to 40 simulated minutes. Adjust it with `--minutes`. The `remote` field counts lifetime deliveries through depots more than 50 m from home, including buildings later destroyed. `peak_outposts` counts simultaneous active forward depots. A match with multiple survivors is recorded as unresolved. Reported mean time includes only completed matches. Each match checks the 12,720 PLASTIK balance every simulation tick and records a sample each second.
+
+The comparison counts a supply interruption when the team loses either its last truck or its last depot. A new delivery ends the interruption. An unresolved outage contributes time until the last live sample. `waves` counts starts of attack groups and `flanking` counts their outer-road starts. `regroups` and `alerts` count transitions into rally and defensive holds. These values are sampled once a second and can miss briefer events.
 
 ```sh
 PLASTIK_BUILD_DIR="$PWD/build/construction-checks/release" LP_NUM_THREADS=1 \

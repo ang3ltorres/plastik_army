@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <limits>
 
 using simplegl::Vec3;
 
@@ -150,6 +151,48 @@ static void ReviewRaid(const Mission& m, Commander& bot, unsigned side, const Ar
 	raid = {.next=m.ticks+60*(enemy.eliminated ? 10 : 28)};
 }
 
+// Opposite HQs funnel both armies through the same two ramps. After
+// a defeat, assemble on a vacant outer road and hit the weaker flank.
+// Test each road once at launch. The whole squad shares the decision.
+static int FlankingRoad(Mission& m, unsigned side, unsigned enemy, const Commander::Rally& last)
+{
+	const auto home = Map::Home(side), target = Map::Home(enemy);
+	if (last.enemy!=int(enemy) || home+target!=Vec3{} ||
+		m.buildings[m.armies[enemy].Headquarters().building].health<=45) return -1;
+	const auto pass = Access(Team(side));
+	int road = -1, best = 10000;
+	for (unsigned i=0;i<m.armies.size();++i)
+	{
+		if (!m.armies[i].eliminated) continue;
+		const auto bend = Map::Home(i)*.82f;
+		const auto entry = target*.8f+bend*.39f;
+		const auto clear = [&](NavigationGrid& grid) {
+			const auto turn = grid.NearestOpen(bend,pass);
+			if (GroundDistance(turn,bend)>12) return false;
+			const auto& routes = grid.Distances(grid.Index(turn),pass);
+			const auto reaches = [&](Vec3 p) {
+				const auto cell = unsigned(grid.Index(grid.NearestOpen(p,pass)));
+				return routes[cell]!=std::numeric_limits<NavigationGrid::Distance>::max();
+			};
+			return reaches(home*.84f) && reaches(entry);
+		};
+		if (!clear(m.tracks) || !clear(m.map.navigation)) continue;
+		int risk = last.road==int(i) ? 5 : 0;
+		for (const auto& b : m.buildings)
+		{
+			if (b.side!=int(enemy) || !b.Ready() || GroundDistance(b.point,entry)>54) continue;
+			if (b.type==Structure::Tower) risk += 6;
+			if (b.type==Structure::Pillbox) risk += 3;
+			if (b.type==Structure::Depot && b.delivered) risk -= 2;
+		}
+		for (const auto& u : std::span(m.roster).subspan(enemy*Mission::squad,Mission::squad))
+			if (u.Alive() && !u.Passenger() && GroundDistance(u.Position(),entry)<44)
+				risk += u.tank ? (u.tank->Combat() ? 2 : 0) : 1;
+		if (risk<best) { best = risk; road = int(i); }
+	}
+	return road;
+}
+
 static RaidOrder DirectRaid(Mission& m, Commander& bot, unsigned side, const ArmyReport& report,
 	const Strategy& plan, int age)
 {
@@ -157,6 +200,7 @@ static RaidOrder DirectRaid(Mission& m, Commander& bot, unsigned side, const Arm
 	const int available = std::popcount(report.ready);
 	ReviewRaid(m,bot,side,report,plan);
 	const auto assembly = [&](unsigned enemy) {
+		if (bot.rally.road>=0) return m.Ground(Map::Home(unsigned(bot.rally.road))*.82f,true,Access(Team(side)));
 		const auto home = Map::Home(side);
 		const auto other = Map::Home(enemy);
 		const auto corner = home+other;
@@ -174,6 +218,7 @@ static RaidOrder DirectRaid(Mission& m, Commander& bot, unsigned side, const Arm
 		const unsigned enemy = RaidSide(m,side,bot);
 		if (enemy==side) return {};
 		raid.enemy = int(enemy);
+		bot.rally.road = FlankingRoad(m,side,enemy,bot.rally);
 		const auto point = assembly(enemy);
 		// Leave the home guard behind without stranding the only mortar
 		// at its factory when the next wave needs it to outrange towers.
@@ -182,8 +227,8 @@ static RaidOrder DirectRaid(Mission& m, Commander& bot, unsigned side, const Arm
 		raid.strength = std::popcount(raid.units);
 		raid.initialHealth = m.buildings[m.armies[enemy].Headquarters().building].health;
 		bot.rally.until = 0;
-		raid.gather = m.ticks+60*24;
-		raid.end = m.ticks+60*100;
+		raid.gather = m.ticks+60*(bot.rally.road>=0 ? 42 : 24);
+		raid.end = raid.gather+60*76;
 	}
 	const auto enemy = unsigned(raid.enemy);
 	const auto rally = assembly(enemy);

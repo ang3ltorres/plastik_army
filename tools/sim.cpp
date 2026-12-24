@@ -1866,10 +1866,11 @@ static void PrintArmy(const Mission& m, unsigned side, bool csv)
 	if (csv)
 	{
 		const auto& bot = m.commanders[side];
-		std::printf("%d,%u,%d,%d,%d,%d,%d,%d,%d,%d,%u,%u,%u,%u,%u,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",
+		std::printf("%d,%u,%d,%d,%d,%d,%d,%d,%d,%d,%u,%u,%u,%u,%u,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",
 			m.ticks,side,army.eliminated,army.strength,army.trained,army.plastik,army.delivered,army.trips,army.kills,health,
 			lines[0],upgrades[0],lines[1],upgrades[1],lines[2],busy,defenses,trucks,halftracks,robots,scorch,aircraft,walls,doors,
-			army.depotsBuilt,army.builders,army.recycled,std::popcount(bot.raid.units),bot.raid.enemy,outposts,remote);
+			army.depotsBuilt,army.builders,army.recycled,std::popcount(bot.raid.units),bot.raid.enemy,outposts,remote,
+			bot.raid.units ? bot.rally.road : -1,int(bot.rally.Active(m.ticks)),int(bot.watch.Holding(m.ticks)));
 		return;
 	}
 	std::printf("  team %u%s  units %d  trained %d  PLASTIK %d  trips %d  KO %d  HQ %d  "
@@ -1990,7 +1991,7 @@ int main(int argc, char** argv)
 	const bool csv = argc>=5 && std::string_view(argv[4])=="--csv";
 	if (csv) std::puts("tick,side,out,units,trained,bank,delivered,trips,kills,hq,barracks,super_barracks,"
 		"garages,super_garages,airfields,busy,defenses,trucks,halftracks,dumdums,scorch,aircraft,walls,doors,"
-		"depots,dozers,recycled,attackers,enemy,outposts,remote");
+		"depots,dozers,recycled,attackers,enemy,outposts,remote,road,regroup,guard");
 	else std::printf("Simulating %s\n",difficulties[difficulty]);
 	// A laboratory cutoff exposes stalemates without ever declaring a winner.
 	const int minutes = argc>5 ? std::clamp(std::atoi(argv[5]),1,240) : 40;

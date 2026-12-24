@@ -184,7 +184,7 @@ static unsigned Checksum(const Mission& m)
 		add(unsigned(bot.raid.gather)); add(unsigned(bot.raid.end)); add(unsigned(bot.raid.next));
 		add(unsigned(bot.raid.strength)); add(unsigned(bot.raid.initialHealth));
 		add(unsigned(bot.rally.minimum)); add(unsigned(bot.rally.until));
-		add(unsigned(bot.rally.failures)); add(unsigned(bot.rally.enemy));
+		add(unsigned(bot.rally.failures)); add(unsigned(bot.rally.enemy)); add(unsigned(bot.rally.road));
 		add(unsigned(bot.watch.holdUntil)); add(unsigned(bot.watch.coverUntil));
 		add(bot.watch.flank); add(bot.watch.air);
 		add(unsigned(bot.nextThink)); add(unsigned(bot.nextSquads)); add(unsigned(bot.nextBuild));
