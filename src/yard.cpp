@@ -80,8 +80,24 @@ bool Yard::TouchesFence(simplegl::Vec3 point, float half) const
 void Yard::Load(simplegl::Renderer3D& renderer, simplegl::PhysicsWorld& physics, const std::string& directory)
 {
 	const auto mesh = [&](const char* name) {
-		return renderer.create_mesh(simplegl::load_gltf((directory+"hill_"+name+".glb").c_str(),
-			{.load_normals=true,.load_textures=true}));
+		auto model = simplegl::load_gltf((directory+"hill_"+name+".glb").c_str(),
+			{.load_normals=true,.load_textures=true});
+		// A single grass material spans most of the yard. Give nearby
+		// triangles their own culling bounds without reordering cutouts.
+		constexpr std::size_t chunk = 256*3;
+		std::vector<simplegl::MeshDrawRange> ranges;
+		for (auto range : model.draw_ranges)
+		{
+			while (range.index_count>chunk)
+			{
+				ranges.push_back({range.first_index,chunk,range.texture,range.alpha_cutoff});
+				range.first_index += chunk;
+				range.index_count -= chunk;
+			}
+			ranges.push_back(range);
+		}
+		model.draw_ranges = std::move(ranges);
+		return renderer.create_mesh(model);
 	};
 	ground = mesh("ground");
 	props = mesh("scenery");
