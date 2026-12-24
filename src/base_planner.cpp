@@ -218,7 +218,7 @@ static bool Place(Mission& m, unsigned side, Structure type, float lateral, floa
 
 // The tower fires from above the wall. Shelter the road-facing side
 // and slope the outer end back toward the base. The gap between wings
-// stays open for trucks, the hill crew and reinforcements.
+// stays open for trucks and reinforcements.
 static bool CoverTower(Mission& m, unsigned side, unsigned flank, int spare, bool raided)
 {
 	const auto front = Front(Facing(side,0));
@@ -366,7 +366,7 @@ static bool Develop(Mission& m, unsigned side, const ArmyReport& report, const S
 
 	// Protect the first tower before spending the next delivery on
 	// expansion. A second tower can receive its own wing later.
-	if (towers && report.fighters>=4 && age>=90 && spare>=90 && !report.claiming)
+	if (towers && report.fighters>=4 && age>=90 && spare>=90)
 	{
 		const unsigned first = unsigned(right.danger>left.danger);
 		for (unsigned flank : {first,1-first})
@@ -387,8 +387,6 @@ static bool Develop(Mission& m, unsigned side, const ArmyReport& report, const S
 	if (!report.Has(Structure::Clinic) && spare>=100 && age>140)
 		if (Place(m,side,Structure::Clinic,28,16)) return true;
 
-	if (m.King()==int(side) && !report.hillGuns && spare>=125 && report.fighters>=6)
-		if (Place(m,side,Structure::Tower,18,124)) return true;
 	if (age>=140 && !left.pillbox && spare>=90)
 		if (GuardFlank(m,side,Structure::Pillbox,0)) return true;
 	if (age>=155 && !report.Has(Structure::Turret) && spare>=135)
@@ -433,7 +431,7 @@ static bool Available(const ProductionSite& site, const Strategy& plan, int spar
 static void TrainForces(Mission& m, Commander& bot, unsigned side, const Strategy& plan, ArmyReport& report, int age, int reserve)
 {
 	auto& force = m.armies[side];
-	const bool attacking = m.Open() && m.King()!=int(side);
+	const bool attacking = age>=plan.advance && !report.invaders;
 	const auto spare = [&] { return force.plastik-reserve; };
 	// Count accepted orders immediately. Another factory on this same tick
 	// must see the new balance, composition and reserved population slot.
@@ -457,7 +455,7 @@ static void TrainForces(Mission& m, Commander& bot, unsigned side, const Strateg
 				train(site,{.upgrade=true})) break;
 
 	// With an established supply line and a field army, release the
-	// extra buffer for the first Super Garage. Keep the hill reserve.
+	// extra buffer for the first Super Garage.
 	const bool secure = !report.invaders && report.trucks>=2 && report.upgrades &&
 		report.guns>=2 && report.fighters>=9 && age>=155;
 	const int garageBudget = report.superGarages ? 800 : secure ? 125 : 255;
@@ -586,7 +584,7 @@ static void RestoreSupply(Mission& m, unsigned side, const ArmyReport& report)
 	{
 		for (auto& u : std::span(m.roster).subspan(side*Mission::squad,Mission::squad))
 		{
-			if (!u.work || u.pilot || u.clinicGoal || m.projects.at(u.work).type==Structure::HQ) continue;
+			if (!u.work || u.pilot || u.clinicGoal) continue;
 			if (u.work==depot) return;
 			u.LeaveWork();
 			break;
@@ -602,9 +600,6 @@ void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strategy& plan
 	auto& hq = force.Site(Facility::HQ);
 	const int id = int(side);
 	if (!hq.built) return;
-	const bool attack = m.Open() && m.King()!=id;
-	const bool claim = attack && m.hill<0;
-	const int claimCost = Cost(Structure::HQ);
 	constexpr int replacement = fleet[unsigned(VehicleKind::Truck)].price;
 	constexpr int dozer = fleet[unsigned(VehicleKind::Bulldozer)].price;
 	if (!force.depotsBuilt || !report.trucks)
@@ -626,15 +621,10 @@ void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strategy& plan
 			(m.difficulty>=Difficulty::Normal && age>=175 && force.plastik>=240)))
 			m.Purchase(id,VehicleKind::Bulldozer,hq.rally);
 	}
-	// Retain enough to replace lost collectors and make a fresh attempt
-	// on the summit. Extra savings are useful only while deliveries continue.
+	// Keep enough to replace at least one lost collector.
 	const bool lowSupply = report.trucks==1 && age>360 && report.fighters<5;
-	const int fallback = lowSupply ? replacement : std::max(replacement,plan.reserve);
-	const bool staging = !m.Open() && age>=Mission::openTime-32;
-	const int reserve = (staging || claim) && !report.claiming ? claimCost+replacement : fallback;
-	// Stage a construction crew just below the ramp. On the higher settings
-	// wait for an escort before sending another dozer into an occupied ring.
-	if (auto* builder=m.Builder(side))
+	const int reserve = lowSupply ? replacement : std::max(replacement,plan.reserve);
+	if (m.Builder(side))
 	{
 		// A replacement crew should finish paid foundations after a casualty.
 		bool resumed = false;
@@ -644,11 +634,6 @@ void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strategy& plan
 			if (m.Assign(side,project,m.Builders(side,{}))) { resumed = true; break; }
 		}
 		if (resumed) bot.nextSquads = 0;
-		else if (claim && !report.claiming && age>=Mission::openTime+plan.claimDelay && force.plastik>=claimCost+replacement &&
-			(m.difficulty<Difficulty::Hard || report.nearHill || age<Mission::openTime+15 || report.fighters<=2))
-		{
-			if (m.Build(id,Yard::summit,Structure::HQ)) bot.nextSquads = 0;
-		}
 		else if (RespondToRaid(m,side,report,force.plastik-replacement))
 			bot.nextBuild = m.ticks+plan.reaction*60;
 		// All difficulties react to casualties before discretionary expansion.
@@ -665,12 +650,7 @@ void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strategy& plan
 			const bool built = Place(m,side,Structure::AmmoTent,-12,32);
 			bot.nextBuild = m.ticks+60*(built ? plan.construction : std::max(plan.reaction,5));
 		}
-		else if (staging && m.difficulty>=Difficulty::Normal)
-		{
-			const auto post = m.Ground(Front(Facing(side,0))*-78+Front(Facing(side,1))*6,true);
-			if (builder->order.goal!=post) builder->order = {post};
-		}
-		else if (m.ticks>=bot.nextBuild && force.plastik>=reserve+60 && (!claim || report.fighters>5 || !report.Has(Structure::Barracks)))
+		else if (m.ticks>=bot.nextBuild && force.plastik>=reserve+60)
 		{
 			const int spare = force.plastik-reserve;
 			const bool built = Develop(m,side,report,plan,age,spare);

@@ -115,7 +115,7 @@ simplegl::MeshData BuildingMark(Structure type)
 	return mesh;
 }
 
-simplegl::MeshData CaptureRing()
+simplegl::MeshData RangeRing()
 {
 	simplegl::MeshData mesh;
 	mesh.bounds = {{-12,0,-12},{12,0.1f,12}};

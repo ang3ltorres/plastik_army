@@ -40,7 +40,7 @@ bool SpatialEffect::Play(const simplegl::PhysicsWorld& world, const PlayerView& 
 void Soundscape::Load(simplegl::AudioEngine& mixer, const std::string& directory)
 {
 	constexpr std::array files{
-		"dumptruck_collect","unload_plastic","barracks_finish","tank_death","gates","mine-construct","mine_spotted",
+		"dumptruck_collect","unload_plastic","barracks_finish","tank_death","mine-construct","mine_spotted",
 		"largebuilding_death","smallbuilding_death","dumdum_explosion","019",
 		"tank_fire","bazooka_fire","mortar_fire","mortar_exp","chopper_fire","machinegun_fire",
 		"sarge_fire","sniper_fire","flame_fire","gunshot"};
@@ -105,8 +105,7 @@ void Game::PlayEvents()
 			if (d<nearest) { nearest = d; refill = &event; }
 			continue;
 		}
-		const auto source = event.type==Mission::SoundEvent::Gates ? listener.eye :
-			event.point+simplegl::Vec3{0,1,0};
+		const auto source = event.point+simplegl::Vec3{0,1,0};
 		battlefield.Play(Soundscape::Cue(event.type),map.Physics(),listener,source,mission.ticks);
 	}
 	if (refill) battlefield.Play(Soundscape::Refill,map.Physics(),listener,refill->point+simplegl::Vec3{0,1,0},mission.ticks);

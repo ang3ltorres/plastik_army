@@ -77,20 +77,9 @@ static void Flow(const DrawContext& context, const simplegl::Mesh3D& cube,
 void Game::DrawMission(const DrawContext& context)
 {
 	auto& m = mission;
-	// Rival projects share the summit. Show one model, including during a pause.
-	const int leading = m.LeadingClaim();
-	const Color tint = m.hill<0 ? (m.Open() ? gold : paper) : TeamColor(Team(m.King()));
-	context.DrawMesh(map.ring,simplegl::translation(Yard::summit+Vec3{0,.2f,0}),tint,false);
-	if (m.hill<0 && !leading && context.bounds.Visible(Yard::summit+Vec3{0,4,0},5.f))
-	{
-		std::array<simplegl::Mat4,Map::flagJoints> pose;
-		map.wave.sample(float(context.seconds),pose);
-		context.DrawMesh(map.flag,simplegl::translation(Yard::summit),tint,false,pose);
-	}
 	std::optional<WallGrid> planned;
 	for (const auto& [id,job] : m.projects)
 	{
-		if (job.type==Structure::HQ && id!=leading) continue;
 		const auto facing = Facing(job.side,job.turns);
 		const auto color = TeamColor(Team(job.side));
 		if (job.type==Structure::Wall && !planned) planned = m.PlannedWalls();
@@ -521,14 +510,6 @@ void Game::DrawPanel(const DrawContext& context)
 			rect(x,y,w,h,{100,240,165,42});
 			outline(x,y,w,h,lime);
 		}
-		const auto hill = Project(Yard::summit+Vec3{0,8,0});
-		if (hill.x>0 && hill.x<width && hill.y>70 && hill.y<536)
-		{
-			const auto color = m.hill>=0 ? colors[unsigned(m.King())] : gold;
-			rect(hill.x-53,hill.y-29,106,26,ink);
-			text(hill.x,hill.y-28,m.hill>=0 ? "Hill HQ" : m.Open() ? "K   Claim" : "Hill locked",color);
-			if (m.hill>=0) rect(hill.x-53,hill.y-4,106*float(m.holdTicks)/float(Mission::target*60),3,color);
-		}
 		if (ChartVisible() && !dragging) DrawMinimap();
 		rect(0,536,width,104,ink);
 		if (debug.open)
@@ -646,7 +627,6 @@ void Game::DrawPanel(const DrawContext& context)
 						b.gunner ? "Occupied" : order);
 					text(mid,539,buf,gold);
 				}
-				else if (b.OnHill()) text(mid,539,"Hill headquarters   /   Keep it standing for 4 minutes",gold);
 				else if (b.type==Structure::Wall)
 					text(mid,539,"Wall   /   Select a bulldozer and press B to fit a door   /   Delete to breach",gold);
 				else if (b.door)
@@ -738,12 +718,25 @@ void Game::DrawPanel(const DrawContext& context)
 		}
 		if (player.controlled>=0 && !optic && !(vehicle && vehicle->Airborne()))
 		{
-			const auto delta = Yard::summit-m.Position(player.controlled);
-			const float angle = std::remainder(std::atan2(delta.x,-delta.z)-player.yaw,6.2831853f);
-			std::snprintf(buf,sizeof buf,"%s  HILL  %.0f m  %s",angle < -.3f ? "<<<" : "",
-				double(std::hypot(delta.x,delta.z)),angle > .3f ? ">>>" : "");
-			rect(mid-105,523,210,30,ink);
-			text(mid,525,buf,gold);
+			const auto here = m.Position(player.controlled);
+			float distance = 1e6f;
+			int nearest = -1;
+			for (unsigned i=0;i<m.armies.size();++i)
+			{
+				if (i==m.Side() || m.armies[i].eliminated) continue;
+				const auto delta = Map::Headquarters(Team(i))-here;
+				const float d = std::hypot(delta.x,delta.z);
+				if (d<distance) { nearest = int(i); distance = d; }
+			}
+			if (nearest>=0)
+			{
+				const auto delta = Map::Headquarters(Team(nearest))-here;
+				const float angle = std::remainder(std::atan2(delta.x,-delta.z)-player.yaw,6.2831853f);
+				std::snprintf(buf,sizeof buf,"%s  %s HQ  %.0f m  %s",angle<-.3f ? "<<<" : "",
+					teams[nearest],double(distance),angle>.3f ? ">>>" : "");
+				rect(mid-105,523,210,30,ink);
+				text(mid,525,buf,colors[unsigned(nearest)]);
+			}
 		}
 		if (!vehicle && !player.defense && Spec(player.equipped_weapon).gravity && (player.buttons&Player::Aim))
 		{
@@ -897,21 +890,26 @@ void Game::DrawPanel(const DrawContext& context)
 			"Shift run   R reload   Right aim   E board   Tab command");
 	}
 	rect(0,0,width,57,ink);
-	const int remaining = Mission::limit-m.ticks/60;
-	std::snprintf(buf,sizeof buf,"%02d:%02d",remaining/60,remaining%60);
+	const int elapsed = m.ticks/60;
+	std::snprintf(buf,sizeof buf,"%02d:%02d",elapsed/60,elapsed%60);
 	title(mid,1,buf,paper);
-	const int gate = std::max(0,Mission::openTime-m.ticks/60);
-	if (!m.Open()) std::snprintf(buf,sizeof buf,"Gates %d:%02d",gate/60,gate%60);
-	else std::snprintf(buf,sizeof buf,"%s",m.hill<0 ? "Claim hill" : "Hold 4 min");
-	text(mid,30,buf,gold);
-	for (int i=0; i<4; ++i)
+	text(mid,30,"Conquest",gold);
+	for (unsigned i=0;i<m.armies.size();++i)
 	{
-		const float x = mid+width*(i<2 ? -.28f+.14f*float(i) : .14f+.14f*float(i-2));
-		text(x,5,teams[i],colors[unsigned(i)]);
-		const auto seconds = m.King()==i ? m.holdTicks/60 : m.armies[unsigned(i)].score;
-		std::snprintf(buf,sizeof buf,"%d:%02d",seconds/60,seconds%60);
-		if (m.King()==i) rect(x-34,52,68,4,gold);
-		title(x,24,m.armies[unsigned(i)].eliminated ? "OUT" : buf,colors[unsigned(i)]);
+		const auto box = HQBox(i,width);
+		const float x = box.x+box.width/2;
+		const auto& hq = m.armies[i].Headquarters();
+		const bool hover = m.Strategic() && mouse.y<57 && std::abs(mouse.x-x)<box.width/2;
+		rect(box.x,box.y,box.width,box.height,hover ? Color{50,78,87} : Color{26,44,54});
+		if (i==m.Side()) rect(box.x,box.y,3,box.height,gold);
+		text(x,4,teams[i],colors[i]);
+		if (!hq.built) { text(x,26,"OUT",{159,167,168}); continue; }
+		const auto& base = m.buildings[hq.building];
+		const float hp = float(base.health)/float(base.MaxHealth());
+		std::snprintf(buf,sizeof buf,"HQ %d%%",int(std::ceil(100*hp)));
+		text(x,24,buf,paper);
+		rect(box.x+6,48,box.width-12,4,ink);
+		rect(box.x+6,48,(box.width-12)*hp,4,hp<.3f ? amber : colors[i]);
 	}
 	std::snprintf(buf,sizeof buf,"%d PLASTIK",army.plastik);
 	text(76,6,buf,gold);
@@ -935,7 +933,7 @@ void Game::DrawPanel(const DrawContext& context)
 	}
 	if (m.ticks<m.alarm.until && m.phase==Phase::Live && !army.eliminated)
 	{
-		constexpr const char* names[]{"Truck", "Bulldozer", "Base", "Hill HQ", "Home HQ"};
+		constexpr const char* names[]{"Truck", "Bulldozer", "Base", "Home HQ"};
 		std::snprintf(buf,sizeof buf,"%s under fire   /   %s",names[m.alarm.kind],m.Strategic() ? "F2 locate" : "Tab then F2");
 		const float w = label.Width(buf)+28;
 		const float y = m.noticeTime>0 || army.sargeWait>0 ? 94.f : 62.f;
@@ -993,7 +991,7 @@ void Game::DrawPanel(const DrawContext& context)
 	if (Replaying())
 	{
 		rect(0,0,width,640,{9,15,24,215});
-		std::snprintf(buf,sizeof buf,"Joining King of the Hill    %d%%",100*m.ticks/int(multiplayer.joinTick));
+		std::snprintf(buf,sizeof buf,"Joining Conquest    %d%%",int(100LL*m.ticks/multiplayer.joinTick));
 		title(mid,300,buf,gold);
 	}
 	else if (m.phase != Phase::Live)
@@ -1002,23 +1000,31 @@ void Game::DrawPanel(const DrawContext& context)
 		rect(mid-310,143,620,354,ink);
 		rect(mid-310,143,620,5,gold);
 		title(mid,166,m.Finished() ? m.phase == Phase::Victory ? "VICTORY" :
-			m.phase == Phase::Defeat ? "DEFEAT" : "STALEMATE" : "KING OF THE HILL",gold);
+			m.phase == Phase::Defeat ? "DEFEAT" : "DRAW" : "CONQUEST",gold);
 		if (m.Finished())
 		{
-			std::snprintf(buf,sizeof buf,"Green %ds    Tan %ds    Blue %ds    Gray %ds",m.armies[0].score,m.armies[1].score,m.armies[2].score,m.armies[3].score);
-			if (army.eliminated) text(mid,218,"Your HQ was destroyed",gold);
-			title(mid,257,buf,paper);
+			const int survivors = int(std::ranges::count(m.armies,false,&Force::eliminated));
+			if (survivors==1)
+				for (unsigned i=0;i<m.armies.size();++i)
+					if (!m.armies[i].eliminated)
+					{
+						std::snprintf(buf,sizeof buf,"%s controls the yard",teams[i]);
+						title(mid,218,buf,colors[i]);
+					}
+			if (survivors!=1) title(mid,218,survivors ? "Your HQ was destroyed" : "All HQs destroyed",paper);
+			std::snprintf(buf,sizeof buf,"Time %d:%02d   /   %d units trained",elapsed/60,elapsed%60,army.trained);
+			text(mid,268,buf,paper);
 			std::snprintf(buf,sizeof buf,"%d KOs   /   %d PLASTIK delivered   /   %d recycled",army.kills,army.delivered,army.recycled);
 			text(mid,314,buf,lime);
 		}
 		else
 		{
-			text(mid,207,"Gates open at 5 min. Build a hill HQ and hold it for 4 min.",paper);
-			text(mid,233,"Protect your home HQ. Longest hold wins at 20 min.",lime);
-			text(mid,269,"Right drag pan   /   Middle orbit   /   Zoom   /   M hill   /   F4 map");
+			text(mid,207,"Destroy every enemy HQ. Keep yours standing.",paper);
+			text(mid,233,"Click a team to see its base. Right click to attack its HQ.",lime);
+			text(mid,269,"Right drag pan   /   Middle orbit   /   M center   /   F4 map");
 			text(mid,294,"8 trucks   /   Right click salvage   /   J auto   /   C Sarge");
 			text(mid,319,"Double click to possess   /   Tab returns to command");
-			text(mid,344,"7 dozers   /   L walls   /   B door on 3 walls   /   K hill HQ",gold);
+			text(mid,344,"HQ trains dozers   /   N barracks   /   L walls   /   B door",gold);
 			if (m.phase==Phase::Briefing)
 			{
 				for (unsigned i=0;i<std::size(difficulties);++i)

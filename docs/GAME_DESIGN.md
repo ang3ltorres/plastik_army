@@ -1,16 +1,16 @@
-# King of the Hill
+# Conquest
 
-Four armies fight over a raised backyard patio. From the strategy view you can run production, manage the supply route and direct a combined push. Take a unit yourself for a difficult fight. Your other units keep their orders and an exposed base can still fall.
+Four armies fight to keep the last HQ standing. King of the Hill is the backyard map. You can run production, manage supply routes and direct a combined push from the strategy view. Take a unit yourself for a difficult fight. Your other units keep their orders and an exposed base can still fall.
 
 ## The first match
 
 1. Choose Very easy, Easy, Normal, Hard or Very hard with the arrows or mouse. Enter starts the match. Green starts in the south, Tan in the north, Blue in the west and Gray in the east. The minimap keeps north at the top.
 2. You start with 400 plastik, a home HQ, a resource depot, Sarge, two grunts and a crewed dump truck. The truck immediately looks for a reachable load. Buy a bulldozer at HQ for 50. A second truck costs 45.
 3. Select your bulldozer with **7**. Press **N**, check the ghost and build barracks on clear ground. Click the finished building to train troops. A garage adds tanks, jeeps and mobile repair. Leave a clear factory exit and a lane for trucks.
-4. Guard the ramp, put a squad beside the collector or raid a rival's supplies. Keep at least 75 plastik and a free dozer for the hill. A second dozer can keep working at home.
-5. At **5:00 elapsed**, the four ramp gates open. Press **M** to see the summit. Select one or more dozers and press **K** or right-click the central ring. One dozer takes 14 seconds on site. Two working together take seven. Multiple teams can race to the same foundation. The first completed HQ wins the site.
-6. Defend the hill HQ for **4:00 continuously**. Destroy an enemy hill HQ to reopen the site. A replacement starts a fresh clock. The central HQ has 400 health and no factory. Losing the home HQ, which has 150 health, eliminates the whole team.
-7. The last surviving team also wins. At **20:00 elapsed**, surviving teams compare their best uninterrupted hold in whole seconds. Equal best scores draw. Enter on the result screen starts another round in solo play.
+4. Clear a supply route. Use **M** to look at the central patio. All four ramps are open immediately. Each of the four gnomes and four watches holds 240 PLASTIK.
+5. Select troops and right-click a rival on the top bar. That sends the group after its HQ. Cover your heavy weapons, destroy defensive guns and interrupt deliveries. In direct control the compass points to the nearest enemy HQ.
+6. The top bar shows HQ health and elapsed time. Each team has one 150 HP headquarters. Losing it eliminates that army and spills its PLASTIK. Keep yours standing and destroy all three enemy HQs to win. Simultaneous destruction of the last HQs is a draw.
+7. A solo match ends when you win or lose. Press Enter on the result screen to play again. Eliminated LAN players can watch surviving teams, including when the host is eliminated.
 
 ## Strategy controls
 
@@ -22,7 +22,8 @@ Click an idle Grunt, Sarge or Scorch with their usual weapon to see them acknowl
 | Middle drag or arrows | Orbit and tilt the perspective camera |
 | Right drag or Shift + middle drag | Pan along the ground |
 | Middle + right drag | Turn and travel at the same time |
-| Home, Space, M | Reset view, frame the selection, view summit |
+| Home, Space, M | Reset view, frame the selection, view map center |
+| Top team panels | Click to visit a base or its ruins. Right-click an enemy to attack its HQ with selected units |
 | F2 | Locate the last attack on your base, bulldozer or collector. A flashing square lasts eight seconds. Use Tab first when in direct control |
 | F4 | Toggle minimap. Click or drag to look, wheel to zoom, right-click to order |
 | Left click or drag, Shift | Pick a unit or building. Shift-click toggles individual units or factories |
@@ -79,19 +80,19 @@ Select trucks with **8**. The order line connects each truck to the object or pi
 
 ## Construction
 
-All four teams can build on any accessible, clear ground, even beside a rival base. Placing a site reserves its listed price. Protect the build to avoid paying for replacements. The guide around the preview shows four-metre cells. The entire footprint must fit on suitable terrain inside the map, clear of resources, closed gates, other buildings and reserved construction sites. The central 4 × 4 cells are reserved for the hill HQ.
+All four teams can build on any accessible, clear ground, even beside a rival base. Placing a site reserves its listed price. Protect the build to avoid paying for replacements. The guide around the preview shows four-metre cells. The entire footprint must fit on suitable terrain inside the map, clear of resources, other buildings and reserved construction sites.
 
 Select one or more bulldozers, choose a building and left-click to place it. **R** rotates the preview clockwise and **Shift + R** turns it back.
 
 - **Clear the site.** You can place a ghost over units. Friendly troops and vehicles move aside when a dozer starts the assignment. A queued order waits its turn. Construction stays at 0% until the footprint is empty. Move possessed units and driverless vehicles yourself. An enemy on the site keeps its orders and can delay your build until it moves or dies.
 - **Build together.** Every selected dozer drives to a work position. Their order lines meet at the current building or wall section. Each one that arrives adds its full build speed. The team pays once when placing the site. The building rises from a pool of plastik as work progresses.
-- **Protect construction.** The first pour of plastik creates the finished building’s full hitbox. A depot at 50% has 18 of its 36 HP. Losing 9 HP sends it back to 25%. That damage knocks 15 plastik into collectible clumps around the site. An active dozer spends from your bank to replace the lost material. Small hits accumulate. A paused site costs nothing until workers return. When replacement funds run out, the crew waits for more plastik and resumes automatically. Even a paused site can be attacked. Right-click an enemy site to focus fire. At zero health the site is lost without a refund and its dozers move on to queued jobs. A wall loses only the section hit. At the summit, fire hits the visible leading claim.
+- **Protect construction.** The first pour of plastik creates the finished building’s full hitbox. A depot at 50% has 18 of its 36 HP. Losing 9 HP sends it back to 25%. That damage knocks 15 plastik into collectible clumps around the site. An active dozer spends from your bank to replace the lost material. Small hits accumulate. A paused site costs nothing until workers return. When replacement funds run out, the crew waits for more plastik and resumes automatically. Even a paused site can be attacked. Right-click an enemy site to focus fire. At zero health the site is lost without a refund and its dozers move on to queued jobs. A wall loses only the section hit.
 - **Queue sites.** Hold **Shift** while placing each building or releasing a wall drag. Choose another building with a hotkey or card as needed. Right-click to close the preview. The numbered markers show the first selected working dozer's route. Each dozer keeps its own queue.
 - **Automatic help.** When a dozer finishes its last queued job, it heads to the nearest reachable friendly site within eight cells (32 m). It can pick up a paused foundation, start a paid ghost or join another crew. Each completion triggers another search. A wall drag counts as one project. If there is no nearby work, the dozer parks.
 - **Auto-Repair.** Every bulldozer starts with this on. Press **7** to select the crew, then **F** or click **Repair**. A mixed group switches on together. Idle bulldozers drive to the closest reachable damaged friendly building within eight cells (32 m). Each dozer on site restores four HP per second. The order line points to the target and the HUD shows the remaining cost. A move, patrol, build order or direct control takes priority. **H** holds position until another order or **F**.
 - **Repair cost.** Your bank pays for the plastik restored to the building, one HP at a time. Restoring 9 HP to a depot costs 15 plastik. The crew waits when the next HP is unaffordable and resumes when a delivery covers it. A small hit that released no whole plastik may cost zero to reverse. AI crews keep 45 plastik for a replacement truck, or 60 when they have lost all depots.
-- **Interrupt and resume.** Moving, pressing **H**, taking control or losing a dozer clears its assignments. Paid sites keep their footprints and progress. Right-click an unfinished site with dozers selected to resume or help. **Shift + right-click** adds it after existing jobs. For a wall, click any unfinished section. **K** also rejoins your team's hill project.
-- **Cancel.** Left-click the unfinished site and press **Delete / Supr** to refund only its remaining reservation. Completed wall sections stay built. Losing the hill race refunds unfinished work on the summit. Demolishing a nearby building leaves your other projects intact. Unstarted ghosts are passable.
+- **Interrupt and resume.** Moving, pressing **H**, taking control or losing a dozer clears its assignments. Paid sites keep their footprints and progress. Right-click an unfinished site with dozers selected to resume or help. **Shift + right-click** adds it after existing jobs. For a wall, click any unfinished section.
+- **Cancel.** Left-click the unfinished site and press **Delete / Supr** to refund only its remaining reservation. Completed wall sections stay built. Demolishing a nearby building leaves your other projects intact. Unstarted ghosts are passable.
 
 | Key | Building | Cells | Plastik | Purpose |
 | --- | --- | --- | ---: | --- |
@@ -106,7 +107,6 @@ Select one or more bulldozers, choose a building and left-click to place it. **R
 | N | Barracks | 3 × 3 | 60 | Infantry and specialist training |
 | V | Garage | 3 × 3 | 70 | Armor and support vehicles |
 | Y | Airfield | 4 × 4 | 90 | Aircraft |
-| K | Hill HQ | 4 × 4 | 75 | Summit objective |
 
 Automatic defenses need no soldier. AA guns engage aircraft first. Guard towers and pillboxes engage ground units first. With no eligible unit in view, all three fire on the nearest visible enemy building in range, including active foundations. Select a gun and right-click an enemy building on the battlefield or minimap to focus on it. A red outline marks the target. While cover blocks it, the gun engages other threats. Press **H** or click **Auto fire** to clear the order. You can possess them with Tab or double click and shoot manually. Their normal cooldowns still apply. Manual fire has a longer ballistic limit, 320 m for the tower and 300 m for a tank shell. Cover still stops shots. Destroyed buildings lose their collision and services immediately. Any team can reuse the freed cells.
 
@@ -118,7 +118,7 @@ Press **B** and point at the middle of three finished, aligned sections of your 
 
 Only the owning team can cross. An approaching soldier or ground vehicle triggers the door from either side. The lane clears on the first tick, while the panels slide for 0.6 seconds. A straight door opens 8.8 m wide. It stays open for another 0.9 seconds once the lane clears. Bullets can pass through an open lane in either direction. The posts always stop shots. At full strength the door has 120 HP and holds 60 PLASTIK including the three wall sections. Destroying it frees all three cells.
 
-Commanders shield guard towers with angled walls. Vehicles keep lanes through the yard and out to the hill. The first positions cover threatened approaches, with longer wings on higher difficulties where space allows. A commander can spend 12 PLASTIK to close a breach between surviving sections after a raid.
+Commanders shield guard towers with angled walls. Vehicles keep lanes through the yard and out to supply routes. The first positions cover threatened approaches, with longer wings on higher difficulties where space allows. A commander can spend 12 PLASTIK to close a breach between surviving sections after a raid.
 
 ## Field support
 
@@ -199,15 +199,15 @@ The driver also controls the gun when alone in a tank, jeep, Half-track, plane o
 
 ## Opponents and sandbox
 
-Commanders can run multiple production lines and send a group around the perimeter before the ramp gates open. Their first raid needs enough available troops and an unthreatened base. A rally at the bend helps keep the faster vehicles with their infantry. Guards respond to local threats. When a push fails, survivors can regroup for another attempt.
+Commanders can run multiple production lines and attack from the perimeter or across the middle. Their first raid needs enough available troops and an unthreatened base. A rally at the bend helps keep the faster vehicles with their infantry. Guards respond to local threats. When a push fails, survivors can regroup for another attempt.
 
-| Difficulty | Planning interval | Earliest raid | Minimum available fighters | Ordinary truck target |
+| Difficulty | Planning interval | Earliest raid | First assault size before reserves | Ordinary truck target |
 | --- | ---: | ---: | ---: | ---: |
-| Very easy | 9 s | 3:05 | 11 | 1 |
-| Easy | 6 s | 2:42 | 10 | 2 |
-| Normal | 4 s | 1:54 | 8 | 3 |
-| Hard | 2 s | 1:36 | 8 | 3 |
-| Very hard | 1 s | 1:22 | 8 | 3 |
+| Very easy | 9 s | 3:30 | 4 | 1 |
+| Easy | 6 s | 2:42 | 5 | 2 |
+| Normal | 4 s | 1:54 | 6 | 3 |
+| Hard | 2 s | 1:36 | 6 | 3 |
+| Very hard | 1 s | 1:22 | 6 | 3 |
 
 A prosperous commander can run up to three barracks, two garages and two airfields on Normal and above. Towers cover the departure roads. Pillboxes, AA guns and short runs of wall protect exposed approaches. On Normal and above, siege units concentrate on the objective and lighter guns cover them.
 
@@ -221,4 +221,4 @@ On every difficulty, a commander can prioritize building a field clinic after a 
 
 Launch solo with `--cheats` and press **F3** in command view. Choose a team, then **Troops**, **Fleet** or **Buildings**. Click a card and then click the map as often as needed. The **+500** button adds plastik to the chosen team. Unit slots still apply and Sarge remains unique. Right click, Esc or F3 closes the menu.
 
-Buildings appear fully built for free. **R** rotates the preview and **Shift+R** rotates it back. Drag a wall to place a row. Right click cancels a drag. Red cells mean the whole placement is blocked. The bottom panel explains why. Move units off the footprint first, since instant placement skips the normal clearing step. Super factories start upgraded and operate just like paid buildings. A hill HQ still requires open gates and an unclaimed summit with no pending construction. The four home HQs remain unique. Debug actions are unavailable on LAN.
+Buildings appear fully built for free. **R** rotates the preview and **Shift+R** rotates it back. Drag a wall to place a row. Right click cancels a drag. Red cells mean the whole placement is blocked. The bottom panel explains why. Move units off the footprint first, since instant placement skips the normal clearing step. Super factories start upgraded and operate just like paid buildings. The four home HQs remain unique. Debug actions are unavailable on LAN.

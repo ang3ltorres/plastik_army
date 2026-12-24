@@ -20,7 +20,7 @@ struct DebugMenu
 		{Structure::Clinic,"Medical tent"}, {Structure::AmmoTent,"Ammo tent"},
 		{Structure::Tower,"Guard tower"}, {Structure::Turret,"AA gun"},
 		{Structure::Pillbox,"Pillbox"}, {Structure::Wall,"Wall"},
-		{Structure::HQ,"Hill HQ"}, {Structure::Door,"Door"}
+		{Structure::Door,"Door"}
 	};
 	static constexpr const char* tabs[]{"Troops","Fleet","Buildings"};
 	static constexpr float left = 16, width = 276, teamWidth = width/4, tabWidth = width/3;

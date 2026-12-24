@@ -35,23 +35,10 @@ const char* Mission::FootprintError(int side, Vec3 point, Structure type,
 	if (!paid && force.plastik < Cost(type)) return "Not enough PLASTIK";
 	if (type==Structure::Door)
 		return FindDoorSite(unsigned(side),p,paid) ? nullptr : "Choose three straight, finished friendly wall sections";
-	if (type==Structure::HQ)
-	{
-		// The summit is neutral. Several rival dozers can race to pour a
-		// foundation. Only the first completed post controls the clock.
-		if (!Open()) return "The ramps are still closed";
-		if (hill>=0) return "A hill HQ already stands";
-		if (p.x!=0 || p.z!=0) return "Build the hill HQ at the summit";
-		for (const auto& [id,job] : projects)
-			if (&job!=paid && job.type==type && job.side==unsigned(side)) return "Hill HQ already ordered";
-		return nullptr;
-	}
+	if (type==Structure::HQ) return "Each team has one headquarters";
 	const float radius = HalfFootprint(type);
 
 	if (!Yard::Contains(p,radius)) return "Outside the map";
-	// Keep the objective playable even before the first HQ is ordered.
-	if (Overlap(p,radius,Yard::summit,HalfFootprint(Structure::HQ))) return "Reserved for the hill HQ";
-	if (map.yard.TouchesFence(p,radius)) return "The ramps are still closed";
 	for (int x=0;x<Cells(type);++x) for (int z=0;z<Cells(type);++z)
 	{
 		const auto at = p+Vec3{float(x*cellSize+2)-radius,0,float(z*cellSize+2)-radius};
@@ -88,7 +75,7 @@ const char* Mission::FootprintError(int side, Vec3 point, Structure type,
 }
 
 // Explicit LAN masks always win over local selection. AI development assigns
-// one idle dozer at a time, leaving others available to contest the hill.
+// one idle dozer at a time, leaving others available for repairs.
 std::uint64_t Mission::Builders(unsigned side, std::optional<std::uint64_t> mask) const
 {
 	std::uint64_t chosen = 0;
@@ -275,10 +262,6 @@ bool Mission::Build(const Construction& job, bool preview, std::optional<std::ui
 	}
 	const auto builders = Builders(team,mask);
 	if (!builders) return false;
-	if (type==Structure::HQ && job.point.x==0 && job.point.z==0)
-		for (const auto& [id,other] : projects)
-			if (other.side==team && other.type==type)
-				return preview || Assign(team,id,builders,append);
 	auto& force = armies[team];
 	if (force.plastik<job.Value()) return false;
 	for (unsigned i=0;!retrofit && i<sections;++i)
@@ -326,42 +309,6 @@ void Mission::RemoveFoundation(int index)
 	RefreshRoutes();
 }
 
-// Teams race on the same footprint. One collider belongs to the visible
-// leader. A hit can give another team the lead without moving the box.
-int Mission::LeadingClaim() const
-{
-	int leader = 0, best = -1;
-	for (const auto& [id,job] : projects)
-		if (job.type==Structure::HQ && job.progress>best)
-		{
-			leader = id;
-			best = job.progress;
-		}
-	return leader;
-}
-
-void Mission::SyncHillSite()
-{
-	const int leader = LeadingClaim();
-	if (!leader || !projects.at(leader).progress)
-	{
-		if (hillSite>=0) RemoveFoundation(hillSite);
-		hillSite = -1;
-		return;
-	}
-	const auto& job = projects.at(leader);
-	if (hillSite<0)
-	{
-		hillSite = Place(job.side,job.type,job.point,job.turns);
-		RefreshRoutes();
-	}
-	auto& b = buildings[unsigned(hillSite)];
-	b.project = leader;
-	b.side = int(job.side);
-	b.facing = Facing(job.side,job.turns);
-	b.health = job.Health();
-}
-
 // Search only at handoff. A dozer can help another crew or resume a paid
 // site with no crew. Break distance ties by project ID on every LAN peer.
 static void HelpNearby(Mission& mission, SquadMember& worker, unsigned side)
@@ -399,7 +346,6 @@ void Mission::EndProject(int id, ProjectEnd reason)
 		if (reason==ProjectEnd::Completed && !u.work && u.Alive() && !u.pilot)
 			HelpNearby(*this,u,job.side);
 	}
-	if (hillSite>=0 && buildings[unsigned(hillSite)].project==id) SyncHillSite();
 }
 
 void Mission::NextSection(int id)
@@ -482,9 +428,6 @@ const char* Mission::InstantBuildError(const Construction& plan) const
 	{
 		const auto p = map.yard.Surface(plan.Section(i));
 		if (const auto* reason = FootprintError(int(plan.side),p,plan.type,&plan)) return reason;
-		if (plan.type==Structure::HQ && std::ranges::any_of(projects,[](const auto& entry){
-			return entry.second.type==Structure::HQ;
-		})) return "Hill HQ already under construction";
 		// There is no dozer to clear a site when placing instantly. Include
 		// empty vehicles and ignore aircraft already clear of the ground.
 		const float half = HalfFootprint(plan.type);
@@ -582,7 +525,6 @@ void Mission::Work()
 		}
 		else if (Range(u.Position(),u.order.goal)<=1.1f) ++job.builders;
 	}
-	bool hillChanged = false;
 	for (auto it=projects.begin();it!=projects.end();)
 	{
 		auto& [id,job] = *it++;
@@ -608,13 +550,13 @@ void Mission::Work()
 			EndProject(id,ProjectEnd::Completed);
 			continue;
 		}
-		if (!job.assigned || (job.type==Structure::HQ && hill>=0)) continue;
+		if (!job.assigned) continue;
 		if (!job.progress) ClearFootprint(id,job);
 		if (job.blocker!=Construction::Blocker::None) job.builders = 0;
 		if (!job.builders) continue;
 		// Queued ghosts are reservations. Start blocking the footprint only
 		// when the first dozer pours plastik, after crossing units are clear.
-		if (!job.progress && job.type!=Structure::HQ)
+		if (!job.progress)
 		{
 			if (FootprintError(int(job.side),job.point,job.type,&job)) continue;
 			job.building = Place(job.side,job.type,job.point,job.turns);
@@ -622,39 +564,20 @@ void Mission::Work()
 			RefreshRoutes();
 		}
 		if (!job.Advance(armies[job.side].plastik)) continue;
-		if (job.type==Structure::HQ) hillChanged = true;
-		else buildings[unsigned(job.building)].health = job.Health();
+		buildings[unsigned(job.building)].health = job.Health();
 		if (job.progress<job.Required()) continue;
 		// Keep the same body and target index across completion.
-		if (job.type==Structure::HQ)
-		{
-			SyncHillSite();
-			Activate(hillSite);
-			hillSite = -1;
-		}
-		else
-		{
-			Activate(job.building);
-			job.building = -1;
-		}
+		Activate(job.building);
+		job.building = -1;
 		if (job.sections>1)
 		{
 			NextSection(id);
 			continue;
 		}
 		sounds.push_back({SoundEvent::Complete,job.point});
-		if (job.type==Structure::HQ) Plan();
-		else if (job.side==Side()) Notify("Construction complete");
+		if (job.side==Side()) Notify("Construction complete");
 		EndProject(id,ProjectEnd::Completed);
 	}
-	if (!hillChanged) return;
-	if (hill<0) SyncHillSite();
-	else
-		for (auto it=projects.begin();it!=projects.end();)
-		{
-			const auto& [id,job] = *it++;
-			if (job.type==Structure::HQ) EndProject(id,ProjectEnd::Cancelled);
-		}
 }
 
 void Mission::Construct(unsigned side, Structure type, Vec3 p, unsigned turns)
@@ -714,13 +637,6 @@ void Mission::Activate(int index)
 		force.groundClinic.version.reset();
 	}
 	if (type==Structure::Depot) ++force.depotsBuilt;
-	if (building.OnHill())
-	{
-		hill = index;
-		holdTicks = 0;
-		Notify(side==Side() ? "Hill HQ complete   /   Defend for 4 minutes" : "Enemy hill HQ   /   Destroy it to reset the clock");
-		return;
-	}
 	if (!building.Production()) return;
 	auto& site = force.OpenSite(SiteType(type));
 	site.built = true;
@@ -797,7 +713,6 @@ void Mission::DamageBuilding(std::size_t index, int damage, std::optional<Vec3> 
 		if (job.progress)
 		{
 			b.health = job.Health();
-			if (b.OnHill()) SyncHillSite();
 			return;
 		}
 		// Only the section under fire is lost. No refund, completed-building
@@ -838,15 +753,6 @@ void Mission::DamageBuilding(std::size_t index, int damage, std::optional<Vec3> 
 		site = {site.type};
 	}
 	map.Shatter(b.point,Team(b.side),b.type,b.facing,remaining,b.gun,time,upgraded,b.wall);
-	if (b.OnHill())
-	{
-		hill = -1;
-		holdTicks = 0;
-		RefreshRoutes();
-		Plan();
-		Notify("Hill HQ destroyed   /   The summit is open");
-		return;
-	}
 	if (b.type==Structure::HQ)
 	{
 		Eliminate(unsigned(b.side));
@@ -861,7 +767,7 @@ void Mission::Warn(unsigned side, Alarm::Kind kind, Vec3 point)
 {
 	if (side!=Side() || armies[side].eliminated) return;
 	if (alarm.until>ticks && kind<alarm.kind) return;
-	if (ticks>=alarm.nextRadio || (kind==Alarm::Home && alarm.kind<Alarm::Hill))
+	if (ticks>=alarm.nextRadio || (kind==Alarm::Home && alarm.kind<Alarm::Home))
 	{
 		alarm.call = true;
 		alarm.nextRadio = ticks+12*60;
@@ -879,7 +785,7 @@ void Mission::Strike(Team attacker, std::optional<std::size_t> body, Vec3 hit, i
 		const auto& b = buildings[i];
 		if (!b.health || Team(b.side)==attacker) continue;
 		const auto strike = [&](int amount) {
-			Warn(unsigned(b.side),b.OnHill() ? Alarm::Hill : b.type==Structure::HQ ? Alarm::Home : Alarm::Base,b.point);
+			Warn(unsigned(b.side),b.type==Structure::HQ ? Alarm::Home : Alarm::Base,b.point);
 			DamageBuilding(i,amount,hit);
 		};
 		if (body==b.body) { strike(damage); continue; }
@@ -911,7 +817,6 @@ void Mission::Eliminate(unsigned side)
 		map.Spill(job.point,job.Value(),tint);
 		return true;
 	});
-	if (hillSite>=0) SyncHillSite();
 	std::erase_if(mines,[&](const Mine& mine) {
 		if (mine.side!=side) return false;
 		map.Spill(mine.point,Mine::price,tint);
@@ -947,7 +852,6 @@ void Mission::Eliminate(unsigned side)
 		const auto* site = b.Production() ? force.FindSite(std::size_t(&b-buildings.data())) : nullptr;
 		map.Shatter(b.point,Team(side),b.type,b.facing,remaining,b.gun,time,site && site->upgraded,b.wall);
 	}
-	if (King()==int(side)) { hill = -1; holdTicks = 0; }
 	// The bank and outstanding orders become neutral salvage, never an
 	// immediate payout to the attacker. The HQ site may already be gone.
 	map.Spill(Map::Headquarters(Team(side)),force.plastik,tint);

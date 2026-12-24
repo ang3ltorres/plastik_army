@@ -171,7 +171,7 @@ static int NearestDepot(Mission& mission, const Tank& truck, bool manual, std::o
 
 // A straight line from one base to the opposite one runs through the
 // summit. Mark hostile firing positions on a temporary copy of the truck
-// grid instead. The actual road can go around them, even before gates open.
+// grid instead. An outbound convoy can take the longer perimeter road.
 static NavigationGrid& RecoveryRoads(Mission& m, Team team)
 {
 	auto& roads = m.PreviewTracks();

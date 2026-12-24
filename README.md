@@ -1,6 +1,6 @@
 # Plastik Army
 
-A Linux RTS/FPS prototype set in a miniature backyard. Command an army, jump into a soldier or vehicle and fight over the hill while the rest of the battle keeps running.
+A Linux RTS/FPS prototype set in a miniature backyard. Lead an army in **Conquest** on the **King of the Hill** map. Jump into a soldier or vehicle while your other orders keep running.
 
 ## Launch
 
@@ -22,6 +22,6 @@ Watch both approaches while you build. Select a barracks and buy **Super barrack
 
 To give your troops a way through a wall, select a dozer and use **L** to drag a line. Once it is built, press **B** and click the middle of three aligned sections. The door costs 24 PLASTIK and opens automatically for your team, including vehicles.
 
-The ramp gates open after five minutes. Use **M** to see the summit. Select your dozers and press **K** with 75 plastik to build the hill HQ. Defend it for four uninterrupted minutes. Losing your home HQ eliminates the team.
+The last team with a standing HQ wins. Click a team at the top to visit its base, or right-click a rival to attack its HQ with your selection. **M** centers the view on the watches and garden gnomes. Every road is open from the start. Build depots near rich PLASTIK sources to shorten return trips. You can also reclaim destroyed armies, including their spilled bank balances.
 
 [Controls and rules](docs/GAME_DESIGN.md) · [Build, local media and LAN tests](docs/TESTING.md) · [Architecture](docs/ARCHITECTURE.md) · [Development log](docs/DEVELOPMENT_LOG.md) · [Roadmap](docs/ROADMAP.md) · [Next steps](docs/NEXT_STEPS.md)

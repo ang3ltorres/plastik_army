@@ -121,20 +121,6 @@ void Game::DrawMinimap()
 		marker(b.point,b.type==Structure::HQ ? 4 : b.type==Structure::Wall ? 1 : 2.4f,hudTeams[unsigned(b.side)]);
 		if (b.type==Structure::HQ) marker(b.point,1,white);
 	}
-	const auto hill = plot(Yard::summit);
-	if (!mission.Open())
-	{
-		for (float side : {-1.f,1.f})
-		{
-			rect(hill.x-6,hill.y+side*26-1,12,2,{245,105,43});
-			rect(hill.x+side*26-1,hill.y-6,2,12,{245,105,43});
-		}
-	}
-	else if (mission.hill<0)
-	{
-		rect(hill.x-5,hill.y-1,10,2,gold);
-		rect(hill.x-1,hill.y-5,2,10,gold);
-	}
 	for (const auto& u : mission.roster)
 		if (u.Alive() && !u.Passenger())
 			marker(u.Position(),u.tank ? 1.8f : 1.2f,u.selected ? white : hudTeams[unsigned(u.Actor().team)]);

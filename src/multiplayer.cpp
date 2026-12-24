@@ -5,11 +5,12 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <limits>
 #include <stdexcept>
 
 using Event = simplegl::NetworkEvent;
-static constexpr unsigned protocol = 0x4b4f5432;
-static constexpr unsigned maxTick = Mission::limit*60;
+static constexpr unsigned protocol = 0x434e5131;
+static constexpr unsigned maxTick = std::numeric_limits<int>::max()-60*60;
 
 // Same-build Linux LAN. Fixed-width, padding-free records, never pointers,
 // bools or serialized game objects. One ENet channel preserves total order.
@@ -50,7 +51,7 @@ void Game::Start(unsigned seed)
 	strategy.zoom = strategy.targetZoom = 96;
 	strategy.Clamp();
 	multiplayer.started = true;
-	if (multiplayer.Online()) std::fprintf(stderr,"LAN slot %u starting King of the Hill\n",mission.localSlot+1);
+	if (multiplayer.Online()) std::fprintf(stderr,"LAN slot %u starting Conquest\n",mission.localSlot+1);
 }
 
 void Multiplayer::Submit(Command command)
@@ -111,7 +112,7 @@ void Multiplayer::Receive(Game& game, const Event& event)
 		if (!welcomed)
 		{
 			if (cmd.action!=Action::Welcome || cmd.arg!=int(protocol) || !item.slot)
-				throw std::runtime_error("Incompatible King of the Hill host");
+				throw std::runtime_error("Incompatible Conquest host");
 			seed = cmd.selection;
 			m.ConfigureTeams(cmd.target==1);
 			m.localSlot = item.slot;
@@ -188,7 +189,7 @@ static unsigned Checksum(const Mission& m)
 	for (const auto& army : m.armies)
 	{
 		add(army.eliminated); add(unsigned(army.sargeWait*60));
-		add(unsigned(army.score)); add(unsigned(army.plastik)); add(unsigned(army.strength));
+		add(unsigned(army.plastik)); add(unsigned(army.strength));
 		for (const auto& site : army.sites)
 		{
 			add(site.built); add(unsigned(site.building)); add(unsigned(site.type));
@@ -273,7 +274,6 @@ static unsigned Checksum(const Mission& m)
 		add(mine.side); add(mine.seen); add(unsigned(mine.armed));
 		add(unsigned(std::lround(mine.point.x*100))); add(unsigned(std::lround(mine.point.z*100)));
 	}
-	add(unsigned(m.hill)); add(unsigned(m.holdTicks));
 	for (const auto& resource : m.map.yard.resources) add(unsigned(resource.remaining));
 	for (const auto& chip : m.map.clumps)
 	{

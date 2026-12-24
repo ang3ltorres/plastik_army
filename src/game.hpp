@@ -55,6 +55,7 @@ public:
 	bool HasGunControl() const;
 	Shot VehicleRay() const;
 	int PickStock(simplegl::Vec2 cursor) const;
+	static simplegl::Rect HQBox(unsigned side, float width);
 	void OrderAt(simplegl::Vec3 point, int focus = -1, int structure = -1, bool fromMap = false);
 	bool ChartVisible() const;
 	void ChartPan(simplegl::Vec2 p);
@@ -64,7 +65,7 @@ public:
 	void SelectGroup(unsigned group, bool save);
 	enum class RepairMode { Off, On, Mixed };
 	RepairMode SelectedRepairMode() const;
-	void CommandAction(int button, bool append = false);
+	void CommandAction(int button);
 	int PickProject(simplegl::Vec3 point) const;
 	int PickProject(simplegl::Vec2 cursor) const;
 	simplegl::Vec2 SiteMarker(const Construction& job) const;

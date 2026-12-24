@@ -490,12 +490,6 @@ def tents(art, output):
         mesh.add('canvas',model,np.unique(model.group),lambda *p:(np.array(p)-origin)*scale)
         mesh.save(output/(name+'.glb'))
 
-    # Adjacent to the tents in the yard archive, with blended cloth weights.
-    flag = AnimatedModel(art/'army_flag.god', {'default'})
-    mesh = Mesh()
-    mesh.add('flag',flag,np.unique(flag.group),lambda *p:p)
-    mesh.save(output/'hill_flag.glb',scale=8/flag.v[:,1].max(),rig=flag)
-
 
 def convert(source, output):
     from door import export_door

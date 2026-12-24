@@ -15,7 +15,7 @@
 #include <vector>
 
 inline constexpr float ringRadius = 11.f;
-simplegl::MeshData CaptureRing();
+simplegl::MeshData RangeRing();
 simplegl::MeshData BuildingMark(Structure type);
 simplegl::MeshData Puddle();
 
@@ -41,9 +41,7 @@ public:
 	void UpdateCollisions();
 
 	Yard yard;
-	simplegl::Mesh3D ring, puddle, mine, flag;
-	static constexpr unsigned flagJoints = 6;
-	simplegl::AnimationClip wave;
+	simplegl::Mesh3D ring, puddle, mine;
 	std::array<BuildingModel,unsigned(Structure::HQ)+1> structures;
 	std::array<BuildingModel,2> junctions;
 	void LoadWalls(simplegl::Renderer3D& renderer, const std::string& path);

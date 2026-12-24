@@ -1,4 +1,4 @@
-"""Run a muted eight-process King of the Hill match against the loopback host."""
+"""Run a muted eight-process Conquest match against the loopback host."""
 import os
 from subprocess import Popen
 from contextlib import ExitStack

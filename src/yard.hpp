@@ -35,19 +35,16 @@ struct Yard
 		return point.x>=-extent+half && point.x<=extent-half &&
 			point.z>=-extent+half && point.z<=extent-half;
 	}
-	bool TouchesFence(simplegl::Vec3 point, float half) const;
 	static constexpr simplegl::Vec3 summit{0,5,0};
 	explicit Yard(const std::string& directory);
 	void Load(simplegl::Renderer3D& renderer, simplegl::PhysicsWorld& physics, const std::string& directory);
 	void Draw(const DrawContext& context) const;
-	void Open(simplegl::PhysicsWorld& physics);
 	void Block(NavigationGrid& grid, float margin) const;
 	simplegl::Vec3 Surface(simplegl::Vec3 p) const { return {p.x,field.height(p.x,p.z),p.z}; }
 
 	std::vector<Obstacle> scenery;
 	std::vector<Resource> resources;
 	simplegl::HeightField field;
-	std::vector<std::size_t> barriers;
 	std::array<simplegl::Mesh3D,8> salvage;
-	simplegl::Mesh3D ground, props, gates;
+	simplegl::Mesh3D ground, props;
 };

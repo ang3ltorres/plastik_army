@@ -556,3 +556,11 @@ The first attempt missed one grip by 9 cm. The corrected fit passed 8,502 palm c
 Moved the four garden gnomes from permanent scenery into the same harvest system as the other toys. The YARD2 conversion keeps the original 20 IDs. Each watch and gnome now carries 240 PLASTIK, keeping 10,080 on the map and 12,720 in play. Eight boxes follow each gnome's silhouette, with a single removable Jolt body. Mouse picking checks actual ray hits before the existing minimum screen target.
 
 The muted Release exercises for gnomes, conservation, routes, core, lines, minimap, priority and hauling passed. All four trucks harvested separate gnomes through different approaches. The test recounts material every tick and checks the newly clear routes after collection. Local conversion products stay out of Git.
+
+### Conquest rules and first commander comparison
+
+Removed the center post, race, control time, timed barriers, flag, gate audio, scores and game clock limit. All four teams start with one HQ. Damage resolves before checking survivors. Solo elimination ends the match and eliminated LAN hosts continue serving the match. A simultaneous final loss draws. LAN protocol 0x434e5131 rejects older commands and peers. The top strip shows base health and supports camera and attack shortcuts. Direct control shows the closest rival HQ.
+
+The collector detour fixture initially failed because all approaches are now open. It now verifies the open road first and then builds a rival wall to check the detour. All 85 muted Release scenarios passed. Both eight-player loopback runs completed at 7,201 and 4,801 ticks. Verified the briefing, HUD and possession with the actual muted Linux game under Xvfb. The new converter reproduced the three map GLBs and the YARD2 data exactly.
+
+The first Conquest commanders assembled a strike group and left guards at home. In 25 AI matches on seeds 123, 333, 731, 2468 and 1979, 23 finished before the 40-minute diagnostic cutoff. Very easy seeds 123 and 333 stalled. Normal median duration was 683 s. Only three of 100 armies operated multiple depots. This is the comparison point for economic expansion and recovery. The diagnostic limit never affects gameplay.

@@ -95,14 +95,13 @@ struct Building
 	bool AcceptsCargo(unsigned team) const { return type==Structure::Depot && unsigned(side)==team && Ready(); }
 	simplegl::Vec3 SightOrigin() const;
 	Shot Sight(float yaw, float pitch) const;
-	bool OnHill() const { return type==Structure::HQ && point.x==0 && point.z==0; }
-	bool Production() const { return type>=Structure::Garage && !OnHill(); }
+	bool Production() const { return type>=Structure::Garage; }
 	int MaxHealth() const
 	{
 		if (type==Structure::Wall) return 32;
 		if (type==Structure::Door) return 120;
 		if (const auto* spec = Defense(type)) return spec->health;
-		return OnHill() ? 400 : type==Structure::HQ ? 150 : type==Structure::Barracks ? 100 : Production() ? 75 : 36;
+		return type==Structure::HQ ? 150 : type==Structure::Barracks ? 100 : Production() ? 75 : 36;
 	}
 	float Radius() const
 	{
@@ -223,7 +222,7 @@ struct TentField
 struct Force
 {
 	TentField footAmmo, groundAmmo, footClinic, groundClinic;
-	int score{}, plastik = 400, kills{}, delivered{}, recycled{}, trips{};
+	int plastik = 400, kills{}, delivered{}, recycled{}, trips{};
 	bool eliminated{};
 	int trained{}, mineAlert{};
 	float sargeWait{};
@@ -231,6 +230,8 @@ struct Force
 	// Keep references stable as more factories open. Vacant slots are reused
 	// for the same type. Only the building ID travels in a command.
 	std::deque<ProductionSite> sites{{Facility::Barracks},{Facility::Garage},{Facility::Airfield},{Facility::HQ}};
+	// The one HQ always occupies its original slot, even after elimination.
+	const ProductionSite& Headquarters() const { return sites[unsigned(Facility::HQ)]; }
 	bool SuperGarage() const
 	{
 		return std::ranges::any_of(sites,[](const auto& site) {
@@ -337,7 +338,7 @@ struct SquadMember
 // from command view. Its lifetime never drives a simulation decision.
 struct Alarm
 {
-	enum Kind { Truck, Dozer, Base, Hill, Home } kind{};
+	enum Kind { Truck, Dozer, Base, Home } kind{};
 	simplegl::Vec3 point{};
 	int until{}, nextRadio{};
 	bool call{};
@@ -346,11 +347,6 @@ struct Alarm
 // Each team owns a 64-bit selection mask. Only vacant slots may be reused.
 struct Mission
 {
-	static constexpr int limit = 20*60;
-	static constexpr int openTime = 5*60, target = 4*60;
-	int hill = -1, hillSite = -1, holdTicks{};
-	bool Open() const { return map.yard.barriers.empty(); }
-	int King() const { return hill<0 ? -1 : buildings[unsigned(hill)].side; }
 	static constexpr int squad = Map::teamSize;
 	enum class Phase { Briefing, Live, Paused, Victory, Defeat, Draw };
 	Phase phase = Phase::Briefing;
@@ -406,8 +402,6 @@ struct Mission
 	void EndProject(int id, ProjectEnd reason);
 	void RemoveFoundation(int index);
 	void NextSection(int id);
-	int LeadingClaim() const;
-	void SyncHillSite();
 	const char* InstantBuildError(const Construction& plan) const;
 	void ClearFootprint(int id, Construction& job);
 	void Work();
@@ -450,7 +444,6 @@ struct Mission
 
 	explicit Mission(Map& world, unsigned count);
 	void Tick(float dt);
-	void Capture();
 	Pickup Stock(int id) const;
 	Pickup FindPickup(Tank& truck, bool manual);
 	void Haul(SquadMember& driver);
@@ -458,7 +451,7 @@ struct Mission
 	void Collect(Tank& truck);
 	struct SoundEvent
 	{
-		enum Type { Gather, Deposit, Complete, Explosion, Gates, Plant, Detect, LargeCollapse, SmallCollapse, Demolition, Refill } type;
+		enum Type { Gather, Deposit, Complete, Explosion, Plant, Detect, LargeCollapse, SmallCollapse, Demolition, Refill } type;
 		simplegl::Vec3 point;
 	};
 	std::vector<SoundEvent> sounds;

@@ -117,7 +117,7 @@ bool RestoreExit(Mission& m, unsigned side, const ArmyReport& report, ExitPlan& 
 	if (!project)
 	{
 		const bool surplus = !report.invaders && army.plastik>=200 && army.builders && army.depotsBuilt &&
-			report.trucks && report.Has(Structure::Barracks) && !report.claiming;
+			report.trucks && report.Has(Structure::Barracks);
 		exit = FindExit(m,side,true,surplus);
 		if (exit.wall<0 || unsigned(m.buildings[unsigned(exit.wall)].side)!=side) return false;
 		if (exit.shortcut) return DispatchCrew(m,side,0,exit);

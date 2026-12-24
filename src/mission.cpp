@@ -570,24 +570,6 @@ bool Mission::Upgrade(unsigned side)
 	return Train(side,armies[side].Site(Facility::Barracks),{.upgrade=true});
 }
 
-void Mission::Capture()
-{
-	if (ticks>=openTime*60 && !Open())
-	{
-		map.yard.Open(map.physics);
-		RefreshRoutes();
-		sounds.push_back({SoundEvent::Gates,Yard::summit});
-		Notify("Gates open   /   Select a bulldozer and press K to claim the hill");
-		Plan();
-	}
-	if (hill<0) return;
-	auto& owner = armies[unsigned(King())];
-	// A replacement HQ must defend the entire interval again. Keep each
-	// team's longest uninterrupted hold as a tiebreak at the time limit.
-	++holdTicks;
-	owner.score = std::max(owner.score,holdTicks/60);
-}
-
 void Mission::Plan()
 {
 	// Major changes wake all commanders, staggered over four simulation ticks.
@@ -1180,20 +1162,12 @@ void Mission::Tick(float dt)
 		}
 		else if (body.actor->Combat()) ++armies[unsigned(body.actor->team)].purchases;
 	}
-	Capture();
-	int high = -1, leaders = 0, survivors = 0;
-	for (const auto& army : armies)
-	{
-		if (army.eliminated) continue;
-		++survivors;
-		if (army.score>high) { high = army.score; leaders = 1; }
-		else if (army.score==high) ++leaders;
-	}
-	// LAN peers, including eliminated hosts, must keep ticking until a shared result.
-	const auto& local = armies[Side()];
-	if (survivors<=1 || high>=target || ticks>=limit*60 || (pilots.size()==1 && local.eliminated))
-		phase = local.eliminated ? Phase::Defeat : leaders>1 ? Phase::Draw :
-			local.score==high ? Phase::Victory : Phase::Defeat;
+	// Resolve after every impact this tick, including simultaneous HQ losses.
+	// An eliminated host still runs the match for the surviving LAN teams.
+	const auto survivors = std::ranges::count(armies,false,&Force::eliminated);
+	if (!survivors) phase = Phase::Draw;
+	else if (survivors==1 || (pilots.size()==1 && armies[Side()].eliminated))
+		phase = armies[Side()].eliminated ? Phase::Defeat : Phase::Victory;
 }
 
 void Mission::Casualty(unsigned id)

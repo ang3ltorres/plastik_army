@@ -1,4 +1,6 @@
-# King of the Hill performance
+# Plastik Army performance
+
+Earlier measurements use the same backyard map with the previous objective. Compare like-for-like scenarios when measuring Conquest.
 
 Measured on 23 December 2026, local time. The largest simulation spike was the Jolt solve after simultaneous casualties. On the rendering side a vehicle-heavy army cost the most in the fixed 1080p views. Repeated meshes, HUD state changes and overlapping explosion effects all contributed. Close cameras spent time on distant terrain and on preparing actors that were outside the view.
 

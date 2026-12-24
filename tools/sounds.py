@@ -14,7 +14,6 @@ VOICES = ('grunt_move-0','grunt_move-1','grunt_attack-0','grunt_attack-1',
 def convert(root, output):
     normal = {f'sound/army/fx/{name}.wav':name for name in FX}
     normal.update({f'sound/army/weapon/{name}.wav':name for name in GUNS})
-    normal['sound/interface/goal.wav'] = 'gates'
     voices = {f'sounds/army/{name.split("_")[0]}/army.unit.{name}.wav':name for name in VOICES}
     voices['sounds/messages/narr_baseunderattack.wav'] = 'baseunderattack'
     output.mkdir(parents=True,exist_ok=True)

@@ -9,11 +9,10 @@ class Yard:
         self.base = base
         self.world = base/'worlds/yard.x'
         self.mission = base/'missions/mp/4koth.x'
-        self.files = {p.name.lower():p for d in [base/'base.x',base/'mods/ruleset/koth.x',self.world]
+        self.files = {p.name.lower():p for d in [base/'base.x',self.world]
                       for p in sorted(d.rglob('*')) if p.is_file()}
         self.surface = Mesh()
         self.scenery = Mesh()
-        self.gates = Mesh()
         self.resources = Mesh()
         self.sites = []
         self.solid = []
@@ -28,7 +27,7 @@ class Yard:
             item = dict(watergun='waterpistol',watchdigital='watch_digital',megarobo='giant_robo')
             filename = 'resource_'+item.get(name,name)+'.god'
         else:
-            filename = 'prop_'+name.replace('blocko','bloko')+'.god'
+            raise ValueError('Unsupported yard object '+kind)
         model = Model(self.files[filename.lower()])
         # Planar shadows are blended decals in the original renderer.
         for i, texture in enumerate(model.textures):
@@ -41,7 +40,7 @@ class Yard:
     def objects(self):
         for block in (self.mission/'objects.cfg').read_text().split('CreateObject("')[1:]:
             kind = block.split('"')[0]
-            if not kind.startswith(('yard.prop.','resource.','koth.prop.')):
+            if not kind.startswith(('yard.prop.','resource.')):
                 continue
             rows = re.findall(r'(?:Pos|Right|Up|Front)\((.*?)\)',block)[:4]
             p,r,u,f = [np.fromstring(s,sep=',') for s in rows]
@@ -113,11 +112,8 @@ class Yard:
                 template.add(name,model,np.unique(model.group),shape)
                 batches[kind] = {t:np.asarray(c) for t,c in template.parts[name].items()}
 
-            if kind.startswith('koth.'):
-                target = self.gates.parts['fence']
-            else:
-                # Bound the per-primitive indices used by the GLES loader.
-                target = self.scenery.parts['yard'+str(index%4 if name.startswith('grass') else 0)]
+            # Bound the per-primitive indices used by the GLES loader.
+            target = self.scenery.parts['yard'+str(index%4 if name.startswith('grass') else 0)]
             mirror = np.diag([1,1,-1])
             transform = mirror@basis@mirror
             pts = []
@@ -139,7 +135,7 @@ class Yard:
         output.mkdir(parents=True,exist_ok=True)
         self.terrain()
         self.scenery_meshes()
-        for tag,mesh in [('ground',self.surface),('scenery',self.scenery),('gates',self.gates),('salvage',self.resources)]:
+        for tag,mesh in [('ground',self.surface),('scenery',self.scenery),('salvage',self.resources)]:
             mesh.save(output/('hill_'+tag+'.glb'),cutouts=True)
         with (output/'hill.yard').open('w') as file:
             print('YARD2 125 125 -256 -248 4',file=file)

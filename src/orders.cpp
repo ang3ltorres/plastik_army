@@ -23,7 +23,7 @@ bool Command::Valid() const
 		return (arg || target) && arg>-WallGrid::width && arg<WallGrid::width &&
 			target>-WallGrid::width && target<WallGrid::width;
 	case Action::QueueBuild:
-	case Action::Build: return target>=0 && target<4 && arg>=0 && arg<=int(Structure::HQ);
+	case Action::Build: return target>=0 && target<4 && arg>=0 && arg<int(Structure::HQ);
 	case Action::Equip: return arg>=0 && arg<int(std::size(arsenal));
 	case Action::Rally: return target!=-1 && arg>=0 && arg<=int(Facility::HQ);
 	case Action::Input: return arg>=0 && arg<512 && std::abs(z)<=1.5f;

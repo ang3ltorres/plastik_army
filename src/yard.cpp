@@ -52,32 +52,6 @@ static simplegl::HeightField ReadYard(Yard& yard, const std::string& directory)
 
 Yard::Yard(const std::string& directory) : field(ReadYard(*this,directory)) {}
 
-static std::array<Obstacle,12> Fences()
-{
-	std::array<Obstacle,12> walls;
-	unsigned i = 0;
-	for (float s : {-1.f,1.f})
-	{
-		walls[i++] = {{0,1.3f,68.4f*s},{17,1.4f,.45f}};
-		walls[i++] = {{68.4f*s,1.3f,0},{.45f,1.4f,17}};
-		for (float r : {-1.f,1.f})
-		{
-			walls[i++] = {{16.4f*r,1.3f,64*s},{.45f,1.4f,4}};
-			walls[i++] = {{64*s,1.3f,16.4f*r},{4,1.4f,.45f}};
-		}
-	}
-	return walls;
-}
-
-bool Yard::TouchesFence(simplegl::Vec3 point, float half) const
-{
-	if (barriers.empty()) return false;
-	for (const auto& wall : Fences())
-		if (std::abs(point.x-wall.center.x)<half+wall.half.x &&
-			std::abs(point.z-wall.center.z)<half+wall.half.z) return true;
-	return false;
-}
-
 // The gnome's overhanging arms and tapered hat leave a lot of air in a
 // single box. Keep the pieces in mesh space so all four facings share one
 // collider description and collecting the last unit removes the whole body.
@@ -122,7 +96,6 @@ void Yard::Load(simplegl::Renderer3D& renderer, simplegl::PhysicsWorld& physics,
 	};
 	ground = mesh("ground");
 	props = mesh("scenery");
-	gates = mesh("gates");
 	static_assert(std::tuple_size_v<decltype(salvage)> == std::size(sources));
 	std::array<simplegl::Bounds3D,std::size(sources)> extents;
 	for (unsigned i=0;i<salvage.size();++i)
@@ -149,7 +122,6 @@ void Yard::Load(simplegl::Renderer3D& renderer, simplegl::PhysicsWorld& physics,
 		p.y = bottom+r.y;
 		(void)physics.add_kinematic_box(p,r);
 	}
-	for (const auto& [p,r] : Fences()) barriers.push_back(physics.add_kinematic_box(p,r));
 	for (float end : {-extent,extent})
 	{
 		(void)physics.add_kinematic_box({end,5,0},{1,20,extent});
@@ -157,16 +129,8 @@ void Yard::Load(simplegl::Renderer3D& renderer, simplegl::PhysicsWorld& physics,
 	}
 }
 
-void Yard::Open(simplegl::PhysicsWorld& physics)
-{
-	for (auto body : barriers) physics.remove_kinematic_box(body);
-	barriers.clear();
-}
-
 void Yard::Block(NavigationGrid& grid, float margin) const
 {
-	if (!barriers.empty())
-		for (auto wall : Fences()) grid.Block(wall.center,wall.half,margin);
 	for (auto& site : resources)
 		if (site.remaining) grid.Block(site.shape.center,site.shape.half,margin);
 }
@@ -175,7 +139,6 @@ void Yard::Draw(const DrawContext& context) const
 {
 	context.DrawMesh(ground,{});
 	context.DrawMesh(props,{}, {},false);
-	if (!barriers.empty()) context.DrawMesh(gates,{});
 	for (const auto& site : resources)
 		if (site.remaining) context.DrawMesh(salvage[site.model],
 			simplegl::translation(site.point)*simplegl::rotation_y(site.heading));

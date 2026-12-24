@@ -151,11 +151,6 @@ void Game::OrderAt(Vec3 point, int focus, int structure, bool fromMap)
 			Submit({append ? Action::QueueAssist : Action::Assist,id});
 			return;
 		}
-		if (std::hypot(point.x,point.z)<12)
-		{
-			Submit({append ? Action::QueueBuild : Action::Build,int(Structure::HQ),0});
-			return;
-		}
 	}
 	Submit({patrolOrder ? Action::Patrol : Action::Move,focus,structure,0,point.x,point.z});
 	patrolOrder = false;
@@ -272,11 +267,17 @@ static bool Contains(simplegl::Rect box, Vec2 p)
 	return box.width>0 && p.x>=box.x && p.x<=box.x+box.width && p.y>=box.y && p.y<=box.y+box.height;
 }
 
+simplegl::Rect Game::HQBox(unsigned side, float width)
+{
+	const float offset = side<2 ? float(side)-2 : float(side)-1;
+	const float span = std::min(width*.12f,120.f);
+	return {width*(.5f+.14f*offset)-span/2,3,span,51};
+}
+
 Vec2 Game::SiteMarker(const Construction& job) const
 {
 	auto p = Project(job.point);
-	p.y += job.type==Structure::HQ ? 8+12*float(job.side) :
-		4+std::min(28.f,HalfFootprint(job.type)*strategy.Scale(job.point));
+	p.y += 4+std::min(28.f,HalfFootprint(job.type)*strategy.Scale(job.point));
 	return p;
 }
 
@@ -448,7 +449,7 @@ Game::RepairMode Game::SelectedRepairMode() const
 	return on && off ? RepairMode::Mixed : on ? RepairMode::On : RepairMode::Off;
 }
 
-void Game::CommandAction(int button, bool append)
+void Game::CommandAction(int button)
 {
 	// Possession needs the current building selection, including on LAN.
 	if (button==5) { ToggleControl(); return; }
@@ -476,7 +477,6 @@ void Game::CommandAction(int button, bool append)
 	case 12: placement = Placement::Pillbox; break;
 	case 13: placement = Placement::Wall; break;
 	case 17: placement = Placement::Door; break;
-	case 14: Submit({append ? Action::QueueBuild : Action::Build,int(Structure::HQ),0}); break;
 	case 10:
 		SelectGroup(64,false);
 		if (!mission.armies[mission.Side()].builders) mission.Notify("Select HQ and train a bulldozer");
@@ -650,7 +650,6 @@ bool Game::MissionEvent(const SDL_Event& event)
 			strategy.Clamp();
 		}
 		break;
-	case SDL_SCANCODE_K: CommandAction(14,mods & SDL_KMOD_SHIFT); break;
 	case SDL_SCANCODE_L: CommandAction(13); break;
 	case SDL_SCANCODE_B: CommandAction(17); break;
 	case SDL_SCANCODE_M:
@@ -826,7 +825,32 @@ bool Game::MissionEvent(const SDL_Event& event)
 		if (right || event.button.button==SDL_BUTTON_LEFT) DebugClick(click,right);
 		return true;
 	}
-	if (activate && (mouse.y < 57 || (mouse.y >= 536 && mouse.y < 565))) return true;
+	if (activate && mouse.y<57)
+	{
+		// The team strip doubles as a shortcut to each base. A ruined base
+		// remains worth visiting for the PLASTIK left behind.
+		for (unsigned side=0;side<m.armies.size();++side)
+		{
+			if (!Contains(HQBox(side,Width()),mouse)) continue;
+			const auto& hq = m.armies[side].Headquarters();
+			if (event.button.button==SDL_BUTTON_LEFT)
+			{
+				strategy.Stop();
+				strategy.center = Map::Headquarters(Team(side));
+				strategy.targetZoom = 88;
+				strategy.Clamp();
+			}
+			else if (right && side!=m.Side() && hq.built && placement==Placement::None &&
+				factories.empty() && !selectedBuilding && !selectedProject)
+			{
+				patrolOrder = false;
+				OrderAt(hq.point,-1,int(hq.building));
+			}
+			break;
+		}
+		return true;
+	}
+	if (activate && mouse.y>=536 && mouse.y<565) return true;
 	if (activate && mouse.y >= 565)
 	{
 		if (!factories.empty())
@@ -846,14 +870,14 @@ bool Game::MissionEvent(const SDL_Event& event)
 		if (event.button.button!=SDL_BUTTON_LEFT) return true;
 		if (m.Builder(m.Side()))
 		{
-			CommandAction(buildMenu[button].action,mods & SDL_KMOD_SHIFT);
+			CommandAction(buildMenu[button].action);
 		}
 		else
 		{
 			constexpr int actions[]{4,5,10};
 			if (!button && selectedBuilding && Defense(m.buildings[*selectedBuilding].type))
 				Submit({Action::FocusDefense,int(*selectedBuilding)});
-			else CommandAction(actions[button],mods & SDL_KMOD_SHIFT);
+			else CommandAction(actions[button]);
 		}
 		return true;
 	}

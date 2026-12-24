@@ -4,6 +4,7 @@
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <cassert>
+#include <bit>
 #include <cstdio>
 #include <cmath>
 #include <string_view>
@@ -112,30 +113,17 @@ static void checks(Game& game)
 	assert(unit.health==2 && unit.magazines==1);
 	game.MissionStep(1.f/60); // First five-second clinic pulse after construction.
 	assert(unit.health==3 && unit.magazines==2);
-	m.armies[0].score = 1;
-	m.ticks = Mission::limit*60-1;
-	m.armies[1].score = 1;
+	for (unsigned side=1;side<m.armies.size();++side)
+		m.DamageBuilding(m.armies[side].Headquarters().building,999);
 	game.MissionStep(1.f/60);
-	assert(m.phase==Mission::Phase::Draw);
-	m.phase = Mission::Phase::Live;
-	m.ticks = Mission::limit*60-1;
-	m.armies[3].score = 2;
-	game.MissionStep(1.f/60);
-	assert(m.phase==Mission::Phase::Defeat);
-	m.phase = Mission::Phase::Live;
-	m.ticks = 0;
-	m.armies[0].score = Mission::target-1;
-	m.Construct(0,Structure::HQ,Yard::summit);
-	m.holdTicks = Mission::target*60-1;
-	game.MissionStep(1.f/60);
-	assert(m.phase==Mission::Phase::Victory && m.armies[0].score==Mission::target);
+	assert(m.phase==Mission::Phase::Victory);
 	game.Draw();
 	SDL_Event enter{};
 	enter.type = SDL_EVENT_KEY_DOWN;
 	enter.key.scancode = SDL_SCANCODE_RETURN;
 	game.MissionEvent(enter);
 	assert(game.restart);
-	std::puts("routes, possession, shots, simultaneous orders, Sarge, recovery, casting, placement, clinics, hill, draw, defeat, victory and restart passed");
+	std::puts("routes, possession, shots, simultaneous orders, Sarge, recovery, casting, placement, clinics, victory and restart passed");
 }
 
 static void teamColors(Game& game)
@@ -893,16 +881,8 @@ static void debugBuildings(Game& game)
 		pick(i);
 		const auto card = game.debug.Card();
 		const auto n = m.buildings.size();
-		if (card.type==Structure::HQ)
-		{
-			pointerClick(game,cursor(Yard::summit));
-			assert(m.hill<0 && m.buildings.size()==n);
-			game.map.yard.Open(game.map.physics);
-			m.RefreshRoutes();
-			pointerClick(game,cursor(Yard::summit));
-			assert(m.King()==1 && m.hill==int(n));
-		}
-		else if (card.type==Structure::Wall)
+		assert(card.type!=Structure::HQ);
+		if (card.type==Structure::Wall)
 		{
 			const auto start = cursor({-10,0,94});
 			const auto end = game.Project(game.map.yard.Surface({10,0,94}));
@@ -955,9 +935,10 @@ static void debugBuildings(Game& game)
 	key.key.scancode = SDL_SCANCODE_ESCAPE;
 	game.MissionEvent(key);
 	assert(!game.debug.open && m.phase==Mission::Phase::Live);
+	const auto done = m.buildings.size();
 	game.DebugSpawn({0,0,120});
-	assert(m.hill==int(m.buildings.size()-1));
-	std::puts("Free construction, rotation, upgraded sites, walls, summit and offline restrictions passed");
+	assert(done==m.buildings.size());
+	std::puts("Free construction, rotation, upgraded sites, walls and offline restrictions passed");
 }
 
 static void speedControls(Game& game)
@@ -1823,7 +1804,6 @@ static void limits(Game& game)
 	captain.Kill();
 	game.MissionStep(1.f/60);
 	assert(tan.sargeWait>0);
-	tan.score=7;
 	m.DamageBuilding(tan.sites[3].building,999);
 	m.Tick(60);
 	assert(!captain.Active() && !tan.sargeWait && !tan.strength && !tan.plastik);
@@ -1867,17 +1847,21 @@ static void PrintArmy(const Mission& m, unsigned side, bool csv)
 		robots += u.tank->Robot();
 		aircraft += u.tank->Airborne();
 	}
+	const auto& hq = army.Headquarters();
+	const int health = hq.built ? m.buildings[hq.building].health : 0;
 	if (csv)
 	{
-		std::printf("%d,%u,%d,%d,%d,%d,%d,%d,%d,%d,%u,%u,%u,%u,%u,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",
-			m.ticks,side,army.eliminated,army.strength,army.trained,army.plastik,army.delivered,army.trips,army.kills,army.score,
-			lines[0],upgrades[0],lines[1],upgrades[1],lines[2],busy,defenses,trucks,halftracks,robots,scorch,aircraft,walls,doors);
+		const auto& bot = m.commanders[side];
+		std::printf("%d,%u,%d,%d,%d,%d,%d,%d,%d,%d,%u,%u,%u,%u,%u,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",
+			m.ticks,side,army.eliminated,army.strength,army.trained,army.plastik,army.delivered,army.trips,army.kills,health,
+			lines[0],upgrades[0],lines[1],upgrades[1],lines[2],busy,defenses,trucks,halftracks,robots,scorch,aircraft,walls,doors,
+			army.depotsBuilt,army.builders,army.recycled,std::popcount(bot.raid.units),bot.raid.enemy);
 		return;
 	}
-	std::printf("  team %u%s  units %d  trained %d  PLASTIK %d  trips %d  KO %d  hold %ds  "
+	std::printf("  team %u%s  units %d  trained %d  PLASTIK %d  trips %d  KO %d  HQ %d  "
 		"barracks %u (%u super)  garages %u (%u super)  airfields %u  busy %d  defenses %d  "
 		"trucks %d  Half-tracks %d  Dumdums %d  Scorch %d  aircraft %d  walls %d  doors %d\n",
-		side,army.eliminated ? " OUT" : "",army.strength,army.trained,army.plastik,army.trips,army.kills,army.score,
+		side,army.eliminated ? " OUT" : "",army.strength,army.trained,army.plastik,army.trips,army.kills,health,
 		lines[0],upgrades[0],lines[1],upgrades[1],lines[2],busy,defenses,trucks,halftracks,robots,scorch,aircraft,walls,doors);
 }
 
@@ -1990,10 +1974,12 @@ int main(int argc, char** argv)
 	Plastik balance(m);
 	balance.Print(m.ticks);
 	const bool csv = argc>=5 && std::string_view(argv[4])=="--csv";
-	if (csv) std::puts("tick,side,out,units,trained,bank,delivered,trips,kills,hold,barracks,super_barracks,"
-		"garages,super_garages,airfields,busy,defenses,trucks,halftracks,dumdums,scorch,aircraft,walls,doors");
+	if (csv) std::puts("tick,side,out,units,trained,bank,delivered,trips,kills,hq,barracks,super_barracks,"
+		"garages,super_garages,airfields,busy,defenses,trucks,halftracks,dumdums,scorch,aircraft,walls,doors,depots,dozers,recycled,attackers,enemy");
 	else std::printf("Simulating %s\n",difficulties[difficulty]);
-	while (!m.Finished())
+	// A laboratory cutoff exposes stalemates without ever declaring a winner.
+	const int minutes = argc>5 ? std::clamp(std::atoi(argv[5]),1,240) : 40;
+	while (!m.Finished() && m.ticks<minutes*60*60)
 	{
 		if (mode=="attack" && m.ticks%300==0)
 		{
@@ -2008,24 +1994,26 @@ int main(int argc, char** argv)
 			else
 			{
 				if (army.strength<18 && !army.sites[0].production) m.Recruit(0);
-				if (m.Open() && m.hill<0)
+				game.SelectGroup(1,false);
+				for (unsigned side : {2u,3u,1u})
 				{
-					game.SelectGroup(64,false);
-					m.Build(0,Yard::summit,Structure::HQ);
+					const auto& hq = m.armies[side].Headquarters();
+					if (!hq.built) continue;
+					game.OrderAt(hq.point,-1,int(hq.building));
+					break;
 				}
-				game.SelectGroup(0,false);
-				game.OrderAt({-6,0,m.Open() ? 20.f : 82.f},-1,m.King()>0 ? m.hill : -1);
 			}
 		}
 		game.MissionStep(1.f/60);
 		balance.Check(m);
 		if (m.ticks%(csv ? 60 : 3600)==0 || m.Finished())
 		{
-			if (!csv) std::printf("%ds hill %d hold %d\n",m.ticks/60,m.King(),m.holdTicks/60);
+			if (!csv) std::printf("%ds\n",m.ticks/60);
 			for (unsigned side=0;side<m.armies.size();++side) PrintArmy(m,side,csv);
 			std::fflush(stdout);
 		}
 	}
 	balance.Print(m.ticks);
-	assert(m.Finished() && m.ticks<=Mission::limit*60);
+	if (!m.Finished()) std::fprintf(stderr,"Unresolved after %d simulated minutes\n",minutes);
+	else if (mode=="battle") assert(std::ranges::count(m.armies,false,&Force::eliminated)<=1);
 }

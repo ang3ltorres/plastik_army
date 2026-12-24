@@ -58,12 +58,7 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets) :
 		blobs[i] = CreateTeamMesh(renderer,data);
 	}
 	for (auto& box : yard.scenery) navigation.Block(box.center,box.half,1.1f);
-	ring = renderer.create_mesh(CaptureRing());
-	auto banner = simplegl::load_animated_gltf((assets+"hill_flag.glb").c_str(),true);
-	if (banner.clips.size()!=1 || banner.joints.size()!=flagJoints)
-		throw std::runtime_error("Expected the original six-joint hill flag");
-	flag = CreateTeamMesh(renderer,banner.mesh,Paint::GreenCanvas);
-	wave = std::move(banner.clips.front());
+	ring = renderer.create_mesh(RangeRing());
 	puddle = renderer.create_mesh(Puddle());
 	auto trap = simplegl::load_gltf((assets+"mine.glb").c_str(),{.load_normals=true,.load_textures=true});
 	mine = CreateTeamMesh(renderer,trap);

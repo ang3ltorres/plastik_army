@@ -11,7 +11,7 @@ simplegl::Mat4 RelativePose(const simplegl::Mat4& parent, const simplegl::Mat4& 
 	return unturn*simplegl::translation({-m[12],-m[13],-m[14]})*child;
 }
 
-// The aircraft, tents and hill flag were scenery. They have fixed green paint and
+// The aircraft and tents were scenery. They have fixed green paint and
 // markings in one texture, with no team slots. Extract only the green
 // pigment before mip generation. Preserve the roundels, glass and dirt.
 static void GreenMask(std::span<unsigned char> pixels)

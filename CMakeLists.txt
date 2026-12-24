@@ -80,15 +80,15 @@ foreach(config IN LISTS CMAKE_CONFIGURATION_TYPES CMAKE_BUILD_TYPE)
     endif()
 endforeach()
 
-set(game_assets hill.yard hill_ground.glb hill_scenery.glb hill_gates.glb hill_salvage.glb
+set(game_assets hill.yard hill_ground.glb hill_scenery.glb hill_salvage.glb
     attack.flac sfx_gunshot.wav sfx_019.wav army_rust.ttf comic.ttf tank.glb
     unit_grunt.glb unit_grenadier.glb unit_minesweeper.glb unit_bazooka.glb
     unit_machinegunner.glb unit_sniper.glb unit_mortar.glb unit_sarge.glb unit_scorch.glb
-    clinic.glb ammo_tent.glb hill_flag.glb
+    clinic.glb ammo_tent.glb
     ordnance.glb mine.glb salvage.glb wall.glb hq.glb turret.glb pillbox.glb guard_tower.glb generator.glb bulldozer.glb dumptruck.glb medic.glb barracks.glb garage.glb airfield.glb huey.glb plane.glb jeep.glb
     halftrack.glb dumdum.glb upgrades.glb)
 foreach(sound largebuilding_death smallbuilding_death dumdum_explosion
-    dumptruck_collect unload_plastic barracks_finish tank_death gates mine-construct mine_spotted
+    dumptruck_collect unload_plastic barracks_finish tank_death mine-construct mine_spotted
     tank_fire bazooka_fire mortar_fire mortar_exp chopper_fire machinegun_fire sarge_fire sniper_fire flame_fire
     grunt_move-0 grunt_move-1 grunt_attack-0 grunt_attack-1 sarge_move-0 sarge_attack-1 scorch_move-0 scorch_attack-0
     dumptruck_move-1 bulldozer_move-0 tank_move-1

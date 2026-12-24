@@ -7,7 +7,7 @@
 struct Strategy
 {
 	int reaction, firstOrder, construction, infantry, armor, advance;
-	int trucks, formation, garrison, reserve, claimDelay;
+	int trucks, formation, garrison, reserve, assault;
 };
 
 // Snapshot once per decision. Counts include queued units so several factories
@@ -17,13 +17,13 @@ struct ArmyReport
 	std::uint64_t ready{};
 	int robots{}, halftracks{}, superGarages{};
 	int trucks{}, dozers{}, medics{}, guns{}, fighters{}, air{}, heavy{}, empty{}, wounded{};
-	int invaders{}, threat = -1, nearHill{}, upgrades{}, hillGuns{}, escort{};
+	int invaders{}, threat = -1, upgrades{}, escort{};
 	struct Flank
 	{
 		int danger{}, air{}, tower{}, pillbox{}, aa{};
 	};
 	std::array<Flank,2> flanks{};
-	bool claiming{}, enemyJeep{};
+	bool enemyJeep{};
 	std::array<int,unsigned(Structure::HQ)+1> bases{};
 	std::array<int,std::size(infantry)> roles{};
 
