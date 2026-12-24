@@ -3,7 +3,7 @@ import argparse
 import subprocess
 from check_mission import build, link
 
-scenes = ("base", "close", "fp", "full", "zoom", "orders", "combat", "loss", "fleet",
+scenes = ("base", "close", "fp", "full", "zoom", "orders", "redirect", "combat", "loss", "fleet",
           "walls", "fort", "blueprint", "bursts", "battle")
 
 

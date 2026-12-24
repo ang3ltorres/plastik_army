@@ -139,7 +139,7 @@ static void Populate(Game& game, std::string_view scene)
 		game.wallStart = Snap({-146,0,-70},Structure::Wall);
 		game.mouse = game.Project(game.map.yard.Surface({146,0,70}));
 	}
-	if (scene=="orders") game.SelectGroup(0,false);
+	if (scene=="orders" || scene=="redirect") game.SelectGroup(0,false);
 	if (scene=="fort")
 	{
 		game.strategy.targetZoom = game.strategy.zoom = 52;
@@ -155,12 +155,16 @@ static void Populate(Game& game, std::string_view scene)
 static void Tick(Game& game, std::string_view scene)
 {
 	const int tick = game.mission.ticks;
-	if (scene=="orders" && tick%180==0)
+	// Rapidly reverse the same formations before they reach their goal.
+	// This includes replanning, avoidance and visible order feedback.
+	const int interval = scene=="redirect" ? 15 : 180;
+	if ((scene=="orders" || scene=="redirect") && tick%interval==0)
 	{
+		const bool reverse = (tick/interval)%2!=0;
 		for (unsigned side=0;side<4;++side)
 		{
 			const auto forward = Front(Facing(side,0)), right = Front(Facing(side,1));
-			const auto at = Map::Home(side)+forward*(tick%360 ? 20.f : 36.f)+right*(tick%360 ? -47.f : 20.f);
+			const auto at = Map::Home(side)+forward*(reverse ? 20.f : 36.f)+right*(reverse ? -47.f : 20.f);
 			game.Formation(int(side),{Action::Move,-1,-1,~8u,at.x,at.z,~0u});
 		}
 	}

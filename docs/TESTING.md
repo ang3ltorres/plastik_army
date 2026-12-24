@@ -20,7 +20,7 @@ cmake -S . -B build/release -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++
 cmake --build build/release --parallel 6 --target plastik_army
 export PLASTIK_BUILD_DIR="$PWD/build/release"
-SDL_VIDEO_DRIVER=x11 python3 tools/benchmark.py sim orders full combat loss battle
+SDL_VIDEO_DRIVER=x11 python3 tools/benchmark.py sim orders redirect full combat loss battle
 SDL_VIDEO_DRIVER=x11 python3 tools/benchmark.py draw fleet walls fort blueprint bursts fp
 SDL_VIDEO_DRIVER=x11 python3 tools/benchmark.py play fleet combat --orbit -n 240
 SDL_VIDEO_DRIVER=x11 python3 tools/benchmark.py draw bursts --width 3840 --height 2160
