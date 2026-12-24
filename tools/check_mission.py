@@ -31,7 +31,7 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["all"]:
         modes = ("core camera controls debug speed debugbuild colors crew shop manual sights missiles defenses tower siege arsenal "
                  "formation traffic limits destruction demolition full conquest draw gnomes pursuit routes minimap walls joins doors grid builders repair autobuild tents retreat ammo clearance factories groups exits foundations conservation clumps salvage lines hauling extraction priority topup machinery passages lane ramps driving contacts depots spill "
-                 "salvageai outpost salvagepost recovery rescue blackout damageddepot reserve dualloss lasttruck convoy breach rearm soldiers specialists scorch workshop dumdum mines medic care expansion perimeter flanks towercover encircled diamond blockade breakout shortcut raid repulse breakthrough siegeresponse motors recoil arcs effects audio")
+                 "salvageai outpost salvagepost recovery rescue blackout damageddepot reserve dualloss lostroute lasttruck convoy breach rearm soldiers specialists scorch workshop dumdum mines medic care expansion perimeter flanks towercover encircled diamond blockade breakout shortcut raid repulse breakthrough siegeresponse motors recoil arcs effects audio")
         for mode in modes.split():
             subprocess.run([binary,mode],cwd=build,check=True)
     else:

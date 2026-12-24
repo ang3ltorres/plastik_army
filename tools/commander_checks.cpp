@@ -206,7 +206,7 @@ static void DamagedDepot(Game& game)
 		depot,double(m.ticks-start)/60);
 }
 
-static void Reserve(Game& game, bool loseBuilder)
+static void Reserve(Game& game, std::string_view loss)
 {
 	auto& m = game.mission;
 	auto& army = m.armies[0];
@@ -220,6 +220,18 @@ static void Reserve(Game& game, bool loseBuilder)
 	army.plastik -= Cost(Structure::Barracks);
 	const auto factory = army.Site(Facility::Barracks).building;
 	m.DamageBuilding(factory,35);
+	const bool twoDepots = loss=="lostroute";
+	const int savings = twoDepots ? 105 : 110;
+	if (twoDepots)
+	{
+		PaidUnit(m,0,{VehicleKind::Bulldozer},{10,0,92});
+		const auto post = Snap(Vec3{58,0,98},Structure::Depot);
+		assert(m.CanBuild(0,post,Structure::Depot));
+		m.Construct(0,Structure::Depot,post);
+		army.plastik -= Cost(Structure::Depot);
+		m.RefreshRoutes();
+	}
+	const auto outpost = m.buildings.size()-1;
 	m.armies[1].plastik += army.plastik-112;
 	army.plastik = 112;
 	const auto step = [&] {
@@ -227,9 +239,9 @@ static void Reserve(Game& game, bool loseBuilder)
 		ledger.Check(m);
 	};
 	for (int i=0;i<25*60;++i) step();
-	assert(army.plastik==110 && m.buildings[factory].health>65);
+	assert(army.plastik==savings && m.buildings[factory].health>65);
 	const int start = m.ticks;
-	if (loseBuilder)
+	if (loss=="dualloss")
 	{
 		// Strike just after HQ accepts a replacement worker. A surviving
 		// truck full of PLASTIK is worthless without an unloading ramp.
@@ -238,12 +250,21 @@ static void Reserve(Game& game, bool loseBuilder)
 		assert(army.plastik==60 && !army.Headquarters().queue.empty());
 		m.roster[3].tank->haul.automatic = true;
 	}
-	else m.KillSelected(0,1ULL<<3);
+	else
+	{
+		m.KillSelected(0,1ULL<<3);
+		if (twoDepots)
+		{
+			m.DamageBuilding(outpost,999);
+			while (army.Headquarters().queue.empty() && m.ticks<start+10*60) step();
+			assert(army.plastik==60 && !army.Headquarters().queue.empty());
+		}
+	}
 	m.DamageBuilding(0,999);
 	while (!army.delivered && m.ticks<start+100*60) step();
 	assert(army.delivered && army.depotsBuilt && ArmyReport(m,0).trucks);
-	std::printf("Repair crew kept the last 110 PLASTIK for replacement, recovery in %.1f s\n",
-		double(m.ticks-start)/60);
+	std::printf("Repair crew kept the last %d PLASTIK for replacement, recovery in %.1f s\n",
+		savings,double(m.ticks-start)/60);
 }
 
 // A roster full of soldiers across the yard cannot cover a truck
@@ -565,7 +586,7 @@ bool CommanderCheck(Game& game, std::string_view name)
 	if (name=="outpost" || name=="salvagepost") Outpost(game,name=="salvagepost");
 	else if (name=="blackout") Blackout(game);
 	else if (name=="damageddepot") DamagedDepot(game);
-	else if (name=="reserve" || name=="dualloss") Reserve(game,name=="dualloss");
+	else if (name=="reserve" || name=="dualloss" || name=="lostroute") Reserve(game,name);
 	else if (name=="lasttruck") LastTruck(game);
 	else if (name=="convoy") Convoy(game);
 	else if (name=="breach") Breach(game);

@@ -604,3 +604,7 @@ At 786 s on Very Easy 2048, Blue had one truck, 12 PLASTIK in its bed and no mon
 An attacker that left between two decisions could take down a tower without a response. Commands now remember a major incursion or home loss for 60 s, cover that approach and briefly hold new raids. In the strike test three fighters covered the breach and a paid tower finished in 12.5 s. The next assault launched in 35 s. A poor team used to spend the next load on a second truck and a recruit. It now puts a guard tower on the last attacked flank in 28 s and retains 135 PLASTIK.
 
 All 98 Release cases passed. The AI state is part of LAN checksums. Updated the compatibility marker to `0x434e5132` and verified both eight-client exercises. A 40-match development pass ended 39 within 40 minutes. Very Hard seed 123 ended at 59:01 when extended. Two well-supplied opponents could attack down the same defended middle lane many times. Investigate flanking as a follow-up.
+
+### 2026-12-24 · Backup unloading lanes
+
+A defense replay lost the last truck and its remote depot, then lost the home depot while the next truck was training. Keeping the price of two trucks left only 45 for a new ramp. With 105 saved, `lostroute` logged a real delivery 34.7 s after the first loss. Across the same 40 matches, teams going at least 120 s without an unloading point or truck through the end of their run fell from ten to two. The opening attacks still started on schedule and all 40 simulations resolved. Checked the live collection and removal of the four central gnomes in a separate Xvfb run.

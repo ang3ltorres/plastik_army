@@ -554,9 +554,10 @@ void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strategy& plan
 		RestoreSupply(m,side,report);
 		return;
 	}
-	// Once the lanes are contested, a single raid can take down both
-	// ends of a route. A working backup lowers the replacement bill.
-	int safety = report.trucks==1 && age>=plan.advance ? 2*replacement : replacement;
+	// A forward depot can fall with its lone truck. Keep enough for a
+	// new ramp if the home depot falls while HQ trains the replacement.
+	int safety = replacement;
+	if (report.trucks==1 && age>=plan.advance) safety += Cost(Structure::Depot);
 	if (force.depotsBuilt==1 && (report.invaders || age>=plan.advance))
 	{
 		// Either worker could fall before the next decision. The dozer
