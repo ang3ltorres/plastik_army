@@ -446,3 +446,13 @@ The new Normal cases had usable routes at 25.5 seconds. Both trucks crossed and 
 A seven-batch local Release measurement of the planning check gave medians of 0.05 microseconds without walls, 19 with a sealed ring and a queued dozer, and 0.44 with an existing friendly door. Clearing the distance cache before every check raised the two wall cases to 372 and 342 microseconds. These checks run at commander cadence.
 
 GCC Debug repeated the five access checks and `flanks`. All 77 Release cases and both eight-peer loopback exercises passed. The 25 full battles with seeds 123, 333, 731, 2468 and 1979 kept 12,720 PLASTIK. Average minutes by difficulty were 10.6, 13.8, 11.3, 10.9 and 10.6. On Hard and Very hard the averages were shorter than the previous sample of 14.6 and 12.2. Check a wider set of seeds before attributing a balance change to cover placement. LAN protocol is now `0x4b4f5430`.
+
+## 2026-12-23 — CPU and GPU stress tests
+
+Compared the original game and simplegl builds against the optimized versions on an i5-10400F and RX 5500 XT. Added a muted benchmark with frozen cameras, isolated mission ticks and one-step-per-frame play. The [performance report](PERFORMANCE.md) explains the hardware, samples, workloads and limits.
+
+Physical debris was the largest CPU spike. Jolt now uses a small worker pool during heavy solves. In the 256-loss test p95 tick time fell from 17.222 to 5.486 ms with about 2% more total CPU work. Simpler character filtering, shared enemy aim points and faster route checks reduced formation-order CPU time. GCC uses speed optimization on selected hot files and keeps the larger dependency archives on the size profile. The resulting Release executable grew 5.0%.
+
+Grouped repeated models, HUD elements and particles. Kept original terrain index order after a spatial reorder changed overlapping geometry. The 1080p fleet draw count fell from 2,324 to 502 and median GPU elapsed time from 1.936 to 0.470 ms. The 64-explosion case fell from 2,008 to 405 draws. Smoke remains sorted. The largest additive blending difference was three channel levels.
+
+Verified all 77 Release scenarios, 20 Debug scenarios, both eight-peer LAN tests and five library tests. Replayed 48,050 ticks against the original checksums. All 25 full AI matches produced the same summary as the last access sweep. The game rules and LAN command format are unchanged. The first gameplay frame and shader startup remain separate from the warmed measurements.

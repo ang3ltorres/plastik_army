@@ -1,0 +1,104 @@
+# King of the Hill performance
+
+Measured on 23 December 2026, local time. The largest simulation spike was the Jolt solve after simultaneous casualties. On the rendering side a vehicle-heavy army cost the most in the fixed 1080p views. Repeated meshes, HUD state changes and overlapping explosion effects all contributed. Close cameras spent time on distant terrain and on preparing actors that were outside the view.
+
+## Reference run
+
+The [paired measurements](performance-linux.csv) compare the original game `4ed89d8` with simplegl `986ddd6` against game `9d8b78b` with simplegl `3316d7d`. The same benchmark driver ran on both builds. See [testing instructions](TESTING.md#cpu-and-gpu-stress-tests) for commands.
+
+- Linux, GCC 15.2, Intel Core i5-10400F, Radeon RX 5500 XT, Mesa radeonsi, X11, OpenGL ES. Game seed 123, Release, 1920 × 1080 unless indicated.
+- Each comparison used three runs of each build, alternating which went first. Rows report the median of the three run statistics. The CSV includes sample counts, window size and camera motion. Calls and triangles are frame averages within a run.
+- A hidden SDL window runs the actual mission, Jolt physics and renderer with audio disabled. The driver bypasses presentation, frame pacing and user input. It warms the renderer for 24 frames and drains the GPU before sampling. Loading time and initial shader compilation are outside the measurements.
+- Tick time uses the monotonic clock and includes waiting for physics workers. Draw CPU measures just the submitting thread. Mean process CPU counts all threads including driver and physics workers. GPU time uses two GLES timestamps per frame, read after the final finish. Unsupported or disjoint GPU timers give no GPU reading.
+- Other desktop applications used the GPU throughout. The elapsed GPU interval can include contention, queue starvation and CPU submission gaps. For example, the optimized 1080p fleet run had a 0.470 ms median and a 7.285 ms p95. Treat timings as machine-specific, compare repeated runs and keep CPU and GPU columns separate. They overlap. These measurements do not predict presented FPS.
+
+## How we located the hot spots
+
+Linux performance counters were restricted. A temporary sampler inside the original executable recorded the instruction pointer on a 1 ms CPU timer. The following examples are approximate shares of samples in one function. Inlining spreads the cost of a subsystem across several symbols.
+
+| Original workload | Samples | Sampled code | Share |
+| --- | ---: | --- | ---: |
+| Mass losses | 2,163 | Jolt angular velocity constraint solve | 14.9% |
+| Crossfire | 1,646 | Same constraint solve | 11.2% |
+| Formation orders | 6,324 | Character pair filtering | 8.9% |
+| Autonomous match | 9,213 | Generating navigation distance fields | 8.5% |
+| Full rosters | 3,877 | Character pair filtering | 7.7% |
+
+On the graphics side, elapsed timestamps bracket the entire draw. The stress scenes, triangle counts, resolution changes and tests that changed one rendering path at a time helped separate geometry, submission and pixel costs. No per-shader hardware counters were collected.
+
+## Rendering
+
+Each cell shows the original and optimized median time in milliseconds, or the corresponding draw counts. The simulation stays fixed so both builds display the same scene.
+
+| Scene | Draw CPU | GPU elapsed | Draws per frame |
+| --- | ---: | ---: | ---: |
+| Vehicle fleet | 1.975 → 0.818 | 1.936 → 0.470 | 2,324 → 502 |
+| 64 explosions | 1.120 → 0.573 | 1.025 → 0.332 | 2,008 → 405 |
+| Full rosters | 0.818 → 0.627 | 0.457 → 0.416 | 963 → 556 |
+| Crossfire | 1.212 → 0.769 | 0.581 → 0.429 | 1,563 → 577 |
+| Fortifications | 1.391 → 0.519 | 0.440 → 0.397 | 858 → 262 |
+| Close fortifications | 1.059 → 0.208 | 0.279 → 0.199 | 142 → 104 |
+| First person | 0.133 → 0.116 | 0.232 → 0.175 | 124 → 165 |
+| Close terrain | 0.158 → 0.121 | 0.244 → 0.171 | 98 → 120 |
+| Autonomous battle | 0.819 → 0.539 | 0.821 → 0.381 | 744 → 447 |
+| Opening base | 0.194 → 0.159 | 0.273 → 0.249 | 206 → 183 |
+
+The close terrain camera submits 33,274 triangles, down from 140,098. First person submits 81,633, down from 163,313. In both cases additional small draws pay for themselves by skipping unseen geometry. Grouping terrain in its original index order also preserves overlapping cutouts. A spatial reorder tested during development changed coplanar pixels.
+
+### Resolution and overdraw
+
+At 3840 × 2160, median GPU time fell from 2.542 to 1.088 ms for the fleet and from 1.748 to 1.139 ms for explosions. On first-person views the result was 0.687 to 0.634 ms. The optimized fleet at 1280 × 720 took 0.397 ms. The camera, geometry and draw counts were the same across resolutions.
+
+In a separate experiment the unlit shader change alone brought the 4K explosion case from 1.259 to 1.133 ms. First person and the fleet stayed within 0.01 ms of their previous values. Large overlapping effects remain a good place to investigate pixel cost on slower GPUs.
+
+## Simulation
+
+The 60 Hz simulation has 16.67 ms to complete each step. The p95 column gives the time by which 95% of the sampled steps had finished. The last column counts time spent across CPU threads, including workers. All timings are milliseconds.
+
+| Workload | Median tick | p95 tick | Mean process CPU |
+| --- | ---: | ---: | ---: |
+| 256 simultaneous losses | 4.239 → 1.652 | 17.222 → 5.486 | 7.146 → 7.303 |
+| Two firefights | 6.047 → 2.632 | 7.929 → 3.560 | 5.860 → 5.457 |
+| Four formation orders | 1.996 → 1.432 | 2.436 → 1.833 | 1.997 → 1.454 |
+| Full rosters | 1.286 → 0.891 | 1.564 → 1.130 | 1.299 → 0.899 |
+| Autonomous battle | 0.280 → 0.243 | 0.813 → 0.585 | 0.331 → 0.273 |
+| Vehicle fleet | 0.536 → 0.301 | 0.846 → 0.543 | 0.556 → 0.331 |
+
+In the mass casualty case workers cut p95 latency by 68% while consuming about 2% more total CPU. The initial body creation, joint solve and later settling all fall inside the measurement. Formation orders reduced both latency and total CPU work.
+
+With the camera orbiting and one live step per frame, the mean wall time per frame fell from 5.541 to 1.953 ms for the fleet, 7.952 to 4.432 ms for crossfire and 3.517 to 2.786 ms for formation orders. These runs include the final wait for the GPU.
+
+## Default Debug build
+
+The Debug formation test used 600 ticks. Its median fell from 10.386 to 1.974 ms, and p95 fell from 11.326 to 2.453 ms. Median fleet draw CPU fell from 8.871 to 1.904 ms. The 295-tick loss test fell from 21.217 to 6.342 ms at p95.
+
+## What changed
+
+- Jolt can use up to three more workers for heavy debris. Small updates stay serial. Testing four controller bounds together reduces work for large formations. The number of bodies, joint constraints, solver steps and five-second debris lifetime are unchanged.
+- Teams reuse enemy aim points during each turn through the roster. Each navigation grid reuses a 40,401-byte mask for cache misses. Two grids add roughly 79 KiB of scratch space. Straight paths count crossings per axis and still test both flanks at a corner.
+- On the fortified map, five alternating trials of 1,200 destinations and 199,999 segments per grid gave infantry flood times of 136.65 → 116.03 µs and vehicle times of 67.68 → 59.56 µs. Segment checks fell from 219.9 to 132.5 ns for infantry and from 146.7 to 100.0 ns for vehicles. Both path checksums matched.
+- The renderer combines adjacent visible material ranges, instances repeated models, packs rigid skin joints into normal padding and omits unused weight streams. It batches adjacent HUD fills and sprites. Offscreen tests precede pose sampling and detailed building picking.
+- Smoke stays in back-to-front order. Additive sparks share draws across explosions. The unlit shader skips fog and dissolve work. The instanced lighting shader skips dissolve work. Single lit draws still handle dissolving wrecks.
+- GCC uses `-O2` on hot game sources and the simplegl runtime in Release. Large third-party libraries keep the size profile. The local Release executable grew from 3,501,024 to 3,676,024 bytes, an increase of 5.0%. Debug keeps checks and symbols with `-Og` on hot paths.
+
+## Workloads
+
+`sim` advances fixed 60 Hz ticks as fast as possible. `draw` freezes the simulation after 10 ticks, 55 for combat or 13,500 for battle. `play` runs one tick per draw. The optional `--orbit` rotates the strategic camera once during measurement.
+
+| Scene name | Workload |
+| --- | --- |
+| `base`, `close`, `fp` | Opening army viewed from strategic, close and infantry cameras |
+| `full`, `zoom` | Four 64-slot armies, viewed from afar or near the ground |
+| `orders` | Four formations receive new movement orders every 180 ticks |
+| `combat` | Two opposing pairs of armies deployed within fighting distance |
+| `fleet` | 240 extra vehicles split among jeeps, tanks, half-tracks and medics |
+| `walls`, `fort` | 670 structures including walls, wide and close cameras |
+| `bursts` | 64 synchronized building explosions |
+| `loss` | Four full armies eliminated at once, sampled for the first 295 ticks |
+| `battle` | Four autonomous Very hard commanders with normal starting armies |
+
+## Correctness checks
+
+- All 77 Release mission cases, 20 targeted Debug cases and all five simplegl tests passed. Both eight-peer loopback exercises completed. The 25 full AI matches across five difficulties matched the previous per-team CSV and conserved 12,720 PLASTIK.
+- The previous and current builds produced identical mission checksums for 48,050 ticks across battle, orders, fleet, combat and mass casualties. A separate check of physical debris transforms across 295 ticks matched in three worker-pool runs.
+- Of 31 fixed and rotated 1080p camera comparisons, 29 matched byte for byte. One zoom view and one first-person angle had a one-level channel difference on 1 and 17 pixels respectively. In seven additional explosion frames the largest change was three levels from additive blending order. The shader specialization introduced no further differences in those seven frames.

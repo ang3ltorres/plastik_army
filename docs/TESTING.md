@@ -9,7 +9,25 @@ cmake --build build --parallel 8 --target plastik_army
 ./build/plastik_army --mute
 ```
 
-Run muted while developing. Jolt retains optimization in a Debug game. A separate Release directory is useful for performance measurements. The build stages changed inputs beside the executable. Rebuild after every source or asset change.
+Run muted while developing. Debug retains symbols and checks, with GCC `-Og` on frequently executed game and simplegl code and `-O2` for Jolt. Some local variables may be optimized out. The build stages changed inputs beside the executable. Rebuild after every source or asset change.
+
+## CPU and GPU stress tests
+
+Use a real display with hardware acceleration for GPU measurements. The driver below creates a hidden, muted game, skips presentation and links the game objects directly. It requires Unix Makefiles and GCC. No extra game target is needed.
+
+```sh
+cmake -S . -B build/release -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++
+cmake --build build/release --parallel 6 --target plastik_army
+export PLASTIK_BUILD_DIR="$PWD/build/release"
+SDL_VIDEO_DRIVER=x11 python3 tools/benchmark.py sim orders full combat loss battle
+SDL_VIDEO_DRIVER=x11 python3 tools/benchmark.py draw fleet walls fort bursts fp
+SDL_VIDEO_DRIVER=x11 python3 tools/benchmark.py play fleet combat --orbit -n 240
+SDL_VIDEO_DRIVER=x11 python3 tools/benchmark.py draw bursts --width 3840 --height 2160
+unset PLASTIK_BUILD_DIR
+```
+
+The default directory is `build`. Check that the reported GPU name matches your hardware. Xvfb usually uses software rendering. Use the same build type, seed, resolution, sample count and camera for comparisons. Avoid concurrent builds and other heavy workloads. See [the performance report](PERFORMANCE.md) for the workload definitions, measurement limits and a reference run.
 
 ## Simulation
 

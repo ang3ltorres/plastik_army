@@ -12,6 +12,8 @@ Five-layer walls support diagonal joins and owner-only sliding doors. Commanders
 
 ## Next milestones
 
+Track [simulation and rendering cost](PERFORMANCE.md) alongside these milestones, especially at the team cap and during large firefights. The muted benchmark can replay both stresses on the current Linux build.
+
 1. **Human playtesting.** Observe first-time players through their first collector loss, first ramp assault and one restart. Measure how soon they can field a dozer, understand the objective and recover from setbacks. Rebalance only after comparing several starts and seeds.
 2. **Movement and battlefield feedback.** Evaluate choke points with several haulers and opposing vehicle columns. Inspect close terrain, slope clearance, camera obstruction and hover labels at small window sizes. Track time spent stuck and the number of cancelled jobs.
 3. **Stronger opponents.** Compare reserve policies, escort survival, mine responses and anti-air purchases over a wider seed matrix. Reduce repeated unsuccessful assaults and improve vehicle formation spacing without granting opponents additional income.

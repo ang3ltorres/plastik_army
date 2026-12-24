@@ -10,6 +10,16 @@ The executable owns one King of the Hill session at a time. It uses the sibling 
 - `Game::MissionStep` updates active shots before `Mission::Tick`. Tick resolves buildings, production, commanders, pilots and order execution, then accounts for casualties and hill timing. Direct driving, walking, firing, entity animation, collider poses and one Jolt step follow. Contact sounds and effects are consumed once.
 - `panel.cpp` draws the building preview, construction, transfers, markers and HUD. `minimap.cpp` bakes the terrain and scenery into an offscreen texture. Live objects, routes to targets, the camera footprint and interaction stay separate. Neither render rate nor visibility grants income or advances an order.
 
+## Frame cost
+
+The game asks simplegl for two kinds of instance draws. `DrawContext` collects repeated opaque meshes by mesh and culling mode, retaining space for transforms, team colors, UV offsets and joint poses across frames. Draw groups end at pass boundaries. Individual draws handle dissolves and order-sensitive surfaces. `ShotEffects` keeps smoke sorted back to front and groups additive sparks by mesh. The renderer splits long lists into batches that fit the GLES 3 vertex uniform budget. Avoid changing the order of coplanar geometry.
+
+`ViewBounds` rejects complete actors before posing them. Its bounding spheres must include every visible attachment and animation. Ragdolls follow the simulated root. The renderer still checks individual mesh ranges. Yard ranges contain at most 256 consecutive triangles, allowing close views to reject distant terrain. Adjacent visible ranges that use the same material can share one draw.
+
+The normal physics step runs on the calling thread. With debris and at least 192 active rigid bodies, simplegl can run the solver on up to three additional Jolt workers. Jobs complete before body transforms are sampled. Character sweeps test four candidate bounds at a time, keeping the original controller registration and contact order.
+
+See [measured frame and simulation costs](PERFORMANCE.md) before adjusting these thresholds.
+
 ## World and ownership
 
 `Map` stores shared art, the baked yard, the physics world and owning entity pointers. The soldier and vehicle views are non-owning. Four teams have 64 fixed roster slots each. Each soldier has an independent Jolt virtual character. Vacant, mounted and transferred bodies are parked outside play. Slot zero stays reserved for Sarge. Production reserves slots up front, except upgrades. A vehicle with a driver uses the driver's slot and each extra passenger already owns a slot.
@@ -25,6 +35,10 @@ A casualty releases possession and invalidates follow and focus orders before a 
 Infantry and vehicles have separate 201 × 201 navigation grids at spacing two. The vehicle grid expands obstacle clearance. `RefreshRoutes` rebuilds the dynamic masks when obstacles, timed hill barriers, resources or structures change. Sliding a door keeps the same route masks. Version changes invalidate cached plans. `NavigationGrid` caches up to 128 reverse distance fields per grid and uses 16-bit distances and cell IDs. Keep the cell count within 65,535 or widen both types. A formation shares a field whenever each destination has a clear last leg. Long straight segments remove grid turns. Jolt still resolves local character motion.
 
 `Mission::Act` staggers decisions over six ticks. Explicit focus targets interrupt movement only with line of sight. A moving target updates the shared approach and individual formation destinations. A patrol swaps both endpoints and shared approach cells. A temporary lane-clearing order lets stationary allies yield. `support.cpp` tracks moving escorts and handles line-of-sight repair. `mines.cpp` runs detection and disarming before proximity damage.
+
+Each grid reuses a byte per cell for new distance fields. A flood starts with a copy of the current obstacle and door mask, then marks enqueued cells solid in that copy. Straight-line crossings count rows and columns from the endpoints. Exact corners still require both flanks and the destination cell to be open.
+
+`Mission::Targets` snapshots eligible enemy aim points on the first automatic targeting decision for each team during a tick. Roster order breaks ties. The snapshot relies on the team-by-team update order and must be invalidated if a future system can move or remove enemies during those decisions.
 
 ### Cover and passage
 
