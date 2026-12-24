@@ -206,6 +206,44 @@ static void DamagedDepot(Game& game)
 		depot,double(m.ticks-start)/60);
 }
 
+// One truck still has a short collection at home. The second one must
+// serve a new site in parallel, even on a low difficulty setting.
+static void TwoCrews(Game& game)
+{
+	auto& m = game.mission;
+	auto& army = m.armies[0];
+	Plastik ledger(m);
+	m.participants = 14;
+	m.difficulty = Difficulty::VeryEasy;
+	m.ticks = 240*60;
+	for (auto& body : m.map.tanks) body.actor->haul.automatic = false;
+	PaidUnit(m,0,{VehicleKind::Bulldozer},{14,0,102});
+	const auto post = Snap(Vec3{58,0,98},Structure::Depot);
+	assert(m.CanBuild(0,post,Structure::Depot));
+	m.Construct(0,Structure::Depot,post);
+	army.plastik -= Cost(Structure::Depot);
+	m.RefreshRoutes();
+	const auto index = m.buildings.size()-1;
+	m.armies[1].plastik += army.plastik-148;
+	army.plastik = 148;
+	m.armies[1].plastik -= 300;
+	m.map.Spill(m.Ground(post+Vec3{20,0,-8},true),300,{});
+	m.Dispatch(0,1ULL<<3,0,-1);
+	m.commanders[0].Update(m,0);
+	assert(army.plastik==103 && ArmyReport(m,0).trucks==2);
+	m.commanders[0].nextThink = 400*60;
+	const auto start = m.ticks;
+	while (m.ticks<start+60*60 && (!m.buildings[index].delivered || !m.buildings[0].delivered))
+	{
+		game.MissionStep(1.f/60);
+		ledger.Check(m);
+	}
+	assert(m.buildings[0].delivered>=100 && m.buildings[index].delivered>=100);
+	assert(army.plastik==103+army.delivered);
+	std::printf("Two depots received %d and %d PLASTIK in %.1f s\n",
+		m.buildings[0].delivered,m.buildings[index].delivered,double(m.ticks-start)/60);
+}
+
 static void Reserve(Game& game, std::string_view loss)
 {
 	auto& m = game.mission;
@@ -673,6 +711,7 @@ static void SiegeTraining(Game& game)
 bool CommanderCheck(Game& game, std::string_view name)
 {
 	if (name=="outpost" || name=="salvagepost") Outpost(game,name=="salvagepost");
+	else if (name=="twocrews") TwoCrews(game);
 	else if (name=="blackout") Blackout(game);
 	else if (name=="damageddepot") DamagedDepot(game);
 	else if (name=="reserve" || name=="dualloss" || name=="lostroute") Reserve(game,name);

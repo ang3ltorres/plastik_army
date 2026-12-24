@@ -577,9 +577,13 @@ void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strategy& plan
 		}
 		const bool threatened = report.invaders || bot.watch.Holding(m.ticks) || report.flanks[0].air || report.flanks[1].air;
 		const bool rebuilding = bot.rally.Active(m.ticks) && force.plastik<300;
-		if (!threatened && report.trucks<plan.trucks && (!rebuilding || report.trucks<2) &&
+		// Give a second depot its own crew. Once a second truck is on
+		// order we can spend the first truck's reserve on that backup.
+		const bool split = force.depotsBuilt>1 && report.trucks==1;
+		const int truckBudget = split ? Cost(Structure::Depot) : safety;
+		if (!threatened && (report.trucks<plan.trucks || split) && (!rebuilding || report.trucks<2) &&
 			(age<540 || report.trucks==1) && !report.escort &&
-			force.plastik>125 && force.plastik>=safety+defense+replacement)
+			force.plastik>125 && force.plastik>=truckBudget+defense+replacement)
 			m.Purchase(id,VehicleKind::Truck,hq.rally);
 		else if (!threatened && !rebuilding && report.dozers==1 && age>=35 &&
 			force.plastik>=safety+defense+dozer && (force.plastik>=360 ||

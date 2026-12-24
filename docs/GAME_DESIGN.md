@@ -211,6 +211,8 @@ Commanders can run multiple production lines and attack from the perimeter or ac
 | Hard | 2 s | 1:36 | 6 | 3 |
 | Very hard | 1 s | 1:22 | 6 | 3 |
 
+Even a Very Easy commander can pay for a second truck when two depots are working. This lets one crew take the long road while another finishes the short trips near home.
+
 A prosperous commander can run up to three barracks, two garages and two airfields on Normal and above. Towers cover the departure roads. Pillboxes, AA guns and short runs of wall protect exposed approaches. On Normal and above, siege units concentrate on the objective and lighter guns cover them.
 
 After a heavy attack or a hit on HQ, a commander holds new attacks for twelve seconds and remembers the threatened approach for a minute. Guards cover that side while a bulldozer rebuilds. A force with a working barracks can set aside part of its first new delivery for a tower or an AA gun. Holding a road under pressure can force an enemy to spend on defenses and delay its next wave.

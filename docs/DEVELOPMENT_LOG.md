@@ -620,3 +620,9 @@ Compared 40 battles and 45 more on seeds 25008, 61469, 74710, 88893, 77669, 4613
 A commander could save up for a mortar crew and then have it hold fire because of a wall in a straight line to the target. An explicit player or commander order now allows a high arc. In `bombard` the bazooka held fire, the mortar cleared a friendly barracks and the actual shell damaged the pillbox. Automatic acquisition and physical impacts keep their previous checks.
 
 All 102 Release checks passed. The same 85 autonomous matches ended in under 40 simulated minutes with a median of 13:25. Forward depots handled 55% of all deliveries by value. 329 of 340 armies delivered at least 60 PLASTIK through those sites before the match ended or the army fell. These are repeatable runs on one map, with several seeds sharing an opening.
+
+### 2026-12-24 · Staffing the second depot
+
+Nine repeatable Very Easy openings lost the home base's supply line before the first forward delivery. The same truck was busy at home. With two working depots, a commander can now use part of the replacement reserve to put a real backup truck on the road. In seed 100 the additional crew unloaded 224 PLASTIK through the threatened depot. In 17 Very Easy matches all 68 armies made at least one depot's cost through forward deliveries. Gray won 11 of those games. The test covers different seeds but the same fixed starts, so victory counts are not evidence of balanced spawns.
+
+Nine focused checks passed. In `twocrews`, an army with 148 PLASTIK paid 45 for a second truck and unloaded 100 at each depot within 37.3 s. The last-route recovery check still protected the 105 reserve when funding was low.
