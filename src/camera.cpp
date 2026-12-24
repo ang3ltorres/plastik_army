@@ -7,6 +7,15 @@
 using simplegl::Vec2;
 using simplegl::Vec3;
 
+simplegl::Mat4 PlayerView::Projection(float fov, float aspect, float farPlane) const
+{
+	auto lens = simplegl::perspective(fov,aspect,.1f,farPlane);
+	// An off-center lens keeps the horizon level and the controls aligned
+	// with the shot when the chase camera moves out beside the aircraft.
+	lens.values[8] = lens.values[0]*horizontalShift;
+	return lens*simplegl::look_at(eye,eye+direction);
+}
+
 StrategyCamera::StrategyCamera()
 {
 	Orbit(0,0);
@@ -145,7 +154,7 @@ PlayerView CameraFlight::View(const StrategyCamera& camera) const
 	// Cross the battlefield at altitude, then drop vertically while looking up.
 	const auto focus = camera.center+(destination.eye-camera.center)*Ease(t/.68f);
 	const float distance = camera.zoom*camera.lens*.5f*Ease(1-t);
-	return {focus,focus-axis(steep)*distance,axis(pitch)};
+	return {focus,focus-axis(steep)*distance,axis(pitch),destination.horizontalShift*Ease((t-.62f)/.38f)};
 }
 
 float CameraFlight::Lens(float directFov) const

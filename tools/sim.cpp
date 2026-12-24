@@ -556,6 +556,34 @@ static void vehicleSights(Game& game)
 		m.Local().buttons = 0;
 		assert(!game.UsingOptic() && game.Camera(1).eye!=rig.Shell().origin);
 
+		// In a dive, project the real point of impact and draw the aircraft
+		// alone. Its wings and rotors must leave the crosshair clear.
+		if (rig.Airborne())
+		{
+			const auto size = game.renderer.framebuffer_size();
+			std::vector<simplegl::Color> pixels(std::size_t(size.width)*size.height);
+			const simplegl::PhongLighting light{.ambient=1,.diffuse=0,.specular=0};
+			for (float down : {.45f,.78f,1.2f,1.42f})
+			{
+				game.lookYaw = 0;
+				game.lookPitch = -down;
+				(void)rig.AimCannon(3.14159265f,-down,false,false);
+				const auto view = game.Camera(1);
+				const auto vp = view.Projection(1.13f,float(size.width)/float(size.height),150);
+				const auto clip = vp*simplegl::translation(game.VehicleRay().AimPoint(m));
+				const int x = int((1+clip.values[12]/clip.values[15])*float(size.width)*.5f);
+				const int y = int((1-clip.values[13]/clip.values[15])*float(size.height)*.5f);
+				assert(x>8 && x<size.width-8 && y>size.height/8 && y<size.height*4/5);
+				game.renderer.begin({0,0,0});
+				rig.Draw({game.scene,vp,view.eye,light,1,{}});
+				game.renderer.read_pixels(pixels);
+				game.renderer.end();
+				for (int j=y-6;j<=y+6;++j)
+					for (int i=x-6;i<=x+6;++i)
+						assert(!pixels[std::size_t(j)*size.width+i].g);
+			}
+		}
+
 		// A downward sight must stop on the same terrain triangle as the shot.
 		if (kind==VehicleKind::Plane)
 		{

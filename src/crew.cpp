@@ -78,19 +78,24 @@ PlayerView Game::Camera(float interpolation) const
 		yaw = centerYaw+std::clamp(std::remainder(yaw-centerYaw,turn),-1.42f,1.42f);
 	}
 	const Vec3 ahead{std::sin(yaw),0,-std::cos(yaw)};
-	const float distance = vehicle->Airborne() ? 19.f : vehicle->kind==VehicleKind::Jeep ? 11.f : 14.f;
-	const float tilt = std::clamp(.24f-lookPitch*.76f,-.16f,1.28f);
+	const bool air = vehicle->Airborne();
+	const float distance = air ? 19.f : vehicle->kind==VehicleKind::Jeep ? 11.f : 14.f;
+	const float tilt = air ? std::clamp(.32f-lookPitch*1.13f,-.16f,1.57f) : std::clamp(.24f-lookPitch*.76f,-.16f,1.28f);
 	const auto direction = ahead*std::cos(tilt)-Vec3{0,std::sin(tilt),0};
 	const auto& rig = vehicle->parts;
 	const float roof = std::max(rig.hull_center.y+rig.half_extent.y,rig.turret_center.y+rig.turret_half_extent.y);
 	const auto pivot = center+Vec3{0,std::max(4.5f,roof+1.2f),0};
-	const auto boom = direction*(-distance);
+	// Clear the wings and rotor as the pilot aims down. At full offset
+	// the sight line crosses the middle of the frame 42 m from the eye.
+	const float t = air ? std::clamp((-lookPitch-.12f)*1.65f,0.f,1.f) : 0.f;
+	const float side = 18.f*t*t*(3-2*t);
+	const auto boom = direction*(-distance)+Vec3{-ahead.z,0,ahead.x}*side;
 	float reach = 1;
 	if (const auto hit = map.physics.cast_ray(pivot,boom))
 		reach = std::max(.04f,*hit-.4f/distance);
 	// Frame the hull above the lower HUD while leaving room to aim.
-	const float pitch = std::lerp(1.42f,tilt+.13f,std::min(1.f,reach*1.6f));
-	return {center,pivot+boom*reach,ahead*std::cos(pitch)-Vec3{0,std::sin(pitch),0}};
+	const float pitch = std::lerp(1.42f,air ? tilt-.04f : tilt+.13f,std::min(1.f,reach*1.6f));
+	return {center,pivot+boom*reach,ahead*std::cos(pitch)-Vec3{0,std::sin(pitch),0},-side*reach/42.f};
 }
 
 void Game::DriveTank(Player& pilot, Tank& tank, float dt)

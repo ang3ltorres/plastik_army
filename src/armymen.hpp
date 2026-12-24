@@ -134,6 +134,8 @@ struct PlayerView
 	simplegl::Vec3 feet;
 	simplegl::Vec3 eye;
 	simplegl::Vec3 direction;
+	float horizontalShift{};
+	[[nodiscard]] simplegl::Mat4 Projection(float fov, float aspect, float farPlane) const;
 };
 
 class Player final : public ArmyMen

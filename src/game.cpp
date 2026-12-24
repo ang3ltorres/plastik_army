@@ -243,8 +243,7 @@ void Game::Draw()
 		fog.end_distance += 850*lift*lift;
 	}
 	const auto view_projection = command && !flying ? strategy.Projection(Width()) :
-		simplegl::perspective(flying ? flight.Lens(fov) : fov,aspect,.1f,fog.end_distance)
-		* simplegl::look_at(view.eye, view.eye + view.direction);
+		view.Projection(flying ? flight.Lens(fov) : fov,aspect,fog.end_distance);
 	const DrawContext context{scene, view_projection, view.eye, plastic, interpolation, command && !flying ? std::nullopt : std::optional{fog},
 		static_cast<double>(frame_start) * 1e-9};
 	map.Draw(context);
