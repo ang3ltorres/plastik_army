@@ -160,8 +160,37 @@ static void Commands(Game& game)
 		assert(sites.front().rally==sites.back().rally && sites[3].rally==sites.front().rally);
 		break;
 	}
+	case 4540:
+		if (leader)
+		{
+			// Queue a diagonal behind the defense under construction. In
+			// the four home frames this exercises all signed drag deltas.
+			game.SelectGroup(64,false);
+			const auto delta = (right+forward)*2;
+			for (float x : {24.f,-24.f,32.f,-32.f})
+			{
+				const auto start = Snap(home+right*x+forward*24,Structure::Wall);
+				const auto job = m.PlanWall(m.Side(),start,start+delta*cellSize);
+				if (job.sections!=3 || !m.Build(job,true)) continue;
+				game.Submit({Action::QueueWall,int(delta.x),int(delta.z),0,start.x,start.z});
+				return;
+			}
+			assert(false && "No site for the diagonal");
+		}
+		break;
+	case 4660:
+		assert(std::ranges::any_of(m.projects,[&](const auto& entry) {
+			const auto& job = entry.second;
+			return job.side==m.Side() && job.type==Structure::Wall && job.wallPath.size()==3 &&
+				Snap(job.wallPath.back(),job.type)-Snap(job.wallPath.front(),job.type)==(right+forward)*(2*cellSize);
+		}));
+		break;
 	case 6360:
 	{
+		assert(std::ranges::any_of(m.buildings,[&](const auto& b) {
+			return unsigned(b.side)==m.Side() && b.Ready() && b.type==Structure::Wall &&
+				(b.wall==0x22 || b.wall==0x88);
+		}));
 		const auto site = std::ranges::find_if(m.buildings,[&](const auto& b) {
 			return b.health && unsigned(b.side)==m.Side() && Defense(b.type);
 		});

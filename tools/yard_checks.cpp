@@ -5,6 +5,7 @@
 
 #include <SDL3/SDL.h>
 #include <algorithm>
+#include <bit>
 #include <cassert>
 #include <cmath>
 #include <cstdio>
@@ -185,6 +186,29 @@ static void Chart(Game& game)
 	assert(!game.ChartVisible());
 }
 
+static void DragWall(Game& game, Vec3 start, Vec3 end, bool append=false)
+{
+	SDL_Event key{.type=SDL_EVENT_KEY_DOWN};
+	key.key.scancode = SDL_SCANCODE_L;
+	game.MissionEvent(key);
+	assert(game.placement==Game::Placement::Wall);
+	int w,h;
+	SDL_GetWindowSize(game.window,&w,&h);
+	const auto mods = SDL_GetModState();
+	if (append) SDL_SetModState(SDL_KMOD_LSHIFT);
+	for (auto point : {start,end})
+	{
+		const auto p = game.Project(game.map.yard.Surface(point));
+		SDL_Event e{};
+		e.type = point==start ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
+		e.button.button = SDL_BUTTON_LEFT;
+		e.button.x = p.x*float(w)/game.Width();
+		e.button.y = p.y*float(h)/640;
+		game.MissionEvent(e);
+	}
+	SDL_SetModState(mods);
+}
+
 static void Walls(Game& game)
 {
 	auto& m = game.mission;
@@ -196,26 +220,7 @@ static void Walls(Game& game)
 	game.strategy.center = {0,0,110};
 	game.strategy.zoom = game.strategy.targetZoom = 60;
 	game.strategy.Clamp();
-	auto drag = [&](Vec3 start,Vec3 end) {
-		SDL_Event key{.type=SDL_EVENT_KEY_DOWN};
-		key.key.scancode = SDL_SCANCODE_L;
-		game.MissionEvent(key);
-		assert(game.placement==Game::Placement::Wall);
-		int w,h;
-		SDL_GetWindowSize(game.window,&w,&h);
-		for (auto point : {start,end})
-		{
-			const auto p = game.Project(m.map.yard.Surface(point));
-			SDL_Event e{};
-			e.type = point==start ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
-			e.button.button = SDL_BUTTON_LEFT;
-			e.button.x = p.x*float(w)/game.Width();
-			e.button.y = p.y*float(h)/640;
-			game.MissionEvent(e);
-		}
-		assert(worker.work);
-	};
-	drag({-14,0,106},{14,0,106});
+	DragWall(game,{-14,0,106},{14,0,106});
 	assert(m.projects.at(worker.work).sections==8 && force.plastik==budget-8*12);
 	const auto before = m.buildings.size();
 	for (int i=0;i<50 && worker.work;++i) Step(game,60);
@@ -225,7 +230,7 @@ static void Walls(Game& game)
 	for (auto i=before;i<before+8;++i) m.DamageBuilding(i,100);
 	assert(clear());
 	budget = force.plastik;
-	drag({-6,0,106},{-6,0,118});
+	DragWall(game,{-6,0,106},{-6,0,118});
 	assert(m.projects.at(worker.work).sections==4 && force.plastik==budget-4*12);
 	for (int i=0;i<1440 && m.projects.at(worker.work).sections==4;++i) Step(game,1);
 	assert(m.buildings.size()==before+9);
@@ -236,6 +241,107 @@ static void Walls(Game& game)
 	assert(worker.work==wall);
 	game.Submit({Action::CancelSite,wall});
 	assert(force.plastik==budget-12 && !worker.work && m.projects.empty());
+}
+
+static void Joins(Game& game)
+{
+	auto& m = game.mission;
+	auto& map = game.map;
+	const Vec3 center{2,0,98};
+	// The same layout must result whether a shared corner goes in first
+	// or last. Orthogonal connections supersede diagonal shortcuts.
+	for (unsigned mask=0;mask<256;++mask)
+		for (bool first : {false,true})
+		{
+			WallGrid grid;
+			if (first) grid.Add(center,0);
+			for (unsigned i=0;i<8;++i)
+				grid.Add(center+WallGrid::step[i]*cellSize,(mask>>i)&1 ? 0 : 1);
+			if (!first) grid.Add(center,0);
+			const auto links = [&](Vec3 p){return grid.cells[unsigned(WallGrid::Index(p))].links;};
+			for (unsigned i=0;i<8;++i)
+			{
+				const auto other = center+WallGrid::step[i]*cellSize;
+				const bool corner = i%2 && ((mask>>((i+1)%8) | mask>>((i+7)%8)) & 1);
+				const bool joined = (mask>>i & 1) && !corner;
+				assert(bool(links(center) & (1u<<i))==joined);
+				assert(bool(links(other) & (1u<<((i+4)%8)))==joined);
+			}
+			const auto shape = grid.Shape(center,0);
+			assert(std::popcount(shape)>=2 && std::popcount(shape)<=4);
+			grid.Remove(center);
+			assert(!links(center));
+			for (unsigned i=0;i<8;++i)
+				assert(!(links(center+WallGrid::step[i]*cellSize) & (1u<<((i+4)%8))));
+		}
+	// Include half-cell ties in every octant, in both drag directions.
+	for (int x=-7;x<=7;++x)
+		for (int z=-7;z<=7;++z)
+		{
+			const auto end = center+Vec3{float(x*cellSize),0,float(z*cellSize)};
+			const auto a = m.PlanWall(0,center,end), b = m.PlanWall(0,end,center);
+			assert(a.sections==unsigned(std::max(std::abs(x),std::abs(z))+1) && a.sections==b.sections);
+			for (unsigned i=0;i<a.sections;++i) assert(a.Section(i)==b.Section(a.sections-1-i));
+		}
+	assert(m.PlanWall(0,{-198,0,198},{198,0,-198}).sections==WallGrid::width);
+
+	Plastik balance(m);
+	assert(balance.Total()==12720);
+	for (auto& body : map.tanks) body.actor->haul.automatic = false;
+	auto& worker = TrainBuilder(game);
+	game.strategy.center = center;
+	game.strategy.zoom = game.strategy.targetZoom = 60;
+	game.strategy.Clamp();
+	const Vec3 start{-18,0,90}, bend{2,0,110}, end{18,0,110};
+	const auto before = m.buildings.size();
+	const int budget = m.armies[0].plastik;
+	DragWall(game,start,bend);
+	DragWall(game,bend,end,true);
+	assert(worker.work && worker.buildQueue.size()==1);
+	assert(m.projects.at(worker.work).sections==6 && m.projects.at(worker.buildQueue.front()).sections==4);
+	assert(m.armies[0].plastik==budget-10*Cost(Structure::Wall));
+	assert(!m.PlanWall(0,bend,start).sections);
+	for (int tick=0;worker.work && tick<5400;++tick)
+	{
+		Step(game,1);
+		balance.Check(m);
+	}
+	assert(!worker.work && m.projects.empty() && m.buildings.size()==before+10);
+	assert(m.buildings[before+5].wall==0x21);
+	assert(!m.PlanWall(0,end,bend).sections);
+
+	// A diagonal blocks a low shot at every seam and stops a real Jolt
+	// character. Removing one section opens the same passage for both.
+	const Vec3 normal{.70710678f,0,-.70710678f};
+	const auto shot = [&](Vec3 p) {
+		std::optional<std::size_t> hit;
+		(void)map.physics.cast_ray(map.yard.Surface(p)+Vec3{0,.75f,0}-normal*3,normal*6,&hit);
+		return hit;
+	};
+	for (unsigned i=0;i<5;++i)
+	{
+		const auto& a = m.buildings[before+i];
+		const auto& b = m.buildings[before+i+1];
+		const auto hit = shot((a.point+b.point)*.5f);
+		assert(hit==a.body || hit==b.body);
+	}
+	const auto& section = m.buildings[before+2];
+	const auto p = section.point;
+	assert(shot(p)==section.body);
+	const auto cross = [&] {
+		simplegl::Character soldier(map.physics,map.yard.Surface(p-normal*3));
+		for (int i=0;i<75;++i)
+		{
+			soldier.move(normal*5);
+			map.physics.step();
+		}
+		return dot(soldier.feet()-p,normal);
+	};
+	assert(cross()<-.6f);
+	m.DamageBuilding(before+2,100);
+	balance.Check(m);
+	assert(!shot(p) && cross()>2);
+	assert(m.PlanWall(0,start,bend).sections==1);
 }
 
 static void ClickAt(Game& game, Vec3 point, Uint8 button = SDL_BUTTON_LEFT)
@@ -3113,6 +3219,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="routes") Routes(game);
 	else if (name=="minimap") Chart(game);
 	else if (name=="walls") Walls(game);
+	else if (name=="joins") Joins(game);
 	else if (name=="grid") OpenGrid(game);
 	else if (name=="repair") AutoRepair(game);
 	else if (name=="autobuild") AutoBuild(game);
