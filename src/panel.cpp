@@ -101,6 +101,7 @@ void Game::DrawMission(const DrawContext& context)
 				const auto shape = ghost ? planned->Shape(at,facing) : m.buildings[unsigned(job.building)].wall;
 				map.DrawWall(context,at,color,shape,ghost,rise);
 			}
+			else if (job.type==Structure::Door) map.DrawDoor(context,at,color,job.turns,0,false,ghost,rise);
 			else if (ghost) DrawBuilding(context,map,job.type,at,color,facing,true);
 			else map.structures[unsigned(job.type)].Draw(context,at,color,facing,ghost,{},rise);
 		};
@@ -189,8 +190,17 @@ void Game::DrawMission(const DrawContext& context)
 	{
 		const auto& plant = m.buildings[i];
 		if (!plant.Ready() || hidden==i) continue;
-		if (plant.type==Structure::Wall)
-			map.DrawWall(context,plant.point,TeamColor(Team(plant.side)),plant.wall,false);
+		if (plant.door)
+		{
+			const auto& door = *plant.door;
+			const float tick = std::lerp(float(door.previous),float(door.tick),context.interpolation);
+			map.DrawDoor(context,plant.point,TeamColor(Team(plant.side)),plant.facing,tick,!door.Open());
+		}
+		else if (plant.type==Structure::Wall)
+		{
+			const float rise = plant.retrofit ? std::max(.01f,1-m.projects.at(plant.retrofit).Fraction()) : 1.f;
+			map.DrawWall(context,plant.point,TeamColor(Team(plant.side)),plant.wall,false,rise);
+		}
 		else
 			DrawBuilding(context,map,plant.type,plant.point,TeamColor(Team(plant.side)),plant.facing,false,plant.gun,
 				plant.passage.slot<0 ? 0 : float(plant.passage.tick)-1+context.interpolation);
@@ -288,6 +298,7 @@ void Game::DrawPanel(const DrawContext& context)
 				if (shape!=b.wall) map.DrawWall(context,b.point,previewColor,shape,true);
 			}
 		}
+		else if (type==Structure::Door) map.DrawDoor(context,plan.point,previewColor,plan.turns,0,false,true);
 		else DrawBuilding(context,map,type,map.yard.Surface(plan.point),previewColor,facing,true);
 		if (debug.Building() && debug.Card().upgraded)
 			map.structures[unsigned(type)].DrawUpgrade(context,plan.point,previewColor,facing,1,true);
@@ -530,6 +541,7 @@ void Game::DrawPanel(const DrawContext& context)
 			if (reason) text(mid,579,reason,amber);
 			else if (debug.Building())
 				text(mid,579,debug.Card().type==Structure::Wall ? "Drag in any direction   /   Start on a wall to extend" :
+					debug.Card().type==Structure::Door ? "Fit a door on three straight friendly walls" :
 					"Left click to place   /   R rotate   /   Shift R reverse",gold);
 			else text(mid,579,"Left click on clear ground to spawn",gold);
 			text(mid,606,wallStart ? "Release to place   /   Right click to cancel" :
@@ -600,7 +612,7 @@ void Game::DrawPanel(const DrawContext& context)
 					const auto& b = m.buildings[unsigned(fixing->order.repair)];
 					std::snprintf(buf,sizeof buf,"%s   /   HP %d of %d   /   %d PLASTIK to finish   /   F toggle",
 						army.plastik<b.RepairCost() ? "Need PLASTIK" : "Auto-Repair",
-						b.health,b.MaxHealth(),Cost(b.type)-b.Salvage());
+						b.health,b.MaxHealth(),b.ValueAt(b.MaxHealth())-b.Salvage());
 					text(mid,539,buf,gold);
 				}
 			}
@@ -613,6 +625,11 @@ void Game::DrawPanel(const DrawContext& context)
 						plan.sections,int(plan.sections)*Cost(Structure::Wall));
 					text(mid,539,buf,valid ? lime : gold);
 				}
+			}
+			else if (placement==Placement::Door)
+			{
+				text(mid,539,valid ? "Door   /   24 PLASTIK   /   Left fit   /   Shift queue   /   Friendly access only" :
+					"Door   /   Pick 3 straight friendly walls   /   24 PLASTIK   /   Right cancel",valid ? lime : gold);
 			}
 			else if (placement!=Placement::None)
 			{
@@ -633,7 +650,13 @@ void Game::DrawPanel(const DrawContext& context)
 				}
 				else if (b.OnHill()) text(mid,539,"Hill headquarters   /   Keep it standing for 4 minutes",gold);
 				else if (b.type==Structure::Wall)
-					text(mid,539,"Sandbag wall   /   Blocks movement and low shots   /   Delete to breach",gold);
+					text(mid,539,"Wall   /   Select a bulldozer and press B to fit a door   /   Delete to breach",gold);
+				else if (b.door)
+				{
+					std::snprintf(buf,sizeof buf,"Door   /   %s   /   Friendly access only   /   HP %d of %d   /   Delete to breach",
+						b.door->Open() ? "Open" : "Closed",b.health,b.MaxHealth());
+					text(mid,539,buf,gold);
+				}
 				else if (b.type==Structure::AmmoTent)
 					text(mid,539,"Ammo tent   /   1 spare magazine every 0.5s   /   Friendly units inside the gold ring",gold);
 				else if (b.type==Structure::Clinic)
@@ -988,7 +1011,7 @@ void Game::DrawPanel(const DrawContext& context)
 			text(mid,269,"Right drag pan   /   Middle orbit   /   Zoom   /   M hill   /   F4 map");
 			text(mid,294,"8 trucks   /   Right click salvage   /   J auto   /   C Sarge");
 			text(mid,319,"Double click to possess   /   Tab returns to command");
-			text(mid,344,"Train dozers at HQ.   7 select   /   L walls   /   K hill HQ",gold);
+			text(mid,344,"7 dozers   /   L walls   /   B door on 3 walls   /   K hill HQ",gold);
 			if (m.phase==Phase::Briefing)
 			{
 				for (unsigned i=0;i<std::size(difficulties);++i)

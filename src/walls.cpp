@@ -28,7 +28,8 @@ void WallGrid::Add(Point p, unsigned side)
 	center.owner = Mask(side+1);
 	const auto neighbor = [&](unsigned dir) -> Cell* {
 		const int n = Index(p+step[dir%8]*cellSize);
-		if (n<0 || cells[unsigned(n)].owner!=center.owner) return nullptr;
+		if (n<0 || cells[unsigned(n)].owner!=center.owner ||
+			!(cells[unsigned(n)].permitted & (1u<<((dir+4)%8)))) return nullptr;
 		return &cells[unsigned(n)];
 	};
 	for (unsigned d=0;d<8;++d)

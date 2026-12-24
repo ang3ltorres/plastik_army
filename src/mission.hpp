@@ -23,6 +23,7 @@ inline int Cost(Structure type)
 	if (type==Structure::HQ) return 75;
 	if (type==Structure::AmmoTent) return 35;
 	if (type==Structure::Wall) return 12;
+	if (type==Structure::Door) return 24; // Retrofit price, in addition to the three walls.
 	if (const auto* gun = Defense(type)) return gun->price;
 	return type==Structure::Clinic ? 45 : type==Structure::Garage ? 70 : type==Structure::Airfield ? 90 : 60;
 }
@@ -36,6 +37,7 @@ constexpr int Cells(Structure type)
 	switch (type)
 	{
 	case Structure::AmmoTent:
+	case Structure::Door: // Each of its three original cells stays reserved.
 	case Structure::Wall: return 1;
 	case Structure::Tower:
 	case Structure::Pillbox:
@@ -79,9 +81,15 @@ struct Building
 	int project{}; // Active foundations are targets but provide no services.
 	Passage passage{};
 	WallGrid::Mask wall{};
+	int retrofit{}; // Door order reserved on a completed wall.
+	Door* door{}; // Owned by Mission::doors, keyed by stable building index.
 	bool Ready() const { return health>0 && !project; }
 	// Round up the intact fraction so small hits accumulate before a drop.
-	int ValueAt(int hp) const { return (Cost(type)*hp+MaxHealth()-1)/MaxHealth(); }
+	int ValueAt(int hp) const
+	{
+		const int value = Cost(type)+(type==Structure::Door ? 3*Cost(Structure::Wall) : 0);
+		return (value*hp+MaxHealth()-1)/MaxHealth();
+	}
 	int Salvage() const { return ValueAt(health); }
 	int RepairCost() const { return health<MaxHealth() ? ValueAt(health+1)-Salvage() : 0; }
 	bool AcceptsCargo(unsigned team) const { return type==Structure::Depot && unsigned(side)==team && Ready(); }
@@ -92,12 +100,14 @@ struct Building
 	int MaxHealth() const
 	{
 		if (type==Structure::Wall) return 32;
+		if (type==Structure::Door) return 120;
 		if (const auto* spec = Defense(type)) return spec->health;
 		return OnHill() ? 400 : type==Structure::HQ ? 150 : type==Structure::Barracks ? 100 : Production() ? 75 : 36;
 	}
 	float Radius() const
 	{
 		if (type==Structure::Wall) return 2.04f;
+		if (type==Structure::Door) return Door::span*Door::Stretch(facing);
 		if (type==Structure::Clinic) return 3.3f;
 		if (type==Structure::Pillbox) return 2.8f;
 		return type==Structure::Depot || type>=Structure::Barracks ? 5.5f : Production() ? 4.7f : 2.f;
@@ -108,6 +118,7 @@ struct Building
 		if (type==Structure::Clinic) return 3.6f;
 		if (type==Structure::AmmoTent) return 2.5f;
 		if (type==Structure::Wall) return WallLayout::height;
+		if (type==Structure::Door) return Door::height;
 		if (const auto* spec = Defense(type)) return spec->height;
 		return type==Structure::Airfield ? 1.f : type>=Structure::Garage ? 4.f : type==Structure::Depot ? 13.3f : 2.3f;
 	}
@@ -277,9 +288,10 @@ struct Construction
 	// A drag can change direction or reuse an anchor. Keep the original
 	// cells so resuming the job never re-rasterizes a shorter line.
 	std::vector<simplegl::Vec3> wallPath{};
+	DoorSite doorSite{};
 	// Fixed point keeps both a worker tick and one hit point exact, even
 	// when construction time is not divisible by the building's HP.
-	int Duration() const { return type==Structure::Wall ? 144 : type>=Structure::Garage ? 840 : 480; }
+	int Duration() const { return type==Structure::Wall ? 144 : type==Structure::Door ? 240 : type>=Structure::Garage ? 840 : 480; }
 	int MaxHealth() const { return Building{point,int(side),type}.MaxHealth(); }
 	int Required() const { return Duration()*MaxHealth(); }
 	int Health() const { return (progress+Duration()-1)/Duration(); }
@@ -376,6 +388,13 @@ struct Mission
 	SquadMember* Builder(unsigned side, std::optional<std::uint64_t> mask = {});
 	std::map<int,Construction> projects;
 	WallGrid walls;
+	std::map<unsigned,Door> doors;
+	std::optional<DoorSite> FindDoorSite(unsigned side, simplegl::Vec3 point, const Construction* paid = nullptr) const;
+	Construction PlanDoor(unsigned side, simplegl::Vec3 point) const;
+	void InstallDoor(const DoorSite& site);
+	void RemoveDoor(Building& building);
+	void UpdateDoors();
+	void RouteDoor(const Building& building);
 	WallGrid PlannedWalls() const;
 	void UpdateWall(Building& wall);
 	Construction PlanWall(unsigned side, simplegl::Vec3 start, simplegl::Vec3 end, unsigned rotation = 0) const;
@@ -464,5 +483,5 @@ struct Mission
 	void Board(Player& player);
 	void SetCrew(SquadMember& member, Tank* tank);
 	simplegl::Vec3 Position(int i) const;
-	simplegl::Vec3 Ground(simplegl::Vec3 point, bool tank = false) const;
+	simplegl::Vec3 Ground(simplegl::Vec3 point, bool tank = false, unsigned pass = 0) const;
 };

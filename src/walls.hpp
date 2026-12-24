@@ -21,7 +21,7 @@ struct WallGrid
 	}};
 	struct Cell
 	{
-		Mask owner{}, links{};
+		Mask owner{}, links{}, permitted{0xff};
 	};
 	std::array<Cell,width*width> cells{};
 
@@ -45,4 +45,28 @@ struct WallLayout
 	unsigned count = 1;
 	WallLayout(const Yard& yard, simplegl::Vec3 point, WallGrid::Mask shape);
 	simplegl::Mat4 Stretch(unsigned part) const;
+};
+
+struct DoorSite
+{
+	unsigned axis{};
+	std::array<unsigned,3> sections{};
+};
+
+// The artwork slides independently of the binary passage state.
+// Rebuild one compound shape only when the lock changes state.
+struct Door
+{
+	static constexpr float span = 6.f, opening = 4.4f, height = WallLayout::height;
+	static constexpr float panelDepth = .44f, postDepth = .84f, postHeight = 3.37f;
+	static constexpr int duration = 36;
+	static constexpr unsigned parts = 4;
+	static constexpr float Stretch(unsigned axis) { return axis%2 ? 1.41421356f : 1.f; }
+	static simplegl::Mat4 Frame(simplegl::Vec3 point, unsigned axis);
+	[[nodiscard]] simplegl::Vec3 Nearest(simplegl::Vec3 offset, unsigned axis) const;
+	void SetPassage(simplegl::PhysicsWorld& world, std::size_t body, unsigned axis) const;
+
+	std::size_t access{};
+	int previous{}, tick{}, hold{};
+	bool Open() const { return hold>0; }
 };

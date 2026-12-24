@@ -33,6 +33,8 @@ const char* Mission::FootprintError(int side, Vec3 point, Structure type,
 	const auto& force = armies[unsigned(side)];
 	if (force.eliminated) return "Team eliminated";
 	if (!paid && force.plastik < Cost(type)) return "Not enough PLASTIK";
+	if (type==Structure::Door)
+		return FindDoorSite(unsigned(side),p,paid) ? nullptr : "Choose three straight, finished friendly wall sections";
 	if (type==Structure::HQ)
 	{
 		// The summit is neutral. Several rival dozers can race to pour a
@@ -65,7 +67,14 @@ const char* Mission::FootprintError(int side, Vec3 point, Structure type,
 	// Only real footprints reserve cells. Units clear out when a dozer
 	// starts the job and factories can use a different side for delivery.
 	for (const auto& b : buildings)
-		if (b.Ready() && Overlap(b.point,HalfFootprint(b.type),p,radius)) return "Building in the way";
+	{
+		if (!b.Ready()) continue;
+		if (Overlap(b.point,HalfFootprint(b.type),p,radius)) return "Building in the way";
+		if (!b.door) continue;
+		const auto step = WallGrid::step[b.facing]*cellSize;
+		for (float sign : {-1.f,1.f})
+			if (Overlap(b.point+step*sign,cellSize*.5f,p,radius)) return "Door in the way";
+	}
 	for (const auto& [id,job] : projects)
 	{
 		if (&job==paid) continue;
@@ -110,7 +119,9 @@ bool Mission::ApproachSite(SquadMember& worker, const Construction& job, bool pr
 {
 	const auto start = worker.Position();
 	const auto face = Facing(job.side,job.turns);
-	const float reach = HalfFootprint(job.type)+6;
+	const bool door = job.type==Structure::Door;
+	const float reach = door ? 11.f : HalfFootprint(job.type)+6;
+	const auto pass = Access(Team(job.side));
 	Vec3 approach{};
 	float shortest = 1e6f;
 	constexpr float occupied = 1000.f; // More than the diagonal of the map.
@@ -123,7 +134,9 @@ bool Mission::ApproachSite(SquadMember& worker, const Construction& job, bool pr
 		for (unsigned turn : {0u,2u,1u,3u})
 		{
 			if (turn%2 && job.type==Structure::Wall && job.sections>1 && shortest<occupied) continue;
-			const auto cell = tracks.Index(job.point+Front(face+turn)*reach+Front(face+turn+1)*offset);
+			if (door && turn%2) continue;
+			const auto outward = door ? WallGrid::Direction((job.turns+2+turn*2)%8) : Front(face+turn);
+			const auto cell = tracks.Index(job.point+outward*reach+Vec3{-outward.z,0,outward.x}*offset);
 			const auto at = tracks.Position(cell);
 			if (tracks.blocked[unsigned(cell)] || Range(at,job.point)<reach-1.5f) continue;
 			if (preview) return true;
@@ -136,7 +149,8 @@ bool Mission::ApproachSite(SquadMember& worker, const Construction& job, bool pr
 				if (Range(other.order.goal,at)<5.9f) distance += occupied;
 			}
 			if (distance>=shortest) continue;
-			if (!tracks.ClearSegment(start,at) && tracks.Distances(tracks.Index(Ground(start,true)))[unsigned(cell)]>10000) continue;
+			if (!tracks.ClearSegment(start,at,pass) &&
+				tracks.Distances(tracks.Index(tracks.NearestOpen(start,pass)),pass)[unsigned(cell)]>10000) continue;
 			approach = at;
 			shortest = distance;
 		}
@@ -166,7 +180,7 @@ bool Mission::SendToRepair(SquadMember& worker, int index)
 	const auto& b = buildings[unsigned(index)];
 	const auto side = unsigned(worker.soldier->team);
 	if (b.side!=int(side) || !b.Ready() || b.health>=b.MaxHealth()) return false;
-	const Construction site{b.type,b.point,(b.facing+4-Facing(side,0))%4,0,1,side};
+	const Construction site{b.type,b.point,b.door ? b.facing : (b.facing+4-Facing(side,0))%4,0,1,side};
 	return ApproachSite(worker,site,false,0,index);
 }
 
@@ -244,6 +258,7 @@ bool Mission::Assign(unsigned side, int id, std::uint64_t mask, bool append)
 bool Mission::Build(int side, Vec3 p, Structure type, bool preview, std::optional<std::uint64_t> mask,
 	unsigned turns, unsigned sections, bool append)
 {
+	if (type==Structure::Door) return sections==1 && Build(PlanDoor(unsigned(side),p),preview,mask,append);
 	return Build({type,map.yard.Surface(Snap(p,type)),turns,0,sections,unsigned(side)},preview,mask,append);
 }
 
@@ -252,6 +267,12 @@ bool Mission::Build(const Construction& job, bool preview, std::optional<std::ui
 	const auto type = job.type;
 	const auto sections = job.sections, team = job.side;
 	if (!sections || sections>Construction::mapCells || (type!=Structure::Wall && sections!=1)) return false;
+	std::optional<DoorSite> retrofit;
+	if (type==Structure::Door)
+	{
+		retrofit = FindDoorSite(team,job.point);
+		if (!retrofit || retrofit->axis!=job.turns) return false;
+	}
 	const auto builders = Builders(team,mask);
 	if (!builders) return false;
 	if (type==Structure::HQ && job.point.x==0 && job.point.z==0)
@@ -260,7 +281,7 @@ bool Mission::Build(const Construction& job, bool preview, std::optional<std::ui
 				return preview || Assign(team,id,builders,append);
 	auto& force = armies[team];
 	if (force.plastik<job.Value()) return false;
-	for (unsigned i=0;i<sections;++i)
+	for (unsigned i=0;!retrofit && i<sections;++i)
 		if (!CanBuild(int(team),job.Section(i),type)) return false;
 	if (!ApproachSite(roster[team*squad+unsigned(std::countr_zero(builders))],job,true)) return false;
 	if (preview) return true;
@@ -269,6 +290,11 @@ bool Mission::Build(const Construction& job, bool preview, std::optional<std::ui
 	{
 		projects.erase(nextProject);
 		return false;
+	}
+	if (retrofit)
+	{
+		projects.at(nextProject).doorSite = *retrofit;
+		for (auto i : retrofit->sections) buildings[i].retrofit = nextProject;
 	}
 	++nextProject;
 	force.plastik -= job.Value();
@@ -294,6 +320,7 @@ void Mission::RemoveFoundation(int index)
 {
 	auto& b = buildings[unsigned(index)];
 	if (b.type==Structure::Wall) walls.Remove(b.point);
+	if (b.door) RemoveDoor(b);
 	map.physics.remove_kinematic_box(b.body);
 	b.health = b.project = 0;
 	RefreshRoutes();
@@ -358,6 +385,8 @@ void Mission::EndProject(int id, ProjectEnd reason)
 	// Remove this site before its crew looks for the next one.
 	const auto ended = projects.extract(id);
 	const auto& job = ended.mapped();
+	if (job.type==Structure::Door)
+		for (auto i : job.doorSite.sections) buildings[i].retrofit = 0;
 	if (reason==ProjectEnd::Cancelled) armies[job.side].plastik += job.Value();
 	if (job.building>=0) RemoveFoundation(job.building);
 	// A teammate can finish a site before another crew even starts it.
@@ -557,6 +586,28 @@ void Mission::Work()
 	for (auto it=projects.begin();it!=projects.end();)
 	{
 		auto& [id,job] = *it++;
+		if (job.type==Structure::Door)
+		{
+			// Keep the original walls live and damageable until the retrofit
+			// is fitted. Losing a required section cancels only the upgrade.
+			const auto& site = job.doorSite;
+			if (std::ranges::any_of(site.sections,[&](unsigned i) {
+				const auto& b = buildings[i];
+				return !b.Ready() || b.wall!=(0x11u<<site.axis);
+			}))
+			{
+				if (job.side==Side()) Notify("Door cancelled   /   Wall changed   /   PLASTIK refunded");
+				EndProject(id,ProjectEnd::Cancelled);
+				continue;
+			}
+			if (!job.builders || !job.Advance(armies[job.side].plastik) || job.progress<job.Required()) continue;
+			InstallDoor(site);
+			RefreshRoutes();
+			sounds.push_back({SoundEvent::Complete,job.point});
+			if (job.side==Side()) Notify("Door ready   /   Friendly access only");
+			EndProject(id,ProjectEnd::Completed);
+			continue;
+		}
 		if (!job.assigned || (job.type==Structure::HQ && hill>=0)) continue;
 		if (!job.progress) ClearFootprint(id,job);
 		if (job.blocker!=Construction::Blocker::None) job.builders = 0;
@@ -608,6 +659,11 @@ void Mission::Work()
 
 void Mission::Construct(unsigned side, Structure type, Vec3 p, unsigned turns)
 {
+	if (type==Structure::Door)
+	{
+		if (const auto site = FindDoorSite(side,PlanDoor(side,p).point)) InstallDoor(*site);
+		return;
+	}
 	Activate(Place(side,type,map.yard.Surface(Snap(p,type)),turns));
 }
 
@@ -685,12 +741,18 @@ void Mission::RefreshRoutes()
 	// Driver probes use terrain and resources only. Building contacts
 	// are resolved against the actual model footprint in DrivingGrid.
 	drivingCells = map.navigation.blocked;
+	map.navigation.passes = tracks.passes = 0;
 	driving.Clear();
 	for (auto& building : buildings)
 	{
 		if (!building.health) continue;
 		if (building.type==Structure::Wall) UpdateWall(building);
 		driving.Add(unsigned(&building-buildings.data()),building);
+		if (building.door)
+		{
+			RouteDoor(building);
+			continue;
+		}
 		const float radius = building.Radius()+.9f, trackRadius = building.TrackRadius();
 		const int center = tracks.Index(building.point);
 		const int span = int(std::ceil(trackRadius/tracks.step));
@@ -758,12 +820,13 @@ void Mission::DamageBuilding(std::size_t index, int damage, std::optional<Vec3> 
 		ScatterPlastik(b,impact,remaining-b.Salvage());
 		return;
 	}
-	const int cycle = b.passage.tick;
+	const int cycle = b.door ? b.door->tick : b.passage.tick;
 	DestroyPassage(b);
 	if (b.gunner) Release(*b.gunner);
 	auto& force = armies[unsigned(b.side)];
 	map.physics.remove_kinematic_box(b.body);
 	if (b.type==Structure::Wall) walls.Remove(b.point);
+	if (b.door) RemoveDoor(b);
 	if (b.type==Structure::Depot) --force.depotsBuilt;
 	bool upgraded = false;
 	if (b.Production())
@@ -824,7 +887,9 @@ void Mission::Strike(Team attacker, std::optional<std::size_t> body, Vec3 hit, i
 		// Measure splash from the nearest wall, not the center of a large factory.
 		const auto local = hit-b.point;
 		const float r = b.Radius();
-		const Vec3 delta = Vec3{std::clamp(local.x,-r,r),std::clamp(local.y,0.f,b.Height()),std::clamp(local.z,-r,r)}-local;
+		const auto nearest = b.door ? b.door->Nearest(local,b.facing) :
+			Vec3{std::clamp(local.x,-r,r),std::clamp(local.y,0.f,b.Height()),std::clamp(local.z,-r,r)};
+		const auto delta = nearest-local;
 		const float d2 = simplegl::dot(delta,delta);
 		if (d2>blast*blast) continue;
 		std::optional<std::size_t> blocker;
@@ -872,13 +937,15 @@ void Mission::Eliminate(unsigned side)
 	{
 		if (!b.health || unsigned(b.side)!=side) continue;
 		const int remaining = b.Salvage();
+		const int doorTick = b.door ? b.door->tick : 0;
 		b.health = 0;
 		if (b.gunner) Release(*b.gunner);
 		map.physics.remove_kinematic_box(b.body);
 		if (b.type==Structure::Wall) walls.Remove(b.point);
+		if (b.door) RemoveDoor(b);
 		if (b.project) { b.project = 0; continue; }
 		const auto* site = b.Production() ? force.FindSite(std::size_t(&b-buildings.data())) : nullptr;
-		map.Shatter(b.point,Team(side),b.type,b.facing,remaining,b.gun,0,site && site->upgraded,b.wall);
+		map.Shatter(b.point,Team(side),b.type,b.facing,remaining,b.gun,doorTick,site && site->upgraded,b.wall);
 	}
 	if (King()==int(side)) { hill = -1; holdTicks = 0; }
 	// The bank and outstanding orders become neutral salvage, never an

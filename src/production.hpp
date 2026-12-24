@@ -20,7 +20,7 @@ inline constexpr BuildCard buildMenu[]{
 	{"V Garage",6,Structure::Garage}, {"Y Airfield",7,Structure::Airfield},
 	{"N Barracks",8,Structure::Barracks}, {"F Repair",repairButton},
 	{"U AA gun",9,Structure::Turret}, {"I Tower",11,Structure::Tower},
-	{"O Pillbox",12,Structure::Pillbox}, {"L Wall",13,Structure::Wall}, {"K Hill HQ",14,Structure::HQ},
+	{"O Pillbox",12,Structure::Pillbox}, {"L Wall",13,Structure::Wall}, {"B Door",17,Structure::Door}, {"K Hill HQ",14,Structure::HQ},
 	{"Tab Drive",5}
 };
 

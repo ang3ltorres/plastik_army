@@ -45,6 +45,10 @@ public:
 	std::array<BuildingModel,unsigned(Structure::HQ)+1> structures;
 	std::array<BuildingModel,2> junctions;
 	void LoadWalls(simplegl::Renderer3D& renderer, const std::string& path);
+	std::array<simplegl::AnimationClip,2> doorClips;
+	void LoadDoor(simplegl::Renderer3D& renderer, const std::string& path);
+	void DrawDoor(const DrawContext& context, simplegl::Vec3 point, simplegl::Color tint, unsigned axis,
+		float tick, bool closing = false, bool ghost = false, float rise = 1) const;
 	const BuildingModel& WallModel(unsigned count) const;
 	void DrawWall(const DrawContext& context, simplegl::Vec3 point, simplegl::Color tint,
 		WallGrid::Mask shape, bool ghost, float rise = 1) const;

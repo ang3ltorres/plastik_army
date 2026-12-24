@@ -4,6 +4,8 @@
 #include <array>
 
 enum class Team { Green, Tan, Blue, Gray };
+// Bit zero is reserved for solid terrain on the navigation grid.
+constexpr unsigned Access(Team team) { return 2u<<unsigned(team); }
 // Indexed by physical base, in the same order on every peer.
 using BaseTeams = std::array<Team, 4>;
 inline constexpr BaseTeams default_teams{Team::Green, Team::Tan, Team::Blue, Team::Gray};

@@ -246,9 +246,11 @@ simplegl::Rect Game::BuildingBox(const Building& b) const
 {
 	const float r = b.Radius();
 	Vec2 low{1e6f,1e6f}, high{-1e6f,-1e6f};
-	for (float x : {-r,r}) for (float z : {-r,r}) for (float y : {0.f,b.Height()})
+	const auto axis = b.type==Structure::Door ? WallGrid::Direction(b.facing) : Vec3{1,0,0};
+	const float depth = b.type==Structure::Door ? .85f : r;
+	for (float x : {-r,r}) for (float z : {-depth,depth}) for (float y : {0.f,b.Height()})
 	{
-		const auto p = b.point+Vec3{x,y,z};
+		const auto p = b.point+Vec3{x*axis.x-z*axis.z,y,x*axis.z+z*axis.x};
 		if (strategy.Depth(p)<1) return {};
 		const auto screen = Project(p);
 		low = {std::min(low.x,screen.x),std::min(low.y,screen.y)};
@@ -280,7 +282,7 @@ int Game::PickProject(Vec2 cursor) const
 		if (job.side!=mission.Side() || !strategy.Scale(job.point)) continue;
 		const auto p = SiteMarker(job);
 		if (Contains({p.x-24,p.y-2,48,11},cursor) ||
-			Contains(BuildingBox({job.point,int(job.side),job.type}),cursor)) return id;
+			Contains(BuildingBox({job.point,int(job.side),job.type,job.turns}),cursor)) return id;
 	}
 	return 0;
 }
@@ -340,6 +342,26 @@ Construction Game::PlacementPlan(Vec3 point) const
 {
 	const auto type = debug.Building() ? debug.Card().type : PlacementType();
 	if (type==Structure::Wall) return WallPlan(point);
+	if (type==Structure::Door)
+	{
+		const unsigned side = debug.Building() ? debug.side : mission.Side();
+		// At a low camera angle a click on a bag lands behind the wall
+		// on the ground plane. Pick the projected wall in that case.
+		if (!mission.walls.Friendly(Snap(point,type),side))
+		{
+			const auto cursor = Project(map.yard.Surface(point));
+			float nearest = 1e6f;
+			for (const auto& b : mission.buildings)
+			{
+				if (!b.Ready() || unsigned(b.side)!=side || b.type!=Structure::Wall ||
+					!Contains(BuildingBox(b),cursor)) continue;
+				const auto q = Project(b.point+Vec3{0,b.Height()*.5f,0});
+				const float d = std::hypot(cursor.x-q.x,cursor.y-q.y);
+				if (d<nearest) { nearest = d; point = b.point; }
+			}
+		}
+		return mission.PlanDoor(side,point);
+	}
 	return {type,map.yard.Surface(Snap(point,type)),rotation,0,1,debug.Building() ? debug.side : mission.Side()};
 }
 
@@ -425,6 +447,7 @@ void Game::CommandAction(int button, bool append)
 	case 11: placement = Placement::Tower; break;
 	case 12: placement = Placement::Pillbox; break;
 	case 13: placement = Placement::Wall; break;
+	case 17: placement = Placement::Door; break;
 	case 14: Submit({append ? Action::QueueBuild : Action::Build,int(Structure::HQ),0}); break;
 	case 10:
 		SelectGroup(64,false);
@@ -590,6 +613,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 		break;
 	case SDL_SCANCODE_K: CommandAction(14,mods & SDL_KMOD_SHIFT); break;
 	case SDL_SCANCODE_L: CommandAction(13); break;
+	case SDL_SCANCODE_B: CommandAction(17); break;
 	case SDL_SCANCODE_M:
 		strategy.Stop();
 		strategy.center = Yard::summit;
@@ -798,7 +822,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 	{
 		if (event.button.button == SDL_BUTTON_LEFT)
 		{
-			const auto point = Unproject(mouse);
+			const auto point = placement==Placement::Door ? PlacementPlan(Unproject(mouse)).point : Unproject(mouse);
 			if (placement==Placement::Wall)
 			{
 				wallStart = Snap(point,Structure::Wall);

@@ -87,7 +87,10 @@ public:
 	};
 
 	ArmyMen(simplegl::PhysicsWorld& world, simplegl::Vec3 start, Team assigned_team) :
-		character(world, start, StanceFor(Motion::Standing).capsule), team(assigned_team), spawn(start) {}
+		character(world, start, StanceFor(Motion::Standing).capsule), team(assigned_team), spawn(start)
+	{
+		character.set_collision_groups(Access(team));
+	}
 	[[nodiscard]] static Stance StanceFor(Motion motion) noexcept;
 	[[nodiscard]] bool TrySetMotion(Motion next);
 

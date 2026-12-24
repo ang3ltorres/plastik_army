@@ -50,10 +50,10 @@ struct FormationRoutes
 	std::array<int,Mission::squad> cells;
 	unsigned count{};
 
-	int Add(const NavigationGrid& grid, simplegl::Vec3 point)
+	int Add(const NavigationGrid& grid, simplegl::Vec3 point, unsigned pass)
 	{
 		for (unsigned i=0;i<count;++i)
-			if (grid.ClearSegment(grid.Position(cells[i]),point)) return cells[i];
+			if (grid.ClearSegment(grid.Position(cells[i]),point,pass)) return cells[i];
 		return cells[count++] = grid.Index(point);
 	}
 };
@@ -76,6 +76,7 @@ void Game::Formation(int side, Command command)
 	if (!n) { m.Notify("Select troops first"); return; }
 	int slot = 0, vehicleSlot = 0;
 	FormationRoutes outbound[2], inbound[2];
+	const auto pass = Access(Team(side));
 	for (int i=side*Mission::squad; i<(side+1)*Mission::squad; ++i)
 	{
 		auto& u = m.roster[unsigned(i)];
@@ -102,14 +103,14 @@ void Game::Formation(int side, Command command)
 		const bool contact = tank && u.tank->Robot() && (structure>=0 || focus>=0);
 		if (contact) offset = {};
 		const auto target = contact && structure>=0 ? m.buildings[unsigned(structure)].point : point+offset;
-		u.order = {m.Ground(target,tank),patrol ? m.Ground(u.Position(),tank) : u.Position(),focus,patrol,true};
+		u.order = {m.Ground(target,tank,pass),patrol ? m.Ground(u.Position(),tank,pass) : u.Position(),focus,patrol,true};
 		// Preserve the formation while chasing a moving focus target.
 		if (focus>=0 && !patrol) u.order.anchor = offset;
 		if (n>1 && (!tank || !u.tank->Airborne()))
 		{
 			const auto& grid = tank ? m.tracks : map.navigation;
-			u.order.approach = outbound[tank].Add(grid,u.order.goal);
-			if (patrol) u.order.returnApproach = inbound[tank].Add(grid,u.order.anchor);
+			u.order.approach = outbound[tank].Add(grid,u.order.goal,pass);
+			if (patrol) u.order.returnApproach = inbound[tank].Add(grid,u.order.anchor,pass);
 		}
 		u.order.structure = structure;
 		if (tank) u.tank->patrol.target = u.Position();

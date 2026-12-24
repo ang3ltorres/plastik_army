@@ -31,13 +31,13 @@ Pickup Mission::Stock(int id) const
 // side. Look at all reachable cells along the perimeter. A single cached
 // distance field from the truck covers every source and depot considered.
 static constexpr int anyRoute = std::numeric_limits<NavigationGrid::Distance>::max()-1;
-static std::optional<Vec3> Approach(NavigationGrid& grid, Vec3 from, Pickup target, int hops = anyRoute)
+static std::optional<Vec3> Approach(NavigationGrid& grid, Vec3 from, Pickup target, unsigned pass, int hops = anyRoute)
 {
 	if (target.Distance(from)<=7.5f) return from;
 	const auto span = target.half+Vec3{7.5f,0,7.5f};
 	const int a = grid.Index(target.point-span), b = grid.Index(target.point+span);
-	const int origin = grid.Index(grid.NearestOpen(from));
-	const auto& routes = grid.Distances(origin);
+	const int origin = grid.Index(grid.NearestOpen(from,pass));
+	const auto& routes = grid.Distances(origin,pass);
 	std::optional<Vec3> best;
 	float nearest = 1e8f;
 	for (int z=a/grid.width;z<=b/grid.width;++z)
@@ -107,7 +107,8 @@ static std::optional<Lane> DepotLane(Mission& m, const Building& depot, Vec3 fro
 	auto& grid = m.tracks;
 	const auto center = depot.point+Front(depot.facing)*4;
 	const auto right = Front(depot.facing+1);
-	const auto& routes = grid.Distances(grid.Index(grid.NearestOpen(from)));
+	const auto pass = Access(Team(depot.side));
+	const auto& routes = grid.Distances(grid.Index(grid.NearestOpen(from,pass)),pass);
 	const auto gate = [&](float sign) -> std::optional<Vec3> {
 		// The truck grid includes the depot's own turning clearance.
 		// Use the tighter grid for the last straight stretch to its deck.
@@ -132,7 +133,7 @@ static std::optional<Lane> DepotLane(Mission& m, const Building& depot, Vec3 fro
 	// the final alignment with the deck when a gate is offset by cover.
 	const auto length = [&](Vec3 p) {
 		const auto road = from-p, deck = center-p;
-		const float approach = grid.ClearSegment(from,p) ? std::hypot(road.x,road.z) :
+		const float approach = grid.ClearSegment(from,p,pass) ? std::hypot(road.x,road.z) :
 			float(routes[unsigned(grid.Index(p))])*grid.step;
 		return approach+std::hypot(deck.x,deck.z);
 	};
@@ -205,14 +206,14 @@ Pickup Mission::FindPickup(Tank& truck, bool manual)
 			{
 				if (toppingUp) return;
 				const float cost = std::sqrt(distance)+float(risk)*55;
-				if (cost<contested && Approach(tracks,here,candidate))
+				if (cost<contested && Approach(tracks,here,candidate,Access(truck.team)))
 				{
 					contested = cost;
 					truck.haul.escort = candidate.id;
 				}
 				return;
 			}
-			if (!Approach(tracks,here,candidate,maxHops)) return;
+			if (!Approach(tracks,here,candidate,Access(truck.team),maxHops)) return;
 		}
 		best = distance;
 		result = candidate;
@@ -401,7 +402,7 @@ void Mission::Haul(SquadMember& driver)
 	}
 	if (!manual && !driver.order.commanded && !h.progress)
 	{
-		const auto bay = Approach(tracks,here,source);
+		const auto bay = Approach(tracks,here,source,Access(truck.team));
 		if (!bay) { h.assigned = h.source = 0; h.retry = ticks+30; return; }
 		driver.order = {*bay};
 		driver.order.commanded = true;

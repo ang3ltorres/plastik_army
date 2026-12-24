@@ -92,7 +92,7 @@ public:
 	simplegl::Vec2 dragStart{}, mouse{};
 	StrategyCamera strategy;
 	CameraFlight flight;
-	enum class Placement { None, Depot, Clinic, AmmoTent, Wall, Turret, Tower, Pillbox, Garage, Airfield, Barracks };
+	enum class Placement { None, Depot, Clinic, AmmoTent, Wall, Door, Turret, Tower, Pillbox, Garage, Airfield, Barracks };
 	int selectedProject{};
 	std::vector<const ProductionSite*> factories;
 	// Received building IDs are independent of the local player's selection.

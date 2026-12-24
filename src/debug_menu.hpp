@@ -20,7 +20,7 @@ struct DebugMenu
 		{Structure::Clinic,"Medical tent"}, {Structure::AmmoTent,"Ammo tent"},
 		{Structure::Tower,"Guard tower"}, {Structure::Turret,"AA gun"},
 		{Structure::Pillbox,"Pillbox"}, {Structure::Wall,"Wall"},
-		{Structure::HQ,"Hill HQ"}
+		{Structure::HQ,"Hill HQ"}, {Structure::Door,"Door"}
 	};
 	static constexpr const char* tabs[]{"Troops","Fleet","Buildings"};
 	static constexpr float left = 16, width = 276, teamWidth = width/4, tabWidth = width/3;
@@ -53,7 +53,7 @@ struct DebugMenu
 	simplegl::Rect Box(unsigned i) const
 	{
 		if (tab!=Tab::Buildings) return {left+3,211+27*float(i),width-6,25};
-		const auto span = i+1==std::size(buildings) ? width : width/2;
+		const auto span = std::size(buildings)%2 && i+1==std::size(buildings) ? width : width/2;
 		return {left+3+width/2*float(i%2),211+35*float(i/2),span-6,32};
 	}
 };

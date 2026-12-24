@@ -132,7 +132,12 @@ Mission::Mission(Map& world, unsigned count) :
 void Mission::ConfigureTeams(bool grouped)
 {
 	coop = grouped;
-	for (unsigned i=0;i<pilots.size();++i) pilots[i]->team = Team(coop ? i/4 : i%4);
+	for (unsigned i=0;i<pilots.size();++i)
+	{
+		auto& player = *pilots[i];
+		player.team = Team(coop ? i/4 : i%4);
+		player.character.set_collision_groups(Access(player.team));
+	}
 }
 
 void Mission::SetParticipants(unsigned mask)
@@ -185,11 +190,11 @@ void Mission::Notify(std::string message)
 	noticeTime = 2.8f;
 }
 
-Vec3 Mission::Ground(Vec3 point, bool tank) const
+Vec3 Mission::Ground(Vec3 point, bool tank, unsigned pass) const
 {
 	const auto& grid = tank ? tracks : map.navigation;
 	point.y = 0;
-	return grid.NearestOpen(point);
+	return grid.NearestOpen(point,pass);
 }
 
 // Control borrows a soldier's combat state. Only one capsule can be live at a time.
@@ -468,9 +473,9 @@ std::optional<Vec3> Mission::ExitPoint(const ProductionSite& site, std::optional
 			const auto cell = unsigned(grid.Index(pad));
 			if (!Yard::Contains(pad) || grid.blocked[cell] || map.navigation.blocked[unsigned(map.navigation.Index(door))] ||
 				!map.navigation.ClearSegment(door,pad) || !YardClear(pad,clearance)) continue;
-			if (!flying && !grid.ClearSegment(pad,site.rally))
+			if (!flying && !grid.ClearSegment(pad,site.rally,Access(Team(building.side))))
 			{
-				if (!routes) routes = &grid.Distances(grid.Index(site.rally));
+				if (!routes) routes = &grid.Distances(grid.Index(site.rally),Access(Team(building.side)));
 				if ((*routes)[cell]==std::numeric_limits<NavigationGrid::Distance>::max()) continue;
 			}
 			if (!vehicle) return pad+Vec3{0,.05f,0};
@@ -646,7 +651,14 @@ void Mission::ClearLane(int index, Vec3 travel)
 static bool BuildingSight(const Map& map, Vec3 eye, const Building& target,
 	std::span<const std::size_t> excluded, Vec3& aim)
 {
-	const auto delta = target.point+Vec3{0,target.Height()*.6f,0}-eye;
+	auto delta = target.point+Vec3{0,target.Height()*.6f,0}-eye;
+	if (target.door && target.door->Open())
+	{
+		// Aim at the nearer drive housing instead of firing down the empty lane.
+		const auto axis = WallGrid::Direction(target.facing);
+		const float housing = (Door::span+Door::opening)*.5f*Door::Stretch(target.facing);
+		delta = delta+axis*std::copysign(housing,dot(eye-target.point,axis));
+	}
 	std::optional<std::size_t> body;
 	if (!map.physics.cast_ray(eye,delta,&body,excluded) || body!=target.body) return false;
 	aim = delta;
@@ -789,17 +801,18 @@ void Mission::Act(int index)
 	const int approach = order.Yielding() ? -1 : order.approach;
 	if (Captain(index) && !order.patrol && order.escort<0 && order.focus<0 && order.structure<0 && distance<.9f && !(tank && tank->Airborne()))
 		order.commanded = false;
+	const auto pass = Access(unit.team);
 	if (tank)
 	{
 		auto& path = tank->patrol;
 		if (tank->kind==VehicleKind::Plane) path.target = goal;
 		else if (distance < 1) path.target = feet;
 		else if (tank->Airborne()) path.target = goal;
-		else if (Range(path.target,feet) < 0.2f || goal!=path.routeGoal || !tracks.ClearSegment(feet,path.target))
+		else if (Range(path.target,feet) < 0.2f || goal!=path.routeGoal || !tracks.ClearSegment(feet,path.target,pass))
 		{
 			// A human driver can park closer to the wall than AI turn clearance.
-			path.target = tracks.blocked[unsigned(tracks.Index(feet))] ?
-				Ground(feet,true) : tracks.Waypoint(feet,goal,approach);
+			path.target = tracks.Blocked(unsigned(tracks.Index(feet)),pass) ?
+				tracks.NearestOpen(feet,pass) : tracks.Waypoint(feet,goal,approach,pass);
 			path.routeGoal = goal;
 		}
 		if (!tank->Airborne() && !order.Yielding() && distance>=1) ClearLane(index,path.target-feet);
@@ -816,7 +829,7 @@ void Mission::Act(int index)
 		else
 		{
 			const float speed = ArmyMen::StanceFor(motion).move_speed;
-			unit.brain.Navigate(map.navigation,feet,goal,motion==Motion::Running ? speed*unit.pace : speed,approach);
+			unit.brain.Navigate(map.navigation,feet,goal,motion==Motion::Running ? speed*unit.pace : speed,approach,pass);
 			const auto v = unit.brain.velocity;
 			if (!order.Yielding()) ClearLane(index,v);
 			if (simplegl::dot(v,v)>.0001f)
@@ -996,6 +1009,7 @@ void Mission::Tick(float dt)
 	++ticks;
 	noticeTime -= dt;
 	map.shots.clear();
+	UpdateDoors();
 	for (auto& building : buildings)
 	{
 		if (!building.Ready()) continue;

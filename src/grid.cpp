@@ -92,6 +92,21 @@ void Game::DrawGrid(const Construction& plan, Color color)
 		grid(plan.Section(i),half,Cells(type),color,2);
 	}
 	if (type==Structure::Wall) return;
+	if (type==Structure::Door)
+	{
+		const auto axis = WallGrid::Direction(plan.turns);
+		const auto normal = simplegl::cross(axis,{0,1,0});
+		for (float sign : {-1.f,1.f})
+		{
+			const auto at = point+WallGrid::step[plan.turns]*(cellSize*sign);
+			square(at,half,fill);
+			grid(at,half,1,color,2);
+			const auto tip = point+normal*(5*sign);
+			line(point,tip,color,3);
+			for (float d : {-1.f,1.f}) line(tip,tip-normal*(1.6f*sign)+axis*d,color,3);
+		}
+		return;
+	}
 	const auto facing = Facing(plan.side,plan.turns);
 	const auto front = Front(facing), side = Front(facing+1);
 	const float reach = type>=Structure::Garage ? 14.f : half+2;

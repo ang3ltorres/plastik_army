@@ -14,11 +14,15 @@ struct NavigationGrid
 	using Distance = std::uint16_t;
 
 	void Block(Point center, Point half, float margin);
-	bool ClearSegment(Point start, Point goal) const;
-	Point Waypoint(Point start, Point goal, int approach = -1);
-	Point RouteGoal(Point goal, int approach) const;
-	Point NearestOpen(Point point) const;
-	const std::vector<Distance>& Distances(int destination);
+	// Solid cells use bit zero. A door adds its owner's bit, so a route
+	// through it belongs only to agents carrying the corresponding pass.
+	unsigned passes{};
+	bool Blocked(unsigned cell, unsigned pass = 0) const { return blocked[cell] & ~pass; }
+	bool ClearSegment(Point start, Point goal, unsigned pass = 0) const;
+	Point Waypoint(Point start, Point goal, int approach = -1, unsigned pass = 0);
+	Point RouteGoal(Point goal, int approach, unsigned pass = 0) const;
+	Point NearestOpen(Point point, unsigned pass = 0) const;
+	const std::vector<Distance>& Distances(int destination, unsigned pass = 0);
 	int Index(Point p) const;
 	Point Position(int index) const;
 
@@ -49,5 +53,5 @@ struct Agent
 	float stalled{};
 	bool jump{};
 
-	void Navigate(NavigationGrid& grid, simplegl::Vec3 start, simplegl::Vec3 goal, float speed, int approach);
+	void Navigate(NavigationGrid& grid, simplegl::Vec3 start, simplegl::Vec3 goal, float speed, int approach, unsigned pass = 0);
 };

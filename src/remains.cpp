@@ -454,7 +454,13 @@ void Map::Shatter(Vec3 point, Team team, Structure type, unsigned facing, int wo
 	effect.worth = worth;
 	effect.partCount = model.islands;
 	std::array<Mat4,BuildingModel::maxParts> pose{};
-	if (cycle) MachinePose(type,pose,float(cycle));
+	if (type==Structure::Door)
+	{
+		const auto& clip = doorClips[0];
+		if (cycle>=Door::duration) std::copy_n(clip.frames.end()-Door::parts,Door::parts,pose.begin());
+		else clip.sample(clip.duration*float(cycle)/Door::duration,std::span(pose).first(Door::parts));
+	}
+	else if (cycle) MachinePose(type,pose,float(cycle));
 	std::array<DebrisPart,10> parts;
 	for (unsigned i=0;i<effect.partCount;++i)
 	{
@@ -472,6 +478,20 @@ void Map::Shatter(Vec3 point, Team team, Structure type, unsigned facing, int wo
 		}
 		const auto& box = model.bounds[i];
 		const auto center = (box.min+box.max)*.5f;
+		if (type==Structure::Door)
+		{
+			// Preserve the visible panel width and center as the slider breaks.
+			const float width = pose[i].values[0]*Door::Stretch(facing);
+			auto at = Offset(pose[i]*translation(center));
+			at.x *= Door::Stretch(facing);
+			part.pose = Door::Frame(point,facing)*translation(at);
+			part.half_extent = (box.max-box.min)*.5f;
+			part.half_extent.x *= width;
+			effect.transforms[i] = simplegl::scaling({width,1,1})*translation(center*-1);
+			part.velocity = (Offset(part.pose)-point)*1.1f+Scatter(debrisRandom,2.f)+Vec3{0,6,0};
+			part.spin = Scatter(debrisRandom,6.f);
+			continue;
+		}
 		part.pose = translation(point)*Orientation(facing)*pose[i]*model.PartPose(i,gun)*translation(center);
 		part.half_extent = (box.max-box.min)*.5f;
 		for (auto* extent : {&part.half_extent.x,&part.half_extent.y,&part.half_extent.z})

@@ -57,7 +57,7 @@ static void RefreshTentField(const Mission& mission, int side, Structure type, N
 		const unsigned cell = grid.queue[head];
 		for (unsigned next : {cell-1,cell+1,cell-stride,cell+stride})
 		{
-			if (grid.blocked[next] || dest[next]!=unreachable) continue;
+			if (grid.Blocked(next,Access(Team(side))) || dest[next]!=unreachable) continue;
 			dest[next] = dest[cell];
 			grid.queue[tail++] = std::uint16_t(next);
 		}
@@ -73,7 +73,7 @@ static std::optional<Vec3> GroundGoal(Mission& m, SquadMember& member, Structure
 		(member.tank ? force.groundAmmo : force.footAmmo);
 	if (field.version!=grid.version) RefreshTentField(m,int(side),type,grid,field);
 	if (field.destination.empty()) return {};
-	const auto from = grid.Index(grid.NearestOpen(member.Position()));
+	const auto from = grid.Index(grid.NearestOpen(member.Position(),Access(Team(side))));
 	const auto goal = field.destination[unsigned(from)];
 	if (goal>=grid.blocked.size()) return {};
 	return grid.Position(goal);

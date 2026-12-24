@@ -469,6 +469,7 @@ def tents(art, output):
 
 
 def convert(source, output):
+    from door import export_door
     output.mkdir(parents=True,exist_ok=True)
     def army(name):
         return Model(source/'army/art'/('army_'+name+'.god'))
@@ -484,6 +485,7 @@ def convert(source, output):
     mesh.save(output/'generator.glb')
 
     export_defenses(source/'army/art',output)
+    export_door(Mesh(),source.parents[1],output/'door.glb')
     tents(source.parents[1]/'worlds/yard.x/art/tent',output)
     fieldworks(source/'army/art',output)
     deposits(source,output)

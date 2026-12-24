@@ -93,7 +93,8 @@ void Mission::Fuses()
 			if (!b.health || b.side==int(bot.team)) continue;
 			const auto delta = b.point-at;
 			const float r = b.Radius();
-			const Vec3 edge{delta.x-std::clamp(delta.x,-r,r),delta.y+std::min(1.45f,b.Height()*.6f),
+			const auto edge = b.door ? delta+b.door->Nearest(at-b.point,b.facing) :
+				Vec3{delta.x-std::clamp(delta.x,-r,r),delta.y+std::min(1.45f,b.Height()*.6f),
 				delta.z-std::clamp(delta.z,-r,r)};
 			const auto d2 = dot(edge,edge);
 			if (d2>nearest) continue;

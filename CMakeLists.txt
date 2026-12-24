@@ -32,6 +32,8 @@ add_executable(plastik_army
     src/economy.cpp
     src/buildings.cpp
     src/walls.cpp
+    src/doors.cpp
+    src/door_model.cpp
     src/passage.cpp
     src/camera.cpp
     src/grid.cpp
@@ -88,6 +90,22 @@ foreach(variant 01 02 03)
     list(APPEND game_assets "sfx_bullet_impact_${variant}.wav" "sfx_armymen_hurt_${variant}.wav")
 endforeach()
 set(staged_assets)
+# Prefer the editable GLB. The offline converter can also build it from
+# the local crate texture using the same tooling as the other RTS assets.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/assets/door.glb")
+    list(APPEND game_assets door.glb)
+else()
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    set(door_asset "${game_runtime_dir}/assets/door.glb")
+    add_custom_command(
+        OUTPUT "${door_asset}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${game_runtime_dir}/assets"
+        COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/door.py" "${door_asset}"
+        DEPENDS tools/door.py tools/rts_assets.py assets/ripp/army_men_rts/extracted/base.x/objects/army/art/props/army_crate.tga
+        VERBATIM
+    )
+    list(APPEND staged_assets "${door_asset}")
+endif()
 foreach(asset IN LISTS game_assets)
     set(source "${CMAKE_CURRENT_SOURCE_DIR}/assets/${asset}")
     set(destination "${game_runtime_dir}/assets/${asset}")

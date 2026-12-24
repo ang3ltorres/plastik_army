@@ -22,7 +22,7 @@ void DrivingGrid::Add(unsigned index, const Building& building)
 	// Index by every tile a driver's pivot could occupy at contact.
 	// Even the tank's farthest hull corner lies within five metres.
 	const auto p = building.point;
-	const float reach = HalfFootprint(building.type)+6;
+	const float reach = (building.door ? building.Radius() : HalfFootprint(building.type))+6;
 	for (auto z=Tile(p.z-reach);z<=Tile(p.z+reach);++z)
 		for (auto x=Tile(p.x-reach);x<=Tile(p.x+reach);++x)
 			cells[z*width+x].push_back(index);
@@ -88,11 +88,24 @@ struct Chassis
 	}
 };
 
-static void CheckBuilding(Contact& hit, const Chassis& hull, Vec3 next, const Building& b, const Mission& mission)
+static void CheckBuilding(Contact& hit, const Chassis& hull, Vec3 next, const Building& b, const Mission& mission, Team team)
 {
 	const auto delta = next-b.point;
-	const float reach = HalfFootprint(b.type)+6;
+	const float reach = (b.door ? b.Radius() : HalfFootprint(b.type))+6;
 	if (std::abs(delta.x)>reach || std::abs(delta.z)>reach) return;
+	if (b.door)
+	{
+		const auto axis = WallGrid::Direction(b.facing);
+		const float scale = Door::Stretch(b.facing);
+		if (b.side!=int(team) || !b.door->Open())
+			hull.Check(hit,next,b.point,axis,Door::opening*scale,Door::panelDepth);
+		for (float sign : {-1.f,1.f})
+		{
+			const auto post = b.point+axis*((Door::span+Door::opening)*.5f*scale*sign);
+			hull.Check(hit,next,post,axis,(Door::span-Door::opening)*.5f*scale,Door::postDepth);
+		}
+		return;
+	}
 	const auto front = Front(b.facing), right = Front(b.facing+1);
 	if (b.type==Structure::Depot)
 	{
@@ -178,12 +191,12 @@ void DrivingGrid::Drive(const Mission& mission, Tank& tank, unsigned keys, float
 		// an adjacent section must not push the bumper back along a seam.
 		Contact hit;
 		for (auto index : nearby)
-			CheckBuilding(hit,hull,next,mission.buildings[index],mission);
+			CheckBuilding(hit,hull,next,mission.buildings[index],mission,tank.team);
 		if (!hit.depth) break;
 		if (pass==3) return;
 		next = next+hit.normal*(hit.depth+.001f);
 		if (nearby.size()==1 && mission.buildings[nearby[0]].type!=Structure::Wall &&
-			mission.buildings[nearby[0]].type!=Structure::Depot) break;
+			mission.buildings[nearby[0]].type!=Structure::Depot && !mission.buildings[nearby[0]].door) break;
 	}
 	if (!steering && std::abs(next.x-path.position.x)+std::abs(next.z-path.position.z)<.00002f) return;
 	next = map.yard.Surface(next);
