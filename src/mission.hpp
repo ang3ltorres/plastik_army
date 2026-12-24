@@ -226,6 +226,7 @@ struct Force
 	int plastik = 400, kills{}, delivered{}, recycled{}, trips{};
 	bool eliminated{};
 	int trained{}, mineAlert{};
+	unsigned deployments{}; // Varies the exit lane, including free and debug units.
 	float sargeWait{};
 	int strength = 3, depotsBuilt{}, purchases{}, builders{};
 	// Keep references stable as more factories open. Vacant slots are reused

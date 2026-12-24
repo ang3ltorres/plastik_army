@@ -43,6 +43,7 @@ static void checks(Game& game)
 		{
 			const auto side = i/Mission::squad;
 			assert(m.armies[side].strength==4 && m.armies[side].depotsBuilt==1 && m.armies[side].plastik==400);
+			assert(!m.armies[side].trained && m.armies[side].deployments==1);
 			assert(m.armies[side].sites[3].built && !m.armies[side].sites[0].built);
 			assert(m.buildings[side].type==Structure::Depot && unsigned(m.buildings[side].side)==side);
 			assert(member.soldier->equipped_weapon==Weapon::Sidearm);
@@ -97,7 +98,7 @@ static void checks(Game& game)
 	m.Recruit(0);
 	assert(m.armies[0].plastik==360);
 	for (int i=0;i<750;++i) game.MissionStep(1.f/60);
-	assert(unit.Active() && m.armies[0].strength==4 && m.armies[0].trained==2);
+	assert(unit.Active() && m.armies[0].strength==4 && m.armies[0].trained==1);
 	for (int i=0;i<1120;++i) game.MissionStep(1.f/60);
 	assert(unit.Active() && unit.health==4);
 	m.armies[0].plastik = 85;

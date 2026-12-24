@@ -636,3 +636,9 @@ Across 85 matches all games resolved within 31 minutes. The median was 13:04. 33
 ### 2026-12-24 · LAN commander handoff
 
 Added a three-process loopback scenario. The first test sent a random seed in the welcome packet before assigning a fixed one, and the existing checksum caught the discrepancy. Assigning the seed before polling fixed the test. Blue's first 7,200 ticks ran under the computer. The guest replayed them, took Sarge, then disconnected on tick 9,001. The AI took over and won on tick 26,138. Both permanent peers reported 3,770 PLASTIK through forward depots. Repeated the match and ran the 7,201 and 4,801 tick eight-process exercises. All checks ran with audio muted on the same PC.
+
+### 2026-12-24 · Conquest briefing and results
+
+The briefing now identifies King of the Hill as the map and shows the HQ objective, team shortcuts and truck controls separately. The final tally previously credited every army with training its free truck. Paid production now updates the tally once on deployment. The separate deployment count preserves factory exit choices. Upgrades and debug spawns do not add recruits. New comparisons should allow for one less trained unit per army when comparing with older CSVs.
+
+All 104 Release checks passed. The eight-process tests and the live takeover passed on protocol `0x434e5133`. A muted Xvfb launch covered briefing, play, Sarge, return, pause and resume. The direct gnome capture showed 206 left and 34 aboard on the first pass, then full removal at tick 5,915.

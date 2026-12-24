@@ -471,7 +471,7 @@ std::optional<Vec3> Mission::ExitPoint(const ProductionSite& site, std::optional
 	const float reach = vehicle ? 14.f : 8.f;
 	std::array<float,13> offsets{0,2,-2,4,-4,6,-6,8,-8,10,-10,12,-12};
 	if (building.type==Structure::Barracks) offsets[0] = -3.f;
-	else if (!vehicle) std::swap(offsets[0],offsets[unsigned(armies[unsigned(building.side)].trained)%7]);
+	else if (!vehicle) std::swap(offsets[0],offsets[armies[unsigned(building.side)].deployments%7]);
 	std::optional<Vec3> slope;
 	const std::vector<NavigationGrid::Distance>* routes = nullptr;
 	for (unsigned turn : {0u,1u,3u,2u})
@@ -532,6 +532,7 @@ void Mission::Deliver(unsigned side, ProductionSite& site, float dt)
 		// reserve a different side. Keep that escape route usable.
 		if (dot(*point-b.point,forward)<7) start = b.point+(*point-b.point)*.52f;
 		Enter(*unit,site.building,start,*point);
+		++armies[side].trained;
 	}
 	else
 	{
@@ -1262,6 +1263,6 @@ SquadMember* Mission::Deploy(unsigned side, Recruitment order, Vec3 point, Vec3 
 	}
 	member.enlisted = true;
 	++force.strength;
-	++force.trained;
+	++force.deployments;
 	return &member;
 }

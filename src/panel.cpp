@@ -917,8 +917,9 @@ void Game::DrawPanel(const DrawContext& context)
 	text(76,29,buf);
 	const auto* mode = !m.Strategic() ? "Direct" : cheats ? "F3 Debug" : "Command";
 	text(width-79,6,multiplayer.Online() ? teams[m.Side()] : mode,colors[m.Side()]);
-	if (DebugAllowed()) std::snprintf(buf,sizeof buf,"%d KOs   /   %s",army.kills,DebugMenu::rates[debug.speed].label);
-	else std::snprintf(buf,sizeof buf,"%d KOs",army.kills);
+	const auto* knockout = army.kills==1 ? "KO" : "KOs";
+	if (DebugAllowed()) std::snprintf(buf,sizeof buf,"%d %s   /   %s",army.kills,knockout,DebugMenu::rates[debug.speed].label);
+	else std::snprintf(buf,sizeof buf,"%d %s",army.kills,knockout);
 	text(width-79,29,buf);
 	if (army.sargeWait>0 && m.noticeTime<=0 && m.phase==Phase::Live)
 	{
@@ -997,9 +998,10 @@ void Game::DrawPanel(const DrawContext& context)
 	else if (m.phase != Phase::Live)
 	{
 		rect(0,0,width,640,{9,15,24,147});
-		rect(mid-310,143,620,354,ink);
-		rect(mid-310,143,620,5,gold);
-		title(mid,166,m.Finished() ? m.phase == Phase::Victory ? "VICTORY" :
+		const float top = m.Finished() ? 143.f : 114.f;
+		rect(mid-310,top,620,497-top,ink);
+		rect(mid-310,top,620,5,gold);
+		title(mid,top+21,m.Finished() ? m.phase == Phase::Victory ? "VICTORY" :
 			m.phase == Phase::Defeat ? "DEFEAT" : "DRAW" : "CONQUEST",gold);
 		if (m.Finished())
 		{
@@ -1012,18 +1014,20 @@ void Game::DrawPanel(const DrawContext& context)
 						title(mid,218,buf,colors[i]);
 					}
 			if (survivors!=1) title(mid,218,survivors ? "Your HQ was destroyed" : "All HQs destroyed",paper);
-			std::snprintf(buf,sizeof buf,"Time %d:%02d   /   %d units trained",elapsed/60,elapsed%60,army.trained);
+			std::snprintf(buf,sizeof buf,"Time %d:%02d   /   %d %s trained",elapsed/60,elapsed%60,
+				army.trained,army.trained==1 ? "unit" : "units");
 			text(mid,268,buf,paper);
-			std::snprintf(buf,sizeof buf,"%d KOs   /   %d PLASTIK delivered   /   %d recycled",army.kills,army.delivered,army.recycled);
+			std::snprintf(buf,sizeof buf,"%d %s   /   %d PLASTIK delivered   /   %d recycled",army.kills,knockout,army.delivered,army.recycled);
 			text(mid,314,buf,lime);
 		}
 		else
 		{
-			text(mid,207,"Destroy every enemy HQ. Keep yours standing.",paper);
+			text(mid,171,"Map   /   King of the Hill",paper);
+			text(mid,207,"Destroy every enemy HQ. Keep yours standing.",gold);
 			text(mid,233,"Click a team to see its base. Right click to attack its HQ.",lime);
 			text(mid,269,"Right drag pan   /   Middle orbit   /   M center   /   F4 map");
-			text(mid,294,"8 trucks   /   Right click salvage   /   J auto   /   C Sarge");
-			text(mid,319,"Double click to possess   /   Tab returns to command");
+			text(mid,294,"8 select trucks   /   Right click PLASTIK   /   J auto haul");
+			text(mid,319,"C Sarge   /   Double click to possess   /   Tab to return");
 			text(mid,344,"HQ trains dozers   /   N barracks   /   L walls   /   B door",gold);
 			if (m.phase==Phase::Briefing)
 			{
