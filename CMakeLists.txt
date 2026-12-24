@@ -64,6 +64,18 @@ set_property(SOURCE
     src/camera.cpp src/command.cpp src/panel.cpp
     APPEND PROPERTY COMPILE_OPTIONS $<$<CONFIG:Release>:-O2> $<$<CONFIG:Debug>:-Og>)
 
+# A clean source checkout can compile the game without copying private
+# media. Keep asset staging enabled by default for a local playable build.
+set(PLASTIK_ASSET_DIR "${CMAKE_CURRENT_SOURCE_DIR}/assets" CACHE PATH
+    "Directory containing the private runtime models, fonts and sounds")
+if(NOT IS_DIRECTORY "${PLASTIK_ASSET_DIR}")
+    if(NOT PLASTIK_ASSET_DIR STREQUAL "${CMAKE_CURRENT_SOURCE_DIR}/assets")
+        message(FATAL_ERROR "Missing PLASTIK_ASSET_DIR: ${PLASTIK_ASSET_DIR}")
+    endif()
+    message(STATUS "Source-only build. Configure with PLASTIK_ASSET_DIR to stage playable content.")
+    return()
+endif()
+
 get_target_property(game_runtime_dir plastik_army RUNTIME_OUTPUT_DIRECTORY)
 if(NOT game_runtime_dir)
     set(game_runtime_dir "${CMAKE_CURRENT_BINARY_DIR}")
@@ -102,22 +114,26 @@ endforeach()
 set(staged_assets)
 # Prefer the editable GLB. The offline converter can also build it from
 # the local crate texture using the same tooling as the other RTS assets.
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/assets/door.glb")
+if(EXISTS "${PLASTIK_ASSET_DIR}/door.glb")
     list(APPEND game_assets door.glb)
 else()
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    set(extracted "${PLASTIK_ASSET_DIR}/ripp/army_men_rts/extracted")
     set(door_asset "${game_runtime_dir}/assets/door.glb")
     add_custom_command(
         OUTPUT "${door_asset}"
         COMMAND ${CMAKE_COMMAND} -E make_directory "${game_runtime_dir}/assets"
-        COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/door.py" "${door_asset}"
-        DEPENDS tools/door.py tools/rts_assets.py assets/ripp/army_men_rts/extracted/base.x/objects/army/art/props/army_crate.tga
+        COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/door.py" "${door_asset}" "${extracted}"
+        DEPENDS tools/door.py tools/rts_assets.py "${extracted}/base.x/objects/army/art/props/army_crate.tga"
         VERBATIM
     )
     list(APPEND staged_assets "${door_asset}")
 endif()
 foreach(asset IN LISTS game_assets)
-    set(source "${CMAKE_CURRENT_SOURCE_DIR}/assets/${asset}")
+    set(source "${PLASTIK_ASSET_DIR}/${asset}")
+    if(NOT EXISTS "${source}")
+        message(FATAL_ERROR "Missing private asset ${source}. See docs/TESTING.md.")
+    endif()
     set(destination "${game_runtime_dir}/assets/${asset}")
     add_custom_command(
         OUTPUT "${destination}"

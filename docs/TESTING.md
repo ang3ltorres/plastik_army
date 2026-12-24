@@ -1,6 +1,6 @@
 # Linux development and validation
 
-Use GCC, CMake 3.24 or newer and Unix Makefiles. Put the matching simplegl checkout next to the game or set `-DSIMPLEGL_SOURCE_DIR=/path/to/simplegl`. The game asks simplegl for rendering, physics, networking, audio and text. That project handles its dependencies through CMake. The local game media must already be present. See the conversion notes below.
+Use GCC, CMake 3.24 or newer and Unix Makefiles. Put the matching simplegl checkout next to the game or set `-DSIMPLEGL_SOURCE_DIR=/path/to/simplegl`. The game asks simplegl for rendering, physics, networking, audio and text. That project handles its dependencies through CMake. A clean checkout can compile the source and run `./build/plastik_army --help`. To start a match or run the simulations, provide the private game media in `assets/` or configure with `-DPLASTIK_ASSET_DIR=/absolute/path/to/assets`. Reconfigure when adding the directory after a source-only build. See the conversion notes below.
 
 ```sh
 cmake -S . -B build -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Debug \

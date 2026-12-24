@@ -70,5 +70,5 @@ def export_door(mesh, extracted, output):
 if __name__=='__main__':
     from rts_assets import Mesh
     assets = Path(__file__).resolve().parents[1]/'assets'
-    export_door(Mesh(), assets/'ripp/army_men_rts/extracted',
-                Path(sys.argv[1]) if len(sys.argv)>1 else assets/'door.glb')
+    extracted = Path(sys.argv[2]) if len(sys.argv)>2 else assets/'ripp/army_men_rts/extracted'
+    export_door(Mesh(), extracted, Path(sys.argv[1]) if len(sys.argv)>1 else assets/'door.glb')

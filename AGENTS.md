@@ -7,4 +7,5 @@ Before editing, read `docs/GAME_DESIGN.md`, `docs/ROADMAP.md`, `docs/DEVELOPMENT
 - Keep the 60 Hz mission deterministic across LAN peers. Update the network protocol when command interpretation changes. Run the appropriate simulation cases, both LAN exercises for networking changes and a rendered check for visual changes.
 - Always run the game with `--mute` when testing. The simulation and LAN harnesses use muted games. The audio check mixes into memory.
 - All source and converted third-party media, ROMs, extracted audio, captures and binaries stay local and outside Git. Do not publish them. Keep the conversion procedures and provenance in the testing guide.
+- Use the private `main` branch of simplegl for matching source checkouts. Keep the original local fixture branches local. Use `PLASTIK_ASSET_DIR` when several game checkouts share the private media.
 - Commit verified milestones separately in the affected repositories. Update the development log, relevant guides and precise next steps before handing off.
