@@ -2956,6 +2956,53 @@ static auto Portrait(Game& game, const Marksman& unit)
 	return pixels;
 }
 
+static void SoldierClips(Game& game)
+{
+	using View = SoldierAnimation::View;
+	unsigned gestures = 0;
+	for (unsigned i=0;i<std::size(infantry);++i)
+	{
+		const auto& u = game.map.soldier.uniforms[i];
+		const auto weapon = infantry[i].weapon;
+		SoldierAnimation actor;
+		std::vector<simplegl::Mat4> pose(u.Bind().size()), reference(pose.size());
+		const auto matches = [&](const simplegl::AnimationClip& clip, float t) {
+			clip.sample_clamped(t,reference);
+			for (unsigned j=0;j<pose.size();++j)
+				for (unsigned k=0;k<16;++k)
+					if (std::abs(pose[j].values[k]-reference[j].values[k])>.0001f) return false;
+			return true;
+		};
+		assert(u.idles.size()>=3);
+		for (unsigned j=0;j<u.idles.size();++j)
+		{
+			const auto& clip = u.idles[j];
+			const float middle = clip.duration*.5f;
+			actor.Sample(u,pose,j*17.+middle,Motion::Standing,30,View::World,weapon);
+			assert(matches(clip,middle));
+			++gestures;
+		}
+		// A newly stopped soldier waits for a full gesture. The first-person
+		// body never inherits a full-body gesture or a third-person weapon pose.
+		actor.changed = 17.5;
+		actor.Sample(u,pose,18,Motion::Standing,30,View::World,weapon);
+		assert(matches(u.rest,float(std::fmod(18.,u.rest.duration))));
+		actor.Sample(u,pose,18,Motion::Standing,.1f,View::FirstPerson,weapon);
+		assert(matches(u.rest,float(std::fmod(18.,u.rest.duration))));
+		if (weapon==Weapon::None) continue;
+		actor.aimChanged = 17;
+		actor.Sample(u,pose,18,Motion::Standing,10,View::Aiming,weapon);
+		assert(matches(u.raise,u.raise.duration));
+		actor.Sample(u,pose,18,Motion::Standing,.1f,View::Aiming,weapon);
+		assert(matches(u.fire,.1f));
+		actor.Sample(u,pose,19,Motion::Standing,1.9f,View::Aiming,weapon);
+		assert(matches(u.fire,u.fire.duration));
+		actor.Sample(u,pose,19,Motion::Standing,std::max(.42f,u.fire.duration)+.1f,View::World,weapon);
+		assert(matches(u.lower,.1f));
+	}
+	assert(gestures==32);
+}
+
 static void Specialists(Game& game)
 {
 	auto& m = game.mission;
@@ -4022,6 +4069,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="salvageai") SalvageAI(game);
 	else if (name=="recovery") Recovery(game);
 	else if (name=="rescue") Rescue(game);
+	else if (name=="soldiers") SoldierClips(game);
 	else if (name=="specialists") Specialists(game);
 	else if (name=="scorch") Scorch(game);
 	else if (name=="mines") Mines(game);

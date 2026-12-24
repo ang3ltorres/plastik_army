@@ -731,6 +731,7 @@ void Mission::Act(int index, Targets& targets)
 {
 	auto& member = roster[unsigned(index)];
 	auto& unit = *member.soldier;
+	unit.brain.aiming = false;
 	auto* tank = member.tank;
 	const auto feet = member.Position();
 	// Keep patrol, escort and attack orders intact through the supply trip.
@@ -915,6 +916,7 @@ void Mission::Act(int index, Targets& targets)
 	{
 		unit.brain.facing = heading;
 		unit.brain.turning = true;
+		unit.brain.aiming = true;
 		if (unit.brain.cooldown > 0) return;
 		if (auto shot = unit.FireRifle(eye,aim,true,map.rifle_random,true))
 		{

@@ -21,6 +21,7 @@ def matrix(key):
 class AnimatedModel(Model):
     def __init__(self, path, clips=None):
         self.selected = clips
+        self.palette = None
         super().__init__(path, skinned=True)
 
     def read_skin(self, data, offset):
@@ -109,14 +110,27 @@ class AnimatedModel(Model):
         for i,p in enumerate(self.parents[1:],1):
             world[i] = world[p]@world[i]
         skin = world@self.inverse
+        if self.palette is not None:
+            skin = skin[self.palette]
         matrices = (skin[self.weights[:,:4].astype(int)]*self.weights[:,4:,None,None]).sum(1)
         return (matrices@np.c_[self.v,np.ones(len(self.v))][:,:,None])[:,:3,0]
 
     def write_skeleton(self, doc, accessor, scale):
-        write_skin(doc, accessor, scale, self.names, self.parents, self.bind, self.inverse, self.clips)
+        write_skin(doc, accessor, scale, self.names, self.parents, self.bind, self.inverse, self.clips, self.palette)
+
+    def compact_palette(self):
+        # Keep helper nodes in the animation hierarchy, but only allocate
+        # per-frame matrices for joints that influence the visible mesh.
+        if self.palette is not None:
+            return
+        indices = self.weights[:,:4]
+        active = self.weights[:,4:]>0
+        self.palette = np.unique(indices[active]).astype(int)
+        indices[active] = np.searchsorted(self.palette,indices[active])
+        indices[~active] = 0
 
 
-def write_skin(doc, accessor, scale, names, parents, bind, inverse, clips):
+def write_skin(doc, accessor, scale, names, parents, bind, inverse, clips, joints=None):
     doc['nodes'][0]['skin'] = 0
     doc['scenes'][0]['nodes'].append(1)
     for i,name in enumerate(names):
@@ -127,9 +141,11 @@ def write_skin(doc, accessor, scale, names, parents, bind, inverse, clips):
             joint['children'] = children
         doc['nodes'].append(joint)
     convert = np.diag([scale,scale,-scale,1])
-    inv = convert@inverse@np.linalg.inv(convert)
+    if joints is None:
+        joints = np.arange(len(inverse))
+    inv = convert@inverse[joints]@np.linalg.inv(convert)
     ibm = accessor(inv.transpose(0,2,1),'MAT4')
-    doc['skins'] = [dict(joints=list(range(1,len(inv)+1)),inverseBindMatrices=ibm,skeleton=1)]
+    doc['skins'] = [dict(joints=(joints+1).tolist(),inverseBindMatrices=ibm,skeleton=1)]
     doc['animations'] = []
     for name,(times,keys) in clips.items():
         samplers,channels = [],[]

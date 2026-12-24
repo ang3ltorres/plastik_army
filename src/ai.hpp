@@ -51,6 +51,7 @@ struct Agent
 	unsigned version{};
 	float facing{};
 	bool turning{};
+	bool aiming{}; // Keep the firing stance between bursts while a target is visible.
 	float stalled{};
 	bool jump{};
 

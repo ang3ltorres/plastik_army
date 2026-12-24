@@ -8,7 +8,7 @@ using namespace simplegl;
 
 // Split triangles once at load time. The local body, arms and integrated
 // weapon reuse the exact UVs, skin weights and texture slots of the world unit.
-void Uniform::Split(Renderer3D& renderer, const MeshData& source, bool captain)
+void Uniform::Split(Renderer3D& renderer, const MeshData& source, std::span<const std::string> joints, bool captain)
 {
 	enum Part { Torso, Arms, Gear, Head, Shell };
 	std::vector<Part> labels;
@@ -19,7 +19,7 @@ void Uniform::Split(Renderer3D& renderer, const MeshData& source, bool captain)
 	{
 		const auto slot = std::max_element(skin.weights.begin(),skin.weights.end())-skin.weights.begin();
 		const auto joint = skin.joints[unsigned(slot)];
-		const auto& name = asset.joints[joint];
+		const auto& name = joints[joint];
 		centers[joint] = centers[joint]+source.vertices[labels.size()].position;
 		++counts[joint];
 		if (bones[joint]==2) labels.push_back(Head);
@@ -33,14 +33,14 @@ void Uniform::Split(Renderer3D& renderer, const MeshData& source, bool captain)
 	std::array<Vec3,10> centersByRegion{};
 	// Kneeling and prone firing clips place the shoulders high above the
 	// weapon. Bring those joints below the lens while preserving both grips.
-	for (unsigned i=0;i<asset.joints.size();++i)
+	for (unsigned i=0;i<joints.size();++i)
 	{
-		const auto& name = asset.joints[i];
+		const auto& name = joints[i];
 		if (!counts[i]) continue;
 		const auto center = centers[i]*(1.f/float(counts[i]));
 		if (bones[i]>=4)
 		{
-			const auto m = asset.clips[actions[0]].frames[i]*translation(center);
+			const auto m = Bind()[i]*translation(center);
 			centersByRegion[bones[i]] = {m.values[12],m.values[13],m.values[14]};
 		}
 		if (bones[i]!=3) continue;
@@ -93,9 +93,9 @@ void Uniform::Split(Renderer3D& renderer, const MeshData& source, bool captain)
 			if (part.indices.size()>start)
 				part.draw_ranges.push_back({start,part.indices.size()-start,batch.texture,batch.alpha_cutoff});
 		}
-		auto mesh = renderer.create_mesh(part,&asset.mesh);
-		mesh.set_tint_mask(TintMask::vertex_alpha);
-		return mesh;
+		auto piece = renderer.create_mesh(part,&mesh);
+		piece.set_tint_mask(TintMask::vertex_alpha);
+		return piece;
 	};
 	body = portion(PartView::Body);
 	hands = portion(PartView::Hands);
@@ -136,22 +136,19 @@ void Player::DrawFirstPerson(const SoldierModel& model, Renderer& renderer, Rend
 	const auto kit = SoldierModel::Equipment(rank,weapon);
 	const auto& uniform = model.uniforms[kit];
 	const auto& grip = grips[kit];
-	const auto& mesh = uniform.asset;
 	std::array<Mat4,max_skin_joints> skin;
-	auto joints = std::span(skin).first(mesh.joints.size());
-	const auto& fire = mesh.clips[uniform.actions[3]];
+	auto joints = std::span(skin).first(uniform.rest.joint_count);
 	float action = 0;
-	if (empty) mesh.clips[uniform.actions[0]].sample(0,joints);
+	if (empty || !uniform.fire.joint_count) std::ranges::copy(uniform.Bind(),joints.begin());
 	else if (weapon==Weapon::Frag)
 	{
 		// Use the toss preparation, before the soldier winds up behind his head.
-		const auto windup = std::ranges::find(mesh.clips,"prefire",&AnimationClip::name);
-		windup->sample(.5f*windup->duration,joints);
+		uniform.raise.sample_clamped(.5f*uniform.raise.duration,joints);
 	}
 	else
 	{
 		if (shotAge<.36f && weapon!=Weapon::None) action = .055f*std::sin(shotAge*std::numbers::pi_v<float>/.36f);
-		fire.sample(action*fire.duration,joints);
+		uniform.fire.sample_clamped(action*uniform.fire.duration,joints);
 	}
 	const float bob = motion==Motion::Running ? .025f : motion==Motion::Walking ? .012f : 0;
 	const float loading = reload>0 ? std::sin(std::numbers::pi_v<float>*reload/1.8f) : 0;

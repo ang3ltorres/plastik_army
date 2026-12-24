@@ -269,7 +269,8 @@ void Game::Draw()
 	{
 		if ((pilot.get()==&player && (!flying || flight.progress>.86f)) || pilot->mounted || !pilot->health) continue;
 		auto body = simplegl::translation(pilot->character.feet(interpolation))*simplegl::rotation_y(-pilot->yaw);
-		pilot->animation.Draw(context,map.soldier,body,TeamColor(pilot->team),pilot->equipped_weapon,pilot->motion,pilot->rank,pilot->shotAge);
+		const auto pose = pilot->buttons&Player::Aim ? SoldierAnimation::View::Aiming : SoldierAnimation::View::World;
+		pilot->animation.Draw(context,map.soldier,body,TeamColor(pilot->team),pilot->equipped_weapon,pilot->motion,pilot->rank,pilot->shotAge,pose);
 	}
 	DrawMission(context);
 	shot_effects.Draw(context,map.ordnance);
@@ -277,7 +278,8 @@ void Game::Draw()
 	{
 		const auto forward = simplegl::Vec3{std::sin(lookYaw),0,-std::cos(lookYaw)};
 		const auto body = simplegl::translation(view.feet-forward*.27f)*simplegl::rotation_y(-lookYaw);
-		player.animation.Draw(context,map.soldier,body,TeamColor(player.team),player.equipped_weapon,player.motion,player.rank,player.shotAge,true);
+		player.animation.Draw(context,map.soldier,body,TeamColor(player.team),player.equipped_weapon,player.motion,
+			player.rank,player.shotAge,SoldierAnimation::View::FirstPerson);
 		player.DrawFirstPerson(map.soldier,renderer,scene,aspect,aiming);
 	}
 	if (!flying) DrawPanel(context);

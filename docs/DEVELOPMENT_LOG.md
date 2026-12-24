@@ -486,3 +486,9 @@ Restored the HQ flag and pump as independent 1.5 s and 1 s motions in a single t
 Checked six rendered scenes in the muted game. A first pass exposed a bell intersecting a full truck load. Shortened its rim and verified clearance throughout the transfer. The sibling renderer now keeps skin indices when rebuilding flat normals, clamps one-shot endpoints and draws blended glass after the contents. The indexed HQ ramp omits two degenerate source triangles. Verified 81 muted mission cases in both builds and all five simplegl tests. The conversion, validation and local captures use the supplied game files. No third-party media are tracked.
 
 The separate summit flag now uses the yard banner's weighted 1.5 s wave. Checked both sides of the cloth and the transition from cream to gold at gate opening. All model clocks now use interpolated mission time. The CPU glTF overload in simplegl permits the existing canvas paint mask to run before texture upload.
+
+## 2026-12-24 · Infantry gestures and firing
+
+Restored all 32 idle variations across nine roles. The body in first person stays clear of these gestures. Remote aim and AI target visibility now drive weapon poses, and the return clip follows the final shot. Combat timing is unchanged. Keep pre- and post-fire poses for the equipped role. Dialogue and cinematic actions are outside the match.
+
+Skipping keys moved some weapon tips several centimeters. Instead, the exporter removes helper joints from the skin palette while retaining their hierarchy. Compared all 5,646 frames before and after the change. The transformed vertices were identical and the palette needs 1,171,712 fewer bytes. Checked rendered idles and firing action from every role and passed all 82 muted Release cases.

@@ -7,6 +7,7 @@
 
 #include <array>
 #include <optional>
+#include <string>
 
 class Tank;
 
@@ -44,15 +45,17 @@ struct Uniform
 	std::vector<simplegl::Mat4> driverPose;
 	const Pose& Stance(Motion motion) const { return motion==Motion::Crouch ? crouching : prone; }
 	void BuildPoses(const std::array<simplegl::Vec3,10>& centers, bool captain);
-	simplegl::AnimatedMesh asset;
-	simplegl::Mesh3D body, hands, emptyHands, unarmed, gear;
+	simplegl::Mesh3D mesh, body, hands, emptyHands, unarmed, gear;
+	simplegl::AnimationClip rest, move, raise, fire, lower;
+	std::vector<simplegl::AnimationClip> idles;
+	auto Bind() const { return std::span(rest.frames).first(rest.joint_count); }
 	simplegl::Vec3 Wrist(std::span<const simplegl::Mat4> pose) const;
 	struct Anchor { unsigned joint; simplegl::Vec3 center, target; bool wrist; };
 	std::vector<Anchor> anchors;
 	static simplegl::Color Tint(simplegl::Color team);
 	std::array<unsigned,simplegl::max_skin_joints> bones{};
-	void Split(simplegl::Renderer3D& renderer, const simplegl::MeshData& source, bool captain);
-	std::array<unsigned,4> actions{};
+	void Split(simplegl::Renderer3D& renderer, const simplegl::MeshData& source,
+		std::span<const std::string> joints, bool captain);
 	void Load(simplegl::Renderer3D& renderer, const char* path, bool captain = false);
 	void DrawPose(const DrawContext& context, const simplegl::Mat4& root, simplegl::Color tint,
 		std::span<const simplegl::Mat4,10> physics, float dissolve = 0) const;
@@ -67,12 +70,17 @@ struct SoldierModel
 
 struct SoldierAnimation
 {
+	enum class View { World, Aiming, FirstPerson };
 	void Draw(const DrawContext& context, const SoldierModel& model, const simplegl::Mat4& body,
-		simplegl::Color tint, Weapon equipped, Motion motion, Rank rank, float shotAge, bool local = false);
+		simplegl::Color tint, Weapon equipped, Motion motion, Rank rank, float shotAge, View view = View::World);
+	void Sample(const Uniform& uniform, std::span<simplegl::Mat4> target, double now,
+		Motion state, float shotAge, View view, Weapon equipped) const;
 	Motion current = Motion::Standing;
 	Motion previous = Motion::Standing;
 	double changed = -1;
 	double phase_offset{};
+	double aimChanged = -10;
+	bool aiming{};
 };
 
 class ArmyMen : public WorldEntity

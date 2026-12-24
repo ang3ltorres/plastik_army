@@ -2,7 +2,7 @@
 from rts_assets import Mesh, Path, argparse, np
 from rig import AnimatedModel
 
-ACTIONS = ('move','default','idle','fire','prefire','postfire','sir','wave')
+ACTIONS = ('move','default','idle','idle2','idle3','idle4','fire','prefire','postfire')
 ROSTER = ('grunt','grenadier','minesweeper','bazooka','machinegunner','sniper','mortar','sarge','scorch')
 
 
@@ -10,10 +10,11 @@ def convert(source, output):
     output.mkdir(parents=True,exist_ok=True)
     for name in ROSTER:
         model = AnimatedModel(source/('army_'+name+'.god'),ACTIONS)
-        mesh = Mesh(team_paint=True)
-        mesh.add('soldier',model,np.unique(model.group),lambda x,y,z:(x,y,z))
         head = np.isin(model.group,[i for i,n in enumerate(model.names) if n.endswith('_cerv')])
         scale = (2.00 if name=='sarge' else 1.80)/model.posed('default')[head,1].max()
+        model.compact_palette()
+        mesh = Mesh(team_paint=True)
+        mesh.add('soldier',model,np.unique(model.group),lambda x,y,z:(x,y,z))
         mesh.save(output/('unit_'+name+'.glb'),scale=scale,rig=model,cutouts=True)
 
 
