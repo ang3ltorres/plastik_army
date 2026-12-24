@@ -460,6 +460,8 @@ struct Mission
 	std::vector<SoundEvent> sounds;
 	void Plan();
 	void Act(int index);
+	struct Targets;
+	void Act(int index, Targets& targets);
 	void ClearLane(int index, simplegl::Vec3 travel);
 	void Notify(std::string message);
 	bool Train(unsigned side, ProductionSite& site, Recruitment order);

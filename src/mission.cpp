@@ -680,7 +680,46 @@ static Vec3 Intercept(const SquadMember& target, Vec3 aim)
 	return aim+velocity*seconds;
 }
 
+static Vec3 AimPoint(const SquadMember& enemy)
+{
+	const float height = enemy.tank ? 1.2f : ArmyMen::StanceFor(enemy.Actor().motion).capsule.height*.55f;
+	return enemy.Position()+Vec3{0,height,0};
+}
+
+// The roster advances one team at a time. Its enemies stay in place until
+// the next team's turn, and projectiles resolve after the decisions. Share
+// their positions in roster order so equal-range targets keep the same tie.
+struct Mission::Targets
+{
+	struct Candidate { int index; Vec3 chest; };
+	std::array<Candidate,3*squad> entries;
+	int side = -1;
+	unsigned count{};
+
+	std::span<const Candidate> For(const Mission& mission, int team)
+	{
+		if (team!=side)
+		{
+			side = team;
+			count = 0;
+			for (int i=0;i<int(mission.roster.size());++i)
+			{
+				const auto& enemy = mission.roster[unsigned(i)];
+				if (i/squad==side || !enemy.Alive() || enemy.Passenger()) continue;
+				entries[count++] = {i,AimPoint(enemy)};
+			}
+		}
+		return std::span(entries).first(count);
+	}
+};
+
 void Mission::Act(int index)
+{
+	Targets targets;
+	Act(index,targets);
+}
+
+void Mission::Act(int index, Targets& targets)
 {
 	auto& member = roster[unsigned(index)];
 	auto& unit = *member.soldier;
@@ -744,21 +783,20 @@ void Mission::Act(int index)
 	const SquadMember* movingTarget = nullptr;
 	const auto sight = [&](const Building& b) {
 		if (!b.health || b.side==index/squad) return false;
+		if (std::abs(eye.x-b.point.x)>best || std::abs(eye.z-b.point.z)>best) return false;
 		const float range = Range(eye,b.point);
 		if (range>best || range<.2f || !BuildingSight(map,eye,b,excluded,aim)) return false;
 		best = range;
 		return true;
 	};
-	const auto visible = [&](int i) {
-		const auto& enemy = roster[unsigned(i)];
-		if (!enemy.Alive() || (enemy.Passenger() && i!=order.focus)) return false;
-		const float height = enemy.tank ? 1.2f : ArmyMen::StanceFor(enemy.Actor().motion).capsule.height*.55f;
-		const auto chest = enemy.Position()+Vec3{0,height,0};
+	const auto visible = [&](int i, Vec3 chest) {
 		const auto delta = chest-eye;
+		if (std::abs(delta.x)>best || std::abs(delta.z)>best) return false;
 		// An aircraft overhead can be close on the map but beyond the jet.
 		if (flame && dot(delta,delta)>reach*reach) return false;
 		const float range = Range(eye,chest);
 		if (range < .2f || range > best) return false;
+		const auto& enemy = roster[unsigned(i)];
 		std::optional<std::size_t> body;
 		if (map.physics.cast_ray(eye,delta,&body,excluded))
 		{
@@ -778,7 +816,7 @@ void Mission::Act(int index)
 	}
 	if (order.focus>=0 && !roster[unsigned(order.focus)].Alive()) order.focus = -1;
 	const bool firing = !order.clearing && order.structure>=0 && sight(buildings[unsigned(order.structure)]);
-	const bool focused = !firing && order.focus>=0 && visible(order.focus);
+	const bool focused = !firing && order.focus>=0 && visible(order.focus,AimPoint(roster[unsigned(order.focus)]));
 	const bool chase = order.focus>=0 && order.commanded && !order.patrol && !order.Yielding();
 	// Reuse a shared approach cell until the target moves a few meters.
 	// When the shot opens up, hold our firing position instead of charging.
@@ -846,11 +884,11 @@ void Mission::Act(int index)
 	// Explicit targets win. Otherwise a Half-track screens its column
 	// against aircraft first and turns on ground targets between flyovers.
 	if (!firing && !focused && tank && tank->kind==VehicleKind::Halftrack)
-		for (int i=0;i<int(roster.size());++i)
-			if (i/squad!=index/squad && roster[unsigned(i)].tank && roster[unsigned(i)].tank->Airborne()) visible(i);
+		for (const auto& [i,chest] : targets.For(*this,index/squad))
+			if (const auto* aircraft=roster[unsigned(i)].tank; aircraft && aircraft->Airborne()) visible(i,chest);
 	if (aim==Vec3{} && !Captain(index))
-		for (int i=0; i<int(roster.size()); ++i)
-			if (i/squad!=index/squad && i!=order.focus) visible(i);
+		for (const auto& [i,chest] : targets.For(*this,index/squad))
+			if (i!=order.focus) visible(i,chest);
 	if (!Captain(index) && aim==Vec3{})
 		for (const auto& building : buildings) sight(building);
 	if (aim == Vec3{}) return;
@@ -1052,6 +1090,7 @@ void Mission::Tick(float dt)
 	if (!projects.empty()) Work();
 	Fuses();
 	for (auto& pilot : pilots) if (pilot->controlled>=0) pilot->Tick(dt);
+	Targets targets;
 	for (int i = 0; i < int(roster.size()); ++i)
 	{
 		auto& member = roster[unsigned(i)];
@@ -1104,7 +1143,7 @@ void Mission::Tick(float dt)
 		// The human captain keeps the player's stance and loadout while idle.
 		if (Captain(i) && !member.clinicGoal && !member.order.commanded && !member.order.Yielding() && !(tank && tank->Collector())) continue;
 		unit.brain.cooldown -= dt;
-		if (decide) Act(i);
+		if (decide) Act(i,targets);
 		if (tank)
 		{
 			if (tank->Airborne())
