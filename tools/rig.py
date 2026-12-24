@@ -22,6 +22,7 @@ class AnimatedModel(Model):
     def __init__(self, path, clips=None):
         self.selected = clips
         self.palette = None
+        self.root = None
         super().__init__(path, skinned=True)
 
     def read_skin(self, data, offset):
@@ -117,7 +118,7 @@ class AnimatedModel(Model):
 
     def write_skeleton(self, doc, accessor, scale):
         write_skin(doc, accessor, scale, self.names, self.parents, self.bind, self.inverse, self.clips,
-                   self.palette, getattr(self,'root',None))
+                   self.palette, self.root)
 
     def compact_palette(self):
         # Keep helper nodes in the animation hierarchy, but only allocate

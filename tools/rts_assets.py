@@ -275,7 +275,7 @@ def export_reinforcements(art, output):
                          ('wheels',[7,8,9,10]),('tracks',[12,14])]:
         lift = .55 if part in ('turret','cannon') else 0
         mesh.add(part,half,groups,lambda x,y,z:(x+.405,y-.01+lift,z))
-    mesh.save(output/'halftrack.glb',scale=.76)
+    vehicle(mesh,output/'halftrack.glb',half,'fire',[1,2,5],offset=(.405,-.01,0),scale=.76)
 
     # The toy robot's first material is a helper, before its face and fuse
     # textures. Keep the boots independent for walking and wreck physics.
@@ -404,7 +404,7 @@ def fighter(source, output):
 
 def export_helicopter(heli, output):
     mesh = Mesh(team_paint=True)
-    # Keep the two rotor nodes for the existing spin and wreck transforms.
+    # The two animated hubs are also the two detachable wreck sections.
     for part, groups in [('base',[1]),('turret',[2]),('cannon',[3])]:
         mesh.add(part,heli,groups,lambda x,y,z:(.91*x,.91*(y-.31),.91*(z-.705)))
 
@@ -412,7 +412,7 @@ def export_helicopter(heli, output):
     # breech at the local origin and widen the housing to meet the nose.
     heli.group[(heli.group==5) & (heli.v[:,0]<0)] = -1
     mesh.add('gun',heli,[5],lambda x,y,z:(1.9*(x-1.575),1.9*(y-1.755),.91*(z-1.59)))
-    mesh.save(output/'huey.glb')
+    vehicle(mesh,output/'huey.glb',heli,'default',[1,2,3],offset=(0,-.31,-.705),units=.91)
 
 
 def export_defenses(source, output):
@@ -507,7 +507,7 @@ def convert(source, output):
     mesh = Mesh(team_paint=True)
     for part, groups in [('base',[1]),('tracks',[2,3]),('turret',[8]),('cannon',[7])]:
         mesh.add(part,tank,groups,lambda x,y,z:(x,y+.19,z))
-    mesh.save(output/'tank.glb')
+    vehicle(mesh,output/'tank.glb',tank,'fire',[1,8,7],offset=(0,.19,0))
 
     export_upgrades(source/'army/art',output)
     export_reinforcements(source/'army/art',output)

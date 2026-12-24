@@ -3276,6 +3276,26 @@ static void VehicleMotion(Game& game)
 		drive(0,12);
 		assert(v.phase==stopped && v.moving==0 && PoseDelta(v.PartTransforms(1)[0],v.Hull(1))<.001f);
 	}
+
+	// The original helicopter rocks once and spins both rotors twice per
+	// second. The nose sight is stabilized independently of all three.
+	const Vec3 pad{0,12,112};
+	auto& heli = *m.Deploy(0,{VehicleKind::Huey},pad,pad)->tank;
+	const auto initial = heli.PartTransforms(1);
+	const auto sight = heli.Shell();
+	for (int tick=1;tick<=60;++tick)
+	{
+		heli.Update(1.f/60);
+		const auto pose = heli.PartTransforms(1);
+		if (tick==15)
+		{
+			assert(PoseDelta(pose[0],initial[0])>.01f);
+			assert(PoseDelta(pose[1],initial[1])>1.9f && PoseDelta(pose[2],initial[2])>1.9f);
+		}
+		if (tick==60)
+			for (unsigned i=0;i<3;++i) assert(PoseDelta(pose[i],initial[i])<.002f);
+		assert(sight.origin==heli.Shell().origin && sight.direction==heli.Shell().direction);
+	}
 	game.Draw();
 }
 
@@ -3300,9 +3320,10 @@ static void Recoil(Game& game)
 		{
 			for (int i=0;i<40;++i) tank.Update(1.f/60);
 			const auto before = at(tank.Hull(1),{});
-			auto shot = tank.AimCannon(tank.patrol.heading+angle,.03f,true,false);
-			assert(shot && tank.mount && !tank.AimCannon(0,.03f,true,false));
-			float recoil = 0, travel = 0;
+			const float heading = tank.patrol.heading+angle;
+			auto shot = tank.AimCannon(heading,.03f,true,false);
+			assert(shot && tank.mount && !tank.AimCannon(heading,.03f,true,false));
+			float recoil = 0, travel = 0, stroke = 0, rocking = 0;
 			for (int i=0;i<150;++i)
 			{
 				tank.Update(1.f/60);
@@ -3314,11 +3335,18 @@ static void Recoil(Game& game)
 				assert(tank.patrol.position==origin);
 				const auto ray = tank.Shell();
 				const auto poses = tank.PartTransforms(1);
-				const auto cannon = kind==VehicleKind::Huey ? tank.CannonTransform(poses[0],tank.turret_yaw) : poses[2];
+				const auto& cannon = poses[tank.BarrelIndex()];
 				assert(length(at(cannon,tank.parts.muzzle)-ray.origin)<.001f);
 				assert(std::abs(1-length(ray.direction))<.001f);
+				stroke = std::max(stroke,dot(shot->origin-ray.origin,shot->direction));
+				rocking = std::max(rocking,PoseDelta(poses[0],tank.Hull(1)));
 			}
 			assert(recoil>.0005f && !tank.mount && travel<.4f);
+			if (kind==VehicleKind::Tank || kind==VehicleKind::Halftrack)
+			{
+				assert(rocking>.01f && stroke>(kind==VehicleKind::Tank ? .6f : .12f));
+				assert(length(tank.Shell().origin-shot->origin)<.001f);
+			}
 		}
 	}
 }

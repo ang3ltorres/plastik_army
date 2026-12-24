@@ -498,3 +498,9 @@ Skipping keys moved some weapon tips several centimeters. Instead, the exporter 
 The bulldozer uses the authored arm linkage. Dumdum has a six-part gait and three wreck bodies. The collector, jeep and medic share the suspension path. The medic uses the seated roster member and its original roof insignia. The cargo and nozzle still align when the truck stops on the platform. Combined the animated rigid pieces by material inside a single skinned root. The named-root loader permits independently controlled static equipment beside that root.
 
 Checked moving footage of all five vehicles, side and overhead views of the medic and a full depot delivery. The exported bounds for all three collision sections were identical to the matching older GLBs. Passed 23 focused muted mission cases including motors, vehicle contacts, aim, cargo and demolition.
+
+## 2026-12-24 · Rotor and gun tracks
+
+Restored the helicopter's original fuselage, main rotor and tail rotor movement. A separate chin mount keeps the gun steady. The tank plays the source stroke over the physical recoil. The Half-track has two different kicks in a single clip, which now alternate on successive rounds. An exact sight check caught a small discrepancy on the initial key. Both the shot and the view now use the unmodified launch transform on that tick.
+
+All 34 model exports from the building, vehicle and infantry converters reproduced the installed GLBs byte for byte. Bounds matched for all eight vehicle conversions. Both GCC builds passed all 83 muted scenarios. All eight peers agreed through 7,201 competitive and 4,801 cooperative ticks in local loopback runs. The new checks measure the gun returning to rest, the rotor cycle and independent aim.

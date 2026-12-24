@@ -36,7 +36,6 @@ struct TankModel
 	simplegl::Mesh3D cannon, chinGun, wheels, tracks, load;
 	std::array<simplegl::Vec3,4> hub{};
 	float wheelRadius{};
-	simplegl::Mat4 turret_rest;
 	simplegl::Mat4 cannon_rest;
 	simplegl::Vec3 turret_pivot;
 	simplegl::Vec3 cannon_pivot, muzzle;
@@ -132,7 +131,7 @@ public:
 	[[nodiscard]] TankModel::Palette PartTransforms(float interpolation) const;
 	void Damage(int amount);
 	[[nodiscard]] std::optional<Shot> AimCannon(float yaw, float elevation, bool fire, bool reload_requested);
-	[[nodiscard]] simplegl::Mat4 CannonTransform(const simplegl::Mat4& hull, float yaw) const;
+	[[nodiscard]] unsigned BarrelIndex() const { return kind==VehicleKind::Huey ? 3u : 2u; }
 	[[nodiscard]] simplegl::Mat4 BarrelPose(const simplegl::Mat4& sweep) const;
 	[[nodiscard]] Shot Shell() const;
 
