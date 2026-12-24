@@ -66,7 +66,9 @@ Leave room at both ends of the striped platform. A loaded truck compares the rou
 
 A truck holds **100 plastik**. It extracts 10 plastik per second from both objects and stains. A 12-plastik stain takes 1.2 seconds. A truck already carrying 85 needs only 1.5 seconds to fill from a larger source. The stock counter drops as the bed fills, and an interrupted truck keeps every unit it has collected.
 
-Automatic trucks choose the safe, reachable source closest to their unloading depot, regardless of how much plastik it contains. If you have several depots, a truck uses the nearest reachable friendly one unless you chose a specific depot. With no reachable depot it searches from its own position.
+Your automatic trucks choose the safe, reachable source closest to their unloading depot, regardless of how much plastik it contains. If you have several depots, a truck uses the nearest reachable friendly one unless you chose a specific depot. With no reachable depot it searches from its own position.
+
+A commander with less than 200 PLASTIK can divert an empty truck to an eliminated base. Each team can send one dedicated truck per fallen base while the others keep working locally. A lone truck takes a full load within 60 m first. If local supplies run out, even a wealthy commander can send a recovery trip. Fighters can cut off the direct route, so watch the outer roads as well as the summit. The truck still needs a working depot to bank its cargo.
 
 After a partial pickup, an automatic truck checks for another safe object or salvage pile within six cells (24 m). It repeats this after each pickup until full, out of nearby sources or under fire. Long detours around obstacles do not qualify. If destroyed, a truck leaves 45 plastik from its chassis plus every unit still in its bed. A full truck leaves 145, enough for two trips.
 

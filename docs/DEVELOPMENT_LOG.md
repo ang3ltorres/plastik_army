@@ -462,3 +462,11 @@ Verified all 77 Release scenarios, 20 Debug scenarios, both eight-peer LAN tests
 Ran 26 more paired stress workloads, including placement, rapid redirects and 4K rendering. See [the follow-up measurements](PERFORMANCE.md#follow-up-stress-tests) for the costs, caveats and discarded vehicle experiment. All 25 commander matches repeated the same team summaries and conserved 12,720 PLASTIK.
 
 Added seven solo speeds behind --cheats. F3 offers direct selection and minus/plus work during possession. Camera input retains real time while mission ticks and soldier animations follow game time. Tested all rates, keyboard limits, normal play, host and client restrictions, both eight-peer LAN exercises and the 720p menu.
+
+## 2026-12-23 — Recovering fallen bases
+
+A straight-line danger test treated the occupied summit as a blockade between opposite bases. The nearest-depot preference also sent empty trucks after local scraps. Added an AI-only recovery assignment with one outbound truck per friendly team per fallen base, a threat mask for each trip, saved turns and a fresh route home. Explicit orders, player priorities and partial-load limits remain in force. No income bypasses a depot.
+
+Against 14 guards, Gray previously left all 660 PLASTIK at Blue after three minutes. The new truck reached Blue's side after 34 seconds and banked 100 at 99.23 seconds with full armor. All 24 side and fleet combinations and seven mid-trip interruptions delivered. With 25 guards, both Tan and Gray delivered across all 15 competing trials. In the pre-wall Hard 333 match, stock within 55 m of Blue at match end fell from 1,777 to 404. Instrumented deliveries from that area were 596 for Tan, 477 for Green and 100 for Gray. The area total also changes with combat, cargo and fresh wrecks.
+
+Ran 79 muted Release scenarios, 17 focused Debug checks, 25 commander battles and both eight-peer LAN scripts. A separate host and client ran the guarded route with an autonomous Gray truck for 7,801 ticks and agreed on 100 delivered and 12,720 total. Tested a synthetic 1,367-pile search at about 1.48 ms median CPU per recovery decision on this machine. An ordinary four-pile recovery decision took 0.64 ms. The search runs on assignment, not per frame. The muted local replay and temporary instrumented fixtures are outside Git.
