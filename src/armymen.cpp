@@ -38,6 +38,8 @@ void Uniform::Load(simplegl::Renderer3D& renderer, const char* path, bool captai
 		else bone = 3;
 	}
 	Split(renderer,asset.mesh,asset.joints,seated,captain);
+	if (fire.joint_count && waistJoint>=rest.joint_count)
+		throw std::runtime_error(std::string("Missing infantry waist in ")+path);
 }
 
 simplegl::Color Uniform::Tint(simplegl::Color team)
@@ -115,6 +117,31 @@ simplegl::Vec3 Uniform::Wrist(std::span<const simplegl::Mat4> pose) const
 	return {};
 }
 
+// Keep the legs in their stride when the weapon clip was authored standing
+// or kneeling. Translate the whole upper body as one piece to keep the grip.
+void Uniform::UpperBody(std::span<simplegl::Mat4> stride, const simplegl::AnimationClip& action,
+	float seconds, float weight) const
+{
+	if (weight<=0) return;
+	std::array<simplegl::Mat4,simplegl::max_skin_joints> pose;
+	action.sample_clamped(seconds,std::span(pose).first(stride.size()));
+	const auto pivot = simplegl::translation(waistCenter);
+	const auto to = (stride[waistJoint]*pivot).values;
+	const auto from = (pose[waistJoint]*pivot).values;
+	for (unsigned i=0;i<stride.size();++i)
+	{
+		if (bones[i]==0 || bones[i]>=4) continue;
+		auto& m = pose[i].values;
+		for (unsigned j=12;j<15;++j) m[j] += to[j]-from[j];
+		if (weight>=1) stride[i] = pose[i];
+		else
+		{
+			for (unsigned j=0;j<16;++j)
+				stride[i].values[j] = std::lerp(stride[i].values[j],m[j],weight);
+		}
+	}
+}
+
 void SoldierAnimation::Sample(const Uniform& uniform, std::span<simplegl::Mat4> target, double now,
 	Motion state, float shotAge, View view, Weapon equipped) const
 {
@@ -125,39 +152,46 @@ void SoldierAnimation::Sample(const Uniform& uniform, std::span<simplegl::Mat4> 
 		for (unsigned i=0;i<target.size();++i) target[i] = stance[uniform.bones[i]]*bind[i];
 		return;
 	}
-	// A shot has immediate priority. Hold a split-second between shots in
-	// the same burst, then play the matching return from the firing stance.
 	const bool world = view!=View::FirstPerson;
-	if (world && equipped!=Weapon::None && uniform.fire.joint_count)
-	{
-		const float after = shotAge-std::max(.42f,uniform.fire.duration);
-		const float aimAge = float(now-aimChanged);
-		if (after<0) return uniform.fire.sample_clamped(shotAge,target);
-		if (view==View::Aiming && state==Motion::Standing)
-		{
-			if (after<=aimAge) return uniform.fire.sample_clamped(uniform.fire.duration,target);
-			return uniform.raise.sample_clamped(aimAge,target);
-		}
-		const float finish = std::min(after,aimAge);
-		if (finish<uniform.lower.duration && state==Motion::Standing)
-			return uniform.lower.sample_clamped(finish,target);
-	}
+	const bool moving = state!=Motion::Standing;
 	const double time = now+phase_offset;
-	if (state!=Motion::Standing)
+	if (moving)
 	{
 		const auto& clip = uniform.move;
 		const float rate = state==Motion::Walking ? .74f : 1.32f;
-		return clip.sample(float(std::fmod(time*rate,clip.duration)),target);
+		clip.sample(float(std::fmod(time*rate,clip.duration)),target);
 	}
+	// A shot has immediate priority. Hold a split-second between shots in
+	// the same burst, then play the matching return from the firing stance.
+	if (world && equipped!=Weapon::None && uniform.fire.joint_count)
+	{
+		const auto play = [&](const simplegl::AnimationClip& clip,float t,float weight=1.f) {
+			if (moving) uniform.UpperBody(target,clip,t,weight);
+			else clip.sample_clamped(t,target);
+		};
+		const float after = shotAge-std::max(.42f,uniform.fire.duration);
+		const float aimAge = float(now-aimChanged);
+		if (after<0) return play(uniform.fire,shotAge);
+		if (view==View::Aiming)
+		{
+			if (after<=aimAge) return play(uniform.fire,uniform.fire.duration);
+			return play(uniform.raise,aimAge,aimAge/.14f);
+		}
+		const float finish = std::min(after,aimAge);
+		if (finish<uniform.lower.duration)
+			return play(uniform.lower,finish,(uniform.lower.duration-finish)/.14f);
+	}
+	if (moving) return;
 	// All idle variations start and end at rest. Skip this turn if the
 	// soldier was busy when it started. Never enter halfway through a gesture.
 	constexpr double interval = 17;
-	const float elapsed = float(std::fmod(time,interval));
-	if (world && now-changed>=elapsed && shotAge>=elapsed+4 && now-aimChanged>=elapsed+2)
+	const double elapsed = std::fmod(time,interval);
+	const double started = state==current ? changed : previousChanged;
+	if (world && now-started>=elapsed && shotAge>=elapsed+4 && now-aimChanged>=elapsed+2)
 	{
 		const auto turn = std::size_t(time/interval)+std::size_t(phase_offset);
 		const auto& clip = uniform.idles[turn%uniform.idles.size()];
-		if (elapsed<clip.duration) return clip.sample_clamped(elapsed,target);
+		if (elapsed<clip.duration) return clip.sample_clamped(float(elapsed),target);
 	}
 	uniform.rest.sample(float(std::fmod(time,uniform.rest.duration)),target);
 }
@@ -176,6 +210,7 @@ void SoldierAnimation::Draw(const DrawContext& context, const SoldierModel& mode
 	{
 		previous = current;
 		current = motion;
+		previousChanged = changed;
 		changed = context.seconds;
 	}
 	// Motion transitions still advance off screen. Five metres covers the
@@ -188,7 +223,7 @@ void SoldierAnimation::Draw(const DrawContext& context, const SoldierModel& mode
 	shotAge = std::max(0.f,shotAge-(1-context.interpolation)/simplegl::PhysicsWorld::ticks_per_second);
 	Sample(uniform,pose,context.seconds,current,shotAge,view,equipped);
 	const float blend = std::clamp(float((context.seconds-changed)/.14),0.f,1.f);
-	if (blend<1 && shotAge>2)
+	if (blend<1 && previous!=current)
 	{
 		std::array<Mat4,max_skin_joints> from;
 		Sample(uniform,std::span(from).first(pose.size()),context.seconds,previous,shotAge,view,equipped);

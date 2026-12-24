@@ -512,3 +512,9 @@ The fleet now includes 60 additional visible medic drivers. Skinning the same se
 Compared 27 close-ups of all nine roles in both vehicle types and Sarge carrying each weapon setup. One pixel differed by more than two channel levels from the GPU-skinned form. Added an actual board, dismount and portrait check for Sarge in both jeeps. The game passed ten focused checks and simplegl passed all five suites with a framebuffer comparison for weighted baked geometry.
 
 The views exposed the sniper's leaf protruding through the medic canopy and several hands missing the steering wheel. The converter now fits the seat and all 18 palms offline. It preserves the original limb lengths and checks the result after applying vertex weights. Maximum grip error was 7.5 mm. The sniper stores the leaf while driving. Both wheels share the respective cab material. Repeated both 83-case suites and both LAN runs after installing all fitted poses.
+
+## 2026-12-24 · Firing on the move
+
+Full-body shot clips could freeze the feet for up to 1.76 seconds. Moving soldiers now keep the walk or run on their hips and legs. Upper-body action follows the moving waist, including on rigs that kneel to fire. Stopped soldiers still play the complete source animation. Taking and releasing control carries the individual gesture and stride clocks across the switch.
+
+Compared clean strides with firing strides for all eight armed roles. Leg matrices match at each instant, change over time and keep the same waist position during a shot. Checked normal, aimed and moving poses in three rendered groups. The muted soldiers, specialists, motors and crew cases passed.

@@ -3001,6 +3001,34 @@ static void SoldierClips(Game& game)
 		assert(matches(u.fire,u.fire.duration));
 		actor.Sample(u,pose,19,Motion::Standing,std::max(.42f,u.fire.duration)+.1f,View::World,weapon);
 		assert(matches(u.lower,.1f));
+
+		// Kneeling weapon clips must leave the moving hips and feet alone.
+		// Compare the weapon pose with a clean stride at the same two times.
+		for (auto motion : {Motion::Walking,Motion::Running})
+		{
+			const auto sample = [&](double now) {
+				actor.Sample(u,reference,now,motion,30,View::FirstPerson,weapon);
+				actor.Sample(u,pose,now,motion,.1f,View::Aiming,weapon);
+				float action = 0;
+				for (unsigned j=0;j<pose.size();++j)
+				{
+					if (!u.bones[j] || u.bones[j]>=4) assert(pose[j].values==reference[j].values);
+					else action = std::max(action,PoseDelta(pose[j],reference[j]));
+				}
+				assert(action>.01f);
+				const auto pivot = simplegl::translation(u.waistCenter);
+				const auto walking = reference[u.waistJoint]*pivot;
+				const auto firing = pose[u.waistJoint]*pivot;
+				for (int k=12;k<15;++k) assert(std::abs(walking.values[k]-firing.values[k])<.0001f);
+			};
+			sample(18.);
+			const auto before = pose;
+			sample(18.15);
+			float leg = 0;
+			for (unsigned j=0;j<pose.size();++j)
+				if (u.bones[j]>=4) leg = std::max(leg,PoseDelta(pose[j],before[j]));
+			assert(leg>.03f);
+		}
 	}
 	assert(gestures==32);
 }
@@ -3034,8 +3062,10 @@ static void Specialists(Game& game)
 		auto& unit = *member.soldier;
 		assert(unit.rank==rank && unit.equipped_weapon==spec.weapon && unit.health==spec.health);
 		const auto before = Portrait(game,unit);
+		const auto phase = unit.animation.phase_offset;
 		game.ToggleControl(4+int(i));
 		assert(m.Local().rank==rank && m.Local().equipped_weapon==spec.weapon);
+		assert(m.Local().animation.phase_offset==phase);
 		// Exercise both local number keys and commands from a remote peer.
 		for (int slot=0;slot<int(std::size(arsenal));++slot)
 		{
@@ -3048,6 +3078,7 @@ static void Specialists(Game& game)
 		game.Draw();
 		game.ToggleControl();
 		assert(unit.rank==rank && member.Alive() && unit.equipped_weapon==spec.weapon);
+		assert(unit.animation.phase_offset==phase);
 		assert(Portrait(game,unit)==before);
 		const float range = rank==Rank::Grenadier ? 21.f : 49.f;
 		const auto shot = unit.FireRifle({0,1.6f,0},{0,-.6f,-range},true,m.map.rifle_random,true);

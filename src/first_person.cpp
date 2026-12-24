@@ -40,6 +40,11 @@ void Uniform::Split(Renderer3D& renderer, const MeshData& source, std::span<cons
 		const auto& name = joints[i];
 		if (!counts[i]) continue;
 		const auto center = centers[i]*(1.f/float(counts[i]));
+		if (name.ends_with("_mid"))
+		{
+			waistJoint = i;
+			waistCenter = center;
+		}
 		if (bones[i]>=4)
 		{
 			const auto m = Bind()[i]*translation(center);

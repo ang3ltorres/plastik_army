@@ -211,6 +211,7 @@ static void Transfer(ArmyMen& from, ArmyMen& to, Vec3 point)
 	to.rank = from.rank;
 	to.material = from.material;
 	to.shotAge = from.shotAge;
+	to.animation = from.animation;
 	to.pace = from.pace;
 	to.health = from.health;
 	to.attacker = from.attacker;
@@ -1247,6 +1248,7 @@ SquadMember* Mission::Deploy(unsigned side, Recruitment order, Vec3 point, Vec3 
 	unit.ResetAt(point);
 	unit.brain = {};
 	unit.animation = {};
+	unit.animation.changed = double(ticks)/60;
 	unit.animation.phase_offset = double(free-roster.begin())*1.367;
 	unit.heading = std::atan2(Front(Facing(side,0)).x,Front(Facing(side,0)).z);
 	member.groups = 2u;

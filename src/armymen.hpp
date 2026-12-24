@@ -51,6 +51,10 @@ struct Uniform
 	simplegl::Vec3 Wrist(std::span<const simplegl::Mat4> pose) const;
 	struct Anchor { unsigned joint; simplegl::Vec3 center, target; bool wrist; };
 	std::vector<Anchor> anchors;
+	unsigned waistJoint = simplegl::max_skin_joints;
+	simplegl::Vec3 waistCenter{};
+	void UpperBody(std::span<simplegl::Mat4> stride, const simplegl::AnimationClip& action,
+		float seconds, float weight) const;
 	static simplegl::Color Tint(simplegl::Color team);
 	std::array<unsigned,simplegl::max_skin_joints> bones{};
 	void Split(simplegl::Renderer3D& renderer, const simplegl::MeshData& source,
@@ -77,6 +81,7 @@ struct SoldierAnimation
 	Motion current = Motion::Standing;
 	Motion previous = Motion::Standing;
 	double changed = -1;
+	double previousChanged = -1;
 	double phase_offset{};
 	double aimChanged = -10;
 	bool aiming{};
@@ -109,6 +114,7 @@ public:
 	Team attacker{};
 	Rank rank{};
 	float shotAge = 10;
+	mutable SoldierAnimation animation;
 	float pace = 1;
 	int MaxHealth() const { return Spec(rank).health; }
 	struct Ammo { int rounds = -1, magazines = 4; };
@@ -173,7 +179,6 @@ public:
 	enum Button : unsigned { ForwardKey=1, Back=2, Left=4, Right=8, Sprint=16, Aim=32, Fire=64, Climb=128, Land=256 };
 	unsigned buttons{};
 	bool trigger{}, reloadRequested{};
-	SoldierAnimation animation;
 	simplegl::Vec3 walk_velocity{};
 	float breath{}, stride{};
 	float yaw{};
@@ -190,7 +195,6 @@ public:
 	void Draw(const DrawContext& context) const override;
 
 	const SoldierModel& model;
-	mutable SoldierAnimation animation;
 	Agent brain;
 	int facility = -1; // Owns movement while being released or unloaded.
 	bool parked{}; // Reserve, crew member or currently under direct control.
