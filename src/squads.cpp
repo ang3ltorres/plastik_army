@@ -77,7 +77,7 @@ static unsigned RaidSide(const Mission& m, unsigned side, const Commander& bot)
 	{
 		if (side==i || m.armies[i].eliminated) continue;
 		const auto& hq = m.buildings[m.armies[i].Headquarters().building];
-		int risk = hq.health/15+int(GroundDistance(Map::Home(side),hq.point)/30);
+		int risk = hq.health/15+int(GroundDistance(m.map.Home(side),hq.point)/30);
 		if (bot.rally.enemy==int(i) && hq.health>45) risk += 3*bot.rally.failures;
 		for (const auto& b : m.buildings)
 			if (b.Ready() && unsigned(b.side)==i && Defense(b.type) && GroundDistance(hq.point,b.point)<65)
@@ -97,7 +97,7 @@ static int RaidTarget(const Mission& m, unsigned enemy, Vec3 corner)
 	for (unsigned i=0;i<m.buildings.size();++i)
 	{
 		const auto& b = m.buildings[i];
-		if (unsigned(b.side)!=enemy || !b.health || b.type==Structure::Wall || b.door || GroundDistance(Map::Home(enemy),b.point)>70) continue;
+		if (unsigned(b.side)!=enemy || !b.health || b.type==Structure::Wall || b.door || GroundDistance(m.map.Home(enemy),b.point)>70) continue;
 		if (b.type==Structure::HQ && b.health<=30) return int(i);
 		// Knock out the exposed guns and supply line before driving through
 		// them to reach HQ. Re-evaluate after every demolition.
@@ -151,20 +151,20 @@ static void ReviewRaid(const Mission& m, Commander& bot, unsigned side, const Ar
 	raid = {.next=m.ticks+60*(enemy.eliminated ? 10 : 28)};
 }
 
-// Opposite HQs funnel both armies through the same two ramps. After
+// Opposite HQs funnel both armies through the same approaches. After
 // a defeat, assemble on a vacant outer road and hit the weaker flank.
 // Test each road once at launch. The whole squad shares the decision.
 static int FlankingRoad(Mission& m, unsigned side, unsigned enemy, const Commander::Rally& last)
 {
-	const auto home = Map::Home(side), target = Map::Home(enemy);
-	if (last.enemy!=int(enemy) || home+target!=Vec3{} ||
+	const auto home = m.map.Home(side), target = m.map.Home(enemy);
+	if (last.enemy!=int(enemy) || (side^1u)!=enemy ||
 		m.buildings[m.armies[enemy].Headquarters().building].health<=45) return -1;
 	const auto pass = Access(Team(side));
 	int road = -1, best = 10000;
 	for (unsigned i=0;i<m.armies.size();++i)
 	{
 		if (!m.armies[i].eliminated) continue;
-		const auto bend = Map::Home(i)*.82f;
+		const auto bend = m.map.Home(i)*.82f;
 		const auto entry = target*.8f+bend*.39f;
 		const auto clear = [&](NavigationGrid& grid) {
 			const auto turn = grid.NearestOpen(bend,pass);
@@ -200,9 +200,18 @@ static RaidOrder DirectRaid(Mission& m, Commander& bot, unsigned side, const Arm
 	const int available = std::popcount(report.ready);
 	ReviewRaid(m,bot,side,report,plan);
 	const auto assembly = [&](unsigned enemy) {
-		if (bot.rally.road>=0) return m.Ground(Map::Home(unsigned(bot.rally.road))*.82f,true,Access(Team(side)));
-		const auto home = Map::Home(side);
-		const auto other = Map::Home(enemy);
+		if (bot.rally.road>=0) return m.Ground(m.map.Home(unsigned(bot.rally.road))*.82f,true,Access(Team(side)));
+		const auto home = m.map.Home(side);
+		const auto other = m.map.Home(enemy);
+		// In the corner layout, form up on our bank before crossing.
+		// Adding two corner positions would send the squad off the map.
+		if (home.x!=0 && home.z!=0)
+		{
+			auto rally = home;
+			if (home.z*other.z<0) rally.z *= .48f;
+			else rally.x = std::lerp(home.x,other.x,.32f);
+			return m.Ground(rally,true,Access(Team(side)));
+		}
 		const auto corner = home+other;
 		const auto point = corner==Vec3{} ? home*.48f : corner*.81f;
 		return m.Ground(point,true,Access(Team(side)));
@@ -246,7 +255,7 @@ static RaidOrder DirectRaid(Mission& m, Commander& bot, unsigned side, const Arm
 		raid.gather = 0;
 	}
 	const int target = RaidTarget(m,enemy,rally);
-	if (target<0) return {Map::Home(enemy)};
+	if (target<0) return {m.map.Home(enemy)};
 	const auto point = m.buildings[unsigned(target)].point;
 	const auto approach = rally-point;
 	return {point+approach*(10.f/std::max(1.f,GroundDistance(point,rally))),target};
@@ -258,7 +267,7 @@ static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy
 {
 	const auto facing = Facing(side,0);
 	const auto f = Front(facing), r = Front(facing+1);
-	const auto home = Map::Home(side);
+	const auto home = m.map.Home(side);
 	const bool threatened = report.threat>=0;
 	const auto escort = m.Stock(report.escort);
 	const int combatants = std::popcount(report.ready);

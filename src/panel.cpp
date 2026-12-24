@@ -699,7 +699,7 @@ void Game::DrawPanel(const DrawContext& context)
 		for (unsigned i = 0; i < 4; ++i)
 		{
 			if (m.armies[i].eliminated || optic || (player.buttons&Player::Aim)) continue;
-			const auto point = Map::Headquarters(Team(i))+Vec3{0,8,0};
+			const auto point = map.Headquarters(Team(i))+Vec3{0,8,0};
 			const auto project = [&](unsigned row) {
 				return matrix[row]*point.x+matrix[row+4]*point.y+matrix[row+8]*point.z+matrix[row+12];
 			};
@@ -727,13 +727,13 @@ void Game::DrawPanel(const DrawContext& context)
 			for (unsigned i=0;i<m.armies.size();++i)
 			{
 				if (i==m.Side() || m.armies[i].eliminated) continue;
-				const auto delta = Map::Headquarters(Team(i))-here;
+				const auto delta = map.Headquarters(Team(i))-here;
 				const float d = std::hypot(delta.x,delta.z);
 				if (d<distance) { nearest = int(i); distance = d; }
 			}
 			if (nearest>=0)
 			{
-				const auto delta = Map::Headquarters(Team(nearest))-here;
+				const auto delta = map.Headquarters(Team(nearest))-here;
 				const float angle = std::remainder(std::atan2(delta.x,-delta.z)-player.yaw,6.2831853f);
 				std::snprintf(buf,sizeof buf,"%s  %s HQ  %.0f m  %s",angle<-.3f ? "<<<" : "",
 					teams[nearest],double(distance),angle>.3f ? ">>>" : "");
@@ -1004,7 +1004,7 @@ void Game::DrawPanel(const DrawContext& context)
 		const float top = m.Finished() ? 143.f : 114.f;
 		rect(mid-310,top,620,497-top,ink);
 		rect(mid-310,top,620,5,gold);
-		title(mid,top+21,m.Finished() ? m.phase == Phase::Victory ? "VICTORY" :
+		title(mid,top+(m.Finished() ? 21 : 12),m.Finished() ? m.phase == Phase::Victory ? "VICTORY" :
 			m.phase == Phase::Defeat ? "DEFEAT" : "DRAW" : "CONQUEST",gold);
 		if (m.Finished())
 		{
@@ -1025,7 +1025,18 @@ void Game::DrawPanel(const DrawContext& context)
 		}
 		else
 		{
-			text(mid,171,"Map   /   King of the Hill",paper);
+			if (m.phase==Phase::Briefing && !multiplayer.Client())
+			{
+				text(mid-242,171,"Map",paper);
+				for (unsigned i=0;i<std::size(battlefields);++i)
+				{
+					const bool active = unsigned(selectedMap)==i;
+					const float x = mid-190+240*float(i);
+					rect(x+1,163,238,37,active ? lime : Color{35,56,65});
+					text(x+120,171,battlefields[i].title,active ? ink : paper);
+				}
+			}
+			else text(mid,171,battlefields[unsigned(selectedMap)].title,paper);
 			text(mid,207,"Destroy every enemy HQ. Keep yours standing.",gold);
 			text(mid,233,"Click a team to see its base. Right click to attack its HQ.",lime);
 			text(mid,269,"Right drag pan   /   Middle orbit   /   M center   /   F4 map");

@@ -16,10 +16,28 @@
 #include <array>
 #include <optional>
 
+// Preserve the SDL window, audio and connected LAN peers while replacing
+// the preview world. Only one map and its physics world exist at a time.
+struct GameSession
+{
+	GameSession(const MultiplayerOptions& options, bool mute);
+	Multiplayer multiplayer;
+	bool coop;
+	unsigned slot{};
+	simplegl::Renderer renderer;
+	simplegl::Renderer3D scene;
+	simplegl::Sound music;
+	Soundscape battlefield;
+	std::array<SpatialEffect, Impact::variants> impacts, hurts;
+};
+
 class Game
 {
 public:
-	explicit Game(const MultiplayerOptions& options = {}, bool mute = false);
+	explicit Game(GameSession& session, Battlefield level = Battlefield::Hill);
+	Battlefield selectedMap;
+	const Battlefield loadedMap;
+	bool loadSelected{};
 	void Run();
 
 	[[nodiscard]] bool Update();
@@ -121,10 +139,10 @@ public:
 	Command lastInput{Action::Input,0};
 	bool shotRequested{};
 
-	Multiplayer multiplayer;
-
-	simplegl::Renderer renderer;
-	simplegl::Renderer3D scene;
+	GameSession& session;
+	Multiplayer& multiplayer;
+	simplegl::Renderer& renderer;
+	simplegl::Renderer3D& scene;
 	Map map;
 	std::vector<MeshGroup> unitGroups, wallGroups;
 	Minimap minimap;
@@ -132,9 +150,7 @@ public:
 	HudFont label;
 	HudFont hud_font;
 	SDL_Window* window;
-	simplegl::Sound music;
-	Soundscape battlefield;
-	std::array<SpatialEffect, Impact::variants> impacts, hurts;
+	Soundscape& battlefield;
 	std::minstd_rand sound_random{std::random_device{}()};
 	ShotEffects shot_effects;
 	std::minstd_rand random{std::random_device{}()};

@@ -12,7 +12,7 @@ static void Commands(Game& game)
 {
 	auto& m = game.mission;
 	const auto first = game.First();
-	const auto home = Map::Home(m.Side());
+	const auto home = game.map.Home(m.Side());
 	const auto forward = Front(Facing(m.Side(),0));
 	const auto right = Front(Facing(m.Side(),1));
 	const auto construct = [&](Structure type, Action action=Action::Build) {
@@ -455,7 +455,7 @@ static void CommanderMatch(Game& game)
 	for (const auto& b : m.buildings)
 		if (b.type==Structure::Depot && b.side>=2)
 		{
-			const auto offset = b.point-Map::Home(unsigned(b.side));
+			const auto offset = b.point-game.map.Home(unsigned(b.side));
 			if (dot(offset,offset)>50*50) remote += b.delivered;
 		}
 	assert(remote>=100 && m.ticks>leave);
@@ -480,8 +480,24 @@ int main(int argc,char** argv)
 	options.port = argc==1 ? 0 : std::uint16_t(std::atoi(argv[1]));
 	const bool crew = std::getenv("PLASTIK_TEST_CREW")!=nullptr;
 	options.coop = crew && argc==1;
-	Game game(options,true);
-	auto& lan = game.multiplayer;
+	GameSession session(options,true);
+	const bool hose = std::getenv("PLASTIK_TEST_HOSE")!=nullptr;
+	assert(!hose || (std::getenv("PLASTIK_TEST_AI") && !crew));
+	std::optional<Game> world;
+	auto& lan = session.multiplayer;
+	if (hose && lan.Client())
+	{
+		// Start with the default preview, exactly as a new or late client does.
+		auto& preview = world.emplace(session);
+		preview.Run();
+		assert(preview.loadSelected && preview.selectedMap==Battlefield::Hose);
+		const auto difficulty = preview.mission.difficulty;
+		auto& match = world.emplace(session,Battlefield::Hose);
+		match.mission.difficulty = difficulty;
+		match.Start(lan.seed);
+	}
+	else world.emplace(session,hose ? Battlefield::Hose : Battlefield::Hill);
+	auto& game = *world;
 	auto& m = game.mission;
 	if (crew)
 	{

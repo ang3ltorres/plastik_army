@@ -16,18 +16,18 @@ using simplegl::Vec3;
 struct Source
 {
 	std::string_view name;
-	int stock;
+	int hill, hose;
 };
 
 static constexpr Source sources[]{
-	{"watergun",600}, {"megarobo",600}, {"walkietalkie",400}, {"dogbowl",800},
-	{"battery",240}, {"watch",240}, {"watchdigital",240}, {"gnome",240}
+	{"watergun",600,900}, {"megarobo",600,1000}, {"walkietalkie",400,600}, {"dogbowl",800,0},
+	{"battery",240,440}, {"watch",240,0}, {"watchdigital",240,0}, {"gnome",240,0}, {"lamp",0,600}
 };
 
 static GltfScene::Node& Layer(GltfScene& scene, std::string_view name)
 {
 	auto root = std::ranges::find(scene.roots,name,&GltfScene::Node::name);
-	if (root==scene.roots.end()) throw std::runtime_error("Missing hill.glb layer " + std::string(name));
+	if (root==scene.roots.end()) throw std::runtime_error("Missing map layer " + std::string(name));
 	return *root;
 }
 
@@ -51,9 +51,9 @@ static simplegl::HeightField GroundField(const simplegl::MeshData& terrain)
 		const auto p = vertex.position-origin;
 		const float x = p.x/step, z = p.z/step;
 		if (x<0 || x>=width || z<0 || z>=width || x!=std::floor(x) || z!=std::floor(z))
-			throw std::runtime_error("Off-grid terrain vertex in hill.glb");
+			throw std::runtime_error("Off-grid terrain vertex in map");
 		auto& y = heights[unsigned(z)*width+unsigned(x)];
-		if (std::isfinite(y) && y!=p.y) throw std::runtime_error("Conflicting terrain heights in hill.glb");
+		if (std::isfinite(y) && y!=p.y) throw std::runtime_error("Conflicting terrain heights in map");
 		y = p.y;
 	}
 	// HeightField rejects any missing samples left as NaN.
@@ -81,11 +81,23 @@ static simplegl::Mesh3D UploadStatic(simplegl::Renderer3D& renderer, simplegl::M
 	return renderer.create_mesh(model);
 }
 
-Yard::Yard(simplegl::Renderer3D& renderer, GltfScene scene) :
+Yard::Yard(simplegl::Renderer3D& renderer, GltfScene scene, Battlefield level) :
 	field(GroundField(Geometry(scene,"Terrain"))),
 	ground(UploadStatic(renderer,Geometry(scene,"Terrain"))),
 	props(UploadStatic(renderer,Geometry(scene,"Scenery")))
 {
+	if (level==Battlefield::Hose)
+	{
+		waterline = Layer(scene,"Waterline").transform.values[13];
+		auto& spawns = Layer(scene,"Spawns").children;
+		if (spawns.size()!=homes.size()) throw std::runtime_error("Expected four map starts");
+		std::ranges::sort(spawns,{},&GltfScene::Node::name);
+		for (unsigned i=0;i<homes.size();++i)
+		{
+			const auto& m = spawns[i].transform.values;
+			homes[i] = Surface({m[12],0,m[14]});
+		}
+	}
 	// Collision markers are unit boxes scaled to their half-extents.
 	// Project all three axes so a rotated marker still yields a valid AABB.
 	const auto& markers = Layer(scene,"Collision").children;
@@ -104,7 +116,7 @@ Yard::Yard(simplegl::Renderer3D& renderer, GltfScene scene) :
 	resources.reserve(deposits.size());
 	for (const auto& node : deposits)
 	{
-		if (!node.mesh) throw std::runtime_error("Missing deposit mesh in hill.glb");
+		if (!node.mesh) throw std::runtime_error("Missing deposit mesh in map");
 		const auto& mesh = scene.meshes.at(*node.mesh);
 		const auto item = std::ranges::find(sources,mesh.name,&Source::name);
 		if (item==std::end(sources)) throw std::runtime_error("Unknown deposit " + mesh.name);
@@ -119,7 +131,7 @@ Yard::Yard(simplegl::Renderer3D& renderer, GltfScene scene) :
 		auto size = (bounds.max-bounds.min)*.5f;
 		if (std::abs(m[2])>.7f) std::swap(size.x,size.z);
 		const Obstacle shape{point+Vec3{0,size.y,0},{size.x*.83f,size.y,size.z*.83f}};
-		resources.push_back({model,point,heading,item->stock,shape});
+		resources.push_back({model,point,heading,level==Battlefield::Hill ? item->hill : item->hose,shape});
 	}
 }
 

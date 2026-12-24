@@ -39,7 +39,7 @@ struct Survey
 static bool NearRival(const Mission& m, unsigned side, Vec3 point)
 {
 	for (unsigned i=0;i<m.armies.size();++i)
-		if (i!=side && !m.armies[i].eliminated && GroundDistance(Map::Home(i),point)<70) return true;
+		if (i!=side && !m.armies[i].eliminated && GroundDistance(m.map.Home(i),point)<70) return true;
 	// A reserved site is visible while the bulldozer drives to it. Do not
 	// race to build on the opposite edge of the very same supply.
 	for (const auto& [id,site] : m.projects)
@@ -102,7 +102,7 @@ static bool BuildNear(Mission& m, unsigned side, SquadMember& crew, Vec3 center,
 	for (unsigned i=0;i<m.armies.size();++i)
 	{
 		if (side==i || m.armies[i].eliminated) continue;
-		const auto rival = Map::Home(i);
+		const auto rival = m.map.Home(i);
 		const float distance = GroundDistance(center,rival);
 		if (distance<exposure) { exposure = distance; enemy = rival; }
 	}
@@ -192,7 +192,7 @@ bool ExpandSupply(Mission& m, unsigned side, const ArmyReport& report)
 			if (b.AcceptsCargo(side)) transfer = std::min(transfer,GroundDistance(point,b.point));
 		// When two fields are comparable, let the first assault protect
 		// the new route instead of splitting the army between two flanks.
-		const float support = opening && GroundDistance(point,Map::Home(flank))<165 ? 245.f : 0.f;
+		const float support = opening && GroundDistance(point,m.map.Home(flank))<165 ? 245.f : 0.f;
 		const float score = float(std::min(field.stock,1000))+.25f*std::min(650.f,field.savings)
 			-.6f*GroundDistance(point,crew->Position())-3.f*transfer+support;
 		choices.emplace_back(score,point);

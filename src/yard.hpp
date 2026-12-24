@@ -6,6 +6,7 @@
 #include <simplegl/physics.hpp>
 
 #include <array>
+#include <limits>
 
 namespace simplegl { struct GltfScene; }
 
@@ -26,7 +27,13 @@ struct Resource
 	std::size_t body{};
 };
 
-// Geometry and placement come from a local 4koth.x conversion. Rendering,
+enum class Battlefield : unsigned { Hill, Hose };
+struct MapInfo { const char* title; const char* asset; };
+inline constexpr MapInfo battlefields[]{
+	{"King of the Hill","hill.glb"}, {"A Hose Too Far","hose.glb"}
+};
+
+// Geometry and placement come from one local glTF scene. Rendering,
 // navigation, ground vehicles and Jolt use the same triangle elevations.
 struct Yard
 {
@@ -36,8 +43,9 @@ struct Yard
 		return point.x>=-extent+half && point.x<=extent-half &&
 			point.z>=-extent+half && point.z<=extent-half;
 	}
-	static constexpr simplegl::Vec3 summit{0,5,0};
-	Yard(simplegl::Renderer3D& renderer, simplegl::GltfScene scene);
+	Yard(simplegl::Renderer3D& renderer, simplegl::GltfScene scene, Battlefield level);
+	std::array<simplegl::Vec3,4> homes{};
+	float waterline = -std::numeric_limits<float>::infinity();
 	void AddColliders(simplegl::PhysicsWorld& physics);
 	void Draw(const DrawContext& context) const;
 	void Block(NavigationGrid& grid, float margin) const;
@@ -46,6 +54,6 @@ struct Yard
 	std::vector<Obstacle> scenery;
 	std::vector<Resource> resources;
 	simplegl::HeightField field;
-	std::array<simplegl::Mesh3D,8> salvage;
+	std::array<simplegl::Mesh3D,9> salvage;
 	simplegl::Mesh3D ground, props;
 };

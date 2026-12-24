@@ -42,7 +42,9 @@ const char* Mission::FootprintError(int side, Vec3 point, Structure type,
 	for (int x=0;x<Cells(type);++x) for (int z=0;z<Cells(type);++z)
 	{
 		const auto at = p+Vec3{float(x*cellSize+2)-radius,0,float(z*cellSize+2)-radius};
-		if (terrainCells[unsigned(tracks.Index(at))] ||
+		const auto cell = unsigned(tracks.Index(at));
+		if (tracks.elevation[cell]<map.yard.waterline) return "Build on dry ground";
+		if (terrainCells[cell] ||
 			std::abs(map.yard.Surface(at).y-p.y)>.85f) return "Terrain is too steep or blocked";
 	}
 	for (const auto& resource : map.yard.resources)
@@ -710,7 +712,7 @@ void Mission::DamageBuilding(std::size_t index, int damage, std::optional<Vec3> 
 	if (impact && b.Ready() && !Human(side) && (b.type==Structure::HQ ||
 		(damage>=b.health && (Defense(b.type) || b.Production() || b.type==Structure::Depot))))
 	{
-		const auto offset = *impact-Map::Home(side);
+		const auto offset = *impact-map.Home(side);
 		if (dot(offset,offset)<75*75)
 			commanders[side].UnderAttack(ticks,unsigned(dot(offset,Front(Facing(side,1)))>0),b.type==Structure::Turret);
 	}
@@ -872,7 +874,7 @@ void Mission::Eliminate(unsigned side)
 	}
 	// The bank and outstanding orders become neutral salvage, never an
 	// immediate payout to the attacker. The HQ site may already be gone.
-	map.Spill(Map::Headquarters(Team(side)),force.plastik,tint);
+	map.Spill(map.Headquarters(Team(side)),force.plastik,tint);
 	for (auto& site : force.sites)
 	{
 		int stock = site.upgraded ? Recruitment{.upgrade=true}.Cost() : 0;

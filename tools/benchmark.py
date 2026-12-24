@@ -22,6 +22,7 @@ def main():
     parser.add_argument("-n", "--count", type=positive, help="ticks or frames per scene")
     parser.add_argument("--width", type=positive, default=1920)
     parser.add_argument("--height", type=positive, default=1080)
+    parser.add_argument("--map", choices=("hill","hose"), default="hill")
     parser.add_argument("--seed", type=positive, default=123)
     parser.add_argument("--orbit", action="store_true", help="one full strategic camera turn")
     args = parser.parse_args()
@@ -36,7 +37,7 @@ def main():
         default_ticks = {"battle": 22000, "loss": 295, "combat": 250}
         default = default_ticks.get(scene, 1200) if args.mode == "sim" else 300
         subprocess.run([binary, args.mode, scene, str(args.count or default),
-                        str(args.width), str(args.height), str(args.seed), str(int(args.orbit))],
+                        str(args.width), str(args.height), str(args.seed), str(int(args.orbit)), args.map],
                        cwd=build, check=True)
 
 

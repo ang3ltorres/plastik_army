@@ -3,6 +3,7 @@
 #include "game.hpp"
 #include "commander_plan.hpp"
 #include "plastik.hpp"
+#include "logistics.hpp"
 
 #include <SDL3/SDL.h>
 #include <algorithm>
@@ -60,14 +61,18 @@ static void Conquest(Game& game, bool mutual)
 {
 	auto& m = game.mission;
 	Plastik ledger(m);
-	// The map center is open from the first tick, with no unique building.
+	// Both maps share the HQ rules. Only Hill has a buildable center.
 	for (unsigned side=0;side<4;++side)
 	{
-		const auto front = Front(Facing(side,0));
-		for (const auto* grid : {&game.map.navigation,&m.tracks})
-			assert(grid->ClearSegment(front*-80,front*-42));
-		assert(m.CanBuild(int(side),Yard::summit,Structure::Wall));
-		assert(!m.CanBuild(int(side),Yard::summit,Structure::HQ));
+		if (game.loadedMap==Battlefield::Hill)
+		{
+			const auto front = Front(Facing(side,0));
+			for (const auto* grid : {&game.map.navigation,&m.tracks})
+				assert(grid->ClearSegment(front*-80,front*-42));
+			assert(m.CanBuild(int(side),game.map.yard.Surface({}),Structure::Wall));
+		}
+		else assert(!m.CanBuild(int(side),{},Structure::Wall));
+		assert(!m.CanBuild(int(side),game.map.yard.Surface({}),Structure::HQ));
 		assert(m.armies[side].Headquarters().built);
 	}
 	for (auto action : {Action::Build,Action::QueueBuild})
@@ -87,7 +92,7 @@ static void Conquest(Game& game, bool mutual)
 	};
 	game.SelectGroup(1,false);
 	click(2,SDL_BUTTON_LEFT);
-	assert(game.strategy.center==Map::Headquarters(Team::Blue));
+	assert(game.strategy.center==game.map.Headquarters(Team::Blue));
 	click(2,SDL_BUTTON_RIGHT);
 	const auto enemy = m.armies[2].Headquarters().building;
 	assert(m.roster[1].order.structure==int(enemy));
@@ -140,7 +145,7 @@ static void Routes(Game& game)
 	{
 		const int width = grid->width, size = int(grid->blocked.size());
 		for (int start : {0,width-1,size-width,size-1,width*8,14*width-1,
-			grid->Index(Yard::summit),grid->Index(Map::Home(0)),grid->Index(Map::Home(3))})
+			grid->Index(game.map.yard.Surface({})),grid->Index(game.map.Home(0)),grid->Index(game.map.Home(3))})
 		{
 			std::vector<unsigned> reference(unsigned(size),std::numeric_limits<NavigationGrid::Distance>::max());
 			std::vector<int> queue{start};
@@ -186,7 +191,7 @@ static void Chart(Game& game)
 	};
 	assert(game.ChartVisible());
 	game.Draw();
-	press(Yard::summit,SDL_BUTTON_LEFT,true);
+	press(game.map.yard.Surface({}),SDL_BUTTON_LEFT,true);
 	assert(game.minimap.dragging && std::abs(game.strategy.center.y-5)<.1f);
 	const auto far = Minimap::Plot({-136,0,20});
 	SDL_Event motion{.type=SDL_EVENT_MOUSE_MOTION};
@@ -533,7 +538,7 @@ static void Doors(Game& game)
 		if (i==16 || i==50) game.Draw();
 	}
 	assert(ally.Position().z<center.z-3 && enemy.Position().z>center.z+.5f);
-	enemy.soldier->character.respawn(Map::Home(1));
+	enemy.soldier->character.respawn(game.map.Home(1));
 	for (int i=0;i<100;++i) m.UpdateDoors();
 	assert(!b.door->Open() && !b.door->tick && shot()==b.body && m.tracks.version==revision);
 	// Route an AI infantryman and the builder through the opening.
@@ -541,7 +546,7 @@ static void Doors(Game& game)
 	ally.order = {to};
 	for (int t=0;t<720 && ally.Position().z>to.z+1;++t) Step(game,1);
 	assert(ally.Position().z<to.z+1);
-	ally.soldier->character.respawn(Map::Home(0));
+	ally.soldier->character.respawn(game.map.Home(0));
 	worker.tank->patrol.position = worker.tank->patrol.previous = from;
 	worker.order = {to};
 	worker.tank->patrol.target = from;
@@ -880,7 +885,7 @@ static void OpenGrid(Game& game)
 	assert(game.placement==Game::Placement::None);
 	// Open cells anywhere, including the center and approach roads.
 	assert(m.CanBuild(1,{-14,0,106},Structure::Depot));
-	assert(m.CanBuild(0,Yard::summit,Structure::Wall));
+	assert(m.CanBuild(0,game.map.yard.Surface({}),Structure::Wall));
 	assert(m.CanBuild(0,{2,0,70},Structure::Wall));
 	assert(!m.CanBuild(0,{198,0,90},Structure::Barracks));
 	for (int side=0;side<4;++side) assert(m.CanBuild(side,site,Structure::Depot));
@@ -1116,7 +1121,7 @@ static void AutoRepair(Game& game)
 	// including the HQ and the inexpensive wall.
 	for (unsigned type=0;type<=unsigned(Structure::HQ);++type)
 	{
-		Building sample{Yard::summit,0,Structure(type)};
+		Building sample{game.map.yard.Surface({}),0,Structure(type)};
 		for (int hp=1;hp<sample.MaxHealth();++hp)
 		{
 			sample.health = hp;
@@ -1712,6 +1717,19 @@ static void Foundations(Game& game)
 	balance.Check(m);
 }
 
+// A map uploads only the reusable meshes its deposits actually reference.
+static void CheckPickups(const Yard& yard, int expected)
+{
+	int count = 0;
+	for (unsigned i=0;i<yard.salvage.size();++i)
+	{
+		const bool used = std::ranges::any_of(yard.resources,[i](const Resource& r){return r.model==i;});
+		assert(bool(yard.salvage[i])==used);
+		count += used;
+	}
+	assert(count==expected);
+}
+
 static void Conservation(Game& game)
 {
 	auto& m = game.mission;
@@ -1722,7 +1740,7 @@ static void Conservation(Game& game)
 	// All four map layers must survive import. Only the 19 solid scenery
 	// markers should block the yard after the pickups have been cleared.
 	assert(map.yard.ground && map.yard.props && map.yard.scenery.size()==19);
-	assert(std::ranges::all_of(map.yard.salvage,[](const auto& mesh){ return bool(mesh); }));
+	CheckPickups(map.yard,8);
 	assert(map.yard.resources.size()==24 && totals.sources==10080 && totals.banks==1600);
 	assert(totals.buildings==540 && totals.infantry==320 && totals.vehicles==180 && totals.Total()==12720);
 	const auto step = [&](int count) {
@@ -2493,7 +2511,7 @@ static void DriveThroughDoor(Mission& m, const Building& gate, const std::vector
 	owner.respawn(p+normal);
 	m.UpdateDoors();
 	assert(gate.door->Open() && gate.door->tick==1);
-	owner.respawn(Map::Home(0));
+	owner.respawn(m.map.Home(0));
 	const auto from = p-normal*11, to = p+normal*11;
 	for (const auto* grid : {&m.map.navigation,&m.tracks})
 	{
@@ -3695,7 +3713,7 @@ static void Encircled(Game& game, unsigned side, bool diagonal, bool hostile, bo
 {
 	auto& m = game.mission;
 	Plastik balance(m);
-	const auto home = Map::Home(side);
+	const auto home = game.map.Home(side);
 	const auto f = Front(Facing(side,0)), r = Front(Facing(side,1));
 	const auto owner = hostile ? side^1 : side;
 	// Start with the nearby toys exhausted. A successful trip must
@@ -3858,7 +3876,7 @@ static void TowerCover(Game& game)
 	m.participants = 0;
 	for (unsigned side=0;side<4;++side)
 	{
-		const auto home = Map::Home(side);
+		const auto home = game.map.Home(side);
 		const auto f = Front(Facing(side,0)), r = Front(Facing(side,1));
 		const auto post = m.Ground(home+f*12,true);
 		assert(m.Deploy(side,{VehicleKind::Bulldozer},post,post));
@@ -3885,7 +3903,7 @@ static void TowerCover(Game& game)
 	m.participants = 0;
 	for (unsigned side=0;side<4;++side)
 	{
-		const auto f = Front(Facing(side,0)), r = Front(Facing(side,1)), home = Map::Home(side);
+		const auto f = Front(Facing(side,0)), r = Front(Facing(side,1)), home = game.map.Home(side);
 		const auto pass = Access(Team(side));
 		const auto& field = m.tracks.Distances(m.tracks.Index(m.tracks.NearestOpen(home+f*6,pass)),pass);
 		for (auto point : {home+f*52,home+f*22-r*96,home+f*22+r*96})
@@ -3930,14 +3948,14 @@ static void Flanks(Game& game)
 			const auto f = Front(Facing(side,0)), r = Front(Facing(side,1));
 			if (!flank)
 			{
-				const auto post = Map::Home(side)+f*35;
+				const auto post = game.map.Home(side)+f*35;
 				assert(m.Deploy(side,{VehicleKind::Bulldozer},post,post));
 				m.armies[side].plastik -= Recruitment{VehicleKind::Bulldozer}.Cost();
 			}
 			// Move each gun off the default layout. One flank is reacting
 			// to a raid before the normal fortification window.
 			const auto outward = r*(flank ? 1.f : -1.f);
-			const auto gun = Snap(Map::Home(side)+outward*36+f*16,Structure::Pillbox);
+			const auto gun = Snap(game.map.Home(side)+outward*36+f*16,Structure::Pillbox);
 			assert(m.CanBuild(int(side),gun,Structure::Pillbox));
 			m.Construct(side,Structure::Pillbox,gun);
 			m.armies[side].plastik -= Cost(Structure::Pillbox);
@@ -3992,7 +4010,7 @@ static void Raid(Game& game)
 		if (arrived && attacked && (m.armies[2].eliminated || m.armies[3].eliminated)) break;
 		if (!raid.units) continue;
 		assert(raid.enemy==2 || raid.enemy==3);
-		const auto target = Map::Home(unsigned(raid.enemy));
+		const auto target = game.map.Home(unsigned(raid.enemy));
 		for (unsigned slot=0;slot<Mission::squad;++slot)
 		{
 			if (!(raid.units & (1ULL<<slot))) continue;
@@ -4345,9 +4363,60 @@ static void Audio(Game& game)
 	assert(bank.clips[Soundscape::Cannon].next_clear);
 }
 
+// A disconnected loading bay may stay unnoticed for several full games.
+// Check every start before a truck can remove the first obstacle.
+static void Hose(Game& game)
+{
+	auto& m = game.mission;
+	auto& map = game.map;
+	Plastik ledger(m);
+	CheckPickups(map.yard,5);
+	assert(map.yard.resources.size()==14 && ledger.sources==10080 && ledger.Total()==12720);
+	assert(map.yard.Surface({}).y<map.yard.waterline);
+	assert(!m.CanBuild(0,{},Structure::Wall));
+	assert(m.tracks.blocked[unsigned(m.tracks.Index({}))]);
+	assert(!map.navigation.blocked[unsigned(map.navigation.Index({}))]);
+	// A route that detours through the opposite ford would exceed 500 m.
+	for (float x : {-156.f,156.f})
+	{
+		const auto north = m.tracks.NearestOpen({x,0,-44});
+		const auto south = m.tracks.NearestOpen({x,0,44});
+		const auto& trips = m.tracks.Distances(m.tracks.Index(north));
+		assert(trips[unsigned(m.tracks.Index(south))]*m.tracks.step<160);
+	}
+	for (unsigned side=0;side<4;++side)
+	{
+		const auto pass = Access(Team(side));
+		const auto& hq = m.buildings[m.armies[side].Headquarters().building];
+		assert(hq.point==map.Headquarters(Team(side)));
+		const auto home = map.Home(side);
+		assert(std::abs(home.x)>100 && std::abs(home.z)>100);
+		const auto truck = m.Position(int(side)*Mission::squad+3);
+		assert(DepotLane(m.tracks,map.navigation,m.buildings[side],truck));
+		for (unsigned i=0;i<map.yard.resources.size();++i)
+		{
+			const auto toy = m.Stock(int(i)+1);
+			assert(toy.amount>0 && LoadingBay(m.tracks,truck,toy,pass));
+		}
+		const auto& paths = map.navigation.Distances(map.navigation.Index(home),pass);
+		for (unsigned other=0;other<4;++other)
+			assert(paths[unsigned(map.navigation.Index(map.Home(other)))]<=anyRoute);
+	}
+	game.Draw();
+	for (int tick=0;tick<60*120;++tick)
+	{
+		Step(game,1);
+		ledger.Check(m);
+	}
+	for (const auto& army : m.armies) assert(army.delivered>=300);
+	game.Draw();
+	std::puts("Four bases, 56 truck routes, opening deliveries and PLASTIK conservation passed");
+}
+
 bool YardCheck(Game& game, std::string_view name)
 {
-	if (name=="conquest" || name=="draw") Conquest(game,name=="draw");
+	if (name=="hose") Hose(game);
+	else if (name=="conquest" || name=="draw") Conquest(game,name=="draw");
 	else if (name=="gnomes") Gnomes(game);
 	else if (name=="pursuit") Pursuit(game);
 	else if (name=="routes") Routes(game);

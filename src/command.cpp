@@ -515,6 +515,12 @@ bool Game::MissionEvent(const SDL_Event& event)
 	{
 		if (m.phase==Phase::Briefing && !multiplayer.Client())
 		{
+			if (code==SDL_SCANCODE_UP || code==SDL_SCANCODE_DOWN)
+			{
+				const auto count = unsigned(std::size(battlefields));
+				selectedMap = Battlefield((unsigned(selectedMap)+(code==SDL_SCANCODE_DOWN ? 1 : count-1))%count);
+				return true;
+			}
 			if (code==SDL_SCANCODE_LEFT || code==SDL_SCANCODE_RIGHT)
 			{
 				const int count = int(std::size(difficulties));
@@ -528,6 +534,11 @@ bool Game::MissionEvent(const SDL_Event& event)
 				if (w<=0 || h<=0) return true;
 				const float x = event.button.x*Width()/float(w)-Width()/2;
 				const float y = event.button.y*640/float(h);
+				if (y>=163 && y<200 && x>=-190 && x<290)
+				{
+					selectedMap = Battlefield(unsigned((x+190)/240));
+					return true;
+				}
 				if (y>=379 && y<418 && std::abs(x)<290)
 				{
 					m.difficulty = Difficulty(int((x+290)/116));
@@ -654,7 +665,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 	case SDL_SCANCODE_B: CommandAction(17); break;
 	case SDL_SCANCODE_M:
 		strategy.Stop();
-		strategy.center = Yard::summit;
+		strategy.center = map.yard.Surface({});
 		strategy.targetZoom = 110;
 		strategy.Clamp();
 		break;
@@ -836,7 +847,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 			if (event.button.button==SDL_BUTTON_LEFT)
 			{
 				strategy.Stop();
-				strategy.center = Map::Headquarters(Team(side));
+				strategy.center = map.Headquarters(Team(side));
 				strategy.targetZoom = 88;
 				strategy.Clamp();
 			}

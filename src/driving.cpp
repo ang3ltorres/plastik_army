@@ -212,7 +212,7 @@ void DrivingGrid::Drive(const Mission& mission, Tank& tank, unsigned keys, float
 		{
 			const auto probe = next+hull.offset+axis*(end*hull.half.z)+hull.right*(edge*hull.half.x);
 			const auto ground = map.yard.Surface(probe);
-			if (std::abs(ground.y-next.y)>hull.half.z*.5f+.2f ||
+			if (ground.y<map.yard.waterline || std::abs(ground.y-next.y)>hull.half.z*.5f+.2f ||
 				mission.drivingCells[unsigned(map.navigation.Index(ground))]) return;
 			std::optional<std::size_t> hit;
 			if (map.physics.cast_ray(ground+Vec3{0,3,0},{0,-2.65f,0},&hit,tank.colliders) &&

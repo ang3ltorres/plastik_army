@@ -27,9 +27,9 @@ static void checks(Game& game)
 	}
 	for (unsigned side=0;side<4;++side)
 	{
-		const auto point = game.Unproject(game.Project(Map::Home(side)));
-		assert(simplegl::dot(point-Map::Home(side),point-Map::Home(side))<0.001f);
-		const auto& field = game.map.navigation.Distances(game.map.navigation.Index(Map::Home(side)));
+		const auto point = game.Unproject(game.Project(game.map.Home(side)));
+		assert(simplegl::dot(point-game.map.Home(side),point-game.map.Home(side))<0.001f);
+		const auto& field = game.map.navigation.Distances(game.map.navigation.Index(game.map.Home(side)));
 		for (auto& u : m.roster) assert(field[unsigned(game.map.navigation.Index(u.soldier->spawn))]<300);
 	}
 	assert(game.map.tanks.size()==4 && m.buildings.size()==8);
@@ -330,7 +330,7 @@ static void demolition(Game& game)
 		const auto& hopper = pieces.transform(2,1).values;
 		assert(simplegl::dot(Front(facing+1),{hopper[12]-press[12],0,hopper[14]-press[14]})>7.f);
 	}
-	select(Map::Headquarters(Team::Green));
+	select(game.map.Headquarters(Team::Green));
 	assert(!game.factories.empty());
 	const auto beforeHQ = game.map.remains.size();
 	game.MissionEvent(del);
@@ -343,7 +343,7 @@ static void demolition(Game& game)
 	assert(extent(1).z>8 && extent(1).x>6 && extent(1).y>3); // Whole can
 	assert(extent(2).y>5 && extent(2).z<.2f); // Mast
 	assert(extent(3).z<3 && extent(4).z>4); // Separate panels
-	assert(!game.map.physics.cast_ray(Map::Headquarters(Team::Green)+simplegl::Vec3{0,8,0},{0,-7,0}));
+	assert(!game.map.physics.cast_ray(game.map.Headquarters(Team::Green)+simplegl::Vec3{0,8,0},{0,-7,0}));
 	game.Draw();
 	for (int i=0;i<20;++i) game.map.Step(m.pilots);
 	const auto& pieces = *game.map.remains[hqIndex].bodies;
@@ -1184,10 +1184,10 @@ static void barracksControls(Game& game)
 	r.key.scancode = SDL_SCANCODE_R;
 	game.MissionEvent(r);
 	auto& barracks = green.Site(Facility::Barracks);
-	const auto home = Map::Headquarters(Team::Green);
+	const auto home = game.map.Headquarters(Team::Green);
 	const simplegl::Vec3 foundation{-10,0,118};
 	assert(!barracks.built && green.plastik==400 && !m.Build(0,foundation,Structure::Barracks));
-	click(game.Project(Map::Headquarters(Team::Tan)));
+	click(game.Project(game.map.Headquarters(Team::Tan)));
 	assert(game.factories.empty());
 	click(game.Project(home));
 	assert(game.factories.front()==&green.Site(Facility::HQ) && game.ActionCount()==2);
@@ -1340,7 +1340,7 @@ static void vehicleShop(Game& game)
 	factories(m);
 	const simplegl::Vec3 rally{4,0,88};
 	assert(m.Purchase(0,VehicleKind::Plane,rally,true));
-	assert(!m.Purchase(0,VehicleKind::Jeep,Map::Headquarters(Team::Green)));
+	assert(!m.Purchase(0,VehicleKind::Jeep,game.map.Headquarters(Team::Green)));
 	assert(!m.Purchase(0,VehicleKind::Jeep,{201,0,0}));
 	assert(force.plastik==100 && !force.sites[0].production && game.map.tanks.size()==4);
 	force.plastik=1000;
@@ -1413,10 +1413,10 @@ static void vehicleShop(Game& game)
 		m.armies[side].plastik = 500;
 		const auto kind = VehicleKind(side);
 		m.Construct(side,SiteType(Structure::Garage)==Factory(kind) ? Structure::Garage : Structure::Airfield,
-			Map::Home(side)+Front(Facing(side,1))*30);
+			game.map.Home(side)+Front(Facing(side,1))*30);
 		if (kind==VehicleKind::Huey)
 		{
-			m.Construct(side,Structure::Garage,Map::Home(side)-Front(Facing(side,1))*30);
+			m.Construct(side,Structure::Garage,game.map.Home(side)-Front(Facing(side,1))*30);
 			m.armies[side].Site(Facility::Garage).upgraded = true;
 		}
 		m.RefreshRoutes();
@@ -1840,7 +1840,7 @@ static void PrintArmy(const Mission& m, unsigned side, bool csv)
 		if (b.type==Structure::Depot)
 		{
 			delivered += b.delivered;
-			const auto delta = b.point-Map::Home(side);
+			const auto delta = b.point-m.map.Home(side);
 			if (dot(delta,delta)>50*50)
 			{
 				outposts += b.Ready();
@@ -1883,8 +1883,29 @@ static void PrintArmy(const Mission& m, unsigned side, bool csv)
 
 int main(int argc, char** argv)
 {
-	Game game({},true);
-	assert(!game.music && !game.battlefield.enabled && game.impacts[0].clear.empty());
+	Battlefield level = Battlefield::Hill;
+	if (argc>=3 && std::string_view(argv[argc-2])=="--map")
+	{
+		const std::string_view name(argv[argc-1]);
+		if (name=="hose") level = Battlefield::Hose;
+		else if (name!="hill") return 2;
+		argc -= 2;
+	}
+	GameSession session({},true);
+	if (argc>1 && std::string_view(argv[1])=="hose")
+	{
+		Game preview(session);
+		SDL_Event event{};
+		event.type = SDL_EVENT_KEY_DOWN;
+		event.key.scancode = SDL_SCANCODE_DOWN;
+		assert(preview.MissionEvent(event));
+		level = preview.selectedMap;
+		assert(level==Battlefield::Hose);
+		event.key.scancode = SDL_SCANCODE_RETURN;
+		assert(preview.MissionEvent(event) && preview.loadSelected && !session.multiplayer.started);
+	}
+	Game game(session,level);
+	assert(!session.music && !game.battlefield.enabled && session.impacts[0].clear.empty());
 	auto& m = game.mission;
 	game.Start(argc>=4 ? unsigned(std::strtoul(argv[3],nullptr,10)) : 100);
 	const int difficulty = argc>2 ? std::atoi(argv[2]) : int(Difficulty::Normal);

@@ -22,7 +22,7 @@ simplegl::MeshData Puddle();
 class Map
 {
 public:
-	Map(simplegl::Renderer3D& renderer, const std::string& asset_directory);
+	Map(simplegl::Renderer3D& renderer, const std::string& asset_directory, Battlefield level);
 
 	[[nodiscard]] simplegl::PhysicsWorld& Physics() noexcept { return physics; }
 	[[nodiscard]] std::span<const std::unique_ptr<WorldEntity>> Entities() const noexcept { return entities; }
@@ -30,14 +30,14 @@ public:
 
 	static constexpr int teamSize = 64;
 	void Deploy();
-	static simplegl::Vec3 Headquarters(Team team);
+	simplegl::Vec3 Headquarters(Team team) const;
 	Tank& SpawnVehicle(Team team, VehicleKind kind, simplegl::Vec3 start);
 	std::vector<Shot> shots;
 	std::vector<Explosion> explosions;
 	Ordnance ordnance;
 	std::minstd_rand rifle_random{std::random_device{}()};
 	std::vector<Marksman*> units;
-	static simplegl::Vec3 Home(unsigned side) { return Front(Facing(side,0))*-130; }
+	simplegl::Vec3 Home(unsigned side) const { return yard.homes[side]; }
 	void UpdateCollisions();
 
 	Yard yard;

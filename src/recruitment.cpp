@@ -29,7 +29,7 @@ static bool FacingTowers(const Mission& m, const Commander& bot, int age)
 	const int enemy = bot.rally.enemy;
 	if (enemy<0 || bot.rally.failures<2 || m.armies[unsigned(enemy)].eliminated) return false;
 	if (age<(m.difficulty==Difficulty::VeryEasy ? 420 : 210)) return false;
-	const auto home = Map::Home(unsigned(enemy));
+	const auto home = m.map.Home(unsigned(enemy));
 	return std::ranges::any_of(m.buildings,[&](const Building& b) {
 		const auto delta = b.point-home;
 		return b.side==enemy && b.type==Structure::Tower && b.Ready() && dot(delta,delta)<75*75;

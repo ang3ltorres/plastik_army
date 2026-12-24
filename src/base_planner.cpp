@@ -124,7 +124,7 @@ static bool PreservesAccess(Mission& m, const Construction& job)
 {
 	const auto side = job.side;
 	const auto pass = Access(Team(side));
-	const auto home = Map::Home(side);
+	const auto home = m.map.Home(side);
 	const auto front = Front(Facing(side,0)), right = Front(Facing(side,1));
 	auto& grid = m.tracks;
 	auto& preview = m.PreviewTracks();
@@ -210,7 +210,7 @@ static bool Place(Mission& m, unsigned side, Structure type, float lateral, floa
 	if (m.armies[side].plastik<Cost(type)) return false;
 	const auto facing = Facing(side,0);
 	const auto f = Front(facing), r = Front(facing+1);
-	const auto target = Snap(Map::Home(side)+f*advance+r*lateral,type);
+	const auto target = Snap(m.map.Home(side)+f*advance+r*lateral,type);
 	for (int radius=0;radius<=8;++radius)
 		for (int x=-radius;x<=radius;++x)
 			for (int z=-radius;z<=radius;++z)
@@ -234,7 +234,7 @@ static bool CoverTower(Mission& m, unsigned side, unsigned flank, int spare, boo
 	for (const auto& gun : m.buildings)
 	{
 		if (gun.type!=Structure::Tower || unsigned(gun.side)!=side || !gun.Ready()) continue;
-		const auto offset = gun.point-Map::Home(side);
+		const auto offset = gun.point-m.map.Home(side);
 		if (dot(offset,outward)<=0 || dot(offset,offset)>75*75) continue;
 		const auto covers = [&](Vec3 point) {
 			const auto delta = point-gun.point;
@@ -289,7 +289,7 @@ static bool CoverGun(Mission& m, unsigned side, unsigned flank)
 	for (const auto& gun : m.buildings)
 	{
 		if (gun.type!=Structure::Pillbox || unsigned(gun.side)!=side || !gun.Ready()) continue;
-		const auto offset = gun.point-Map::Home(side);
+		const auto offset = gun.point-m.map.Home(side);
 		if (dot(offset,outward)<=0 || dot(offset,offset)>75*75) continue;
 		const auto close = [&](Vec3 p) {
 			const auto delta = p-gun.point;

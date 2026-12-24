@@ -9,7 +9,7 @@
 #include <stdexcept>
 
 using Event = simplegl::NetworkEvent;
-static constexpr unsigned protocol = 0x434e5134;
+static constexpr unsigned protocol = 0x434e5135;
 static constexpr unsigned maxTick = std::numeric_limits<int>::max()-60*60;
 
 // Same-build Linux LAN. Fixed-width, padding-free records, never pointers,
@@ -33,6 +33,11 @@ Multiplayer::Multiplayer(const MultiplayerOptions& options) : mode(options.mode)
 
 void Game::Start(unsigned seed)
 {
+	if (selectedMap!=loadedMap)
+	{
+		loadSelected = true;
+		return;
+	}
 	random.seed(seed);
 	map.rifle_random.seed(seed+1);
 	map.debrisRandom.seed(seed+2);
@@ -46,7 +51,7 @@ void Game::Start(unsigned seed)
 	}
 	mission.phase = Mission::Phase::Live;
 	const auto forward = Front(Facing(mission.Side(),0));
-	strategy.center = Map::Home(mission.Side()) + forward*8;
+	strategy.center = map.Home(mission.Side()) + forward*8;
 	strategy.Orbit(std::atan2(forward.x,-forward.z)-strategy.yaw,0);
 	strategy.zoom = strategy.targetZoom = 96;
 	strategy.Clamp();
@@ -114,8 +119,9 @@ void Multiplayer::Receive(Game& game, const Event& event)
 			if (cmd.action!=Action::Welcome || cmd.arg!=int(protocol) || !item.slot)
 				throw std::runtime_error("Incompatible Conquest host");
 			seed = cmd.selection;
-			m.ConfigureTeams(cmd.target==1);
-			m.localSlot = item.slot;
+			game.session.coop = cmd.target==1;
+			m.ConfigureTeams(game.session.coop);
+			game.session.slot = m.localSlot = item.slot;
 			joinTick = item.tick;
 			for (auto& unit : m.roster) unit.selected = false;
 			welcomed = true;
@@ -130,6 +136,8 @@ void Multiplayer::Receive(Game& game, const Event& event)
 			if (!started)
 			{
 				if (unsigned(cmd.target)>=std::size(difficulties)) throw std::runtime_error("Invalid host difficulty");
+				if (cmd.upper>=std::size(battlefields)) throw std::runtime_error("Invalid host battlefield");
+				game.selectedMap = Battlefield(cmd.upper);
 				m.difficulty = Difficulty(cmd.target);
 				if (cmd.arg) game.Start(seed);
 			}
@@ -166,7 +174,7 @@ void Multiplayer::Publish(const Game& game)
 			peer.sent += batch.size();
 		}
 		const auto limit = peer.sent<history.size() ? history[peer.sent].tick : cursorTick;
-		Send(*transport,i,Record{limit,0,{Action::Advance,int(started),int(game.mission.difficulty),connected}});
+		Send(*transport,i,Record{limit,0,{Action::Advance,int(started),int(game.mission.difficulty),connected,0,0,unsigned(game.selectedMap)}});
 	}
 	transport->flush();
 }

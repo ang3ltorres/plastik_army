@@ -246,8 +246,8 @@ static Pickup RecoverSalvage(Mission& m, Tank& truck, Pickup local)
 	job.salvageBase = -1;
 	if (!army.depotsBuilt || (!diverted && local.id && army.plastik>=2*Tank::capacity)) return local;
 	constexpr float radius = 55;
-	const auto nearBase = [](const Deposit& d, unsigned base) {
-		const auto delta = d.origin-Map::Home(base);
+	const auto nearBase = [&m](const Deposit& d, unsigned base) {
+		const auto delta = d.origin-m.map.Home(base);
 		return delta.x*delta.x+delta.z*delta.z<=radius*radius;
 	};
 	std::array<int,4> available{};
@@ -424,7 +424,7 @@ Pickup Mission::FindPickup(Tank& truck, bool manual)
 		const auto remote = SupplyOutpost(*this,truck,origin,result);
 		if (remote.amount) result = remote;
 		else if (!result.amount || result.Distance(origin)>48 ||
-			Pickup{0,0,origin,{}}.Distance(Map::Home(unsigned(truck.team)))<60)
+			Pickup{0,0,origin,{}}.Distance(map.Home(unsigned(truck.team)))<60)
 			result = RecoverSalvage(*this,truck,result);
 	}
 	if (result.id) truck.haul.escort = 0;
@@ -514,7 +514,7 @@ void Mission::Haul(SquadMember& driver)
 			h.outpost = false;
 			h.course.clear();
 			h.lastArmor = truck.armor;
-			driver.order = {Ground(Map::Home(side),true)};
+			driver.order = {Ground(map.Home(side),true)};
 			truck.patrol.target = here;
 			return;
 		}
@@ -617,7 +617,7 @@ void Mission::Haul(SquadMember& driver)
 				return;
 			}
 			h.retry = ticks+150;
-			if (!manual) driver.order = {h.escort ? Ground(Map::Home(side),true) : here};
+			if (!manual) driver.order = {h.escort ? Ground(map.Home(side),true) : here};
 			return;
 		}
 		h.source = source.id;

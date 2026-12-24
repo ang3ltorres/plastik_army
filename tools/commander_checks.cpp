@@ -401,7 +401,7 @@ static void Convoy(Game& game)
 	driver.tank->haul.automatic = true;
 	m.armies[1].plastik += army.plastik-100;
 	army.plastik = 0;
-	const auto home = Map::Home(0);
+	const auto home = game.map.Home(0);
 	m.map.Spill(m.Ground(home+Front(Facing(0,0))*56,true),100,{});
 	const auto step = [&] {
 		game.MissionStep(1.f/60);
@@ -450,7 +450,7 @@ static void Breach(Game& game)
 	army.plastik += 320;
 	PaidUnit(m,0,{VehicleKind::Bulldozer},{14,0,90});
 	for (int i=0;i<6;++i) PaidUnit(m,0,{},m.Ground({float(i*4)-10,0,104}));
-	const auto home = Map::Home(0);
+	const auto home = game.map.Home(0);
 	const auto front = Front(Facing(0,0)), right = Front(Facing(0,1));
 	for (float offset : {-26.f,26.f})
 	{
@@ -512,7 +512,7 @@ static void Rearm(Game& game)
 	m.ticks = 240*60;
 	for (auto& body : m.map.tanks) body.actor->haul.automatic = false;
 	ClearSupplies(m);
-	const auto home = Map::Home(0);
+	const auto home = game.map.Home(0);
 	const auto front = Front(Facing(0,0)), right = Front(Facing(0,1));
 	m.map.Spill(m.Ground(home+front*56,true),100,{});
 	m.Construct(0,Structure::Barracks,{22,0,118});
@@ -596,7 +596,7 @@ static void Repulse(Game& game, bool breakthrough)
 	for (auto bits=keep;bits;bits&=bits-1)
 	{
 		const auto& u = m.roster[unsigned(std::countr_zero(bits))];
-		const auto delta = u.order.goal-Map::Home(0);
+		const auto delta = u.order.goal-game.map.Home(0);
 		assert(u.Alive() && u.order.structure<0 && dot(delta,delta)<48*48);
 	}
 	bool home = false;
@@ -606,7 +606,7 @@ static void Repulse(Game& game, bool breakthrough)
 		bool together = true;
 		for (auto bits=keep;bits;bits&=bits-1)
 		{
-			const auto delta = m.Position(std::countr_zero(bits))-Map::Home(0);
+			const auto delta = m.Position(std::countr_zero(bits))-game.map.Home(0);
 			together &= dot(delta,delta)<48*48;
 		}
 		home |= together;
@@ -630,7 +630,7 @@ static void Outflank(Game& game, int direction)
 	m.ticks = 360*60;
 	for (auto& body : m.map.tanks) body.actor->haul.automatic = false;
 	for (unsigned side : {2u,3u}) m.DamageBuilding(m.armies[side].Headquarters().building,999);
-	const auto post = Snap(Map::Home(1)+Vec3{-30.f*direction,0,26},Structure::Tower);
+	const auto post = Snap(game.map.Home(1)+Vec3{-30.f*direction,0,26},Structure::Tower);
 	assert(m.CanBuild(1,post,Structure::Tower));
 	m.Construct(1,Structure::Tower,post);
 	m.armies[1].plastik -= Cost(Structure::Tower);
@@ -655,7 +655,7 @@ static void Outflank(Game& game, int direction)
 		{
 			const auto p = m.Position(std::countr_zero(members));
 			if (p.x*direction>75 && std::abs(p.z)<38) ++nearby;
-			if (p.x*direction>15 && GroundDistance(p,Map::Home(1))<60) reached = m.ticks-start;
+			if (p.x*direction>15 && GroundDistance(p,game.map.Home(1))<60) reached = m.ticks-start;
 		}
 		atBend = std::max(atBend,nearby);
 	}

@@ -52,7 +52,7 @@ def recovery(army):
 setbacks = ("blackout", "reserve", "dualloss", "lostroute", "lostconvoy", "lostcolumn")
 
 
-def play(game, level, seed, minutes=40, check_setbacks=False):
+def play(game, level, seed, minutes=40, check_setbacks=False, battlefield="hill"):
     # Apply the same six losses to each difficulty before letting the AI
     # fight normally. Each controlled start has its own treasury assertions.
     if check_setbacks:
@@ -63,7 +63,7 @@ def play(game, level, seed, minutes=40, check_setbacks=False):
                 raise RuntimeError(f"{name} failed at difficulty {level}, seed {seed}\n{case.stderr}")
 
     # Each process owns a separate game and a 60 Hz conservation check.
-    result = subprocess.run([game, "battle", str(level), str(seed), "--csv", str(minutes)],
+    result = subprocess.run([game, "battle", str(level), str(seed), "--csv", str(minutes), "--map", battlefield],
                             cwd=build, capture_output=True, text=True)
     if result.returncode or result.stderr.count("12720 PLASTIK") != 2:
         raise RuntimeError(f"Battle failed at difficulty {level}, seed {seed}\n{result.stderr}")
@@ -135,6 +135,7 @@ def report(level, rows):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--map", choices=("hill","hose"), default="hill")
     parser.add_argument("--levels", type=int, choices=range(5), nargs="+", default=range(5))
     parser.add_argument("--seeds", type=int, nargs="+", default=[123, 333, 731])
     parser.add_argument("--jobs", type=int, default=2)
@@ -145,11 +146,13 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if not 1 <= args.minutes <= 240:
         parser.error("--minutes must be in [1, 240]")
+    if args.setbacks and args.map!="hill":
+        parser.error("The six scripted setbacks use fixed King of the Hill positions")
     game = link("sim")
     results = []
     with ThreadPoolExecutor(args.jobs) as pool:
         for level in args.levels:
-            matches = [pool.submit(play, game, level, seed, args.minutes, args.setbacks)
+            matches = [pool.submit(play, game, level, seed, args.minutes, args.setbacks, args.map)
                        for seed in args.seeds]
             rows = [row for match in matches for row in match.result()]
             report(level, rows)

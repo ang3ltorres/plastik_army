@@ -83,16 +83,19 @@ Mission::Mission(Map& world, unsigned count) :
 			for (int x = -2; x <= 2; ++x)
 			{
 				const auto p = tracks.Position(i) + Vec3{float(x)*2,0,float(z)*2};
-				if (map.navigation.blocked[unsigned(tracks.Index(p))]) tracks.blocked[unsigned(i)] = 1;
+				// Infantry can wade. Vehicles need a dry lane across a ford.
+				const auto cell = unsigned(tracks.Index(p));
+				if (map.navigation.blocked[cell] || tracks.elevation[cell]<map.yard.waterline)
+					tracks.blocked[unsigned(i)] = 1;
 			}
 	terrainCells = map.navigation.blocked;
 	vehicleCells = tracks.blocked;
 	for (auto team : default_teams)
 	{
-		const auto home = Map::Home(unsigned(team));
+		const auto home = map.Home(unsigned(team));
 		Construct(unsigned(team),Structure::Depot,home-Front(Facing(unsigned(team),0))*4-Front(Facing(unsigned(team),1))*18);
 	}
-	for (auto team : default_teams) Construct(unsigned(team),Structure::HQ,Map::Headquarters(team));
+	for (auto team : default_teams) Construct(unsigned(team),Structure::HQ,map.Headquarters(team));
 	RefreshRoutes();
 	for (unsigned slot=0;slot<count;++slot)
 	{
@@ -123,7 +126,7 @@ Mission::Mission(Map& world, unsigned count) :
 	// All sides get one piloted truck, so the economy is working at launch.
 	for (unsigned side=0;side<armies.size();++side)
 	{
-		const auto start = Ground(Front(Facing(side,0))*-130-Front(Facing(side,1))*8,true);
+		const auto start = Ground(map.Home(side)-Front(Facing(side,1))*8,true);
 		Deploy(side,{VehicleKind::Truck},start,start);
 	}
 	noticeTime = 0;

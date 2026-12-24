@@ -6,10 +6,10 @@
 using simplegl::Vec3;
 using simplegl::Color;
 
-Vec3 Map::Headquarters(Team team)
+Vec3 Map::Headquarters(Team team) const
 {
 	const auto facing = Facing(unsigned(team),0);
-	return Front(facing)*-140+Front(facing+1)*8;
+	return yard.Surface(Home(unsigned(team))-Front(facing)*10+Front(facing+1)*8);
 }
 
 void Map::Deploy()
@@ -21,7 +21,7 @@ void Map::Deploy()
 		const auto home = Home(index);
 		for (int i = 0; i < teamSize; ++i)
 		{
-			const auto spawn = home+forward*12+right*(4+4*float(i%3))+Vec3{0,.05f,0};
+			const auto spawn = yard.Surface(home+forward*12+right*(4+4*float(i%3)))+Vec3{0,.05f,0};
 			auto unit = std::make_unique<Marksman>(physics,soldier,team,spawn);
 			units.push_back(unit.get());
 			entities.push_back(std::move(unit));

@@ -82,7 +82,7 @@ static void Populate(Game& game, std::string_view scene)
 	}
 	if (scene=="base" || scene=="close" || scene=="fp")
 	{
-		game.strategy.center = Map::Home(0)+Front(Facing(0,0))*8;
+		game.strategy.center = game.map.Home(0)+Front(Facing(0,0))*8;
 		if (scene=="close") game.strategy.targetZoom = game.strategy.zoom = 70;
 		if (scene=="fp")
 		{
@@ -93,7 +93,7 @@ static void Populate(Game& game, std::string_view scene)
 	}
 	for (unsigned side=0;side<4;++side)
 	{
-		const auto home = Map::Home(side);
+		const auto home = game.map.Home(side);
 		const auto forward = Front(Facing(side,0)), right = Front(Facing(side,1));
 		if (scene=="walls" || scene=="fort" || scene=="blueprint")
 		{
@@ -164,7 +164,7 @@ static void Tick(Game& game, std::string_view scene)
 		for (unsigned side=0;side<4;++side)
 		{
 			const auto forward = Front(Facing(side,0)), right = Front(Facing(side,1));
-			const auto at = Map::Home(side)+forward*(reverse ? 20.f : 36.f)+right*(reverse ? -47.f : 20.f);
+			const auto at = game.map.Home(side)+forward*(reverse ? 20.f : 36.f)+right*(reverse ? -47.f : 20.f);
 			game.Formation(int(side),{Action::Move,-1,-1,~8u,at.x,at.z,~0u});
 		}
 	}
@@ -303,12 +303,13 @@ static void Startup(Game& game, double loadStart, unsigned seed, std::string_vie
 
 int main(int argc, char** argv)
 {
-	if (argc!=8) return 2;
+	if (argc!=8 && argc!=9) return 2;
 	width = std::atoi(argv[4]);
 	height = std::atoi(argv[5]);
 	const auto seed = unsigned(std::atoi(argv[6]));
 	const double loadStart = Milliseconds(CLOCK_MONOTONIC);
-	Game game({},true);
+	GameSession session({},true);
+	Game game(session,argc==9 && std::string_view(argv[8])=="hose" ? Battlefield::Hose : Battlefield::Hill);
 	if (std::string_view(argv[1])=="startup")
 	{
 		Startup(game,loadStart,seed,argv[2]);

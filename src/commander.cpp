@@ -16,7 +16,7 @@ static_assert(std::size(plans)==std::size(difficulties));
 
 ArmyReport::ArmyReport(const Mission& m, unsigned side)
 {
-	const auto home = Map::Home(side);
+	const auto home = m.map.Home(side);
 	const auto right = Front(Facing(side,1));
 	const auto sector = [&](Vec3 at) -> Flank& { return flanks[unsigned(dot(at-home,right)>0)]; };
 	const auto record = [&](Structure type, Vec3 at, int count) {

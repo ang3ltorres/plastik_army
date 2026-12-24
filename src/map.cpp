@@ -42,10 +42,10 @@ static simplegl::MeshData make_unit_cube()
 	return cube;
 }
 
-Map::Map(simplegl::Renderer3D& renderer, const std::string& assets) :
+Map::Map(simplegl::Renderer3D& renderer, const std::string& assets, Battlefield level) :
 	ordnance(renderer,assets),
-	yard(renderer, simplegl::load_gltf_scene((assets+"hill.glb").c_str(),
-		{.load_normals=true,.load_textures=true})),
+	yard(renderer, simplegl::load_gltf_scene((assets+battlefields[unsigned(level)].asset).c_str(),
+		{.load_normals=true,.load_textures=true}),level),
 	// Allow simultaneous ten-part ragdolls for all four armies plus buildings.
 	physics(4096u, yard.field.mesh()),
 	navigation(yard.field, {-200,0,-200},201,201,2.f),
@@ -53,6 +53,8 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets) :
 	soldier(renderer,assets),
 	tank(renderer, (assets + "tank.glb").c_str(),VehicleKind::Tank)
 {
+	if (level==Battlefield::Hill)
+		for (unsigned i=0;i<yard.homes.size();++i) yard.homes[i] = Front(Facing(i,0))*-130;
 	yard.AddColliders(physics);
 	for (unsigned i=0;i<blobs.size();++i)
 	{

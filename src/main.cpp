@@ -66,20 +66,34 @@ int main(int argc, char** argv)
 	try
 	{
 		Difficulty difficulty = Difficulty::Normal;
+		Battlefield level = Battlefield::Hill;
 		bool fullscreen = false;
 		for (;;)
 		{
-			Game game(options, mute);
-			if (fullscreen) SDL_SetWindowFullscreen(game.window,true);
-			game.cheats = cheats;
-			game.mission.difficulty = difficulty;
+			GameSession session(options,mute);
+			std::optional<Game> world;
+			auto load = [&]() -> Game& {
+				auto& game = world.emplace(session,level);
+				game.cheats = cheats;
+				game.mission.difficulty = difficulty;
+				return game;
+			};
+			load();
+			if (fullscreen) SDL_SetWindowFullscreen(world->window,true);
 			if (options.mode == MultiplayerOptions::Mode::Host)
 				std::printf("LAN host listening on UDP port %u for up to %zu players.\n",
 					static_cast<unsigned>(options.port), Multiplayer::capacity);
-			game.Run();
-			if (!game.restart) break;
-			difficulty = game.mission.difficulty;
-			fullscreen = (SDL_GetWindowFlags(game.window) & SDL_WINDOW_FULLSCREEN)!=0;
+			world->Run();
+			level = world->selectedMap;
+			difficulty = world->mission.difficulty;
+			if (world->loadSelected)
+			{
+				auto& match = load();
+				match.Start(session.multiplayer.seed);
+				match.Run();
+			}
+			if (!world->restart) break;
+			fullscreen = (SDL_GetWindowFlags(world->window) & SDL_WINDOW_FULLSCREEN)!=0;
 		}
 	}
 	catch (const std::exception& error)

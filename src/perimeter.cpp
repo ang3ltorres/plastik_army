@@ -11,7 +11,7 @@ using simplegl::Vec3;
 // already counts as a route, even if nobody is near enough to open it.
 static ExitPlan FindExit(Mission& m, unsigned side, bool allowDoor, bool allowShortcut)
 {
-	const auto home = Map::Home(side);
+	const auto home = m.map.Home(side);
 	const auto front = Front(Facing(side,0)), right = Front(Facing(side,1));
 	const auto nearby = [&](const Building& b) {
 		return b.health && (b.type==Structure::Wall || (b.door && unsigned(b.side)!=side)) &&
@@ -133,7 +133,7 @@ bool RestoreExit(Mission& m, unsigned side, const ArmyReport& report, ExitPlan& 
 			if (!army.builders)
 			{
 				auto& hq = army.Site(Facility::HQ);
-				hq.rally = m.Ground(Map::Home(side)+Front(Facing(side,0))*6,true);
+				hq.rally = m.Ground(m.map.Home(side)+Front(Facing(side,0))*6,true);
 				if (!report.dozers) m.Purchase(int(side),VehicleKind::Bulldozer,hq.rally);
 				return true;
 			}

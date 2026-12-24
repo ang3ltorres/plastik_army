@@ -19,20 +19,33 @@ static std::string asset_directory()
 	return std::string(SDL_GetBasePath()) + "assets/";
 }
 
-Game::Game(const MultiplayerOptions& options, bool mute) :
-	multiplayer(options),
-	renderer({.title = "Plastik Army", .size = {960, 640}, .batch_capacity = 1024, .depth_buffer = true}),
-	scene(renderer),
-	map(scene, asset_directory()),
+Game::Game(GameSession& host, Battlefield level) :
+	selectedMap(level), loadedMap(level),
+	session(host), multiplayer(host.multiplayer), renderer(host.renderer), scene(host.scene),
+	map(scene, asset_directory(),level),
 	minimap(renderer,scene,map.yard),
 	mission(map,multiplayer.Online() ? Multiplayer::capacity : 1),
 	label{asset_directory(),19,1,{},{}},
 	hud_font{asset_directory(),28,1,{},{}},
-	window(SDL_GetWindowFromID(renderer.window_id()))
+	window(SDL_GetWindowFromID(renderer.window_id())),
+	battlefield(host.battlefield)
 {
-	mission.ConfigureTeams(options.coop);
+	mission.ConfigureTeams(host.coop);
+	mission.localSlot = host.slot;
+	if (host.slot)
+	{
+		for (auto& unit : mission.roster) unit.selected = false;
+		SelectGroup(1,false);
+	}
 	strategy.field = &map.yard.field;
 	SDL_SetWindowRelativeMouseMode(window,false);
+}
+
+GameSession::GameSession(const MultiplayerOptions& options, bool mute) :
+	multiplayer(options), coop(options.coop),
+	renderer({.title = "Plastik Army", .size = {960, 640}, .batch_capacity = 1024, .depth_buffer = true}),
+	scene(renderer)
+{
 	// Empty voice pools make Play a no-op. Never open a device on test runs.
 	if (mute) return;
 	// The loaded sound keeps the audio engine state alive after setup.
@@ -131,7 +144,7 @@ bool Game::Update()
 	const Uint64 frame_elapsed_ns = frame_start ? now - frame_start : 0;
 	frame_start = now;
 	multiplayer.Poll(*this);
-	if (!PollEvents() || restart) return false;
+	if (!PollEvents() || restart || loadSelected) return false;
 	const auto flags = SDL_GetWindowFlags(window);
 	minimized = flags & SDL_WINDOW_MINIMIZED;
 	if (minimized) SDL_Delay(16);
