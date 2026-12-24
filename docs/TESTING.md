@@ -36,6 +36,12 @@ xvfb-run -a python3 tools/check_mission.py scorch
 xvfb-run -a python3 tools/check_mission.py dumdum
 xvfb-run -a python3 tools/check_mission.py expansion
 xvfb-run -a python3 tools/check_mission.py perimeter
+xvfb-run -a python3 tools/check_mission.py flanks
+xvfb-run -a python3 tools/check_mission.py encircled
+xvfb-run -a python3 tools/check_mission.py diamond
+xvfb-run -a python3 tools/check_mission.py blockade
+xvfb-run -a python3 tools/check_mission.py breakout
+xvfb-run -a python3 tools/check_mission.py shortcut
 xvfb-run -a python3 tools/check_mission.py raid
 xvfb-run -a python3 tools/check_mission.py battle 2 123
 ```
@@ -65,7 +71,10 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | conservation | Count the opening 12,720 plastik, kill and respawn Sarge four times, hit a two-dozer site 144 times, exhaust funds, recycle lost material, resume, cancel and eliminate an army carrying cargo and orders |
 | foundations | Full-height projectile hits, friendly fire protection, focus fire, paused splash damage, exact rebuild time, intact collider on completion, queue advancement, wall gaps and rival hill claims |
 | doors | B and mouse placement, cancellation, loss of a support, 12,720 PLASTIK recount, model keyframes, clear shooting lane, splash, owner passage, hostile lock, driving AI and demolition |
-| joins, flanks | Diagonal orders, bends, physical cover, breaches and AI pillbox approaches |
+| joins, flanks | Diagonal orders, bends, physical cover, breaches and AI cover around displaced pillboxes on both flanks at all four starts |
+| encircled, diamond | A sealed commander trains a dozer and fits one door. A truck must travel outside the perimeter and complete a delivery. The fixture exhausts nearby sources and transfers their PLASTIK to a different treasury |
+| blockade, breakout | Focus fire on a hostile enclosure and widen a single opening through friendly cover with an empty bank. The rectangular fallback can sacrifice at most three sections |
+| shortcut | Preserve a short wall, defer an expensive detour while short on funds, resume an interrupted retrofit without double payment and avoid ordering a second door |
 | contacts | 2,688 straight approaches, 72 glancing approaches, 12 wall runs and 112 owner or enemy vehicle crossings in four orientations |
 | missiles, sights, colors | Airborne fire, moving targets, cover, projected impact and all four armies' paint masks |
 | hill, routes, minimap, walls | Gate opening, construction race, win condition, reference BFS, map clicks, sandbag lines |
@@ -118,9 +127,11 @@ SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_lan.py
 PLASTIK_TEST_CREW=1 SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_lan.py
 ```
 
-These run eight independent muted processes on loopback using protocol `0x4b4f542f`. Each team queues a diagonal wall, upgrades it to a door and checks the surviving doors after the first army loses its HQ. The 7,201-tick match verifies that teammates can change Auto-Repair without dropping a build queue. It includes order ownership, cancellation, competing requests, combat, shared dozer sites, simulated fire against four unfinished barracks, enemy cancellation rejection, queued wall refunds, automatic completion of an unqueued wall after the Green barracks, a teammate training from the second barracks, a shared rally across two barracks and HQ, rapid grouped orders and cancellation, defense control and elimination of the host team. The 4,801-tick crew test covers Scorch, a pair of dueling pillboxes, a Half-track and a Dumdum. It uses two helicopters with four occupants each. It rejects a duplicate Super garage upgrade and an early Dumdum order while accepting the following Half-track. It verifies that both factions also route a wounded soldier into clinic range and restore full HP. It checks that both teams combine piles worth 12 and 88 into one load, with cargo checks at 12, 83 and 100. It also covers crew and helicopter refills, an empty infantryman running to a tent on each side, and door grunts firing rifles after requesting bazookas. Test physical machines independently. Late join cost grows with the length of command history.
+These run eight independent muted processes on loopback using protocol `0x4b4f5430`. Each team queues a diagonal wall, upgrades it to a door and checks the surviving doors after the first army loses its HQ. The 7,201-tick match verifies that teammates can change Auto-Repair without dropping a build queue. It includes order ownership, cancellation, competing requests, combat, shared dozer sites, simulated fire against four unfinished barracks, enemy cancellation rejection, queued wall refunds, automatic completion of an unqueued wall after the Green barracks, a teammate training from the second barracks, a shared rally across two barracks and HQ, rapid grouped orders and cancellation, defense control and elimination of the host team. The 4,801-tick crew test covers Scorch, a pair of dueling pillboxes, a Half-track and a Dumdum. It uses two helicopters with four occupants each. It rejects a duplicate Super garage upgrade and an early Dumdum order while accepting the following Half-track. It verifies that both factions also route a wounded soldier into clinic range and restore full HP. It checks that both teams combine piles worth 12 and 88 into one load, with cargo checks at 12, 83 and 100. It also covers crew and helicopter refills, an empty infantryman running to a tent on each side, and door grunts firing rifles after requesting bazookas. Test physical machines independently. Late join cost grows with the length of command history.
 
 ## Render and interaction checks
+
+To test the commander, start a muted solo game with `--cheats`. Use F3 Buildings to surround Tan’s HQ and depot with Tan walls. Include at least one straight stretch of five cells and space on either side for a vehicle. Let the AI train its first bulldozer. Watch the automatic door installation and the next truck departure. Repeat with Green walls to check the response to hostile cover.
 
 For a fast wall test, start with `./build/plastik_army --mute --cheats`. In F3 Buildings, drag five wall cells on level ground, choose Door and click the middle. Drive a tank through from each side. Try the same with a diagonal. A hostile tank should remain blocked even while your soldier holds the passage open. For paid construction train a dozer at HQ and press **7**, **L**, drag, wait for completion, then **B** and click the middle. Repeat with two dozers, Shift and Delete.
 

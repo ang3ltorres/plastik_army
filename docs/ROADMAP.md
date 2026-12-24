@@ -8,7 +8,7 @@ Super barracks and Super garages gate specialist orders. Scorch, Half-tracks and
 
 Recruits and vehicles now leave their production buildings in play. Each 3 × 3 depot serves one truck at a time. Both ramps accept deliveries. Ground vehicles can drive on the platform. Defensive guns attack buildings and accept designated targets, and guard towers outrange tanks. Attacking a facility while it is occupied can destroy both the building and the unit.
 
-Five-layer walls support diagonal joins and owner-only sliding doors. Ground vehicle contacts follow the visible structures. The rebuilt plane fires splash missiles and the flamethrower reaches a wider group. Team paint preserves the original fixed details.
+Five-layer walls support diagonal joins and owner-only sliding doors. Commanders can retrofit a sealed perimeter, focus fire on hostile walls and build cover beside their guns. Ground vehicle contacts follow the visible structures. The rebuilt plane fires splash missiles and the flamethrower reaches a wider group. Team paint preserves the original fixed details.
 
 ## Next milestones
 

@@ -200,6 +200,8 @@ Commanders can run multiple production lines and send a group around the perimet
 
 A prosperous commander can run up to three barracks, two garages and two airfields on Normal and above. Towers cover the departure roads. Pillboxes, AA guns and short runs of wall protect exposed approaches. On Normal and above, siege units concentrate on the objective and lighter guns cover them.
 
+A commander cut off from the yard will train or recall a bulldozer to fit a 24 PLASTIK door in a friendly wall. If the enclosure belongs to an enemy, a fire team targets a breach. Without an affordable retrofit, the commander can dismantle its own sandbags to widen a gap. When a route already exists, a well supplied army can use a spare builder for a shortcut that saves at least 40 m of grid travel to the ramp. A threatened flank can receive sandbag cover beside its pillbox before the usual base expansion.
+
 AI players use the same queues and finite economy. They build an ammo tent near their departure road as they mobilize. A team with empty weapons can prioritize a replacement while saving enough for a new dump truck. A human player taking a team over LAN replaces that team's strategic planner.
 
 On every difficulty, a commander can prioritize building a field clinic after a soldier or vehicle loses at least half its health. A mobile medic favors wounded units. Idle AI bulldozers can be sent beyond their usual eight-cell radius to repair damaged buildings. The HQ and last depot take priority. The cost comes from the same plastik bank as construction.
