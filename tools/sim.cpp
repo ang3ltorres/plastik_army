@@ -1324,6 +1324,30 @@ static void planeMissiles(Game& game)
 	const Vec3 start{-24,18,90};
 	auto& pilot = *m.Deploy(0,{VehicleKind::Plane},start,start);
 	auto& plane = *pilot.tank;
+	const auto& hub = plane.parts.turret_center;
+	assert(hub.x==0 && std::abs(hub.y-1.52f)<.001f);
+	// Turning the aircraft and spinning the prop must leave the spinner
+	// on the fuselage axis. Shots can pass between the wings and the tail.
+	for (float angle : {0.f,1.37f,3.14f,4.9f})
+	{
+		plane.patrol.heading = plane.patrol.previous_heading = angle;
+		plane.rotor = angle;
+		const auto pose = plane.PartTransforms(1);
+		const auto axis = simplegl::translation({0,hub.y,-hub.z});
+		const auto fixed = pose[0]*axis, spinning = pose[1]*axis;
+		for (unsigned i=12;i<15;++i) assert(std::abs(fixed.values[i]-spinning.values[i])<.0001f);
+		map.UpdateCollisions();
+		map.physics.step();
+		const auto hit = [&](float x, float z) {
+			const Vec3 top{x*std::cos(angle)+z*std::sin(angle),4,z*std::cos(angle)-x*std::sin(angle)};
+			std::optional<std::size_t> body;
+			(void)map.physics.cast_ray(start+top,{0,-6,0},&body);
+			return body;
+		};
+		assert(hit(-4,1.5f)==plane.colliders[0] && hit(4,1.5f)==plane.colliders[0]);
+		assert(hit(1.3f,-4)==plane.colliders[0] && !hit(3,-2));
+		assert(hit(-1.3f,hub.z)==plane.colliders[1] && hit(1.3f,hub.z)==plane.colliders[1]);
+	}
 	assert(!(Command{Action::Equip,int(Weapon::Missile)}.Valid()));
 	auto& exposed = *map.units[Mission::squad+1];
 	auto& covered = *map.units[Mission::squad+2];
@@ -1332,7 +1356,7 @@ static void planeMissiles(Game& game)
 	covered.character.respawn({14,0,87.5f});
 	ally.character.respawn({14,0,91});
 	const auto cover = map.physics.add_kinematic_box({14,1,88.7f},{1,1,.2f});
-	const auto shot = plane.AimCannon(1.5707963f,-std::atan2(19.45f,38.f),true,false);
+	const auto shot = plane.AimCannon(1.5707963f,-std::atan2(start.y+hub.y,38.f),true,false);
 	assert(shot && shot->weapon==Weapon::Missile && shot->source.count==2);
 	assert(plane.shells==plane.spec.capacity-1 && !plane.AimCannon(0,0,true,false));
 	const auto predicted = shot->AimPoint(m);

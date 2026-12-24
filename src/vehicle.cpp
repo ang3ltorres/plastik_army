@@ -333,7 +333,7 @@ Shot Tank::Shell() const
 		const float yaw = patrol.heading+turret_yaw;
 		const simplegl::Vec3 direction{std::sin(yaw)*std::cos(pitch),std::sin(pitch),std::cos(yaw)*std::cos(pitch)};
 		// Fixed pivot avoids a jump in sight height when crossing the horizon.
-		const auto eye = patrol.position+simplegl::Vec3{0,1.45f,0};
+		const auto eye = patrol.position+simplegl::Vec3{0,kind==VehicleKind::Plane ? parts.turret_center.y : 1.45f,0};
 		return {eye+direction*.2f,direction,team,false,kind==VehicleKind::Plane ? Weapon::Missile : Weapon::Auto,colliders};
 	}
 	const auto hull = Hull(1);
@@ -376,7 +376,7 @@ std::array<simplegl::Mat4,3> Tank::PartTransforms(float interpolation) const
 	{
 		const float c = std::cos(rotor), s = std::sin(rotor);
 		const simplegl::Mat4 spin{{c,s,0,0,-s,c,0,0,0,0,1,0,0,0,0,1}};
-		constexpr simplegl::Vec3 hub{0,1.52f,0};
+		const simplegl::Vec3 hub{0,parts.turret_center.y,0};
 		return {hull,hull*simplegl::translation(hub)*spin*simplegl::translation(hub*-1.f),hull};
 	}
 	const float yaw = previous_yaw + std::remainder(turret_yaw-previous_yaw,full_turn)*interpolation;

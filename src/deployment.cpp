@@ -42,6 +42,19 @@ Tank& Map::SpawnVehicle(Team team, VehicleKind kind, Vec3 start)
 	};
 	const auto hull = physics.add_kinematic_box(center(rig.hull_center),rig.half_extent);
 	const auto turret = physics.add_kinematic_box(center(rig.turret_center),rig.turret_half_extent);
+	if (kind==VehicleKind::Plane)
+	{
+		// Leave the air between the wings and tail clear. All three boxes
+		// follow one hull body, with +Z forward in the physics frame.
+		const auto& tail = rig.bounds[2];
+		const auto mid = (tail.min+tail.max)*.5f;
+		const std::array<simplegl::ColliderBox,3> body{{
+			{{},{.54f,rig.half_extent.y,rig.half_extent.z}},
+			{simplegl::translation(Vec3{0,1.17f,1.32f}-rig.hull_center),{rig.half_extent.x,.16f,1.2f}},
+			{simplegl::translation(Vec3{0,mid.y,-mid.z}-rig.hull_center),(tail.max-tail.min)*.5f}
+		}};
+		physics.set_kinematic_boxes(hull,body);
+	}
 	physics.set_kinematic_pose(hull,center(rig.hull_center),path.heading);
 	physics.set_kinematic_pose(turret,center(rig.turret_center),path.heading);
 	vehicle->colliders = {hull,turret};

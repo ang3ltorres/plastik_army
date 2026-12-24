@@ -680,7 +680,8 @@ void Mission::Act(int index)
 	const auto service = member.ServiceGoal();
 	Order detour{service.value_or(feet)};
 	auto& order = service && !member.order.Yielding() ? detour : member.order;
-	auto eye = feet + Vec3{0,tank ? (tank->Airborne() ? 1.45f : 3.4f) : ArmyMen::StanceFor(unit.motion).eye_height,0};
+	auto eye = feet + Vec3{0,tank ? 3.4f : ArmyMen::StanceFor(unit.motion).eye_height,0};
+	if (tank && tank->kind==VehicleKind::Plane) eye.y = feet.y+tank->parts.turret_center.y;
 	if (tank && tank->kind==VehicleKind::Huey)
 	{
 		const float forward = -tank->parts.turret_pivot.z;

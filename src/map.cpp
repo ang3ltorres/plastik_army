@@ -72,7 +72,11 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets) :
 	huey.cannon_rest = simplegl::translation(huey.turret_pivot);
 	huey.cannon_pivot = {};
 	huey.muzzle = {0,0,gun.bounds.min.z};
-	models[2].emplace(renderer,(assets+"plane.glb").c_str(),DriveType::Fixed,Paint::GreenCanvas);
+	auto& plane = models[2].emplace(renderer,(assets+"plane.glb").c_str(),DriveType::Fixed,Paint::GreenCanvas);
+	// The blade pointing along +X gives the full swept radius. A static
+	// bounding box around the three blades would be offset from the hub.
+	plane.turret_center.x = 0;
+	plane.turret_half_extent.x = plane.turret_half_extent.y = plane.bounds[1].max.x;
 	models[3].emplace(renderer,(assets+"bulldozer.glb").c_str(),DriveType::Tracks);
 	models[4].emplace(renderer,(assets+"dumptruck.glb").c_str(),DriveType::Hauler);
 	models[5].emplace(renderer,(assets+"medic.glb").c_str(),DriveType::Wheels);

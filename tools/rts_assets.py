@@ -325,28 +325,58 @@ def export_jeep(jeep, mount, output):
 
 
 def fighter(source, output):
-    # Restore the Spitfire about the fuselage seam. The crushed starboard
-    # wing and missing stabilizer are mirrored from the intact port side.
+    # The supplied Spitfire is a wreck. Each section was rolled and pitched
+    # independently. Recover level axes from matching corners of the hull.
     model = Model(source/'resource/art/planewreck/resource_planewreckage.god')
     model.components()
     mesh = Mesh()
+    v = model.v
+
+    def frame(right, up):
+        x = right/np.linalg.norm(right)
+        z = np.cross(x,up)
+        z /= np.linalg.norm(z)
+        return np.array([x,np.cross(z,x),z])
 
     def part(group, transform, name='base'):
         def place(x,y,z):
             a,b,c = transform(x,y,z)
-            return .34*a, 1.52+.34*b, .34*(c-1.5)
+            return .34*a, 1.52+.34*b, .34*c
         mesh.add(name,model,[group],place)
 
-    part(0,lambda x,y,z: (.885*(x+1.1)-.466*(z-1),y-1.95,.466*(x+1.1)+.885*(z-1)))
-    part(10,lambda x,y,z: (.55*(x+.9)+.835*(z+5),y-1.35,-.835*(x+.9)+.55*(z+5)+.45))
+    # Keep the spinner centered on the game's propeller axis. The ring
+    # behind the cockpit also gives the eight matching points of the tail.
+    nose = frame(v[68]-v[67],v[93]-v[67])
+    tip = np.array([0.,0.,13.7])
+    def fuselage(x,y,z):
+        return tip+nose@([x,y,z]-v[1])
+    part(0,fuselage)
+    tail = frame(v[69]-v[37],v[23]-v[69])
+    origin = v[[37,69,23,77]].mean(0)
+    seam = fuselage(*v[[21,38,17,35]].mean(0))
+    seam[0] = 0
+    # The two broken rims have slightly different radii. Weld positions
+    # while keeping each face's original normal and UV coordinates.
+    fore = [80,3,38,17,41,0,35,21]
+    aft = [11,76,69,23,111,14,77,37]
+    v[aft] = origin+(np.array([fuselage(*v[i]) for i in fore])-seam)@tail
+    part(10,lambda x,y,z: seam+tail@([x,y,z]-origin))
+
+    # Mirror the undamaged wing and horizontal tailplane. The upright
+    # fin already belongs to the tail, so discard the bent stabilizer.
     for side in (-1,1):
-        part(7,lambda x,y,z: (side*(.65-.80*(x+3.3)-.60*(z-2.4)),y-1.55,-.60*(x+3.3)+.80*(z-2.4)+5))
-        part(30,lambda x,y,z: (side*(.5*(8-x)+.866*(-10-z)),y-.45,.866*(8-x)+.5*(z+10)-10))
-    part(27,lambda x,y,z: ((x-8.5)*.56+(z+9.3)*.83-.57*(y-.5),y-.5,(8.5-x)*.83+(z+9.3)*.56-10.4),'cannon')
+        part(7,lambda x,y,z: (side*(.65-.80*(x+3.3)-.60*(z-2.4)),y-1.55,-.60*(x+3.3)+.80*(z-2.4)+3.5))
+        part(30,lambda x,y,z: (side*(.5*(8-x)+.866*(-10-z)+.3),y-.65,.866*(8-x)+.5*(z+10)-11.5),'cannon')
+
+    # Reuse one intact blade, with three equal radii and 120 degree spacing.
+    root = v[[61,123,177,182]].mean(0)
+    prop = frame(v[117]-root,v[86]-v[63])
+    span = 4.05/np.linalg.norm(v[117]-root)
     for angle in (0,2*np.pi/3,4*np.pi/3):
         def blade(x,y,z):
-            u,v = 4.9-x+.35*(z-12.7),y-2.1+.45*(4.9-x)
-            return np.cos(angle)*u-np.sin(angle)*v,np.sin(angle)*u+np.cos(angle)*v,13+.85*(z-12.7)-.34*(4.9-x)
+            u,w,d = prop@([x,y,z]-root)
+            u = .14+span*u
+            return np.cos(angle)*u-np.sin(angle)*w,np.sin(angle)*u+np.cos(angle)*w,12.38+d
         part(61,blade,'turret')
     mesh.save(output/'plane.glb')
 
