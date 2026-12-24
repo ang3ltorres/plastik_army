@@ -249,6 +249,27 @@ static void Joins(Game& game)
 	auto& m = game.mission;
 	auto& map = game.map;
 	const Vec3 center{2,0,98};
+	// Catch slivers of sky between the tapered bags that a solid Jolt
+	// box cannot reveal. Frame the middle stack and a shared cell edge.
+	const auto size = game.renderer.framebuffer_size();
+	std::vector<simplegl::Color> pixels(std::size_t(size.width)*size.height);
+	const simplegl::PhongLighting light{.ambient=1,.diffuse=0,.specular=0};
+	for (unsigned d=0;d<4;++d)
+	{
+		const auto step = WallGrid::step[d]*cellSize;
+		const auto mid = map.yard.Surface(center+step*.25f)+Vec3{0,WallLayout::height*.5f,0};
+		const auto eye = mid+simplegl::cross(WallGrid::Direction(d),{0,1,0})*4.4f;
+		const auto view = simplegl::perspective(.64f,1.5f,.05f,30)*simplegl::look_at(eye,mid);
+		game.renderer.begin({255,0,255});
+		for (int i=-1;i<=1;++i)
+			map.DrawWall({game.scene,view,eye,light,1,{}},map.yard.Surface(center+step*float(i)),
+				TeamColor(Team::Green),WallGrid::Mask(0x11u<<d),false);
+		game.renderer.read_pixels(pixels);
+		game.renderer.end();
+		for (int y=size.height/8;y<size.height*7/8;++y)
+			for (int x=size.width/16;x<size.width*15/16;++x)
+				assert(pixels[std::size_t(y)*size.width+x].r!=255);
+	}
 	// The same layout must result whether a shared corner goes in first
 	// or last. Orthogonal connections supersede diagonal shortcuts.
 	for (unsigned mask=0;mask<256;++mask)
@@ -322,11 +343,15 @@ static void Joins(Game& game)
 	{
 		const auto& a = m.buildings[before+i];
 		const auto& b = m.buildings[before+i+1];
-		const auto hit = shot((a.point+b.point)*.5f);
-		assert(hit==a.body || hit==b.body);
+		for (float h : {.75f,WallLayout::height-.05f})
+		{
+			const auto hit = shot((a.point+b.point)*.5f,h);
+			assert(hit==a.body || hit==b.body);
+		}
 	}
 	const auto& section = m.buildings[before+2];
 	const auto p = section.point;
+	assert(section.Height()==2.75f);
 	assert(shot(p)==section.body);
 	assert(shot(p,ArmyMen::StanceFor(Motion::Standing).eye_height)==section.body);
 	assert(shot(p,WallLayout::height-.05f)==section.body);

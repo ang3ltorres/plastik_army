@@ -38,7 +38,7 @@ struct WallGrid
 // the same terrain sample at the midpoint of their shared edge.
 struct WallLayout
 {
-	static constexpr unsigned layers = 4;
+	static constexpr unsigned layers = 5;
 	static constexpr float layerHeight = .55f, height = layers*layerHeight;
 	static constexpr float halfWidth = .67f, inner = .48f, overlap = .035f;
 	std::array<simplegl::ColliderBox,5> parts{};

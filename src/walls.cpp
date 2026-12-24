@@ -88,9 +88,13 @@ WallLayout::WallLayout(const Yard& yard, Vec3 point, WallGrid::Mask shape)
 	assert(std::popcount(shape)>=2 && std::popcount(shape)<=4);
 	constexpr float h = height*.5f;
 	parts[0] = {simplegl::translation({0,h,0}),{halfWidth,h,halfWidth}};
-	// Align the middle sack with a straight run, including both diagonals.
-	if (shape==0x22 || shape==0x88)
-		parts[0].pose = parts[0].pose*simplegl::rotation_y(shape==0x22 ? -.78539816f : .78539816f);
+	// The long side of the middle sack must follow both opposing arms.
+	const auto first = unsigned(std::countr_zero(shape));
+	if (shape==(0x11u<<first))
+	{
+		const auto x = WallGrid::Direction(first);
+		parts[0].pose = simplegl::Mat4{{x.x,0,x.z,0,0,1,0,0,-x.z,0,x.x,0,0,h,0,1}};
+	}
 	for (unsigned d=0;d<8;++d)
 	{
 		if (!(shape & (1u<<d))) continue;
@@ -145,16 +149,24 @@ void Map::LoadWalls(simplegl::Renderer3D& renderer, const std::string& path)
 	using namespace simplegl;
 	auto source = load_gltf(path.c_str(),{.load_normals=true,.load_textures=true});
 	const auto groups = MeshIslands(source);
-	std::vector<unsigned> sack;
+	// Compact the original indices once. A sack has 22 vertices shared
+	// by 66 triangle corners, repeated in every layer of every stack.
+	constexpr unsigned missing = ~0u;
+	std::vector<unsigned> compact(source.vertices.size(),missing), sack, corners;
 	auto low = source.bounds.max, high = source.bounds.min;
 	for (unsigned i=0;i<source.indices.size();++i)
 	{
 		if (groups[i/3]!=groups.front()) continue;
 		const auto index = source.indices[i];
-		const auto p = source.vertices[index].position;
-		low = {std::min(low.x,p.x),std::min(low.y,p.y),std::min(low.z,p.z)};
-		high = {std::max(high.x,p.x),std::max(high.y,p.y),std::max(high.z,p.z)};
-		sack.push_back(index);
+		if (compact[index]==missing)
+		{
+			compact[index] = unsigned(sack.size());
+			sack.push_back(index);
+			const auto p = source.vertices[index].position;
+			low = {std::min(low.x,p.x),std::min(low.y,p.y),std::min(low.z,p.z)};
+			high = {std::max(high.x,p.x),std::max(high.y,p.y),std::max(high.z,p.z)};
+		}
+		corners.push_back(compact[index]);
 	}
 	const auto extent = high-low;
 	if (std::min({extent.x,extent.y,extent.z})<=0 || source.textures.empty() ||
@@ -175,15 +187,19 @@ void Map::LoadWalls(simplegl::Renderer3D& renderer, const std::string& path)
 			for (unsigned layer=0;layer<WallLayout::layers;++layer)
 			{
 				const bool staggered = layer%2!=0;
-				const float width = staggered ? 1.02f : 1.11f;
-				const Vec3 scale{width/extent.x,(WallLayout::layerHeight+.01f)/extent.y,(1.52f-.09f*float(layer))/extent.z};
-				const float shift = stack ? (staggered ? .04f : -.015f) : 0.f;
+				// The bevels are narrower than the belly of each bag. Keep
+				// their ends overlapping even on the longer diagonal arms.
+				const float width = staggered ? 1.09f : 1.15f;
+				const float depth = std::lerp(1.52f,1.24f,float(layer)/(WallLayout::layers-1));
+				const Vec3 scale{width/extent.x,(WallLayout::layerHeight+.01f)/extent.y,depth/extent.z};
+				const float shift = stack ? (staggered ? .025f : -.01f) : 0.f;
 				const float level = WallLayout::layerHeight*(float(layer)+.5f)-halfHeight+float(stack)*.004f;
+				const auto offset = unsigned(data.vertices.size());
+				for (unsigned corner : corners) data.indices.push_back(offset+corner);
 				for (unsigned index : sack)
 				{
 					const auto p = source.vertices[index].position-(low+high)*.5f;
 					const auto n = source.normals[index];
-					data.indices.push_back(unsigned(data.vertices.size()));
 					data.vertices.push_back({{p.x*scale.x+shift,p.y*scale.y+level,p.z*scale.z}});
 					data.normals.push_back({n.x/scale.x,n.y/scale.y,n.z/scale.z});
 					data.texture_coordinates.push_back(source.texture_coordinates[index]);
