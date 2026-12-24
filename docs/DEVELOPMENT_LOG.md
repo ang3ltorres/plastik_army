@@ -590,3 +590,7 @@ All 94 Release cases and the 7,201 and 4,801 tick LAN runs passed. In 40 matched
 ### 2026-12-24 · Losing a depot and a builder
 
 The old 105 PLASTIK reserve assumed a 45 truck and a 60 depot. Replacing a 50 dozer first left only 55. A paired test now kills the dozer, waits until its replacement is on the HQ line, then levels the last depot. With 110 saved, the crew rebuilt it and banked a load in 37.6 s. The separate truck loss case kept working. All 95 scenarios and 40 matches passed with balanced ledgers. Blue on Very Easy 333 earned another 100 before losing its economy again. On seed 2048 the last truck was hit returning from a stain near HQ. Follow the unloading lane and home defense on the next pass.
+
+### 2026-12-24 · Commander layout
+
+Split tactical orders into `squads.cpp` and production choices into `recruitment.cpp`. Centralized the horizontal distance helper for commander decisions. Compared the complete one-second traces of seeds 333, 731 and 2048 on Very Easy and Normal before and after the split. All six files were identical.

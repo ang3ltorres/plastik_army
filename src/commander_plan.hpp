@@ -2,6 +2,13 @@
 
 #include "mission.hpp"
 
+#include <cmath>
+
+inline float GroundDistance(simplegl::Vec3 a, simplegl::Vec3 b)
+{
+	return std::hypot(a.x-b.x,a.z-b.z);
+}
+
 // Difficulty changes planning cadence and priorities. Every commander uses
 // the same queues, build rules, weapons and finite stock as a human player.
 struct Strategy
@@ -76,3 +83,6 @@ bool ExpandSupply(Mission& m, unsigned side, const ArmyReport& report);
 bool RecoverBudget(Mission& m, unsigned side, int need, int slots, bool releaseSites = false);
 bool RestoreExit(Mission& m, unsigned side, const ArmyReport& report, ExitPlan& exit);
 void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strategy& plan, ArmyReport& report, int age);
+void TrainForces(Mission& m, Commander& bot, unsigned side, const Strategy& plan, ArmyReport& report, int age, int reserve);
+void CommandSquads(Mission& m, Commander& bot, unsigned side, const Strategy& plan,
+	const ArmyReport& report, const ExitPlan& exit, int age);
