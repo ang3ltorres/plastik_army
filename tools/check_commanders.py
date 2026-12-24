@@ -72,7 +72,9 @@ def play(game, level, seed, minutes=40):
                    first_attack=next((r["tick"]//60 for r in army if r["attackers"]), None),
                    opening_trained=opening["trained"], opening_bank=opening["bank"],
                    opening_walls=opening["walls"], opening_delivered=opening["delivered"],
-                   first_wall=next((r["tick"]//60 for r in army if r["walls"]), None))
+                   first_wall=next((r["tick"]//60 for r in army if r["walls"]), None),
+                   first_outpost=next((r["tick"]//60 for r in army if r["outposts"]), None),
+                   first_remote=next((r["tick"]//60 for r in army if r["remote"]), None))
         for name in ("trained", "bank", "delivered", "trips", "kills", "recycled", "remote"):
             row[name] = last[name]
         for name in ("units", "busy", "barracks", "super_barracks", "garages", "super_garages",
@@ -91,6 +93,13 @@ def report(level, rows):
     length = f"{mean(resolved):.1f} min" if resolved else "no results"
     trained = mean(r["opening_trained"] for r in rows)
     defenses = mean(r["peak_defenses"] for r in rows)
+    # Delivery counters survive destruction. Weigh by material rather
+    # than averaging the fractions of rich and nearly bankrupt teams.
+    delivered = sum(r["delivered"] for r in rows)
+    remote = sum(r["remote"] for r in rows)
+    share = f"{remote/delivered:.1%}" if delivered else "no deliveries"
+    first_load = [r["first_remote"] for r in rows if r["first_remote"] is not None]
+    debut = f"{median(first_load):.0f}s" if first_load else "none"
 
     def fielded(name, minimum=1):
         return sum(r["peak_"+name] >= minimum for r in rows)
@@ -104,7 +113,7 @@ def report(level, rows):
           f"{fielded('depots', 2)} multiple depots  "
           f"{mean(r['opening_delivered'] for r in rows):.0f} PLASTIK delivered at 5 min")
     print(f"  {fielded('outposts')} teams built forward depots, {sum(r['remote']>0 for r in rows)} "
-          f"used them for a total of {sum(r['remote'] for r in rows)} PLASTIK")
+          f"used them for {remote} PLASTIK ({share} of income), median first load {debut}")
     print(f"  {sum(r['resumed'] for r in rows)}/{sum(r['outages'] for r in rows)} supply losses recovered  "
           f"{sum(r['regroups'] for r in rows)} regroups  {sum(r['alerts'] for r in rows)} defensive holds  "
           f"{sum(r['flanking'] for r in rows)}/{sum(r['waves'] for r in rows)} waves flanked")

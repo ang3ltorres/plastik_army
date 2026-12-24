@@ -51,10 +51,20 @@ static void SealedStock(Game& game)
 	const auto funds = m.armies[0].plastik;
 	assert(!plan() && m.armies[0].plastik==funds && m.projects.empty());
 	m.tracks.Block(local,{10,0,10},0);
+	// A builder can reach the new field, but the only truck is cut off.
+	// Check the same proposal on both sides of the road closure.
+	auto& truck = m.roster[3].tank->patrol.position;
+	truck = {92,0,100};
+	m.tracks.Block({52,0,0},{4,0,220},0);
 	m.tracks.fields.clear();
+	assert(!plan() && m.armies[0].plastik==funds && m.projects.empty());
+	// A second truck on the builder's side makes the site useful even
+	// though the first truck still has no path through the wall.
+	PaidUnit(m,0,{VehicleKind::Truck},{-10,0,108});
+	const auto remaining = m.armies[0].plastik;
 	assert(plan() && m.projects.size()==1);
 	assert(GroundDistance(m.projects.begin()->second.point,m.Stock(6).point)<36);
-	assert(m.armies[0].plastik==funds-Cost(Structure::Depot));
+	assert(m.armies[0].plastik==remaining-Cost(Structure::Depot));
 	ledger.Check(m);
 }
 

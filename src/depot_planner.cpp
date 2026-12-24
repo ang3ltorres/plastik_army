@@ -62,6 +62,17 @@ static bool CanDeliver(const Mission& m, NavigationGrid& roads, const Building& 
 	roads.fields.clear();
 	const auto lane = DepotLane(roads,m.map.navigation,depot,crew);
 	if (!lane || lane->entry==lane->exit) return false;
+
+	// The bulldozer can be on the far side of a closed road. Reuse the
+	// ramp's loading field to check every truck without flooding per unit.
+	const auto& routes = roads.Distances(roads.Index(lane->entry),pass);
+	const auto units = std::span(m.roster).subspan(unsigned(depot.side)*Mission::squad,Mission::squad);
+	if (std::ranges::none_of(units,[&](const SquadMember& u) {
+		if (!u.Alive() || u.Passenger() || !u.tank || !u.tank->Collector()) return false;
+		const auto cell = roads.Index(roads.NearestOpen(u.Position(),pass));
+		return routes[unsigned(cell)]<=anyRoute;
+	})) return false;
+
 	int reachable = 0;
 	ForEachPickup(m,[&](Pickup stock) {
 		if (reachable>=minimum || stock.Distance(depot.point)>44) return;
