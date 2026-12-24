@@ -580,6 +580,49 @@ static void Outflank(Game& game, int direction)
 		direction,atBend,double(reached)/60);
 }
 
+// Both crews face a target behind a friendly barracks. Only the mortar
+// should stay in place and fire over the roof on a designated attack.
+static void Bombard(Game& game)
+{
+	auto& m = game.mission;
+	Plastik ledger(m);
+	m.participants = 15;
+	const auto yard = [&](float x) { return m.map.yard.Surface({x,0,2}); };
+	const auto screen = m.buildings.size();
+	m.Construct(0,Structure::Barracks,yard(2));
+	m.armies[0].plastik -= Cost(Structure::Barracks);
+	const auto target = m.buildings.size();
+	m.Construct(1,Structure::Pillbox,yard(26));
+	m.armies[1].plastik -= Cost(Structure::Pillbox);
+	m.RefreshRoutes();
+	PaidUnit(m,0,{.rank=Rank::Bazooka},yard(-22));
+	auto& mortar = PaidUnit(m,0,{.rank=Rank::Mortar},yard(-30));
+	ledger.Check(m);
+	const auto point = m.buildings[target].point;
+	const auto eye = mortar.Position()+Vec3{0,1.65f,0};
+	std::optional<std::size_t> body;
+	(void)m.map.physics.cast_ray(eye,point+Vec3{0,1,0}-eye,&body);
+	assert(body==m.buildings[screen].body);
+	m.Act(5);
+	assert(m.map.shots.empty());
+	game.Formation(0,{Action::Move,-1,int(target),48,point.x,point.z});
+	m.Act(4);
+	assert(m.map.shots.empty());
+	m.Act(5);
+	assert(m.map.shots.size()==1 && m.map.shots.front().weapon==Weapon::Mortar);
+	const auto& shell = m.map.shots.front();
+	const Trajectory arc(m,shell);
+	assert(shell.direction.y>.7f && arc.count && GroundDistance(arc.points[arc.count-1],point)<6);
+	game.shot_effects.Add(shell);
+	for (int i=0;i<330;++i)
+	{
+		game.shot_effects.Update(m,1.f/60);
+		ledger.Check(m);
+	}
+	assert(m.buildings[target].health<m.buildings[target].MaxHealth());
+	assert(m.buildings[screen].health==m.buildings[screen].MaxHealth());
+}
+
 // Repeated attacks on a tower can exhaust a basic army. Check that even
 // a late Very Easy commander pays for both an upgrade and a mortar crew,
 // waits for the factory exit and sends that crew on the next assault.
@@ -639,6 +682,7 @@ bool CommanderCheck(Game& game, std::string_view name)
 	else if (name=="rearm") Rearm(game);
 	else if (name=="repulse" || name=="breakthrough") Repulse(game,name=="breakthrough");
 	else if (name=="siegeresponse") SiegeTraining(game);
+	else if (name=="bombard") Bombard(game);
 	else if (name=="west" || name=="east") Outflank(game,name=="east" ? 1 : -1);
 	else return false;
 	std::printf("%.*s passed\n",int(name.size()),name.data());

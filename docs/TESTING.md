@@ -125,6 +125,7 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | spill | Destroy a full truck, recover its 145 plastik in two trips, then check a partial wreck merging into an existing pile |
 | east, west | Leave two opposing HQs, cover one route with a tower and check that a new wave assembles on the open road and reaches the enemy from that side. Mirror the setup. |
 | repulse, breakthrough | Break a six-member squad at the bend. Check that survivors return, the army earns reinforcements and eight march together. Repeat with the target HQ at 20 HP and check the finishing order. |
+| bombard | Designate a hostile pillbox behind a friendly barracks. Check an actual mortar shell clears the roof and damages the pillbox, while a direct-fire weapon holds fire. |
 | siegeresponse | Check that even a Very Easy opponent pays for a Super Barracks and a mortar after repeated losses, and waits until the crew exits before counting it in the next sortie. |
 | blackout, damageddepot | Test a 154/155 PLASTIK cutoff with a reserved tower and a queued recruit, then the exact cost of restoring a damaged half-built depot with a new worker and truck. Verify the next real delivery. |
 | breach, rearm | Lose a tower between decisions with an active raid, then check the recall, guarded flank, replacement and next attack. Probe both flanks of a poor team and verify that the next truckload buys a tower on the most recently threatened side. |

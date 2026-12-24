@@ -639,11 +639,7 @@ void Mission::ClearLane(int index, Vec3 travel)
 	}
 }
 
-// A foundation has a physical body as soon as construction starts.
-// Requiring that exact body to be the first hit keeps terrain, passing
-// vehicles and friendly structures between the muzzle and the target solid.
-static bool BuildingSight(const Map& map, Vec3 eye, const Building& target,
-	std::span<const std::size_t> excluded, Vec3& aim)
+static Vec3 BuildingAim(Vec3 eye, const Building& target)
 {
 	auto delta = target.point+Vec3{0,target.Height()*.6f,0}-eye;
 	if (target.door && target.door->Open())
@@ -653,6 +649,15 @@ static bool BuildingSight(const Map& map, Vec3 eye, const Building& target,
 		const float housing = (Door::span+Door::opening)*.5f*Door::Stretch(target.facing);
 		delta = delta+axis*std::copysign(housing,dot(eye-target.point,axis));
 	}
+	return delta;
+}
+
+// A foundation has a physical body as soon as construction starts.
+// Direct fire requires that exact body to be the first hit.
+static bool BuildingSight(const Map& map, Vec3 eye, const Building& target,
+	std::span<const std::size_t> excluded, Vec3& aim)
+{
+	const auto delta = BuildingAim(eye,target);
 	std::optional<std::size_t> body;
 	if (!map.physics.cast_ray(eye,delta,&body,excluded) || body!=target.body) return false;
 	aim = delta;
@@ -776,11 +781,13 @@ void Mission::Act(int index, Targets& targets)
 	Vec3 aim{};
 	float best = reach;
 	const SquadMember* movingTarget = nullptr;
-	const auto sight = [&](const Building& b) {
+	const auto sight = [&](const Building& b, bool bombard=false) {
 		if (!b.health || b.side==index/squad) return false;
 		if (std::abs(eye.x-b.point.x)>best || std::abs(eye.z-b.point.z)>best) return false;
 		const float range = Range(eye,b.point);
-		if (range>best || range<.2f || !BuildingSight(map,eye,b,excluded,aim)) return false;
+		if (range>best || range<.2f) return false;
+		if (bombard) aim = BuildingAim(eye,b);
+		else if (!BuildingSight(map,eye,b,excluded,aim)) return false;
 		best = range;
 		return true;
 	};
@@ -810,7 +817,10 @@ void Mission::Act(int index, Targets& targets)
 		if (!structure.health || structure.side==index/squad) order.structure = -1;
 	}
 	if (order.focus>=0 && !roster[unsigned(order.focus)].Alive()) order.focus = -1;
-	const bool firing = !order.clearing && order.structure>=0 && sight(buildings[unsigned(order.structure)]);
+	// A designated mortar target can be behind cover. FireRifle solves
+	// the high arc and the shell still collides along its entire path.
+	const bool firing = !order.clearing && order.structure>=0 &&
+		sight(buildings[unsigned(order.structure)],!tank && unit.equipped_weapon==Weapon::Mortar);
 	const bool focused = !firing && order.focus>=0 && visible(order.focus,AimPoint(roster[unsigned(order.focus)]));
 	const bool chase = order.focus>=0 && order.commanded && !order.patrol && !order.Yielding();
 	// Reuse a shared approach cell until the target moves a few meters.

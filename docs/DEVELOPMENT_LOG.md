@@ -614,3 +614,9 @@ A defense replay lost the last truck and its remote depot, then lost the home de
 Long matches often ended in a duel across the same pair of central ramps. After a failed frontal attack, a new wave can use a fallen base to outflank those ramps. Each of two mirrored checks sent nine soldiers through the less defended bend and into the opposing base in about 45 s. All 101 muted cases and both eight-client checks passed.
 
 Compared 40 battles and 45 more on seeds 25008, 61469, 74710, 88893, 77669, 46136, 14028, 51012 and 99245. In the first group, the median opposing-base duel rose from 395 s to 414 s. In the second, it fell from 286.5 s to 220 s. Normal 74710 finished at 13:08 after previously passing 40 minutes. Hard 731 took 41:05 in a longer run. The new CSV fields distinguish actual flanking orders, rallies, defense holds and income restored through new deliveries. A four-match Normal check reported 14 of 78 waves flanking, 9 of 14 interrupted supply lines earning again and all 16 armies using forward depots.
+
+### 2026-12-24 · Indirect fire
+
+A commander could save up for a mortar crew and then have it hold fire because of a wall in a straight line to the target. An explicit player or commander order now allows a high arc. In `bombard` the bazooka held fire, the mortar cleared a friendly barracks and the actual shell damaged the pillbox. Automatic acquisition and physical impacts keep their previous checks.
+
+All 102 Release checks passed. The same 85 autonomous matches ended in under 40 simulated minutes with a median of 13:25. Forward depots handled 55% of all deliveries by value. 329 of 340 armies delivered at least 60 PLASTIK through those sites before the match ended or the army fell. These are repeatable runs on one map, with several seeds sharing an opening.
