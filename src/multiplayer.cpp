@@ -256,7 +256,7 @@ static unsigned Checksum(const Mission& m)
 		if (b.type==Structure::Wall && b.health)
 		{
 			add(b.wall);
-			add(m.walls.cells[unsigned(WallGrid::Index(b.point))].links);
+			add(m.walls.Links(b.point));
 		}
 	}
 	for (const auto& pilot : m.pilots) add(unsigned(pilot->defense.value_or(m.buildings.size())));

@@ -1,6 +1,7 @@
 #include "mission.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <numbers>
 
@@ -32,6 +33,12 @@ std::span<const unsigned> DrivingGrid::Nearby(Vec3 p) const
 	return cells[Tile(p.z)*width+Tile(p.x)];
 }
 
+struct Contact
+{
+	Vec3 normal{};
+	float depth{};
+};
+
 struct Chassis
 {
 	Vec3 front, right, offset, half;
@@ -56,7 +63,7 @@ struct Chassis
 
 	// Both rectangles can be turned. Resolve the smallest overlap on
 	// their four axes, preserving travel parallel to the contacted face.
-	bool Slide(Vec3& next, Vec3 center, Vec3 across, float x, float z) const
+	void Check(Contact& hit, Vec3 next, Vec3 center, Vec3 across, float x, float z) const
 	{
 		const Vec3 along{-across.z,0,across.x};
 		const auto delta = next+offset-center;
@@ -72,47 +79,63 @@ struct Chassis
 			const auto n = axes[i];
 			const float d = dot(delta,n);
 			const float overlap = extent[i]-std::abs(d);
-			if (overlap<=0) return false;
+			if (overlap<=hit.depth) return;
 			if (overlap>=depth) continue;
 			depth = overlap;
 			normal = d<0 ? n*-1 : n;
 		}
-		next = next+normal*(depth+.001f);
-		return true;
+		hit = {normal,depth};
 	}
 };
 
-static bool Contact(const Chassis& hull, Vec3& next, const Building& b, const Map& map)
+static void CheckBuilding(Contact& hit, const Chassis& hull, Vec3 next, const Building& b, const Mission& mission)
 {
 	const auto delta = next-b.point;
 	const float reach = HalfFootprint(b.type)+6;
-	if (std::abs(delta.x)>reach || std::abs(delta.z)>reach) return false;
+	if (std::abs(delta.x)>reach || std::abs(delta.z)>reach) return;
 	const auto front = Front(b.facing), right = Front(b.facing+1);
 	if (b.type==Structure::Depot)
 	{
 		// Leave both ramps open between the blender and its two thin posts.
-		return hull.Slide(next,b.point-right*.13f-front*1.66f,right,3.16f,3.02f) ||
-			hull.Slide(next,b.point-right*5.1f+front*1.4f,right,.22f,.27f) ||
-			hull.Slide(next,b.point+right*5.14f+front*1.4f,right,.22f,.27f);
+		hull.Check(hit,next,b.point-right*.13f-front*1.66f,right,3.16f,3.02f);
+		hull.Check(hit,next,b.point-right*5.1f+front*1.4f,right,.22f,.27f);
+		hull.Check(hit,next,b.point+right*5.14f+front*1.4f,right,.22f,.27f);
+		return;
 	}
 	if (b.type==Structure::Wall)
 	{
-		const WallLayout layout(map.yard,b.point,b.wall);
-		for (unsigned i=0;i<layout.count;++i)
+		// In plan view a straight run is one rectangle, even on a
+		// hillside. Only bends and intersections need separate arms.
+		constexpr float width = WallLayout::halfWidth;
+		const auto links = mission.walls.Links(b.point);
+		const auto span = [links](unsigned d) {
+			// Include the matching arm on the neighbour. The midpoint
+			// is not an exposed edge for a bumper to catch on.
+			const float step = cellSize*(d%2 ? std::numbers::sqrt2_v<float> : 1.f);
+			return links & (1u<<d) ? step-WallLayout::inner : step*.5f+WallLayout::overlap;
+		};
+		const auto first = unsigned(std::countr_zero(b.wall));
+		if (b.wall==(0x11u<<first))
 		{
-			const auto& part = layout.parts[i];
-			const auto& m = part.pose.values;
-			const Vec3 axis{m[0],0,m[2]};
-			const float length = std::sqrt(dot(axis,axis));
-			if (hull.Slide(next,b.point+Vec3{m[12],0,m[14]},axis*(1/length),
-				part.half_extent.x*length,part.half_extent.z)) return true;
+			const auto axis = WallGrid::Direction(first);
+			const float positive = span(first), negative = span(first+4);
+			hull.Check(hit,next,b.point+axis*((positive-negative)*.5f),axis,(positive+negative)*.5f,width);
+			return;
 		}
-		return false;
+		hull.Check(hit,next,b.point,{1,0,0},width,width);
+		for (unsigned bits=b.wall;bits;bits &= bits-1)
+		{
+			const auto d = unsigned(std::countr_zero(bits));
+			const auto axis = WallGrid::Direction(d);
+			const float length = (span(d)-WallLayout::inner)*.5f;
+			hull.Check(hit,next,b.point+axis*(WallLayout::inner+length),axis,length,width);
+		}
+		return;
 	}
-	const auto& bounds = map.structures[unsigned(b.type)].platform;
+	const auto& bounds = mission.map.structures[unsigned(b.type)].platform;
 	const auto mid = (bounds.max+bounds.min)*.5f;
 	const auto half = (bounds.max-bounds.min)*.5f;
-	return hull.Slide(next,b.point+right*mid.x-front*mid.z,right,half.x,half.z);
+	hull.Check(hit,next,b.point+right*mid.x-front*mid.z,right,half.x,half.z);
 }
 
 static void RideDeck(const Building& depot, Vec3& next)
@@ -151,12 +174,16 @@ void DrivingGrid::Drive(const Mission& mission, Tank& tank, unsigned keys, float
 	// steering between two obstacles, retain the last valid pose.
 	for (int pass=0;;++pass)
 	{
-		bool touched = false;
+		// Resolve the deepest contact first. A shallow hit on the end of
+		// an adjacent section must not push the bumper back along a seam.
+		Contact hit;
 		for (auto index : nearby)
-			touched |= Contact(hull,next,mission.buildings[index],map);
-		if (!touched || (nearby.size()==1 && mission.buildings[nearby[0]].type!=Structure::Wall &&
-			mission.buildings[nearby[0]].type!=Structure::Depot)) break;
+			CheckBuilding(hit,hull,next,mission.buildings[index],mission);
+		if (!hit.depth) break;
 		if (pass==3) return;
+		next = next+hit.normal*(hit.depth+.001f);
+		if (nearby.size()==1 && mission.buildings[nearby[0]].type!=Structure::Wall &&
+			mission.buildings[nearby[0]].type!=Structure::Depot) break;
 	}
 	if (!steering && std::abs(next.x-path.position.x)+std::abs(next.z-path.position.z)<.00002f) return;
 	next = map.yard.Surface(next);

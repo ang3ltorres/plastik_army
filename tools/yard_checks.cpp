@@ -259,21 +259,20 @@ static void Joins(Game& game)
 			for (unsigned i=0;i<8;++i)
 				grid.Add(center+WallGrid::step[i]*cellSize,(mask>>i)&1 ? 0 : 1);
 			if (!first) grid.Add(center,0);
-			const auto links = [&](Vec3 p){return grid.cells[unsigned(WallGrid::Index(p))].links;};
 			for (unsigned i=0;i<8;++i)
 			{
 				const auto other = center+WallGrid::step[i]*cellSize;
 				const bool corner = i%2 && ((mask>>((i+1)%8) | mask>>((i+7)%8)) & 1);
 				const bool joined = (mask>>i & 1) && !corner;
-				assert(bool(links(center) & (1u<<i))==joined);
-				assert(bool(links(other) & (1u<<((i+4)%8)))==joined);
+				assert(bool(grid.Links(center) & (1u<<i))==joined);
+				assert(bool(grid.Links(other) & (1u<<((i+4)%8)))==joined);
 			}
 			const auto shape = grid.Shape(center,0);
 			assert(std::popcount(shape)>=2 && std::popcount(shape)<=4);
 			grid.Remove(center);
-			assert(!links(center));
+			assert(!grid.Links(center));
 			for (unsigned i=0;i<8;++i)
-				assert(!(links(center+WallGrid::step[i]*cellSize) & (1u<<((i+4)%8))));
+				assert(!(grid.Links(center+WallGrid::step[i]*cellSize) & (1u<<((i+4)%8))));
 		}
 	// Include half-cell ties in every octant, in both drag directions.
 	for (int x=-7;x<=7;++x)
@@ -2187,10 +2186,73 @@ static void BuildingContacts(Game& game)
 						assert(dot(path.position-stopped,normal)>.05f);
 						++runs;
 					}
+			if (type==Structure::HQ || type==Structure::Barracks || type==Structure::Garage)
+			{
+				// Aim at a face on the slant. Pressing forward should continue
+				// to slide the jeep along the visible edge in either direction.
+				auto& jeep = *vehicles.front();
+				auto& path = jeep.patrol;
+				const auto& box = jeep.parts.bounds.front();
+				const auto normal = Front(b.facing);
+				for (float sign : {-1.f,1.f})
+					for (float sine : {.3f,.5f,.7f})
+					{
+						const auto tangent = Front(b.facing+1)*sign;
+						const auto axis = tangent*sine-normal*std::sqrt(1-sine*sine);
+						const Vec3 across{axis.z,0,-axis.x};
+						float nose = 0;
+						for (float x : {box.min.x,box.max.x})
+							for (float z : {box.min.z,box.max.z})
+								nose = std::max(nose,dot(across*x+axis*z,normal));
+						const float contact = nose-model.platform.min.z;
+						path.heading = std::atan2(axis.x,axis.z);
+						path.position = p+normal*(contact+1)-tangent*1.5f;
+						for (int tick=0;tick<20;++tick)
+						{
+							m.driving.Drive(m,jeep,Player::ForwardKey,1.f/60);
+							const auto delta = path.position-path.previous;
+							assert(std::abs(dot(delta,tangent)-path.speed*sine/60)<.0001f);
+							const float gap = dot(path.position-p,normal)-contact;
+							assert(gap>=-.001f && (tick<10 || gap<.01f));
+						}
+						m.driving.Drive(m,jeep,Player::Back,1.f/60);
+						assert(dot(path.position-path.previous,normal)>.1f);
+					}
+			}
 			m.RemoveFoundation(index);
 			assert(std::ranges::find(m.driving.Nearby(p),unsigned(index))==m.driving.Nearby(p).end());
 		}
-	std::printf("%u building approaches, maximum gap %.4f m\n",runs,double(largest));
+	// The front wheels straddle several joins on a long run. With a
+	// separate collision at each midpoint the jeep can lose all side motion.
+	auto& jeep = *vehicles.front();
+	auto& path = jeep.patrol;
+	const auto p = map.yard.Surface({2,0,98});
+	for (float sign : {-1.f,1.f})
+	{
+		const auto before = m.buildings.size();
+		const Vec3 half{20,0,sign*20};
+		const auto line = m.PlanWall(0,p-half,p+half);
+		for (unsigned i=0;i<line.sections;++i) m.Construct(0,line.type,line.Section(i),line.turns);
+		m.RefreshRoutes();
+		const Vec3 tangent{.70710678f,0,sign*.70710678f}, normal{.70710678f,0,-sign*.70710678f};
+		for (float sine : {.05f,.15f,.3f,.5f,.7f,.92f})
+		{
+			const float cosine = std::sqrt(1-sine*sine);
+			const auto axis = tangent*sine-normal*cosine;
+			const auto contact = WallLayout::halfWidth+cosine*jeep.parts.half_extent.z+sine*jeep.parts.half_extent.x;
+			path.position = p+normal*(contact+.4f)-tangent*10;
+			path.heading = std::atan2(axis.x,axis.z);
+			const float slide = path.speed*sine/60;
+			for (int i=0;i<int(20/slide);++i)
+			{
+				m.driving.Drive(m,jeep,Player::ForwardKey,1.f/60);
+				assert(std::abs(dot(path.position-path.previous,tangent)-slide)<.0001f);
+				assert(dot(path.position-p,normal)>=contact-.001f);
+			}
+		}
+		for (auto i=before;i<m.buildings.size();++i) m.RemoveFoundation(int(i));
+	}
+	std::printf("%u building approaches, maximum gap %.4f m, 72 glancing approaches and 12 wall runs\n",runs,double(largest));
 }
 
 static void Ramps(Game& game)

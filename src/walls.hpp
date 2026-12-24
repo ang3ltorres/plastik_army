@@ -26,9 +26,11 @@ struct WallGrid
 	std::array<Cell,width*width> cells{};
 
 	static int Index(Point p);
+	static constexpr Point Direction(unsigned d) { return step[d]*(d%2 ? .70710678f : 1.f); }
 	void Add(Point p, unsigned side);
 	void Remove(Point p);
 	[[nodiscard]] bool Friendly(Point p, unsigned side) const;
+	[[nodiscard]] Mask Links(Point p) const;
 	[[nodiscard]] Mask Shape(Point p, unsigned facing) const;
 };
 
@@ -36,7 +38,7 @@ struct WallGrid
 // the same terrain sample at the midpoint of their shared edge.
 struct WallLayout
 {
-	static constexpr float height = 1.65f, halfWidth = .67f;
+	static constexpr float height = 1.65f, halfWidth = .67f, inner = .48f, overlap = .035f;
 	std::array<simplegl::ColliderBox,5> parts{};
 	unsigned count = 1;
 	WallLayout(const Yard& yard, simplegl::Vec3 point, WallGrid::Mask shape);

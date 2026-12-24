@@ -68,10 +68,15 @@ void WallGrid::Remove(Point p)
 	center = {};
 }
 
-WallGrid::Mask WallGrid::Shape(Point p, unsigned facing) const
+WallGrid::Mask WallGrid::Links(Point p) const
 {
 	const int i = Index(p);
-	Mask links = i<0 ? 0 : cells[unsigned(i)].links;
+	return i<0 ? 0 : cells[unsigned(i)].links;
+}
+
+WallGrid::Mask WallGrid::Shape(Point p, unsigned facing) const
+{
+	Mask links = Links(p);
 	// The ends of a run have a back cap. R sets the axis of a lone wall.
 	if (!links) links = Mask(1u<<((facing+1)%4*2));
 	if (std::has_single_bit(links)) links |= std::rotl(links,4);
@@ -92,11 +97,10 @@ WallLayout::WallLayout(const Yard& yard, Vec3 point, WallGrid::Mask shape)
 		const auto edge = yard.Surface(point+WallGrid::step[d]*(cellSize*.5f))-point;
 		const float length = std::sqrt(dot(edge,edge));
 		const auto x = edge*(1/length);
-		const auto z = simplegl::cross(WallGrid::step[d],{0,1,0})*(d%2 ? .70710678f : 1.f);
+		const auto z = simplegl::cross(WallGrid::Direction(d),{0,1,0});
 		const auto y = simplegl::cross(z,x);
 		// Both ends overlap slightly so a low shot cannot slip through a seam.
-		constexpr float inner = .48f;
-		const float end = length+.035f;
+		const float end = length+overlap;
 		const auto center = x*((inner+end)*.5f)+Vec3{0,h,0};
 		parts[count++] = {simplegl::Mat4{{x.x,x.y,x.z,0,y.x,y.y,y.z,0,z.x,z.y,z.z,0,
 			center.x,center.y,center.z,1}},{(end-inner)*.5f,h,halfWidth}};
@@ -113,8 +117,7 @@ void Mission::UpdateWall(Building& wall)
 	auto shape = walls.Shape(wall.point,wall.facing);
 	// Keep the first section pointing along its run while the next
 	// foundation is still a ghost, and retain its axis after a breach.
-	const auto& cell = walls.cells[unsigned(WallGrid::Index(wall.point))];
-	if (!cell.links)
+	if (!walls.Links(wall.point))
 	{
 		if (wall.wall==0x22 || wall.wall==0x88) shape = wall.wall;
 		else if (wall.project)
