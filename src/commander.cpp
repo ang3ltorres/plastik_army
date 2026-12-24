@@ -36,7 +36,6 @@ ArmyReport::ArmyReport(const Mission& m, unsigned side)
 		if (type==Structure::Tower) ++flank.tower;
 		if (type==Structure::Pillbox) ++flank.pillbox;
 		if (type==Structure::Turret) ++flank.aa;
-		if (type==Structure::Wall) flank.wall += count;
 	};
 	for (const auto& b : m.buildings)
 		if (b.Ready() && unsigned(b.side)==side) record(b.type,b.point,1);

@@ -116,41 +116,70 @@ static bool EnclosesRoad(const Mission& m, const Construction& site)
 	return false;
 }
 
+static bool TrySite(Mission& m, const Construction& job)
+{
+	if (m.armies[job.side].plastik<job.Value()) return false;
+	for (unsigned i=0;i<job.sections;++i)
+	{
+		const auto point = job.Section(i);
+		if (!LeavesRoadsOpen(m,{point,int(job.side),job.type,Facing(job.side,job.turns)}) ||
+			!m.CanBuild(int(job.side),point,job.type)) return false;
+	}
+	return !EnclosesRoad(m,job) && m.Build(job,false);
+}
+
 // Search outward from an intended function of the base. Production faces
 // the battlefield, defenses cover the mouth of the road, and logistics stay
 // behind it. Rotate this layout into each of the four different home frames.
 static bool Place(Mission& m, unsigned side, Structure type, float lateral, float advance)
 {
-	const unsigned sections = type==Structure::Wall ? 3u : 1u;
-	if (m.armies[side].plastik<Cost(type)*int(sections)) return false;
+	if (m.armies[side].plastik<Cost(type)) return false;
 	const auto facing = Facing(side,0);
 	const auto f = Front(facing), r = Front(facing+1);
 	const auto target = Snap(Map::Home(side)+f*advance+r*lateral,type);
-	const auto trySite = [&](const Construction& job) {
-		if (job.sections!=sections) return false;
-		for (unsigned i=0;i<sections;++i)
-		{
-			const auto point = job.Section(i);
-			if (!LeavesRoadsOpen(m,{point,int(side),type,Facing(side,job.turns)}) ||
-				!m.CanBuild(int(side),point,type)) return false;
-		}
-		return !EnclosesRoad(m,job) && m.Build(job,false);
-	};
 	for (int radius=0;radius<=8;++radius)
 		for (int x=-radius;x<=radius;++x)
 			for (int z=-radius;z<=radius;++z)
 			{
 				if (std::max(std::abs(x),std::abs(z))!=radius) continue;
 				const auto p = target+r*float(cellSize*x)+f*float(cellSize*z);
-				if (type==Structure::Wall)
-				{
-					// Wrap the outside corner of the pillbox. Keep a
-					// straight fallback if the bend would block a route.
-					const auto end = p+f*(2*cellSize)-r*std::copysign(float(cellSize),lateral);
-					if (trySite(m.PlanWall(side,p,end))) return true;
-				}
-				if (trySite({type,m.map.yard.Surface(p),type==Structure::Wall ? 3u : 0u,0,sections,side})) return true;
+				if (TrySite(m,{type,m.map.yard.Surface(p),0,0,1,side})) return true;
 			}
+	return false;
+}
+
+// A low pillbox can't shoot over sandbags. Cover its outside corner,
+// leaving both the road ahead and the lane across its flank in sight.
+// Skip the investment if all of the close positions obstruct traffic.
+static bool CoverGun(Mission& m, unsigned side, unsigned flank)
+{
+	const auto forward = Front(Facing(side,0));
+	const auto outward = Front(Facing(side,1))*(flank ? 1.f : -1.f);
+	for (const auto& gun : m.buildings)
+	{
+		if (gun.type!=Structure::Pillbox || unsigned(gun.side)!=side || !gun.Ready()) continue;
+		const auto offset = gun.point-Map::Home(side);
+		if (dot(offset,outward)<=0 || dot(offset,offset)>75*75) continue;
+		const auto close = [&](Vec3 p) {
+			const auto delta = p-gun.point;
+			return dot(delta,delta)<22*22;
+		};
+		for (const auto& b : m.buildings)
+			if (b.side==gun.side && b.Ready() && (b.type==Structure::Wall || b.door) && close(b.point)) return false;
+		for (const auto& [id,job] : m.projects)
+			if (job.side==side && job.type==Structure::Wall && close(job.point)) return false;
+
+		for (float lateral : {10.f,14.f})
+			for (float advance : {6.f,10.f})
+			{
+				const auto start = gun.point+outward*lateral+forward*advance;
+				for (float bend : {float(cellSize),0.f})
+				{
+					const auto job = m.PlanWall(side,start,start+forward*(2*cellSize)-outward*bend);
+					if (job.sections==3 && TrySite(m,job)) return true;
+				}
+			}
+	}
 	return false;
 }
 
@@ -164,7 +193,6 @@ static bool GuardFlank(Mission& m, unsigned side, Structure type, unsigned flank
 	case Structure::Tower: return Place(m,side,type,sign*26,26);
 	case Structure::Pillbox: return Place(m,side,type,sign*44,8);
 	case Structure::Turret: return Place(m,side,type,sign*20,-14);
-	case Structure::Wall: return Place(m,side,type,sign*52,12);
 	default: return false;
 	}
 }
@@ -183,6 +211,8 @@ static bool RespondToRaid(Mission& m, unsigned side, const ArmyReport& report, i
 		return GuardFlank(m,side,Structure::Tower,road);
 	if (!flank[road].pillbox && spare>=Cost(Structure::Pillbox))
 		return GuardFlank(m,side,Structure::Pillbox,road);
+	if (flank[road].tower && flank[road].pillbox && spare>=90 && report.fighters>=4)
+		return CoverGun(m,side,road);
 	return false;
 }
 
@@ -236,8 +266,8 @@ static bool Develop(Mission& m, unsigned side, const ArmyReport& report, const S
 	// Short runs shelter each gun without sealing the road out of the base.
 	if (age>=180 && spare>=105 && report.fighters>=8)
 	{
-		if (left.pillbox && !left.wall && GuardFlank(m,side,Structure::Wall,0)) return true;
-		if (right.pillbox && !right.wall && GuardFlank(m,side,Structure::Wall,1)) return true;
+		if (left.pillbox && CoverGun(m,side,0)) return true;
+		if (right.pillbox && CoverGun(m,side,1)) return true;
 	}
 	return false;
 }

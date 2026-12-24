@@ -3293,20 +3293,33 @@ static void Flanks(Game& game)
 				assert(m.Deploy(side,{VehicleKind::Bulldozer},post,post));
 				m.armies[side].plastik -= Recruitment{VehicleKind::Bulldozer}.Cost();
 			}
+			// Move each gun off the default layout. One flank is reacting
+			// to a raid before the normal fortification window.
+			const auto outward = r*(flank ? 1.f : -1.f);
+			const auto gun = Snap(Map::Home(side)+outward*36+f*16,Structure::Pillbox);
+			assert(m.CanBuild(int(side),gun,Structure::Pillbox));
+			m.Construct(side,Structure::Pillbox,gun);
+			m.armies[side].plastik -= Cost(Structure::Pillbox);
+			m.RefreshRoutes();
 			ArmyReport report(m,side);
 			report.bases.fill(2);
 			report.trucks = report.dozers = 2;
 			report.fighters = 8;
 			for (auto& wing : report.flanks) wing.pillbox = wing.tower = 1;
-			report.flanks[1-flank].wall = 3;
+			if (flank) report.flanks[flank].danger = 2;
 			const auto budget = m.armies[side].plastik;
-			ProduceArmy(m,m.commanders[side],side,Strategy{.reaction=4,.construction=14,.trucks=2},report,200);
+			ProduceArmy(m,m.commanders[side],side,Strategy{.reaction=4,.construction=14,.trucks=2},report,flank ? 100 : 200);
 			assert(m.projects.size()==side+1);
 			const auto& job = m.projects.rbegin()->second;
 			assert(job.side==side && job.type==Structure::Wall && job.sections==3);
 			assert(m.armies[side].plastik==budget-job.Value());
 			const auto run = job.Section(2)-job.Section(0);
 			assert(dot(run,f)==2*cellSize && dot(run,r)==(flank ? -cellSize : cellSize));
+			for (unsigned i=0;i<job.sections;++i)
+			{
+				const auto at = job.Section(i)-gun;
+				assert(dot(at,f)>=6 && dot(at,outward)>=6 && dot(at,at)<22*22);
+			}
 		}
 		m.participants = 15;
 		for (int i=0;i<2500 && !m.projects.empty();++i)

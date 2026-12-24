@@ -20,7 +20,7 @@ struct ArmyReport
 	int invaders{}, threat = -1, nearHill{}, upgrades{}, hillGuns{}, escort{};
 	struct Flank
 	{
-		int danger{}, air{}, tower{}, pillbox{}, aa{}, wall{};
+		int danger{}, air{}, tower{}, pillbox{}, aa{};
 	};
 	std::array<Flank,2> flanks{};
 	bool claiming{}, enemyJeep{};
