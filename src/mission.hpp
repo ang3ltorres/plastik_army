@@ -435,9 +435,10 @@ struct Mission
 	void SetParticipants(unsigned mask);
 	bool Captain(int i) const { return i%squad==0 && Human(unsigned(i/squad)); }
 	NavigationGrid tracks;
-	// Shared scratch for plotting one supply run at a time. Ordinary
-	// vehicles keep using the terrain and door routes in tracks.
-	NavigationGrid supplyRoads;
+	// Planners borrow this grid for a single query. Only tracks holds
+	// the live routes used to steer vehicles.
+	NavigationGrid routePreview;
+	NavigationGrid& PreviewTracks();
 	Difficulty difficulty = Difficulty::Normal;
 	std::array<Commander,4> commanders{};
 	int ticks{};

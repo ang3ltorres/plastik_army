@@ -3364,6 +3364,95 @@ static void Shortcut(Game& game)
 	assert(m.doors.size()==1 && !check() && m.projects.empty());
 }
 
+// Build in all four home orientations. Test the real tower and sandbags,
+// including an interior breach that costs just one replacement section.
+static void TowerCover(Game& game)
+{
+	auto& m = game.mission;
+	Plastik balance(m);
+	m.difficulty = Difficulty::Hard;
+	m.ticks = 160*60;
+	for (auto& body : game.map.tanks) body.actor->haul.automatic = false;
+	std::array<Vec3,4> breach{};
+	std::array<unsigned,4> tower{};
+	const auto order = [&](unsigned side) {
+		// Isolate construction from production. No other facility or
+		// reinforcement is due during this decision.
+		ArmyReport report(m,side);
+		report.bases.fill(2);
+		report.fighters = 8;
+		report.trucks = report.dozers = 2;
+		auto& bot = m.commanders[side];
+		bot.nextBuild = 0;
+		ProduceArmy(m,bot,side,Strategy{.reaction=2,.construction=9,.trucks=2},report,m.ticks/60);
+	};
+	const auto finish = [&] {
+		m.participants = 15;
+		for (int i=0;i<45*60 && !m.projects.empty();++i)
+		{
+			Step(game,1);
+			balance.Check(m);
+		}
+		assert(m.projects.empty());
+	};
+	m.participants = 0;
+	for (unsigned side=0;side<4;++side)
+	{
+		const auto home = Map::Home(side);
+		const auto f = Front(Facing(side,0)), r = Front(Facing(side,1));
+		const auto post = m.Ground(home+f*12,true);
+		assert(m.Deploy(side,{VehicleKind::Bulldozer},post,post));
+		auto& bank = m.armies[side].plastik;
+		bank -= Recruitment{VehicleKind::Bulldozer}.Cost();
+		const auto gun = Snap(home-r*26+f*26,Structure::Tower);
+		assert(m.CanBuild(int(side),gun,Structure::Tower));
+		tower[side] = unsigned(m.buildings.size());
+		m.Construct(side,Structure::Tower,gun);
+		bank -= Cost(Structure::Tower);
+		m.RefreshRoutes();
+		const int initial = bank;
+		order(side);
+		assert(m.projects.size()==side+1);
+		const auto& job = m.projects.rbegin()->second;
+		assert(job.side==side && job.type==Structure::Wall && job.sections==5);
+		assert(bank==initial-job.Value() && bank>=Recruitment{VehicleKind::Truck}.Cost());
+		breach[side] = job.Section(2);
+		for (unsigned k=0;k<job.sections;++k)
+			assert(dot(job.Section(k)-home,r)<=-14 && dot(job.Section(k)-gun,f)>0);
+	}
+	finish();
+
+	m.participants = 0;
+	for (unsigned side=0;side<4;++side)
+	{
+		const auto f = Front(Facing(side,0)), r = Front(Facing(side,1)), home = Map::Home(side);
+		const auto pass = Access(Team(side));
+		const auto& field = m.tracks.Distances(m.tracks.Index(m.tracks.NearestOpen(home+f*6,pass)),pass);
+		for (auto point : {home+f*52,home+f*22-r*96,home+f*22+r*96})
+			assert(field[unsigned(m.tracks.Index(m.tracks.NearestOpen(point,pass)))]<10000);
+		const auto wall = std::ranges::find_if(m.buildings,[&](const auto& b) {
+			return b.Ready() && b.type==Structure::Wall && b.point==breach[side];
+		});
+		assert(wall!=m.buildings.end());
+		const auto& gun = m.buildings[tower[side]];
+		const auto low = wall->point+Vec3{0,1.2f,0};
+		std::optional<std::size_t> hit;
+		assert(m.map.physics.cast_ray(low-f*4,f*8,&hit) && hit==wall->body);
+		const auto eye = gun.SightOrigin();
+		const auto target = m.map.yard.Surface(wall->point+f*16)+Vec3{0,1.2f,0};
+		assert(!m.map.physics.cast_ray(eye,target-eye,nullptr,{&gun.body,1}));
+		m.DamageBuilding(unsigned(wall-m.buildings.begin()),10000);
+		const int initial = m.armies[side].plastik;
+		order(side);
+		assert(m.projects.size()==side+1);
+		const auto& patch = m.projects.rbegin()->second;
+		assert(patch.type==Structure::Wall && patch.sections==1 && patch.point==breach[side]);
+		assert(m.armies[side].plastik==initial-Cost(Structure::Wall));
+	}
+	finish();
+	for (unsigned side=0;side<4;++side) assert(m.walls.Friendly(breach[side],side));
+}
+
 // Isolate the last investment of a well-equipped base. Give the planner
 // a full production report but use actual funds, builders and terrain.
 static void Flanks(Game& game)
@@ -3848,6 +3937,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="breakout") Encircled(game,0,false,false,true);
 	else if (name=="shortcut") Shortcut(game);
 	else if (name=="flanks") Flanks(game);
+	else if (name=="towercover") TowerCover(game);
 	else if (name=="raid") Raid(game);
 	else if (name=="care") CommanderCare(game);
 	else if (name=="medic") Medic(game);

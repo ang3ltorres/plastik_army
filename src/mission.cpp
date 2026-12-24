@@ -75,7 +75,7 @@ void Mission::SetCrew(SquadMember& member, Tank* tank)
 }
 
 Mission::Mission(Map& world, unsigned count) :
-	map(world), tracks(map.navigation), supplyRoads(map.navigation)
+	map(world), tracks(map.navigation), routePreview(map.navigation)
 {
 	// A tank needs clearance to turn at every waypoint. Inflate static obstacles once.
 	for (int i = 0; i < tracks.width*tracks.height; ++i)
@@ -138,6 +138,14 @@ void Mission::ConfigureTeams(bool grouped)
 		player.team = Team(coop ? i/4 : i%4);
 		player.character.set_collision_groups(Access(player.team));
 	}
+}
+
+NavigationGrid& Mission::PreviewTracks()
+{
+	routePreview.blocked = tracks.blocked;
+	routePreview.passes = tracks.passes;
+	routePreview.fields.clear();
+	return routePreview;
 }
 
 void Mission::SetParticipants(unsigned mask)

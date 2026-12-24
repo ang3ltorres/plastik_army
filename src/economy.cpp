@@ -174,10 +174,7 @@ static int NearestDepot(Mission& mission, const Tank& truck, bool manual, std::o
 // grid instead. The actual road can go around them, even before gates open.
 static NavigationGrid& RecoveryRoads(Mission& m, Team team)
 {
-	auto& roads = m.supplyRoads;
-	roads.blocked = m.tracks.blocked;
-	roads.passes = m.tracks.passes;
-	roads.fields.clear();
+	auto& roads = m.PreviewTracks();
 	const auto avoid = [&](Vec3 at, float radius) {
 		const Vec3 pad{radius,0,radius};
 		const int a = roads.Index(at-pad), b = roads.Index(at+pad);

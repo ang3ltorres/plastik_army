@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 using simplegl::Vec3;
 
@@ -61,7 +62,7 @@ static bool EnclosesRoad(const Mission& m, const Construction& site)
 {
 	const auto& grid = m.tracks;
 	constexpr int radius = 14, width = radius*2+1;
-	const int center = grid.Index(site.point);
+	const int center = grid.Index(site.Section(site.sections/2));
 	const int column = center%grid.width, row = center/grid.width;
 	enum Tile : unsigned char { Blocked, Open, NewSite };
 	std::array<Tile,width*width> tiles{};
@@ -116,6 +117,71 @@ static bool EnclosesRoad(const Mission& m, const Construction& site)
 	return false;
 }
 
+// A clear launch pad can still be trapped behind a wall. Compare the
+// vehicle routes before and after the full run, including paid sections
+// the other builder has yet to pour. Only shortlisted walls need a flood.
+static bool PreservesAccess(Mission& m, const Construction& job)
+{
+	const auto side = job.side;
+	const auto pass = Access(Team(side));
+	const auto home = Map::Home(side);
+	const auto front = Front(Facing(side,0)), right = Front(Facing(side,1));
+	auto& grid = m.tracks;
+	auto& preview = m.PreviewTracks();
+	const auto block = [&](const Construction& wall) {
+		const float radius = Building{wall.point,int(side),Structure::Wall}.TrackRadius();
+		for (unsigned i=0;i<wall.sections;++i) preview.Block(wall.Section(i),{},radius);
+	};
+	for (const auto& [id,paid] : m.projects)
+		if (paid.side==side && paid.type==Structure::Wall) block(paid);
+	block(job);
+	const int yard = grid.Index(grid.NearestOpen(home+front*6,pass));
+	if (preview.Blocked(unsigned(yard),pass)) return false;
+	const auto& before = grid.Distances(yard,pass);
+	const auto& after = preview.Distances(yard,pass);
+	constexpr auto unreachable = std::numeric_limits<NavigationGrid::Distance>::max();
+	// A dozer can reach each section during construction and still lose
+	// access to the middle when both ends are complete. Keep a work spot
+	// on either face for replacing a section after a battle.
+	for (unsigned i=1;i+1<job.sections;++i)
+	{
+		const auto point = job.Section(i);
+		bool serviceable = false;
+		for (unsigned turn=0;turn<4 && !serviceable;++turn)
+			for (float offset : {0.f,6.f,-6.f})
+			{
+				const auto at = point+Front(turn)*8+Front(turn+1)*offset;
+				if (after[unsigned(grid.Index(at))]!=unreachable) { serviceable = true; break; }
+			}
+		if (!serviceable) return false;
+	}
+	const auto cell = [&](Vec3 point) { return unsigned(grid.Index(grid.NearestOpen(point,pass))); };
+	const auto acceptable = [](int oldCost, int newCost) {
+		// Permit a short adjustment around a factory or up to a quarter
+		// of the drive on longer roads, capped at four seconds by truck.
+		const int allowance = std::clamp(oldCost/4,4,16);
+		return oldCost==unreachable || (newCost!=unreachable && newCost<=oldCost+allowance);
+	};
+	const auto clear = [&](Vec3 p) { const auto i = cell(p); return acceptable(before[i],after[i]); };
+	if (!clear(home+front*52) || !clear(home+front*22+right*96) || !clear(home+front*22-right*96)) return false;
+	for (const auto& b : m.buildings)
+	{
+		if (!b.Ready() || unsigned(b.side)!=side) continue;
+		if (b.type==Structure::Depot)
+		{
+			const auto deck = b.point+Front(b.facing)*4, ramp = Front(b.facing+1)*12;
+			// A truck can enter from either end. Preserve both connections
+			// and compare the trip to the nearer usable ramp.
+			const auto a = cell(deck+ramp), c = cell(deck-ramp);
+			if ((before[a]!=unreachable && after[a]==unreachable) ||
+				(before[c]!=unreachable && after[c]==unreachable) ||
+				!acceptable(std::min(before[a],before[c]),std::min(after[a],after[c]))) return false;
+		}
+		if (b.Production() && b.type!=Structure::Barracks && !clear(b.point+Front(b.facing)*14)) return false;
+	}
+	return true;
+}
+
 static bool TrySite(Mission& m, const Construction& job)
 {
 	if (m.armies[job.side].plastik<job.Value()) return false;
@@ -125,7 +191,9 @@ static bool TrySite(Mission& m, const Construction& job)
 		if (!LeavesRoadsOpen(m,{point,int(job.side),job.type,Facing(job.side,job.turns)}) ||
 			!m.CanBuild(int(job.side),point,job.type)) return false;
 	}
-	return !EnclosesRoad(m,job) && m.Build(job,false);
+	if (EnclosesRoad(m,job)) return false;
+	if (job.type==Structure::Wall && !PreservesAccess(m,job)) return false;
+	return m.Build(job,false);
 }
 
 // Search outward from an intended function of the base. Production faces
@@ -145,6 +213,63 @@ static bool Place(Mission& m, unsigned side, Structure type, float lateral, floa
 				const auto p = target+r*float(cellSize*x)+f*float(cellSize*z);
 				if (TrySite(m,{type,m.map.yard.Surface(p),0,0,1,side})) return true;
 			}
+	return false;
+}
+
+// The tower fires from above the wall. Shelter the road-facing side
+// and slope the outer end back toward the base. The gap between wings
+// stays open for trucks, the hill crew and reinforcements.
+static bool CoverTower(Mission& m, unsigned side, unsigned flank, int spare, bool raided)
+{
+	const auto front = Front(Facing(side,0));
+	const auto outward = Front(Facing(side,1))*(flank ? 1.f : -1.f);
+	const int length = 3+int(m.difficulty>=Difficulty::Easy)+int(m.difficulty>=Difficulty::Hard);
+	if (spare<length*Cost(Structure::Wall)) return false;
+	for (const auto& gun : m.buildings)
+	{
+		if (gun.type!=Structure::Tower || unsigned(gun.side)!=side || !gun.Ready()) continue;
+		const auto offset = gun.point-Map::Home(side);
+		if (dot(offset,outward)<=0 || dot(offset,offset)>75*75) continue;
+		const auto covers = [&](Vec3 point) {
+			const auto delta = point-gun.point;
+			const float ahead = dot(delta,front);
+			return ahead>=2 && ahead<=18 && std::abs(dot(delta,outward))<=14;
+		};
+		for (const auto& [id,job] : m.projects)
+			if (job.side==side && job.type==Structure::Wall && covers(job.point)) return false;
+
+		// Patch a breach between surviving posts after a raid. Leave a
+		// gate intact and never pay for a second line over an existing one.
+		Vec3 first{}, last{};
+		int standing = 0;
+		for (const auto& b : m.buildings)
+		{
+			if (b.side!=gun.side || !b.Ready() || !covers(b.point)) continue;
+			if (b.door) return false;
+			if (b.type!=Structure::Wall) continue;
+			if (!standing || dot(b.point-first,outward)<0) first = b.point;
+			if (!standing || dot(b.point-last,outward)>0) last = b.point;
+			++standing;
+		}
+		if (standing)
+		{
+			if (raided || standing<2 || dot(last-first,outward)!=float(standing*cellSize)) return false;
+			const auto patch = m.PlanWall(side,first,last);
+			return patch.sections==1 && TrySite(m,patch);
+		}
+
+		// Keep room for a dozer between the tower and the wall. Try a
+		// compact wing if the long one would close a road. Each candidate
+		// can require a route search, so bound the alternatives.
+		const auto start = gun.point+front*14-outward*6;
+		const auto place = [&](int cells, int bend) {
+			const auto end = start+outward*float(cellSize*(cells-1))-front*float(cellSize*bend);
+			const auto job = m.PlanWall(side,start,end);
+			return job.sections==unsigned(cells) && TrySite(m,job);
+		};
+		if (place(length,2) || place(length,1) || place(length,0)) return true;
+		if (length>3 && place(3,1)) return true;
+	}
 	return false;
 }
 
@@ -211,6 +336,8 @@ static bool RespondToRaid(Mission& m, unsigned side, const ArmyReport& report, i
 		return GuardFlank(m,side,Structure::Tower,road);
 	if (!flank[road].pillbox && spare>=Cost(Structure::Pillbox))
 		return GuardFlank(m,side,Structure::Pillbox,road);
+	if (flank[road].tower && report.fighters>=3 && CoverTower(m,side,road,spare,true))
+		return true;
 	if (flank[road].tower && flank[road].pillbox && spare>=90 && report.fighters>=4)
 		return CoverGun(m,side,road);
 	return false;
@@ -236,6 +363,15 @@ static bool Develop(Mission& m, unsigned side, const ArmyReport& report, const S
 		if (Place(m,side,Structure::Barracks,14,18)) return true;
 	if (!garages && spare>=95 && age>(skill==Difficulty::VeryEasy ? 145 : 38))
 		if (Place(m,side,Structure::Garage,34,-4)) return true;
+
+	// Protect the first tower before spending the next delivery on
+	// expansion. A second tower can receive its own wing later.
+	if (towers && report.fighters>=4 && age>=90 && spare>=90 && !report.claiming)
+	{
+		const unsigned first = unsigned(right.danger>left.danger);
+		for (unsigned flank : {first,1-first})
+			if (report.flanks[flank].tower && CoverTower(m,side,flank,spare,report.invaders>0)) return true;
+	}
 
 	// Surplus income funds more parallel lines without crowding out their
 	// first orders. The higher levels also cover both roads on a lean budget.
@@ -264,7 +400,7 @@ static bool Develop(Mission& m, unsigned side, const ArmyReport& report, const S
 	if (age>=175 && !right.pillbox && spare>=150)
 		if (GuardFlank(m,side,Structure::Pillbox,1)) return true;
 	// Short runs shelter each gun without sealing the road out of the base.
-	if (age>=180 && spare>=105 && report.fighters>=8)
+	if (age>=155 && spare>=80 && report.fighters>=6)
 	{
 		if (left.pillbox && CoverGun(m,side,0)) return true;
 		if (right.pillbox && CoverGun(m,side,1)) return true;
