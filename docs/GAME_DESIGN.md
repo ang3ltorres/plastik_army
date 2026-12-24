@@ -14,6 +14,8 @@ Four armies fight over a raised backyard patio. From the strategy view you can r
 
 ## Strategy controls
 
+Click an idle Grunt, Sarge or Scorch with their usual weapon to see them acknowledge the selection. Group selection stays quiet. A soldier can start moving or shooting immediately during a gesture.
+
 | Input | Action |
 | --- | --- |
 | WASD, wheel | Pan and zoom toward the cursor |
@@ -130,6 +132,8 @@ A gold magazine icon flashes when supplies arrive. The nearest delivery produces
 When the last round and all reserves are gone, autonomous troops and armed vehicles seek the nearest reachable friendly ammo tent. Select a returning unit to see its gold route. A detour preserves its orders until its weapon is loaded and reserves are full. Take direct control to steer it yourself. Your idle Sarge stays under your command. Keep a tent close to the front so units spend less time walking back. Each team must build and protect its own support buildings.
 
 ## Training
+
+The buildings show what is happening on the production line. Watch the reservoir drain as an order progresses, the mold open to release the unit, and the intake lower when a truck delivers its load. The home HQ flag and pump run continuously. Pausing freezes the scene and the speed setting affects all of these motions.
 
 You can build multiple barracks, garages and airfields. They produce units in parallel. Each has its own rally point and queue. Any one factory can use all available team slots. An upgrade takes 25 seconds and 125 plastik. It occupies that factory’s queue and needs no population slot. Watch the attachment rise on the factory and the label change when the upgrade completes. All buildings draw from the same team supply of plastik and share the 64-unit limit.
 

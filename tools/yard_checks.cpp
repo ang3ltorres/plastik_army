@@ -2991,6 +2991,21 @@ static void SoldierClips(Game& game)
 		assert(matches(u.rest,float(std::fmod(18.,u.rest.duration))));
 		actor.Sample(u,pose,18,Motion::Standing,.1f,View::FirstPerson,weapon);
 		assert(matches(u.rest,float(std::fmod(18.,u.rest.duration))));
+		const auto rank = Rank(i);
+		const bool responds = rank==Rank::Grunt || rank==Rank::Sarge || rank==Rank::Scorch;
+		assert(u.replies.size()==(responds ? 2u : 0u));
+		for (unsigned j=0;j<u.replies.size();++j)
+		{
+			actor.reply = j;
+			actor.replyAt = 18;
+			actor.Sample(u,pose,18.5,Motion::Standing,30,View::World,weapon);
+			assert(matches(u.replies[j],.5f));
+			actor.Sample(u,pose,18.5,Motion::Standing,.1f,View::World,weapon);
+			assert(matches(u.fire,.1f));
+			actor.Sample(u,pose,18.5,Motion::Standing,30,View::FirstPerson,weapon);
+			assert(matches(u.rest,float(std::fmod(18.5,u.rest.duration))));
+		}
+		actor.replyAt = -1;
 		if (weapon==Weapon::None) continue;
 		actor.aimChanged = 17;
 		actor.Sample(u,pose,18,Motion::Standing,10,View::Aiming,weapon);
@@ -3031,6 +3046,30 @@ static void SoldierClips(Game& game)
 		}
 	}
 	assert(gestures==32);
+
+	// Only direct clicks acknowledge. Selecting the whole squad, issuing
+	// repeated clicks or taking control should never restart a gesture.
+	auto& m = game.mission;
+	auto& sarge = *m.roster[0].soldier;
+	const auto point = game.map.yard.Surface({0,0,105});
+	sarge.character.respawn(point);
+	game.strategy.center = point;
+	game.strategy.zoom = game.strategy.targetZoom = 45;
+	game.SelectGroup(0,false);
+	assert(sarge.animation.replyAt<0);
+	m.ticks = 60;
+	ClickAt(game,point);
+	assert(m.roster[0].selected && sarge.animation.replyAt==1 && !sarge.animation.reply);
+	m.ticks += 30;
+	ClickAt(game,point);
+	assert(sarge.animation.replyAt==1 && !sarge.animation.reply);
+	m.ticks = 360;
+	ClickAt(game,point);
+	assert(sarge.animation.replyAt==6 && sarge.animation.reply==1);
+	game.ToggleControl(0);
+	assert(m.Local().animation.replyAt<0);
+	game.ToggleControl();
+	assert(sarge.animation.replyAt<0);
 }
 
 static void Specialists(Game& game)

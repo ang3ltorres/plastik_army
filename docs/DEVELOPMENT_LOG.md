@@ -518,3 +518,9 @@ The views exposed the sniper's leaf protruding through the medic canopy and seve
 Full-body shot clips could freeze the feet for up to 1.76 seconds. Moving soldiers now keep the walk or run on their hips and legs. Upper-body action follows the moving waist, including on rigs that kneel to fire. Stopped soldiers still play the complete source animation. Taking and releasing control carries the individual gesture and stride clocks across the switch.
 
 Compared clean strides with firing strides for all eight armed roles. Leg matrices match at each instant, change over time and keep the same waist position during a shot. Checked normal, aimed and moving poses in three rendered groups. The muted soldiers, specialists, motors and crew cases passed.
+
+## 2026-12-24 · Selection gestures
+
+Previewed extra local clips for the three roster members with suitable gestures. Grunts come to attention, Sarge can wave and Scorch gestures with his free hand. A single click alternates between two responses per role. They use the mission clock without adding LAN orders or changing the shared random stream. Original jump sequences displaced a soldier by several metres and wounded sequences ended on the ground. Kept the existing movement and ragdoll controls for these situations.
+
+The SDL mouse regression checks Sarge's response, a repeat click and a switch to first person. Verified six responses in the pose tests and inspected the staged squad footage. All 34 exports reproduced the installed assets byte for byte at five destinations. Both builds passed all 83 scenarios, simplegl passed five suites, and the eight clients in each loopback exercise agreed through ticks 7,201 and 4,801 respectively. Rechecked the normal muted launcher, briefing, strategic view, Sarge, pause and resume.

@@ -938,6 +938,8 @@ bool Game::MissionEvent(const SDL_Event& event)
 			const auto p = Project(member.Position());
 			if (box ? inside(p) : i==id) member.selected = !(mods & SDL_KMOD_SHIFT) || !member.selected;
 			else if (!(mods & SDL_KMOD_SHIFT)) member.selected = false;
+			if (!box && i==id && member.selected && !member.tank && !member.pilot)
+				member.soldier->Respond(double(m.ticks)/60);
 		}
 	}
 	return true;

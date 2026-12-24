@@ -16,6 +16,7 @@ void Uniform::Load(simplegl::Renderer3D& renderer, const char* path, bool captai
 		else if (clip.name=="move") move = std::move(clip);
 		else if (clip.name=="driver") seated = std::span(clip.frames).first(clip.joint_count);
 		else if (clip.name.starts_with("idle")) idles.push_back(std::move(clip));
+		else if (clip.name.starts_with("select")) replies.push_back(std::move(clip));
 		else if (clip.name=="prefire") raise = std::move(clip);
 		else if (clip.name=="fire") fire = std::move(clip);
 		else if (clip.name=="postfire") lower = std::move(clip);
@@ -24,6 +25,7 @@ void Uniform::Load(simplegl::Renderer3D& renderer, const char* path, bool captai
 		(fire.joint_count && (!raise.joint_count || !lower.joint_count)))
 		throw std::runtime_error(std::string("Incomplete infantry animation in ")+path);
 	std::ranges::sort(idles,{},&simplegl::AnimationClip::name);
+	std::ranges::sort(replies,{},&simplegl::AnimationClip::name);
 	for (unsigned i=0;i<asset.joints.size();++i)
 	{
 		const auto& name = asset.joints[i];
@@ -142,6 +144,13 @@ void Uniform::UpperBody(std::span<simplegl::Mat4> stride, const simplegl::Animat
 	}
 }
 
+static void BlendFrom(std::span<simplegl::Mat4> pose, std::span<const simplegl::Mat4> from, float weight)
+{
+	for (unsigned i=0;i<pose.size();++i)
+		for (unsigned j=0;j<16;++j)
+			pose[i].values[j] = std::lerp(from[i].values[j],pose[i].values[j],weight);
+}
+
 void SoldierAnimation::Sample(const Uniform& uniform, std::span<simplegl::Mat4> target, double now,
 	Motion state, float shotAge, View view, Weapon equipped) const
 {
@@ -187,13 +196,32 @@ void SoldierAnimation::Sample(const Uniform& uniform, std::span<simplegl::Mat4> 
 	constexpr double interval = 17;
 	const double elapsed = std::fmod(time,interval);
 	const double started = state==current ? changed : previousChanged;
-	if (world && now-started>=elapsed && shotAge>=elapsed+4 && now-aimChanged>=elapsed+2)
+	const auto stand = [&](std::span<simplegl::Mat4> pose, bool gesture) {
+		if (gesture && now-started>=elapsed && shotAge>=elapsed+4 && now-aimChanged>=elapsed+2)
+		{
+			const auto turn = std::size_t(time/interval)+std::size_t(phase_offset);
+			const auto& clip = uniform.idles[turn%uniform.idles.size()];
+			if (elapsed<clip.duration) return clip.sample_clamped(float(elapsed),pose);
+		}
+		uniform.rest.sample(float(std::fmod(time,uniform.rest.duration)),pose);
+	};
+	if (!world || replyAt<0 || reply>=uniform.replies.size()) return stand(target,world);
+
+	// A response may interrupt a gesture, but never resume halfway through
+	// one after a move, aim or shot. Only the transition needs two samples.
+	const auto& clip = uniform.replies[reply];
+	const float age = std::max(0.f,float(now-replyAt));
+	if (age>=clip.duration || started>replyAt || aimChanged>replyAt || shotAge<=age)
+		return stand(target,age>=clip.duration+elapsed);
+	clip.sample_clamped(age,target);
+	constexpr float fade = .18f;
+	const float edge = std::min(age,clip.duration-age);
+	if (edge<fade)
 	{
-		const auto turn = std::size_t(time/interval)+std::size_t(phase_offset);
-		const auto& clip = uniform.idles[turn%uniform.idles.size()];
-		if (elapsed<clip.duration) return clip.sample_clamped(float(elapsed),target);
+		std::array<simplegl::Mat4,simplegl::max_skin_joints> from;
+		stand(std::span(from).first(target.size()),age<fade);
+		BlendFrom(target,from,edge/fade);
 	}
-	uniform.rest.sample(float(std::fmod(time,uniform.rest.duration)),target);
 }
 
 void SoldierAnimation::Draw(const DrawContext& context, const SoldierModel& model, const simplegl::Mat4& body,
@@ -227,9 +255,7 @@ void SoldierAnimation::Draw(const DrawContext& context, const SoldierModel& mode
 	{
 		std::array<Mat4,max_skin_joints> from;
 		Sample(uniform,std::span(from).first(pose.size()),context.seconds,previous,shotAge,view,equipped);
-		for (unsigned i=0;i<pose.size();++i)
-			for (unsigned j=0;j<16;++j)
-				pose[i].values[j]=std::lerp(from[i].values[j],pose[i].values[j],blend);
+		BlendFrom(pose,from,blend);
 	}
 	// Sarge keeps his own head, uniform and skeleton. Only swap the gun.
 	const bool swap = rank==Rank::Sarge && equipped!=Weapon::Sidearm;
@@ -481,6 +507,22 @@ Marksman::Marksman(simplegl::PhysicsWorld& world, const SoldierModel& soldier, T
 bool Marksman::Active() const
 {
 	return !parked && health>0;
+}
+
+// Single clicks are local feedback. They never issue orders or consume
+// simulation randomness, even on a shared team.
+void Marksman::Respond(double now)
+{
+	if (!Active() || facility>=0 || motion!=Motion::Standing || brain.aiming ||
+		shotAge<3 || now-animation.aimChanged<1 || equipped_weapon!=Spec(rank).weapon) return;
+	const auto& replies = model.uniforms[unsigned(rank)].replies;
+	if (replies.empty()) return;
+	if (animation.replyAt>=0)
+	{
+		if (now-animation.replyAt<replies[animation.reply].duration+.25) return;
+		animation.reply = (animation.reply+1)%unsigned(replies.size());
+	}
+	animation.replyAt = now;
 }
 
 void Marksman::Hit()

@@ -46,7 +46,7 @@ struct Uniform
 	void BuildPoses(const std::array<simplegl::Vec3,10>& centers, bool captain);
 	simplegl::Mesh3D mesh, body, hands, emptyHands, unarmed, gear, driver;
 	simplegl::AnimationClip rest, move, raise, fire, lower;
-	std::vector<simplegl::AnimationClip> idles;
+	std::vector<simplegl::AnimationClip> idles, replies;
 	auto Bind() const { return std::span(rest.frames).first(rest.joint_count); }
 	simplegl::Vec3 Wrist(std::span<const simplegl::Mat4> pose) const;
 	struct Anchor { unsigned joint; simplegl::Vec3 center, target; bool wrist; };
@@ -85,6 +85,8 @@ struct SoldierAnimation
 	double phase_offset{};
 	double aimChanged = -10;
 	bool aiming{};
+	double replyAt = -1;
+	unsigned reply{};
 };
 
 class ArmyMen : public WorldEntity
@@ -191,6 +193,7 @@ public:
 	Marksman(simplegl::PhysicsWorld& world, const SoldierModel& model, Team assigned_team,
 		simplegl::Vec3 position);
 
+	void Respond(double now);
 	void Update(float seconds) override;
 	void Draw(const DrawContext& context) const override;
 

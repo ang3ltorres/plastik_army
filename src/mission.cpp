@@ -212,6 +212,7 @@ static void Transfer(ArmyMen& from, ArmyMen& to, Vec3 point)
 	to.material = from.material;
 	to.shotAge = from.shotAge;
 	to.animation = from.animation;
+	to.animation.replyAt = -1;
 	to.pace = from.pace;
 	to.health = from.health;
 	to.attacker = from.attacker;
