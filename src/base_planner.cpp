@@ -554,10 +554,12 @@ void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strategy& plan
 		RestoreSupply(m,side,report);
 		return;
 	}
-	// A forward depot can fall with its lone truck. Keep enough for a
-	// new ramp if the home depot falls while HQ trains the replacement.
+	// A counterattack can take both trucks on a forward route. Keep
+	// enough to reopen a ramp if the enemy follows them back to base.
 	int safety = replacement;
-	if (report.trucks==1 && age>=plan.advance) safety += Cost(Structure::Depot);
+	const bool regrouping = bot.watch.Recent(m.ticks) || bot.rally.Active(m.ticks);
+	if ((report.trucks==1 && age>=plan.advance) || (report.trucks<=2 && regrouping))
+		safety += Cost(Structure::Depot);
 	if (force.depotsBuilt==1 && (report.invaders || age>=plan.advance))
 	{
 		// Either worker could fall before the next decision. The dozer

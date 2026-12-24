@@ -14,10 +14,20 @@ def recovery(army):
     """A new delivery proves that the entire supply chain is working again."""
     lost = None
     outages = resumed = longest = waves = flank = rallies = alerts = 0
+    collapses = rebuilt = 0
+    mobilized = recovering = False
     previous = {}
     for row in army:
         if row["out"]:
             break
+        # Require an established army and a deep loss. This excludes
+        # the opening climb from four starting units to a full squad.
+        if row["units"] >= 10:
+            rebuilt += recovering
+            mobilized, recovering = True, False
+        elif mobilized and row["units"] <= 5:
+            collapses += 1
+            mobilized, recovering = False, True
         if row["attackers"] and not previous.get("attackers"):
             waves += 1
             flank += row["road"] >= 0
@@ -32,7 +42,10 @@ def recovery(army):
                 resumed += 1
                 lost = None
         previous = row
+    # Losing the HQ in the same fight does not imply a broken planner.
+    stranded = lost is not None and previous["tick"] - lost["tick"] >= 120*60
     return dict(outages=outages, resumed=resumed, longest_outage_s=round(longest/60, 1),
+                stranded=int(stranded), collapses=collapses, rebuilt=rebuilt,
                 waves=waves, flanking=flank, regroups=rallies, alerts=alerts)
 
 
@@ -95,6 +108,8 @@ def report(level, rows):
     print(f"  {sum(r['resumed'] for r in rows)}/{sum(r['outages'] for r in rows)} supply losses recovered  "
           f"{sum(r['regroups'] for r in rows)} regroups  {sum(r['alerts'] for r in rows)} defensive holds  "
           f"{sum(r['flanking'] for r in rows)}/{sum(r['waves'] for r in rows)} waves flanked")
+    print(f"  {sum(r['stranded'] for r in rows)} teams stranded for two minutes or longer  "
+          f"{sum(r['rebuilt'] for r in rows)}/{sum(r['collapses'] for r in rows)} armies rebuilt to ten units")
 
 
 if __name__ == "__main__":

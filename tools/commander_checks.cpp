@@ -281,7 +281,8 @@ static void Reserve(Game& game, std::string_view loss)
 	army.plastik -= Cost(Structure::Barracks);
 	const auto factory = army.Site(Facility::Barracks).building;
 	m.DamageBuilding(factory,35);
-	const bool twoDepots = loss=="lostroute";
+	const bool convoy = loss=="lostconvoy" || loss=="lostcolumn";
+	const bool twoDepots = loss=="lostroute" || convoy;
 	const int savings = twoDepots ? 105 : 110;
 	if (twoDepots)
 	{
@@ -293,6 +294,20 @@ static void Reserve(Game& game, std::string_view loss)
 		m.RefreshRoutes();
 	}
 	const auto outpost = m.buildings.size()-1;
+	if (convoy)
+	{
+		// Two trucks on the same road can fall together after a failed
+		// attack or during a second strike on the base.
+		auto& second = PaidUnit(m,0,{VehicleKind::Truck},{10,0,94});
+		second.tank->haul.automatic = false;
+		if (loss=="lostcolumn")
+			m.commanders[0].rally = {.minimum=8,.until=m.ticks+60*60,.failures=1,.enemy=2};
+		else
+		{
+			m.KillSelected(0,1ULL<<2); // Two remaining fighters defer the next tower.
+			m.commanders[0].UnderAttack(m.ticks-15*60,0,false);
+		}
+	}
 	m.armies[1].plastik += army.plastik-112;
 	army.plastik = 112;
 	const auto step = [&] {
@@ -313,7 +328,7 @@ static void Reserve(Game& game, std::string_view loss)
 	}
 	else
 	{
-		m.KillSelected(0,1ULL<<3);
+		m.KillSelected(0,(1ULL<<3)|(convoy ? 1ULL<<6 : 0));
 		if (twoDepots)
 		{
 			m.DamageBuilding(outpost,999);
@@ -738,7 +753,8 @@ bool CommanderCheck(Game& game, std::string_view name)
 	else if (name=="twocrews") TwoCrews(game);
 	else if (name=="blackout") Blackout(game);
 	else if (name=="damageddepot") DamagedDepot(game);
-	else if (name=="reserve" || name=="dualloss" || name=="lostroute") Reserve(game,name);
+	else if (name=="reserve" || name=="dualloss" || name=="lostroute" ||
+		name=="lostconvoy" || name=="lostcolumn") Reserve(game,name);
 	else if (name=="lasttruck") LastTruck(game);
 	else if (name=="convoy") Convoy(game);
 	else if (name=="breach") Breach(game);
