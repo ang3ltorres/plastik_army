@@ -75,7 +75,7 @@ void Mission::SetCrew(SquadMember& member, Tank* tank)
 }
 
 Mission::Mission(Map& world, unsigned count) :
-	map(world), tracks(map.navigation)
+	map(world), tracks(map.navigation), supplyRoads(map.navigation)
 {
 	// A tank needs clearance to turn at every waypoint. Inflate static obstacles once.
 	for (int i = 0; i < tracks.width*tracks.height; ++i)

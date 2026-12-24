@@ -2736,6 +2736,77 @@ static void Rescue(Game& game)
 	}));
 }
 
+// Gray needs money, Green holds the summit and Blue has fallen across
+// the map. A successful order has to come back through a real depot.
+static void SalvageAI(Game& game)
+{
+	auto& m = game.mission;
+	auto& gray = m.armies[3];
+	auto& driver = m.roster[3*Mission::squad+3];
+	auto& truck = *driver.tank;
+	Plastik balance(m);
+	assert(balance.Total()==12720);
+	auto& bank = m.armies[0].plastik;
+	// Exhaust the map toys without creating or losing any material.
+	for (auto& site : m.map.yard.resources)
+	{
+		bank += site.remaining;
+		site.remaining = 0;
+		m.map.physics.remove_kinematic_box(site.body);
+	}
+	for (auto& body : m.map.tanks) body.actor->haul.automatic = body.actor==&truck;
+	m.ticks = Mission::openTime*60;
+	m.map.yard.Open(m.map.physics);
+	m.RefreshRoutes();
+	for (int i=0;i<14;++i)
+	{
+		const auto at = m.Ground({float(i%4)*5-8,0,float(i/4)*5-6});
+		assert(m.Deploy(0,{},at,at));
+		bank -= Spec(Rank::Grunt).price;
+	}
+	m.map.Spill(driver.Position(),1,TeamColor(Team::Gray));
+	--bank;
+	const int crumb = m.map.deposits.back().scrapId;
+	m.DamageBuilding(m.armies[2].Site(Facility::HQ).building,10000);
+	assert(m.armies[2].eliminated);
+
+	// Wealthy commanders and player-owned trucks keep depot priority.
+	m.participants = 7;
+	assert(m.FindPickup(truck,false).id==crumb);
+	bank += gray.plastik-20;
+	gray.plastik = 20;
+	m.participants = 15;
+	assert(m.FindPickup(truck,false).id==crumb);
+	m.participants = 7;
+	// A sealed road leaves the small local pickup as the best option.
+	m.tracks.Block({-90,0,0},{4,0,220},0);
+	m.tracks.fields.clear();
+	assert(m.FindPickup(truck,false).id==crumb && truck.haul.course.empty());
+	m.RefreshRoutes();
+	m.Dispatch(3,8,crumb,-1);
+	m.Haul(driver);
+	assert(truck.haul.source==crumb && truck.haul.course.empty());
+	m.Dispatch(3,8,0,-1);
+
+	bool outbound = false, loaded = false, returning = false;
+	for (int i=0;i<150*60 && !gray.trips;++i)
+	{
+		Step(game,1);
+		balance.Check(m);
+		assert(driver.Alive() && driver.tank==&truck && truck.armor==truck.spec.armor);
+		const auto at = driver.Position();
+		if (std::abs(at.x)<20)
+		{
+			assert(std::abs(at.z)>50);
+			if (truck.cargo) returning = true;
+			else outbound = true;
+		}
+		if (at.x<-90 && truck.cargo==Tank::capacity) loaded = true;
+	}
+	assert(outbound && loaded && returning);
+	assert(gray.trips==1 && gray.delivered==Tank::capacity && !truck.cargo);
+}
+
 static void Recovery(Game& game)
 {
 	auto& m = game.mission;
@@ -3760,6 +3831,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="ramps") Ramps(game);
 	else if (name=="depots") Depots(game);
 	else if (name=="spill") TruckWreck(game);
+	else if (name=="salvageai") SalvageAI(game);
 	else if (name=="recovery") Recovery(game);
 	else if (name=="rescue") Rescue(game);
 	else if (name=="specialists") Specialists(game);

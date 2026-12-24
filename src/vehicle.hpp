@@ -3,6 +3,7 @@
 #include "world.hpp"
 #include <simplegl/physics.hpp>
 #include <simplegl/height_field.hpp>
+#include <vector>
 
 struct SquadMember;
 
@@ -94,6 +95,9 @@ public:
 		simplegl::Vec3 beam{};
 		static constexpr int ticksPerUnit = simplegl::PhysicsWorld::ticks_per_second/10;
 		simplegl::Vec3 entry{}, exit{};
+		// An AI recovery trip can take the outer road on both legs.
+		int salvageBase = -1;
+		std::vector<simplegl::Vec3> course{};
 	} haul;
 	std::array<simplegl::Mat4,4> WheelPose(float interpolation) const;
 	// Occupied slots form a prefix. Human pilots take precedence over bots.

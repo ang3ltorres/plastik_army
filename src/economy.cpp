@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <span>
 
 using simplegl::Vec3;
 
@@ -102,9 +103,8 @@ static float DistanceSquared(Vec3 from, const Pickup& target)
 // Either ramp can be the entrance. Compare both approaches using the
 // same distance field. A single open ramp also doubles as the way out.
 struct Lane { Vec3 entry, exit; float length; };
-static std::optional<Lane> DepotLane(Mission& m, const Building& depot, Vec3 from)
+static std::optional<Lane> DepotLane(NavigationGrid& grid, const NavigationGrid& ground, const Building& depot, Vec3 from)
 {
-	auto& grid = m.tracks;
 	const auto center = depot.point+Front(depot.facing)*4;
 	const auto right = Front(depot.facing+1);
 	const auto pass = Access(Team(depot.side));
@@ -113,7 +113,6 @@ static std::optional<Lane> DepotLane(Mission& m, const Building& depot, Vec3 fro
 		// The truck grid includes the depot's own turning clearance.
 		// Use the tighter grid for the last straight stretch to its deck.
 		const auto ramp = center+right*(8*sign);
-		const auto& ground = m.map.navigation;
 		if (!Yard::Contains(ramp) || ground.blocked[unsigned(ground.Index(ramp))]) return {};
 		for (float side : {12.f,14.f,10.f})
 			for (float offset : {0.f,2.f,-2.f,4.f})
@@ -159,7 +158,7 @@ static int NearestDepot(Mission& mission, const Tank& truck, bool manual, std::o
 		// truck compares the drive to the actual unloading ramps.
 		const float range = DistanceSquared(here,receiver);
 		if (!delivery && range>=nearest) continue;
-		const auto lane = DepotLane(mission,b,here);
+		const auto lane = DepotLane(mission.tracks,mission.map.navigation,b,here);
 		if (!lane) continue;
 		const float cost = delivery ? lane->length : range;
 		if (cost>=nearest) continue;
@@ -168,6 +167,149 @@ static int NearestDepot(Mission& mission, const Tank& truck, bool manual, std::o
 		depot = int(i);
 	}
 	return depot;
+}
+
+// A straight line from one base to the opposite one runs through the
+// summit. Mark hostile firing positions on a temporary copy of the truck
+// grid instead. The actual road can go around them, even before gates open.
+static NavigationGrid& RecoveryRoads(Mission& m, Team team)
+{
+	auto& roads = m.supplyRoads;
+	roads.blocked = m.tracks.blocked;
+	roads.passes = m.tracks.passes;
+	roads.fields.clear();
+	const auto avoid = [&](Vec3 at, float radius) {
+		const Vec3 pad{radius,0,radius};
+		const int a = roads.Index(at-pad), b = roads.Index(at+pad);
+		for (int z=a/roads.width;z<=b/roads.width;++z)
+			for (int x=a%roads.width;x<=b%roads.width;++x)
+			{
+				const int cell = z*roads.width+x;
+				const auto delta = roads.Position(cell)-at;
+				if (delta.x*delta.x+delta.z*delta.z<=radius*radius)
+					roads.blocked[unsigned(cell)] = 1;
+			}
+	};
+	for (const auto& u : m.roster)
+	{
+		if (!u.Alive() || u.Passenger() || u.Actor().team==team ||
+			(u.tank && !u.tank->Combat()) || u.OutOfAmmo()) continue;
+		const float reach = u.tank ? Shot::vehicleReach : Spec(u.Actor().rank).reach;
+		avoid(u.Position(),reach+3);
+	}
+	for (const auto& b : m.buildings)
+		if (const auto* gun = Defense(b.type); gun && b.Ready() && b.type!=Structure::Turret && Team(b.side)!=team)
+			avoid(b.point,gun->range+3);
+	return roads;
+}
+
+// Save only the bends. Unrelated construction and other teams may reuse
+// the scratch grid immediately. The driver still yields and steers normally.
+static bool PlotCourse(Tank& truck, NavigationGrid& roads, Vec3 goal)
+{
+	auto& path = truck.haul.course;
+	path.clear();
+	const auto pass = Access(truck.team);
+	auto from = truck.patrol.position;
+	if (roads.Blocked(unsigned(roads.Index(from)),pass)) return false;
+	while (!roads.ClearSegment(from,goal,pass))
+	{
+		const auto next = roads.Waypoint(from,goal,-1,pass);
+		if (next==from) { path.clear(); return false; }
+		path.push_back(next);
+		from = next;
+	}
+	path.push_back(goal);
+	std::ranges::reverse(path);
+	return true;
+}
+
+static void FollowCourse(SquadMember& driver)
+{
+	auto& path = driver.tank->haul.course;
+	if (path.empty()) return;
+	while (path.size()>1)
+	{
+		const auto delta = driver.Position()-path.back();
+		if (delta.x*delta.x+delta.z*delta.z>2.25f) break;
+		path.pop_back();
+	}
+	driver.order.goal = path.back();
+}
+
+// Send one empty truck per fallen base while the others gather locally.
+// Only settled piles count. The depot still has to receive the load.
+static Pickup RecoverSalvage(Mission& m, Tank& truck, Pickup local)
+{
+	const auto side = unsigned(truck.team);
+	const auto& army = m.armies[side];
+	auto& job = truck.haul;
+	// If a rival empties our pile en route, finish the trip at another
+	// nearby pile even if a second truck has just topped up our bank.
+	const bool diverted = job.salvageBase>=0;
+	job.salvageBase = -1;
+	if (!army.depotsBuilt || (!diverted && local.id && army.plastik>=2*Tank::capacity)) return local;
+	constexpr float radius = 55;
+	const auto nearBase = [](const Deposit& d, unsigned base) {
+		const auto delta = d.origin-Map::Home(base);
+		return delta.x*delta.x+delta.z*delta.z<=radius*radius;
+	};
+	std::array<int,4> available{};
+	for (unsigned base=0;base<m.armies.size();++base)
+	{
+		if (!m.armies[base].eliminated) continue;
+		for (const auto& d : m.map.deposits)
+			if (nearBase(d,base)) available[base] += d.worth;
+	}
+	const int threshold = local.id && !diverted ? std::clamp(local.amount,Tank::capacity/2,Tank::capacity) : 1;
+	if (std::ranges::max(available)<threshold) return local;
+	int trucks = 0;
+	for (const auto& u : std::span(m.roster).subspan(side*Mission::squad,Mission::squad))
+	{
+		if (!u.Alive() || !u.tank || !u.tank->Collector() || u.Passenger()) continue;
+		++trucks;
+		const auto& h = u.tank->haul;
+		if (u.tank!=&truck && h.salvageBase>=0 && h.source && !h.returning)
+			available[unsigned(h.salvageBase)] = 0;
+	}
+	// A lone hauler with an easy full load nearby should bank that first.
+	const auto here = truck.patrol.position;
+	if (!diverted && trucks==1 && local.amount>=Tank::capacity && local.Distance(here)<60) return local;
+	if (std::ranges::max(available)<threshold) return local;
+	auto& roads = RecoveryRoads(m,truck.team);
+	const auto pass = Access(truck.team);
+	const auto origin = roads.Index(here);
+	if (roads.Blocked(unsigned(origin),pass)) return local;
+	const auto& distances = roads.Distances(origin,pass);
+	struct Choice
+	{
+		int score = anyRoute, base = -1;
+		Pickup source{};
+		Vec3 bay{};
+	} best;
+	for (unsigned base=0;base<m.armies.size();++base)
+	{
+		if (available[base]<threshold) continue;
+		Choice option;
+		int reachable = 0;
+		for (const auto& d : m.map.deposits)
+		{
+			if (!nearBase(d,base) || (job.avoid==d.scrapId && m.ticks<job.avoidUntil)) continue;
+			const Pickup candidate{d.scrapId,d.worth,d.origin,{}};
+			const auto bay = Approach(roads,here,candidate,pass);
+			if (!bay) continue;
+			reachable += d.worth;
+			// A substantial pile is worth a few extra cells of travel.
+			const int score = distances[unsigned(roads.Index(*bay))]-std::min(d.worth,Tank::capacity)/4;
+			if (score<option.score) option = {score,int(base),candidate,*bay};
+		}
+		// A rich stash behind a sealed wall cannot justify a trip for
+		// the one loose chip outside it.
+		if (reachable>=threshold && option.score<best.score) best = option;
+	}
+	if (!best.source.id || !PlotCourse(truck,roads,best.bay)) return local;
+	job.salvageBase = best.base;
+	return best.source;
 }
 
 Pickup Mission::FindPickup(Tank& truck, bool manual)
@@ -221,6 +363,8 @@ Pickup Mission::FindPickup(Tank& truck, bool manual)
 	for (unsigned i=0;i<map.yard.resources.size();++i) consider(Stock(int(i)+1));
 	for (auto& scrap : map.deposits)
 		consider({scrap.scrapId,scrap.worth,scrap.origin,{}});
+	if (!manual && !toppingUp && !Human(unsigned(truck.team)) && truck.haul.stop<0 && !truck.haul.assigned)
+		result = RecoverSalvage(*this,truck,result);
 	if (result.id) truck.haul.escort = 0;
 	return result;
 }
@@ -304,6 +448,8 @@ void Mission::Haul(SquadMember& driver)
 			h.avoidUntil = ticks+25*60;
 			h.retry = ticks+8*60;
 			h.source = h.progress = 0;
+			h.salvageBase = -1;
+			h.course.clear();
 			h.lastArmor = truck.armor;
 			driver.order = {Ground(Map::Home(side),true)};
 			truck.patrol.target = here;
@@ -313,9 +459,14 @@ void Mission::Haul(SquadMember& driver)
 		h.source = h.progress = 0;
 	}
 	h.lastArmor = truck.armor;
-	if (!manual && h.routeVersion!=tracks.version)
+	// A patrol may cut across a long trip after dispatch. Check the next
+	// leg once per second and only replan when something threatens it.
+	const bool intercepted = !manual && !h.progress && !h.course.empty() && ticks%60==0 &&
+		Danger(*this,truck,{0,0,h.course.back(),{}});
+	if (!manual && (h.routeVersion!=tracks.version || intercepted))
 	{
 		h.routeVersion = tracks.version;
+		h.course.clear();
 		if (!h.progress) driver.order.commanded = false;
 	}
 	if (h.returning || truck.cargo==Tank::capacity)
@@ -340,10 +491,17 @@ void Mission::Haul(SquadMember& driver)
 			if (!manual) driver.order = {};
 		}
 		const auto& b = buildings[unsigned(h.stop)];
-		if (lane || !driver.order.commanded || tracks.blocked[unsigned(tracks.Index(driver.order.goal))])
+		if (lane || !driver.order.commanded || tracks.Blocked(unsigned(tracks.Index(driver.order.goal)),Access(truck.team)))
 		{
-			if (!lane) lane = DepotLane(*this,b,here);
+			if (!lane) lane = DepotLane(tracks,map.navigation,b,here);
 			if (!lane) { h.stop = -1; h.retry = ticks+30; return; }
+			h.course.clear();
+			if (!manual && h.salvageBase>=0)
+			{
+				auto& roads = RecoveryRoads(*this,truck.team);
+				if (auto safe = DepotLane(roads,map.navigation,b,here); safe && PlotCourse(truck,roads,safe->entry))
+					lane = safe;
+			}
 			h.entry = lane->entry;
 			h.exit = lane->exit;
 			driver.order = {h.entry};
@@ -351,7 +509,7 @@ void Mission::Haul(SquadMember& driver)
 		}
 		// Keep the departing truck's ramp clear. Hold the opposite arrival
 		// beside its entrance, then restore the chosen route when it opens.
-		if (!manual && b.passage.slot>=0 && b.passage.end==h.entry)
+		if (!manual && h.course.size()<=1 && b.passage.slot>=0 && b.passage.end==h.entry)
 		{
 			if (driver.order.goal==h.entry)
 			{
@@ -362,7 +520,8 @@ void Mission::Haul(SquadMember& driver)
 			return;
 		}
 		driver.order.goal = h.entry;
-		const auto delta = here-driver.order.goal;
+		if (!manual) FollowCourse(driver);
+		const auto delta = here-h.entry;
 		// A player can drive past the approach marker and stop directly
 		// on the deck. Admit only trucks aligned with the open ramp.
 		const auto offset = here-b.point;
@@ -377,6 +536,7 @@ void Mission::Haul(SquadMember& driver)
 	Pickup source = Stock(h.source);
 	if (!source.amount || (manual && source.Distance(here)>7.5f))
 	{
+		h.course.clear();
 		h.progress = h.source = 0;
 		if (manual && ticks%6) return;
 		if (!manual && h.assigned)
@@ -402,14 +562,36 @@ void Mission::Haul(SquadMember& driver)
 	}
 	if (!manual && !driver.order.commanded && !h.progress)
 	{
-		const auto bay = Approach(tracks,here,source,Access(truck.team));
-		if (!bay) { h.assigned = h.source = 0; h.retry = ticks+30; return; }
+		// A new recovery assignment already has a route. Rebuild it only
+		// when the grid changes or we move to a second loading point.
+		std::optional<Vec3> bay;
+		if (!h.course.empty()) bay = h.course.back();
+		else
+		{
+			auto& roads = h.salvageBase>=0 ? RecoveryRoads(*this,truck.team) : tracks;
+			bay = Approach(roads,here,source,Access(truck.team));
+			if (bay && h.salvageBase>=0 && !PlotCourse(truck,roads,*bay)) bay.reset();
+		}
+		if (!bay)
+		{
+			h.assigned = h.source = 0;
+			h.retry = ticks+30;
+			if (h.salvageBase>=0)
+			{
+				// Do not coast into an ambush on the old waypoint.
+				h.returning = truck.cargo>0;
+				driver.order = {here};
+				truck.patrol.target = here;
+			}
+			return;
+		}
 		driver.order = {*bay};
 		driver.order.commanded = true;
 	}
 	if (source.Distance(here)>(manual ? 7.5f : 8.6f))
 	{
-		if (!manual && tracks.blocked[unsigned(tracks.Index(driver.order.goal))]) h.source = 0;
+		if (!manual) FollowCourse(driver);
+		if (!manual && tracks.Blocked(unsigned(tracks.Index(driver.order.goal)),Access(truck.team))) h.source = 0;
 		h.progress = 0;
 		return;
 	}

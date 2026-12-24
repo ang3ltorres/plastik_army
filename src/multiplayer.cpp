@@ -8,7 +8,7 @@
 #include <stdexcept>
 
 using Event = simplegl::NetworkEvent;
-static constexpr unsigned protocol = 0x4b4f5430;
+static constexpr unsigned protocol = 0x4b4f5431;
 static constexpr unsigned maxTick = Mission::limit*60;
 
 // Same-build Linux LAN. Fixed-width, padding-free records, never pointers,
@@ -245,6 +245,8 @@ static unsigned Checksum(const Mission& m)
 				add(haul.returning); add(unsigned(haul.stop)); add(unsigned(haul.progress));
 				add(unsigned(haul.entry.x+200)); add(unsigned(haul.entry.z+200));
 				add(unsigned(haul.exit.x+200)); add(unsigned(haul.exit.z+200));
+				add(unsigned(haul.salvageBase)); add(unsigned(haul.course.size()));
+				for (auto p : haul.course) add(unsigned(m.tracks.Index(p)));
 			}
 		}
 	}
