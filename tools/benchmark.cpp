@@ -95,7 +95,7 @@ static void Populate(Game& game, std::string_view scene)
 	{
 		const auto home = Map::Home(side);
 		const auto forward = Front(Facing(side,0)), right = Front(Facing(side,1));
-		if (scene=="walls" || scene=="fort")
+		if (scene=="walls" || scene=="fort" || scene=="blueprint")
 		{
 			for (int row=0;row<4;++row)
 				for (int x=-25;x<=25;++x)
@@ -125,7 +125,21 @@ static void Populate(Game& game, std::string_view scene)
 		}
 		if (scene=="loss") mission.KillSelected(side,~0ULL);
 	}
-	if (scene=="walls" || scene=="fort") mission.RefreshRoutes();
+	if (scene=="walls" || scene=="fort" || scene=="blueprint") mission.RefreshRoutes();
+	if (scene=="blueprint")
+	{
+		// Stress validation, terrain projection, joins and the translucent
+		// placement pass together, while the rest of the yard is fortified.
+		const auto point = game.map.yard.Surface({-138,0,-66});
+		if (!mission.Deploy(0,{.vehicle=VehicleKind::Bulldozer},point,point))
+			throw std::runtime_error("benchmark builder deployment failed");
+		mission.armies[0].plastik = 2000;
+		game.SelectGroup(64,false);
+		game.placement = Game::Placement::Wall;
+		game.wallStart = Snap({-146,0,-70},Structure::Wall);
+		game.mouse = game.Project(game.map.yard.Surface({146,0,70}));
+	}
+	if (scene=="orders") game.SelectGroup(0,false);
 	if (scene=="fort")
 	{
 		game.strategy.targetZoom = game.strategy.zoom = 52;

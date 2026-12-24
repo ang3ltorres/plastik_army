@@ -3,7 +3,8 @@ import argparse
 import subprocess
 from check_mission import build, link
 
-scenes = ("base", "close", "fp", "full", "zoom", "orders", "combat", "loss", "fleet", "walls", "fort", "bursts", "battle")
+scenes = ("base", "close", "fp", "full", "zoom", "orders", "combat", "loss", "fleet",
+          "walls", "fort", "blueprint", "bursts", "battle")
 
 
 def positive(value):
