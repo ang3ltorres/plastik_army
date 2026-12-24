@@ -50,7 +50,8 @@ Ordnance::Ordnance(Renderer3D& renderer, const std::string& directory)
 {
 	const auto path = directory+"ordnance.glb";
 	const auto load = [&](const char* part, bool lit = false) {
-		return renderer.create_mesh(load_gltf(path.c_str(),{.load_normals=lit,.load_textures=true,.root_node=part}));
+		auto data = load_gltf(path.c_str(),{.load_normals=lit,.load_textures=true,.root_node=part});
+		return lit ? CreateTeamMesh(renderer,data) : renderer.create_mesh(data);
 	};
 	tracer = renderer.create_mesh(Tracer());
 	rocket = load("rocket",true);

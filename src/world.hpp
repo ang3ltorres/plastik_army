@@ -8,7 +8,7 @@
 #include <optional>
 #include <random>
 
-enum class Paint { Materials, GreenCanvas, Salvage };
+enum class Paint { Materials, GreenCanvas };
 simplegl::Mesh3D CreateTeamMesh(simplegl::Renderer3D& renderer, simplegl::MeshData& data,
 	Paint paint = Paint::Materials);
 

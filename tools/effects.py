@@ -5,7 +5,7 @@ from rts_assets import Mesh, Model, Path, argparse, np
 def convert(root, output):
     base = root/'extracted/base.x'
     art, fx = base/'objects/army/art', base/'effects/art'
-    mesh = Mesh()
+    mesh = Mesh(team_paint={'rocket','grenade','shell'})
     # Normalize forward to -Z. The bomb's fins make a good rocket tail.
     for name, source, size in (('rocket','bomb1',(.30,.30,1.24)),
                                ('grenade','grenade',(.27,.31,.45)),

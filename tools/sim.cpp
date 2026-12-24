@@ -147,7 +147,8 @@ static void teamColors(Game& game)
 	std::vector<Color> pixels(std::size_t(size.width)*size.height), reference;
 	// Keep the pose, camera and light fixed across all four armies. Only
 	// paint should change. A correct silhouette alone can't catch lost decals.
-	const auto check = [&](auto draw, bool detail, bool can=false) {
+	enum class Finish { Team, Fixed, Mixed, Fizzo };
+	const auto check = [&](auto draw, Finish finish=Finish::Mixed) {
 		for (Team team : default_teams)
 		{
 			game.renderer.begin({0,0,0});
@@ -177,26 +178,34 @@ static void teamColors(Game& game)
 					if (team==Team::Gray && std::abs(b.r-b.g)<=2 && std::abs(b.g-b.b)<=2) ++painted;
 				}
 			}
-			assert(visible>100 && painted>visible/10);
-			if (detail) assert(fixed>visible/100);
-			if (can) assert(red>visible/20);
+			assert(visible>100);
+			if (finish==Finish::Fixed) assert(pixels==reference);
+			else assert(painted>visible/10);
+			if (finish==Finish::Team) assert(painted>visible/2);
+			if (finish==Finish::Mixed || finish==Finish::Fizzo) assert(fixed>visible/100);
+			if (finish==Finish::Fizzo) assert(red>visible/5);
 		}
 	};
 	const PhongLighting flat{.ambient=1,.diffuse=0,.specular=0};
 	const Vec3 eye{1.85f,1.45f,-2.2f};
 	const auto vp = perspective(.86f,aspect,.05f,8)*look_at(eye,{0,1,0});
 	const DrawContext context{game.scene,vp,eye,flat,1,{},0};
+	const auto& art = game.map.ordnance;
+	for (const auto* round : {&art.rocket,&art.grenade,&art.shell})
+		check([&](Team team){
+			context.DrawMesh(*round,translation({0,1,0}),TeamColor(team),false);
+		},round==&art.grenade ? Finish::Fixed : Finish::Team);
 	for (unsigned i=0;i<std::size(infantry);++i)
 	{
 		SoldierAnimation animation;
 		check([&](Team team){
 			animation.Draw(context,game.map.soldier,{},TeamColor(team),infantry[i].weapon,Motion::Standing,Rank(i),1);
-		},true);
+		});
 	}
 	check([&](Team team){
 		player.team = team;
 		player.DrawFirstPerson(game.map.soldier,game.renderer,game.scene,aspect,false);
-	},true);
+	});
 	// From the back of the HQ the red FIZZO label covers most of its roof.
 	const Vec3 above{4,14,-17};
 	const auto overview = perspective(.88f,aspect,.1f,50)*look_at(above,{});
@@ -207,11 +216,13 @@ static void teamColors(Game& game)
 		check([&](Team team){
 			vehicle.team = team;
 			vehicle.Draw(world);
-		},vehicle.kind!=VehicleKind::Tank);
+		},vehicle.kind==VehicleKind::Tank ? Finish::Team : Finish::Mixed);
 	}
 	for (auto& building : game.map.structures)
 	{
 		const auto type = building.structure;
+		const bool solid = type==Structure::Wall || type==Structure::Turret;
+		const auto finish = type==Structure::HQ ? Finish::Fizzo : solid ? Finish::Team : Finish::Mixed;
 		check([&](Team team){
 			if (type==Structure::Wall)
 			{
@@ -220,7 +231,7 @@ static void teamColors(Game& game)
 				game.map.DrawWall({game.scene,view,above+p,flat,1,{},0},p,TeamColor(team),0x11,false,1);
 			}
 			else building.Draw(world,{},TeamColor(team),0,false);
-		},type!=Structure::Wall && type!=Structure::Turret,type==Structure::HQ);
+		},finish);
 	}
 	std::puts("Four armies recolor uniforms and machines while preserving fixed details and the red HQ can");
 }

@@ -54,7 +54,7 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets) :
 	{
 		auto data = simplegl::load_gltf((assets+"salvage.glb").c_str(),
 			{.load_normals=true,.load_textures=true,.root_node="blob"+std::to_string(i+2)});
-		blobs[i] = CreateTeamMesh(renderer,data,Paint::Salvage);
+		blobs[i] = CreateTeamMesh(renderer,data);
 	}
 	for (auto& box : yard.scenery) navigation.Block(box.center,box.half,1.1f);
 	ring = renderer.create_mesh(CaptureRing());

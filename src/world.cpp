@@ -26,14 +26,6 @@ simplegl::Mesh3D CreateTeamMesh(simplegl::Renderer3D& renderer, simplegl::MeshDa
 {
 	if (paint==Paint::GreenCanvas)
 		for (auto& texture : data.textures) texture.process_rgba = GreenMask;
-	if (paint==Paint::Salvage)
-		for (auto& texture : data.textures) texture.process_rgba = [](std::span<unsigned char> pixels) {
-			for (std::size_t i=0;i<pixels.size();i+=4)
-			{
-				const int value = std::max({pixels[i],pixels[i+1],pixels[i+2]});
-				pixels[i] = pixels[i+1] = pixels[i+2] = std::uint8_t(value+value*(255-value)/340);
-			}
-		};
 	auto mesh = renderer.create_mesh(data);
 	mesh.set_tint_mask(paint==Paint::GreenCanvas ? simplegl::TintMask::texture_alpha : simplegl::TintMask::vertex_alpha);
 	return mesh;

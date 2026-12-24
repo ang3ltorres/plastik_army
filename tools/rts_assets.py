@@ -126,8 +126,13 @@ class Mesh:
         self.parts = defaultdict(lambda: defaultdict(list))
         self.team_paint = team_paint
 
+    def painted(self, part):
+        # Mixed files can reserve alpha for opacity on unlit effects.
+        return self.team_paint if isinstance(self.team_paint, bool) else part in self.team_paint
+
     def add(self, part, model, groups, transform):
         # Convert +Z forward to GLES -Z and keep the winding consistent.
+        painted = self.painted(part)
         for face in model.faces:
             if model.group[face[1]] not in groups:
                 continue
@@ -142,7 +147,7 @@ class Mesh:
                 normal[2] *= -1
                 normal /= max(np.linalg.norm(normal),1.e-8)
                 extra = model.weights[v] if hasattr(model,'weights') else ()
-                if self.team_paint:
+                if painted:
                     extra = (*extra,model.paint[face[0]])
                 tri.append((*point,*normal,*model.uv[t],*extra))
             a,b,c = np.array(tri)[:,:3]
@@ -193,7 +198,7 @@ class Mesh:
                 if rig:
                     attrs['JOINTS_0'] = accessor(rows[:,8:12],'VEC4',dtype='u1')
                     attrs['WEIGHTS_0'] = accessor(rows[:,12:16],'VEC4')
-                if self.team_paint:
+                if self.painted(name):
                     # One normalized byte per component. Identical masks
                     # share vertices and never split a draw or texture.
                     if not np.isin(rows[:,-1],(0,1)).all():
@@ -392,7 +397,7 @@ def export_defenses(source, output):
 
 def deposits(source, output):
     # Four low-poly sizes from the original harvestable resource family.
-    mesh = Mesh()
+    mesh = Mesh(team_paint=True)
     for i in range(2,6):
         model = Model(source/'resource/art/blob'/f'resource_blob{i}.god')
         low, high = model.v.min(0), model.v.max(0)
