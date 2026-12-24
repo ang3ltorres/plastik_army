@@ -159,7 +159,7 @@ class Mesh:
                 tri.reverse()
             self.parts[part][texture].extend(tri)
 
-    def save(self, path, scale=1, cutouts=False, rig=None, translucent=False, blended=()):
+    def save(self, path, scale=1, cutouts=False, rig=None, translucent=False, blended=(), layout=None):
         blob = bytearray()
         doc = dict(asset={'version':'2.0'}, scene=0, scenes=[dict(nodes=list(range(len(self.parts))))],
                    nodes=[], meshes=[], accessors=[], bufferViews=[], images=[], materials=[], textures=[])
@@ -216,10 +216,13 @@ class Mesh:
                 elif rows.shape[1]==11:
                     attrs['COLOR_0'] = accessor(rows[:,8:],'VEC3')
                 primitives.append(dict(attributes=attrs,material=materials[texture],indices=accessor(indices.ravel(),'SCALAR')))
-            doc['nodes'].append(dict(name=name,mesh=len(doc['meshes'])))
+            if not layout:
+                doc['nodes'].append(dict(name=name,mesh=len(doc['meshes'])))
             doc['meshes'].append(dict(primitives=primitives))
         if rig:
             rig.write_skeleton(doc,accessor,scale)
+        if layout:
+            layout(doc)
         doc['buffers'] = [dict(byteLength=len(blob))]
         header = json.dumps(doc,separators=(',',':')).encode()
         header += b' '*(-len(header)%4)

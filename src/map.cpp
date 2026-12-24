@@ -1,5 +1,7 @@
 #include "map.hpp"
 
+#include <simplegl/gltf_scene.hpp>
+
 #include "armymen.hpp"
 #include "vehicle.hpp"
 
@@ -42,7 +44,8 @@ static simplegl::MeshData make_unit_cube()
 
 Map::Map(simplegl::Renderer3D& renderer, const std::string& assets) :
 	ordnance(renderer,assets),
-	yard(assets),
+	yard(renderer, simplegl::load_gltf_scene((assets+"hill.glb").c_str(),
+		{.load_normals=true,.load_textures=true})),
 	// Allow simultaneous ten-part ragdolls for all four armies plus buildings.
 	physics(4096u, yard.field.mesh()),
 	navigation(yard.field, {-200,0,-200},201,201,2.f),
@@ -50,7 +53,7 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets) :
 	soldier(renderer,assets),
 	tank(renderer, (assets + "tank.glb").c_str(),VehicleKind::Tank)
 {
-	yard.Load(renderer,physics,assets);
+	yard.AddColliders(physics);
 	for (unsigned i=0;i<blobs.size();++i)
 	{
 		auto data = simplegl::load_gltf((assets+"salvage.glb").c_str(),

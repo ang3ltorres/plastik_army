@@ -1,6 +1,6 @@
 # Working on Plastik Army
 
-Before editing, read `docs/GAME_DESIGN.md`, `docs/ROADMAP.md`, `docs/DEVELOPMENT_LOG.md`, `docs/ARCHITECTURE.md`, `docs/TESTING.md` and `docs/NEXT_STEPS.md`. Check the branch, status and recent history here and in `../simplegl`. Preserve existing user changes. Read the latest dated log entries first. Conquest is the only active ruleset. King of the Hill is the map name. Preserve the single original HQ per team and use the YARD2 private resources.
+Before editing, read `docs/GAME_DESIGN.md`, `docs/ROADMAP.md`, `docs/DEVELOPMENT_LOG.md`, `docs/ARCHITECTURE.md`, `docs/TESTING.md` and `docs/NEXT_STEPS.md`. Check the branch, status and recent history here and in `../simplegl`. Preserve existing user changes. Read the latest dated log entries first. Conquest is the only active ruleset. King of the Hill is the map name. Preserve the single original HQ per team and keep the entire private map in `assets/hill.glb`.
 
 - Use GCC, C++20 and CMake Unix Makefiles. Keep the dependency graph under simplegl. Avoid Clang, Ninja, IDE presets and extra game test targets.
 - Gameplay rules, command authority, resource accounting and models belong here. Keep simplegl generic. Use readable names, public members without trailing underscores, and short comments explaining constraints. Measure hot path changes. Keep factory eligibility and paid order validation consistent across the HUD, AI and LAN. Test economic changes with a full 12,720-plastik recount.

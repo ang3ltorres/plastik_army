@@ -1,5 +1,6 @@
 """Bake the locally supplied 4koth.x mission. Keep all output in private assets/."""
 from functools import cache
+from math import cos, sin
 
 from rts_assets import Mesh, Model, Path, argparse, np, re
 
@@ -11,9 +12,7 @@ class Yard:
         self.mission = base/'missions/mp/4koth.x'
         self.files = {p.name.lower():p for d in [base/'base.x',self.world]
                       for p in sorted(d.rglob('*')) if p.is_file()}
-        self.surface = Mesh()
-        self.scenery = Mesh()
-        self.resources = Mesh()
+        self.mesh = Mesh()
         self.sites = []
         self.solid = []
 
@@ -55,7 +54,7 @@ class Yard:
         names = re.findall(rb'[A-Za-z_0-9-]+\.tga',data[:1435])
         tiles = np.ndarray((124,125,16),'u1',data,1435)
         h = np.ndarray((124,125),'<f4',data,1435,strides=(2000,16))
-        self.heights = heights = np.pad((h-10)*.5,((0,1),(0,0)),'edge')
+        heights = np.pad((h-10)*.5,((0,1),(0,0)),'edge')
         tint = np.pad(tiles[:,:,14:11:-1].astype(float),((0,1),(0,0),(0,0)),'edge')
         # Keep the authored berms and summit. Match the four paired wooden
         # ramps with gentler collision slopes that fit the game capsules.
@@ -72,6 +71,8 @@ class Yard:
         dz,dx = np.gradient(heights.astype(float),4)
         normals = np.stack((-dx,np.ones_like(dz),dz),axis=-1)
         normals /= np.linalg.norm(normals,axis=2)[:,:,None]
+        # Keep the original collision precision on the visible vertices.
+        self.heights = heights = np.round(heights.astype(float), 6)
         textures = [self.world/'terrain'/n.decode().lower() for n in names]
         # Bring the source's baked light and painted paths into GLES' range.
         colors = np.clip(tint/132,0.24,1.0)
@@ -86,7 +87,7 @@ class Yard:
                     u,v = v,1-u
                 corners.append((*position,*normals[a,b],u,v,*colors[a,b]))
             # Same diagonal as simplegl::HeightField (minimum X,Z to maximum).
-            triangles = self.surface.parts['yard'][textures[kind]]
+            triangles = self.mesh.parts['Terrain'][textures[kind]]
             triangles.extend(corners[k] for k in (0,1,3,1,2,3))
 
     def scenery_meshes(self):
@@ -97,8 +98,8 @@ class Yard:
             # The four garden gnomes are removable PLASTIK. Never bake
             # them into either the scenery batch or its permanent blockers.
             if kind.startswith('resource.') or name=='gnome':
-                if name not in self.resources.parts:
-                    self.resources.add(name,model,np.unique(model.group),lambda *p: np.array(p)*.5)
+                if name not in self.mesh.parts:
+                    self.mesh.add(name,model,np.unique(model.group),lambda *p: np.array(p)*.5)
                 self.sites.append((name,position[0],-position[2],np.arctan2(basis[0,2],basis[0,0])))
                 continue
             if kind not in batches:
@@ -113,7 +114,7 @@ class Yard:
                 batches[kind] = {t:np.asarray(c) for t,c in template.parts[name].items()}
 
             # Bound the per-primitive indices used by the GLES loader.
-            target = self.scenery.parts['yard'+str(index%4 if name.startswith('grass') else 0)]
+            target = self.mesh.parts['Scenery'+str(index%4 if name.startswith('grass') else 0)]
             mirror = np.diag([1,1,-1])
             transform = mirror@basis@mirror
             pts = []
@@ -129,24 +130,55 @@ class Yard:
                 pts = np.vstack(pts)
                 lo,hi = pts.min(0),pts.max(0)
                 half = .42*(hi-lo)
-                self.solid.append((*((hi+lo)/2), *half))
+                self.solid.append((name, (hi+lo)/2, half))
+
+    def height(self, x, z):
+        # Place the toys on the same two triangles used by HeightField.
+        u, v = (x+256)/4, (z+248)/4
+        i, j = int(u), int(v)
+        a, b = u-i, v-j
+        h = self.heights[::-1]
+        return ((1-max(a,b))*h[j,i] + max(0,a-b)*h[j,i+1] +
+                max(0,b-a)*h[j+1,i] + min(a,b)*h[j+1,i+1])
+
+    def layout(self, doc):
+        # A glTF scene groups objects under named parents. The reusable
+        # meshes live in the mesh table, with no extra copies at the origin.
+        parts = dict(zip(self.mesh.parts, doc['meshes']))
+        # Keep the original cutout draw order across the four index batches.
+        scenery = [p for i in reversed(range(4)) for p in parts.pop(f'Scenery{i}')['primitives']]
+        parts['Scenery'] = dict(primitives=scenery)
+        meshes = doc['meshes'] = []
+        for name, part in parts.items():
+            meshes.append(dict(part, name=name))
+        ids = {m['name']:i for i,m in enumerate(meshes)}
+        nodes = doc['nodes'] = []
+        doc['scenes'] = [dict(name='King of the Hill', nodes=[0,1,2,3])]
+        nodes.append(dict(name='Terrain', mesh=ids['Terrain']))
+        nodes.append(dict(name='Scenery', mesh=ids['Scenery']))
+        deposits, blockers = [], []
+        nodes.append(dict(name='Deposits', children=deposits))
+        nodes.append(dict(name='Collision', children=blockers))
+
+        # The numeric prefix preserves order IDs if an editor sorts objects.
+        sites = sorted(self.sites, key=lambda site:site[0]=='gnome')
+        for number,(name,x,z,yaw) in enumerate(sites,1):
+            angle = round(float(yaw),5)/2
+            deposits.append(len(nodes))
+            nodes.append(dict(name=f'{number:03} {name}', mesh=ids[name],
+                              translation=[x,self.height(x,z),z],
+                              rotation=[0,sin(angle),0,cos(angle)]))
+        # Empty transforms mark solid boxes without adding visible triangles.
+        for i,(name,center,half) in enumerate(self.solid,1):
+            blockers.append(len(nodes))
+            nodes.append(dict(name=f'Box {i:03} {name}', translation=center.round(5).tolist(),
+                              scale=half.round(5).tolist()))
 
     def save(self, output):
         output.mkdir(parents=True,exist_ok=True)
         self.terrain()
         self.scenery_meshes()
-        for tag,mesh in [('ground',self.surface),('scenery',self.scenery),('salvage',self.resources)]:
-            mesh.save(output/('hill_'+tag+'.glb'),cutouts=True)
-        with (output/'hill.yard').open('w') as file:
-            print('YARD2 125 125 -256 -248 4',file=file)
-            np.savetxt(file,self.heights[::-1],fmt='%.6f')
-            print(len(self.solid),file=file)
-            for row in self.solid:
-                print(*(round(float(n),5) for n in row),file=file)
-            print(len(self.sites),file=file)
-            # Keep the existing harvest order IDs stable.
-            for name,*row in sorted(self.sites,key=lambda s:s[0]=='gnome'):
-                print(name,*(round(float(n),5) for n in row),file=file)
+        self.mesh.save(output/'hill.glb',cutouts=True,layout=self.layout)
 
 
 if __name__=='__main__':

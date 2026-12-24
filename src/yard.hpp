@@ -6,7 +6,8 @@
 #include <simplegl/physics.hpp>
 
 #include <array>
-#include <string>
+
+namespace simplegl { struct GltfScene; }
 
 struct NavigationGrid;
 
@@ -36,8 +37,8 @@ struct Yard
 			point.z>=-extent+half && point.z<=extent-half;
 	}
 	static constexpr simplegl::Vec3 summit{0,5,0};
-	explicit Yard(const std::string& directory);
-	void Load(simplegl::Renderer3D& renderer, simplegl::PhysicsWorld& physics, const std::string& directory);
+	Yard(simplegl::Renderer3D& renderer, simplegl::GltfScene scene);
+	void AddColliders(simplegl::PhysicsWorld& physics);
 	void Draw(const DrawContext& context) const;
 	void Block(NavigationGrid& grid, float margin) const;
 	simplegl::Vec3 Surface(simplegl::Vec3 p) const { return {p.x,field.height(p.x,p.z),p.z}; }

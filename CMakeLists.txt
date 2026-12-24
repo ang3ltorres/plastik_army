@@ -95,7 +95,7 @@ foreach(config IN LISTS CMAKE_CONFIGURATION_TYPES CMAKE_BUILD_TYPE)
     endif()
 endforeach()
 
-set(game_assets hill.yard hill_ground.glb hill_scenery.glb hill_salvage.glb
+set(game_assets hill.glb
     attack.flac sfx_gunshot.wav sfx_019.wav army_rust.ttf comic.ttf tank.glb
     unit_grunt.glb unit_grenadier.glb unit_minesweeper.glb unit_bazooka.glb
     unit_machinegunner.glb unit_sniper.glb unit_mortar.glb unit_sarge.glb unit_scorch.glb

@@ -4,14 +4,14 @@
 
 The two private repositories track `main`. Check each working tree and recent history before editing. Keep the older local simplegl branches with private fixtures off the remote. See [the current commander guide](../AI.md) and [the development log](DEVELOPMENT_LOG.md) for the Conquest changes.
 
-1. Rebuild with GCC and Unix Makefiles. Follow [the muted test procedure](TESTING.md). Use the same `YARD2` map and local media on every peer. Conquest is the only ruleset. The original four HQs determine victory and the map center opens immediately.
+1. Rebuild with GCC and Unix Makefiles. Follow [the muted test procedure](TESTING.md). Use the same `hill.glb` and local media on every peer. The map requires simplegl’s `load_gltf_scene`. Run `conservation` and `gnomes` after changing the map. Conquest is the only ruleset. The original four HQs determine victory and the map center opens immediately.
 2. Play a full solo match on Normal. Click the team strip to inspect and attack HQs. Check the first dozer, barracks, wall, escort and forward depot. Take Sarge into a fight, return to command, toggle F11 and restart. Record the time of the first raid and whether a new player understands how to protect the supply line.
 3. Profile attacks and recovery with `tools/check_commanders.py`. Add `--setbacks` to cover the six recovery scenarios at each difficulty. The seed sets and interpretation of income and collapse results are in the December 24 log. Track delivery gaps when a full truck loses its last depot. Check if three or more collectors converge on a nearly exhausted stain. Test a dozer isolated from HQ behind a second ring of walls.
 4. Run `tools/check_mission.py all` and all three LAN exercises after gameplay changes. Use matching builds with protocol `0x434e5134`. The loopback tests include a late guest taking control of an AI team. A second physical machine and a congested network still need testing.
 
 ## Regression notes
 
-Keep the local animated models together with the game and the sibling simplegl checkout at `5225658` on the private `main` branch or newer. Regenerate the 25 machine and scenery files and nine uniforms using the [local conversion instructions](TESTING.md) when the source art or rigs change. The private GLBs and previews are outside Git.
+Keep the local animated models together with the game and the sibling simplegl checkout at `79478d3` or newer. Regenerate the 25 machine and scenery files and nine uniforms using the [local conversion instructions](TESTING.md) when the source art or rigs change. The private GLBs and previews are outside Git.
 
 For animation changes run `machinery`, `motors`, `recoil`, `soldiers`, `specialists`, `exits` and `speed`. Inspect the HQ in slow motion and at normal speed. Check the instant a destroyed building separates, the end of a delivery and the transition from running to aimed fire. Give Sarge the mortar and switch back to command to see the two-handed pose. Keep the pistol and first-person views intact.
 

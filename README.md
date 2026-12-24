@@ -6,7 +6,7 @@ See [how commanders plan a match](AI.md) for the economy, attacks and recovery r
 
 ## Launch
 
-Use this checkout with the matching sibling [`../simplegl`](https://github.com/ang3ltorres/simplegl) and your local prototype media in `assets/`. The Git repositories contain the code and conversion tools. The media stays private.
+Use this checkout with the matching sibling [`../simplegl`](https://github.com/ang3ltorres/simplegl) and your local prototype media in `assets/`. The Git repositories contain the code and conversion tools. The media stays private. The complete backyard map is `assets/hill.glb`. Its [four named groups](docs/ARCHITECTURE.md#yard-navigation-and-orders) separate terrain, scenery, collectible deposits and collision markers.
 
 ```sh
 cmake -S . -B build -G "Unix Makefiles" -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++

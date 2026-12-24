@@ -1,17 +1,21 @@
 #include "yard.hpp"
 #include "ai.hpp"
 
+#include <simplegl/gltf_scene.hpp>
+
 #include <algorithm>
 #include <cmath>
-#include <fstream>
+#include <limits>
 #include <stdexcept>
 #include <string_view>
+#include <utility>
 
+using simplegl::GltfScene;
 using simplegl::Vec3;
 
 struct Source
 {
-	const char* name;
+	std::string_view name;
 	int stock;
 };
 
@@ -20,37 +24,104 @@ static constexpr Source sources[]{
 	{"battery",240}, {"watch",240}, {"watchdigital",240}, {"gnome",240}
 };
 
-static simplegl::HeightField ReadYard(Yard& yard, const std::string& directory)
+static GltfScene::Node& Layer(GltfScene& scene, std::string_view name)
 {
-	std::ifstream file(directory+"hill.yard");
-	std::string name;
-	unsigned columns{}, rows{};
-	float x{}, z{}, step{};
-	file >> name >> columns >> rows >> x >> z >> step;
-	if (!file || name!="YARD2" || columns!=125 || rows!=125 || step!=4)
-		throw std::runtime_error("Missing or incompatible hill.yard. Run tools/yard.py.");
-	std::vector<float> samples(columns*rows);
-	for (auto& h : samples) file >> h;
-	simplegl::HeightField field({x,0,z},columns,rows,step,std::move(samples));
-	unsigned count{};
-	file >> count;
-	if (!file || count>1024) throw std::runtime_error("Invalid yard scenery");
-	yard.scenery.resize(count);
-	for (auto& [p,r] : yard.scenery) file >> p.x >> p.y >> p.z >> r.x >> r.y >> r.z;
-	file >> count;
-	if (!file || count>1024) throw std::runtime_error("Invalid yard resources");
-	for (unsigned i=0;i<count;++i)
-	{
-		float heading{};
-		file >> name >> x >> z >> heading;
-		auto item = std::ranges::find(sources,name,&Source::name);
-		if (!file || item==std::end(sources)) throw std::runtime_error("Invalid yard resource");
-		yard.resources.push_back({unsigned(item-sources),{x,field.height(x,z),z},heading,item->stock,{}});
-	}
-	return field;
+	auto root = std::ranges::find(scene.roots,name,&GltfScene::Node::name);
+	if (root==scene.roots.end()) throw std::runtime_error("Missing hill.glb layer " + std::string(name));
+	return *root;
 }
 
-Yard::Yard(const std::string& directory) : field(ReadYard(*this,directory)) {}
+static simplegl::MeshData& Geometry(GltfScene& scene, std::string_view name)
+{
+	const auto& root = Layer(scene,name);
+	if (!root.mesh || root.transform.values!=simplegl::Mat4{}.values)
+		throw std::runtime_error("Expected world-space geometry for " + std::string(name));
+	return scene.meshes.at(*root.mesh).data;
+}
+
+static simplegl::HeightField GroundField(const simplegl::MeshData& terrain)
+{
+	// Texture seams duplicate vertices. All copies at a grid point must agree.
+	constexpr unsigned width = 125;
+	constexpr float step = 4;
+	constexpr Vec3 origin{-256,0,-248};
+	std::vector<float> heights(width*width,std::numeric_limits<float>::quiet_NaN());
+	for (const auto& vertex : terrain.vertices)
+	{
+		const auto p = vertex.position-origin;
+		const float x = p.x/step, z = p.z/step;
+		if (x<0 || x>=width || z<0 || z>=width || x!=std::floor(x) || z!=std::floor(z))
+			throw std::runtime_error("Off-grid terrain vertex in hill.glb");
+		auto& y = heights[unsigned(z)*width+unsigned(x)];
+		if (std::isfinite(y) && y!=p.y) throw std::runtime_error("Conflicting terrain heights in hill.glb");
+		y = p.y;
+	}
+	// HeightField rejects any missing samples left as NaN.
+	return simplegl::HeightField(origin,width,width,step,std::move(heights));
+}
+
+static simplegl::Mesh3D UploadStatic(simplegl::Renderer3D& renderer, simplegl::MeshData& model)
+{
+	// Keep spatial culling on large material batches without reordering cutouts.
+	constexpr std::size_t chunk = 256*3;
+	std::vector<simplegl::MeshDrawRange> ranges;
+	for (auto range : model.draw_ranges)
+	{
+		while (range.index_count>chunk)
+		{
+			auto part = range;
+			part.index_count = chunk;
+			ranges.push_back(part);
+			range.first_index += chunk;
+			range.index_count -= chunk;
+		}
+		ranges.push_back(range);
+	}
+	model.draw_ranges = std::move(ranges);
+	return renderer.create_mesh(model);
+}
+
+Yard::Yard(simplegl::Renderer3D& renderer, GltfScene scene) :
+	field(GroundField(Geometry(scene,"Terrain"))),
+	ground(UploadStatic(renderer,Geometry(scene,"Terrain"))),
+	props(UploadStatic(renderer,Geometry(scene,"Scenery")))
+{
+	// Collision markers are unit boxes scaled to their half-extents.
+	// Project all three axes so a rotated marker still yields a valid AABB.
+	const auto& markers = Layer(scene,"Collision").children;
+	scenery.reserve(markers.size());
+	for (const auto& box : markers)
+	{
+		const auto& m = box.transform.values;
+		const auto half = [&](unsigned i) { return std::abs(m[i])+std::abs(m[i+4])+std::abs(m[i+8]); };
+		scenery.push_back({{m[12],m[13],m[14]},{half(0),half(1),half(2)}});
+	}
+
+	// IDs come from the numbered nodes. Many placements share one GPU mesh.
+	static_assert(std::tuple_size_v<decltype(salvage)> == std::size(sources));
+	auto& deposits = Layer(scene,"Deposits").children;
+	std::ranges::sort(deposits,{},&GltfScene::Node::name);
+	resources.reserve(deposits.size());
+	for (const auto& node : deposits)
+	{
+		if (!node.mesh) throw std::runtime_error("Missing deposit mesh in hill.glb");
+		const auto& mesh = scene.meshes.at(*node.mesh);
+		const auto item = std::ranges::find(sources,mesh.name,&Source::name);
+		if (item==std::end(sources)) throw std::runtime_error("Unknown deposit " + mesh.name);
+		const auto model = unsigned(item-sources);
+		if (!salvage[model]) salvage[model] = renderer.create_mesh(mesh.data);
+		const auto& m = node.transform.values;
+		const Vec3 point{m[12],field.height(m[12],m[14]),m[14]};
+		// The converter stores yaw to five decimals. Keep the same
+		// heading after the quaternion-to-matrix round trip.
+		const float heading = std::round(std::atan2(-m[2],m[0])*1e5f)/1e5f;
+		const auto bounds = mesh.data.bounds;
+		auto size = (bounds.max-bounds.min)*.5f;
+		if (std::abs(m[2])>.7f) std::swap(size.x,size.z);
+		const Obstacle shape{point+Vec3{0,size.y,0},{size.x*.83f,size.y,size.z*.83f}};
+		resources.push_back({model,point,heading,item->stock,shape});
+	}
+}
 
 // The gnome's overhanging arms and tapered hat leave a lot of air in a
 // single box. Keep the pieces in mesh space so all four facings share one
@@ -72,47 +143,12 @@ static void GnomeCollider(simplegl::PhysicsWorld& physics, const Resource& site)
 	physics.set_kinematic_pose(site.body,site.point,site.heading);
 }
 
-void Yard::Load(simplegl::Renderer3D& renderer, simplegl::PhysicsWorld& physics, const std::string& directory)
+void Yard::AddColliders(simplegl::PhysicsWorld& physics)
 {
-	const auto mesh = [&](const char* name) {
-		auto model = simplegl::load_gltf((directory+"hill_"+name+".glb").c_str(),
-			{.load_normals=true,.load_textures=true});
-		// A single grass material spans most of the yard. Give nearby
-		// triangles their own culling bounds without reordering cutouts.
-		constexpr std::size_t chunk = 256*3;
-		std::vector<simplegl::MeshDrawRange> ranges;
-		for (auto range : model.draw_ranges)
-		{
-			while (range.index_count>chunk)
-			{
-				ranges.push_back({range.first_index,chunk,range.texture,range.alpha_cutoff});
-				range.first_index += chunk;
-				range.index_count -= chunk;
-			}
-			ranges.push_back(range);
-		}
-		model.draw_ranges = std::move(ranges);
-		return renderer.create_mesh(model);
-	};
-	ground = mesh("ground");
-	props = mesh("scenery");
-	static_assert(std::tuple_size_v<decltype(salvage)> == std::size(sources));
-	std::array<simplegl::Bounds3D,std::size(sources)> extents;
-	for (unsigned i=0;i<salvage.size();++i)
-	{
-		auto model = simplegl::load_gltf((directory+"hill_salvage.glb").c_str(),
-			{.load_normals=true,.load_textures=true,.root_node=sources[i].name});
-		extents[i] = model.bounds;
-		salvage[i] = renderer.create_mesh(model);
-	}
 	for (auto& site : resources)
 	{
-		const auto bounds = extents[site.model];
-		auto size = (bounds.max-bounds.min)*.5f;
-		if (std::abs(std::sin(site.heading))>.7f) std::swap(size.x,size.z);
-		site.shape = {site.point+Vec3{0,size.y,0},{size.x*.83f,size.y,size.z*.83f}};
 		site.body = physics.add_kinematic_box(site.shape.center,site.shape.half);
-		if (std::string_view(sources[site.model].name)=="gnome") GnomeCollider(physics,site);
+		if (sources[site.model].name=="gnome") GnomeCollider(physics,site);
 	}
 	for (auto& [p,r] : scenery)
 	{

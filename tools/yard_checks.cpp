@@ -1719,6 +1719,10 @@ static void Conservation(Game& game)
 	auto& map = m.map;
 	Plastik totals(m);
 	totals.Print(0);
+	// All four map layers must survive import. Only the 19 solid scenery
+	// markers should block the yard after the pickups have been cleared.
+	assert(map.yard.ground && map.yard.props && map.yard.scenery.size()==19);
+	assert(std::ranges::all_of(map.yard.salvage,[](const auto& mesh){ return bool(mesh); }));
 	assert(map.yard.resources.size()==24 && totals.sources==10080 && totals.banks==1600);
 	assert(totals.buildings==540 && totals.infantry==320 && totals.vehicles==180 && totals.Total()==12720);
 	const auto step = [&](int count) {

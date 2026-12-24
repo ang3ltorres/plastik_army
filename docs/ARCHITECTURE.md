@@ -32,7 +32,16 @@ A casualty releases possession and invalidates follow and focus orders before a 
 
 ## Yard, navigation and orders
 
-`tools/yard.py` converts the local 4koth mission to three GLBs and the text file `hill.yard`. The YARD2 header describes 125 × 125 samples with spacing four. The remaining records describe scenery bounds and finite resource instances. `Yard` loads these, retains the eight resource meshes and creates one removable body per resource. Gnomes have compound shapes in local model coordinates. An RTS ray checks those bodies before the minimum screen-size fallback. `simplegl::HeightField` supplies matching triangle interpolation, collision geometry and picking. The playable area spans 400 × 400 around the origin. The summit is at (0, 5, 0).
+`tools/yard.py` converts the local 4koth mission into one self-contained `hill.glb`. The default scene uses four named roots. `simplegl::load_gltf_scene` retains the hierarchy, world transforms and shared meshes in one parse. `Yard` uploads them and releases the import data before creating the Jolt world.
+
+| Root | Contents and use |
+| --- | --- |
+| `Terrain` | Textured triangles. Their unique XZ grid positions supply the 125 × 125 height samples at 4 m spacing. UV seams can repeat a point only at the same elevation. |
+| `Scenery` | Static props batched by material. Terrain and scenery use independent draw ranges for culling and are baked into the minimap. |
+| `Deposits` | Numbered nodes referencing eight reusable meshes. Sorting by the zero-padded prefix preserves order IDs. Placement uses XZ and yaw. Toys sit on the sampled terrain and have individual Jolt bodies. |
+| `Collision` | Empty box markers under a separate root. Translation places the center and scale sets half-extents. The game projects rotated markers onto the world axes and extends their lower faces into the soil. |
+
+The 400 × 400 playable area surrounds the origin. `simplegl::HeightField` provides the same triangle interpolation for ground vehicles, collision and picking. The four gnomes still have fitted compound shapes and disappear individually when harvested.
 
 Infantry and vehicles have separate 201 × 201 navigation grids at spacing two. The vehicle grid expands obstacle clearance. `RefreshRoutes` rebuilds the dynamic masks when obstacles, resources or structures change. Sliding a door keeps the same route masks. Version changes invalidate cached plans. `NavigationGrid` caches up to 128 reverse distance fields per grid and uses 16-bit distances and cell IDs. Keep the cell count within 65,535 or widen both types. A formation shares a field whenever each destination has a clear last leg. Long straight segments remove grid turns. Jolt still resolves local character motion.
 
