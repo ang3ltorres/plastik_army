@@ -122,6 +122,7 @@ public:
 	simplegl::Renderer renderer;
 	simplegl::Renderer3D scene;
 	Map map;
+	std::vector<MeshGroup> unitGroups, wallGroups;
 	Minimap minimap;
 	Mission mission;
 	HudFont label;

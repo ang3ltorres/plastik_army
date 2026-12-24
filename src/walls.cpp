@@ -229,8 +229,7 @@ void Map::DrawWall(const DrawContext& context, Vec3 point, simplegl::Color tint,
 	std::array<simplegl::Mat4,5> pose;
 	for (unsigned i=0;i<layout.count;++i) pose[i] = layout.parts[i].pose*layout.Stretch(i);
 	const auto root = simplegl::translation(point)*simplegl::scaling({1,rise,1});
-	context.renderer.draw_lit(WallModel(layout.count).mesh,root,context.view_projection,context.eye,context.light,
-		tint,true,context.fog,std::span(pose).first(layout.count),ghost ? .375f : 0.f);
+	context.DrawMesh(WallModel(layout.count).mesh,root,tint,true,std::span(pose).first(layout.count),{},ghost ? .375f : 0.f);
 }
 
 WallGrid Mission::PlannedWalls() const

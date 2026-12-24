@@ -47,8 +47,8 @@ void Uniform::DrawPose(const DrawContext& context, const simplegl::Mat4& root, s
 	const auto& bind = asset.clips[actions[0]].frames;
 	std::array<simplegl::Mat4,simplegl::max_skin_joints> skin;
 	for (unsigned i=0;i<asset.joints.size();++i) skin[i] = physics[bones[i]]*bind[i];
-	context.renderer.draw_lit(driver ? unarmed : asset.mesh,root,context.view_projection,context.eye,context.light,Uniform::Tint(tint),false,
-		context.fog,std::span(skin).first(asset.joints.size()),dissolve);
+	context.DrawMesh(driver ? unarmed : asset.mesh,root,Uniform::Tint(tint),false,
+		std::span(skin).first(asset.joints.size()),{},dissolve);
 }
 
 SoldierModel::SoldierModel(simplegl::Renderer3D& renderer, const std::string& assets)
@@ -158,12 +158,12 @@ void SoldierAnimation::Draw(const DrawContext& context, const SoldierModel& mode
 	// Sarge keeps his own head, uniform and skeleton. Only swap the gun.
 	const bool swap = rank==Rank::Sarge && equipped!=Weapon::Sidearm;
 	const auto& geometry = local ? uniform.body : swap ? uniform.unarmed : mesh.mesh;
-	context.renderer.draw_lit(geometry,body,context.view_projection,context.eye,context.light,Uniform::Tint(tint),false,context.fog,pose);
+	context.DrawMesh(geometry,body,Uniform::Tint(tint),false,pose);
 	if (local || !swap || equipped==Weapon::None) return;
 	const auto& kit = model.uniforms[SoldierModel::Equipment(rank,equipped)];
 	const auto bind = std::span(kit.asset.clips[kit.actions[0]].frames).first(kit.asset.joints.size());
 	const auto mount = body*translation(uniform.Wrist(pose)-kit.Wrist(bind));
-	context.renderer.draw_lit(kit.gear,mount,context.view_projection,context.eye,context.light,Uniform::Tint(tint),false,context.fog,bind);
+	context.DrawMesh(kit.gear,mount,Uniform::Tint(tint),false,bind);
 }
 
 ArmyMen::Stance ArmyMen::StanceFor(Motion state) noexcept

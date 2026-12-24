@@ -7,10 +7,21 @@
 
 #include <optional>
 #include <random>
+#include <vector>
 
 enum class Paint { Materials, GreenCanvas };
 simplegl::Mesh3D CreateTeamMesh(simplegl::Renderer3D& renderer, simplegl::MeshData& data,
 	Paint paint = Paint::Materials);
+
+// A pass can group copies of the same opaque model. Meshes belong to Map,
+// while these buffers retain capacity across frames, including bone poses.
+struct MeshGroup
+{
+	const simplegl::Mesh3D* mesh{};
+	bool cull{};
+	std::vector<simplegl::LitInstance> copies;
+	std::vector<simplegl::Mat4> poses;
+};
 
 struct DrawContext
 {
@@ -21,9 +32,12 @@ struct DrawContext
 	float interpolation;
 	std::optional<simplegl::DistanceFog> fog;
 	double seconds{};
+	std::vector<MeshGroup>* groups{};
 
 	void DrawMesh(const simplegl::Mesh3D& mesh, const simplegl::Mat4& transform,
-		simplegl::Color tint = {}, bool cull_back_faces = true) const;
+		simplegl::Color tint = {}, bool cull_back_faces = true,
+		std::span<const simplegl::Mat4> pose = {}, simplegl::Vec2 offset = {}, float dissolve = 0) const;
+	void Flush() const;
 };
 
 enum class Motion { Standing, Walking, Running, Crouch, Prone };

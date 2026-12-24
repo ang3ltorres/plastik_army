@@ -186,6 +186,8 @@ void Game::DrawMission(const DrawContext& context)
 	}
 	// Hide the local roof and shield only for the last part of the camera flight.
 	const auto hidden = flight.Active() ? (flight.progress>.86f ? flight.defense : std::nullopt) : m.Local().defense;
+	auto walls = context;
+	walls.groups = &wallGroups;
 	for (std::size_t i=0;i<m.buildings.size();++i)
 	{
 		const auto& plant = m.buildings[i];
@@ -199,12 +201,13 @@ void Game::DrawMission(const DrawContext& context)
 		else if (plant.type==Structure::Wall)
 		{
 			const float rise = plant.retrofit ? std::max(.01f,1-m.projects.at(plant.retrofit).Fraction()) : 1.f;
-			map.DrawWall(context,plant.point,TeamColor(Team(plant.side)),plant.wall,false,rise);
+			map.DrawWall(walls,plant.point,TeamColor(Team(plant.side)),plant.wall,false,rise);
 		}
 		else
 			DrawBuilding(context,map,plant.type,plant.point,TeamColor(Team(plant.side)),plant.facing,false,plant.gun,
 				plant.passage.slot<0 ? 0 : float(plant.passage.tick)-1+context.interpolation);
 	}
+	walls.Flush();
 	// Show the addition growing only while its paid order is at the
 	// front. The base mold and its active passenger retain their own pose.
 	for (const auto& army : m.armies)

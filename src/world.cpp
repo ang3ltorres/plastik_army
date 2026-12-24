@@ -32,9 +32,36 @@ simplegl::Mesh3D CreateTeamMesh(simplegl::Renderer3D& renderer, simplegl::MeshDa
 }
 
 void DrawContext::DrawMesh(const simplegl::Mesh3D& mesh, const simplegl::Mat4& transform,
-	simplegl::Color tint, bool cull_back_faces) const
+	simplegl::Color tint, bool cull_back_faces, std::span<const simplegl::Mat4> pose,
+	simplegl::Vec2 offset, float dissolve) const
 {
-	renderer.draw_lit(mesh, transform, view_projection, eye, light, tint, cull_back_faces, fog);
+	if (!groups || dissolve)
+	{
+		renderer.draw_lit(mesh,transform,view_projection,eye,light,tint,cull_back_faces,fog,pose,dissolve,offset);
+		return;
+	}
+	auto group = std::ranges::find_if(*groups,[&](const MeshGroup& g) {
+		return g.mesh==&mesh && g.cull==cull_back_faces;
+	});
+	if (group==groups->end())
+	{
+		groups->push_back({&mesh,cull_back_faces,{},{}});
+		group = std::prev(groups->end());
+	}
+	group->copies.push_back({transform,tint,offset});
+	group->poses.insert(group->poses.end(),pose.begin(),pose.end());
+}
+
+void DrawContext::Flush() const
+{
+	if (!groups) return;
+	for (auto& group : *groups)
+	{
+		if (group.copies.empty()) continue;
+		renderer.draw_lit_instances(*group.mesh,group.copies,view_projection,eye,light,group.cull,fog,group.poses);
+		group.copies.clear();
+		group.poses.clear();
+	}
 }
 
 Patrol::Patrol(simplegl::Vec3 origin, float move_speed, float radians_per_second) :

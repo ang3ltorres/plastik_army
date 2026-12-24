@@ -248,12 +248,15 @@ void Game::Draw()
 		static_cast<double>(frame_start) * 1e-9};
 	map.Draw(context);
 	player.Draw(context);
+	auto units = context;
+	units.groups = &unitGroups;
 	for (const auto& entity : map.Entities())
 	{
 		if (optic && entity.get()==vehicle) continue;
 		if (flying && command && flight.actor>=0 && flight.progress>.86f && entity.get()==mission.roster[unsigned(flight.actor)].soldier) continue;
-		entity->Draw(context);
+		entity->Draw(units);
 	}
+	units.Flush();
 	for (auto& pilot : mission.pilots)
 	{
 		if ((pilot.get()==&player && (!flying || flight.progress>.86f)) || pilot->mounted || !pilot->health) continue;

@@ -396,8 +396,7 @@ void Tank::Draw(const DrawContext& context) const
 	if (parts.wheels)
 	{
 		auto pose = WheelPose(context.interpolation);
-		context.renderer.draw_lit(parts.wheels,matrices[0],context.view_projection,context.eye,context.light,
-			tint,false,context.fog,pose);
+		context.DrawMesh(parts.wheels,matrices[0],tint,false,pose);
 		if (cargo && parts.load)
 		{
 			const float remaining = haul.returning ? std::clamp(float(Passage::suctionEnd-haul.progress)/
@@ -411,8 +410,7 @@ void Tank::Draw(const DrawContext& context) const
 	if (parts.tracks)
 	{
 		const float movement = previousRoll+std::remainder(roll-previousRoll,full_turn)*context.interpolation;
-		context.renderer.draw_lit(parts.tracks,matrices[0],context.view_projection,context.eye,context.light,
-			tint,false,context.fog,{},0,{0,movement*(3.f/full_turn)});
+		context.DrawMesh(parts.tracks,matrices[0],tint,false,{},{0,movement*(3.f/full_turn)});
 	}
 	if (parts.chinGun)
 	{
