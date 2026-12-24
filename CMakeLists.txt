@@ -55,6 +55,13 @@ add_executable(plastik_army
 target_link_libraries(plastik_army PRIVATE simplegl::three_d simplegl::audio simplegl::text simplegl::network)
 plastik_army_configure(plastik_army)
 
+# Spend code size only on frequently sampled simulation and rendering loops.
+set_property(SOURCE
+    src/ai.cpp src/mission.cpp src/weapon.cpp
+    src/armymen.cpp src/vehicle.cpp src/world.cpp src/walls.cpp
+    src/camera.cpp src/command.cpp src/panel.cpp
+    APPEND PROPERTY COMPILE_OPTIONS $<$<CONFIG:Release>:-O2> $<$<CONFIG:Debug>:-Og>)
+
 get_target_property(game_runtime_dir plastik_army RUNTIME_OUTPUT_DIRECTORY)
 if(NOT game_runtime_dir)
     set(game_runtime_dir "${CMAKE_CURRENT_BINARY_DIR}")

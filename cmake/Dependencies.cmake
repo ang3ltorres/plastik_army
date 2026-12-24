@@ -18,5 +18,13 @@ set(SIMPLEGL_OPTIMIZE_SIZE ON)
 add_subdirectory("${SIMPLEGL_SOURCE_DIR}" "${PROJECT_BINARY_DIR}/simplegl" EXCLUDE_FROM_ALL)
 
 # Jolt's character sweeps depend on inlining. Keep its checks and symbols
-# in Debug, but leave unoptimized stepping to the game code.
+# in Debug while the game retains source-level debugging.
 target_compile_options(Jolt PRIVATE $<$<CONFIG:Debug>:-O2>)
+
+# The matrix, pose and collision loops benefit from GCC's inlining and
+# vectorization. Keep the larger third-party archives on the size profile.
+foreach(runtime IN ITEMS simplegl simplegl_3d)
+    target_compile_options(${runtime} PRIVATE
+        $<$<AND:$<COMPILE_LANGUAGE:CXX>,$<CONFIG:Release>>:-O2>
+        $<$<AND:$<COMPILE_LANGUAGE:CXX>,$<CONFIG:Debug>>:-Og>)
+endforeach()
