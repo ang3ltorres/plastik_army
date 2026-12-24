@@ -221,7 +221,7 @@ static void teamColors(Game& game)
 	for (auto& building : game.map.structures)
 	{
 		const auto type = building.structure;
-		const bool solid = type==Structure::Wall || type==Structure::Turret;
+		const bool solid = type==Structure::Wall || type==Structure::Turret || type==Structure::Door;
 		const auto finish = type==Structure::HQ ? Finish::Fizzo : solid ? Finish::Team : Finish::Mixed;
 		check([&](Team team){
 			if (type==Structure::Wall)
@@ -230,6 +230,8 @@ static void teamColors(Game& game)
 				const auto view = overview*translation(p*-1);
 				game.map.DrawWall({game.scene,view,above+p,flat,1,{},0},p,TeamColor(team),0x11,false,1);
 			}
+			else if (type==Structure::Door)
+				game.map.DrawDoor(world,{},TeamColor(team),0,0);
 			else building.Draw(world,{},TeamColor(team),0,false);
 		},finish);
 	}
@@ -911,6 +913,15 @@ static void debugBuildings(Game& game)
 			assert(m.buildings.size()==n+9);
 			pointerClick(game,extend,game.Project(game.map.yard.Surface({2,0,94})));
 			assert(m.buildings.size()==n+9);
+			continue;
+		}
+		else if (card.type==Structure::Door)
+		{
+			const auto p = cursor({2,0,94});
+			pointerClick(game,p);
+			pointerClick(game,p);
+			assert(m.buildings.size()==n && m.doors.size()==1);
+			assert(m.buildings[m.doors.begin()->first].side==1);
 			continue;
 		}
 		else

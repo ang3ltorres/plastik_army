@@ -387,6 +387,161 @@ static void ClickAt(Game& game, Vec3 point, Uint8 button = SDL_BUTTON_LEFT)
 	game.MissionEvent(e);
 }
 
+static void Doors(Game& game)
+{
+	auto& m = game.mission;
+	auto& map = game.map;
+	m.participants = 15;
+	// Check both clips in model space. The posts never move, the panes
+	// slide in opposite directions and reversing must preserve the pose.
+	const auto& [opening,closing] = map.doorClips;
+	const auto& model = map.structures[unsigned(Structure::Door)];
+	assert(model.islands==4 && opening.frames.size()==closing.frames.size());
+	float last = -1;
+	for (unsigned i=0;i<opening.frames.size();i+=Door::parts)
+	{
+		for (unsigned part=0;part<Door::parts;++part)
+		{
+			const auto& pose = opening.frames[i+part].values;
+			const auto& inverse = closing.frames[closing.frames.size()-Door::parts-i+part].values;
+			assert(pose==inverse);
+			if (part<2) assert(pose==opening.frames[part].values);
+		}
+		const auto& left = opening.frames[i+2].values;
+		const auto& right = opening.frames[i+3].values;
+		const float gap = right[0]*model.bounds[3].min.x+right[12];
+		assert(std::abs(gap+left[0]*model.bounds[2].max.x+left[12])<.001f);
+		assert(gap>=last && (i || std::abs(gap)<.001f));
+		assert(right[0]*model.bounds[3].max.x+right[12]<=Door::span);
+		last = gap;
+	}
+	assert(last>=Door::opening);
+	Plastik balance(m);
+	assert(balance.Total()==12720);
+	for (auto& body : map.tanks) body.actor->haul.automatic = false;
+	auto& worker = TrainBuilder(game);
+	const Vec3 center{2,0,98};
+	game.strategy.center = center;
+	game.strategy.zoom = game.strategy.targetZoom = 60;
+	game.strategy.Clamp();
+	const auto before = m.buildings.size();
+	DragWall(game,{-14,0,98},{18,0,98});
+	for (int i=0;i<5400 && worker.work;++i) Step(game,1);
+	assert(!worker.work && m.buildings.size()==before+9);
+	balance.Check(m);
+	auto& budget = m.armies[0].plastik;
+	const int start = budget;
+	const auto gate = before+4;
+	auto& b = m.buildings[gate];
+	assert(!m.CanBuild(1,center,Structure::Door) && !m.CanBuild(0,{2,0,82},Structure::Door));
+	const auto order = [&] {
+		SDL_Event key{.type=SDL_EVENT_KEY_DOWN};
+		key.key.scancode = SDL_SCANCODE_B;
+		game.MissionEvent(key);
+		assert(game.placement==Game::Placement::Door);
+		game.mouse = game.Project(center);
+		game.Draw();
+		ClickAt(game,center);
+		assert(worker.work && m.projects.at(worker.work).type==Structure::Door);
+		assert(budget==start-Cost(Structure::Door));
+		assert(!m.Build(0,{6,0,98},Structure::Door,true));
+	};
+	order();
+	const int job = worker.work;
+	for (int i=0;i<900 && !m.projects.at(job).progress;++i) Step(game,1);
+	assert(m.projects.at(job).progress && b.Ready());
+	game.Submit({Action::Hold});
+	Step(game,10);
+	assert(!worker.work && m.projects.contains(job));
+	game.Submit({Action::CancelSite,job});
+	assert(!b.retrofit && budget==start);
+	order();
+	for (int i=0;worker.work && i<1600;++i)
+	{
+		Step(game,1);
+		if (i==90) game.Draw();
+		balance.Check(m);
+	}
+	assert(b.door && b.Ready() && !b.door->Open() && b.Salvage()==60);
+	assert(!m.CanBuild(0,{6,0,98},Structure::Wall) && !m.CanBuild(0,center,Structure::Door));
+	const auto shot = [&](float x=0) {
+		std::optional<std::size_t> hit;
+		(void)map.physics.cast_ray(center+Vec3{x,1.6f,3},{0,0,-6},&hit);
+		return hit;
+	};
+	assert(shot()==b.body);
+	const auto from = center+Vec3{0,0,14}, to = center-Vec3{0,0,14};
+	for (auto* grid : {&map.navigation,&m.tracks})
+	{
+		assert(grid->ClearSegment(from,to,Access(Team::Green)));
+		assert(!grid->ClearSegment(from,to,Access(Team::Tan)));
+		const auto goal = grid->Index(to);
+		const auto origin = unsigned(grid->Index(from));
+		const auto friendly = grid->Distances(goal,Access(Team::Green))[origin];
+		assert(grid->Distances(goal,Access(Team::Tan))[origin]>friendly);
+	}
+
+	// A stationary hostile unit cannot open the gate. The owner opens it
+	// immediately, even while the first visual key is still on screen.
+	auto& enemy = m.roster[Mission::squad+1];
+	enemy.soldier->character.respawn(center+Vec3{2,0,1.5f});
+	m.UpdateDoors();
+	assert(!b.door->Open() && shot()==b.body);
+	const auto revision = m.tracks.version;
+	auto& ally = m.roster[1];
+	ally.soldier->character.respawn(center+Vec3{-1,0,1.5f});
+	m.UpdateDoors();
+	assert(b.door->Open() && b.door->tick==1 && !shot() && shot(5.2f)==b.body);
+	// An explosion in the clear lane can miss both posts, even though the
+	// same blast beside a post damages the door and sheds PLASTIK.
+	const int intact = b.health;
+	m.Strike(Team::Tan,{},center+Vec3{0,1,0},24,3.6f);
+	assert(b.health==intact);
+	m.Strike(Team::Tan,{},center+Vec3{5.2f,1,1.2f},24,2);
+	assert(b.health==intact-6);
+	balance.Check(m);
+	for (int i=0;i<90;++i)
+	{
+		ally.soldier->character.move({0,0,-4});
+		enemy.soldier->character.move({0,0,-4});
+		m.UpdateDoors();
+		map.physics.step();
+		if (i==16 || i==50) game.Draw();
+	}
+	assert(ally.Position().z<center.z-3 && enemy.Position().z>center.z+.5f);
+	enemy.soldier->character.respawn(Map::Home(1));
+	for (int i=0;i<100;++i) m.UpdateDoors();
+	assert(!b.door->Open() && !b.door->tick && shot()==b.body && m.tracks.version==revision);
+	// Route an AI infantryman and the builder through the opening.
+	ally.soldier->character.respawn(from);
+	ally.order = {to};
+	for (int t=0;t<720 && ally.Position().z>to.z+1;++t) Step(game,1);
+	assert(ally.Position().z<to.z+1);
+	ally.soldier->character.respawn(Map::Home(0));
+	worker.tank->patrol.position = worker.tank->patrol.previous = from;
+	worker.order = {to};
+	worker.tank->patrol.target = from;
+	for (int t=0;t<720 && worker.Position().z>to.z+1;++t) Step(game,1);
+	assert(worker.Position().z<to.z+1);
+	balance.Check(m);
+	game.Submit({Action::Demolish,int(gate)});
+	assert(!b.health && !b.door && !shot() && !shot(5.2f));
+	assert(m.CanBuild(0,center,Structure::Wall) && m.tracks.ClearSegment(from,to));
+	game.Draw();
+	balance.Check(m);
+
+	// A destroyed support releases all three reservations. Only the upgrade
+	// is refunded. The missing wall itself must become recoverable PLASTIK.
+	game.SelectGroup(64,false);
+	const int remaining = budget;
+	assert(m.Build(0,{14,0,98},Structure::Door,false));
+	m.DamageBuilding(before+7,100);
+	m.Work();
+	assert(!worker.work && m.projects.empty() && budget==remaining);
+	assert(!m.buildings[before+6].retrofit && !m.buildings[before+8].retrofit);
+	balance.Check(m);
+}
+
 static void Tents(Game& game)
 {
 	auto& m = game.mission;
@@ -694,6 +849,10 @@ static void OpenGrid(Game& game)
 	SDL_Event key{.type=SDL_EVENT_KEY_DOWN};
 	key.key.scancode = SDL_SCANCODE_B;
 	game.MissionEvent(key);
+	assert(game.placement==Game::Placement::Door);
+	ClickAt(game,site);
+	assert(m.projects.empty()); // B can only retrofit an existing wall.
+	ClickAt(game,site,SDL_BUTTON_RIGHT);
 	assert(game.placement==Game::Placement::None);
 	// A rival can use empty cells beside Green's base. The hill HQ,
 	// closed gates and map edge still have physical footprints.
@@ -938,7 +1097,7 @@ static void AutoRepair(Game& game)
 		for (int hp=1;hp<sample.MaxHealth();++hp)
 		{
 			sample.health = hp;
-			const int lost = Cost(sample.type)-sample.Salvage();
+			const int lost = Cost(sample.type)+(sample.type==Structure::Door ? 3*Cost(Structure::Wall) : 0)-sample.Salvage();
 			int spent = 0;
 			for (;sample.health<sample.MaxHealth();++sample.health) spent += sample.RepairCost();
 			assert(spent==lost);
@@ -2154,6 +2313,38 @@ static void DriveDepot(Game& game)
 	}
 }
 
+static void DriveThroughDoor(Mission& m, const Building& gate, const std::vector<Tank*>& vehicles)
+{
+	const auto p = gate.point, normal = WallGrid::Direction(gate.facing+2);
+	auto& owner = m.roster[1].soldier->character;
+	owner.respawn(p+normal);
+	m.UpdateDoors();
+	assert(gate.door->Open() && gate.door->tick==1);
+	owner.respawn(Map::Home(0));
+	const auto from = p-normal*11, to = p+normal*11;
+	for (const auto* grid : {&m.map.navigation,&m.tracks})
+	{
+		assert(grid->ClearSegment(from,to,Access(Team::Green)));
+		assert(!grid->ClearSegment(from,to,Access(Team::Gray)));
+	}
+	// Freeze the open state to isolate the player's driving controls.
+	// A hostile driver still hits the lock even when chasing a friendly.
+	for (auto* vehicle : vehicles)
+		for (float sign : {-1.f,1.f})
+			for (auto team : {Team::Gray,Team::Green})
+			{
+				vehicle->team = team;
+				auto& path = vehicle->patrol;
+				const auto direction = normal*sign;
+				path.heading = std::atan2(direction.x,direction.z);
+				path.position = p-direction*11;
+				for (int i=0;i<300 && dot(path.position-p,direction)<9;++i)
+					m.driving.Drive(m,*vehicle,Player::ForwardKey,1.f/60);
+				const auto progress = dot(path.position-p,direction);
+				assert(team==Team::Green ? progress>=9 : progress<-1 && progress>-6);
+			}
+}
+
 static void BuildingContacts(Game& game)
 {
 	auto& m = game.mission;
@@ -2173,7 +2364,17 @@ static void BuildingContacts(Game& game)
 		{
 			const auto type = model.structure;
 			const auto p = map.yard.Surface(Snap({2,0,98},type));
-			const int index = m.Place(0,type,p,turn);
+			int index;
+			if (type==Structure::Door)
+			{
+				const auto step = WallGrid::step[turn]*cellSize;
+				index = int(m.buildings.size())+1;
+				for (float k : {-1.f,0.f,1.f}) m.Construct(0,Structure::Wall,p+step*k);
+				m.RefreshRoutes();
+				m.Construct(0,type,p);
+				assert(m.buildings[unsigned(index)].door);
+			}
+			else index = m.Place(0,type,p,turn);
 			const auto& b = m.buildings[unsigned(index)];
 			m.RefreshRoutes();
 			for (auto* tank : vehicles)
@@ -2181,7 +2382,7 @@ static void BuildingContacts(Game& game)
 					for (bool reverse : {false,true})
 					{
 						auto& path = tank->patrol;
-						const auto normal = Front(b.facing+face);
+						const auto normal = b.door ? WallGrid::Direction((b.facing+2*face)%8) : Front(b.facing+face);
 						const auto axis = reverse ? normal : normal*-1;
 						path.position = p+normal*15;
 						path.heading = std::atan2(axis.x,axis.z);
@@ -2189,6 +2390,7 @@ static void BuildingContacts(Game& game)
 						const float edges[]{-box.min.z,box.max.x,box.max.z,-box.min.x};
 						float edge = edges[face];
 						if (type==Structure::Wall) edge = face%2 ? 2.035f : .67f;
+						if (b.door) edge = face%2 ? .44f : Door::span*Door::Stretch(turn);
 						if (type==Structure::Depot)
 						{
 							// Aim between the back and the ramp posts on side approaches.
@@ -2214,6 +2416,7 @@ static void BuildingContacts(Game& game)
 						assert(dot(path.position-stopped,normal)>.05f);
 						++runs;
 					}
+			if (b.door) DriveThroughDoor(m,b,vehicles);
 			if (type==Structure::HQ || type==Structure::Barracks || type==Structure::Garage)
 			{
 				// Aim at a face on the slant. Pressing forward should continue
@@ -2280,7 +2483,7 @@ static void BuildingContacts(Game& game)
 		}
 		for (auto i=before;i<m.buildings.size();++i) m.RemoveFoundation(int(i));
 	}
-	std::printf("%u building approaches, maximum gap %.4f m, 72 glancing approaches and 12 wall runs\n",runs,double(largest));
+	std::printf("%u building approaches, maximum gap %.4f m, 72 glancing approaches, 12 wall runs and 112 door passes\n",runs,double(largest));
 }
 
 static void Ramps(Game& game)
@@ -3360,6 +3563,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="minimap") Chart(game);
 	else if (name=="walls") Walls(game);
 	else if (name=="joins") Joins(game);
+	else if (name=="doors") Doors(game);
 	else if (name=="grid") OpenGrid(game);
 	else if (name=="repair") AutoRepair(game);
 	else if (name=="autobuild") AutoBuild(game);

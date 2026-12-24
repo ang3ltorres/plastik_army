@@ -187,10 +187,17 @@ static void Commands(Game& game)
 		break;
 	case 6360:
 	{
-		assert(std::ranges::any_of(m.buildings,[&](const auto& b) {
+		const auto wall = std::ranges::find_if(m.buildings,[&](const auto& b) {
 			return unsigned(b.side)==m.Side() && b.Ready() && b.type==Structure::Wall &&
-				(b.wall==0x22 || b.wall==0x88);
-		}));
+				(b.wall==0x22 || b.wall==0x88) && m.FindDoorSite(m.Side(),b.point);
+		});
+		assert(wall!=m.buildings.end());
+		if (leader)
+		{
+			game.SelectGroup(64,false);
+			assert(m.Build(int(m.Side()),wall->point,Structure::Door,true));
+			game.Submit({Action::Build,int(Structure::Door),0,0,wall->point.x,wall->point.z});
+		}
 		const auto site = std::ranges::find_if(m.buildings,[&](const auto& b) {
 			return b.health && unsigned(b.side)==m.Side() && Defense(b.type);
 		});
@@ -200,6 +207,9 @@ static void Commands(Game& game)
 		break;
 	}
 	case 6460:
+		assert(std::ranges::any_of(m.projects,[&](const auto& pair) {
+			return pair.second.side==m.Side() && pair.second.type==Structure::Door;
+		}));
 		assert(bool(m.pilots[m.Side()]->defense)!=bool(m.pilots[m.Side()+4]->defense));
 		if (m.Local().defense) game.Submit({Action::Input,Player::Aim|Player::Fire,-1,0,0,.48f});
 		break;
@@ -216,6 +226,14 @@ static void Commands(Game& game)
 	case 6700:
 		// Losing the host's HQ must leave the shared clock running.
 		if (!m.localSlot) game.Submit({Action::Demolish,int(m.armies[0].sites[3].building)});
+		break;
+	case 7150:
+		assert(m.doors.size()==3);
+		for (const auto& [index,door] : m.doors)
+		{
+			const auto& gate = m.buildings[index];
+			assert(gate.side && gate.Ready() && gate.door==&door && gate.facing%2);
+		}
 		break;
 	case 3250:
 		assert(m.armies[m.Side()].strength==6 && m.armies[m.Side()].delivered>0);
