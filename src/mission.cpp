@@ -157,6 +157,7 @@ void Mission::SetParticipants(unsigned mask)
 		const auto slots = Slots(side);
 		if ((previous & slots) || !Human(side)) continue;
 		commanders[side].raid = {};
+		commanders[side].rally = {};
 		// A captain inherited from the AI may still be running an assault.
 		auto& captain = roster[side*squad];
 		captain.order = {captain.Position()};

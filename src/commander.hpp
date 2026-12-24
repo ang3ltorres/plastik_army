@@ -15,8 +15,14 @@ struct Commander
 	{
 		std::uint64_t units{};
 		int enemy = -1, gather{}, end{}, next{};
+		int strength{}, initialHealth{};
 	} raid;
-	int nextThink{}, nextSquads{}, nextBuild{}, nextRecruit{}, nextVehicle{}, regroupUntil{}, nextTrap{}, nextSurvey{};
+	struct Rally
+	{
+		int minimum{}, until{}, failures{}, enemy = -1;
+		bool Active(int ticks) const { return ticks<until; }
+	} rally;
+	int nextThink{}, nextSquads{}, nextBuild{}, nextRecruit{}, nextVehicle{}, nextTrap{}, nextSurvey{};
 	int supplyReserve{}; // Also applies between decisions, while dozers spend on repairs.
 	unsigned infantryOrders{}, vehicleOrders{}, doctrine{};
 	unsigned OpeningTarget(unsigned side) const

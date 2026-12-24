@@ -5,6 +5,7 @@
 #include "plastik.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cassert>
 #include <cmath>
 #include <cstdio>
@@ -270,6 +271,123 @@ static void LastTruck(Game& game)
 	std::printf("Last truck dispatched after ambush cleared, delivery at %.1f s\n",double(m.ticks-start)/60);
 }
 
+// Collapse a real sortie at the first bend. Survivors have to be given
+// new orders, reach home, earn reinforcements and join a larger second push.
+static void Repulse(Game& game, bool breakthrough)
+{
+	auto& m = game.mission;
+	auto& army = m.armies[0];
+	Plastik ledger(m);
+	m.ticks = 120*60;
+	m.difficulty = Difficulty::Normal;
+	m.participants = 14;
+	m.Construct(0,Structure::Barracks,{22,0,118});
+	army.plastik -= Cost(Structure::Barracks);
+	for (int i=0;i<6;++i)
+		PaidUnit(m,0,{},m.Ground({float(i*4)-10,0,104}));
+	auto& bot = m.commanders[0];
+	const auto step = [&] {
+		game.MissionStep(1.f/60);
+		ledger.Check(m);
+	};
+	step();
+	const auto first = bot.raid.units;
+	assert(std::popcount(first)==6 && bot.raid.enemy>=0);
+	for (int i=0;i<8*60;++i) step();
+	assert(bot.raid.units==first);
+	auto keep = first;
+	for (int i=0;i<4;++i) keep &= keep-1;
+	const auto hq = m.armies[unsigned(bot.raid.enemy)].Headquarters().building;
+	if (breakthrough) m.DamageBuilding(hq,130);
+	m.KillSelected(0,first^keep);
+	const int start = m.ticks;
+	const auto income = army.delivered;
+	for (int tick=0;tick<6*60 && bot.raid.enemy>=0;++tick) step();
+	if (breakthrough)
+	{
+		assert(bot.raid.units==keep && !bot.rally.Active(m.ticks));
+		for (int tick=0;tick<18*60 && bot.raid.units;++tick)
+		{
+			for (auto bits=keep;bits;bits&=bits-1)
+				if (m.roster[unsigned(std::countr_zero(bits))].order.structure==int(hq)) return;
+			step();
+		}
+		assert(!m.buildings[hq].health);
+		return;
+	}
+	assert(bot.raid.enemy<0 && !bot.raid.units);
+	for (auto bits=keep;bits;bits&=bits-1)
+	{
+		const auto& u = m.roster[unsigned(std::countr_zero(bits))];
+		const auto delta = u.order.goal-Map::Home(0);
+		assert(u.Alive() && u.order.structure<0 && dot(delta,delta)<48*48);
+	}
+	bool home = false;
+	while (!bot.raid.units && m.ticks<start+180*60)
+	{
+		step();
+		bool together = true;
+		for (auto bits=keep;bits;bits&=bits-1)
+		{
+			const auto delta = m.Position(std::countr_zero(bits))-Map::Home(0);
+			together &= dot(delta,delta)<48*48;
+		}
+		home |= together;
+	}
+	const int next = std::popcount(bot.raid.units);
+	std::printf("Repulse at 6, returned=%d, second wave=%d after %.1f s with %d PLASTIK collected\n",
+		int(home),next,double(m.ticks-start)/60,army.delivered-income);
+	assert(home && next>=8 && army.delivered>income && m.ticks-start>=20*60);
+	assert((bot.raid.units&keep)!=0 && ArmyReport(m,0).defenders>=2);
+}
+
+// Repeated attacks on a tower can exhaust a basic army. Check that even
+// a late Very Easy commander pays for both an upgrade and a mortar crew,
+// waits for the factory exit and sends that crew on the next assault.
+static void SiegeTraining(Game& game)
+{
+	auto& m = game.mission;
+	auto& army = m.armies[0];
+	Plastik ledger(m);
+	m.participants = 14;
+	m.difficulty = Difficulty::VeryEasy;
+	m.ticks = 600*60;
+	for (auto& body : m.map.tanks) body.actor->haul.automatic = false;
+	m.Construct(0,Structure::Barracks,{22,0,118});
+	army.plastik -= Cost(Structure::Barracks);
+	m.Construct(3,Structure::Tower,{108,0,26});
+	m.armies[3].plastik -= Cost(Structure::Tower);
+	PaidUnit(m,0,{VehicleKind::Bulldozer},{14,0,90});
+	for (int i=0;i<4;++i) PaidUnit(m,0,{},m.Ground({float(i*4)-10,0,104}));
+	const int upgrade = Recruitment{.upgrade=true}.Cost();
+	const int price = Spec(Rank::Mortar).price;
+	const int budget = 105+upgrade+price;
+	m.armies[1].plastik -= budget-army.plastik;
+	army.plastik = budget;
+	auto& bot = m.commanders[0];
+	bot.rally = {.minimum=6,.until=m.ticks+120*60,.failures=2,.enemy=3};
+	bot.raid.next = m.ticks+55*60;
+	bot.nextBuild = m.ticks+120*60;
+	auto& line = army.Site(Facility::Barracks);
+	bot.Update(m,0);
+	ledger.Check(m);
+	assert(line.Upgrading() && army.plastik==budget-upgrade);
+	bool paid = false, launched = false;
+	for (int tick=0;tick<100*60 && !launched;++tick)
+	{
+		game.MissionStep(1.f/60);
+		ledger.Check(m);
+		if (line.upgraded && !line.queue.empty() && line.queue.front().rank==Rank::Mortar)
+			paid = army.plastik==105;
+		for (auto bits=bot.raid.units;bits;bits&=bits-1)
+		{
+			const auto& u = m.roster[unsigned(std::countr_zero(bits))];
+			if (u.Actor().rank==Rank::Mortar && u.soldier->facility<0) launched = true;
+		}
+	}
+	assert(paid && launched);
+}
+
 bool CommanderCheck(Game& game, std::string_view name)
 {
 	if (name=="outpost" || name=="salvagepost") Outpost(game,name=="salvagepost");
@@ -277,6 +395,8 @@ bool CommanderCheck(Game& game, std::string_view name)
 	else if (name=="damageddepot") DamagedDepot(game);
 	else if (name=="reserve") Reserve(game);
 	else if (name=="lasttruck") LastTruck(game);
+	else if (name=="repulse" || name=="breakthrough") Repulse(game,name=="breakthrough");
+	else if (name=="siegeresponse") SiegeTraining(game);
 	else return false;
 	std::printf("%.*s passed\n",int(name.size()),name.data());
 	return true;

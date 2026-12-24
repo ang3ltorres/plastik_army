@@ -47,7 +47,7 @@ ArmyReport::ArmyReport(const Mission& m, unsigned side)
 		const auto at = u.Position();
 		if (i/Mission::squad!=side)
 		{
-			if ((u.tank && !u.tank->Combat()) || u.OutOfAmmo()) continue;
+			if ((u.tank ? !u.tank->Combat() : u.Actor().rank==Rank::Sweeper) || u.OutOfAmmo()) continue;
 			const float range = Distance(at,home);
 			if (u.tank && u.tank->Airborne())
 			{
@@ -73,7 +73,9 @@ ArmyReport::ArmyReport(const Mission& m, unsigned side)
 		if (u.pilot || u.ServiceGoal() || u.order.clearing || u.soldier->facility>=0 || u.OutOfAmmo() ||
 			(!u.tank && u.Actor().rank==Rank::Sweeper)) continue;
 		if (Distance(at,home)<60) ++defenders;
-		ready |= std::uint64_t{1}<<(i%Mission::squad);
+		const auto bit = std::uint64_t{1}<<(i%Mission::squad);
+		ready |= bit;
+		if (!u.tank && u.Actor().rank==Rank::Mortar) mortars |= bit;
 	}
 	for (const auto& site : m.armies[side].sites)
 	{
@@ -170,6 +172,7 @@ static unsigned RaidSide(const Mission& m, unsigned side, const Commander& bot)
 		if (side==i || m.armies[i].eliminated) continue;
 		const auto& hq = m.buildings[m.armies[i].Headquarters().building];
 		int risk = hq.health/15+int(Distance(Map::Home(side),hq.point)/30);
+		if (bot.rally.enemy==int(i) && hq.health>45) risk += 3*bot.rally.failures;
 		for (const auto& b : m.buildings)
 			if (b.Ready() && unsigned(b.side)==i && Defense(b.type) && Distance(hq.point,b.point)<65)
 				risk += b.type==Structure::Tower ? 4 : 2;
@@ -189,6 +192,7 @@ static int RaidTarget(const Mission& m, unsigned enemy, Vec3 corner)
 	{
 		const auto& b = m.buildings[i];
 		if (unsigned(b.side)!=enemy || !b.health || b.type==Structure::Wall || b.door || Distance(Map::Home(enemy),b.point)>70) continue;
+		if (b.type==Structure::HQ && b.health<=30) return int(i);
 		// Knock out the exposed guns and supply line before driving through
 		// them to reach HQ. Re-evaluate after every demolition.
 		const float priority = b.type==Structure::Depot ? 25.f : b.type==Structure::HQ ? 30.f :
@@ -205,24 +209,46 @@ struct RaidOrder
 	int target = -1;
 };
 
+static void ReviewRaid(const Mission& m, Commander& bot, unsigned side, const ArmyReport& report,
+	const Strategy& plan)
+{
+	auto& raid = bot.raid;
+	if (raid.enemy<0) return;
+	raid.units &= report.ready;
+	const auto& enemy = m.armies[unsigned(raid.enemy)];
+	const bool cutOff = !report.trucks || !m.armies[side].depotsBuilt;
+	const int left = std::popcount(raid.units);
+	const bool overrun = report.invaders>=std::max(3,std::popcount(report.ready)-left) ||
+		(cutOff && 2*report.invaders>report.defenders);
+	// An assault can still finish a damaged HQ. Otherwise, preserve the
+	// survivors once the formation has lost more than half its strength.
+	const int health = enemy.eliminated ? 0 : m.buildings[enemy.Headquarters().building].health;
+	const bool breakthrough = health<=30 || (health+45<=raid.initialHealth && left>=2);
+	const bool broken = 2*left<raid.strength && !breakthrough;
+	if (!enemy.eliminated && !overrun && !broken && left && m.ticks<raid.end) return;
+
+	if (enemy.eliminated) bot.rally = {};
+	else if (broken || !left || m.ticks>=raid.end)
+	{
+		auto& rally = bot.rally;
+		rally.failures = std::min(3,rally.failures+1);
+		rally.enemy = raid.enemy;
+		// Set a real troop target. Let the normal minimum take over again
+		// if a poor economy cannot support a large wave indefinitely.
+		const int limit = std::min(16,plan.formation-2);
+		rally.minimum = std::min(limit,std::max(raid.strength+2,plan.assault+2*rally.failures));
+		rally.until = m.ticks+60*(95+4*plan.reaction);
+		bot.nextRecruit = bot.nextVehicle = m.ticks;
+	}
+	raid = {.next=m.ticks+60*(enemy.eliminated ? 10 : 28)};
+}
+
 static RaidOrder DirectRaid(Mission& m, Commander& bot, unsigned side, const ArmyReport& report,
 	const Strategy& plan, int age)
 {
 	auto& raid = bot.raid;
 	const int available = std::popcount(report.ready);
-	if (raid.enemy>=0)
-	{
-		raid.units &= report.ready;
-		const bool cutOff = !report.trucks || !m.armies[side].depotsBuilt;
-		const bool overrun = report.invaders>=std::max(3,available-std::popcount(raid.units)) ||
-			(cutOff && 2*report.invaders>report.defenders);
-		const bool won = m.armies[unsigned(raid.enemy)].eliminated;
-		if (won || overrun || !raid.units || m.ticks>=raid.end)
-		{
-			bot.regroupUntil = m.ticks+60*(won ? 10 : 32);
-			raid = {.next=bot.regroupUntil};
-		}
-	}
+	ReviewRaid(m,bot,side,report,plan);
 	const auto assembly = [&](unsigned enemy) {
 		const auto home = Map::Home(side);
 		const auto other = Map::Home(enemy);
@@ -232,12 +258,21 @@ static RaidOrder DirectRaid(Mission& m, Commander& bot, unsigned side, const Arm
 	};
 	if (raid.enemy<0)
 	{
-		const int guards = std::max(1,plan.garrison-report.flanks[0].tower-report.flanks[1].tower);
-		if (report.invaders || m.ticks<raid.next || age<plan.advance || available<plan.assault+guards) return {};
+		const bool regroup = bot.rally.Active(m.ticks);
+		const int guards = std::max(regroup ? 2 : 1,plan.garrison-report.flanks[0].tower-report.flanks[1].tower);
+		const int minimum = regroup ? bot.rally.minimum : plan.assault;
+		if (report.invaders || m.ticks<raid.next || age<plan.advance || available<minimum+guards) return {};
 		const unsigned enemy = RaidSide(m,side,bot);
 		if (enemy==side) return {};
 		raid.enemy = int(enemy);
-		raid.units = Closest(m,side,report.ready,available-guards,assembly(enemy));
+		const auto point = assembly(enemy);
+		// Leave the home guard behind without stranding the only mortar
+		// at its factory when the next wave needs it to outrange towers.
+		const auto support = Closest(m,side,report.mortars,1,point);
+		raid.units = support | Closest(m,side,report.ready & ~support,available-guards-std::popcount(support),point);
+		raid.strength = std::popcount(raid.units);
+		raid.initialHealth = m.buildings[m.armies[enemy].Headquarters().building].health;
+		bot.rally.until = 0;
 		raid.gather = m.ticks+60*24;
 		raid.end = m.ticks+60*100;
 	}
@@ -276,7 +311,7 @@ static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy
 	const auto raid = DirectRaid(m,bot,side,report,plan,age);
 	const Squad local = report.ready & ~bot.raid.units;
 	const int available = std::popcount(local);
-	const bool protect = !threatened && escort.amount && available>2;
+	const bool protect = !threatened && !bot.rally.Active(m.ticks) && escort.amount && available>2;
 	const int defend = threatened ? std::min(available,report.invaders*2+1) : std::min(available,plan.garrison);
 	const auto guards = Closest(m,side,local,defend,threatened ? m.Position(report.threat) : home);
 	int line = 0, wing = 0, base = 0;

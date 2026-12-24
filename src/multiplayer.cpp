@@ -182,9 +182,12 @@ static unsigned Checksum(const Mission& m)
 	{
 		add(unsigned(bot.raid.units)); add(unsigned(bot.raid.units>>32)); add(unsigned(bot.raid.enemy));
 		add(unsigned(bot.raid.gather)); add(unsigned(bot.raid.end)); add(unsigned(bot.raid.next));
+		add(unsigned(bot.raid.strength)); add(unsigned(bot.raid.initialHealth));
+		add(unsigned(bot.rally.minimum)); add(unsigned(bot.rally.until));
+		add(unsigned(bot.rally.failures)); add(unsigned(bot.rally.enemy));
 		add(unsigned(bot.nextThink)); add(unsigned(bot.nextSquads)); add(unsigned(bot.nextBuild));
 		add(unsigned(bot.nextRecruit)); add(unsigned(bot.nextVehicle)); add(unsigned(bot.nextTrap));
-		add(unsigned(bot.regroupUntil)); add(unsigned(bot.nextSurvey)); add(unsigned(bot.supplyReserve));
+		add(unsigned(bot.nextSurvey)); add(unsigned(bot.supplyReserve));
 		add(bot.infantryOrders); add(bot.vehicleOrders); add(bot.doctrine);
 	}
 	for (const auto& army : m.armies)

@@ -123,6 +123,8 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | lane | Two waiting trucks, possession from the far end, collapse after credit, a rotated depot with both ramps blocked and a single-ramp return |
 | depots | HQ and enemy rejection, loss on approach, manual control, topping up from a yard object, replacement depot and AI recovery |
 | spill | Destroy a full truck, recover its 145 plastik in two trips, then check a partial wreck merging into an existing pile |
+| repulse, breakthrough | Break a six-member squad at the bend. Check that survivors return, the army earns reinforcements and eight march together. Repeat with the target HQ at 20 HP and check the finishing order. |
+| siegeresponse | Check that even a Very Easy opponent pays for a Super Barracks and a mortar after repeated losses, and waits until the crew exits before counting it in the next sortie. |
 | blackout, damageddepot | Test a 154/155 PLASTIK cutoff with a reserved tower and a queued recruit, then the exact cost of restoring a damaged half-built depot with a new worker and truck. Verify the next real delivery. |
 | reserve, lasttruck | Preserve a 105 PLASTIK replacement budget while repairing a barracks, and hold the last truck purchase until the HQ exit is safe. |
 | outpost, salvagepost | Check forward depots beside a dog bowl and eight separate stains. Require normal costs, two real deliveries and ledger balance. Also cover sufficient local stock, insufficient funds, a rival reservation, a sealed route, a hostile tank and an inaccessible nearest chip. |
@@ -143,7 +145,7 @@ xvfb-run -a sh -ec '
   done'
 ```
 
-`battle` runs four AI teams and remains an observer even after Green falls. Each simulated minute and the final tick report army size, training, economy, deliveries, kills, hold time, active factories, upgrades, defenses, trucks, Half-tracks and Dumdums by side. These are snapshots. Units lost between samples can be missed. `idle` and `attack` exercise a human side with scripted behavior. The numeric difficulty is 0 through 4, followed by the seed. Use several seeds and record the winner, best hold, time, trucks left and deliveries. A timeout with a unique leader is a valid outcome. Simulation throughput excludes normal frame presentation.
+`battle` observes all four commanders even after Green falls. The report includes elapsed ticks, HQ health, elimination, units, purchases, equipment, deliveries and defenses. Use `./mission_check battle 2 731 --csv 40` for a per-second trace with a 40-minute diagnostic limit. `idle` and `attack` exercise scripted human opposition. The numeric difficulty is 0 through 4, followed by the seed. Compare several seeds and record surviving teams, first losses, squad sizes, deliveries through remote depots and final HQ health. A trace with multiple survivors ends inconclusively. Only HQ elimination settles a battle. Simulation throughput excludes normal frame presentation.
 
 ## LAN
 

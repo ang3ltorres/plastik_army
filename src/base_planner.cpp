@@ -366,6 +366,9 @@ static bool Develop(Mission& m, unsigned side, const ArmyReport& report, const S
 	// the opposite approach. Replace the lost side even after a rebuild.
 	if (!towers && age>=55 && spare>=Cost(Structure::Tower))
 		if (GuardFlank(m,side,Structure::Tower,0)) return true;
+	// Cover the base and keep the last production line running before
+	// putting a thin reserve into optional facilities and more sandbags.
+	if (m.commanders[side].rally.Active(m.ticks) && spare<180) return false;
 	if (report.fighters>=4 && age>=plan.advance && spare>=65 && !report.Has(Structure::AmmoTent))
 		if (Place(m,side,Structure::AmmoTent,-12,32)) return true;
 	if (barracks==1 && spare>=(skill<Difficulty::Normal ? 330 : 180) && age>=35)
@@ -435,10 +438,23 @@ static bool Available(const ProductionSite& site, const Strategy& plan, int spar
 		!site.Upgrading() && site.production<=float(plan.reaction)));
 }
 
+static bool FacingTowers(const Mission& m, const Commander& bot, int age)
+{
+	const int enemy = bot.rally.enemy;
+	if (enemy<0 || bot.rally.failures<2 || m.armies[unsigned(enemy)].eliminated) return false;
+	if (age<(m.difficulty==Difficulty::VeryEasy ? 420 : 210)) return false;
+	const auto home = Map::Home(unsigned(enemy));
+	return std::ranges::any_of(m.buildings,[&](const Building& b) {
+		const auto delta = b.point-home;
+		return b.side==enemy && b.type==Structure::Tower && b.Ready() && dot(delta,delta)<75*75;
+	});
+}
+
 static void TrainForces(Mission& m, Commander& bot, unsigned side, const Strategy& plan, ArmyReport& report, int age, int reserve)
 {
 	auto& force = m.armies[side];
 	const bool attacking = age>=plan.advance && !report.invaders;
+	const bool rebuilding = bot.rally.Active(m.ticks) && report.fighters<bot.rally.minimum+plan.garrison;
 	const auto spare = [&] { return force.plastik-reserve; };
 	// Count accepted orders immediately. Another factory on this same tick
 	// must see the new balance, composition and reserved population slot.
@@ -447,15 +463,31 @@ static void TrainForces(Mission& m, Commander& bot, unsigned side, const Strateg
 		report.Count(card);
 		return true;
 	};
+	// Two failed pushes against towers justify saving for a mortar. Even
+	// the slowest commander can buy the real technology after seven minutes.
+	// Release any waiting funds when the rally expires or HQ is threatened.
+	if (attacking && report.fighters>=5 && !report.roles[unsigned(Rank::Mortar)] &&
+		force.HasBarracks() && FacingTowers(m,bot,age))
+	{
+		const Recruitment mortar{.rank=Rank::Mortar};
+		const auto counter = report.upgrades ? mortar : Recruitment{.upgrade=true};
+		for (auto& site : force.sites)
+			if (site.queue.empty() && site.Offers(counter) && train(site,counter)) break;
+		if (bot.rally.Active(m.ticks) && !report.roles[unsigned(Rank::Mortar)])
+			reserve += report.upgrades ? mortar.Cost() : counter.Cost();
+	}
 	const bool needMedic = report.wounded>=2 ||
-		(m.difficulty>=Difficulty::Normal && report.guns && report.fighters>=7 && age>=120);
+		(!rebuilding && m.difficulty>=Difficulty::Normal && report.guns && report.fighters>=7 && age>=120);
 	if (needMedic && !report.medics && spare()>=120)
 		for (auto& site : force.sites)
 			if (site.built && site.type==Facility::Garage && site.queue.empty() && train(site,{VehicleKind::Medic})) break;
 
 	// Keep a line producing basic troops while the first upgrade is underway.
 	// Additional specialist lines are worthwhile only with sustained income.
-	if (m.difficulty>=Difficulty::Easy && age>=(m.difficulty==Difficulty::Easy ? 155 : 68) &&
+	const bool canUpgrade = !rebuilding || std::ranges::count_if(force.sites,[](const ProductionSite& site) {
+		return site.built && site.type==Facility::Barracks && !site.Upgrading();
+	})>1;
+	if (canUpgrade && m.difficulty>=Difficulty::Easy && age>=(m.difficulty==Difficulty::Easy ? 155 : 68) &&
 		report.fighters>=4 && spare()>=(report.upgrades ? 475 : 125))
 		for (auto& site : force.sites)
 			if (site.type==Facility::Barracks && site.built && !site.upgraded && site.queue.empty() &&
@@ -466,7 +498,7 @@ static void TrainForces(Mission& m, Commander& bot, unsigned side, const Strateg
 	const bool secure = !report.invaders && report.trucks>=2 && report.upgrades &&
 		report.guns>=2 && report.fighters>=9 && age>=155;
 	const int garageBudget = report.superGarages ? 800 : secure ? 125 : 255;
-	if (m.difficulty>=Difficulty::Easy && age>=100 && report.fighters>=7 && report.guns && spare()>=garageBudget)
+	if (!rebuilding && m.difficulty>=Difficulty::Easy && age>=100 && report.fighters>=7 && report.guns && spare()>=garageBudget)
 		for (auto& site : force.sites)
 			if (site.type==Facility::Garage && site.built && !site.upgraded && site.queue.empty() &&
 				train(site,{.upgrade=true,.upgradeSite=Facility::Garage})) break;
@@ -505,7 +537,7 @@ static void TrainForces(Mission& m, Commander& bot, unsigned side, const Strateg
 				bot.nextVehicle = m.ticks+plan.armor*60;
 			}
 		}
-	const bool recruit = m.ticks>=bot.nextRecruit;
+	const bool recruit = rebuilding || m.ticks>=bot.nextRecruit;
 	for (auto& site : force.sites)
 	{
 		if (!mobilize() || !force.HasSlot() || (!recruit && spare()<150)) break;
@@ -656,10 +688,12 @@ void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strategy& plan
 			return;
 		}
 		const bool threatened = report.invaders || report.flanks[0].air || report.flanks[1].air;
-		if (!threatened && report.trucks<plan.trucks && (age<540 || report.trucks==1) && !report.escort &&
+		const bool rebuilding = bot.rally.Active(m.ticks) && force.plastik<300;
+		if (!threatened && report.trucks<plan.trucks && (!rebuilding || report.trucks<2) &&
+			(age<540 || report.trucks==1) && !report.escort &&
 			force.plastik>125 && force.plastik>=safety+replacement)
 			m.Purchase(id,VehicleKind::Truck,hq.rally);
-		else if (!threatened && report.dozers==1 && age>=35 && (force.plastik>=360 ||
+		else if (!threatened && !rebuilding && report.dozers==1 && age>=35 && (force.plastik>=360 ||
 			(m.difficulty>=Difficulty::Normal && age>=175 && force.plastik>=240)))
 			m.Purchase(id,VehicleKind::Bulldozer,hq.rally);
 	}

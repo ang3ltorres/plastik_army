@@ -580,3 +580,9 @@ A paid tower and recruit now stay intact with 154 available and fund a complete 
 ### 2026-12-24 · Private source repositories
 
 Created private `main` branches for the game and simplegl. The library’s source history omits the private Comic Sans and Sarge fixtures. Their original bytes and branches remain on the workstation. The library accepts a local proportional TTF and passed seven tests locally and six in a source-only build with DejaVu Sans. A clean game checkout builds and provides `--help`. Tested configuring again with `PLASTIK_ASSET_DIR` pointing at the existing media, staging 81 runtime inputs and launching the game muted under Xvfb. Verified the briefing, command mode, Sarge view, return, pause and resume in screenshots. The external door conversion produced the same GLB as the staged one.
+
+### 2026-12-24 · Regrouping and siege response
+
+Tracked actual assault members, remembered setbacks and raised the next wave target. A nearly destroyed enemy HQ gets a finishing push. Two failed assaults against towers make a Super Barracks and mortar worth saving for. The controlled retreat brought survivors home, collected 667 PLASTIK and launched eight fighters in place of six. The siege exercise paid for the 125 upgrade and 90 crew.
+
+All 94 Release cases and the 7,201 and 4,801 tick LAN runs passed. In 40 matched battles the median launch grew from eight to nine fighters. Completed waves that kept going for over 20 s after losing at least half their fighters fell from 84 to nine. All 40 battles resolved. Of 20 additional Very Easy runs, 19 finished within the 40-minute observation window. Extending seed 181 gave Tan a victory at 43:43. An economic trace on seed 333 also caught Blue losing its last builder and depot close together, leaving a five-PLASTIK shortfall. Check this when improving defense.
