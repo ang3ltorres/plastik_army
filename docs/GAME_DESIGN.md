@@ -115,6 +115,8 @@ Press **B** and point at the middle of three finished, aligned sections of your 
 
 Only the owning team can cross. An approaching soldier or ground vehicle triggers the door from either side. The lane clears on the first tick, while the panels slide for 0.6 seconds. A straight door opens 8.8 m wide. It stays open for another 0.9 seconds once the lane clears. Bullets can pass through an open lane in either direction. The posts always stop shots. At full strength the door has 120 HP and holds 60 PLASTIK including the three wall sections. Destroying it frees all three cells.
 
+Commanders shield guard towers with angled walls. Vehicles keep lanes through the yard and out to the hill. The first positions cover threatened approaches, with longer wings on higher difficulties where space allows. A commander can spend 12 PLASTIK to close a breach between surviving sections after a raid.
+
 ## Field support
 
 Select a bulldozer and press **E** for the small tent with brass markings or **T** for the large tent with white crosses. Both have an 11 m radius. E still boards or leaves a vehicle during direct control. The gold ring covers friendly troops, armed vehicles, crews and aircraft overhead. Clinics serve troops and vehicles near the ground. Only finished structures provide service. Overlapping zones never double the refill rate.

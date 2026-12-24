@@ -59,6 +59,7 @@ xvfb-run -a python3 tools/check_mission.py dumdum
 xvfb-run -a python3 tools/check_mission.py expansion
 xvfb-run -a python3 tools/check_mission.py perimeter
 xvfb-run -a python3 tools/check_mission.py flanks
+xvfb-run -a python3 tools/check_mission.py towercover
 xvfb-run -a python3 tools/check_mission.py encircled
 xvfb-run -a python3 tools/check_mission.py diamond
 xvfb-run -a python3 tools/check_mission.py blockade
@@ -101,6 +102,7 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | contacts | 2,688 straight approaches, 72 glancing approaches, 12 wall runs and 112 owner or enemy vehicle crossings in four orientations |
 | missiles, sights, colors | Airborne fire, moving targets, cover, projected impact and all four armies' paint masks |
 | hill, routes, minimap, walls | Gate opening, construction race, win condition, reference BFS, map clicks, sandbag lines |
+| towercover | All four bases, ground fire blocked and tower sight clear, center and flank routes, one 12-PLASTIK replacement after a breach and a full material recount |
 | expansion, perimeter, raid | Transfer surplus from idle teams, check simultaneous production and independent defenses, then follow an early raiding party to a rival base and back |
 | workshop | Regular and upgraded garages, duplicate and premature orders, group eligibility, refunds, helicopter access, crew and upgrade debris |
 | dumdum, scorch | Timed demolition, manual detonation, flamethrower range, a clustered enemy pair, friendly immunity, possession, loadout and salvage |
@@ -151,7 +153,7 @@ SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_lan.py
 PLASTIK_TEST_CREW=1 SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_lan.py
 ```
 
-These run eight independent muted processes on loopback using protocol `0x4b4f5431`. Each team queues a diagonal wall, upgrades it to a door and checks the surviving doors after the first army loses its HQ. The 7,201-tick match verifies that teammates can change Auto-Repair without dropping a build queue. It includes order ownership, cancellation, competing requests, combat, shared dozer sites, simulated fire against four unfinished barracks, enemy cancellation rejection, queued wall refunds, automatic completion of an unqueued wall after the Green barracks, a teammate training from the second barracks, a shared rally across two barracks and HQ, rapid grouped orders and cancellation, defense control and elimination of the host team. The 4,801-tick crew test covers Scorch, a pair of dueling pillboxes, a Half-track and a Dumdum. It uses two helicopters with four occupants each. It rejects a duplicate Super garage upgrade and an early Dumdum order while accepting the following Half-track. It verifies that both factions also route a wounded soldier into clinic range and restore full HP. It checks that both teams combine piles worth 12 and 88 into one load, with cargo checks at 12, 83 and 100. It also covers crew and helicopter refills, an empty infantryman running to a tent on each side, and door grunts firing rifles after requesting bazookas. Test physical machines independently. Late join cost grows with the length of command history.
+These run eight independent muted processes on loopback using protocol `0x4b4f5432`. Each team queues a diagonal wall, upgrades it to a door and checks the surviving doors after the first army loses its HQ. The 7,201-tick match verifies that teammates can change Auto-Repair without dropping a build queue. It includes order ownership, cancellation, competing requests, combat, shared dozer sites, simulated fire against four unfinished barracks, enemy cancellation rejection, queued wall refunds, automatic completion of an unqueued wall after the Green barracks, a teammate training from the second barracks, a shared rally across two barracks and HQ, rapid grouped orders and cancellation, defense control and elimination of the host team. The 4,801-tick crew test covers Scorch, a pair of dueling pillboxes, a Half-track and a Dumdum. It uses two helicopters with four occupants each. It rejects a duplicate Super garage upgrade and an early Dumdum order while accepting the following Half-track. It verifies that both factions also route a wounded soldier into clinic range and restore full HP. It checks that both teams combine piles worth 12 and 88 into one load, with cargo checks at 12, 83 and 100. It also covers crew and helicopter refills, an empty infantryman running to a tent on each side, and door grunts firing rifles after requesting bazookas. Test physical machines independently. Late join cost grows with the length of command history.
 
 ## Render and interaction checks
 
