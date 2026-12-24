@@ -164,7 +164,6 @@ static void Blackout(Game& game)
 	Plastik ledger(m);
 	m.ticks = 90*60;
 	m.participants = 14;
-	m.difficulty = Difficulty::Normal;
 	for (auto& bot : m.commanders) bot.nextThink = 300*60;
 	m.Construct(0,Structure::Barracks,{22,0,118});
 	army.plastik -= Cost(Structure::Barracks);
@@ -283,7 +282,6 @@ static void Reserve(Game& game, std::string_view loss)
 	auto& army = m.armies[0];
 	Plastik ledger(m);
 	m.participants = 14;
-	m.difficulty = Difficulty::Normal;
 	m.ticks = 240*60;
 	m.roster[3].tank->haul.automatic = false;
 	PaidUnit(m,0,{VehicleKind::Bulldozer},{14,0,102});

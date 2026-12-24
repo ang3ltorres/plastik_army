@@ -49,7 +49,19 @@ def recovery(army):
                 waves=waves, flanking=flank, regroups=rallies, alerts=alerts)
 
 
-def play(game, level, seed, minutes=40):
+setbacks = ("blackout", "reserve", "dualloss", "lostroute", "lostconvoy", "lostcolumn")
+
+
+def play(game, level, seed, minutes=40, check_setbacks=False):
+    # Apply the same six losses to each difficulty before letting the AI
+    # fight normally. Each controlled start has its own treasury assertions.
+    if check_setbacks:
+        for name in setbacks:
+            case = subprocess.run([game, name, str(level), str(seed)], cwd=build,
+                                  capture_output=True, text=True)
+            if case.returncode:
+                raise RuntimeError(f"{name} failed at difficulty {level}, seed {seed}\n{case.stderr}")
+
     # Each process owns a separate game and a 60 Hz conservation check.
     result = subprocess.run([game, "battle", str(level), str(seed), "--csv", str(minutes)],
                             cwd=build, capture_output=True, text=True)
@@ -127,6 +139,8 @@ if __name__ == "__main__":
     parser.add_argument("--seeds", type=int, nargs="+", default=[123, 333, 731])
     parser.add_argument("--jobs", type=int, default=2)
     parser.add_argument("--minutes", type=int, default=40, help="Simulation cutoff, from 1 to 240 minutes")
+    parser.add_argument("--setbacks", action="store_true",
+                        help="Check six supply losses before each match")
     parser.add_argument("--out", type=Path, help="Save one CSV row per team per battle")
     args = parser.parse_args()
     if not 1 <= args.minutes <= 240:
@@ -135,10 +149,13 @@ if __name__ == "__main__":
     results = []
     with ThreadPoolExecutor(args.jobs) as pool:
         for level in args.levels:
-            matches = [pool.submit(play, game, level, seed, args.minutes) for seed in args.seeds]
+            matches = [pool.submit(play, game, level, seed, args.minutes, args.setbacks)
+                       for seed in args.seeds]
             rows = [row for match in matches for row in match.result()]
             report(level, rows)
             results.extend(rows)
+    if args.setbacks:
+        print(f"Passed {len(setbacks)*len(args.seeds)*len(args.levels)} supply recovery cases")
     if args.out:
         with args.out.open("w", newline="") as output:
             writer = csv.DictWriter(output, fieldnames=results[0])

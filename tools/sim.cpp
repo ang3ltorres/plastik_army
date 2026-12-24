@@ -1887,6 +1887,9 @@ int main(int argc, char** argv)
 	assert(!game.music && !game.battlefield.enabled && game.impacts[0].clear.empty());
 	auto& m = game.mission;
 	game.Start(argc>=4 ? unsigned(std::strtoul(argv[3],nullptr,10)) : 100);
+	const int difficulty = argc>2 ? std::atoi(argv[2]) : int(Difficulty::Normal);
+	if (difficulty<0 || difficulty>=int(std::size(difficulties))) return 2;
+	m.difficulty = Difficulty(difficulty);
 	m.participants=15;
 	if (argc==1 || std::string_view(argv[1])=="core")
 	{
@@ -1975,9 +1978,6 @@ int main(int argc, char** argv)
 		std::fprintf(stderr,"Unknown test case %s\n",argv[1]);
 		return 2;
 	}
-	const int difficulty = argc>2 ? std::atoi(argv[2]) : int(Difficulty::Normal);
-	if (difficulty<0 || difficulty>=int(std::size(difficulties))) return 2;
-	m.difficulty = Difficulty(difficulty);
 	m.participants = mode=="battle" ? 0 : 1;
 	if (mode=="battle")
 	{
