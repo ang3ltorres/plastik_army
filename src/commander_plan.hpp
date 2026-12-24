@@ -64,4 +64,13 @@ struct ArmyReport
 	bool Has(Structure type) const { return Planned(type)>0; }
 };
 
+struct ExitPlan
+{
+	int wall = -1;
+	bool retrofit{}, shortcut{};
+	simplegl::Vec3 entry{};
+};
+
+void RecoverBudget(Force& army, int need, int slots);
+bool RestoreExit(Mission& m, unsigned side, const ArmyReport& report, ExitPlan& exit);
 void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strategy& plan, ArmyReport& report, int age);

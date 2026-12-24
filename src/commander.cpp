@@ -408,7 +408,19 @@ void Commander::Update(Mission& m, unsigned side)
 	nextThink = m.ticks+plan.reaction*60;
 	if (age<plan.firstOrder) return;
 	ArmyReport report(m,side);
-	ProduceArmy(m,*this,side,plan,report,age);
+	ExitPlan exit;
+	if (!RestoreExit(m,side,report,exit)) ProduceArmy(m,*this,side,plan,report,age);
 	SendRepairCrews(m,side);
 	if (m.ticks>=nextSquads || report.invaders) DirectArmy(m,*this,side,plan,report,age);
+	if (exit.wall<0 || unsigned(m.buildings[unsigned(exit.wall)].side)==side) return;
+	// Hostile walls cannot be upgraded. Concentrate a local fire team
+	// on one section at a time until the vehicle route is clear.
+	auto team = Closest(m,side,report.ready,4,exit.entry);
+	for (;team;team&=team-1)
+	{
+		auto& u = m.roster[side*Mission::squad+unsigned(std::countr_zero(team))];
+		u.order = {exit.entry};
+		u.order.structure = exit.wall;
+	}
+	nextSquads = 0;
 }

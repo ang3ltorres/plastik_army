@@ -17,6 +17,11 @@ static bool BlocksExit(const Building& site, const Building& obstacle)
 		const auto d = obstacle.point-pad;
 		return std::max(std::abs(d.x),std::abs(d.z))<clearance;
 	};
+	if (site.type==Structure::Door)
+	{
+		const auto normal = WallGrid::Direction((site.facing+2)%8);
+		return blocked(site.point+normal*10) || blocked(site.point-normal*10);
+	}
 	if (site.type==Structure::Depot)
 	{
 		const auto deck = site.point+front*4;
@@ -41,8 +46,9 @@ static bool LeavesRoadsOpen(const Mission& m, const Building& candidate)
 	for (const auto& [id,job] : m.projects)
 	{
 		if (int(job.side)!=candidate.side) continue;
+		const auto facing = job.type==Structure::Door ? job.turns : Facing(job.side,job.turns);
 		for (unsigned i=0;i<job.sections;++i)
-			if (blocked({job.Section(i),candidate.side,job.type,Facing(job.side,job.turns)})) return false;
+			if (blocked({job.Section(i),candidate.side,job.type,facing})) return false;
 	}
 	return true;
 }
@@ -72,7 +78,8 @@ static bool EnclosesRoad(const Mission& m, const Construction& site)
 		for (int x=0;x<width;++x)
 		{
 			const int gx = column+x-radius, gz = row+z-radius;
-			if (gx>=0 && gx<grid.width && gz>=0 && gz<grid.height && !grid.blocked[unsigned(gz*grid.width+gx)])
+			if (gx>=0 && gx<grid.width && gz>=0 && gz<grid.height &&
+				!grid.Blocked(unsigned(gz*grid.width+gx),Access(Team(site.side))))
 				tiles[unsigned(z*width+x)] = Open;
 		}
 	const auto block = [&](const Construction& job, Tile mark) {
@@ -345,9 +352,9 @@ static void TrainForces(Mission& m, Commander& bot, unsigned side, const Strateg
 	}
 }
 
-// A team with neither income nor cash can still have paid orders. Reclaim
+// A trapped team or one without income can still have paid orders. Reclaim
 // the least work first, and only when the entire supply line can be restored.
-static void RecoverBudget(Force& army, int need, int slots)
+void RecoverBudget(Force& army, int need, int slots)
 {
 	int available = army.FreeSlots();
 	if (army.plastik>=need && available>=slots) return;

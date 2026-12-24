@@ -3137,6 +3137,141 @@ static void Perimeter(Game& game)
 	}
 }
 
+// A debug wall can surround the whole base before its first dozer exists.
+// Charge the fixture to the other banks so every tick still totals 12,720.
+static void Encircled(Game& game, unsigned side, bool diagonal, bool hostile, bool broke)
+{
+	auto& m = game.mission;
+	Plastik balance(m);
+	const auto home = Map::Home(side);
+	const auto f = Front(Facing(side,0)), r = Front(Facing(side,1));
+	const auto owner = hostile ? side^1 : side;
+	// Start with the nearby toys exhausted. A successful trip must
+	// collect outside and return through the new door.
+	for (auto& source : game.map.yard.resources)
+		if (dot(source.point-home,source.point-home)<65*65)
+		{
+			m.armies[side^1].plastik += source.remaining;
+			source.remaining = 0;
+			game.map.physics.remove_kinematic_box(source.body);
+		}
+	const auto center = home+r*2;
+	const std::array<Vec3,4> corners = diagonal ?
+		std::array<Vec3,4>{center+f*36,center+r*36,center-f*32,center-r*36} :
+		std::array<Vec3,4>{center+f*28+r*32,center+f*28-r*32,center-f*24-r*32,center-f*24+r*32};
+	unsigned donor = 0;
+	for (unsigned i=0;i<4;++i)
+	{
+		const auto run = m.PlanWall(owner,corners[i],corners[(i+1)%4]);
+		for (unsigned j=0;j<run.sections;++j)
+		{
+			const auto at = run.Section(j);
+			while (donor==side || m.armies.at(donor).plastik<2*Cost(Structure::Wall)) ++donor;
+			m.armies[donor].plastik -= Cost(Structure::Wall);
+			assert(!m.FootprintError(int(owner),at,Structure::Wall));
+			m.Construct(owner,Structure::Wall,at,run.turns);
+		}
+	}
+	m.RefreshRoutes();
+	auto& army = m.armies[side];
+	if (broke)
+	{
+		m.armies[side^1].plastik += army.plastik;
+		army.plastik = 0;
+	}
+	balance.Check(m);
+	const auto connected = [&] {
+		const auto pass = Access(Team(side));
+		auto& grid = m.tracks;
+		const auto inside = grid.Index(grid.NearestOpen(home+f*6,pass));
+		return grid.Distances(inside,pass)[unsigned(grid.Index(f*-78))]<10000;
+	};
+	assert(!connected());
+	m.participants = 15u^(1u<<side);
+	m.difficulty = Difficulty::Normal;
+	int ordered = 0, opened = 0;
+	bool crossed = false, focused = false;
+	for (int i=0;i<60*95;++i)
+	{
+		Step(game,1);
+		balance.Check(m);
+		const auto jobs = std::ranges::count_if(m.projects,[](const auto& item){ return item.second.type==Structure::Door; });
+		assert(jobs+m.doors.size()<=1);
+		if (jobs && !ordered) ordered = m.ticks;
+		if (!opened && m.ticks%30==0 && connected()) opened = m.ticks;
+		for (const auto& u : std::span(m.roster).subspan(side*Mission::squad,Mission::squad))
+		{
+			if (!u.Alive()) continue;
+			if (u.order.structure>=0 && m.buildings[unsigned(u.order.structure)].type==Structure::Wall) focused = true;
+			if (u.tank && u.tank->Collector() && dot(u.Position()-home,u.Position()-home)>48*48) crossed = true;
+		}
+		if (opened && (hostile || broke || (crossed && army.trips))) break;
+	}
+	std::fprintf(stderr,"Side %u order %d exit %d doors %zu focused %d crossed %d trips %d\n",
+		side,ordered,opened,m.doors.size(),focused,crossed,army.trips);
+	assert(opened);
+	if (hostile || broke)
+	{
+		assert(!ordered && m.doors.empty() && (!hostile || focused));
+		if (broke) assert(std::ranges::count_if(m.buildings,[](auto& b){return !b.health;})<=3);
+		return;
+	}
+	assert(ordered && m.doors.size()==1 && crossed && army.trips);
+	const auto& gate = m.buildings[m.doors.begin()->first];
+	assert(unsigned(gate.side)==side && bool(gate.facing%2)==diagonal);
+	game.Draw();
+}
+
+// An open perimeter is not an emergency. Keep a short barricade intact,
+// and buy a shortcut through a long detour only after securing supplies.
+static void Shortcut(Game& game)
+{
+	auto& m = game.mission;
+	Plastik balance(m);
+	auto& army = m.armies[0];
+	auto& bank = army.plastik;
+	m.participants = 14;
+	auto& bot = m.commanders[0];
+	auto& other = m.armies[1].plastik;
+	auto build = [&](Vec3 p, Structure type) {
+		assert(m.CanBuild(0,p,type));
+		m.Construct(0,type,p);
+		bank -= Cost(type);
+	};
+	for (auto& body : m.map.tanks) body.actor->haul.automatic = false;
+	const Vec3 start{0,0,120};
+	auto& worker = *m.Deploy(0,{VehicleKind::Bulldozer},start,start);
+	bank -= Recruitment{VehicleKind::Bulldozer}.Cost();
+	build({-18,0,114},Structure::Barracks);
+	for (int x=-2;x<=6;x+=4) build({float(x),0,98},Structure::Wall);
+	m.RefreshRoutes();
+	const auto check = [&] {
+		ExitPlan exit;
+		return RestoreExit(m,0,ArmyReport(m,0),exit);
+	};
+	assert(bank>=200 && !check());
+	for (int x=-34;x<=34;x+=4)
+		if (x<-2 || x>6) build({float(x),0,98},Structure::Wall);
+	m.RefreshRoutes();
+	assert(bank<200 && !check() && !worker.work);
+	other -= 200;
+	bank += 200;
+	m.ticks = 10*60;
+	const int before = bank;
+	bot.Update(m,0);
+	const auto id = worker.work;
+	assert(id && m.projects.at(id).type==Structure::Door && bank==before-Cost(Structure::Door));
+	worker.LeaveWork();
+	assert(check() && worker.work==id && bank==before-Cost(Structure::Door));
+	m.participants = 15;
+	for (int i=0;i<1200 && worker.work;++i)
+	{
+		Step(game,1);
+		balance.Check(m);
+	}
+	assert(m.doors.size()==1 && !check() && m.projects.empty());
+}
+
 // Isolate the last investment of a well-equipped base. Give the planner
 // a full production report but use actual funds, builders and terrain.
 static void Flanks(Game& game)
@@ -3601,6 +3736,11 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="recoil") Recoil(game);
 	else if (name=="expansion") Expansion(game);
 	else if (name=="perimeter") Perimeter(game);
+	else if (name=="encircled") Encircled(game,1,false,false,false);
+	else if (name=="diamond") Encircled(game,3,true,false,false);
+	else if (name=="blockade") Encircled(game,2,false,true,false);
+	else if (name=="breakout") Encircled(game,0,false,false,true);
+	else if (name=="shortcut") Shortcut(game);
 	else if (name=="flanks") Flanks(game);
 	else if (name=="raid") Raid(game);
 	else if (name=="care") CommanderCare(game);
