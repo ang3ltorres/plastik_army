@@ -53,23 +53,39 @@ void Game::DrawGrid(const Construction& plan, Color color)
 			line(p+Vec3{-r,0,t},p+Vec3{r,0,t},tint,weight);
 		}
 	};
-	// Align the guide to cell edges for both odd and even footprints.
-	// Follow the terrain one cell at a time, including along long walls.
-	const auto end = plan.Section(plan.sections-1);
+	// Limit the grid to a strip around the dragged cells. A diagonal
+	// across the yard should not draw the entire 100 by 100 grid.
+	struct Row { float left = Yard::extent, right = -Yard::extent; };
+	std::array<Row,WallGrid::width+1> rows;
 	const float margin = half+4*cellSize;
-	const float left = std::max(-Yard::extent,std::min(point.x,end.x)-margin);
-	const float right = std::min(Yard::extent,std::max(point.x,end.x)+margin);
-	const float top = std::max(-Yard::extent,std::min(point.z,end.z)-margin);
-	const float bottom = std::min(Yard::extent,std::max(point.z,end.z)+margin);
+	const auto include = [&](Vec3 p) {
+		const float top = std::max(-Yard::extent,p.z-margin);
+		const float bottom = std::min(Yard::extent,p.z+margin);
+		for (float z=top;z<=bottom;z+=cellSize)
+		{
+			auto& row = rows[unsigned(z+Yard::extent)/cellSize];
+			row.left = std::min(row.left,std::max(-Yard::extent,p.x-margin));
+			row.right = std::max(row.right,std::min(Yard::extent,p.x+margin));
+		}
+	};
+	include(point);
+	for (unsigned i=1;i<plan.sections;++i) include(plan.Section(i));
+	if (type==Structure::Wall && wallStart) include(*wallStart);
 	constexpr Color guide{245,255,236,100};
-	for (float z=top;z<=bottom;z+=cellSize)
+	for (unsigned i=0;i<rows.size();++i)
+	{
+		const auto [left,right] = rows[i];
+		const float z = float(i*cellSize)-Yard::extent;
 		for (float x=left;x<=right;x+=cellSize)
 		{
 			if (x<right) line({x,0,z},{x+cellSize,0,z},guide,1);
-			if (z<bottom) line({x,0,z},{x,0,z+cellSize},guide,1);
+			if (i+1<rows.size() && x>=rows[i+1].left && x<=rows[i+1].right)
+				line({x,0,z},{x,0,z+cellSize},guide,1);
 		}
+	}
 	auto fill = color;
 	fill.a = 60;
+	if (type==Structure::Wall && wallStart) grid(*wallStart,half,1,{255,206,91},3);
 	for (unsigned i=0;i<plan.sections;++i)
 	{
 		square(plan.Section(i),half,fill);

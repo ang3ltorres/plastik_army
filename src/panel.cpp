@@ -88,16 +88,27 @@ void Game::DrawMission(const DrawContext& context)
 		context.DrawMesh(map.cube,simplegl::translation(Yard::summit+Vec3{2,5,wave})*simplegl::rotation_y(-wave*.5f)
 			*simplegl::scaling({4,2.8f,.16f}),tint);
 	}
+	std::optional<WallGrid> planned;
 	for (const auto& [id,job] : m.projects)
 	{
 		if (job.type==Structure::HQ && id!=leading) continue;
 		const auto facing = Facing(job.side,job.turns);
 		const auto color = TeamColor(Team(job.side));
+		if (job.type==Structure::Wall && !planned) planned = m.PlannedWalls();
+		const auto draw = [&](Vec3 at,bool ghost,float rise = 1.f) {
+			if (job.type==Structure::Wall)
+			{
+				const auto shape = ghost ? planned->Shape(at,facing) : m.buildings[unsigned(job.building)].wall;
+				map.DrawWall(context,at,color,shape,ghost,rise);
+			}
+			else if (ghost) DrawBuilding(context,map,job.type,at,color,facing,true);
+			else map.structures[unsigned(job.type)].Draw(context,at,color,facing,ghost,{},rise);
+		};
 		for (unsigned i=1;i<job.sections;++i)
-			DrawBuilding(context,map,job.type,map.yard.Surface(job.Section(i)),color,facing,true);
+			draw(map.yard.Surface(job.Section(i)),true);
 		const float t = job.Fraction();
 		if (!job.progress || (!job.builders && t<.35f))
-			DrawBuilding(context,map,job.type,job.point,color,facing,true);
+			draw(job.point,true);
 		else
 		{
 			const float edge = std::min({1.f,t*5,(1-t)*6});
@@ -106,8 +117,7 @@ void Game::DrawMission(const DrawContext& context)
 				simplegl::scaling({radius,1,radius}),color,false);
 			const float u = std::clamp((t-.12f)/.88f,0.f,1.f);
 			const float rise = u*u*(3-2*u);
-			if (rise>.001f)
-				map.structures[unsigned(job.type)].Draw(context,job.point,color,facing,false,{},rise);
+			if (rise>.001f) draw(job.point,false,rise);
 		}
 	}
 	for (const auto& member : m.roster)
@@ -178,7 +188,10 @@ void Game::DrawMission(const DrawContext& context)
 	for (std::size_t i=0;i<m.buildings.size();++i)
 	{
 		const auto& plant = m.buildings[i];
-		if (plant.Ready() && hidden!=i)
+		if (!plant.Ready() || hidden==i) continue;
+		if (plant.type==Structure::Wall)
+			map.DrawWall(context,plant.point,TeamColor(Team(plant.side)),plant.wall,false);
+		else
 			DrawBuilding(context,map,plant.type,plant.point,TeamColor(Team(plant.side)),plant.facing,false,plant.gun,
 				plant.passage.slot<0 ? 0 : float(plant.passage.tick)-1+context.interpolation);
 	}
@@ -233,9 +246,9 @@ void Game::DrawPanel(const DrawContext& context)
 	const auto type = plan.type;
 	const auto facing = Facing(plan.side,plan.turns);
 	const auto* reason = preview && debug.Building() ? m.InstantBuildError(plan) : nullptr;
-	const bool valid = preview && (debug.Building() ? !reason :
-		m.Build(int(m.Side()),plan.point,type,true,{},plan.turns,plan.sections));
-	const Color previewColor = valid ? Color{82,255,102} : Color{255,55,38};
+	const bool valid = preview && (debug.Building() ? !reason : m.Build(plan,true));
+	const bool anchor = preview && type==Structure::Wall && !plan.sections && m.PlannedWalls().Friendly(plan.point,plan.side);
+	const Color previewColor = anchor ? gold : valid ? Color{82,255,102} : Color{255,55,38};
 	if (m.Strategic() && (preview || selectedBuilding))
 	{
 		const auto* spec = Defense(preview ? type : m.buildings[*selectedBuilding].type);
@@ -257,8 +270,25 @@ void Game::DrawPanel(const DrawContext& context)
 	{
 		// Last 3D pass. Keep invalid previews visible even over occupied cells.
 		renderer.clear_depth();
-		for (unsigned i=0;i<plan.sections;++i)
-			DrawBuilding(context,map,type,map.yard.Surface(plan.Section(i)),previewColor,facing,true);
+		if (type==Structure::Wall)
+		{
+			auto previewWalls = m.PlannedWalls();
+			if (anchor) map.DrawWall(context,plan.point,gold,previewWalls.Shape(plan.point,facing),true);
+			for (unsigned i=0;i<plan.sections;++i) previewWalls.Add(plan.Section(i),plan.side);
+			for (unsigned i=0;i<plan.sections;++i)
+			{
+				const auto p = map.yard.Surface(plan.Section(i));
+				map.DrawWall(context,p,previewColor,previewWalls.Shape(p,facing),true);
+			}
+			// Show how placing the next section will turn a neighbouring end cap.
+			for (const auto& b : m.buildings)
+			{
+				if (!b.Ready() || b.type!=type || b.side!=int(plan.side)) continue;
+				const auto shape = previewWalls.Shape(b.point,b.facing);
+				if (shape!=b.wall) map.DrawWall(context,b.point,previewColor,shape,true);
+			}
+		}
+		else DrawBuilding(context,map,type,map.yard.Surface(plan.point),previewColor,facing,true);
 		if (debug.Building() && debug.Card().upgraded)
 			map.structures[unsigned(type)].DrawUpgrade(context,plan.point,previewColor,facing,1,true);
 	}
@@ -499,7 +529,7 @@ void Game::DrawPanel(const DrawContext& context)
 			title(mid,545,buf,colors[debug.side]);
 			if (reason) text(mid,579,reason,amber);
 			else if (debug.Building())
-				text(mid,579,debug.Card().type==Structure::Wall ? "Drag to place walls" :
+				text(mid,579,debug.Card().type==Structure::Wall ? "Drag in any direction   /   Start on a wall to extend" :
 					"Left click to place   /   R rotate   /   Shift R reverse",gold);
 			else text(mid,579,"Left click on clear ground to spawn",gold);
 			text(mid,606,wallStart ? "Release to place   /   Right click to cancel" :
@@ -576,9 +606,13 @@ void Game::DrawPanel(const DrawContext& context)
 			}
 			else if (placement==Placement::Wall)
 			{
-				std::snprintf(buf,sizeof buf,"Drag sandbags   /   %u sections   /   %d PLASTIK   /   Shift queue   /   Right cancel",
-					plan.sections,int(plan.sections)*Cost(Structure::Wall));
-				text(mid,539,buf,valid ? lime : gold);
+				if (anchor) text(mid,539,"Drag from this wall to extend   /   Shared cells are free",gold);
+				else
+				{
+					std::snprintf(buf,sizeof buf,"Drag any angle   /   %u new   /   %d PLASTIK   /   Shift queue   /   Right cancel",
+						plan.sections,int(plan.sections)*Cost(Structure::Wall));
+					text(mid,539,buf,valid ? lime : gold);
+				}
 			}
 			else if (placement!=Placement::None)
 			{

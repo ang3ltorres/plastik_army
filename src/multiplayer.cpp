@@ -8,7 +8,7 @@
 #include <stdexcept>
 
 using Event = simplegl::NetworkEvent;
-static constexpr unsigned protocol = 0x4b4f5428;
+static constexpr unsigned protocol = 0x4b4f5429;
 static constexpr unsigned maxTick = Mission::limit*60;
 
 // Same-build Linux LAN. Fixed-width, padding-free records, never pointers,
@@ -201,6 +201,8 @@ static unsigned Checksum(const Mission& m)
 	for (const auto& [id,job] : m.projects)
 	{
 		add(unsigned(id)); add(job.side); add(unsigned(job.type)); add(job.sections); add(job.turns);
+		if (job.type==Structure::Wall)
+			for (unsigned i=0;i<job.sections;++i) add(unsigned(WallGrid::Index(job.Section(i))));
 		add(unsigned(job.point.x+200)); add(unsigned(job.point.z+200)); add(unsigned(job.progress));
 		add(unsigned(job.missing)); add(unsigned(job.wear));
 	}
@@ -251,6 +253,11 @@ static unsigned Checksum(const Mission& m)
 		add(unsigned(b.passage.slot)); add(unsigned(b.passage.tick));
 		add(unsigned(b.project)); add(unsigned(b.side)); add(unsigned(b.health)); add(b.facing); add(unsigned(b.type)); add(unsigned(b.nextShot)); add(unsigned(b.fireTarget));
 		add(unsigned(b.point.x+200)); add(unsigned(b.point.z+200));
+		if (b.type==Structure::Wall && b.health)
+		{
+			add(b.wall);
+			add(m.walls.cells[unsigned(WallGrid::Index(b.point))].links);
+		}
 	}
 	for (const auto& pilot : m.pilots) add(unsigned(pilot->defense.value_or(m.buildings.size())));
 	for (const auto& mine : m.mines)

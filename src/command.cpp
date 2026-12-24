@@ -332,17 +332,8 @@ const ProductionSite* Game::PickSite(Vec2 cursor) const
 
 Construction Game::WallPlan(Vec3 end) const
 {
-	const auto cell = Snap(end,Structure::Wall);
-	const auto start = wallStart.value_or(cell);
-	const auto drag = cell-start;
-	const bool horizontal = std::abs(drag.x)>=std::abs(drag.z);
-	const float length = horizontal ? drag.x : drag.z;
-	const unsigned count = std::min(Construction::mapCells,1u+unsigned(std::abs(length)/cellSize));
-	// The long side runs across the building's front. A single click keeps R rotation.
-	const unsigned along = (horizontal ? 0u : 1u)+(length<0 ? 2u : 0u);
 	const unsigned side = debug.Building() ? debug.side : mission.Side();
-	const unsigned turns = count==1 ? rotation : (along+4-Facing(side,1))%4;
-	return {Structure::Wall,start,turns,0,count,side};
+	return mission.PlanWall(side,wallStart.value_or(end),end,rotation);
 }
 
 Construction Game::PlacementPlan(Vec3 point) const
@@ -743,9 +734,24 @@ bool Game::MissionEvent(const SDL_Event& event)
 		{
 			if (mouse.y>=57 && mouse.y<536)
 			{
-				const auto job = WallPlan(Unproject(mouse));
+				const auto start = *wallStart;
+				const auto end = Snap(Unproject(mouse),Structure::Wall);
+				const auto delta = end-start;
+				const auto plan = WallPlan(end);
+				if (!m.Build(plan,true))
+				{
+					m.Notify(plan.sections ? "Wall needs clear cells, a bulldozer and PLASTIK" :
+						"Drag to extend the wall");
+					wallStart.reset();
+					return true;
+				}
 				const bool append = mods & SDL_KMOD_SHIFT;
-				Submit({append ? Action::QueueWall : Action::Wall,int(job.sections),int(job.turns),0,job.point.x,job.point.z});
+				// Reconstruct the route on the authoritative tick. Another
+				// player may already have paid for an endpoint by then.
+				if (delta==Vec3{})
+					Submit({append ? Action::QueueBuild : Action::Build,int(Structure::Wall),int(rotation),0,start.x,start.z});
+				else
+					Submit({append ? Action::QueueWall : Action::Wall,int(delta.x)/cellSize,int(delta.z)/cellSize,0,start.x,start.z});
 				if (!append) placement = Placement::None;
 			}
 			wallStart.reset();

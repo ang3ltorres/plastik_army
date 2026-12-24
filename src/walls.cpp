@@ -1,0 +1,258 @@
+#include "mission.hpp"
+
+#include <algorithm>
+#include <bit>
+#include <cassert>
+#include <cmath>
+#include <stdexcept>
+
+using simplegl::Vec3;
+
+int WallGrid::Index(Point p)
+{
+	if (!Yard::Contains(p,cellSize*.5f)) return -1;
+	return int(p.z+Yard::extent)/cellSize*width+int(p.x+Yard::extent)/cellSize;
+}
+
+bool WallGrid::Friendly(Point p, unsigned side) const
+{
+	const int i = Index(p);
+	return i>=0 && cells[unsigned(i)].owner==side+1;
+}
+
+void WallGrid::Add(Point p, unsigned side)
+{
+	const int i = Index(p);
+	if (i<0 || cells[unsigned(i)].owner) return;
+	auto& center = cells[unsigned(i)];
+	center.owner = Mask(side+1);
+	const auto neighbor = [&](unsigned dir) -> Cell* {
+		const int n = Index(p+step[dir%8]*cellSize);
+		if (n<0 || cells[unsigned(n)].owner!=center.owner) return nullptr;
+		return &cells[unsigned(n)];
+	};
+	for (unsigned d=0;d<8;++d)
+	{
+		if (d%2)
+		{
+			// An orthogonal corner takes precedence over a diagonal
+			// shortcut, irrespective of which section was poured last.
+			if (neighbor(d-1) || neighbor(d+1)) continue;
+		}
+		else if (auto* a = neighbor(d))
+		{
+			if (auto* b = neighbor(d+2))
+			{
+				a->links &= Mask(~(1u<<((d+3)%8)));
+				b->links &= Mask(~(1u<<((d+7)%8)));
+			}
+		}
+		if (auto* other = neighbor(d))
+		{
+			center.links |= Mask(1u<<d);
+			other->links |= Mask(1u<<((d+4)%8));
+		}
+	}
+}
+
+void WallGrid::Remove(Point p)
+{
+	const int i = Index(p);
+	if (i<0) return;
+	auto& center = cells[unsigned(i)];
+	// Only sever existing joins. Removing a corner must open a breach,
+	// even when its surviving neighbours touch diagonally.
+	for (unsigned d=0;d<8;++d)
+		if (center.links & (1u<<d))
+			cells[unsigned(Index(p+step[d]*cellSize))].links &= Mask(~(1u<<((d+4)%8)));
+	center = {};
+}
+
+WallGrid::Mask WallGrid::Shape(Point p, unsigned facing) const
+{
+	const int i = Index(p);
+	Mask links = i<0 ? 0 : cells[unsigned(i)].links;
+	// The ends of a run have a back cap. R sets the axis of a lone wall.
+	if (!links) links = Mask(1u<<((facing+1)%4*2));
+	if (std::has_single_bit(links)) links |= std::rotl(links,4);
+	return links;
+}
+
+WallLayout::WallLayout(const Yard& yard, Vec3 point, WallGrid::Mask shape)
+{
+	assert(std::popcount(shape)>=2 && std::popcount(shape)<=4);
+	constexpr float h = height*.5f;
+	parts[0] = {simplegl::translation({0,h,0}),{halfWidth,h,halfWidth}};
+	// Align the middle sack with a straight run, including both diagonals.
+	if (shape==0x22 || shape==0x88)
+		parts[0].pose = parts[0].pose*simplegl::rotation_y(shape==0x22 ? -.78539816f : .78539816f);
+	for (unsigned d=0;d<8;++d)
+	{
+		if (!(shape & (1u<<d))) continue;
+		const auto edge = yard.Surface(point+WallGrid::step[d]*(cellSize*.5f))-point;
+		const float length = std::sqrt(dot(edge,edge));
+		const auto x = edge*(1/length);
+		const auto z = simplegl::cross(WallGrid::step[d],{0,1,0})*(d%2 ? .70710678f : 1.f);
+		const auto y = simplegl::cross(z,x);
+		// Both ends overlap slightly so a low shot cannot slip through a seam.
+		constexpr float inner = .48f;
+		const float end = length+.035f;
+		const auto center = x*((inner+end)*.5f)+Vec3{0,h,0};
+		parts[count++] = {simplegl::Mat4{{x.x,x.y,x.z,0,y.x,y.y,y.z,0,z.x,z.y,z.z,0,
+			center.x,center.y,center.z,1}},{(end-inner)*.5f,h,halfWidth}};
+	}
+}
+
+simplegl::Mat4 WallLayout::Stretch(unsigned part) const
+{
+	return simplegl::scaling({parts[part].half_extent.x*2,1,1});
+}
+
+void Mission::UpdateWall(Building& wall)
+{
+	auto shape = walls.Shape(wall.point,wall.facing);
+	// Keep the first section pointing along its run while the next
+	// foundation is still a ghost, and retain its axis after a breach.
+	const auto& cell = walls.cells[unsigned(WallGrid::Index(wall.point))];
+	if (!cell.links)
+	{
+		if (wall.wall==0x22 || wall.wall==0x88) shape = wall.wall;
+		else if (wall.project)
+		{
+			const auto& job = projects.at(wall.project);
+			if (job.sections>1)
+			{
+				const auto step = job.Section(1)-wall.point;
+				if (std::abs(step.x)==cellSize && std::abs(step.z)==cellSize)
+					shape = step.x*step.z>0 ? 0x22 : 0x88;
+			}
+		}
+	}
+	if (shape==wall.wall) return;
+	const WallLayout layout(map.yard,wall.point,shape);
+	map.physics.set_kinematic_boxes(wall.body,std::span(layout.parts).first(layout.count));
+	wall.wall = shape;
+}
+
+// The old straight prop is a freestanding emplacement. Its two loose
+// bags shift the whole row sideways when it is repeated. Reuse the first
+// intact sack, including its UVs, in three staggered courses instead.
+void Map::LoadWalls(simplegl::Renderer3D& renderer, const std::string& path)
+{
+	using namespace simplegl;
+	auto source = load_gltf(path.c_str(),{.load_normals=true,.load_textures=true});
+	const auto groups = MeshIslands(source);
+	std::vector<unsigned> sack;
+	auto low = source.bounds.max, high = source.bounds.min;
+	for (unsigned i=0;i<source.indices.size();++i)
+	{
+		if (groups[i/3]!=groups.front()) continue;
+		const auto index = source.indices[i];
+		const auto p = source.vertices[index].position;
+		low = {std::min(low.x,p.x),std::min(low.y,p.y),std::min(low.z,p.z)};
+		high = {std::max(high.x,p.x),std::max(high.y,p.y),std::max(high.z,p.z)};
+		sack.push_back(index);
+	}
+	const auto extent = high-low;
+	if (std::min({extent.x,extent.y,extent.z})<=0 || source.textures.empty() ||
+		source.normals.size()!=source.vertices.size() || source.texture_coordinates.size()!=source.vertices.size())
+		throw std::runtime_error("Missing sandbag in "+path);
+	// One draw per cell, including T and X junctions. Each stack has a
+	// joint so the same mesh can rise, follow slopes and break apart.
+	auto& straight = structures[unsigned(Structure::Wall)];
+	for (unsigned stacks=3;stacks<=5;++stacks)
+	{
+		auto& model = stacks==3 ? straight : junctions[stacks-4];
+		model.structure = Structure::Wall;
+		model.islands = stacks;
+		MeshData data;
+		data.bounds = {{-.62f,-.88f,-.8f},{.62f,.88f,.8f}};
+		for (unsigned stack=0;stack<stacks;++stack)
+			for (unsigned layer=0;layer<3;++layer)
+			{
+				const float width = layer==1 ? 1.02f : 1.11f;
+				const Vec3 scale{width/extent.x,.56f/extent.y,(1.52f-.14f*float(layer))/extent.z};
+				const float shift = stack ? (layer==1 ? .04f : -.015f) : 0.f;
+				const float level = .55f*(float(layer)-1)+float(stack)*.004f;
+				for (unsigned index : sack)
+				{
+					const auto p = source.vertices[index].position-(low+high)*.5f;
+					const auto n = source.normals[index];
+					data.indices.push_back(unsigned(data.vertices.size()));
+					data.vertices.push_back({{p.x*scale.x+shift,p.y*scale.y+level,p.z*scale.z}});
+					data.normals.push_back({n.x/scale.x,n.y/scale.y,n.z/scale.z});
+					data.texture_coordinates.push_back(source.texture_coordinates[index]);
+					data.skin.push_back({{std::uint8_t(stack)},{1.f}});
+				}
+			}
+		data.draw_ranges.push_back({0,data.indices.size(),0});
+		if (stacks==3)
+		{
+			data.textures = std::move(source.textures);
+			model.mesh = CreateTeamMesh(renderer,data);
+		}
+		else model.mesh = renderer.create_mesh(data,&straight.mesh);
+	}
+}
+
+const BuildingModel& Map::WallModel(unsigned count) const
+{
+	return count==3 ? structures[unsigned(Structure::Wall)] : junctions[count-4];
+}
+
+void Map::DrawWall(const DrawContext& context, Vec3 point, simplegl::Color tint, WallGrid::Mask shape,
+	bool ghost, float rise) const
+{
+	const WallLayout layout(yard,point,shape);
+	std::array<simplegl::Mat4,5> pose;
+	for (unsigned i=0;i<layout.count;++i) pose[i] = layout.parts[i].pose*layout.Stretch(i);
+	const auto root = simplegl::translation(point)*simplegl::scaling({1,rise,1});
+	context.renderer.draw_lit(WallModel(layout.count).mesh,root,context.view_projection,context.eye,context.light,
+		tint,true,context.fog,std::span(pose).first(layout.count),ghost ? .375f : 0.f);
+}
+
+WallGrid Mission::PlannedWalls() const
+{
+	auto plan = walls;
+	for (const auto& [id,job] : projects)
+		if (job.type==Structure::Wall)
+			for (unsigned i=0;i<job.sections;++i) plan.Add(job.Section(i),job.side);
+	return plan;
+}
+
+Construction Mission::PlanWall(unsigned side, Vec3 start, Vec3 end, unsigned rotation) const
+{
+	start = Snap(start,Structure::Wall);
+	end = Snap(end,Structure::Wall);
+	Construction job{Structure::Wall,map.yard.Surface(start),rotation,0,1,side};
+	const auto occupied = PlannedWalls();
+	if (start==end)
+	{
+		if (occupied.Friendly(start,side)) job.sections = 0;
+		return job;
+	}
+	const auto span = end-start;
+	const int dx = int(span.x)/cellSize, dz = int(span.z)/cellSize;
+	const int steps = std::max(std::abs(dx),std::abs(dz));
+	job.sections = 0;
+	if (steps>=WallGrid::width) return job;
+	const unsigned along = std::abs(dx)>=std::abs(dz) ? (dx>0 ? 0u : 2u) : (dz>0 ? 1u : 3u);
+	job.turns = (along+4-Facing(side,1))%4;
+	job.wallPath.reserve(unsigned(steps)+1);
+	// Interpolate in integer grid coordinates. Round half cells toward
+	// the positive axis so dragging backwards visits exactly the same cells.
+	const auto offset = [steps](int delta,int i) {
+		const int n = delta*i+steps/2;
+		return float(cellSize*(n<0 ? (n-steps+1)/steps : n/steps));
+	};
+	for (int i=0;i<=steps;++i)
+	{
+		const auto cell = start+Vec3{offset(dx,i),0,offset(dz,i)};
+		// Dragging over friendly sections extends or repairs a line. Never
+		// reserve a paid cell twice, even when the other job is paused.
+		if (!occupied.Friendly(cell,side)) job.wallPath.push_back(map.yard.Surface(cell));
+	}
+	job.sections = unsigned(job.wallPath.size());
+	if (job.sections) job.point = job.wallPath.front();
+	return job;
+}

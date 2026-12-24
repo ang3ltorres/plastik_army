@@ -3,6 +3,7 @@
 #include "armymen.hpp"
 #include "remains.hpp"
 #include "vehicle.hpp"
+#include "walls.hpp"
 #include "world.hpp"
 #include "yard.hpp"
 
@@ -42,6 +43,11 @@ public:
 	Yard yard;
 	simplegl::Mesh3D ring, puddle, mine;
 	std::array<BuildingModel,unsigned(Structure::HQ)+1> structures;
+	std::array<BuildingModel,2> junctions;
+	void LoadWalls(simplegl::Renderer3D& renderer, const std::string& path);
+	const BuildingModel& WallModel(unsigned count) const;
+	void DrawWall(const DrawContext& context, simplegl::Vec3 point, simplegl::Color tint,
+		WallGrid::Mask shape, bool ghost, float rise = 1) const;
 	simplegl::PhysicsWorld physics;
 	std::vector<Remains> remains;
 	std::vector<Deposit> deposits;
@@ -56,7 +62,8 @@ public:
 	std::minstd_rand debrisRandom{std::random_device{}()};
 	void Fall(simplegl::Vec3 feet, float yaw, Motion motion, Team team, simplegl::Vec3 hit, Rank rank, int worth);
 	void Wreck(const Tank& vehicle);
-	void Shatter(simplegl::Vec3 point, Team team, Structure type, unsigned facing, int worth, GunPose gun = {}, int cycle = 0, bool upgraded = false);
+	void Shatter(simplegl::Vec3 point, Team team, Structure type, unsigned facing, int worth, GunPose gun = {},
+		int cycle = 0, bool upgraded = false, WallGrid::Mask wall = 0);
 	void Step(std::span<const std::unique_ptr<Player>> pilots);
 	NavigationGrid navigation;
 

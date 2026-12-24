@@ -2,6 +2,7 @@
 
 #include "map.hpp"
 #include "commander.hpp"
+#include "walls.hpp"
 #include <algorithm>
 #include <cstdint>
 #include <deque>
@@ -29,7 +30,6 @@ inline constexpr Facility SiteType(Structure type)
 	if (type==Structure::HQ) return Facility::HQ;
 	return type==Structure::Garage ? Facility::Garage : type==Structure::Airfield ? Facility::Airfield : Facility::Barracks;
 }
-inline constexpr int cellSize = 4;
 constexpr int Cells(Structure type)
 {
 	switch (type)
@@ -77,6 +77,7 @@ struct Building
 	int fireTarget = -1; // Stable building index. -1 lets the gun choose.
 	int project{}; // Active foundations are targets but provide no services.
 	Passage passage{};
+	WallGrid::Mask wall{};
 	bool Ready() const { return health>0 && !project; }
 	// Round up the intact fraction so small hits accumulate before a drop.
 	int ValueAt(int hp) const { return (Cost(type)*hp+MaxHealth()-1)/MaxHealth(); }
@@ -105,7 +106,7 @@ struct Building
 	{
 		if (type==Structure::Clinic) return 3.6f;
 		if (type==Structure::AmmoTent) return 2.5f;
-		if (type==Structure::Wall) return 1.65f;
+		if (type==Structure::Wall) return WallLayout::height;
 		if (const auto* spec = Defense(type)) return spec->height;
 		return type==Structure::Airfield ? 1.f : type>=Structure::Garage ? 4.f : type==Structure::Depot ? 13.3f : 2.3f;
 	}
@@ -271,7 +272,10 @@ struct Construction
 	int missing{}, wear{};
 	int Value() const { return Cost(type)*int(sections)-missing; }
 	bool Advance(int& plastik);
-	static constexpr unsigned mapCells = unsigned(2*Yard::extent)/cellSize;
+	static constexpr unsigned mapCells = WallGrid::width;
+	// A drag can change direction or reuse an anchor. Keep the original
+	// cells so resuming the job never re-rasterizes a shorter line.
+	std::vector<simplegl::Vec3> wallPath{};
 	// Fixed point keeps both a worker tick and one hit point exact, even
 	// when construction time is not divisible by the building's HP.
 	int Duration() const { return type==Structure::Wall ? 144 : type>=Structure::Garage ? 840 : 480; }
@@ -281,6 +285,7 @@ struct Construction
 	float Fraction() const { return float(progress)/float(Required()); }
 	simplegl::Vec3 Section(unsigned i) const
 	{
+		if (!wallPath.empty()) return wallPath[wallPath.size()-sections+i];
 		return point+Front(Facing(side,turns)+1)*float(cellSize*i);
 	}
 };
@@ -369,6 +374,10 @@ struct Mission
 	}
 	SquadMember* Builder(unsigned side, std::optional<std::uint64_t> mask = {});
 	std::map<int,Construction> projects;
+	WallGrid walls;
+	WallGrid PlannedWalls() const;
+	void UpdateWall(Building& wall);
+	Construction PlanWall(unsigned side, simplegl::Vec3 start, simplegl::Vec3 end, unsigned rotation = 0) const;
 	int nextProject = 1;
 	std::uint64_t Builders(unsigned side, std::optional<std::uint64_t> mask) const;
 	bool Assign(unsigned side, int id, std::uint64_t mask, bool append = false);
@@ -389,6 +398,7 @@ struct Mission
 	std::array<SquadMember,squad*4> roster{};
 	bool Build(int side, simplegl::Vec3 point, Structure type = Structure::Depot, bool preview = false,
 		std::optional<std::uint64_t> mask = {}, unsigned turns = 0, unsigned sections = 1, bool append = false);
+	bool Build(const Construction& job, bool preview, std::optional<std::uint64_t> mask = {}, bool append = false);
 	bool ApproachSite(SquadMember& worker, const Construction& job, bool preview, int id = 0, int repair = -1);
 	void ServiceTents();
 	void SeekAmmo(SquadMember& member);

@@ -847,9 +847,11 @@ static void debugBuildings(Game& game)
 			const auto end = game.Project(game.map.yard.Surface({10,0,94}));
 			pointerClick(game,start,end);
 			assert(m.buildings.size()==n+6 && !game.wallStart);
-			const auto blocked = cursor({-22,0,94});
-			pointerClick(game,blocked,game.Project(game.map.yard.Surface({2,0,94})));
-			assert(m.buildings.size()==n+6);
+			const auto extend = cursor({-22,0,94});
+			pointerClick(game,extend,game.Project(game.map.yard.Surface({2,0,94})));
+			assert(m.buildings.size()==n+9);
+			pointerClick(game,extend,game.Project(game.map.yard.Surface({2,0,94})));
+			assert(m.buildings.size()==n+9);
 			continue;
 		}
 		else

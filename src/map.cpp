@@ -92,7 +92,7 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets) :
 	};
 	load(Structure::Clinic,"clinic.glb");
 	load(Structure::AmmoTent,"ammo_tent.glb");
-	load(Structure::Wall,"wall.glb");
+	LoadWalls(renderer,assets+"wall.glb");
 	load(Structure::Tower,"guard_tower.glb");
 	load(Structure::Pillbox,"pillbox.glb");
 	load(Structure::Turret,"turret.glb");

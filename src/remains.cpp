@@ -127,9 +127,9 @@ enum class BarracksPart : unsigned { Platform, Press, Hopper, LeftMold, Hose, Ta
 enum class DepotPart : unsigned { Platform, Motor, Nozzle, Blender, Melt, Tube, LeftPost, RightPost, Count };
 enum class GaragePart : unsigned { Platform, Pillars, Press, Count };
 
-// The mold, hose and press overlap in space. Join triangles by shared
-// positions across UV seams before assigning complete shells to bodies.
-static std::vector<unsigned> MachineParts(const MeshData& mesh, Structure type)
+// Join triangles by shared positions across UV seams before assigning
+// complete shells to machinery, breakaway parts or individual sandbags.
+std::vector<unsigned> MeshIslands(const MeshData& mesh)
 {
 	const auto count = mesh.indices.size()/3;
 	std::vector<unsigned> parent(count);
@@ -147,12 +147,20 @@ static std::vector<unsigned> MachineParts(const MeshData& mesh, Structure type)
 			if (!inserted) parent[root(face)] = root(it->second);
 		}
 
+	for (unsigned i=0;i<count;++i) parent[i] = root(i);
+	return parent;
+}
+
+static std::vector<unsigned> MachineParts(const MeshData& mesh, Structure type)
+{
+	const auto root = MeshIslands(mesh);
+	const auto count = root.size();
 	struct Limits { float right=-100, top{}, front=100, bottom=100; };
 	std::vector<Limits> shells(count);
-	for (const auto& [xyz,face] : connected)
+	for (std::size_t i=0;i<mesh.indices.size();++i)
 	{
-		auto& box = shells[root(face)];
-		const auto [x,y,z] = xyz;
+		auto& box = shells[root[i/3]];
+		const auto [x,y,z] = mesh.vertices[mesh.indices[i]].position;
 		box.right = std::max(box.right,x);
 		box.top = std::max(box.top,y);
 		box.front = std::min(box.front,z);
@@ -163,7 +171,7 @@ static std::vector<unsigned> MachineParts(const MeshData& mesh, Structure type)
 	std::vector<unsigned> parts(count);
 	for (unsigned i=0;i<count;++i)
 	{
-		const auto& box = shells[root(i)];
+		const auto& box = shells[root[i]];
 		if (type==Structure::Barracks)
 		{
 			using enum BarracksPart;
@@ -429,9 +437,11 @@ static void RotateLaunch(DebrisPart& part, unsigned heading)
 	part.spin = rotate(part.spin);
 }
 
-void Map::Shatter(Vec3 point, Team team, Structure type, unsigned facing, int worth, GunPose gun, int cycle, bool upgraded)
+void Map::Shatter(Vec3 point, Team team, Structure type, unsigned facing, int worth, GunPose gun, int cycle,
+	bool upgraded, WallGrid::Mask wall)
 {
-	const auto& model = structures[unsigned(type)];
+	const auto layout = wall ? std::optional<WallLayout>{std::in_place,yard,point,wall} : std::nullopt;
+	const auto& model = layout ? WallModel(layout->count) : structures[unsigned(type)];
 	Remains effect;
 	explosions.push_back({point,type==Structure::Wall ? 2.f : type>=Structure::Garage ? 7.f : 4.f,
 		type==Structure::Wall ? Explosion::Impact : Explosion::Building});
@@ -446,6 +456,17 @@ void Map::Shatter(Vec3 point, Team team, Structure type, unsigned facing, int wo
 	for (unsigned i=0;i<effect.partCount;++i)
 	{
 		auto& part = parts[i];
+		if (layout)
+		{
+			// Each stack comes away from the actual bend at the point of impact.
+			const auto& stack = layout->parts[i];
+			part.pose = translation(point)*stack.pose;
+			part.half_extent = stack.half_extent;
+			effect.transforms[i] = layout->Stretch(i);
+			part.velocity = (Offset(part.pose)-point)*1.9f+Scatter(debrisRandom,2.f)+Vec3{0,6,0};
+			part.spin = Scatter(debrisRandom,6.f);
+			continue;
+		}
 		const auto& box = model.bounds[i];
 		const auto center = (box.min+box.max)*.5f;
 		part.pose = translation(point)*Orientation(facing)*pose[i]*model.PartPose(i,gun)*translation(center);

@@ -19,7 +19,9 @@ bool Command::Valid() const
 	case Action::QueueAssist:
 	case Action::CancelSite: return arg>0;
 	case Action::QueueWall:
-	case Action::Wall: return arg>0 && arg<=int(Construction::mapCells) && target>=0 && target<4;
+	case Action::Wall:
+		return (arg || target) && arg>-WallGrid::width && arg<WallGrid::width &&
+			target>-WallGrid::width && target<WallGrid::width;
 	case Action::QueueBuild:
 	case Action::Build: return target>=0 && target<4 && arg>=0 && arg<=int(Structure::HQ);
 	case Action::Equip: return arg>=0 && arg<int(std::size(arsenal));
@@ -172,10 +174,14 @@ static void StrategicOrder(Game& game, int side, Command command)
 		break;
 	case Action::QueueWall:
 	case Action::Wall:
-		if (m.Build(side,point,Structure::Wall,false,command.Mask(),unsigned(command.target),unsigned(arg),command.action==Action::QueueWall))
-			m.Notify(std::to_string(arg)+" sandbag sections ordered");
+	{
+		const auto end = point+simplegl::Vec3{float(arg*cellSize),0,float(command.target*cellSize)};
+		const auto job = m.PlanWall(unsigned(side),point,end);
+		if (m.Build(job,false,command.Mask(),command.action==Action::QueueWall))
+			m.Notify(std::to_string(job.sections)+" sandbag sections ordered");
 		else m.Notify("Wall needs clear cells, a bulldozer and PLASTIK");
 		break;
+	}
 	case Action::QueueBuild:
 	case Action::Build:
 	{

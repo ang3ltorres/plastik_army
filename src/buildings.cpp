@@ -122,7 +122,7 @@ bool Mission::ApproachSite(SquadMember& worker, const Construction& job, bool pr
 		if (offset && !sharing && shortest<occupied) break;
 		for (unsigned turn : {0u,2u,1u,3u})
 		{
-			if (turn%2 && job.type==Structure::Wall && job.sections>1) continue;
+			if (turn%2 && job.type==Structure::Wall && job.sections>1 && shortest<occupied) continue;
 			const auto cell = tracks.Index(job.point+Front(face+turn)*reach+Front(face+turn+1)*offset);
 			const auto at = tracks.Position(cell);
 			if (tracks.blocked[unsigned(cell)] || Range(at,job.point)<reach-1.5f) continue;
@@ -244,11 +244,16 @@ bool Mission::Assign(unsigned side, int id, std::uint64_t mask, bool append)
 bool Mission::Build(int side, Vec3 p, Structure type, bool preview, std::optional<std::uint64_t> mask,
 	unsigned turns, unsigned sections, bool append)
 {
+	return Build({type,map.yard.Surface(Snap(p,type)),turns,0,sections,unsigned(side)},preview,mask,append);
+}
+
+bool Mission::Build(const Construction& job, bool preview, std::optional<std::uint64_t> mask, bool append)
+{
+	const auto type = job.type;
+	const auto sections = job.sections, team = job.side;
 	if (!sections || sections>Construction::mapCells || (type!=Structure::Wall && sections!=1)) return false;
-	const auto team = unsigned(side);
 	const auto builders = Builders(team,mask);
 	if (!builders) return false;
-	const Construction job{type,map.yard.Surface(Snap(p,type)),turns,0,sections,team};
 	if (type==Structure::HQ && job.point.x==0 && job.point.z==0)
 		for (const auto& [id,other] : projects)
 			if (other.side==team && other.type==type)
@@ -256,7 +261,7 @@ bool Mission::Build(int side, Vec3 p, Structure type, bool preview, std::optiona
 	auto& force = armies[team];
 	if (force.plastik<job.Value()) return false;
 	for (unsigned i=0;i<sections;++i)
-		if (!CanBuild(side,job.Section(i),type)) return false;
+		if (!CanBuild(int(team),job.Section(i),type)) return false;
 	if (!ApproachSite(roster[team*squad+unsigned(std::countr_zero(builders))],job,true)) return false;
 	if (preview) return true;
 	projects.emplace(nextProject,job);
@@ -288,6 +293,7 @@ void Mission::AdvanceQueue(SquadMember& worker)
 void Mission::RemoveFoundation(int index)
 {
 	auto& b = buildings[unsigned(index)];
+	if (b.type==Structure::Wall) walls.Remove(b.point);
 	map.physics.remove_kinematic_box(b.body);
 	b.health = b.project = 0;
 	RefreshRoutes();
@@ -370,8 +376,8 @@ void Mission::EndProject(int id, ProjectEnd reason)
 void Mission::NextSection(int id)
 {
 	auto& job = projects.at(id);
-	--job.sections;
 	job.point = map.yard.Surface(job.Section(1));
+	--job.sections;
 	job.progress = 0;
 	job.missing = job.wear = 0;
 	job.builders = 0;
@@ -440,6 +446,7 @@ static bool Occupies(Vec3 at, const Tank* vehicle, Vec3 point, float half)
 
 const char* Mission::InstantBuildError(const Construction& plan) const
 {
+	if (!plan.sections) return "Choose an open cell or extend a friendly wall";
 	// Debug sites are fully funded. A wall drag must pass as a whole
 	// before any section changes the world or the navigation grids.
 	for (unsigned i=0;i<plan.sections;++i)
@@ -610,7 +617,13 @@ int Mission::Place(unsigned side, Structure type, Vec3 p, unsigned turns)
 	building.health = building.MaxHealth();
 	const float h = building.Height()/2, r = building.Radius();
 	Vec3 half{r,h,r};
-	if (type==Structure::Wall) (building.facing%2 ? half.z : half.x) = .9f;
+	if (type==Structure::Wall)
+	{
+		walls.Add(p,side);
+		building.body = map.physics.add_kinematic_box(p,{WallLayout::halfWidth,h,WallLayout::halfWidth});
+		UpdateWall(building);
+		return int(buildings.size())-1;
+	}
 	// The tent entrances follow local -Z. Rotate the narrow side with the ghost.
 	if (type==Structure::Clinic) (building.facing%2 ? half.x : half.z) = 2.7f;
 	if (type==Structure::AmmoTent) (building.facing%2 ? half.x : half.z) = 1.6f;
@@ -672,9 +685,10 @@ void Mission::RefreshRoutes()
 	// The routing grid reserves the entire depot. Drivers can use its ramps.
 	drivingCells = map.navigation.blocked;
 	depotObstacles.clear();
-	for (const auto& building : buildings)
+	for (auto& building : buildings)
 	{
 		if (!building.health) continue;
+		if (building.type==Structure::Wall) UpdateWall(building);
 		const bool depot = building.type==Structure::Depot;
 		if (depot) depotObstacles.push_back(unsigned(&building-buildings.data()));
 		const float radius = building.Radius()+.9f, trackRadius = building.TrackRadius();
@@ -753,6 +767,7 @@ void Mission::DamageBuilding(std::size_t index, int damage, std::optional<Vec3> 
 	if (b.gunner) Release(*b.gunner);
 	auto& force = armies[unsigned(b.side)];
 	map.physics.remove_kinematic_box(b.body);
+	if (b.type==Structure::Wall) walls.Remove(b.point);
 	if (b.type==Structure::Depot) --force.depotsBuilt;
 	bool upgraded = false;
 	if (b.Production())
@@ -763,7 +778,7 @@ void Mission::DamageBuilding(std::size_t index, int damage, std::optional<Vec3> 
 		for (const auto& order : site.queue) force.plastik += order.Cost();
 		site = {site.type};
 	}
-	map.Shatter(b.point,Team(b.side),b.type,b.facing,remaining,b.gun,cycle,upgraded);
+	map.Shatter(b.point,Team(b.side),b.type,b.facing,remaining,b.gun,cycle,upgraded,b.wall);
 	if (b.OnHill())
 	{
 		hill = -1;
@@ -864,9 +879,10 @@ void Mission::Eliminate(unsigned side)
 		b.health = 0;
 		if (b.gunner) Release(*b.gunner);
 		map.physics.remove_kinematic_box(b.body);
+		if (b.type==Structure::Wall) walls.Remove(b.point);
 		if (b.project) { b.project = 0; continue; }
 		const auto* site = b.Production() ? force.FindSite(std::size_t(&b-buildings.data())) : nullptr;
-		map.Shatter(b.point,Team(side),b.type,b.facing,remaining,b.gun,0,site && site->upgraded);
+		map.Shatter(b.point,Team(side),b.type,b.facing,remaining,b.gun,0,site && site->upgraded,b.wall);
 	}
 	if (King()==int(side)) { hill = -1; holdTicks = 0; }
 	// The bank and outstanding orders become neutral salvage, never an

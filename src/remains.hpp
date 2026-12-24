@@ -1,6 +1,9 @@
 #pragma once
 
 #include "armymen.hpp"
+#include <vector>
+
+std::vector<unsigned> MeshIslands(const simplegl::MeshData& mesh);
 
 enum class Structure { Depot, Clinic, AmmoTent, Wall, Turret, Tower, Pillbox, Garage, Airfield, Barracks, HQ };
 
