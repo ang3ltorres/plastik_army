@@ -6,7 +6,7 @@ For animation changes run `machinery`, `motors`, `recoil`, `soldiers`, `speciali
 
 When changing the physical section count of a model, compare full battle traces with the previous build. Changing the number of random impulses can move unrelated wrecks. The 25 replay cases cover seeds 333, 123, 731, 1979 and 2468 on all five difficulties. Retest both LAN scenarios with identical assets.
 
-For changes to recovery routes, run `outpost`, `salvagepost`, `salvageai`, `recovery`, `priority`, `topup`, `ramps` and `rescue`. Hard seed 333 on the pre-wall build produced a natural Blue elimination. Use the controlled test for repeatable coverage as strategy changes alter battle outcomes. Check loaded trucks with a destroyed delivery depot and another on the far flank.
+For changes to recovery routes, run `blackout`, `damageddepot`, `reserve`, `lasttruck`, `outpost`, `salvagepost`, `salvageai`, `recovery`, `priority`, `topup`, `ramps` and `rescue`. Hard seed 333 on the pre-wall build produced a natural Blue elimination. Use the controlled test for repeatable coverage as strategy changes alter battle outcomes. Check loaded trucks with a destroyed delivery depot and another on the far flank.
 
 Start with [the follow-up performance results](PERFORMANCE.md#follow-up-stress-tests) and [muted test commands](TESTING.md#cpu-and-gpu-stress-tests). Repeat the 4K and wall-view tail measurements on an idle GPU. Check a 5× full match under --cheats, including rapid Tab changes. Use the speed test and both LAN scripts after timing changes. Preserve fixed 60 Hz simulation and replay checksums. Skipping parked vehicle updates diverged at tick 8,576.
 

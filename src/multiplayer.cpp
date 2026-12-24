@@ -184,7 +184,7 @@ static unsigned Checksum(const Mission& m)
 		add(unsigned(bot.raid.gather)); add(unsigned(bot.raid.end)); add(unsigned(bot.raid.next));
 		add(unsigned(bot.nextThink)); add(unsigned(bot.nextSquads)); add(unsigned(bot.nextBuild));
 		add(unsigned(bot.nextRecruit)); add(unsigned(bot.nextVehicle)); add(unsigned(bot.nextTrap));
-		add(unsigned(bot.regroupUntil)); add(unsigned(bot.nextSurvey));
+		add(unsigned(bot.regroupUntil)); add(unsigned(bot.nextSurvey)); add(unsigned(bot.supplyReserve));
 		add(bot.infantryOrders); add(bot.vehicleOrders); add(bot.doctrine);
 	}
 	for (const auto& army : m.armies)

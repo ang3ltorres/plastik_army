@@ -17,6 +17,7 @@ struct Commander
 		int enemy = -1, gather{}, end{}, next{};
 	} raid;
 	int nextThink{}, nextSquads{}, nextBuild{}, nextRecruit{}, nextVehicle{}, regroupUntil{}, nextTrap{}, nextSurvey{};
+	int supplyReserve{}; // Also applies between decisions, while dozers spend on repairs.
 	unsigned infantryOrders{}, vehicleOrders{}, doctrine{};
 	unsigned OpeningTarget(unsigned side) const
 	{

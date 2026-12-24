@@ -17,7 +17,7 @@ struct ArmyReport
 	std::uint64_t ready{};
 	int robots{}, halftracks{}, superGarages{};
 	int trucks{}, dozers{}, medics{}, guns{}, fighters{}, air{}, heavy{}, empty{}, wounded{};
-	int invaders{}, threat = -1, upgrades{}, escort{};
+	int invaders{}, defenders{}, threat = -1, upgrades{}, escort{};
 	struct Flank
 	{
 		int danger{}, air{}, tower{}, pillbox{}, aa{};
@@ -73,6 +73,6 @@ struct ExitPlan
 
 bool SuitableSite(const Mission& m, const Construction& job);
 bool ExpandSupply(Mission& m, unsigned side, const ArmyReport& report);
-void RecoverBudget(Force& army, int need, int slots);
+bool RecoverBudget(Mission& m, unsigned side, int need, int slots, bool releaseSites = false);
 bool RestoreExit(Mission& m, unsigned side, const ArmyReport& report, ExitPlan& exit);
 void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strategy& plan, ArmyReport& report, int age);

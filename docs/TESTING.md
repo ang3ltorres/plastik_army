@@ -123,6 +123,8 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | lane | Two waiting trucks, possession from the far end, collapse after credit, a rotated depot with both ramps blocked and a single-ramp return |
 | depots | HQ and enemy rejection, loss on approach, manual control, topping up from a yard object, replacement depot and AI recovery |
 | spill | Destroy a full truck, recover its 145 plastik in two trips, then check a partial wreck merging into an existing pile |
+| blackout, damageddepot | Test a 154/155 PLASTIK cutoff with a reserved tower and a queued recruit, then the exact cost of restoring a damaged half-built depot with a new worker and truck. Verify the next real delivery. |
+| reserve, lasttruck | Preserve a 105 PLASTIK replacement budget while repairing a barracks, and hold the last truck purchase until the HQ exit is safe. |
 | outpost, salvagepost | Check forward depots beside a dog bowl and eight separate stains. Require normal costs, two real deliveries and ledger balance. Also cover sufficient local stock, insufficient funds, a rival reservation, a sealed route, a hostile tank and an inaccessible nearest chip. |
 | salvageai | A poor Gray commander crosses past 14 guards, recovers a full load at Blue and banks it intact. Also checks a sealed road, explicit collection, player priority, adequate funds and all 12,720 PLASTIK every tick |
 | hauling, recovery, mines | Finite collection, danger and replacement, upgrades and mine detection |

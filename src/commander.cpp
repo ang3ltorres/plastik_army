@@ -47,7 +47,7 @@ ArmyReport::ArmyReport(const Mission& m, unsigned side)
 		const auto at = u.Position();
 		if (i/Mission::squad!=side)
 		{
-			if (u.tank && !u.tank->Combat()) continue;
+			if ((u.tank && !u.tank->Combat()) || u.OutOfAmmo()) continue;
 			const float range = Distance(at,home);
 			if (u.tank && u.tank->Airborne())
 			{
@@ -72,6 +72,7 @@ ArmyReport::ArmyReport(const Mission& m, unsigned side)
 		else Count({.rank=u.Actor().rank});
 		if (u.pilot || u.ServiceGoal() || u.order.clearing || u.soldier->facility>=0 || u.OutOfAmmo() ||
 			(!u.tank && u.Actor().rank==Rank::Sweeper)) continue;
+		if (Distance(at,home)<60) ++defenders;
 		ready |= std::uint64_t{1}<<(i%Mission::squad);
 	}
 	for (const auto& site : m.armies[side].sites)
@@ -85,8 +86,7 @@ ArmyReport::ArmyReport(const Mission& m, unsigned side)
 // for help, with HQ survival and the last unloading point taking priority.
 static void SendRepairCrews(Mission& m, unsigned side)
 {
-	const int budget = m.RepairBudget(side);
-	if (budget<0 || !m.armies[side].builders) return;
+	if (!m.armies[side].builders) return;
 	auto units = std::span(m.roster).subspan(side*Mission::squad,Mission::squad);
 	for (auto& u : units)
 	{
@@ -97,7 +97,7 @@ static void SendRepairCrews(Mission& m, unsigned side)
 		for (unsigned i=0;i<m.buildings.size();++i)
 		{
 			const auto& b = m.buildings[i];
-			if (unsigned(b.side)!=side || !b.Ready() || b.health==b.MaxHealth() || b.RepairCost()>budget) continue;
+			if (unsigned(b.side)!=side || !b.Ready() || b.health==b.MaxHealth() || b.RepairCost()>m.RepairBudget(b)) continue;
 			if (std::ranges::any_of(units,[&](const auto& other){ return other.order.repair==int(i); })) continue;
 			const float priority = b.type==Structure::HQ ? 2000.f :
 				b.type==Structure::Depot && m.armies[side].depotsBuilt==1 ? 1000.f : 0.f;
@@ -213,7 +213,9 @@ static RaidOrder DirectRaid(Mission& m, Commander& bot, unsigned side, const Arm
 	if (raid.enemy>=0)
 	{
 		raid.units &= report.ready;
-		const bool overrun = report.invaders>=std::max(3,available-std::popcount(raid.units));
+		const bool cutOff = !report.trucks || !m.armies[side].depotsBuilt;
+		const bool overrun = report.invaders>=std::max(3,available-std::popcount(raid.units)) ||
+			(cutOff && 2*report.invaders>report.defenders);
 		const bool won = m.armies[unsigned(raid.enemy)].eliminated;
 		if (won || overrun || !raid.units || m.ticks>=raid.end)
 		{

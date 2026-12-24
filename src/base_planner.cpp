@@ -333,12 +333,15 @@ static bool GuardFlank(Mission& m, unsigned side, Structure type, unsigned flank
 static bool RespondToRaid(Mission& m, unsigned side, const ArmyReport& report, int spare)
 {
 	const auto& flank = report.flanks;
+	// A first gun facing a real incursion protects the very route
+	// the extra reserve would pay to rebuild.
+	const int emergency = m.armies[side].plastik-fleet[unsigned(VehicleKind::Truck)].price;
 	const unsigned sky = unsigned(flank[1].air>flank[0].air);
-	if (flank[sky].air && !flank[sky].aa && spare>=Cost(Structure::Turret))
+	if (flank[sky].air && !flank[sky].aa && emergency>=Cost(Structure::Turret))
 		if (GuardFlank(m,side,Structure::Turret,sky)) return true;
 	const unsigned road = unsigned(flank[1].danger>flank[0].danger);
 	if (!flank[road].danger) return false;
-	if (!flank[road].tower && spare>=Cost(Structure::Tower))
+	if (!flank[road].tower && emergency>=Cost(Structure::Tower))
 		return GuardFlank(m,side,Structure::Tower,road);
 	if (!flank[road].pillbox && spare>=Cost(Structure::Pillbox))
 		return GuardFlank(m,side,Structure::Pillbox,road);
@@ -522,10 +525,11 @@ static void TrainForces(Mission& m, Commander& bot, unsigned side, const Strateg
 
 // A trapped team or one without income can still have paid orders. Reclaim
 // the least work first, and only when the entire supply line can be restored.
-void RecoverBudget(Force& army, int need, int slots)
+bool RecoverBudget(Mission& m, unsigned side, int need, int slots, bool releaseSites)
 {
+	auto& army = m.armies[side];
 	int available = army.FreeSlots();
-	if (army.plastik>=need && available>=slots) return;
+	if (army.plastik>=need && available>=slots) return true;
 
 	struct Refund { ProductionSite* site; Recruitment order; float work; };
 	std::vector<Refund> options;
@@ -543,7 +547,19 @@ void RecoverBudget(Force& army, int need, int slots)
 			space += !order.upgrade;
 		}
 	}
-	if (funds<need || space<slots) return;
+	if (space<slots) return false;
+	// A last-resort refund can come from a paid site. Keep the supply
+	// line itself and any door needed to reach it. Never dismantle a
+	// completed building, and charge for damage already dealt to a site.
+	std::vector<std::pair<float,int>> sites;
+	if (releaseSites && funds<need)
+		for (const auto& [id,job] : m.projects)
+		{
+			if (job.side!=side || job.type==Structure::Depot || job.type==Structure::Door) continue;
+			sites.emplace_back(job.Fraction(),id);
+			funds += job.Value();
+		}
+	if (funds<need) return false;
 	std::stable_sort(options.begin(),options.end(),[](const auto& a, const auto& b) { return a.work<b.work; });
 	for (const auto& item : options)
 	{
@@ -551,6 +567,13 @@ void RecoverBudget(Force& army, int need, int slots)
 		if (army.plastik>=need && item.order.upgrade) continue;
 		if (army.Cancel(*item.site,item.order)) available += !item.order.upgrade;
 	}
+	std::ranges::sort(sites);
+	for (const auto& [progress,id] : sites)
+	{
+		if (army.plastik>=need) break;
+		m.EndProject(id,Mission::ProjectEnd::Cancelled);
+	}
+	return army.plastik>=need && available>=slots;
 }
 
 static void RestoreSupply(Mission& m, unsigned side, const ArmyReport& report)
@@ -571,13 +594,17 @@ static void RestoreSupply(Mission& m, unsigned side, const ArmyReport& report)
 				cost = job.missing;
 			}
 	}
-	RecoverBudget(army,cost+labor+(report.trucks ? 0 : truck),int(needsCrew)+!report.trucks);
+	const int price = cost+labor+(report.trucks ? 0 : truck);
+	m.commanders[side].supplyReserve = price;
+	// Do not send the last affordable replacement straight into an
+	// ambush. Only combatants physically at home can cover the exit.
+	if (report.defenders<2*report.invaders && army.plastik<price+truck) return;
+	if (!RecoverBudget(m,side,price,int(needsCrew)+!report.trucks,true)) return;
 	if (!report.trucks || needsCrew)
 	{
 		if (!hq.queue.empty() || !army.HasSlot()) return;
 		if (needsCrew) m.Purchase(int(side),VehicleKind::Bulldozer,hq.rally);
-		else if (!report.invaders || report.fighters>=report.invaders || army.plastik>=2*truck)
-			m.Purchase(int(side),VehicleKind::Truck,hq.rally);
+		else m.Purchase(int(side),VehicleKind::Truck,hq.rally);
 		return;
 	}
 
@@ -611,6 +638,16 @@ void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strategy& plan
 		RestoreSupply(m,side,report);
 		return;
 	}
+	// Once the lanes are contested, a single raid can take down both
+	// ends of a route. A working backup lowers the replacement bill.
+	int safety = report.trucks==1 && age>=plan.advance ? 2*replacement : replacement;
+	if (force.depotsBuilt==1 && (report.invaders || age>=plan.advance))
+	{
+		safety = Cost(Structure::Depot);
+		if (report.trucks==1) safety += replacement;
+		if (report.invaders && report.dozers<=1) safety += dozer;
+	}
+	bot.supplyReserve = safety;
 	if (hq.queue.empty() && force.HasSlot())
 	{
 		if (!report.dozers)
@@ -619,15 +656,15 @@ void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strategy& plan
 			return;
 		}
 		const bool threatened = report.invaders || report.flanks[0].air || report.flanks[1].air;
-		if (!threatened && report.trucks<plan.trucks && (age<540 || report.trucks==1) && !report.escort && force.plastik>125)
+		if (!threatened && report.trucks<plan.trucks && (age<540 || report.trucks==1) && !report.escort &&
+			force.plastik>125 && force.plastik>=safety+replacement)
 			m.Purchase(id,VehicleKind::Truck,hq.rally);
 		else if (!threatened && report.dozers==1 && age>=35 && (force.plastik>=360 ||
 			(m.difficulty>=Difficulty::Normal && age>=175 && force.plastik>=240)))
 			m.Purchase(id,VehicleKind::Bulldozer,hq.rally);
 	}
-	// Keep enough to replace at least one lost collector.
 	const bool lowSupply = report.trucks==1 && age>360 && report.fighters<5;
-	const int reserve = lowSupply ? replacement : std::max(replacement,plan.reserve);
+	const int reserve = lowSupply ? safety : std::max(safety,plan.reserve);
 	if (m.Builder(side))
 	{
 		// A replacement crew should finish paid foundations after a casualty.
@@ -638,7 +675,7 @@ void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strategy& plan
 			if (m.Assign(side,project,m.Builders(side,{}))) { resumed = true; break; }
 		}
 		if (resumed) bot.nextSquads = 0;
-		else if (RespondToRaid(m,side,report,force.plastik-replacement))
+		else if (RespondToRaid(m,side,report,force.plastik-safety))
 			bot.nextBuild = m.ticks+plan.reaction*60;
 		// All difficulties react to casualties before discretionary expansion.
 		// One clinic can treat the entire squad. Keep a replacement truck fund.

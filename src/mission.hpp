@@ -285,7 +285,7 @@ struct Construction
 	// section can lose material. Carry fractional damage across repairs.
 	int missing{}, wear{};
 	int Value() const { return Cost(type)*int(sections)-missing; }
-	bool Advance(int& plastik);
+	bool Advance(int& plastik, int reserve = 0);
 	static constexpr unsigned mapCells = WallGrid::width;
 	// A drag can change direction or reuse an anchor. Keep the original
 	// cells so resuming the job never re-rasterizes a shorter line.
@@ -406,7 +406,7 @@ struct Mission
 	const char* InstantBuildError(const Construction& plan) const;
 	void ClearFootprint(int id, Construction& job);
 	void Work();
-	int RepairBudget(unsigned side) const;
+	int RepairBudget(const Building& site) const;
 	bool SendToRepair(SquadMember& worker, int index);
 	void Repair(SquadMember& worker);
 	std::array<Force,4> armies{};

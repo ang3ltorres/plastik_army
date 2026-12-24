@@ -126,7 +126,7 @@ bool RestoreExit(Mission& m, unsigned side, const ArmyReport& report, ExitPlan& 
 	{
 		const int price = (project ? 0 : Cost(Structure::Door))+
 			(report.dozers ? 0 : fleet[unsigned(VehicleKind::Bulldozer)].price);
-		RecoverBudget(army,price,!report.dozers);
+		RecoverBudget(m,side,price,!report.dozers);
 		if (army.plastik>=price && (report.dozers || army.HasSlot()))
 		{
 			// The default rally point may itself be outside the enclosure.

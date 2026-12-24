@@ -150,14 +150,18 @@ bool Mission::ApproachSite(SquadMember& worker, const Construction& job, bool pr
 	return true;
 }
 
-int Mission::RepairBudget(unsigned side) const
+int Mission::RepairBudget(const Building& site) const
 {
+	const unsigned side = unsigned(site.side);
 	const auto& force = armies[side];
 	if (Human(side)) return force.plastik;
-	// An AI commander retains the cost of replacing a truck, or a depot
-	// when it has lost its last unloading point.
-	const int reserve = force.depotsBuilt ? fleet[unsigned(VehicleKind::Truck)].price : Cost(Structure::Depot);
-	return force.plastik-reserve;
+	// Saving the HQ or the only unloading platform can justify dipping
+	// into savings. Always leave enough for a replacement truck.
+	constexpr int truck = fleet[unsigned(VehicleKind::Truck)].price;
+	const bool critical = site.type==Structure::HQ || (site.type==Structure::Depot && force.depotsBuilt==1);
+	if (critical && force.depotsBuilt) return force.plastik-truck;
+	const int minimum = force.depotsBuilt ? truck : Cost(Structure::Depot);
+	return force.plastik-std::max(minimum,commanders[side].supplyReserve);
 }
 
 // Completed buildings keep their collider, production and weapons during repairs.
@@ -175,7 +179,6 @@ void Mission::Repair(SquadMember& worker)
 {
 	auto& order = worker.order;
 	const auto side = unsigned(worker.soldier->team);
-	const int budget = RepairBudget(side);
 	const auto here = worker.Position();
 	const auto damaged = [&](const Building& b) {
 		return b.side==int(side) && b.Ready() && b.health<b.MaxHealth();
@@ -194,7 +197,11 @@ void Mission::Repair(SquadMember& worker)
 		// Reverse damage accounting exactly. Each worker reads the HP left by
 		// the previous worker, including fractional-value rounding boundaries.
 		const int price = b.RepairCost();
-		if (budget<price) return;
+		if (RepairBudget(b)<price)
+		{
+			if (!Human(side)) worker.StopRepair();
+			return;
+		}
 		armies[side].plastik -= price;
 		++b.health;
 		if (b.health==b.MaxHealth()) worker.StopRepair();
@@ -203,13 +210,13 @@ void Mission::Repair(SquadMember& worker)
 
 	// Wait for the current move (including a factory rally) to finish.
 	if (order.hold || order.patrol || order.focus>=0 || order.structure>=0 ||
-		order.escort>=0 || Range(here,order.goal)>1.1f || budget<0) return;
+		order.escort>=0 || Range(here,order.goal)>1.1f) return;
 	constexpr float radius = 8*cellSize;
 	std::vector<std::pair<float,int>> candidates;
 	for (unsigned i=0;i<buildings.size();++i)
 	{
 		const auto& b = buildings[i];
-		if (!damaged(b)) continue;
+		if (!damaged(b) || (!Human(side) && RepairBudget(b)<b.RepairCost())) continue;
 		const auto d = b.point-here;
 		const float distance = d.x*d.x+d.z*d.z;
 		if (distance<=radius*radius) candidates.emplace_back(distance,int(i));
@@ -482,19 +489,19 @@ void Mission::ClearFootprint(int id, Construction& job)
 	}
 }
 
-bool Construction::Advance(int& plastik)
+bool Construction::Advance(int& plastik, int reserve)
 {
 	// Each working dozer replaces one missing unit from the bank per tick.
 	// A paused job costs nothing. Never bill two dozers for the same chip.
 	if (missing)
 	{
-		if (!plastik)
+		if (plastik<=reserve)
 		{
 			blocker = Blocker::Funds;
 			builders = 0;
 			return false;
 		}
-		if (plastik<missing) builders = std::min(builders,unsigned(plastik));
+		if (plastik-reserve<missing) builders = std::min(builders,unsigned(plastik-reserve));
 		const int replaced = std::min(missing,int(builders));
 		plastik -= replaced;
 		missing -= replaced;
@@ -563,7 +570,8 @@ void Mission::Work()
 			buildings[unsigned(job.building)].project = id;
 			RefreshRoutes();
 		}
-		if (!job.Advance(armies[job.side].plastik)) continue;
+		const int reserve = job.type==Structure::Depot || Human(job.side) ? 0 : commanders[job.side].supplyReserve;
+		if (!job.Advance(armies[job.side].plastik,reserve)) continue;
 		buildings[unsigned(job.building)].health = job.Health();
 		if (job.progress<job.Required()) continue;
 		// Keep the same body and target index across completion.

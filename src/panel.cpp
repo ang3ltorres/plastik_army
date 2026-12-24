@@ -117,7 +117,7 @@ void Game::DrawMission(const DrawContext& context)
 			const auto& b = m.buildings[unsigned(member.order.repair)];
 			const auto d = member.Position()-member.order.goal;
 			if (b.Ready() && b.health<b.MaxHealth() && std::hypot(d.x,d.z)<=1.1f &&
-				m.RepairBudget(unsigned(b.side))>=b.RepairCost())
+				m.RepairBudget(b)>=b.RepairCost())
 				Flow(context,map.cube,member.Position()+Vec3{0,2.2f,0},b.point+Vec3{0,b.Height()*.5f,0},
 					{126,255,212},float(m.ticks)/60);
 		}
