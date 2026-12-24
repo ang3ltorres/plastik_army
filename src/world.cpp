@@ -31,6 +31,29 @@ simplegl::Mesh3D CreateTeamMesh(simplegl::Renderer3D& renderer, simplegl::MeshDa
 	return mesh;
 }
 
+ViewBounds::ViewBounds(const simplegl::Mat4& projection)
+{
+	// GLES clips at -w and +w on all three axes. Normalize once per view
+	// so the margin in Visible is a world-space distance.
+	const auto& m = projection.values;
+	for (unsigned i=0;i<6;++i)
+	{
+		const unsigned axis = i/2;
+		const float side = i%2 ? -1.f : 1.f;
+		const simplegl::Vec3 n{m[3]+side*m[axis],m[7]+side*m[axis+4],m[11]+side*m[axis+8]};
+		const float length = std::sqrt(dot(n,n));
+		if (length>0) planes[i] = {n*(1/length),(m[15]+side*m[axis+12])/length};
+		else planes[i] = {};
+	}
+}
+
+bool ViewBounds::Visible(simplegl::Vec3 center, float radius) const
+{
+	for (const auto& plane : planes)
+		if (dot(plane.normal,center)+plane.offset < -radius) return false;
+	return true;
+}
+
 void DrawContext::DrawMesh(const simplegl::Mesh3D& mesh, const simplegl::Mat4& transform,
 	simplegl::Color tint, bool cull_back_faces, std::span<const simplegl::Mat4> pose,
 	simplegl::Vec2 offset, float dissolve) const

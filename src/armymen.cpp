@@ -121,6 +121,10 @@ void SoldierAnimation::Draw(const DrawContext& context, const SoldierModel& mode
 		current = motion;
 		changed = context.seconds;
 	}
+	// Motion transitions still advance off screen. Five metres covers the
+	// tallest stance, gun and the extended prone pose of the current rigs.
+	const auto& root = body.values;
+	if (!local && !context.bounds.Visible({root[12],root[13],root[14]},5)) return;
 	const auto& uniform = model.uniforms[unsigned(rank)];
 	const auto& mesh = uniform.asset;
 	std::array<Mat4,max_skin_joints> palette;

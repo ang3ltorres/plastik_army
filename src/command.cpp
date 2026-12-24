@@ -245,6 +245,7 @@ void Game::ClearBuildingSelection()
 simplegl::Rect Game::BuildingBox(const Building& b) const
 {
 	const float r = b.Radius();
+	const float width = Width();
 	Vec2 low{1e6f,1e6f}, high{-1e6f,-1e6f};
 	const auto axis = b.type==Structure::Door ? WallGrid::Direction(b.facing) : Vec3{1,0,0};
 	const float depth = b.type==Structure::Door ? .85f : r;
@@ -252,7 +253,7 @@ simplegl::Rect Game::BuildingBox(const Building& b) const
 	{
 		const auto p = b.point+Vec3{x*axis.x-z*axis.z,y,x*axis.z+z*axis.x};
 		if (strategy.Depth(p)<1) return {};
-		const auto screen = Project(p);
+		const auto screen = strategy.Project(p,width);
 		low = {std::min(low.x,screen.x),std::min(low.y,screen.y)};
 		high = {std::max(high.x,screen.x),std::max(high.y,screen.y)};
 	}
@@ -291,10 +292,24 @@ std::optional<std::size_t> Game::PickBuilding(Vec2 cursor, bool enemy) const
 {
 	std::optional<std::size_t> picked;
 	float best = 1e6f;
+	const Vec2 offset{cursor.x-Width()*.5f,320-cursor.y};
 	for (std::size_t i=0; i<mission.buildings.size(); ++i)
 	{
 		const auto& b = mission.buildings[i];
 		if (!b.health || (enemy ? b.side==int(mission.Side()) : b.side!=int(mission.Side()) || b.project || b.Production())) continue;
+		// Reject a miss against the two camera planes through the cursor
+		// before projecting eight corners. Enclose the footprint and roof,
+		// including the two UI pixels of padding around BuildingBox.
+		const float half = b.Height()*.5f;
+		const auto center = b.point+Vec3{0,half,0};
+		const auto delta = center-strategy.center;
+		const float radius = b.Radius()*1.42f+half;
+		const float depth = strategy.Depth(center);
+		const auto misses = [&](Vec3 axis, float cursorOffset) {
+			const float distance = std::abs(dot(axis,delta)*strategy.focal-cursorOffset*depth);
+			return distance>radius*(strategy.focal+std::abs(cursorOffset))+2*(depth+radius)+1;
+		};
+		if (misses(strategy.right,offset.x) || misses(strategy.up,offset.y)) continue;
 		const auto box = BuildingBox(b);
 		if (!Contains(box,cursor)) continue;
 		const auto p = Project(b.point);

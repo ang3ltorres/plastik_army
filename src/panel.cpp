@@ -464,8 +464,9 @@ void Game::DrawPanel(const DrawContext& context)
 			if (u.selected && u.clinicGoal) ++wounded;
 			else if (u.selected && u.ammoGoal) ++rearming;
 			const Color color = colors[unsigned(u.soldier->team)];
-			const auto p = Project(u.Position());
-			const float scale = strategy.Scale(u.Position());
+			const auto position = u.Position();
+			const auto p = strategy.Project(position,width);
+			const float scale = strategy.Scale(position);
 			if (!scale) { if (u.selected) ++selected; continue; }
 			const float r = u.tank ? std::max(9.f,u.tank->spec.clearance*scale) : std::max(6.f,.75f*scale);
 			// At high zoom distances the infantry meshes are only a few pixels tall.
@@ -508,7 +509,7 @@ void Game::DrawPanel(const DrawContext& context)
 			}
 			const float hp = u.tank ? float(u.tank->armor)/float(u.tank->spec.armor) : float(u.Actor().health)/float(u.soldier->MaxHealth());
 			// At low orbit angles a bar tied to the feet would cover the face.
-			const float top = u.tank ? p.y-r : std::min(p.y-r,Project(u.Position()+Vec3{0,2.04f,0}).y);
+			const float top = u.tank ? p.y-r : std::min(p.y-r,strategy.Project(position+Vec3{0,2.04f,0},width).y);
 			const float bar = std::min(32.f,r);
 			rect(p.x-bar-1,top-11,2*bar+2,5,ink);
 			rect(p.x-bar,top-10,2*bar*hp,3,color);

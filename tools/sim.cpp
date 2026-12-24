@@ -1034,6 +1034,35 @@ static void debugControls(Game& game)
 static void cameraControls(Game& game)
 {
 	auto& camera = game.strategy;
+	// Cursor rejection must retain the padded corners of the exact screen
+	// box, even on a diagonal gate and a tall roof at a shallow pitch.
+	{
+		const auto saved = camera;
+		auto& buildings = game.mission.buildings;
+		const auto index = buildings.size();
+		auto& test = buildings.emplace_back(simplegl::Vec3{4,0,5},int(game.mission.Side()),Structure::Wall,1u);
+		test.health = 1;
+		camera.center = {};
+		for (auto type : {Structure::Wall,Structure::Door,Structure::Depot,Structure::Tower})
+		for (float zoom : {24.f,75.f,230.f})
+		for (float yaw : {-2.6f,-.9f,0.f,1.4f})
+		for (float pitch : {.54f,1.47f})
+		{
+			test.type = type;
+			camera.zoom = zoom;
+			camera.Orbit(yaw-camera.yaw,pitch-camera.pitch);
+			const auto box = game.BuildingBox(test);
+			assert(box.width>0);
+			for (float x : {box.x,box.x+box.width})
+			for (float y : {box.y,box.y+box.height})
+				assert(game.PickBuilding({x,y})==index);
+			const ViewBounds bounds(camera.Projection(game.Width()));
+			assert(bounds.Visible(test.point,1));
+			assert(!bounds.Visible(camera.center+camera.right*1000,1));
+		}
+		buildings.pop_back();
+		camera = saved;
+	}
 	for (float yaw : {-3.f,-.81f,0.f,1.47f,3.f})
 	for (float pitch : {.54f,1.f,1.47f})
 	{

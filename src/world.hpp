@@ -5,6 +5,7 @@
 
 #include <simplegl/mesh3d.hpp>
 
+#include <array>
 #include <optional>
 #include <random>
 #include <vector>
@@ -23,6 +24,17 @@ struct MeshGroup
 	std::vector<simplegl::Mat4> poses;
 };
 
+// Reject whole actors before sampling animations and composing their parts.
+// The renderer still tests the precise mesh bounds of every surviving copy.
+struct ViewBounds
+{
+	struct Plane { simplegl::Vec3 normal; float offset; };
+	std::array<Plane,6> planes;
+
+	explicit ViewBounds(const simplegl::Mat4& projection);
+	bool Visible(simplegl::Vec3 center, float radius) const;
+};
+
 struct DrawContext
 {
 	simplegl::Renderer3D& renderer;
@@ -33,6 +45,7 @@ struct DrawContext
 	std::optional<simplegl::DistanceFog> fog;
 	double seconds{};
 	std::vector<MeshGroup>* groups{};
+	ViewBounds bounds{view_projection};
 
 	void DrawMesh(const simplegl::Mesh3D& mesh, const simplegl::Mat4& transform,
 		simplegl::Color tint = {}, bool cull_back_faces = true,

@@ -225,6 +225,7 @@ const BuildingModel& Map::WallModel(unsigned count) const
 void Map::DrawWall(const DrawContext& context, Vec3 point, simplegl::Color tint, WallGrid::Mask shape,
 	bool ghost, float rise) const
 {
+	if (!context.bounds.Visible(point,7)) return;
 	const WallLayout layout(yard,point,shape);
 	std::array<simplegl::Mat4,5> pose;
 	for (unsigned i=0;i<layout.count;++i) pose[i] = layout.parts[i].pose*layout.Stretch(i);
