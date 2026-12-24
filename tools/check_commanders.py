@@ -28,11 +28,13 @@ def play(game, level, seed):
         first = next((r["tick"]//60 for r in army if r["kills"]), None)
         row = dict(level=level, seed=seed, side=last["side"], ticks=last["tick"],
                    out=last["out"], hold=last["hold"], first_ko=first,
-                   opening_trained=opening["trained"], opening_bank=opening["bank"])
+                   opening_trained=opening["trained"], opening_bank=opening["bank"],
+                   opening_walls=opening["walls"], opening_delivered=opening["delivered"],
+                   first_wall=next((r["tick"]//60 for r in army if r["walls"]), None))
         for name in ("trained", "bank", "delivered", "trips", "kills"):
             row[name] = last[name]
         for name in ("units", "busy", "barracks", "super_barracks", "garages", "super_garages",
-                     "airfields", "defenses", "trucks", "halftracks", "dumdums", "scorch", "aircraft"):
+                     "airfields", "defenses", "trucks", "halftracks", "dumdums", "scorch", "aircraft", "walls", "doors"):
             row["peak_"+name] = max(r[name] for r in army)
         rows.append(row)
     return rows
@@ -53,6 +55,8 @@ def report(level, rows):
     print(f"  Of {len(rows)} teams  {fielded('barracks', 2)} multiple barracks  "
           f"{fielded('super_garages')} Super garage  {fielded('scorch')} Scorch  "
           f"{fielded('halftracks')} Half-track  {fielded('dumdums')} Dumdum")
+    print(f"  {fielded('walls')} teams built walls  {mean(r['peak_walls'] for r in rows):.1f} peak sections  "
+          f"{mean(r['opening_delivered'] for r in rows):.0f} PLASTIK delivered by gates")
 
 
 if __name__ == "__main__":

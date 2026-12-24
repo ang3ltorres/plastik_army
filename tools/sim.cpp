@@ -1835,7 +1835,7 @@ static void PrintArmy(const Mission& m, unsigned side, bool csv)
 	const auto& army = m.armies[side];
 	assert(army.plastik>=0 && army.strength<=Mission::squad);
 	unsigned lines[4]{}, upgrades[4]{};
-	int defenses = 0, busy = 0, trucks = 0, halftracks = 0, robots = 0, scorch = 0, aircraft = 0;
+	int defenses = 0, walls = 0, doors = 0, busy = 0, trucks = 0, halftracks = 0, robots = 0, scorch = 0, aircraft = 0;
 	for (const auto& site : army.sites)
 	{
 		if (!site.built) continue;
@@ -1844,7 +1844,12 @@ static void PrintArmy(const Mission& m, unsigned side, bool csv)
 		busy += !site.queue.empty();
 	}
 	for (const auto& b : m.buildings)
-		if (b.Ready() && unsigned(b.side)==side && Defense(b.type)) ++defenses;
+	{
+		if (!b.Ready() || unsigned(b.side)!=side) continue;
+		defenses += Defense(b.type)!=nullptr;
+		walls += b.type==Structure::Wall;
+		doors += b.type==Structure::Door;
+	}
 	for (const auto& u : std::span(m.roster).subspan(side*Mission::squad,Mission::squad))
 	{
 		if (!u.Alive() || u.Passenger()) continue;
@@ -1856,16 +1861,16 @@ static void PrintArmy(const Mission& m, unsigned side, bool csv)
 	}
 	if (csv)
 	{
-		std::printf("%d,%u,%d,%d,%d,%d,%d,%d,%d,%d,%u,%u,%u,%u,%u,%d,%d,%d,%d,%d,%d,%d\n",
+		std::printf("%d,%u,%d,%d,%d,%d,%d,%d,%d,%d,%u,%u,%u,%u,%u,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",
 			m.ticks,side,army.eliminated,army.strength,army.trained,army.plastik,army.delivered,army.trips,army.kills,army.score,
-			lines[0],upgrades[0],lines[1],upgrades[1],lines[2],busy,defenses,trucks,halftracks,robots,scorch,aircraft);
+			lines[0],upgrades[0],lines[1],upgrades[1],lines[2],busy,defenses,trucks,halftracks,robots,scorch,aircraft,walls,doors);
 		return;
 	}
 	std::printf("  team %u%s  units %d  trained %d  PLASTIK %d  trips %d  KO %d  hold %ds  "
 		"barracks %u (%u super)  garages %u (%u super)  airfields %u  busy %d  defenses %d  "
-		"trucks %d  Half-tracks %d  Dumdums %d  Scorch %d  aircraft %d\n",
+		"trucks %d  Half-tracks %d  Dumdums %d  Scorch %d  aircraft %d  walls %d  doors %d\n",
 		side,army.eliminated ? " OUT" : "",army.strength,army.trained,army.plastik,army.trips,army.kills,army.score,
-		lines[0],upgrades[0],lines[1],upgrades[1],lines[2],busy,defenses,trucks,halftracks,robots,scorch,aircraft);
+		lines[0],upgrades[0],lines[1],upgrades[1],lines[2],busy,defenses,trucks,halftracks,robots,scorch,aircraft,walls,doors);
 }
 
 int main(int argc, char** argv)
@@ -1978,7 +1983,7 @@ int main(int argc, char** argv)
 	balance.Print(m.ticks);
 	const bool csv = argc>=5 && std::string_view(argv[4])=="--csv";
 	if (csv) std::puts("tick,side,out,units,trained,bank,delivered,trips,kills,hold,barracks,super_barracks,"
-		"garages,super_garages,airfields,busy,defenses,trucks,halftracks,dumdums,scorch,aircraft");
+		"garages,super_garages,airfields,busy,defenses,trucks,halftracks,dumdums,scorch,aircraft,walls,doors");
 	else std::printf("Simulating %s\n",difficulties[difficulty]);
 	while (!m.Finished())
 	{
