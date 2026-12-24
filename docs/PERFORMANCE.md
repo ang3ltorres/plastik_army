@@ -144,3 +144,35 @@ Three alternating runs at 1920 × 1080 on the RX 5500 XT, seed 123, 240 hidden f
 Adding firing poses to 240 extra moving infantry changed the GPU median from 0.621 to 0.662 ms over three runs of 480 frames each. Both averaged 362.9 calls. Close-view GPU p95 rose from 0.199 to 0.240 ms.
 
 Reading bind data once reduced median CPU import time for nine untextured rigs from 25.067 to 21.487 ms in three pairs of 32 loads. All 135,293 animation matrices matched byte for byte.
+
+## Conquest on 24 December 2026
+
+Release game `2c716f6` and simplegl `5225658` on the same i5-10400F and Radeon RX 5500 XT. Used GCC 15.2, X11, the GLES hardware driver and seed 123. Three runs on an otherwise idle GPU. Each value below is the median of the three run statistics in milliseconds. The muted harness hides the window and excludes presentation. These numbers do not predict FPS under vertical sync.
+
+### Commander workload
+
+With four Very Hard commanders and no drawing, each of three 22,000-tick runs stayed within the 16.67 ms simulation budget. The median tick took 0.168 ms, p95 took 0.412 ms and p99 took 0.799 ms. The slowest individual tick across all runs took 5.463 ms. Each run included the first outposts and attacks. Long sieges and the final cleanup can have different costs.
+
+### Camera orbit
+
+| Workload | Frames per run | Tick median | Draw CPU median | GPU median | GPU p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Battle at tick 13,500 | 360 | frozen | 0.373 | 0.542 | 0.942 |
+| Fleet | 360 | frozen | 0.493 | 0.392 | 1.058 |
+| Fort | 360 | frozen | 0.176 | 0.200 | 0.295 |
+| Walls | 360 | frozen | 0.407 | 0.337 | 1.099 |
+| Walls, 3840 × 2160 | 240 | frozen | 0.433 | 0.962 | 1.004 |
+| Fleet, one tick per frame | 360 | 0.353 | 0.530 | 0.703 | 2.043 |
+| Combat, one tick per frame | 240 | 1.714 | 0.511 | 1.142 | 6.735 |
+
+The camera made one full turn per run at 1920 × 1080 except for the 4K wall test. The live combat scene remains the most expensive of these workloads. Use it to investigate effect overdraw before trading away unit animation detail. Compare runs of the same scene, seed and frame count since the play workloads change every frame.
+
+```sh
+export PLASTIK_BUILD_DIR="$PWD/build/construction-checks/release"
+export SDL_VIDEO_DRIVER=x11 SDL_AUDIO_DRIVER=dummy
+python3 tools/benchmark.py sim battle -n 22000
+python3 tools/benchmark.py draw battle fleet fort walls --orbit -n 360
+python3 tools/benchmark.py draw walls --width 3840 --height 2160 --orbit -n 240
+python3 tools/benchmark.py play fleet --orbit -n 360
+python3 tools/benchmark.py play combat --orbit -n 240
+```
