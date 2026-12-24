@@ -60,7 +60,11 @@ ArmyReport::ArmyReport(const Mission& m, unsigned side)
 		if (u.tank)
 		{
 			Count(u.tank->kind);
-			if (u.tank->Collector() && u.tank->haul.escort) escort = u.tank->haul.escort;
+			if (u.tank->Collector())
+			{
+				if (u.tank->haul.escort) escort = u.tank->haul.escort;
+				if (u.tank->haul.automatic && !u.pilot) collector = int(i);
+			}
 			if (!u.tank->Combat()) continue;
 		}
 		else Count({.rank=u.Actor().rank});

@@ -280,6 +280,55 @@ static void LastTruck(Game& game)
 	std::printf("Last truck dispatched after ambush cleared, delivery at %.1f s\n",double(m.ticks-start)/60);
 }
 
+// Protect the only remaining income until the first load can pay for
+// another truck. The escort has to leave its guard post and come back.
+static void Convoy(Game& game)
+{
+	auto& m = game.mission;
+	auto& army = m.armies[0];
+	Plastik ledger(m);
+	m.participants = 14;
+	m.difficulty = Difficulty::Normal;
+	m.ticks = 240*60;
+	for (auto& body : m.map.tanks) body.actor->haul.automatic = false;
+	ClearSupplies(m);
+	auto& driver = m.roster[3];
+	driver.tank->haul.automatic = true;
+	m.armies[1].plastik += army.plastik-100;
+	army.plastik = 0;
+	const auto home = Map::Home(0);
+	m.map.Spill(m.Ground(home+Front(Facing(0,0))*56,true),100,{});
+	const auto step = [&] {
+		game.MissionStep(1.f/60);
+		ledger.Check(m);
+	};
+	step();
+	const auto escorts = [&] {
+		int count = 0;
+		for (unsigned i=0;i<3;++i)
+			count += m.roster[i].order.escort==3;
+		return count;
+	};
+	assert(escorts()==1);
+	bool covered = false;
+	const int start = m.ticks;
+	while (!army.delivered && m.ticks<start+90*60)
+	{
+		step();
+		for (unsigned i=0;i<3;++i)
+		{
+			const auto& guard = m.roster[i];
+			if (guard.order.escort!=3) continue;
+			covered |= GroundDistance(guard.Position(),home)>32 &&
+				GroundDistance(guard.Position(),driver.Position())<18;
+		}
+	}
+	assert(covered && army.delivered==100);
+	for (int i=0;i<15*60 && escorts();++i) step();
+	assert(!escorts());
+	std::printf("Last truck covered, 100 PLASTIK delivered and escort released in %.1f s\n",double(m.ticks-start)/60);
+}
+
 // Collapse a real sortie at the first bend. Survivors have to be given
 // new orders, reach home, earn reinforcements and join a larger second push.
 static void Repulse(Game& game, bool breakthrough)
@@ -404,6 +453,7 @@ bool CommanderCheck(Game& game, std::string_view name)
 	else if (name=="damageddepot") DamagedDepot(game);
 	else if (name=="reserve" || name=="dualloss") Reserve(game,name=="dualloss");
 	else if (name=="lasttruck") LastTruck(game);
+	else if (name=="convoy") Convoy(game);
 	else if (name=="repulse" || name=="breakthrough") Repulse(game,name=="breakthrough");
 	else if (name=="siegeresponse") SiegeTraining(game);
 	else return false;

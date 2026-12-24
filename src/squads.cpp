@@ -52,6 +52,18 @@ static Squad Closest(const Mission& m, unsigned side, Squad available, int count
 	return chosen;
 }
 
+// An escort follows the moving truck through the same order as a player.
+// A guard sent to a resource point would miss the loaded return trip.
+static Squad ScreenTruck(Mission& m, unsigned side, const ArmyReport& report, Squad local)
+{
+	if (!report.NeedsEscort(m.armies[side].plastik) || report.invaders>1) return 0;
+	const int available = std::popcount(local);
+	if (available<2+report.invaders) return 0;
+	const auto screen = Closest(m,side,local & ~report.mortars,available>=6 ? 2 : 1,m.Position(report.collector));
+	if (screen && m.Escort(side,screen,report.collector)) return screen;
+	return 0;
+}
+
 // Start in a different direction for each army. Later waves can cross
 // the yard to finish an exposed HQ even if both neighbors are gone.
 static unsigned RaidSide(const Mission& m, unsigned side, const Commander& bot)
@@ -152,7 +164,8 @@ static RaidOrder DirectRaid(Mission& m, Commander& bot, unsigned side, const Arm
 	if (raid.enemy<0)
 	{
 		const bool regroup = bot.rally.Active(m.ticks);
-		const int guards = std::max(regroup ? 2 : 1,plan.garrison-report.flanks[0].tower-report.flanks[1].tower);
+		const int keep = regroup || report.NeedsEscort(m.armies[side].plastik) ? 2 : 1;
+		const int guards = std::max(keep,plan.garrison-report.flanks[0].tower-report.flanks[1].tower);
 		const int minimum = regroup ? bot.rally.minimum : plan.assault;
 		if (report.invaders || m.ticks<raid.next || age<plan.advance || available<minimum+guards) return {};
 		const unsigned enemy = RaidSide(m,side,bot);
@@ -202,7 +215,8 @@ static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy
 	const auto escort = m.Stock(report.escort);
 	const int combatants = std::popcount(report.ready);
 	const auto raid = DirectRaid(m,bot,side,report,plan,age);
-	const Squad local = report.ready & ~bot.raid.units;
+	const auto convoy = ScreenTruck(m,side,report,report.ready & ~bot.raid.units);
+	const Squad local = report.ready & ~(bot.raid.units | convoy);
 	const int available = std::popcount(local);
 	const bool protect = !threatened && !bot.rally.Active(m.ticks) && escort.amount && available>2;
 	const int defend = threatened ? std::min(available,report.invaders*2+1) : std::min(available,plan.garrison);
@@ -241,6 +255,7 @@ static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy
 			continue;
 		}
 		const auto bit = Squad{1}<<slot;
+		if (convoy & bit) continue;
 		const bool raiding = (bot.raid.units & bit)!=0;
 		const bool guard = (guards & bit)!=0;
 		const int count = raiding ? wing++ : guard ? base++ : line++;
@@ -290,14 +305,14 @@ static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy
 		const auto pass = Access(Team(side));
 		const auto goal = m.Ground(target,vehicle,pass);
 		const auto& grid = vehicle ? m.tracks : m.map.navigation;
-		if (u.order.goal!=goal || u.order.structure!=building || u.order.focus!=focus)
+		if (u.order.goal!=goal || u.order.structure!=building || u.order.focus!=focus || u.order.escort>=0)
 		{
 			u.order = {goal,u.Position(),focus};
 			u.order.structure = building;
 			u.order.approach = grid.Index(m.Ground(anchor,vehicle,pass));
 		}
 	}
-	bot.nextSquads = m.ticks+60*(threatened || bot.raid.units ? plan.reaction : plan.reaction*2);
+	bot.nextSquads = m.ticks+60*(threatened || convoy || bot.raid.units ? plan.reaction : plan.reaction*2);
 }
 
 void CommandSquads(Mission& m, Commander& bot, unsigned side, const Strategy& plan,

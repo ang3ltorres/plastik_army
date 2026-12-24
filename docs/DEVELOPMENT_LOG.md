@@ -594,3 +594,7 @@ The old 105 PLASTIK reserve assumed a 45 truck and a 60 depot. Replacing a 50 do
 ### 2026-12-24 · Commander layout
 
 Split tactical orders into `squads.cpp` and production choices into `recruitment.cpp`. Centralized the horizontal distance helper for commander decisions. Compared the complete one-second traces of seeds 333, 731 and 2048 on Very Easy and Normal before and after the split. All six files were identical.
+
+### 2026-12-24 · Covering the collector
+
+At 786 s on Very Easy 2048, Blue had one truck, 12 PLASTIK in its bed and no money at HQ. It was lost before the ramp. Assigned the closest spare fighter to follow an irreplaceable truck, including the return leg. In the same match Blue had unloaded an extra 372 at 1,000 s. A controlled delivery and escort release took 28 s. All 96 cases and 40 matches passed. Those 160 teams spent 1,404 seconds without either a depot or a truck and with less than 45 in the bank, down from 2,247 in the preceding build. A stranded force can still be defeated.

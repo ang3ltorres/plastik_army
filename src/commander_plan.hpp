@@ -24,7 +24,7 @@ struct ArmyReport
 	std::uint64_t ready{}, mortars{};
 	int robots{}, halftracks{}, superGarages{};
 	int trucks{}, dozers{}, medics{}, guns{}, fighters{}, air{}, heavy{}, empty{}, wounded{};
-	int invaders{}, defenders{}, threat = -1, upgrades{}, escort{};
+	int invaders{}, defenders{}, threat = -1, upgrades{}, escort{}, collector = -1;
 	struct Flank
 	{
 		int danger{}, air{}, tower{}, pillbox{}, aa{};
@@ -67,6 +67,10 @@ struct ArmyReport
 
 	ArmyReport(const Mission& m, unsigned side);
 
+	bool NeedsEscort(int balance) const
+	{
+		return trucks==1 && collector>=0 && balance<fleet[unsigned(VehicleKind::Truck)].price;
+	}
 	int Planned(Structure type) const { return bases[unsigned(type)]; }
 	bool Has(Structure type) const { return Planned(type)>0; }
 };
