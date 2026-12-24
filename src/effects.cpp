@@ -98,12 +98,14 @@ static Color Opacity(Color color, float amount)
 
 // A bounded queue per frequently repeated mesh. Smoke stays in its sorted
 // order. Additive sparks can share a draw even when emitted by different hits.
+template<std::size_t size = 48>
 struct EffectBatch
 {
 	Renderer3D& scene;
 	const Mesh3D& mesh;
 	Blend blend;
-	std::array<UnlitInstance,48> items{};
+	bool cull{};
+	std::array<UnlitInstance,size> items{};
 	unsigned count{};
 
 	void Add(const Mat4& transform, Color tint = {})
@@ -114,31 +116,41 @@ struct EffectBatch
 
 	void Flush()
 	{
-		if (count) scene.draw_instances(mesh,std::span(items).first(count),false,blend);
+		if (count) scene.draw_instances(mesh,std::span(items).first(count),cull,blend);
 		count = 0;
 	}
 };
 
 void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 {
+	// During base construction and quiet stretches avoid preparing any
+	// particle buffers. Neither this check nor drawing advances the effects.
+	if (std::ranges::none_of(bursts,[](const Burst& b) { return b.blast.radius>0; }) &&
+		std::ranges::none_of(marks,[](const Scorch& m) { return m.life>0; }) &&
+		std::ranges::none_of(flashes,[](const Flash& f) { return f.life>0; }) &&
+		std::ranges::none_of(projectiles,[](const Projectile& p) { return p.remaining>0; })) return;
 	auto& scene = context.renderer;
 	const auto& vp = context.view_projection;
-	EffectBatch tracers{scene,art.tracer,Blend::opaque}, haze{scene,art.smoke,Blend::alpha};
-	EffectBatch flares{scene,art.flare,Blend::additive}, flames{scene,art.flame,Blend::additive};
-	EffectBatch embers{scene,art.ember,Blend::additive}, shocks{scene,art.shock,Blend::additive};
-	const auto billboard = [&](EffectBatch& batch, Vec3 point, float radius, Color tint) {
+	EffectBatch<> tracers{scene,art.tracer,Blend::opaque}, haze{scene,art.smoke,Blend::alpha};
+	EffectBatch<> flares{scene,art.flare,Blend::additive}, flames{scene,art.flame,Blend::additive};
+	EffectBatch<> embers{scene,art.ember,Blend::additive}, shocks{scene,art.shock,Blend::additive};
+	const auto billboard = [&](EffectBatch<>& batch, Vec3 point, float radius, Color tint) {
 		const auto axis = point-context.eye;
 		if (!tint.a || dot(axis,axis)<.16f) return;
-		batch.Add(vp*FacingAlong(point,axis)*scaling({radius,radius,1}),tint);
+		auto frame = vp*FacingAlong(point,axis);
+		// Scale the right and up columns of the billboard in clip space.
+		for (unsigned i=0;i<8;++i) frame.values[i] *= radius;
+		batch.Add(frame,tint);
 	};
 
-	const auto ground = [&](const Mesh3D& mesh, Vec3 point, float r, Color tint, Blend blend) {
-		scene.draw(mesh,vp*translation(point)*rotation_x(-std::numbers::pi_v<float>*.5f)*scaling({r,r,1}),
-			tint,false,blend);
+	const auto ground = [&](EffectBatch<>& batch, Vec3 point, float r, Color tint) {
+		batch.Add(vp*translation(point)*rotation_x(-std::numbers::pi_v<float>*.5f)*scaling({r,r,1}),tint);
 	};
+	EffectBatch<> craters{scene,art.crater,Blend::alpha};
 	for (const auto& mark : marks)
 		if (mark.life>0 && context.bounds.Visible(mark.point,mark.radius))
-			ground(art.crater,mark.point,mark.radius,Opacity({255,255,255},mark.life/6),Blend::alpha);
+			ground(craters,mark.point,mark.radius,Opacity({255,255,255},mark.life/6));
+	craters.Flush();
 
 	// Draw solid projectiles first. Store only a bounded set of smoke
 	// puffs, with analytic motion instead of simulated particle bodies.
@@ -253,6 +265,10 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 		else if (p.weapon!=Weapon::Frag && p.weapon!=Weapon::Mortar)
 			billboard(flares,point,.10f+std::min(1.2f,std::sqrt(d2)*.009f),{255,196,114,236});
 	}
+	// The solid explosion shells keep their original backface culling.
+	// Small queues bound temporary storage even in a chain reaction.
+	EffectBatch<16> domes{scene,art.dome,Blend::additive,true}, rings{scene,art.ring,Blend::additive,true};
+	EffectBatch<16> spikes{scene,art.spikes,Blend::additive,true}, fireballs{scene,art.fireball,Blend::additive,true};
 	for (const auto& fx : bursts)
 	{
 		const auto [point,r,kind] = fx.blast;
@@ -264,8 +280,8 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 		const float age = t/duration;
 		if (age>=1) continue;
 		const auto root = vp*translation(point)*rotation_y(fx.angle);
-		const auto expand = [&](const Mesh3D& mesh, float radius, float height, Color color) {
-			if (color.a) scene.draw(mesh,root*scaling({radius,height,radius}),color,true,Blend::additive);
+		const auto expand = [&](EffectBatch<16>& batch, float radius, float height, Color color) {
+			if (color.a) batch.Add(root*scaling({radius,height,radius}),color);
 		};
 		// A brief, flat impact leaves the target visible. Large vehicle and
 		// building effects use their own geometry, timings and color keys.
@@ -273,28 +289,28 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 		{
 			const float wave = r*(.1f+std::sqrt(t*2.8f));
 			billboard(shocks,point,wave,Opacity({255,171,36},.75f-2.1f*t));
-			expand(art.dome,wave*.8f,wave*.68f,Opacity({255,172,48},.77f-2.2f*t));
+			expand(domes,wave*.8f,wave*.68f,Opacity({255,172,48},.77f-2.2f*t));
 		}
 		if (kind==Explosion::Vehicle && t<.75f)
 		{
 			const float wave = r*(.35f+1.3f*t);
-			expand(art.ring,wave,r*.64f,Opacity({255,133,15},.68f-.9f*t));
+			expand(rings,wave,r*.64f,Opacity({255,133,15},.68f-.9f*t));
 		}
 		if (large && t<1.5f)
 		{
 			const float p = t/1.5f;
-			ground(art.shock,point,r*(.14f+1.24f*p),
-				Opacity({255,std::uint8_t(255-155*p),std::uint8_t(100-100*p)},.64f*(1-p)),Blend::additive);
+			ground(shocks,point,r*(.14f+1.24f*p),
+				Opacity({255,std::uint8_t(255-155*p),std::uint8_t(100-100*p)},.64f*(1-p)));
 			if (kind==Explosion::Building)
 			{
 				const float size = r*(.51f+p);
-				expand(art.spikes,size,size,Opacity({255,std::uint8_t(255-205*p),50},.76f*(1-p)));
+				expand(spikes,size,size,Opacity({255,std::uint8_t(255-205*p),50},.76f*(1-p)));
 			}
 		}
 		if (kind==Explosion::Building && t<2)
 		{
 			const float size = r*(.58f+.23f*t);
-			expand(art.dome,size,size,Opacity({255,std::uint8_t(255-63*t),0},.85f*(1-t*.5f)));
+			expand(domes,size,size,Opacity({255,std::uint8_t(255-63*t),0},.85f*(1-t*.5f)));
 		}
 		else if (!impact && t<1.5f)
 		{
@@ -303,7 +319,7 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 			// White ignition, lemon yellow, then an orange shell cooling to red.
 			const Color heat{255,std::uint8_t(255-205*std::clamp((p-.25f)*1.7f,0.f,1.f)),
 				std::uint8_t(255-213*std::min(1.f,p*3))};
-			expand(art.fireball,size,size,Opacity(heat,.86f*(1-p)));
+			expand(fireballs,size,size,Opacity(heat,.86f*(1-p)));
 		}
 		if (t<.75f)
 		{
@@ -328,6 +344,10 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 		}
 	}
 	shocks.Flush();
+	rings.Flush();
+	spikes.Flush();
+	domes.Flush();
+	fireballs.Flush();
 	flames.Flush();
 	flares.Flush();
 	embers.Flush();
