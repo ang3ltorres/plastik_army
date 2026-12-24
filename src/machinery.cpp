@@ -86,6 +86,10 @@ void BuildingModel::LoadMachine(Renderer3D& renderer, const std::string& path)
 	else
 	{
 		idle = take("default");
+		// An older three-piece radar consumes fewer random impulses on
+		// breakup and can desync the next wreck's salvage across peers.
+		if (structure==Structure::Airfield &&
+			(islands!=5 || asset.joints[2]!="Dish" || asset.joints[4]!="Feed")) invalid();
 		if (structure==Structure::Depot)
 		{
 			if (islands<=melt || asset.joints[nozzle]!="Nozzle" || asset.joints[melt]!="Melt") invalid();

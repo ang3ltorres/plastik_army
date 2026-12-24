@@ -138,10 +138,12 @@ def factories(art, output):
     # The airfield borrows only the low deck. Its rotating radar and mast
     # are the third HQ attachment, already in the correct local space.
     tower = AnimatedModel(art/'army_hq_3.god')
-    rig = Machine('Platform Tower Dish')
+    # Keep five physical sections. Changing their count changes the random
+    # impulses of subsequent casualties and the locations of their salvage.
+    rig = Machine('Platform Tower Dish Bearing Feed')
     rig.add(garage,{'Platform':[2]},stretch=np.array([.39,.04,.39])/.34)
-    rig.add(tower,{'Tower':[0],'Dish':[1]})
-    rig.drive(tower,Dish='RADAR_DISH')
+    rig.add(tower,{'Tower':[6],'Dish':[26],'Bearing':[0],'Feed':[42]},shells=True)
+    rig.drive(tower,Dish='RADAR_DISH',Feed='RADAR_DISH')
     rig.save(output/'airfield.glb',.34)
 
     # Fit the original stroke, overshoot and bounce to our taller vehicles.

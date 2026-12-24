@@ -97,6 +97,9 @@ void Map::Wreck(const Tank& vehicle)
 	effect.origin = vehicle.patrol.position;
 	effect.tint = TeamColor(vehicle.team);
 	const auto matrices = vehicle.PartTransforms(1);
+	// Melt uses the first Jolt body for the pickup. A cab bounce must
+	// not shift that body's landing point or change a truck's next trip.
+	const auto chassis = vehicle.Hull(1);
 	for (unsigned i=3;i<vehicle.parts.motion.joint_count;++i)
 		effect.attachments.push_back(Attachment(matrices[0],matrices[i]));
 	std::array<DebrisPart,3> parts;
@@ -106,16 +109,19 @@ void Map::Wreck(const Tank& vehicle)
 	{
 		const auto& bounds = vehicle.parts.bounds[i];
 		const auto center = (bounds.min+bounds.max)*0.5f;
-		const auto& m = matrices[i].values;
+		const auto& body = i==0 ? chassis : matrices[i];
+		const auto& m = body.values;
 		const float scale = std::hypot(m[0],m[1],m[2]);
 		auto& part = parts[i];
-		part.pose = matrices[i]*translation(center)*scaling({1/scale,1/scale,1/scale});
+		part.pose = body*translation(center)*scaling({1/scale,1/scale,1/scale});
 		part.half_extent = (bounds.max-bounds.min)*(scale*0.5f);
 		part.velocity = outward*(i==0 ? -1.5f : i==1 ? 4.f : -6.f)+Scatter(debrisRandom,1.4f);
 		part.velocity.y += i==0 ? 4.f : i==1 ? 14.f : 17.f;
 		part.spin = Scatter(debrisRandom,i==0 ? 0.7f : 6.f);
 		effect.transforms[i] = scaling({scale,scale,scale})*translation(center*-1);
 	}
+	// Freeze the visible chassis at its exact animation frame on impact.
+	effect.transforms[0] = effect.transforms[0]*Attachment(chassis,matrices[0]);
 	effect.bodies = std::make_unique<Debris>(physics,parts);
 	remains.push_back(std::move(effect));
 }

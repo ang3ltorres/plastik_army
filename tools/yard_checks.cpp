@@ -2173,6 +2173,10 @@ static void Machinery(Game& game)
 	assert(PoseDelta(start[9],flagLoop[9])>.5f);
 	const auto radar = pose(Structure::Airfield,{.seconds=1.25f});
 	assert(radar[2].values[0]<-.99f && PoseDelta(radar[1],{})<.001f);
+	// Dish and feed turn together, then separate when the tower breaks.
+	// Five sections preserve the random launch sequence for later wrecks.
+	assert(m.map.structures[unsigned(Structure::Airfield)].islands==5);
+	assert(PoseDelta(radar[4],radar[2])<.001f && PoseDelta(radar[3],{})<.001f);
 	const auto aa = pose(Structure::Turret,{.fire=.32f});
 	assert(aa[2].values[14]>.4f && aa[3].values[14]>.4f && PoseDelta(aa[1],{})<.001f);
 
@@ -2198,12 +2202,18 @@ static void Machinery(Game& game)
 	// the AA gun's rotating parent and the flag's full chain of folds.
 	const MachineTime moment{.seconds=.37f,.passage=44,.fire=.32f};
 	const GunPose gun{.83f,.28f};
-	for (auto type : {Structure::HQ,Structure::Garage,Structure::Turret})
+	for (auto type : {Structure::HQ,Structure::Garage,Structure::Turret,Structure::Airfield})
 	{
 		m.map.Shatter({0,0,96},Team::Green,type,3,0,gun,moment);
 		const auto& debris = m.map.remains.back();
 		const auto& rig = *debris.building;
 		const auto live = pose(type,moment,gun);
+		if (type==Structure::Airfield)
+		{
+			assert(debris.partCount==5);
+			for (unsigned i=0;i<5;++i)
+				assert(PoseDelta(debris.Pose(i,1),simplegl::translation({0,0,96})*live[i])<.003f);
+		}
 		assert(debris.attachments.size()==rig.attachments.size());
 		for (unsigned i=0;i<rig.attachments.size();++i)
 		{
@@ -3339,6 +3349,23 @@ static void DemolitionRobot(Game& game)
 static void VehicleMotion(Game& game)
 {
 	auto& m = game.mission;
+	const auto breakApart = [&](const Tank& v) {
+		const auto live = v.PartTransforms(1);
+		m.map.Wreck(v);
+		const auto& wreck = m.map.remains.back();
+		assert(wreck.partCount==3);
+		// The chassis supplies the eventual PLASTIK pickup. A moving cab
+		// or rocking fuselage must never move the physical landing point.
+		const auto& box = v.parts.bounds[0];
+		const auto body = v.Hull(1)*simplegl::translation((box.min+box.max)*.5f);
+		assert(PoseDelta(wreck.bodies->transform(0),body)<.001f);
+		assert(PoseDelta(wreck.Pose(0,1),live[0])<.003f);
+		assert(wreck.attachments.size()==(v.Robot() ? 3u : 0u));
+		for (unsigned i=0;i<wreck.attachments.size();++i)
+			assert(PoseDelta(wreck.Pose(0,1)*wreck.attachments[i],live[i+3])<.003f);
+		m.map.remains.clear();
+		m.map.explosions.clear();
+	};
 	int x = -16;
 	for (auto kind : {VehicleKind::Dumdum,VehicleKind::Bulldozer,VehicleKind::Truck,VehicleKind::Medic,VehicleKind::Jeep})
 	{
@@ -3360,14 +3387,8 @@ static void VehicleMotion(Game& game)
 		assert(v.moving==1 && v.phase>0 && PoseDelta(parts[0],v.Hull(1))>.001f);
 		if (v.Builder()) assert(PoseDelta(parts[0],parts[2])>.04f);
 		if (v.Robot())
-		{
 			assert(PoseDelta(parts[1],parts[2])>.1f && PoseDelta(parts[4],parts[5])>.2f);
-			m.map.Wreck(v);
-			const auto& wreck = m.map.remains.back();
-			assert(wreck.partCount==3 && wreck.attachments.size()==3);
-			for (unsigned i=0;i<3;++i) assert(PoseDelta(wreck.Pose(0,1)*wreck.attachments[i],parts[i+3])<.003f);
-			m.map.remains.clear();
-		}
+		breakApart(v);
 		drive(-1,13);
 		assert(std::abs(v.phase)<.001f);
 		drive(1,12);
@@ -3410,6 +3431,7 @@ static void VehicleMotion(Game& game)
 		{
 			assert(PoseDelta(pose[0],initial[0])>.01f);
 			assert(PoseDelta(pose[1],initial[1])>1.9f && PoseDelta(pose[2],initial[2])>1.9f);
+			breakApart(heli);
 		}
 		if (tick==60)
 			for (unsigned i=0;i<3;++i) assert(PoseDelta(pose[i],initial[i])<.002f);

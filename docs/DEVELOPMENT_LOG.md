@@ -534,3 +534,11 @@ The speed, motors and recoil regressions failed before the fix and passed afterw
 ## 2026-12-24 · Returning to the field
 
 New recruits and returning captains now reset their animation at the spawn tick. A captain retains the offset that keeps his stride distinct from the other soldiers. The blocked-HQ exit regression puts Sarge in a running pose with aim and selection state set before his death. His replacement appears standing at an alternate exit with those actions cleared. The eight focused scenarios and both full 83-case builds passed.
+
+## 2026-12-24 · Wrecks and replay parity
+
+Replayed five seeds (333, 123, 731, 1979 and 2468) at every difficulty against the pre-animation game at `0b6c8f7`. Twenty of the 25 battles changed despite both builds passing the original checks. Cab motion shifted the first Jolt body, changing a wreck's landing point and the next truck route. Keeping that body on the hull and freezing the visible cab relative to it restored 14 matches.
+
+In the remaining six, the first difference occurred on the tick an airfield exploded. The initial animated radar used three pieces. Separating the bearing and antenna feed restored the five original launches and the subsequent random sequence. The dish and feed still turn together. Re-rendering the radar produced identical video frames. A stale three-piece model now fails the loader's validation.
+
+All 75,264 per-team reports and the initial and final material breakdowns matched. Temporary probes also compared the LAN checksum, debris random stream, positions of live actors, first bodies of fallen units, deposits and counts at each of 1,128,337 ticks. All matched. The material check counted 12,720 PLASTIK throughout. The permanent `machinery` and `motors` cases cover the physical and visual transforms at breakup. Both 83-case builds and the two eight-peer loopback runs passed.
