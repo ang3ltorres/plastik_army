@@ -148,9 +148,19 @@ bool Game::Update()
 	if (!mission.Strategic() && !Replaying()) ReadInput(focused);
 	else if (focused && !Replaying() && !flight.Active()) UpdateCamera(float(elapsed));
 
+	AdvanceSimulation(elapsed);
+	if (!Replaying()) flight.Update(float(elapsed),strategy,mission.Local().controlled,Camera(1),mission.Local().defense);
+	multiplayer.Publish(*this);
+	return true;
+}
+
+void Game::AdvanceSimulation(double elapsed)
+{
+	// Speed changes tick frequency in real time. Every simulation step
+	// still lasts 1/60 s, and camera movement stays on the real clock.
 	// Clients consume only committed ticks. Bound catch-up so SDL and ENet
 	// still get serviced when replaying a match joined in progress.
-	accumulated += elapsed;
+	accumulated += elapsed*GameSpeed();
 	const bool client = multiplayer.Client();
 	for (int steps=0;steps<120 && !mission.Finished();++steps)
 	{
@@ -160,9 +170,6 @@ bool Game::Update()
 		if (!client) accumulated -= physics_step;
 	}
 	if (client) accumulated = physics_step;
-	if (!Replaying()) flight.Update(float(elapsed),strategy,mission.Local().controlled,Camera(1),mission.Local().defense);
-	multiplayer.Publish(*this);
-	return true;
 }
 
 void Game::ReadInput(bool focused)
@@ -245,7 +252,7 @@ void Game::Draw()
 	const auto view_projection = command && !flying ? strategy.Projection(Width()) :
 		view.Projection(flying ? flight.Lens(fov) : fov,aspect,fog.end_distance);
 	const DrawContext context{scene, view_projection, view.eye, plastic, interpolation, command && !flying ? std::nullopt : std::optional{fog},
-		static_cast<double>(frame_start) * 1e-9};
+		DebugAllowed() ? (double(mission.ticks)+interpolation)*physics_step : double(frame_start)*1e-9};
 	map.Draw(context);
 	player.Draw(context);
 	auto units = context;

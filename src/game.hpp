@@ -41,6 +41,9 @@ public:
 	[[nodiscard]] PlayerView Camera(float interpolation) const;
 
 	void MissionStep(float dt);
+	void AdvanceSimulation(double elapsed);
+	bool DebugAllowed() const { return cheats && !multiplayer.Online(); }
+	double GameSpeed() const { return DebugAllowed() ? DebugMenu::rates[debug.speed].factor : 1.; }
 	bool MissionEvent(const SDL_Event& event);
 	void ToggleControl(int index = -1);
 	void DrawMission(const DrawContext& context);

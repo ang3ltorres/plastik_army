@@ -24,6 +24,17 @@ struct DebugMenu
 	};
 	static constexpr const char* tabs[]{"Troops","Fleet","Buildings"};
 	static constexpr float left = 16, width = 276, teamWidth = width/4, tabWidth = width/3;
+	struct Rate { double factor; const char* label; };
+	static constexpr Rate rates[]{
+		{.2,"0.2x"},{.5,"0.5x"},{1,"1.0x"},{1.5,"1.5x"},{2,"2.0x"},{3,"3.0x"},{5,"5.0x"}
+	};
+	static constexpr unsigned normal = 2;
+	unsigned speed = normal;
+	static constexpr simplegl::Rect SpeedBox(unsigned i)
+	{
+		constexpr float cell = width/std::size(rates);
+		return {left+cell*float(i)+1,501,cell-2,27};
+	}
 
 	bool open{};
 	Tab tab{};

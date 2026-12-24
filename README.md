@@ -12,6 +12,8 @@ cmake --build build --parallel 8 --target plastik_army
 ./build/plastik_army
 ```
 
+For single-player speed controls, launch `./build/plastik_army --cheats`. Press **F3** in command view and click a speed along the bottom of the panel. **−** and **+** (or **=**) step through 0.2×, 0.5×, 1×, 1.5×, 2×, 3× and 5×, including while possessing a unit. The HUD shows the active speed beside KOs. Each new game starts at 1×. LAN games always run at 1×.
+
 Choose the difficulty with the arrows and press Enter. Select HQ and order a bulldozer. Your dump truck is already collecting plastik. Select the dozer with **7**, then press **N** to build barracks. Train a squad, right-click to send it to the ramp and press **Tab** to take control. Tab again returns to command.
 
 Select multiple bulldozers to build faster. Hold **Shift** while placing buildings to queue them, then right-click to leave placement. Redirecting a dozer preserves the site. Right-click the site with dozers selected to resume or assist. Damage knocks collectible plastik off a site. Working dozers spend from the bank to replace it. Select the site and press **Delete** to refund the material still reserved.

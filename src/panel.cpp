@@ -931,7 +931,8 @@ void Game::DrawPanel(const DrawContext& context)
 	text(76,29,buf);
 	const auto* mode = !m.Strategic() ? "Direct" : cheats ? "F3 Debug" : "Command";
 	text(width-79,6,multiplayer.Online() ? teams[m.Side()] : mode,colors[m.Side()]);
-	std::snprintf(buf,sizeof buf,"%d KOs",army.kills);
+	if (DebugAllowed()) std::snprintf(buf,sizeof buf,"%d KOs   /   %s",army.kills,DebugMenu::rates[debug.speed].label);
+	else std::snprintf(buf,sizeof buf,"%d KOs",army.kills);
 	text(width-79,29,buf);
 	if (army.sargeWait>0 && m.noticeTime<=0 && m.phase==Phase::Live)
 	{
@@ -960,7 +961,7 @@ void Game::DrawPanel(const DrawContext& context)
 		title(mid,548,"HQ destroyed   /   Spectating",gold);
 		text(mid,596,"Right drag to pan   /   Middle drag to orbit   /   Wheel to zoom");
 	}
-	if (debug.open && m.phase==Phase::Live)
+	if (DebugAllowed() && debug.open && m.phase==Phase::Live)
 	{
 		constexpr float left = DebugMenu::left, span = DebugMenu::width, center = left+span/2;
 		constexpr Color idle{34,54,63}, active{63,89,99};
@@ -991,7 +992,15 @@ void Game::DrawPanel(const DrawContext& context)
 		}
 		rect(left+3,461,span-6,37,idle);
 		text(center,468,"+500 PLASTIK",gold);
-		text(center,502,debug.Building() ? "R rotate   /   Click to place" : "Click ground to spawn");
+		for (unsigned i=0;i<std::size(DebugMenu::rates);++i)
+		{
+			const auto [x,y,w,h] = DebugMenu::SpeedBox(i);
+			const bool current = i==debug.speed;
+			const bool hover = mouse.x>=x && mouse.x<x+w && mouse.y>=y && mouse.y<y+h;
+			rect(x,y,w,h,current || hover ? active : idle);
+			text(x+w/2,y+3,DebugMenu::rates[i].label,current ? gold : paper);
+			if (current) rect(x,y+h-3,w,3,gold);
+		}
 	}
 	if (Replaying())
 	{

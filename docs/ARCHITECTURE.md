@@ -12,9 +12,11 @@ The executable owns one King of the Hill session at a time. It uses the sibling 
 
 ## Frame cost
 
+`Game::AdvanceSimulation` accumulates elapsed seconds multiplied by the solo cheat speed. Each step still advances the mission and Jolt by 1/60 second. The local camera and possession transition follow elapsed real time. In a cheat session the soldier animation clock follows mission ticks plus render interpolation. The multiplier is local menu state, defaults to 1× and has no LAN command. A host or client always gets 1× even if a local speed was set.
+
 The game asks simplegl for two kinds of instance draws. `DrawContext` collects repeated opaque meshes by mesh and culling mode, retaining space for transforms, team colors, UV offsets and joint poses across frames. Draw groups end at pass boundaries. Individual draws handle dissolves and order-sensitive surfaces. `ShotEffects` keeps smoke sorted back to front and groups additive sparks by mesh. The renderer splits long lists into batches that fit the GLES 3 vertex uniform budget. Avoid changing the order of coplanar geometry.
 
-`ViewBounds` rejects complete actors before posing them. Its bounding spheres must include every visible attachment and animation. Ragdolls follow the simulated root. The renderer still checks individual mesh ranges. Yard ranges contain at most 256 consecutive triangles, allowing close views to reject distant terrain. Adjacent visible ranges that use the same material can share one draw.
+`ViewBounds` rejects complete actors before posing them. Its bounding spheres must include every visible attachment and animation. Ragdolls follow the simulated root. Drivers share one seated palette per uniform. Turret and barrel share the interpolated traverse. Wall previews project two adjacent grid rows at a time and clip edges crossing the near plane. The renderer still checks individual mesh ranges. Yard ranges contain at most 256 consecutive triangles, allowing close views to reject distant terrain. Adjacent visible ranges that use the same material can share one draw.
 
 The normal physics step runs on the calling thread. With debris and at least 192 active rigid bodies, simplegl can run the solver on up to three additional Jolt workers. Jobs complete before body transforms are sampled. Character sweeps test four candidate bounds at a time, keeping the original controller registration and contact order.
 

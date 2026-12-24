@@ -382,6 +382,7 @@ Construction Game::PlacementPlan(Vec3 point) const
 
 void Game::DebugClick(bool pressed, bool right)
 {
+	if (!DebugAllowed()) return;
 	if (right)
 	{
 		if (!wallStart) debug.open = false;
@@ -410,6 +411,11 @@ void Game::DebugClick(bool pressed, bool right)
 	{
 		debug.tab = DebugMenu::Tab(unsigned(x/DebugMenu::tabWidth));
 		debug.index = rotation = 0;
+	}
+	else if (mouse.y>=501)
+	{
+		for (unsigned i=0;i<std::size(DebugMenu::rates);++i)
+			if (Contains(DebugMenu::SpeedBox(i),mouse)) { debug.speed = i; break; }
 	}
 	else if (mouse.y>=461 && mouse.y<498 && !mission.armies[debug.side].eliminated)
 	{
@@ -541,7 +547,18 @@ bool Game::MissionEvent(const SDL_Event& event)
 		}
 		return true;
 	}
-	if (code==SDL_SCANCODE_F3 && cheats && !multiplayer.Online() && !flight.Active())
+	if (key && DebugAllowed())
+	{
+		const bool slower = code==SDL_SCANCODE_MINUS || code==SDL_SCANCODE_KP_MINUS;
+		const bool faster = code==SDL_SCANCODE_EQUALS || code==SDL_SCANCODE_KP_PLUS;
+		if (slower || faster)
+		{
+			if (slower && debug.speed>0) --debug.speed;
+			if (faster && debug.speed+1<std::size(DebugMenu::rates)) ++debug.speed;
+			return true;
+		}
+	}
+	if (code==SDL_SCANCODE_F3 && DebugAllowed() && !flight.Active())
 	{
 		if (!m.Strategic()) { m.Notify("Tab to command, then F3"); return true; }
 		minimap.dragging = false;

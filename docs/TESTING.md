@@ -39,6 +39,7 @@ The harness links a replacement main against the actual game objects in a Unix M
 ```sh
 export SDL_VIDEO_DRIVER=x11 LP_NUM_THREADS=2
 xvfb-run -a python3 tools/check_mission.py all
+xvfb-run -a python3 tools/check_mission.py speed
 xvfb-run -a python3 tools/check_mission.py builders
 xvfb-run -a python3 tools/check_mission.py autobuild
 xvfb-run -a python3 tools/check_mission.py tents
@@ -72,6 +73,7 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | Cases | What they cover |
 | --- | --- |
 | core, camera, controls, debug, colors | Mission loop, camera transitions, construction and queue clicks, refunds, rendering and team paint |
+| speed | All seven F3 speeds over 60 input frames each, shortcut limits, possession, HUD rendering, normal mode and the host and join restrictions |
 | crew, shop, manual, sights, defenses, arsenal | Deployment, boarding, sight alignment, automatic and manual defenses, weapons and flight |
 | formation, pursuit, traffic, limits, full | Shared routing, moving focus, blocked lanes, roster reservations and 256 soldiers |
 | destruction, demolition, salvage | Projectiles outliving vehicles, part motion, physics release, merging, five nearby depots, value and building loss |

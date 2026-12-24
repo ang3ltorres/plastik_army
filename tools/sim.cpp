@@ -960,6 +960,59 @@ static void debugBuildings(Game& game)
 	std::puts("Free construction, rotation, upgraded sites, walls, summit and offline restrictions passed");
 }
 
+static void speedControls(Game& game)
+{
+	const auto key = [&](SDL_Scancode code) {
+		SDL_Event event{};
+		event.type = SDL_EVENT_KEY_DOWN;
+		event.key.scancode = code;
+		game.MissionEvent(event);
+	};
+	key(SDL_SCANCODE_MINUS);
+	assert(game.GameSpeed()==1 && game.debug.speed==DebugMenu::normal);
+	game.cheats = true;
+	key(SDL_SCANCODE_F3);
+	assert(game.debug.open);
+	// Keep half a tick in reserve so floating point roundoff at a tick
+	// boundary cannot change the expected count. Carry it across changes.
+	game.accumulated = 1./120;
+	constexpr int expected[]{12,30,60,90,120,180,300};
+	static_assert(std::size(expected)==std::size(DebugMenu::rates));
+	for (unsigned i=0;i<std::size(expected);++i)
+	{
+		const auto box = DebugMenu::SpeedBox(i);
+		pointerClick(game,{box.x+box.width/2,box.y+box.height/2});
+		assert(game.debug.speed==i && game.debug.open);
+		const auto start = game.mission.ticks;
+		for (int frame=0;frame<60;++frame) game.AdvanceSimulation(1./60);
+		assert(game.mission.ticks-start==expected[i]);
+		game.Draw();
+	}
+	key(SDL_SCANCODE_F3);
+	key(SDL_SCANCODE_EQUALS);
+	assert(!game.debug.open && game.GameSpeed()==5);
+	game.ToggleControl(0);
+	key(SDL_SCANCODE_KP_MINUS);
+	assert(game.GameSpeed()==3);
+	for (int i=0;i<8;++i) key(SDL_SCANCODE_MINUS);
+	assert(game.GameSpeed()==.2);
+	key(SDL_SCANCODE_KP_PLUS);
+	assert(game.GameSpeed()==.5);
+	game.ToggleControl();
+	game.flight.progress = 0;
+	for (auto mode : {Multiplayer::Mode::Host,Multiplayer::Mode::Join})
+	{
+		game.multiplayer.mode = mode;
+		key(SDL_SCANCODE_F3);
+		key(SDL_SCANCODE_EQUALS);
+		assert(!game.debug.open && game.debug.speed==1 && game.GameSpeed()==1);
+	}
+	game.multiplayer.mode = Multiplayer::Mode::Offline;
+	game.cheats = false;
+	assert(game.GameSpeed()==1);
+	std::puts("Seven fixed-step game speeds, shortcuts, normal mode and LAN lockout passed");
+}
+
 static void debugControls(Game& game)
 {
 	auto& m = game.mission;
@@ -1840,6 +1893,7 @@ int main(int argc, char** argv)
 	if (std::string_view(argv[1])=="crew") { sharedSeats(game); return 0; }
 	if (std::string_view(argv[1])=="debugbuild") { debugBuildings(game); return 0; }
 	if (std::string_view(argv[1])=="debug") { debugControls(game); return 0; }
+	if (std::string_view(argv[1])=="speed") { speedControls(game); return 0; }
 	if (std::string_view(argv[1])=="camera") { cameraControls(game); return 0; }
 	if (std::string_view(argv[1])=="colors") { teamColors(game); return 0; }
 	if (std::string_view(argv[1])=="demolition") { demolition(game); return 0; }
