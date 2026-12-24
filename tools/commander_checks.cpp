@@ -329,6 +329,120 @@ static void Convoy(Game& game)
 	std::printf("Last truck covered, 100 PLASTIK delivered and escort released in %.1f s\n",double(m.ticks-start)/60);
 }
 
+// A strike between planning ticks knocks out the right tower. The attacker
+// has gone. Rebuild on that flank, cover it and then resume the offensive.
+static void Breach(Game& game)
+{
+	auto& m = game.mission;
+	auto& army = m.armies[0];
+	auto& bot = m.commanders[0];
+	Plastik ledger(m);
+	m.participants = 14;
+	m.difficulty = Difficulty::Normal;
+	m.ticks = 120*60;
+	for (auto& body : m.map.tanks) body.actor->haul.automatic = false;
+	m.armies[1].plastik -= 320;
+	army.plastik += 320;
+	PaidUnit(m,0,{VehicleKind::Bulldozer},{14,0,90});
+	for (int i=0;i<6;++i) PaidUnit(m,0,{},m.Ground({float(i*4)-10,0,104}));
+	const auto home = Map::Home(0);
+	const auto front = Front(Facing(0,0)), right = Front(Facing(0,1));
+	for (float offset : {-26.f,26.f})
+	{
+		const auto post = Snap(home+front*26+right*offset,Structure::Tower);
+		assert(m.CanBuild(0,post,Structure::Tower));
+		m.Construct(0,Structure::Tower,post);
+		army.plastik -= Cost(Structure::Tower);
+	}
+	m.RefreshRoutes();
+	// The first decision books a second truck before the hit.
+	m.armies[1].plastik += army.plastik-230;
+	army.plastik = 230;
+	bot.nextBuild = bot.nextRecruit = bot.nextSurvey = m.ticks+120*60;
+	const auto step = [&] {
+		game.MissionStep(1.f/60);
+		ledger.Check(m);
+	};
+	for (int t=0;t<5*60;++t) step();
+	assert(std::popcount(bot.raid.units)>=6 && army.plastik==185);
+	auto& tower = m.buildings.back();
+	assert(tower.Ready() && tower.type==Structure::Tower);
+	m.Strike(Team::Tan,tower.body,tower.point+Vec3{0,2,0},tower.health,0);
+	assert(!tower.health && !ArmyReport(m,0).invaders);
+	const int start = m.ticks;
+	while (m.projects.empty() && m.ticks<start+8*60) step();
+	assert(m.projects.size()==1 && army.plastik==110 && !bot.raid.units);
+	const auto& job = m.projects.begin()->second;
+	assert(job.side==0 && job.type==Structure::Tower && dot(job.point-home,right)>0);
+	const auto covering = std::ranges::count_if(std::span(m.roster).first(Mission::squad),[&](const auto& unit) {
+		return unit.Alive() && !unit.tank && dot(unit.order.goal-home,right)>12 &&
+			GroundDistance(unit.order.goal,home)<45;
+	});
+	assert(covering>=2);
+	m.roster[3].tank->haul.automatic = true;
+	int restored = 0, launched = 0;
+	while (m.ticks<start+120*60 && (!restored || !launched || !army.delivered))
+	{
+		step();
+		if (!restored && m.projects.empty() && ArmyReport(m,0).flanks[1].tower)
+			restored = m.ticks-start;
+		if (!launched && bot.raid.units) launched = m.ticks-start;
+	}
+	assert(restored && army.delivered && launched>=12*60);
+	std::printf("Breach covered by %d guards, rebuilt in %.1f s, attack resumed after %.1f s\n",
+		int(covering),double(restored)/60,double(launched)/60);
+}
+
+// No towers yet and the only available money is the replacement fund.
+// A pair of raiders probes both approaches and withdraws, so the AI
+// has to remember where to put the first real load of PLASTIK.
+static void Rearm(Game& game)
+{
+	auto& m = game.mission;
+	auto& army = m.armies[0];
+	auto& bot = m.commanders[0];
+	Plastik ledger(m);
+	m.participants = 14;
+	m.difficulty = Difficulty::Normal;
+	m.ticks = 240*60;
+	for (auto& body : m.map.tanks) body.actor->haul.automatic = false;
+	ClearSupplies(m);
+	const auto home = Map::Home(0);
+	const auto front = Front(Facing(0,0)), right = Front(Facing(0,1));
+	m.map.Spill(m.Ground(home+front*56,true),100,{});
+	m.Construct(0,Structure::Barracks,{22,0,118});
+	army.plastik -= Cost(Structure::Barracks);
+	PaidUnit(m,0,{VehicleKind::Bulldozer},{14,0,90});
+	m.armies[1].plastik += army.plastik-110-100;
+	army.plastik = 110;
+	for (int flank : {-1,1})
+	{
+		auto& scout = m.roster[Mission::squad+1].Actor();
+		auto& leader = m.roster[Mission::squad+2].Actor();
+		const auto a = scout.character.feet(1), b = leader.character.feet(1);
+		const auto position = home+front*36+right*float(29*flank);
+		scout.character.respawn(m.Ground(position));
+		leader.character.respawn(m.Ground(position+front*5));
+		assert(ArmyReport(m,0).invaders==2);
+		bot.Update(m,0);
+		assert(m.projects.empty() && army.plastik==110);
+		scout.character.respawn(a);
+		leader.character.respawn(b);
+	}
+	assert(!ArmyReport(m,0).invaders);
+	const int start = m.ticks;
+	m.roster[3].tank->haul.automatic = true;
+	while (m.ticks<start+60*60 && m.projects.empty())
+	{
+		game.MissionStep(1.f/60);
+		ledger.Check(m);
+	}
+	assert(m.ticks>=start+12*60 && army.delivered==100 && m.projects.size()==1);
+	const auto& job = m.projects.begin()->second;
+	assert(job.type==Structure::Tower && dot(job.point-home,right)>0 && army.plastik>=110);
+	std::printf("Spent first delivery on the last threatened approach in %.1f s\n",double(m.ticks-start)/60);
+}
+
 // Collapse a real sortie at the first bend. Survivors have to be given
 // new orders, reach home, earn reinforcements and join a larger second push.
 static void Repulse(Game& game, bool breakthrough)
@@ -454,6 +568,8 @@ bool CommanderCheck(Game& game, std::string_view name)
 	else if (name=="reserve" || name=="dualloss") Reserve(game,name=="dualloss");
 	else if (name=="lasttruck") LastTruck(game);
 	else if (name=="convoy") Convoy(game);
+	else if (name=="breach") Breach(game);
+	else if (name=="rearm") Rearm(game);
 	else if (name=="repulse" || name=="breakthrough") Repulse(game,name=="breakthrough");
 	else if (name=="siegeresponse") SiegeTraining(game);
 	else return false;

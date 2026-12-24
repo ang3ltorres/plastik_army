@@ -123,14 +123,16 @@ static void ReviewRaid(const Mission& m, Commander& bot, unsigned side, const Ar
 	const auto& enemy = m.armies[unsigned(raid.enemy)];
 	const bool cutOff = !report.trucks || !m.armies[side].depotsBuilt;
 	const int left = std::popcount(raid.units);
-	const bool overrun = report.invaders>=std::max(3,std::popcount(report.ready)-left) ||
+	const int reserves = std::popcount(report.ready)-left;
+	const bool overrun = report.invaders>=std::max(3,reserves) ||
 		(cutOff && 2*report.invaders>report.defenders);
 	// An assault can still finish a damaged HQ. Otherwise, preserve the
 	// survivors once the formation has lost more than half its strength.
 	const int health = enemy.eliminated ? 0 : m.buildings[enemy.Headquarters().building].health;
 	const bool breakthrough = health<=30 || (health+45<=raid.initialHealth && left>=2);
 	const bool broken = 2*left<raid.strength && !breakthrough;
-	if (!enemy.eliminated && !overrun && !broken && left && m.ticks<raid.end) return;
+	const bool recall = bot.watch.Holding(m.ticks) && reserves<2 && !breakthrough;
+	if (!enemy.eliminated && !overrun && !recall && !broken && left && m.ticks<raid.end) return;
 
 	if (enemy.eliminated) bot.rally = {};
 	else if (broken || !left || m.ticks>=raid.end)
@@ -164,10 +166,11 @@ static RaidOrder DirectRaid(Mission& m, Commander& bot, unsigned side, const Arm
 	if (raid.enemy<0)
 	{
 		const bool regroup = bot.rally.Active(m.ticks);
-		const int keep = regroup || report.NeedsEscort(m.armies[side].plastik) ? 2 : 1;
+		const int keep = regroup || bot.watch.Recent(m.ticks) || report.NeedsEscort(m.armies[side].plastik) ? 2 : 1;
 		const int guards = std::max(keep,plan.garrison-report.flanks[0].tower-report.flanks[1].tower);
 		const int minimum = regroup ? bot.rally.minimum : plan.assault;
-		if (report.invaders || m.ticks<raid.next || age<plan.advance || available<minimum+guards) return {};
+		if (report.invaders || bot.watch.Holding(m.ticks) || m.ticks<raid.next ||
+			age<plan.advance || available<minimum+guards) return {};
 		const unsigned enemy = RaidSide(m,side,bot);
 		if (enemy==side) return {};
 		raid.enemy = int(enemy);
@@ -272,6 +275,8 @@ static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy
 			focus = report.threat;
 			anchor = m.Position(focus);
 		}
+		else if (guard && bot.watch.Recent(m.ticks))
+			anchor = home+f*18+r*(bot.watch.flank ? 22.f : -22.f);
 		else if (!guard && protect && count<std::clamp(combatants/4,1,3))
 		{
 			anchor = escort.point;

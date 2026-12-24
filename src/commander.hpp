@@ -22,6 +22,14 @@ struct Commander
 		int minimum{}, until{}, failures{}, enemy = -1;
 		bool Active(int ticks) const { return ticks<until; }
 	} rally;
+	struct Watch
+	{
+		int holdUntil{}, coverUntil{};
+		unsigned flank{};
+		bool air{};
+		bool Holding(int ticks) const { return ticks<holdUntil; }
+		bool Recent(int ticks) const { return ticks<coverUntil; }
+	} watch;
 	int nextThink{}, nextSquads{}, nextBuild{}, nextRecruit{}, nextVehicle{}, nextTrap{}, nextSurvey{};
 	int supplyReserve{}; // Also applies between decisions, while dozers spend on repairs.
 	unsigned infantryOrders{}, vehicleOrders{}, doctrine{};
@@ -30,5 +38,6 @@ struct Commander
 		constexpr unsigned clockwise[]{3,2,0,1};
 		return clockwise[side]^((doctrine+side)&1);
 	}
+	void UnderAttack(int ticks, unsigned flank, bool aircraft);
 	void Update(Mission& mission, unsigned side);
 };

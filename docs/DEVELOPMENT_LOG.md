@@ -598,3 +598,9 @@ Split tactical orders into `squads.cpp` and production choices into `recruitment
 ### 2026-12-24 · Covering the collector
 
 At 786 s on Very Easy 2048, Blue had one truck, 12 PLASTIK in its bed and no money at HQ. It was lost before the ramp. Assigned the closest spare fighter to follow an irreplaceable truck, including the return leg. In the same match Blue had unloaded an extra 372 at 1,000 s. A controlled delivery and escort release took 28 s. All 96 cases and 40 matches passed. Those 160 teams spent 1,404 seconds without either a depot or a truck and with less than 45 in the bank, down from 2,247 in the preceding build. A stranded force can still be defeated.
+
+### 2026-12-24 · Defending a breach
+
+An attacker that left between two decisions could take down a tower without a response. Commands now remember a major incursion or home loss for 60 s, cover that approach and briefly hold new raids. In the strike test three fighters covered the breach and a paid tower finished in 12.5 s. The next assault launched in 35 s. A poor team used to spend the next load on a second truck and a recruit. It now puts a guard tower on the last attacked flank in 28 s and retains 135 PLASTIK.
+
+All 98 Release cases passed. The AI state is part of LAN checksums. Updated the compatibility marker to `0x434e5132` and verified both eight-client exercises. A 40-match development pass ended 39 within 40 minutes. Very Hard seed 123 ended at 59:01 when extended. Two well-supplied opponents could attack down the same defended middle lane many times. Investigate flanking as a follow-up.

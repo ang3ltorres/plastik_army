@@ -704,6 +704,16 @@ void Mission::DamageBuilding(std::size_t index, int damage, std::optional<Vec3> 
 {
 	auto& b = buildings[index];
 	if (!b.health || damage<=0) return;
+	// A hit can arrive between two decisions. AI memory must be the
+	// same on every peer, independent of the local HUD and radio alarm.
+	const auto side = unsigned(b.side);
+	if (impact && b.Ready() && !Human(side) && (b.type==Structure::HQ ||
+		(damage>=b.health && (Defense(b.type) || b.Production() || b.type==Structure::Depot))))
+	{
+		const auto offset = *impact-Map::Home(side);
+		if (dot(offset,offset)<75*75)
+			commanders[side].UnderAttack(ticks,unsigned(dot(offset,Front(Facing(side,1)))>0),b.type==Structure::Turret);
+	}
 	if (b.project)
 	{
 		const int id = b.project;

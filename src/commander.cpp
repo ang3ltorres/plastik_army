@@ -110,6 +110,14 @@ static void SendRepairCrews(Mission& m, unsigned side)
 	}
 }
 
+// Keep a short guard after contact and remember the exposed approach
+// long enough for the first builder or the next delivery to come home.
+void Commander::UnderAttack(int ticks, unsigned flank, bool aircraft)
+{
+	if (!watch.Holding(ticks)) nextBuild = nextSquads = nextRecruit = 0;
+	watch = {ticks+12*60,ticks+60*60,flank,aircraft};
+}
+
 void Commander::Update(Mission& m, unsigned side)
 {
 	const auto& plan = plans[unsigned(m.difficulty)];
@@ -117,6 +125,13 @@ void Commander::Update(Mission& m, unsigned side)
 	nextThink = m.ticks+plan.reaction*60;
 	if (age<plan.firstOrder) return;
 	ArmyReport report(m,side);
+	if (report.invaders>=2 && 2*report.invaders>=report.defenders)
+	{
+		const auto& a = report.flanks[0];
+		const auto& b = report.flanks[1];
+		const bool air = (a.air+b.air)*2>a.danger+b.danger;
+		UnderAttack(m.ticks,unsigned(air ? b.air>a.air : b.danger>a.danger),air);
+	}
 	ExitPlan exit;
 	if (!RestoreExit(m,side,report,exit)) ProduceArmy(m,*this,side,plan,report,age);
 	SendRepairCrews(m,side);
