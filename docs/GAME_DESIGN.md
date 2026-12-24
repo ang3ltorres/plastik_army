@@ -1,13 +1,13 @@
 # Conquest
 
-Four armies fight to keep the last HQ standing. King of the Hill is the backyard map. You can run production, manage supply routes and direct a combined push from the strategy view. Take a unit yourself for a difficult fight. Your other units keep their orders and an exposed base can still fall.
+Four armies fight to keep the last HQ standing. Choose King of the Hill or A Hose Too Far in the briefing. You can run production, manage supply routes and direct a combined push from the strategy view. Take a unit yourself for a difficult fight. Your other units keep their orders and an exposed base can still fall.
 
 ## The first match
 
-1. Choose Very easy, Easy, Normal, Hard or Very hard with the arrows or mouse. Enter starts the match. Green starts in the south, Tan in the north, Blue in the west and Gray in the east. The minimap keeps north at the top.
+1. Click a map and difficulty or use Up/Down for the map and Left/Right for difficulty. Enter starts the match. The LAN host chooses both. The minimap keeps north at the top.
 2. You start with 400 plastik, a home HQ, a resource depot, Sarge, two grunts and a crewed dump truck. The truck immediately looks for a reachable load. Buy a bulldozer at HQ for 50. A second truck costs 45.
 3. Select your bulldozer with **7**. Press **N**, check the ghost and build barracks on clear ground. Click the finished building to train troops. A garage adds tanks, jeeps and mobile repair. Leave a clear factory exit and a lane for trucks.
-4. Clear a supply route. Use **M** to look at the central patio. All four ramps are open immediately. Each of the four gnomes and four watches holds 240 PLASTIK.
+4. Clear a supply route. Press **M** to see the center. On Hill the four ramps lead to collectible watches and gnomes. On Hose watch the two creek crossings. Infantry can wade through the water. Ground vehicles need a dry route and buildings need dry foundations.
 5. Select troops and right-click a rival on the top bar. That sends the group after its HQ. Cover your heavy weapons, destroy defensive guns and interrupt deliveries. In direct control the compass points to the nearest enemy HQ.
 6. The top bar shows HQ health and elapsed time. Each team has one 150 HP headquarters. Losing it eliminates that army and spills its PLASTIK. Keep yours standing and destroy all three enemy HQs to win. Simultaneous destruction of the last HQs is a draw.
 7. A solo match ends when you win or lose. Press Enter on the result screen to play again. Eliminated LAN players can watch surviving teams, including when the host is eliminated.
@@ -49,6 +49,8 @@ Sarge on a human team waits for your orders. Other infantry engage visible enemi
 
 The demo starts with **12,720 plastik**. Each team owns 660, including 400 in the bank, a 75-plastik HQ, a 60-plastik depot, two 40-plastik grunts and a 45-plastik truck. Sarge drops zero plastik and respawns for free.
 
+**King of the Hill** starts Green south, Tan north, Blue west and Gray east.
+
 | Map object | Count | Plastik each | Total |
 | --- | ---: | ---: | ---: |
 | Water gun | 2 | 600 | 1,200 |
@@ -58,7 +60,18 @@ The demo starts with **12,720 plastik**. Each team owns 660, including 400 in th
 | Battery | 4 | 240 | 960 |
 | Watches, both models | 4 | 240 | 960 |
 | Garden gnomes | 4 | 240 | 960 |
-| **Map stock** | **20** | | **10,080** |
+| **Map stock** | **24** | | **10,080** |
+
+**A Hose Too Far** starts Green southwest, Tan northeast, Blue northwest and Gray southeast. Each corner has a water gun and walkie-talkie. The robots and lamps reward expanding along the bank, while the batteries sit at the crossings.
+
+| Map object | Count | PLASTIK each | Total |
+| --- | ---: | ---: | ---: |
+| Water gun | 4 | 900 | 3,600 |
+| Robot | 2 | 1,000 | 2,000 |
+| Walkie-talkie | 4 | 600 | 2,400 |
+| Garden lamp | 2 | 600 | 1,200 |
+| Battery | 2 | 440 | 880 |
+| **Map stock** | **14** | | **10,080** |
 
 There are 24 finite objects, including toy guns, robots, watches and dog bowls. Broken soldiers, vehicles, buildings and spilled cargo can also be reclaimed. After five seconds of flying parts, the material becomes a small pile. Nearby piles merge without losing value. Anyone can collect them. Vehicles retain the price of their bundled driver even if the driver gets out. A separately trained passenger still carries their own value. Spent and disarmed mines leave their full 15 plastik. A defeated team's remaining money and orders become salvage at its base and factories. Debug grants are the only exception to the fixed supply.
 

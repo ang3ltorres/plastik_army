@@ -1,6 +1,6 @@
 # Conquest commanders
 
-Each team starts with one HQ. Destroying it eliminates that team. The last surviving HQ wins. King of the Hill is the map name. The center opens immediately and its four gnomes each contain 240 PLASTIK.
+Each team starts with one HQ. Destroying it eliminates that team. The last surviving HQ wins. On King of the Hill the center opens immediately and its four gnomes each contain 240 PLASTIK. On A Hose Too Far commanders assemble on their bank of the creek before a crossing. Ground vehicles route through dry fords. Infantry can wade.
 
 ## Following an opponent
 
@@ -17,7 +17,7 @@ The [difficulty table](docs/GAME_DESIGN.md#opponents-and-sandbox) describes the 
 5. [Depot planning](src/depot_planner.cpp) checks how much stock a truck can reach nearby. It considers both intact toys and clusters of wrecks, estimates driving saved over several loads and tests the proposed building on a temporary road grid. Both ramps must remain usable and at least one truck must have a route to the site. [Truck orders](src/economy.cpp) use the same loading and unloading checks. PLASTIK reaches the bank only on delivery.
 6. [Recruitment](src/recruitment.cpp) buys upgrades, fills gaps and runs extra production lines when income allows. [Squad orders](src/squads.cpp) leave guards, escort collectors and gather the attackers before advancing. A failed wave can retreat and wait for reinforcements. The next column can use a fallen base to approach from the side.
 
-Navigation uses [shared distance fields](src/ai.cpp) on separate infantry and vehicle grids. Each grid represents a single walkable surface per horizontal cell. A new map needs reachable HQs, working factory exits and room for loaded trucks to reach and leave each depot. The [yard checks](tools/yard_checks.cpp) cover the four approaches to the center, the removable pickups and door access.
+Navigation uses [shared distance fields](src/ai.cpp) on separate infantry and vehicle grids. Each grid represents a single walkable surface per horizontal cell. A new map needs reachable HQs, working factory exits and room for loaded trucks to reach and leave each depot. The [yard checks](tools/yard_checks.cpp) cover the four Hill approaches, all 56 Hose truck routes, removable pickups and door access.
 
 ## Reproducing a battle
 

@@ -2,7 +2,7 @@
 
 ## Playable now
 
-Conquest on the King of the Hill map. The last surviving HQ wins. Four armies share finite supplies and can build on any clear, accessible ground. The player can command a squad, operate a building, ride or drive a vehicle, and take direct control of infantry. The backyard, units, effects and audio use privately converted prototype content. The demo supports solo play with five AI settings and eight players over LAN. See [game design](GAME_DESIGN.md) for the actual rules and controls.
+Conquest on King of the Hill or A Hose Too Far. Choose the battlefield at the solo or LAN host briefing. The last surviving HQ wins. Four armies share finite supplies and can build on any clear, accessible ground. The player can command a squad, operate a building, ride or drive a vehicle, and take direct control of infantry. The backyard, units, effects and audio use privately converted prototype content. The demo supports solo play with five AI settings and eight players over LAN. See [game design](GAME_DESIGN.md) for the actual rules and controls.
 
 Super barracks and Super garages gate specialist orders. Scorch, Half-tracks and Dumdums are playable. The AI can build in parallel, cover both flanks, send an early raid and regroup to assault a rival HQ.
 
@@ -19,7 +19,7 @@ The HQ flag and pump, factory machinery, depot, radar and guns animate on the mi
 Track [simulation and rendering cost](PERFORMANCE.md) alongside these milestones, especially at the team cap and during large firefights. The muted benchmark can replay both stresses on the current Linux build.
 
 1. **Human playtesting.** Observe first-time players through their first collector loss, first ramp assault and one restart. Measure how soon they can field a dozer, understand the objective and recover from setbacks. Rebalance only after comparing several starts and seeds.
-2. **Movement and battlefield feedback.** Evaluate choke points with several haulers and opposing vehicle columns. Inspect close terrain, slope clearance, camera obstruction and hover labels at small window sizes. Track time spent stuck and the number of cancelled jobs.
+2. **Movement and battlefield feedback.** Evaluate the creek crossings with several haulers and opposing vehicle columns. Inspect close terrain, slope clearance, camera obstruction and hover labels at small window sizes. Track time spent stuck and the number of cancelled jobs.
 3. **Stronger opponents.** Compare reserve policies, escort survival, mine responses and anti-air purchases over a wider seed matrix. Reduce repeated unsuccessful assaults and improve vehicle formation spacing without granting opponents additional income.
 4. **Network hardening.** Exercise mid-round joining, reconnection and command history on separate PCs. Bound replay cost with state snapshots if measurements justify it. Keep command validation and checksums covered.
 5. **Art and delivery.** Replace or secure rights to every restricted prototype asset. Refine the fitted low and seated poses with authored clips and add two-handed grips for Sarge’s alternate weapons. Profile actual GPUs before changing the renderer. Other operating systems and touch input remain future work.

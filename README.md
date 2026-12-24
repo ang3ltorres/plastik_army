@@ -1,12 +1,12 @@
 # Plastik Army
 
-A Linux RTS/FPS prototype set in a miniature backyard. Lead an army in **Conquest** on the **King of the Hill** map. Jump into a soldier or vehicle while your other orders keep running.
+A Linux RTS/FPS prototype set in a miniature backyard. Lead an army in **Conquest** on **King of the Hill** or **A Hose Too Far**. Jump into a soldier or vehicle while your other orders keep running.
 
 See [how commanders plan a match](AI.md) for the economy, attacks and recovery rules.
 
 ## Launch
 
-Use this checkout with the matching sibling [`../simplegl`](https://github.com/ang3ltorres/simplegl) and your local prototype media in `assets/`. The Git repositories contain the code and conversion tools. The media stays private. The complete backyard map is `assets/hill.glb`. Its [four named groups](docs/ARCHITECTURE.md#yard-navigation-and-orders) separate terrain, scenery, collectible deposits and collision markers.
+Use this checkout with the matching sibling [`../simplegl`](https://github.com/ang3ltorres/simplegl) and your local prototype media in `assets/`. The Git repositories contain the code and conversion tools. The media stays private. Each map has one file, `assets/hill.glb` or `assets/hose.glb`. Its [named groups](docs/ARCHITECTURE.md#yard-navigation-and-orders) separate terrain, scenery, collectible deposits and collision markers.
 
 ```sh
 cmake -S . -B build -G "Unix Makefiles" -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++
@@ -20,7 +20,7 @@ and rebuild. See [local media setup](docs/TESTING.md#local-prototype-media).
 
 For single-player speed controls, launch `./build/plastik_army --cheats`. Press **F3** in command view and click a speed along the bottom of the panel. **−** and **+** (or **=**) step through 0.2×, 0.5×, 1×, 1.5×, 2×, 3× and 5×, including while possessing a unit. The HUD shows the active speed beside KOs. Each new game starts at 1×. LAN games always run at 1×.
 
-Choose the difficulty with the arrows and press Enter. Select HQ and order a bulldozer. Your dump truck is already collecting PLASTIK. Select the dozer with **7**, then press **N** to build barracks. Train a squad, right-click to send it to the ramp and press **Tab** to take control. Tab again returns to command.
+Click a map or press **↑ / ↓** to choose one. Use **← / →** for difficulty and **Enter** to start. The LAN host chooses for everyone. Select HQ and order a bulldozer. Your dump truck is already collecting PLASTIK. Select the dozer with **7**, then press **N** to build barracks. Train a squad, right-click to send it toward the enemy and press **Tab** to take control. Tab again returns to command.
 
 Select multiple bulldozers to build faster. Hold **Shift** while placing buildings to queue them, then right-click to leave placement. Redirecting a dozer preserves the site. Right-click the site with dozers selected to resume or assist. Damage knocks collectible PLASTIK off a site. Working dozers spend from the bank to replace it. Select the site and press **Delete** to refund the material still reserved.
 
@@ -28,6 +28,6 @@ Watch both approaches while you build. Select a barracks and buy **Super barrack
 
 To give your troops a way through a wall, select a dozer and use **L** to drag a line. Once it is built, press **B** and click the middle of three aligned sections. The door costs 24 PLASTIK and opens automatically for your team, including vehicles.
 
-The last team with a standing HQ wins. Click a team at the top to visit its base, or right-click a rival to attack its HQ with your selection. **M** centers the view on the watches and garden gnomes. Every road is open from the start. Build depots near rich PLASTIK sources to shorten return trips. You can also reclaim destroyed armies, including their spilled bank balances.
+The last team with a standing HQ wins. Click a team at the top to visit its base, or right-click a rival to attack its HQ with your selection. **M** centers the view on the Hill patio or the Hose creek. Infantry can wade through the creek. Ground vehicles use the two dry crossings. Build depots near rich PLASTIK sources to shorten return trips. You can also reclaim destroyed armies, including their spilled bank balances.
 
 [Controls and rules](docs/GAME_DESIGN.md) · [Build, local media and LAN tests](docs/TESTING.md) · [Architecture](docs/ARCHITECTURE.md) · [Development log](docs/DEVELOPMENT_LOG.md) · [Roadmap](docs/ROADMAP.md) · [Next steps](docs/NEXT_STEPS.md)

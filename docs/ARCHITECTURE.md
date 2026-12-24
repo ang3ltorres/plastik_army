@@ -4,7 +4,7 @@ The executable owns one Conquest session at a time. It uses the sibling simplegl
 
 ## From input to a frame
 
-- `main.cpp` parses options and recreates `Game` on restart. The chosen difficulty survives the restart. The default solo game begins at a briefing.
+- `main.cpp` parses options and recreates `Game` on restart. Map and difficulty survive a restart. The briefing previews the initial yard. When the player commits a different map, `std::optional<Game>::emplace` releases the previous world before loading the new one. `GameSession` keeps the window, renderers, audio, network history, slot and team layout alive. Simulation starts only after the selected world is ready.
 - `game.cpp` pumps SDL, samples continuous movement and look inputs, drives fixed 60 Hz ticks and renders interpolated frames. `command.cpp` distinguishes clicks from camera drags, projects onto the yard and controls placement, selection and possession. `camera.cpp` implements the strategy camera and transitions.
 - `orders.cpp` translates intentions to simulation actions. Strategic orders use a 64-bit team selection split into two 32-bit fields. Host and local execution use the same checks for recipients, costs, seats and targets. Production cards carry a signed code shared by training and cancellation.
 - `Game::MissionStep` updates active shots before `Mission::Tick`. Tick resolves buildings, production, commanders, pilots and order execution, then accounts for casualties and surviving headquarters. Direct driving, walking, firing, entity animation, collider poses and one Jolt step follow. Contact sounds and effects are consumed once.
@@ -32,14 +32,16 @@ A casualty releases possession and invalidates follow and focus orders before a 
 
 ## Yard, navigation and orders
 
-`tools/yard.py` converts the local 4koth mission into one self-contained `hill.glb`. The default scene uses four named roots. `simplegl::load_gltf_scene` retains the hierarchy, world transforms and shared meshes in one parse. `Yard` uploads them and releases the import data before creating the Jolt world.
+`tools/yard.py` converts `4koth.x` into `hill.glb` and `4hose.x` into `hose.glb`. Each scene contains its own textures and four common roots. `simplegl::load_gltf_scene` retains the hierarchy, world transforms and shared meshes in one parse. `Yard` uploads them and releases the import data before creating the Jolt world.
 
 | Root | Contents and use |
 | --- | --- |
 | `Terrain` | Textured triangles. Their unique XZ grid positions supply the 125 × 125 height samples at 4 m spacing. UV seams can repeat a point only at the same elevation. |
 | `Scenery` | Static props batched by material. Terrain and scenery use independent draw ranges for culling and are baked into the minimap. |
-| `Deposits` | Numbered nodes referencing eight reusable meshes. Sorting by the zero-padded prefix preserves order IDs. Placement uses XZ and yaw. Toys sit on the sampled terrain and have individual Jolt bodies. |
+| `Deposits` | Numbered nodes referencing eight reusable meshes on Hill or five on Hose. Sorting by the zero-padded prefix preserves order IDs. Placement uses XZ and yaw. Toys sit on the sampled terrain and have individual Jolt bodies. |
 | `Collision` | Empty box markers under a separate root. Translation places the center and scale sets half-extents. The game projects rotated markers onto the world axes and extends their lower faces into the soil. |
+
+Hose also contains `Spawns` with four numbered team homes and `Waterline` with the surface elevation. The creek mesh is batched with scenery. Water below the crossing paths stays shallow for infantry. Vehicle clearance, chassis probes and building footprints check the same elevation. Hill keeps its original cardinal starts and has no water. Deployment, HQ controls, targeting, AI and salvage use the loaded map’s home positions.
 
 The 400 × 400 playable area surrounds the origin. `simplegl::HeightField` provides the same triangle interpolation for ground vehicles, collision and picking. The four gnomes still have fitted compound shapes and disappear individually when harvested.
 
@@ -180,4 +182,4 @@ The RTS converter reads the team-paint flag from each source material. Mixed mes
 
 ## LAN
 
-`multiplayer.cpp` runs host-ordered input replication over simplegl's ENet transport. The host assigns slots, shares seed, participants, difficulty and team layout, and releases commands for fixed ticks. Clients replay the history on late joins. The host checks mission state every 120 ticks. Protocol `0x434e5134` requires matching commander behavior and includes signed wall drags, door retrofits, the revised structure IDs and plane missiles. Peers also check wall joins, reservations, door hold time and animation tick. Checksums cover the medical destination, Auto-Repair toggle, hold state, repair target, occupant slots, passage ticks, truck cargo, recovery base, remaining route cells, delivery phase, destination, transfer progress, building ownership, project IDs, clearance assignments, factory queues and rally points, equipped weapons, reserves, ammo destinations, the next construction ID, paid projects, progress and individual queues. Bump it when changing the wire format or command meanings. Use matching Linux builds and local content on a trusted LAN. State checks detect divergence. There is no snapshot correction, platform-independent physics guarantee or public matchmaking.
+`multiplayer.cpp` runs host-ordered input replication over simplegl's ENet transport. The host assigns slots, shares seed, participants, battlefield, difficulty and team layout, and releases commands for fixed ticks. Clients replay the history on late joins. The host checks mission state every 120 ticks. The host sends the map index in the upper word of `Advance`. Clients validate it before starting or replaying. Protocol `0x434e5135` requires matching commander behavior and includes signed wall drags, door retrofits, the revised structure IDs and plane missiles. Peers also check wall joins, reservations, door hold time and animation tick. Checksums cover the medical destination, Auto-Repair toggle, hold state, repair target, occupant slots, passage ticks, truck cargo, recovery base, remaining route cells, delivery phase, destination, transfer progress, building ownership, project IDs, clearance assignments, factory queues and rally points, equipped weapons, reserves, ammo destinations, the next construction ID, paid projects, progress and individual queues. Bump it when changing the wire format or command meanings. Use matching Linux builds and local content on a trusted LAN. State checks detect divergence. There is no snapshot correction, platform-independent physics guarantee or public matchmaking.
