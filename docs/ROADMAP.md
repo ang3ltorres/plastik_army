@@ -10,6 +10,8 @@ Recruits and vehicles now leave their production buildings in play. Each 3 × 3 
 
 Five-layer walls support diagonal joins and owner-only sliding doors. Commanders can retrofit a sealed perimeter, focus fire on hostile walls and build cover beside their guns. Ground vehicle contacts follow the visible structures. The rebuilt plane fires splash missiles and the flamethrower reaches a wider group. Team paint preserves the original fixed details.
 
+The HQ flag and pump, factory machinery, depot, radar and guns animate on the mission clock. Vehicle parts follow travel and recoil. Soldiers have individual idle cycles, weapon actions and fitted driving poses. Grunt, Scorch and Sarge also acknowledge individual selection.
+
 ## Next milestones
 
 Track [simulation and rendering cost](PERFORMANCE.md) alongside these milestones, especially at the team cap and during large firefights. The muted benchmark can replay both stresses on the current Linux build.

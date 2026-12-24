@@ -181,6 +181,8 @@ On foot, use WASD, Shift to sprint, Space to jump, C to crouch and Z to go prone
 
 Each soldier keeps the equipment assigned to their role, including when firing from a helicopter door. A mine sweeper carries a detector. **Only Sarge can switch weapons.** Each of his weapons keeps its own ammunition when you switch or return to command.
 
+When you return to command, Sarge keeps his own uniform and uses the stance and hand movements of the soldier trained on that weapon. Watch him shoulder the launcher or plant the mortar and handle the shell. Both M16 variants use the Grunt's technique. His pistol retains his original actions.
+
 | Key | Sarge’s loadout |
 | --- | --- |
 | 0 | Empty hands |

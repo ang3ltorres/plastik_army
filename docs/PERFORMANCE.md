@@ -128,3 +128,17 @@ The first-person GPU median stayed at 0.155 ms. At 4K the fleet and explosions r
 First-use tests separated loading from rendering. In five launches per condition the original briefing took roughly 19–21 ms with the Mesa cache and 34–51 ms with shader caching disabled. The `startup` mode now exposes these stalls. Four extra seeds of 1,500 rapid-order ticks each stayed within 16.67 ms.
 
 Skipping apparently stationary vehicle updates changed the AI replay at tick 8,576. Removing that experiment restored all 48,050 checksums. All 31 fixed and orbit views and 16 additional UI and vehicle captures matched exactly. Seven separate explosion comparisons differed by at most three 8-bit channel levels from additive blending order.
+
+## Animated models, 24 December 2026
+
+Three alternating runs at 1920 × 1080 on the RX 5500 XT, seed 123, 240 hidden frames each. Median draw CPU and GPU times in milliseconds compare the pre-animation game with the updated models. These timings exclude presentation.
+
+| Scene | Draw CPU before / after | GPU before / after | Calls before / after |
+| --- | --- | --- | --- |
+| Close | 0.085 / 0.076 | 0.167 / 0.166 | 138.7 / 136.7 |
+| Fort | 0.211 / 0.181 | 0.197 / 0.199 | 113.7 / 113.9 |
+| Fleet | 0.542 / 0.500 | 0.457 / 0.419 | 251.1 / 224.1 |
+
+Adding firing poses to 240 extra moving infantry changed the GPU median from 0.621 to 0.662 ms over three runs of 480 frames each. Both averaged 362.9 calls. Close-view GPU p95 rose from 0.199 to 0.240 ms.
+
+Reading bind data once reduced median CPU import time for nine untextured rigs from 25.067 to 21.487 ms in three pairs of 32 loads. All 135,293 animation matrices matched byte for byte.
