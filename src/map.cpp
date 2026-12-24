@@ -117,11 +117,13 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets) :
 	Deploy();
 }
 
-void Map::Draw(const DrawContext& context) const
+void Map::Draw(DrawContext context)
 {
 	yard.Draw(context);
+	context.groups = &salvageGroups;
 	DrawDeposits(context);
 	for (const auto& effect : remains) effect.Draw(*this,context);
+	context.Flush();
 }
 
 void Map::UpdateCollisions()

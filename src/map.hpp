@@ -26,7 +26,7 @@ public:
 
 	[[nodiscard]] simplegl::PhysicsWorld& Physics() noexcept { return physics; }
 	[[nodiscard]] std::span<const std::unique_ptr<WorldEntity>> Entities() const noexcept { return entities; }
-	void Draw(const DrawContext& context) const;
+	void Draw(DrawContext context);
 
 	static constexpr int teamSize = 64;
 	void Deploy();
@@ -54,6 +54,7 @@ public:
 		WallGrid::Mask shape, bool ghost, float rise = 1) const;
 	simplegl::PhysicsWorld physics;
 	std::vector<Remains> remains;
+	std::vector<MeshGroup> salvageGroups;
 	std::vector<Deposit> deposits;
 	std::vector<FlyingClump> clumps;
 	std::minstd_rand clumpRandom;

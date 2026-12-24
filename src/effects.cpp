@@ -96,38 +96,48 @@ static Color Opacity(Color color, float amount)
 	return color;
 }
 
+// A bounded queue per frequently repeated mesh. Smoke stays in its sorted
+// order. Additive sparks can share a draw even when emitted by different hits.
+struct EffectBatch
+{
+	Renderer3D& scene;
+	const Mesh3D& mesh;
+	Blend blend;
+	std::array<UnlitInstance,48> items{};
+	unsigned count{};
+
+	void Add(const Mat4& transform, Color tint = {})
+	{
+		items[count++] = {transform,tint};
+		if (count==items.size()) Flush();
+	}
+
+	void Flush()
+	{
+		if (count) scene.draw_instances(mesh,std::span(items).first(count),false,blend);
+		count = 0;
+	}
+};
+
 void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 {
 	auto& scene = context.renderer;
 	const auto& vp = context.view_projection;
-	auto billboard = [&](const Mesh3D& image, Vec3 point, float radius, Color tint, Blend blend) {
+	EffectBatch tracers{scene,art.tracer,Blend::opaque}, haze{scene,art.smoke,Blend::alpha};
+	EffectBatch flares{scene,art.flare,Blend::additive}, flames{scene,art.flame,Blend::additive};
+	EffectBatch embers{scene,art.ember,Blend::additive}, shocks{scene,art.shock,Blend::additive};
+	const auto billboard = [&](EffectBatch& batch, Vec3 point, float radius, Color tint) {
 		const auto axis = point-context.eye;
 		if (!tint.a || dot(axis,axis)<.16f) return;
-		scene.draw(image,vp*FacingAlong(point,axis)*scaling({radius,radius,1}),tint,false,blend);
+		batch.Add(vp*FacingAlong(point,axis)*scaling({radius,radius,1}),tint);
 	};
 
-	// Reject off-screen bursts before expanding the debris fans. Plane
-	// normals need no normalization for this conservative sphere test.
-	const auto visible = [&](Vec3 point, float radius) {
-		const auto& a = vp.values;
-		const float w = point.x*a[3]+point.y*a[7]+point.z*a[11]+a[15];
-		for (unsigned axis=0;axis<3;++axis)
-		{
-			const float p = point.x*a[axis]+point.y*a[axis+4]+point.z*a[axis+8]+a[axis+12];
-			const float d = std::abs(p)-w;
-			if (d<=0) continue;
-			const auto component = [&](unsigned i) { return (p<0 ? -a[i+axis] : a[i+axis])-a[i+3]; };
-			const Vec3 n{component(0),component(4),component(8)};
-			if (d*d>radius*radius*dot(n,n)) return false;
-		}
-		return true;
-	};
 	const auto ground = [&](const Mesh3D& mesh, Vec3 point, float r, Color tint, Blend blend) {
 		scene.draw(mesh,vp*translation(point)*rotation_x(-std::numbers::pi_v<float>*.5f)*scaling({r,r,1}),
 			tint,false,blend);
 	};
 	for (const auto& mark : marks)
-		if (mark.life>0 && visible(mark.point,mark.radius))
+		if (mark.life>0 && context.bounds.Visible(mark.point,mark.radius))
 			ground(art.crater,mark.point,mark.radius,Opacity({255,255,255},mark.life/6),Blend::alpha);
 
 	// Draw solid projectiles first. Store only a bounded set of smoke
@@ -163,6 +173,7 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 			tint.r = std::uint8_t(65+3*tint.r/4);
 			tint.g = std::uint8_t(65+3*tint.g/4);
 			tint.b = std::uint8_t(65+3*tint.b/4);
+			tracers.Flush();
 			context.DrawMesh(mesh,transform*scaling({scale,scale,scale}),tint,false);
 			if (rocket || p.shell)
 			{
@@ -179,14 +190,15 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 		else
 		{
 			const float r = std::clamp(.018f+distance*.0018f,.018f,.3f);
-			scene.draw(art.tracer,vp*transform*scaling({r,r,.57f*scale}));
+			tracers.Add(vp*transform*scaling({r,r,.57f*scale}));
 		}
 	}
 
+	tracers.Flush();
 	for (const auto& fx : bursts)
 	{
 		const auto [point,r,kind] = fx.blast;
-		if (r<=0 || fx.age<.09f || !visible(point,r*3)) continue;
+		if (r<=0 || fx.age<.09f || !context.bounds.Visible(point,r*3)) continue;
 		const float t = fx.age*(1.55f/fx.blast.Lifetime());
 		for (int i=0;i<4;++i)
 		{
@@ -198,13 +210,12 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 	auto clouds = std::span(smoke).first(count);
 	std::ranges::sort(clouds,std::greater{},&Puff::distance);
 	for (const auto& cloud : clouds)
-		billboard(art.smoke,cloud.point,cloud.size,cloud.tint,Blend::alpha);
+		billboard(haze,cloud.point,cloud.size,cloud.tint);
+	haze.Flush();
 
-	const auto glow = [&](const Mesh3D& image, Vec3 p, float size, Color tint) {
-		billboard(image,p,size,tint,Blend::additive);
-	};
+	// The remaining additive effects test depth but never write it.
 	for (const auto& f : flashes)
-		if (f.life>0) glow(art.flare,f.point,f.size*(.5f+f.life*9),Opacity({255,197,90},f.life*18));
+		if (f.life>0) billboard(flares,f.point,f.size*(.5f+f.life*9),Opacity({255,197,90},f.life*18));
 	for (const auto& p : projectiles)
 	{
 		if (p.remaining<=0) continue;
@@ -235,18 +246,18 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 			const Mat4 model{{beam.x,beam.y,beam.z,0, side.x,side.y,side.z,0,
 				0,0,1,0, base.x,base.y,base.z,1}};
 			scene.draw(art.jet,vp*model,Opacity({},(close ? .62f : .95f)-.71f*p.age),false,Blend::additive);
-			glow(art.flame,end,width*.46f,{255,188,77,178});
+			billboard(flames,end,width*.46f,{255,188,77,178});
 		}
 		else if (p.shell || p.weapon==Weapon::Bazooka || p.weapon==Weapon::Missile)
-			glow(art.flame,point-p.direction*(p.shell ? .32f : p.weapon==Weapon::Missile ? .44f : .61f),.48f,{255,174,84,237});
+			billboard(flames,point-p.direction*(p.shell ? .32f : p.weapon==Weapon::Missile ? .44f : .61f),.48f,{255,174,84,237});
 		else if (p.weapon!=Weapon::Frag && p.weapon!=Weapon::Mortar)
-			glow(art.flare,point,.10f+std::min(1.2f,std::sqrt(d2)*.009f),{255,196,114,236});
+			billboard(flares,point,.10f+std::min(1.2f,std::sqrt(d2)*.009f),{255,196,114,236});
 	}
 	for (const auto& fx : bursts)
 	{
 		const auto [point,r,kind] = fx.blast;
 		const float t = fx.age;
-		if (r<=0 || !visible(point,r*3)) continue;
+		if (r<=0 || !context.bounds.Visible(point,r*3)) continue;
 		const bool impact = kind==Explosion::Impact;
 		const bool large = kind==Explosion::Building || kind==Explosion::Demolition;
 		const float duration = impact ? .83f : fx.blast.Lifetime();
@@ -261,7 +272,7 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 		if (impact && t<.36f)
 		{
 			const float wave = r*(.1f+std::sqrt(t*2.8f));
-			glow(art.shock,point,wave,Opacity({255,171,36},.75f-2.1f*t));
+			billboard(shocks,point,wave,Opacity({255,171,36},.75f-2.1f*t));
 			expand(art.dome,wave*.8f,wave*.68f,Opacity({255,172,48},.77f-2.2f*t));
 		}
 		if (kind==Explosion::Vehicle && t<.75f)
@@ -297,8 +308,8 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 		if (t<.75f)
 		{
 			const auto core = point+Vec3{0,r*(.16f+t*.52f),0};
-			glow(art.flame,core,r*(.2f+std::sqrt(t)*.74f),Opacity({255,149,44},1.1f-t*1.6f));
-			glow(art.flare,core,r*(.9f+.5f*t),Opacity({255,226,150},1-t*2.35f));
+			billboard(flames,core,r*(.2f+std::sqrt(t)*.74f),Opacity({255,149,44},1.1f-t*1.6f));
+			billboard(flares,core,r*(.9f+.5f*t),Opacity({255,226,150},1-t*2.35f));
 		}
 		// Two interleaved sprays of hot embers. Evaluate their parabolic
 		// paths at draw time, independently of physics and match randomness.
@@ -312,8 +323,12 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 			if (y<0) continue;
 			const auto p = point+Vec3{std::cos(a)*speed*age,y,std::sin(a)*speed*age}*r;
 			const auto size = r*(1-age)*(impact ? .16f : .12f);
-			glow(i%2 ? art.ember : art.flare,p,size,
+			billboard(i%2 ? embers : flares,p,size,
 				Opacity({255,std::uint8_t(255-173*age),std::uint8_t(i%2 ? 60 : 143)},1-age));
 		}
 	}
+	shocks.Flush();
+	flames.Flush();
+	flares.Flush();
+	embers.Flush();
 }
