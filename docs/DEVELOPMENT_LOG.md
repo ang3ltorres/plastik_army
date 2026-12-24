@@ -626,3 +626,9 @@ All 102 Release checks passed. The same 85 autonomous matches ended in under 40 
 Nine repeatable Very Easy openings lost the home base's supply line before the first forward delivery. The same truck was busy at home. With two working depots, a commander can now use part of the replacement reserve to put a real backup truck on the road. In seed 100 the additional crew unloaded 224 PLASTIK through the threatened depot. In 17 Very Easy matches all 68 armies made at least one depot's cost through forward deliveries. Gray won 11 of those games. The test covers different seeds but the same fixed starts, so victory counts are not evidence of balanced spawns.
 
 Nine focused checks passed. In `twocrews`, an army with 148 PLASTIK paid 45 for a second truck and unloaded 100 at each depot within 37.3 s. The last-route recovery check still protected the 105 reserve when funding was low.
+
+### 2026-12-24 · Reachable local supply
+
+The new `sealedstock` check reproduced a false abundance of PLASTIK. A 300 pile inside an impassable area suppressed an affordable depot at a remote dog bowl. The planner now checks loading and unloading on the truck grid. Both the accessible and blocked cases passed, along with 11 other focused checks.
+
+Across 85 matches all games resolved within 31 minutes. The median was 13:04. 339 of 340 armies unloaded 60 PLASTIK or more through forward sites. On Hard 14028 Tan lost its remote depot and was defeated at 3:52 without delivering there. That is a live risk of expanding. Forward depots took 57% of all deliveries by PLASTIK value.

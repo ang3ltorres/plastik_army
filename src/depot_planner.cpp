@@ -134,14 +134,32 @@ bool ExpandSupply(Mission& m, unsigned side, const ArmyReport& report)
 	auto* crew = m.Builder(side);
 	if (!crew || crew->order.repair>=0 || crew->soldier->facility>=0) return false;
 
+	// A large stain behind a wall looks abundant on the map. Count it
+	// only if a truck can get from a working ramp to a loading position.
+	// Cache the ramp once per depot and reuse its field across all pickups.
+	const auto pass = Access(Team(side));
+	const auto from = report.collector>=0 ? m.roster[unsigned(report.collector)].Position() : crew->Position();
+	std::vector<std::pair<Vec3,Vec3>> ramps;
+	for (const auto& b : m.buildings)
+		if (b.AcceptsCargo(side))
+			if (const auto lane = DepotLane(m.tracks,m.map.navigation,b,from))
+				ramps.emplace_back(b.point,lane->entry);
+
 	Survey survey;
 	int served = 0;
 	ForEachPickup(m,[&](Pickup stock) {
-		float distance = 1e6f;
-		for (const auto& b : m.buildings)
-			if (b.AcceptsCargo(side)) distance = std::min(distance,stock.Distance(b.point));
-		if (distance<60) { served += stock.amount; return; }
-		survey.Add(stock,distance);
+		float distance = 2*Yard::extent;
+		for (const auto& [depot,ramp] : ramps)
+		{
+			const auto haul = stock.Distance(depot);
+			if (haul<60 && LoadingBay(m.tracks,ramp,stock,pass,int(96/m.tracks.step)))
+			{
+				served += stock.amount;
+				return;
+			}
+			distance = std::min(distance,haul);
+		}
+		if (distance>=60) survey.Add(stock,distance);
 	});
 	// Use an existing short supply line before spending the last reserves
 	// on another one. Dry depots should never prevent relocation.

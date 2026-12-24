@@ -35,6 +35,29 @@ static void ClearSupplies(Mission& m, int keep = 0)
 	m.RefreshRoutes();
 }
 
+// A full local pile behind a solid wall cannot keep a base supplied.
+// Use the same position, budget and roster with and without the wall.
+static void SealedStock(Game& game)
+{
+	auto& m = game.mission;
+	Plastik ledger(m);
+	m.participants = 14;
+	ClearSupplies(m,6);
+	PaidUnit(m,0,{VehicleKind::Bulldozer},{10,0,100});
+	const auto local = m.Ground(m.buildings[0].point+Front(Facing(0,0))*42,true);
+	m.armies[1].plastik -= 300;
+	m.map.Spill(local,300,{});
+	const auto plan = [&] { return ExpandSupply(m,0,ArmyReport(m,0)); };
+	const auto funds = m.armies[0].plastik;
+	assert(!plan() && m.armies[0].plastik==funds && m.projects.empty());
+	m.tracks.Block(local,{10,0,10},0);
+	m.tracks.fields.clear();
+	assert(plan() && m.projects.size()==1);
+	assert(GroundDistance(m.projects.begin()->second.point,m.Stock(6).point)<36);
+	assert(m.armies[0].plastik==funds-Cost(Structure::Depot));
+	ledger.Check(m);
+}
+
 static void Outpost(Game& game, bool wrecks)
 {
 	auto& m = game.mission;
@@ -711,6 +734,7 @@ static void SiegeTraining(Game& game)
 bool CommanderCheck(Game& game, std::string_view name)
 {
 	if (name=="outpost" || name=="salvagepost") Outpost(game,name=="salvagepost");
+	else if (name=="sealedstock") SealedStock(game);
 	else if (name=="twocrews") TwoCrews(game);
 	else if (name=="blackout") Blackout(game);
 	else if (name=="damageddepot") DamagedDepot(game);
