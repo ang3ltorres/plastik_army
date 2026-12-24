@@ -1,15 +1,27 @@
-"""Bake the locally supplied 4koth.x mission. Keep all output in private assets/."""
+"""Bake the locally supplied multiplayer yards. Keep all output in private assets/."""
 from functools import cache
 from math import cos, sin
 
 from rts_assets import Mesh, Model, Path, argparse, np, re
 
 
+# Both missions use 8 source units per cell. Crop only the unplayable
+# border of the larger field so both share the same GLES and navigation grid.
+missions = {
+    'hill': ('4koth', 'King of the Hill', 1435, 124),
+    'hose': ('4hose', 'A Hose Too Far', 1355, 128),
+}
+
+
 class Yard:
-    def __init__(self, base):
+    def __init__(self, base, key):
         self.base = base
         self.world = base/'worlds/yard.x'
-        self.mission = base/'missions/mp/4koth.x'
+        self.key = key
+        self.water = -1.55
+        name, self.title, self.offset, self.cells = missions[key]
+        self.mission = base/'missions/mp'/(name+'.x')
+        self.origin = [512,21.6,512] if key=='hose' else [512,10,496]
         self.files = {p.name.lower():p for d in [base/'base.x',self.world]
                       for p in sorted(d.rglob('*')) if p.is_file()}
         self.mesh = Mesh()
@@ -23,11 +35,18 @@ class Yard:
             config = self.world/'configs'/('obj_prop_'+name+'.cfg')
             filename = re.search(r'GodFile\("([^"]+)"',config.read_text()).group(1)
         elif kind.startswith('resource.'):
-            item = dict(watergun='waterpistol',watchdigital='watch_digital',megarobo='giant_robo')
+            item = dict(lamp='gardenlamp',watergun='waterpistol',watchdigital='watch_digital',megarobo='giant_robo')
             filename = 'resource_'+item.get(name,name)+'.god'
         else:
             raise ValueError('Unsupported yard object '+kind)
-        model = Model(self.files[filename.lower()])
+        path = self.files[filename.lower()]
+        if name=='weed2_1':
+            # The moving weed has blended joints. Bake its bind pose.
+            from rig import AnimatedModel
+            model = AnimatedModel(path,set())
+            del model.weights
+        else:
+            model = Model(path)
         # Planar shadows are blended decals in the original renderer.
         for i, texture in enumerate(model.textures):
             if not texture or 'shadow' in texture.name or 'shad' in texture.name:
@@ -43,30 +62,40 @@ class Yard:
                 continue
             rows = re.findall(r'(?:Pos|Right|Up|Front)\((.*?)\)',block)[:4]
             p,r,u,f = [np.fromstring(s,sep=',') for s in rows]
-            yield kind, (p-[512,10,496])*.5, np.array([r,u,f])
+            yield kind, (p-self.origin)*.5, np.array([r,u,f])
 
     def terrain(self):
         # A yard cell has four 32-bit words. The height and tint belong to
         # its south-west vertex. The tile index and orientation cover the quad.
         data = (self.mission/'terrain.blk').read_bytes()
-        if data[:4] != b'DOCB' or len(data)<1435+124*125*16:
+        width = self.cells+1
+        if data[:4] != b'DOCB' or len(data)<self.offset+self.cells*width*16:
             raise ValueError('Unsupported yard heightfield')
-        names = re.findall(rb'[A-Za-z_0-9-]+\.tga',data[:1435])
-        tiles = np.ndarray((124,125,16),'u1',data,1435)
-        h = np.ndarray((124,125),'<f4',data,1435,strides=(2000,16))
-        heights = np.pad((h-10)*.5,((0,1),(0,0)),'edge')
-        tint = np.pad(tiles[:,:,14:11:-1].astype(float),((0,1),(0,0),(0,0)),'edge')
-        # Keep the authored berms and summit. Match the four paired wooden
-        # ramps with gentler collision slopes that fit the game capsules.
-        for j,i in np.ndindex(heights.shape):
-            x,z = abs(i*4-256),abs(j*4-248)
-            near,far = sorted((x,z))
-            if far<=48:
-                heights[j,i] = 5.15 if far==48 else 5+0.32*(heights[j,i]-5)
-            if near<=16 and 52<=far<=64:
-                heights[j,i] = 5.15*(64-far)/12
-            if (near<=36 and 100<=far<=164) or abs(heights[j,i])<.32:
-                heights[j,i] = 0
+        names = re.findall(rb'[A-Za-z_0-9-]+\.tga',data[:self.offset])
+        first = (self.cells-124)//2
+        tiles = np.ndarray((self.cells,width,16),'u1',data,self.offset)[first:first+125,:125]
+        if len(tiles)==124:
+            tiles = np.pad(tiles,((0,1),(0,0),(0,0)),'edge')
+        h = tiles[:,:,:4].view('<f4')[:,:,0]
+        heights = (h-self.origin[1])*.5
+        tint = tiles[:,:,14:11:-1].astype(float)
+        if self.key=='hose':
+            # Keep the ford floors shallow enough for infantry. Raise the
+            # bed just below the surface to avoid submerging an FPS camera.
+            heights = np.maximum(heights,self.water-.18)
+            heights[np.abs(heights)<.32] = 0
+        else:
+            # Keep the authored berms and summit. Match the four paired wooden
+            # ramps with gentler collision slopes that fit the game capsules.
+            for j,i in np.ndindex(heights.shape):
+                x,z = abs(i*4-256),abs(j*4-248)
+                near,far = sorted((x,z))
+                if far<=48:
+                    heights[j,i] = 5.15 if far==48 else 5+0.32*(heights[j,i]-5)
+                if near<=16 and 52<=far<=64:
+                    heights[j,i] = 5.15*(64-far)/12
+                if (near<=36 and 100<=far<=164) or abs(heights[j,i])<.32:
+                    heights[j,i] = 0
 
         dz,dx = np.gradient(heights.astype(float),4)
         normals = np.stack((-dx,np.ones_like(dz),dz),axis=-1)
@@ -90,7 +119,18 @@ class Yard:
             triangles = self.mesh.parts['Terrain'][textures[kind]]
             triangles.extend(corners[k] for k in (0,1,3,1,2,3))
 
+    def creek(self):
+        # Water is a cutout in the static batch. The banks hide the edges,
+        # while tires and feet meet the bed via the ordinary height field.
+        water = self.mesh.parts['Scenery0'][self.world/'art/engine_water.tga']
+        for x in range(-256,240,16):
+            for z in range(-48,48,16):
+                for u,v in [(0,0),(0,1),(1,0),(1,0),(0,1),(1,1)]:
+                    water.append((x+16*u,self.water,z+16*v,0,1,0,u,v))
+
     def scenery_meshes(self):
+        if self.key=='hose':
+            self.creek()
         batches = {}
         for index,(kind,position,basis) in enumerate(self.objects()):
             model = self.model(kind)
@@ -122,11 +162,15 @@ class Yard:
                 array = corners.copy()
                 array[:,:3] = array[:,:3]@transform+position@mirror
                 array[:,3:6] = array[:,3:6]@transform
+                if name.startswith('hose_'):
+                    # Float the submerged coil on the shallower channel.
+                    # Blend along the bank elbow, keeping both seams joined.
+                    array[:,1] += 3.12*np.clip((array[:,2]+25)/5,0,1)
                 target[texture].extend(array)
                 pts.append(array[:,:3])
             # Only substantial props affect routes. Grass, petals and paper
             # stay permeable so they cannot trap a unit or absorb a shot.
-            if name.startswith(('rock','doghouse','pot','basket','baseball','skateboard','ball1','plant','mushroom')):
+            if name.startswith(('tap','hose_','rock','doghouse','pot','basket','baseball','skateboard','ball1','plant','mushroom')):
                 pts = np.vstack(pts)
                 lo,hi = pts.min(0),pts.max(0)
                 half = .42*(hi-lo)
@@ -153,7 +197,8 @@ class Yard:
             meshes.append(dict(part, name=name))
         ids = {m['name']:i for i,m in enumerate(meshes)}
         nodes = doc['nodes'] = []
-        doc['scenes'] = [dict(name='King of the Hill', nodes=[0,1,2,3])]
+        roots = [0,1,2,3]
+        doc['scenes'] = [dict(name=self.title, nodes=roots)]
         nodes.append(dict(name='Terrain', mesh=ids['Terrain']))
         nodes.append(dict(name='Scenery', mesh=ids['Scenery']))
         deposits, blockers = [], []
@@ -174,16 +219,30 @@ class Yard:
             nodes.append(dict(name=f'Box {i:03} {name}', translation=center.round(5).tolist(),
                               scale=half.round(5).tolist()))
 
+        if self.key=='hose':
+            roots.append(len(nodes))
+            nodes.append(dict(name='Waterline', translation=[0,self.water,0]))
+            # Shift each home inward from its source spawn region to
+            # fit both the HQ and depot on the four-meter building grid.
+            homes = [(-120,114),(144,-110),(-122,-112),(146,112)]
+            roots.append(len(nodes))
+            start = len(nodes)+1
+            nodes.append(dict(name='Spawns', children=list(range(start,start+4))))
+            for i,(x,z) in enumerate(homes):
+                nodes.append(dict(name=f'{i} Home', translation=[x,self.height(x,z),z]))
+
     def save(self, output):
         output.mkdir(parents=True,exist_ok=True)
         self.terrain()
         self.scenery_meshes()
-        self.mesh.save(output/'hill.glb',cutouts=True,layout=self.layout)
+        self.mesh.save(output/(self.key+'.glb'),cutouts=True,layout=self.layout)
 
 
 if __name__=='__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('root',type=Path,help='local workspace containing extracted/')
     parser.add_argument('output',type=Path,help='private game asset directory')
+    parser.add_argument('--map',choices=missions,help='default: rebuild both maps')
     args = parser.parse_args()
-    Yard(args.root/'extracted').save(args.output)
+    for key in ([args.map] if args.map else missions):
+        Yard(args.root/'extracted',key).save(args.output)
