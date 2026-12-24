@@ -61,7 +61,7 @@ SoldierModel::SoldierModel(simplegl::Renderer3D& renderer, const std::string& as
 		uniforms[i].Load(renderer,(assets+"unit_"+infantry[i].asset+".glb").c_str(),i==unsigned(Rank::Sarge));
 }
 
-void Uniform::BuildPoses(const std::array<simplegl::Vec3,10>& centers, bool captain)
+Uniform::Pose Uniform::BuildPoses(const std::array<simplegl::Vec3,10>& centers, bool captain)
 {
 	// The RTS rigs have different heights and strides. Fit the missing poses
 	// once per uniform, keeping the leg segments connected at each hinge.
@@ -96,10 +96,7 @@ void Uniform::BuildPoses(const std::array<simplegl::Vec3,10>& centers, bool capt
 		flex(crouching,squat,-squat,0);
 		flex(prone,-.14f,-.04f,0);
 	}
-	// All drivers wearing this uniform share the same seated skeleton.
-	const auto bind = Bind();
-	driverPose.resize(bind.size());
-	for (unsigned i=0;i<driverPose.size();++i) driverPose[i] = seated[bones[i]]*bind[i];
+	return seated;
 }
 
 unsigned SoldierModel::Equipment(Rank rank, Weapon weapon)
@@ -209,7 +206,7 @@ void SoldierAnimation::Draw(const DrawContext& context, const SoldierModel& mode
 	const auto& kit = model.uniforms[SoldierModel::Equipment(rank,equipped)];
 	const auto bind = kit.Bind();
 	const auto mount = body*translation(uniform.Wrist(pose)-kit.Wrist(bind));
-	context.DrawMesh(kit.gear,mount,Uniform::Tint(tint),false,bind);
+	context.DrawMesh(kit.gear,mount,Uniform::Tint(tint),false);
 }
 
 ArmyMen::Stance ArmyMen::StanceFor(Motion state) noexcept

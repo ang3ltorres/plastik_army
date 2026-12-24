@@ -42,10 +42,9 @@ struct Uniform
 {
 	using Pose = std::array<simplegl::Mat4,10>;
 	Pose crouching, prone;
-	std::vector<simplegl::Mat4> driverPose;
 	const Pose& Stance(Motion motion) const { return motion==Motion::Crouch ? crouching : prone; }
-	void BuildPoses(const std::array<simplegl::Vec3,10>& centers, bool captain);
-	simplegl::Mesh3D mesh, body, hands, emptyHands, unarmed, gear;
+	Pose BuildPoses(const std::array<simplegl::Vec3,10>& centers, bool captain);
+	simplegl::Mesh3D mesh, body, hands, emptyHands, unarmed, gear, driver;
 	simplegl::AnimationClip rest, move, raise, fire, lower;
 	std::vector<simplegl::AnimationClip> idles;
 	auto Bind() const { return std::span(rest.frames).first(rest.joint_count); }

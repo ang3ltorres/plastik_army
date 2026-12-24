@@ -53,8 +53,8 @@ void Uniform::Split(Renderer3D& renderer, const MeshData& source, std::span<cons
 		else continue;
 		anchors.push_back({i,center,target,wrist});
 	}
-	BuildPoses(centersByRegion,captain);
-	enum class PartView { Body, Hands, EmptyHands, Unarmed, Gear };
+	const auto seated = BuildPoses(centersByRegion,captain);
+	enum class PartView { Body, Hands, EmptyHands, Unarmed, Gear, Driver };
 	auto portion = [&](PartView view) {
 		MeshData part;
 		std::vector<unsigned> remap(labels.size(),~0u);
@@ -75,7 +75,7 @@ void Uniform::Split(Renderer3D& renderer, const MeshData& source, std::span<cons
 				if (view==PartView::Body && (head || equipment || arms>=2)) continue;
 				if (view==PartView::Hands && arms+equipment!=3) continue;
 				if (view==PartView::EmptyHands && arms!=3) continue;
-				if (view==PartView::Unarmed && equipment) continue;
+				if ((view==PartView::Unarmed || view==PartView::Driver) && equipment) continue;
 				if (view==PartView::Gear && equipment!=3) continue;
 				for (auto j : face)
 				{
@@ -93,14 +93,28 @@ void Uniform::Split(Renderer3D& renderer, const MeshData& source, std::span<cons
 			if (part.indices.size()>start)
 				part.draw_ranges.push_back({start,part.indices.size()-start,batch.texture,batch.alpha_cutoff});
 		}
+		// These poses stay fixed relative to their moving seat or wrist.
+		// Bake them once so every copy needs just its model transform.
+		if (view==PartView::Driver)
+		{
+			const auto bind = Bind();
+			std::array<Mat4,max_skin_joints> pose;
+			for (unsigned i=0;i<bind.size();++i) pose[i] = seated[bones[i]]*bind[i];
+			bake_pose(part,std::span(pose).first(bind.size()));
+		}
+		else if (view==PartView::Gear) bake_pose(part,Bind());
 		auto piece = renderer.create_mesh(part,&mesh);
 		piece.set_tint_mask(TintMask::vertex_alpha);
 		return piece;
 	};
 	body = portion(PartView::Body);
 	hands = portion(PartView::Hands);
-	unarmed = portion(PartView::Unarmed);
-	if (captain) emptyHands = portion(PartView::EmptyHands);
+	driver = portion(PartView::Driver);
+	if (captain)
+	{
+		unarmed = portion(PartView::Unarmed);
+		emptyHands = portion(PartView::EmptyHands);
+	}
 	else gear = portion(PartView::Gear);
 }
 

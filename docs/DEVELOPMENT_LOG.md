@@ -504,3 +504,9 @@ Checked moving footage of all five vehicles, side and overhead views of the medi
 Restored the helicopter's original fuselage, main rotor and tail rotor movement. A separate chin mount keeps the gun steady. The tank plays the source stroke over the physical recoil. The Half-track has two different kicks in a single clip, which now alternate on successive rounds. An exact sight check caught a small discrepancy on the initial key. Both the shot and the view now use the unmodified launch transform on that tick.
 
 All 34 model exports from the building, vehicle and infantry converters reproduced the installed GLBs byte for byte. Bounds matched for all eight vehicle conversions. Both GCC builds passed all 83 muted scenarios. All eight peers agreed through 7,201 competitive and 4,801 cooperative ticks in local loopback runs. The new checks measure the gun returning to rest, the rotor cycle and independent aim.
+
+## 2026-12-24 · Fixed poses on moving mounts
+
+The fleet now includes 60 additional visible medic drivers. Skinning the same seated poses each frame added about 0.04 ms on the GPU in a controlled driver comparison. Added `simplegl::bake_pose` to freeze the seated mesh once per uniform. It also freezes the weapon Sarge carries on his animated wrist. The texture slots stay shared. The held weapon and cab still follow their animated parents.
+
+Compared 27 close-ups of all nine roles in both vehicle types and Sarge carrying each weapon setup. One pixel differed by more than two channel levels from the GPU-skinned form. Added an actual board, dismount and portrait check for Sarge in both jeeps. The game passed ten focused checks and simplegl passed all five suites with a framebuffer comparison for weighted baked geometry.

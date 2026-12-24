@@ -507,6 +507,6 @@ void Tank::Draw(const DrawContext& context) const
 		const float height = driver->rank==Rank::Sarge ? .68f : .8f;
 		const auto seat = Medic() ? simplegl::Vec3{-.405f,height,.27f} : simplegl::Vec3{-.378f,.79f,.435f};
 		const auto body = matrices[0]*simplegl::translation(seat);
-		context.DrawMesh(uniform.unarmed,body,Uniform::Tint(TeamColor(driver->team)),false,uniform.driverPose);
+		context.DrawMesh(uniform.driver,body,Uniform::Tint(TeamColor(driver->team)),false);
 	}
 }

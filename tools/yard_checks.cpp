@@ -3068,7 +3068,29 @@ static void Specialists(Game& game)
 	game.MissionEvent(key);
 	game.ToggleControl();
 	assert(sarge.rank==Rank::Sarge && sarge.equipped_weapon==Weapon::Bazooka);
-	assert(Portrait(game,sarge)!=pistol);
+	const auto armed = Portrait(game,sarge);
+	assert(armed!=pistol);
+
+	// The driver has a fixed seated pose. Dismounting must restore the
+	// articulated uniform and the same weapon on the animated wrist.
+	for (auto kind : {VehicleKind::Jeep,VehicleKind::Medic})
+	{
+		const auto pad = m.map.yard.Surface({kind==VehicleKind::Jeep ? -10.f : 10.f,0,99});
+		auto& driver = *m.Deploy(0,{kind},pad,pad);
+		auto* car = driver.tank;
+		game.ToggleControl(int(&driver-m.roster.data()));
+		game.Execute(0,{Action::Board});
+		game.ToggleControl();
+		assert(!car->crew[0]);
+		game.ToggleControl(0);
+		m.Local().character.respawn(pad+Vec3{3,0,0});
+		game.Execute(0,{Action::Board});
+		assert(game.vehicle==car && car->crew[0]==&m.roster[0]);
+		game.Draw();
+		game.Execute(0,{Action::Board});
+		game.ToggleControl();
+		assert(!car->crew[0] && Portrait(game,sarge)==armed);
+	}
 }
 
 static void Scorch(Game& game)
