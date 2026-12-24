@@ -1,4 +1,4 @@
-"""Run a muted eight-process Conquest match against the loopback host."""
+"""Exercise muted Conquest peers against a loopback host."""
 import os
 from subprocess import Popen
 from contextlib import ExitStack
@@ -15,7 +15,18 @@ with ExitStack() as stack:
     host = launch()
     port = host.stdout.readline().strip()
     assert port.isdigit(), "Host failed to bind"
-    peers = [launch(port) for _ in range(7)]
-    for process in [*peers, host]:
-        assert process.wait(timeout=65) == 0
-        print(process.stdout.read().strip())
+    if "PLASTIK_TEST_AI" in os.environ:
+        peer = launch(port)
+        assert host.stdout.readline().strip() == "invite"
+        guest = launch(port)
+        for process in (guest, peer, host):
+            assert process.wait(timeout=125) == 0
+        print(guest.stdout.read().strip())
+        result = host.stdout.read().strip()
+        assert result.startswith("Conquest ") and peer.stdout.read().strip() == result
+        print(result)
+    else:
+        peers = [launch(port) for _ in range(7)]
+        for process in [*peers, host]:
+            assert process.wait(timeout=65) == 0
+            print(process.stdout.read().strip())

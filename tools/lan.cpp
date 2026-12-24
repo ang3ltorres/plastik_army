@@ -1,5 +1,6 @@
 // Exercise actual UDP delivery and fixed ticks without waiting for vsync.
 #include "game.hpp"
+#include "plastik.hpp"
 
 #include <SDL3/SDL.h>
 #include <algorithm>
@@ -384,6 +385,93 @@ static void CrewCommands(Game& game)
 	}
 }
 
+// Join a live AI team after two minutes, let the new player take over,
+// then hand it back and finish the match on both of the original peers.
+static void CommanderMatch(Game& game)
+{
+	auto& lan = game.multiplayer;
+	auto& m = game.mission;
+	constexpr int join = 120*60, leave = 150*60+1, captain = 2*Mission::squad;
+	const auto deadline = SDL_GetTicks()+120000;
+	Plastik balance(m);
+	// Welcome carries the seed, including for peers joining in the lobby.
+	if (!lan.Client()) lan.seed = 731;
+	bool invited = false;
+	while (!m.Finished())
+	{
+		assert(SDL_GetTicks()<deadline && m.ticks<60*60*60);
+		lan.Poll(game);
+		int limit = int(lan.through);
+		if (!lan.Client())
+		{
+			if (!lan.started && lan.connected==3)
+			{
+				m.difficulty = Difficulty::Hard;
+				game.Start(lan.seed);
+			}
+			if (m.ticks==join && !invited)
+			{
+				std::puts("invite");
+				std::fflush(stdout);
+				invited = true;
+			}
+			// Keep the handoffs deterministic across different CPU speeds.
+			limit = m.ticks+60;
+			if (m.ticks<join) limit = std::min(limit,join);
+			else if (m.ticks<leave) limit = std::min(limit,leave);
+			if (m.ticks==join && (lan.connected!=7 || lan.pending.empty())) limit = join;
+			if (m.ticks==leave && lan.connected!=3) limit = leave;
+		}
+		while (lan.started && m.ticks<limit && !m.Finished())
+		{
+			lan.Step(game);
+			assert(m.difficulty==Difficulty::Hard);
+			assert(m.Human(2)==(m.ticks>=join && m.ticks<leave));
+			if (m.ticks==join)
+			{
+				assert(!m.armies[2].eliminated && m.armies[2].delivered>0);
+				assert(m.pilots[2]->controlled==captain);
+				assert(!m.commanders[2].raid.units && !m.commanders[2].rally.failures);
+			}
+			game.MissionStep(1.f/60);
+			balance.Check(m);
+			if (m.localSlot==2 && m.ticks==join) game.Submit({Action::Take,captain});
+			if (m.ticks==leave+1)
+			{
+				assert(!m.pilots[2]->InControl() && !m.roster[captain].pilot);
+				assert(m.commanders[2].nextThink>=m.ticks);
+			}
+		}
+		lan.Publish(game);
+		if (m.localSlot==2 && m.ticks==leave)
+		{
+			assert(lan.joinTick==join);
+			std::printf("Replayed %d ticks, controlled Blue for %d more\n",join,leave-join);
+			return;
+		}
+		SDL_Delay(1);
+	}
+	int remote = 0;
+	for (const auto& b : m.buildings)
+		if (b.type==Structure::Depot && b.side>=2)
+		{
+			const auto offset = b.point-Map::Home(unsigned(b.side));
+			if (dot(offset,offset)>50*50) remote += b.delivered;
+		}
+	assert(remote>=100 && m.ticks>leave);
+	assert(std::ranges::count(m.armies,false,&Force::eliminated)==1);
+	for (unsigned i=0;i<4;++i)
+		if (!m.armies[i].eliminated)
+			std::printf("Conquest %d ticks, team %u won, AI forward income %d PLASTIK\n",m.ticks,i,remote);
+	if (!lan.Client())
+		while (lan.connected!=1)
+		{
+			assert(SDL_GetTicks()<deadline);
+			lan.Poll(game);
+			SDL_Delay(1);
+		}
+}
+
 int main(int argc,char** argv)
 {
 	MultiplayerOptions options;
@@ -439,6 +527,12 @@ int main(int argc,char** argv)
 	{
 		std::printf("%u\n",unsigned(lan.transport->port()));
 		std::fflush(stdout);
+	}
+	if (std::getenv("PLASTIK_TEST_AI"))
+	{
+		assert(!crew);
+		CommanderMatch(game);
+		return 0;
 	}
 	const auto deadline = SDL_GetTicks()+60000;
 	const int finish = crew ? 4801 : 7201;

@@ -632,3 +632,7 @@ Nine focused checks passed. In `twocrews`, an army with 148 PLASTIK paid 45 for 
 The new `sealedstock` check reproduced a false abundance of PLASTIK. A 300 pile inside an impassable area suppressed an affordable depot at a remote dog bowl. The planner now checks loading and unloading on the truck grid. Both the accessible and blocked cases passed, along with 11 other focused checks.
 
 Across 85 matches all games resolved within 31 minutes. The median was 13:04. 339 of 340 armies unloaded 60 PLASTIK or more through forward sites. On Hard 14028 Tan lost its remote depot and was defeated at 3:52 without delivering there. That is a live risk of expanding. Forward depots took 57% of all deliveries by PLASTIK value.
+
+### 2026-12-24 · LAN commander handoff
+
+Added a three-process loopback scenario. The first test sent a random seed in the welcome packet before assigning a fixed one, and the existing checksum caught the discrepancy. Assigning the seed before polling fixed the test. Blue's first 7,200 ticks ran under the computer. The guest replayed them, took Sarge, then disconnected on tick 9,001. The AI took over and won on tick 26,138. Both permanent peers reported 3,770 PLASTIK through forward depots. Repeated the match and ran the 7,201 and 4,801 tick eight-process exercises. All checks ran with audio muted on the same PC.
