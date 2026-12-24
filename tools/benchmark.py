@@ -16,7 +16,8 @@ def positive(value):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("sim", "draw", "play"), help="fixed ticks, frozen simulation, or one tick per frame")
+    parser.add_argument("mode", choices=("sim", "draw", "play", "startup"),
+                        help="fixed ticks, frozen simulation, one tick per frame, or first-use timings")
     parser.add_argument("scenes", nargs="+", choices=(*scenes, "all"))
     parser.add_argument("-n", "--count", type=positive, help="ticks or frames per scene")
     parser.add_argument("--width", type=positive, default=1920)
@@ -24,6 +25,8 @@ def main():
     parser.add_argument("--seed", type=positive, default=123)
     parser.add_argument("--orbit", action="store_true", help="one full strategic camera turn")
     args = parser.parse_args()
+    if args.mode == "startup" and (args.count or args.orbit):
+        parser.error("startup uses a fixed sequence without --count or --orbit")
     if max(args.width, args.height) > 16384:
         parser.error("resolution exceeds 16384 pixels")
     if args.mode != "sim" and (args.count or 0) > 10000:

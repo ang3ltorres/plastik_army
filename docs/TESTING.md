@@ -21,13 +21,16 @@ cmake -S . -B build/release -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release \
 cmake --build build/release --parallel 6 --target plastik_army
 export PLASTIK_BUILD_DIR="$PWD/build/release"
 SDL_VIDEO_DRIVER=x11 python3 tools/benchmark.py sim orders full combat loss battle
-SDL_VIDEO_DRIVER=x11 python3 tools/benchmark.py draw fleet walls fort bursts fp
+SDL_VIDEO_DRIVER=x11 python3 tools/benchmark.py draw fleet walls fort blueprint bursts fp
 SDL_VIDEO_DRIVER=x11 python3 tools/benchmark.py play fleet combat --orbit -n 240
 SDL_VIDEO_DRIVER=x11 python3 tools/benchmark.py draw bursts --width 3840 --height 2160
+SDL_VIDEO_DRIVER=x11 python3 tools/benchmark.py startup base fp bursts
 unset PLASTIK_BUILD_DIR
 ```
 
 The default directory is `build`. Check that the reported GPU name matches your hardware. Xvfb usually uses software rendering. Use the same build type, seed, resolution, sample count and camera for comparisons. Avoid concurrent builds and other heavy workloads. See [the performance report](PERFORMANCE.md) for the workload definitions, measurement limits and a reference run.
+
+`sim` and `play` print the slowest one-based tick and count ticks above the 60 Hz budget. Compare recurring spikes across seeds and repeat a run before attributing an isolated maximum to the game. `startup` launches a fresh process per scene and measures loading, briefing, mission setup and the first few draws separately. It synchronizes the GPU after each stage and excludes the cost of arranging extra test units. Omit `--orbit` and `-n` for this mode. On Mesa, prefix the startup command with `MESA_SHADER_CACHE_DISABLE=true` to test a cold shader cache without deleting files.
 
 ## Simulation
 

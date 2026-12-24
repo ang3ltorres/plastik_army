@@ -242,6 +242,16 @@ static void Run(Game& game, std::string_view mode, std::string_view scene, int c
 		}
 		glDeleteQueries(GLsizei(queries.size()),queries.data());
 	}
+	if (!tick.values.empty())
+	{
+		// Report the one-based mission tick before sorting the distribution.
+		// A short pathfinding or destruction spike can disappear even at p99.
+		constexpr double budget = 1000./simplegl::PhysicsWorld::ticks_per_second;
+		const auto worst = std::ranges::max_element(tick.values);
+		const auto late = std::ranges::count_if(tick.values,[](double ms) { return ms>budget; });
+		std::printf("  Slowest tick %td  ticks over %.3f ms %td/%zu\n",
+			worst-tick.values.begin()+1,budget,late,tick.values.size());
+	}
 	tick.Print("Tick wall");
 	submit.Print("Draw CPU");
 	gpu.Print("GPU elapsed");
@@ -255,13 +265,52 @@ static void Run(Game& game, std::string_view mode, std::string_view scene, int c
 	}
 }
 
+// First-use stalls disappear in the 24-frame warmup. Explicitly drain
+// each stage here so shader setup can't migrate into the following one.
+static void Startup(Game& game, double loadStart, unsigned seed, std::string_view scene)
+{
+	glFinish();
+	std::printf("startup %s  %s  load %.3f ms\n",scene.data(),game.renderer.gpu_name(),
+		Milliseconds(CLOCK_MONOTONIC)-loadStart);
+	const auto frame = [&](const char* label) {
+		const double start = Milliseconds(CLOCK_MONOTONIC);
+		const double submit = Milliseconds(CLOCK_THREAD_CPUTIME_ID);
+		game.Draw();
+		const double cpu = Milliseconds(CLOCK_THREAD_CPUTIME_ID)-submit;
+		glFinish();
+		std::printf("  %-16s wall %7.3f ms  draw CPU %7.3f ms\n",label,Milliseconds(CLOCK_MONOTONIC)-start,cpu);
+	};
+	game.frame_start = 1000000000;
+	frame("First briefing");
+	frame("Repeat briefing");
+	const double start = Milliseconds(CLOCK_MONOTONIC);
+	game.Start(seed);
+	glFinish();
+	std::printf("  Mission setup    wall %7.3f ms\n",Milliseconds(CLOCK_MONOTONIC)-start);
+	Populate(game,scene);
+	game.accumulated = 1./simplegl::PhysicsWorld::ticks_per_second;
+	glFinish();
+	frame("First scene");
+	frame("Repeat scene");
+	Tick(game,scene);
+	frame("After one tick");
+	if (glGetError()!=GL_NO_ERROR) throw std::runtime_error("GL error at startup");
+}
+
 int main(int argc, char** argv)
 {
 	if (argc!=8) return 2;
 	width = std::atoi(argv[4]);
 	height = std::atoi(argv[5]);
+	const auto seed = unsigned(std::atoi(argv[6]));
+	const double loadStart = Milliseconds(CLOCK_MONOTONIC);
 	Game game({},true);
-	game.Start(unsigned(std::atoi(argv[6])));
+	if (std::string_view(argv[1])=="startup")
+	{
+		Startup(game,loadStart,seed,argv[2]);
+		return 0;
+	}
+	game.Start(seed);
 	Populate(game,argv[2]);
 	Run(game,argv[1],argv[2],std::atoi(argv[3]),std::atoi(argv[7])!=0);
 	return 0;
