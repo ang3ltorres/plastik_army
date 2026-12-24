@@ -1,0 +1,254 @@
+// Link with benchmark.py. Exercise real game objects, with an invisible SDL
+// window and no presentation, audio device, frame cap or synthetic GL workload.
+#include "game.hpp"
+
+#include <GLES3/gl3.h>
+#include <GLES2/gl2ext.h>
+#include <SDL3/SDL.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <ctime>
+#include <numbers>
+#include <numeric>
+#include <stdexcept>
+#include <string_view>
+#include <vector>
+
+static int width, height;
+
+extern "C" SDL_Window* __real_SDL_CreateWindow(const char*,int,int,SDL_WindowFlags);
+extern "C" SDL_Window* __wrap_SDL_CreateWindow(const char* title,int,int,SDL_WindowFlags flags)
+{
+	return __real_SDL_CreateWindow(title,width,height,flags | SDL_WINDOW_HIDDEN);
+}
+
+extern "C" bool __wrap_SDL_GL_SwapWindow(SDL_Window*)
+{
+	return true;
+}
+
+struct Samples
+{
+	std::vector<double> values;
+
+	void Print(const char* name)
+	{
+		if (values.empty()) return;
+		std::ranges::sort(values);
+		const auto n = values.size();
+		const double sum = std::accumulate(values.begin(),values.end(),0.);
+		std::printf("  %-13s avg %7.3f  median %7.3f  p95 %7.3f  p99 %7.3f  max %7.3f ms\n",
+			name,sum/double(n),values[n/2],values[95*n/100],values[99*n/100],values.back());
+	}
+};
+
+static double Milliseconds(clockid_t clock)
+{
+	timespec ts{};
+	clock_gettime(clock,&ts);
+	return double(ts.tv_sec)*1000 + double(ts.tv_nsec)*1e-6;
+}
+
+static void Populate(Game& game, std::string_view scene)
+{
+	auto& mission = game.mission;
+	if (scene=="battle")
+	{
+		mission.participants = 0;
+		mission.difficulty = Difficulty::VeryHard;
+		game.strategy.center = {};
+		game.strategy.targetZoom = game.strategy.zoom = 300;
+		return;
+	}
+	// Keep the commanders from spending or moving the fixture armies.
+	mission.participants = 15;
+	for (auto& tank : game.map.tanks) tank.actor->haul.automatic = false;
+	game.strategy.center = {};
+	game.strategy.targetZoom = game.strategy.zoom = 300;
+	if (scene=="bursts")
+	{
+		game.strategy.center = {0,0,90};
+		game.strategy.targetZoom = game.strategy.zoom = 110;
+		for (unsigned i=0;i<game.shot_effects.bursts.size();++i)
+		{
+			const auto at = game.map.yard.Surface({float(i%8)*9-31.5f,0,58.5f+float(i/8)*9});
+			game.shot_effects.Explode({at+simplegl::Vec3{0,.04f,0},6,Explosion::Building});
+		}
+		return;
+	}
+	if (scene=="base" || scene=="close" || scene=="fp")
+	{
+		game.strategy.center = Map::Home(0)+Front(Facing(0,0))*8;
+		if (scene=="close") game.strategy.targetZoom = game.strategy.zoom = 70;
+		if (scene=="fp")
+		{
+			game.Execute(0,{Action::Take,0});
+			game.flight.progress = 1;
+		}
+		return;
+	}
+	for (unsigned side=0;side<4;++side)
+	{
+		const auto home = Map::Home(side);
+		const auto forward = Front(Facing(side,0)), right = Front(Facing(side,1));
+		if (scene=="walls" || scene=="fort")
+		{
+			for (int row=0;row<4;++row)
+				for (int x=-25;x<=25;++x)
+				{
+					const auto p = home+forward*(float(row)*16-18)+right*(float(x)*4+2);
+					if (std::abs(x)>3 && mission.CanBuild(int(side),p,Structure::Wall))
+						mission.Construct(side,Structure::Wall,p);
+				}
+			continue;
+		}
+		// Four starting units plus sixty fixtures per team at the normal cap.
+		for (int i=4;i<Mission::squad;++i)
+		{
+			const float row = float(i/10), column = float(i%10);
+			auto point = home+forward*(26+row*3)+right*(3*(column-5));
+			Recruitment order{};
+			if (scene=="combat")
+				point = {(side%2 ? 1.f : -1.f)*(9+row*2.5f),0,(side<2 ? 90.f : -90.f)+column*2};
+			if (scene=="fleet")
+			{
+				constexpr VehicleKind kinds[]{VehicleKind::Jeep,VehicleKind::Tank,VehicleKind::Halftrack,VehicleKind::Medic};
+				order.vehicle = kinds[i%4];
+				point = home+forward*(22+row*7)+right*(9*(column-5));
+			}
+			point = game.map.yard.Surface(point);
+			if (!mission.Deploy(side,order,point,point)) throw std::runtime_error("benchmark deployment failed");
+		}
+		if (scene=="loss") mission.KillSelected(side,~0ULL);
+	}
+	if (scene=="walls" || scene=="fort") mission.RefreshRoutes();
+	if (scene=="fort")
+	{
+		game.strategy.targetZoom = game.strategy.zoom = 52;
+		game.strategy.center = {54,0,114};
+	}
+	if (scene=="zoom")
+	{
+		game.strategy.targetZoom = game.strategy.zoom = 55;
+		game.strategy.center = {0,0,95};
+	}
+}
+
+static void Tick(Game& game, std::string_view scene)
+{
+	const int tick = game.mission.ticks;
+	if (scene=="orders" && tick%180==0)
+	{
+		for (unsigned side=0;side<4;++side)
+		{
+			const auto forward = Front(Facing(side,0)), right = Front(Facing(side,1));
+			const auto at = Map::Home(side)+forward*(tick%360 ? 20.f : 36.f)+right*(tick%360 ? -47.f : 20.f);
+			game.Formation(int(side),{Action::Move,-1,-1,~8u,at.x,at.z,~0u});
+		}
+	}
+	game.MissionStep(1.f/simplegl::PhysicsWorld::ticks_per_second);
+}
+
+// Queue both timestamps on the GL stream. Read results only after the final
+// frame so a blocking query never serializes the next frame with the GPU.
+static void Run(Game& game, std::string_view mode, std::string_view scene, int count, bool orbit)
+{
+	const bool draw = mode!="sim", simulate = mode!="draw";
+	const auto stamp = reinterpret_cast<PFNGLQUERYCOUNTEREXTPROC>(SDL_GL_GetProcAddress("glQueryCounterEXT"));
+	const auto read = reinterpret_cast<PFNGLGETQUERYOBJECTUI64VEXTPROC>(SDL_GL_GetProcAddress("glGetQueryObjectui64vEXT"));
+	// EXT permits devices to implement elapsed queries without timestamps.
+	GLint timestampBits = 0;
+	if (draw && stamp && read && SDL_GL_ExtensionSupported("GL_EXT_disjoint_timer_query"))
+		glGetQueryiv(GL_TIMESTAMP_EXT,GL_QUERY_COUNTER_BITS_EXT,&timestampBits);
+	const bool timed = timestampBits>0;
+	std::vector<GLuint> queries(timed ? 2*unsigned(count) : 0);
+	GLint disjoint = 0;
+	if (draw)
+	{
+		const int settle = simulate ? 0 : scene=="battle" ? 13500 : scene=="combat" ? 55 : 10;
+		for (int i=0;i<settle;++i) Tick(game,scene);
+		game.accumulated = 1./simplegl::PhysicsWorld::ticks_per_second;
+		game.frame_start = 1000000000;
+		for (int i=0;i<24;++i) game.Draw();
+		glFinish();
+		if (timed)
+		{
+			glGenQueries(GLsizei(queries.size()),queries.data());
+			glGetIntegerv(GL_GPU_DISJOINT_EXT,&disjoint);
+		}
+	}
+	Samples tick, submit, gpu;
+	if (draw) submit.values.reserve(unsigned(count));
+	if (simulate) tick.values.reserve(unsigned(count));
+	std::uint64_t calls = 0, triangles = 0;
+	const double process = Milliseconds(CLOCK_PROCESS_CPUTIME_ID);
+	const double start = Milliseconds(CLOCK_MONOTONIC);
+	int frames = 0;
+	for (;frames<count && (!simulate || !game.mission.Finished());++frames)
+	{
+		if (simulate)
+		{
+			const double at = Milliseconds(CLOCK_MONOTONIC);
+			Tick(game,scene);
+			tick.values.push_back(Milliseconds(CLOCK_MONOTONIC)-at);
+		}
+		if (!draw) continue;
+		game.frame_start = Uint64{1000000000}+Uint64(frames)*Uint64{16666667};
+		if (orbit) game.strategy.Orbit(2*std::numbers::pi_v<float>/float(count),0);
+		if (timed) stamp(queries[2*unsigned(frames)],GL_TIMESTAMP_EXT);
+		const double at = Milliseconds(CLOCK_THREAD_CPUTIME_ID);
+		game.Draw();
+		submit.values.push_back(Milliseconds(CLOCK_THREAD_CPUTIME_ID)-at);
+		if (timed) stamp(queries[2*unsigned(frames)+1],GL_TIMESTAMP_EXT);
+		const auto& stats = game.renderer.stats();
+		calls += stats.draw_calls;
+		triangles += stats.triangles;
+	}
+	if (draw) glFinish();
+	const double elapsed = Milliseconds(CLOCK_MONOTONIC)-start;
+	const double cpu = Milliseconds(CLOCK_PROCESS_CPUTIME_ID)-process;
+	if (!frames) throw std::runtime_error("no measured samples");
+	std::printf("%s %s  samples %d  mean wall %.3f ms  process CPU %.3f ms/sample\n",
+		mode.data(),scene.data(),frames,elapsed/frames,cpu/frames);
+	if (timed)
+	{
+		glGetIntegerv(GL_GPU_DISJOINT_EXT,&disjoint);
+		for (unsigned i=0;!disjoint && i<unsigned(frames);++i)
+		{
+			GLuint64 from = 0, to = 0;
+			read(queries[2*i],GL_QUERY_RESULT,&from);
+			read(queries[2*i+1],GL_QUERY_RESULT,&to);
+			// A narrow counter may wrap between timestamps.
+			const GLuint64 mask = timestampBits>=64 ? ~GLuint64{0} : (GLuint64{1}<<timestampBits)-1;
+			gpu.values.push_back(double((to-from)&mask)*1e-6);
+		}
+		glDeleteQueries(GLsizei(queries.size()),queries.data());
+	}
+	tick.Print("Tick wall");
+	submit.Print("Draw CPU");
+	gpu.Print("GPU elapsed");
+	if (draw)
+	{
+		if (glGetError()!=GL_NO_ERROR) throw std::runtime_error("GL error in benchmark");
+		if (gpu.values.empty()) std::puts("  GPU timer unavailable or disjoint");
+		const auto size = game.renderer.framebuffer_size();
+		std::printf("  %.1f calls  %.0f triangles/frame  %dx%d  %s\n",
+			double(calls)/frames,double(triangles)/frames,size.width,size.height,game.renderer.gpu_name());
+	}
+}
+
+int main(int argc, char** argv)
+{
+	if (argc!=8) return 2;
+	width = std::atoi(argv[4]);
+	height = std::atoi(argv[5]);
+	Game game({},true);
+	game.Start(unsigned(std::atoi(argv[6])));
+	Populate(game,argv[2]);
+	Run(game,argv[1],argv[2],std::atoi(argv[3]),std::atoi(argv[7])!=0);
+	return 0;
+}
