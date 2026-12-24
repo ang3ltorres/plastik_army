@@ -41,13 +41,13 @@ simplegl::Color Uniform::Tint(simplegl::Color team)
 }
 
 void Uniform::DrawPose(const DrawContext& context, const simplegl::Mat4& root, simplegl::Color tint,
-	std::span<const simplegl::Mat4,10> physics, float dissolve, bool driver) const
+	std::span<const simplegl::Mat4,10> physics, float dissolve) const
 {
 	// Remap by joint name once on load. No per-instance skeleton or dynamic mesh.
 	const auto& bind = asset.clips[actions[0]].frames;
 	std::array<simplegl::Mat4,simplegl::max_skin_joints> skin;
 	for (unsigned i=0;i<asset.joints.size();++i) skin[i] = physics[bones[i]]*bind[i];
-	context.DrawMesh(driver ? unarmed : asset.mesh,root,Uniform::Tint(tint),false,
+	context.DrawMesh(asset.mesh,root,Uniform::Tint(tint),false,
 		std::span(skin).first(asset.joints.size()),{},dissolve);
 }
 
@@ -68,6 +68,7 @@ void Uniform::BuildPoses(const std::array<simplegl::Vec3,10>& centers, bool capt
 	const auto bend = [](Vec3 point, float angle) {
 		return translation(point)*rotation_x(angle)*translation(point*-1);
 	};
+	Pose seated;
 	seated[3] = bend({0,shoulder,0},.42f);
 	crouching.fill(translation({0,-.42f,0}));
 	prone.fill(translation({0,.23f,0})*rotation_x(-quarter)*translation({0,-hip,0}));
@@ -91,6 +92,10 @@ void Uniform::BuildPoses(const std::array<simplegl::Vec3,10>& centers, bool capt
 		flex(crouching,squat,-squat,0);
 		flex(prone,-.14f,-.04f,0);
 	}
+	// All drivers wearing this uniform share the same seated skeleton.
+	const auto& bind = asset.clips[actions[0]].frames;
+	driverPose.resize(asset.joints.size());
+	for (unsigned i=0;i<driverPose.size();++i) driverPose[i] = seated[bones[i]]*bind[i];
 }
 
 unsigned SoldierModel::Equipment(Rank rank, Weapon weapon)

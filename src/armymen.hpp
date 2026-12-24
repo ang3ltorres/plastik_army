@@ -40,7 +40,8 @@ static_assert(std::size(infantry)==unsigned(Rank::Sarge)+1);
 struct Uniform
 {
 	using Pose = std::array<simplegl::Mat4,10>;
-	Pose seated, crouching, prone;
+	Pose crouching, prone;
+	std::vector<simplegl::Mat4> driverPose;
 	const Pose& Stance(Motion motion) const { return motion==Motion::Crouch ? crouching : prone; }
 	void BuildPoses(const std::array<simplegl::Vec3,10>& centers, bool captain);
 	simplegl::AnimatedMesh asset;
@@ -54,7 +55,7 @@ struct Uniform
 	std::array<unsigned,4> actions{};
 	void Load(simplegl::Renderer3D& renderer, const char* path, bool captain = false);
 	void DrawPose(const DrawContext& context, const simplegl::Mat4& root, simplegl::Color tint,
-		std::span<const simplegl::Mat4,10> physics, float dissolve = 0, bool driver = false) const;
+		std::span<const simplegl::Mat4,10> physics, float dissolve = 0) const;
 };
 
 struct SoldierModel

@@ -157,7 +157,7 @@ void Tank::Impulse(simplegl::Vec3 impulse, simplegl::Vec3 contact)
 
 simplegl::Mat4 Tank::Hull(float interpolation) const
 {
-	auto frame = patrol.Transform(interpolation,{1,1,1})*simplegl::rotation_y(std::numbers::pi_v<float>);
+	auto frame = patrol.Transform(interpolation)*simplegl::rotation_y(std::numbers::pi_v<float>);
 	if (slope!=simplegl::Vec3{} || previousSlope!=simplegl::Vec3{}) frame = frame*Tilt(interpolation);
 	if (!mount) return frame;
 	auto pose = mount->current;
@@ -264,10 +264,18 @@ void Tank::Damage(int amount)
 	armor = std::max(0, armor-amount);
 }
 
+static simplegl::Mat4 TurretSweep(const simplegl::Mat4& hull, simplegl::Vec3 pivot, float yaw)
+{
+	return hull*simplegl::translation(pivot)*simplegl::rotation_y(yaw)*simplegl::translation(pivot*-1.f);
+}
+
 simplegl::Mat4 Tank::CannonTransform(const simplegl::Mat4& hull, float yaw) const
 {
-	const auto sweep = hull * simplegl::translation(parts.turret_pivot) * simplegl::rotation_y(yaw)
-		* simplegl::translation(parts.turret_pivot * -1.0f);
+	return BarrelPose(TurretSweep(hull,parts.turret_pivot,yaw));
+}
+
+simplegl::Mat4 Tank::BarrelPose(const simplegl::Mat4& sweep) const
+{
 	auto barrel = sweep * parts.cannon_rest * simplegl::translation(parts.cannon_pivot)
 		* simplegl::rotation_x(pitch) * simplegl::translation(parts.cannon_pivot * -1.0f);
 	if (kind==VehicleKind::Tank && cooldown>spec.interval-.48f)
@@ -380,9 +388,8 @@ std::array<simplegl::Mat4,3> Tank::PartTransforms(float interpolation) const
 		return {hull,hull*simplegl::translation(hub)*spin*simplegl::translation(hub*-1.f),hull};
 	}
 	const float yaw = previous_yaw + std::remainder(turret_yaw-previous_yaw,full_turn)*interpolation;
-	const auto sweep = hull * simplegl::translation(parts.turret_pivot) * simplegl::rotation_y(yaw)
-		* simplegl::translation(parts.turret_pivot * -1.0f);
-	return {hull,sweep * parts.turret_rest,CannonTransform(hull,yaw)};
+	const auto sweep = TurretSweep(hull,parts.turret_pivot,yaw);
+	return {hull,sweep * parts.turret_rest,BarrelPose(sweep)};
 }
 
 void Tank::Draw(const DrawContext& context) const
@@ -426,6 +433,6 @@ void Tank::Draw(const DrawContext& context) const
 		const auto* driver = crew[0]->soldier;
 		const auto& uniform = driver->model.uniforms[unsigned(driver->rank)];
 		const auto body = matrices[0]*simplegl::translation({-.378f,.79f,.435f});
-		uniform.DrawPose(context,body,TeamColor(driver->team),uniform.seated,0,true);
+		context.DrawMesh(uniform.unarmed,body,Uniform::Tint(TeamColor(driver->team)),false,uniform.driverPose);
 	}
 }

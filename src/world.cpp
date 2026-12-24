@@ -122,12 +122,15 @@ void Patrol::Update(float seconds)
 	position = distance <= step ? target : position + offset * (step / distance);
 }
 
-simplegl::Mat4 Patrol::Transform(float interpolation, simplegl::Vec3 size) const
+simplegl::Mat4 Patrol::Transform(float interpolation) const
 {
 	const auto interpolated_position = previous + (position - previous) * interpolation;
 	constexpr float full_turn = 2.0f * std::numbers::pi_v<float>;
 	const float interpolated_heading = previous_heading
 		+ std::remainder(heading - previous_heading, full_turn) * interpolation;
-	return simplegl::translation(interpolated_position) * simplegl::rotation_y(interpolated_heading)
-		* simplegl::scaling(size);
+	auto frame = simplegl::rotation_y(interpolated_heading);
+	frame.values[12] = interpolated_position.x;
+	frame.values[13] = interpolated_position.y;
+	frame.values[14] = interpolated_position.z;
+	return frame;
 }

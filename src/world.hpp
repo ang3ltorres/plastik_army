@@ -70,7 +70,7 @@ class Patrol
 public:
 	Patrol(simplegl::Vec3 start, float move_speed, float turn_speed = 0.0f);
 	void Update(float seconds);
-	[[nodiscard]] simplegl::Mat4 Transform(float interpolation, simplegl::Vec3 size) const;
+	[[nodiscard]] simplegl::Mat4 Transform(float interpolation) const;
 	simplegl::Vec3 previous;
 	simplegl::Vec3 position;
 	simplegl::Vec3 target;

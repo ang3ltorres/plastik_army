@@ -122,6 +122,7 @@ public:
 	void Damage(int amount);
 	[[nodiscard]] std::optional<Shot> AimCannon(float yaw, float elevation, bool fire, bool reload_requested);
 	[[nodiscard]] simplegl::Mat4 CannonTransform(const simplegl::Mat4& hull, float yaw) const;
+	[[nodiscard]] simplegl::Mat4 BarrelPose(const simplegl::Mat4& sweep) const;
 	[[nodiscard]] Shot Shell() const;
 
 	Team attacker{};
