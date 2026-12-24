@@ -20,7 +20,7 @@ and rebuild. See [local media setup](docs/TESTING.md#local-prototype-media).
 
 For single-player speed controls, launch `./build/plastik_army --cheats`. Press **F3** in command view and click a speed along the bottom of the panel. **−** and **+** (or **=**) step through 0.2×, 0.5×, 1×, 1.5×, 2×, 3× and 5×, including while possessing a unit. The HUD shows the active speed beside KOs. Each new game starts at 1×. LAN games always run at 1×.
 
-Click a map or press **↑ / ↓** to choose one. Use **← / →** for difficulty and **Enter** to start. The LAN host chooses for everyone. Select HQ and order a bulldozer. Your dump truck is already collecting PLASTIK. Select the dozer with **7**, then press **N** to build barracks. Train a squad, right-click to send it toward the enemy and press **Tab** to take control. Tab again returns to command.
+Click a map or press **↑ / ↓** to choose one. Use **← / →** for difficulty and **Enter** to start. The menu loads only the fonts. Starting a mission loads the selected map and gameplay assets. The LAN host chooses for everyone. Select HQ and order a bulldozer. Your dump truck is already collecting PLASTIK. Select the dozer with **7**, then press **N** to build barracks. Train a squad, right-click to send it toward the enemy and press **Tab** to take control. Tab again returns to command.
 
 Select multiple bulldozers to build faster. Hold **Shift** while placing buildings to queue them, then right-click to leave placement. Redirecting a dozer preserves the site. Right-click the site with dozers selected to resume or assist. Damage knocks collectible PLASTIK off a site. Working dozers spend from the bank to replace it. Select the site and press **Delete** to refund the material still reserved.
 

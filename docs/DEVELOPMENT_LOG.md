@@ -702,3 +702,13 @@ The first rendered pass showed a submerged hose coil. Raised the lower sections 
 The briefing supports clicks, Up/Down for the map, Left/Right for difficulty and Enter to launch. The backdrop is the initial map until confirmation. GameSession keeps the window, sound and LAN connection while the world is replaced. Host map selection travels in protocol `0x434e5135`. Tested mouse selection, RTS and first-person views, pause, restart and keyboard switching back to Hill in the muted executable under Xvfb. Checked the four base views, both fords, lamps and minimap. Startup rendering checks ran on Mesa llvmpipe. Hardware GPU and separate-machine LAN testing remain open.
 
 All 107 scenarios passed in GCC Debug and Release. The extra Hose checks cover short crossings on each bank, all 56 truck routes, opening income, path floods and both Conquest outcomes. Each of the 15 final battles on Hose (seeds 123, 333 and 731 at all five difficulties) reached one winner and conserved 12,720 PLASTIK at 60 Hz. Normal had a median of 723 seconds. Ten Hill battle CSVs matched the previous build byte for byte. Both eight-player LAN exercises passed. The three-peer exercise replayed 7,200 ticks before the late guest took Blue, then restored AI control. Hill ended at tick 29,834 and Hose at tick 34,886 with matching peer results.
+
+### 2026-12-24 · Menu before world loading
+
+Replaced the briefing overlay with a separate 2D menu. Selection changes, resizing and restarting no longer load a preview world. The session owns the window, fonts and optional LAN connection. Game owns the 3D renderer, physics, mission, map and audio. Startup benchmarks now time those costs under mission setup.
+
+File traces of the muted executable showed only fonts from the assets directory before Start. Selecting Hose opened only `hose.glb`. Returning to the menu with F5 caused no further map opens. Starting Hill then opened `hill.glb` once. A separate two-process LAN trace showed both peers waiting for the host and loading Hose exactly once each.
+
+The first eight-player run exposed an early-command race while the clients were loading. Protocol `0x434e5136` adds a client readiness signal outside the order history. Initial peers get up to 15 seconds before the host starts ticking. Late joins still use replay.
+
+All 107 scenarios passed in Debug and Release. Both eight-player loopback tests passed after the readiness change. Late joins still replayed 7,200 ticks and produced matching final states at 29,834 ticks on Hill and 34,886 on Hose. The Debug fullscreen menu exited with Escape without touching either map. One muted 960 × 640 Mesa software run measured 37 ms of session setup and 13 ms for the first briefing. The 487 ms Hose world setup cost came after Start.
