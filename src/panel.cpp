@@ -1025,39 +1025,18 @@ void Game::DrawPanel(const DrawContext& context)
 		}
 		else
 		{
-			if (m.phase==Phase::Briefing && !multiplayer.Client())
-			{
-				text(mid-242,171,"Map",paper);
-				for (unsigned i=0;i<std::size(battlefields);++i)
-				{
-					const bool active = unsigned(selectedMap)==i;
-					const float x = mid-190+240*float(i);
-					rect(x+1,163,238,37,active ? lime : Color{35,56,65});
-					text(x+120,171,battlefields[i].title,active ? ink : paper);
-				}
-			}
-			else text(mid,171,battlefields[unsigned(selectedMap)].title,paper);
+			text(mid,171,battlefields[unsigned(session.level)].title,paper);
 			text(mid,207,"Destroy every enemy HQ. Keep yours standing.",gold);
 			text(mid,233,"Click a team to see its base. Right click to attack its HQ.",lime);
 			text(mid,269,"Right drag pan   /   Middle orbit   /   M center   /   F4 map");
 			text(mid,294,"8 select trucks   /   Right click PLASTIK   /   J auto haul");
 			text(mid,319,"C Sarge   /   Double click to possess   /   Tab to return");
 			text(mid,344,"HQ trains dozers   /   N barracks   /   L walls   /   B door",gold);
-			if (m.phase==Phase::Briefing)
-			{
-				for (unsigned i=0;i<std::size(difficulties);++i)
-				{
-					const bool chosen = unsigned(m.difficulty)==i;
-					const float x = mid-290+116*float(i);
-					rect(x+1,379,114,39,chosen ? gold : Color{35,56,65});
-					text(x+58,387,difficulties[i],chosen ? ink : paper);
-				}
-			}
-			else text(mid,384,"F2 last attack   /   E ammo tent   /   H stop");
-
+			text(mid,384,"F2 last attack   /   E ammo tent   /   H stop");
 		}
 		rect(mid-195,429,390,44,lime);
-		text(mid,439,multiplayer.Online() ? multiplayer.Status(*this) : m.Finished() ? "Enter   /   Play again" : m.phase == Phase::Paused ? "Esc or Enter resume   /   F5 reset" : "Enter   /   Start mission",ink);
+		text(mid,439,multiplayer.Client() ? "Esc   /   Disconnect" : multiplayer.Online() ? "Enter   /   New lobby" :
+			m.Finished() ? "Enter   /   Play again" : "Esc or Enter resume   /   F5 reset",ink);
 	}
 	renderer.reset_view();
 }

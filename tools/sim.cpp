@@ -1892,20 +1892,19 @@ int main(int argc, char** argv)
 		argc -= 2;
 	}
 	GameSession session({},true);
+	session.level = level;
 	if (argc>1 && std::string_view(argv[1])=="hose")
 	{
-		Game preview(session);
+		session.DrawMenu();
 		SDL_Event event{};
 		event.type = SDL_EVENT_KEY_DOWN;
 		event.key.scancode = SDL_SCANCODE_DOWN;
-		assert(preview.MissionEvent(event));
-		level = preview.selectedMap;
-		assert(level==Battlefield::Hose);
+		assert(session.MenuEvent(event) && session.level==Battlefield::Hose);
 		event.key.scancode = SDL_SCANCODE_RETURN;
-		assert(preview.MissionEvent(event) && preview.loadSelected && !session.multiplayer.started);
+		assert(session.MenuEvent(event) && session.launch && !session.multiplayer.started);
 	}
-	Game game(session,level);
-	assert(!session.music && !game.battlefield.enabled && session.impacts[0].clear.empty());
+	Game game(session);
+	assert(!game.music && !game.battlefield.enabled && game.impacts[0].clear.empty());
 	auto& m = game.mission;
 	game.Start(argc>=4 ? unsigned(std::strtoul(argv[3],nullptr,10)) : 100);
 	const int difficulty = argc>2 ? std::atoi(argv[2]) : int(Difficulty::Normal);

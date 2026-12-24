@@ -24,6 +24,8 @@ enum class Action : std::uint32_t
 	Move, Patrol, Hold, Delete, Demolish, AutoRepair, Haul, Plant, Escort, FactoryMask, Train, TrainEach, Cancel, Rally, Build, Wall,
 	QueueBuild, QueueWall, Assist, QueueAssist, CancelSite, FocusDefense,
 	Take, TakeDefense, Release, Board, Equip, Jump, Crouch, Prone, Reload, Input, Shoot,
+	// Client finished loading. Never recorded in the simulation history.
+	Ready,
 	// Host-only messages.
 	Participants, Check, Welcome, Advance
 };
@@ -46,7 +48,9 @@ struct Record
 	Command command;
 };
 
-struct Game;
+class Game;
+struct GameSession;
+struct Mission;
 
 struct Multiplayer
 {
@@ -56,15 +60,14 @@ struct Multiplayer
 	bool Online() const { return mode!=Mode::Offline; }
 	bool Client() const { return mode==Mode::Join; }
 	void Submit(Command command);
-	void Poll(Game& game);
-	void Publish(const Game& game);
+	void Poll(GameSession& session, const Mission* mission = nullptr);
+	void Publish(const GameSession& session, unsigned tick = 0);
 	void Step(Game& game);
-	void Receive(Game& game, const simplegl::NetworkEvent& event);
-	std::string Status(const Game& game) const;
+	void Receive(GameSession& session, const Mission* mission, const simplegl::NetworkEvent& event);
 
 	Mode mode;
 	std::optional<simplegl::NetworkHost> transport;
-	unsigned seed{}, connected = 1, through{}, joinTick{};
+	unsigned seed{}, connected = 1, through{}, joinTick{}, loading{};
 	bool welcomed{}, started{};
 	struct Peer
 	{

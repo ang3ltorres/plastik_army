@@ -400,7 +400,7 @@ static void CommanderMatch(Game& game)
 	while (!m.Finished())
 	{
 		assert(SDL_GetTicks()<deadline && m.ticks<60*60*60);
-		lan.Poll(game);
+		lan.Poll(game.session,&m);
 		int limit = int(lan.through);
 		if (!lan.Client())
 		{
@@ -442,7 +442,7 @@ static void CommanderMatch(Game& game)
 				assert(m.commanders[2].nextThink>=m.ticks);
 			}
 		}
-		lan.Publish(game);
+		lan.Publish(game.session,unsigned(m.ticks));
 		if (m.localSlot==2 && m.ticks==leave)
 		{
 			assert(lan.joinTick==join);
@@ -467,7 +467,7 @@ static void CommanderMatch(Game& game)
 		while (lan.connected!=1)
 		{
 			assert(SDL_GetTicks()<deadline);
-			lan.Poll(game);
+			lan.Poll(game.session,&m);
 			SDL_Delay(1);
 		}
 }
@@ -483,21 +483,16 @@ int main(int argc,char** argv)
 	GameSession session(options,true);
 	const bool hose = std::getenv("PLASTIK_TEST_HOSE")!=nullptr;
 	assert(!hose || (std::getenv("PLASTIK_TEST_AI") && !crew));
-	std::optional<Game> world;
 	auto& lan = session.multiplayer;
-	if (hose && lan.Client())
+	const auto level = hose ? Battlefield::Hose : Battlefield::Hill;
+	if (lan.Client())
 	{
-		// Start with the default preview, exactly as a new or late client does.
-		auto& preview = world.emplace(session);
-		preview.Run();
-		assert(preview.loadSelected && preview.selectedMap==Battlefield::Hose);
-		const auto difficulty = preview.mission.difficulty;
-		auto& match = world.emplace(session,Battlefield::Hose);
-		match.mission.difficulty = difficulty;
-		match.Start(lan.seed);
+		assert(session.Menu());
+		assert(session.level==level && session.coop==crew);
 	}
-	else world.emplace(session,hose ? Battlefield::Hose : Battlefield::Hill);
-	auto& game = *world;
+	else session.level = level;
+	Game game(session);
+	if (lan.Client()) game.Start(lan.seed);
 	auto& m = game.mission;
 	if (crew)
 	{
@@ -555,7 +550,7 @@ int main(int argc,char** argv)
 	while (m.ticks<finish)
 	{
 		assert(SDL_GetTicks()<deadline);
-		lan.Poll(game);
+		lan.Poll(game.session,&m);
 		if (!lan.Client() && !lan.started && lan.connected==255) game.Start(lan.seed);
 		const auto limit = lan.Client() ? int(lan.through) : std::min(finish,m.ticks+4);
 		while (lan.started && m.ticks<limit)
@@ -564,7 +559,7 @@ int main(int argc,char** argv)
 			lan.Step(game);
 			game.MissionStep(1.f/60);
 		}
-		lan.Publish(game);
+		lan.Publish(game.session,unsigned(m.ticks));
 		// The crew script schedules remote actions only 80 ticks apart.
 		// Give the eight local processes time to submit between checkpoints.
 		SDL_Delay(lan.Client() ? 1 : crew ? 16 : 3);
@@ -577,7 +572,7 @@ int main(int argc,char** argv)
 	if (!lan.Client())
 		while (lan.connected!=1 && SDL_GetTicks()<deadline)
 		{
-			lan.Poll(game);
+			lan.Poll(game.session,&m);
 			SDL_Delay(3);
 		}
 	std::printf("slot %u passed %d ticks\n",m.localSlot+1,m.ticks);

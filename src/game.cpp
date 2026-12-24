@@ -19,17 +19,24 @@ static std::string asset_directory()
 	return std::string(SDL_GetBasePath()) + "assets/";
 }
 
-Game::Game(GameSession& host, Battlefield level) :
-	selectedMap(level), loadedMap(level),
-	session(host), multiplayer(host.multiplayer), renderer(host.renderer), scene(host.scene),
-	map(scene, asset_directory(),level),
+GameSession::GameSession(const MultiplayerOptions& options, bool muted) :
+	multiplayer(options), coop(options.coop), mute(muted),
+	renderer({.title = "Plastik Army", .size = {960, 640}, .batch_capacity = 1024, .depth_buffer = true}),
+	window(SDL_GetWindowFromID(renderer.window_id())),
+	label{asset_directory(),19,1,{},{}},
+	heading{asset_directory(),28,1,{},{}}
+{
+	SDL_SetWindowRelativeMouseMode(window,false);
+}
+
+Game::Game(GameSession& host) :
+	session(host), multiplayer(host.multiplayer), renderer(host.renderer), scene(renderer),
+	map(scene,asset_directory(),host.level),
 	minimap(renderer,scene,map.yard),
 	mission(map,multiplayer.Online() ? Multiplayer::capacity : 1),
-	label{asset_directory(),19,1,{},{}},
-	hud_font{asset_directory(),28,1,{},{}},
-	window(SDL_GetWindowFromID(renderer.window_id())),
-	battlefield(host.battlefield)
+	label(host.label), hud_font(host.heading), window(host.window)
 {
+	mission.difficulty = host.difficulty;
 	mission.ConfigureTeams(host.coop);
 	mission.localSlot = host.slot;
 	if (host.slot)
@@ -38,16 +45,8 @@ Game::Game(GameSession& host, Battlefield level) :
 		SelectGroup(1,false);
 	}
 	strategy.field = &map.yard.field;
-	SDL_SetWindowRelativeMouseMode(window,false);
-}
-
-GameSession::GameSession(const MultiplayerOptions& options, bool mute) :
-	multiplayer(options), coop(options.coop),
-	renderer({.title = "Plastik Army", .size = {960, 640}, .batch_capacity = 1024, .depth_buffer = true}),
-	scene(renderer)
-{
 	// Empty voice pools make Play a no-op. Never open a device on test runs.
-	if (mute) return;
+	if (host.mute) return;
 	// The loaded sound keeps the audio engine state alive after setup.
 	simplegl::AudioEngine audio;
 	battlefield.Load(audio,asset_directory());
@@ -143,8 +142,8 @@ bool Game::Update()
 	const auto now = SDL_GetTicksNS();
 	const Uint64 frame_elapsed_ns = frame_start ? now - frame_start : 0;
 	frame_start = now;
-	multiplayer.Poll(*this);
-	if (!PollEvents() || restart || loadSelected) return false;
+	multiplayer.Poll(session,&mission);
+	if (!PollEvents() || restart) return false;
 	const auto flags = SDL_GetWindowFlags(window);
 	minimized = flags & SDL_WINDOW_MINIMIZED;
 	if (minimized) SDL_Delay(16);
@@ -152,7 +151,7 @@ bool Game::Update()
 	{
 		// Keep the fractional tick so pausing freezes the frame on screen.
 		// frame_start still advances, so resuming adds no time spent paused.
-		multiplayer.Publish(*this);
+		multiplayer.Publish(session,unsigned(mission.ticks));
 		return true;
 	}
 	const auto elapsed = std::min(double(frame_elapsed_ns)*1e-9,.1);
@@ -164,7 +163,7 @@ bool Game::Update()
 
 	AdvanceSimulation(elapsed);
 	if (!Replaying()) flight.Update(float(elapsed),strategy,mission.Local().controlled,Camera(1),mission.Local().defense);
-	multiplayer.Publish(*this);
+	multiplayer.Publish(session,unsigned(mission.ticks));
 	return true;
 }
 

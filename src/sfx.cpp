@@ -119,7 +119,7 @@ void Game::PlayImpact(const Impact& impact)
 		battlefield.Play(Soundscape::Blast,map.Physics(),listener,impact.position,mission.ticks);
 	if (impact.hurt || (!impact.blast && !impact.flame))
 	{
-		auto& sounds = impact.hurt ? session.hurts : session.impacts;
+		auto& sounds = impact.hurt ? hurts : impacts;
 		sounds[impact.variant].Play(map.Physics(),listener,impact.position,impact.hurt ? 65.f : 90.f);
 	}
 }

@@ -350,8 +350,8 @@ struct Alarm
 struct Mission
 {
 	static constexpr int squad = Map::teamSize;
-	enum class Phase { Briefing, Live, Paused, Victory, Defeat, Draw };
-	Phase phase = Phase::Briefing;
+	enum class Phase { Live, Paused, Victory, Defeat, Draw };
+	Phase phase = Phase::Live;
 	bool Strategic() const { return !Local().InControl(); }
 	bool Finished() const { return phase >= Phase::Victory; }
 	void KillSelected(unsigned side, std::uint64_t mask);

@@ -71,29 +71,21 @@ int main(int argc, char** argv)
 		for (;;)
 		{
 			GameSession session(options,mute);
-			std::optional<Game> world;
-			auto load = [&]() -> Game& {
-				auto& game = world.emplace(session,level);
-				game.cheats = cheats;
-				game.mission.difficulty = difficulty;
-				return game;
-			};
-			load();
-			if (fullscreen) SDL_SetWindowFullscreen(world->window,true);
+			session.level = level;
+			session.difficulty = difficulty;
+			if (fullscreen) SDL_SetWindowFullscreen(session.window,true);
 			if (options.mode == MultiplayerOptions::Mode::Host)
 				std::printf("LAN host listening on UDP port %u for up to %zu players.\n",
 					static_cast<unsigned>(options.port), Multiplayer::capacity);
-			world->Run();
-			level = world->selectedMap;
-			difficulty = world->mission.difficulty;
-			if (world->loadSelected)
-			{
-				auto& match = load();
-				match.Start(session.multiplayer.seed);
-				match.Run();
-			}
-			if (!world->restart) break;
-			fullscreen = (SDL_GetWindowFlags(world->window) & SDL_WINDOW_FULLSCREEN)!=0;
+			if (!session.Menu()) break;
+			Game game(session);
+			game.cheats = cheats;
+			if (!game.Start(session.multiplayer.seed)) break;
+			game.Run();
+			if (!game.restart) break;
+			level = session.level;
+			difficulty = session.difficulty;
+			fullscreen = (SDL_GetWindowFlags(session.window) & SDL_WINDOW_FULLSCREEN)!=0;
 		}
 	}
 	catch (const std::exception& error)

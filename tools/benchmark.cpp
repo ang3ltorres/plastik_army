@@ -271,33 +271,36 @@ static void Run(Game& game, std::string_view mode, std::string_view scene, int c
 
 // First-use stalls disappear in the 24-frame warmup. Explicitly drain
 // each stage here so shader setup can't migrate into the following one.
-static void Startup(Game& game, double loadStart, unsigned seed, std::string_view scene)
+static void Startup(GameSession& session, double loadStart, unsigned seed, std::string_view scene)
 {
 	glFinish();
-	std::printf("startup %s  %s  load %.3f ms\n",scene.data(),game.renderer.gpu_name(),
+	std::printf("startup %s  %s  load %.3f ms\n",scene.data(),session.renderer.gpu_name(),
 		Milliseconds(CLOCK_MONOTONIC)-loadStart);
-	const auto frame = [&](const char* label) {
+	const auto frame = [&](const char* label, auto draw) {
 		const double start = Milliseconds(CLOCK_MONOTONIC);
 		const double submit = Milliseconds(CLOCK_THREAD_CPUTIME_ID);
-		game.Draw();
+		draw();
 		const double cpu = Milliseconds(CLOCK_THREAD_CPUTIME_ID)-submit;
 		glFinish();
 		std::printf("  %-16s wall %7.3f ms  draw CPU %7.3f ms\n",label,Milliseconds(CLOCK_MONOTONIC)-start,cpu);
 	};
-	game.frame_start = 1000000000;
-	frame("First briefing");
-	frame("Repeat briefing");
+	const auto menu = [&]{ session.DrawMenu(); };
+	frame("First briefing",menu);
+	frame("Repeat briefing",menu);
 	const double start = Milliseconds(CLOCK_MONOTONIC);
+	Game game(session);
+	game.frame_start = 1000000000;
 	game.Start(seed);
 	glFinish();
 	std::printf("  Mission setup    wall %7.3f ms\n",Milliseconds(CLOCK_MONOTONIC)-start);
 	Populate(game,scene);
 	game.accumulated = 1./simplegl::PhysicsWorld::ticks_per_second;
 	glFinish();
-	frame("First scene");
-	frame("Repeat scene");
+	const auto draw = [&]{ game.Draw(); };
+	frame("First scene",draw);
+	frame("Repeat scene",draw);
 	Tick(game,scene);
-	frame("After one tick");
+	frame("After one tick",draw);
 	if (glGetError()!=GL_NO_ERROR) throw std::runtime_error("GL error at startup");
 }
 
@@ -309,12 +312,13 @@ int main(int argc, char** argv)
 	const auto seed = unsigned(std::atoi(argv[6]));
 	const double loadStart = Milliseconds(CLOCK_MONOTONIC);
 	GameSession session({},true);
-	Game game(session,argc==9 && std::string_view(argv[8])=="hose" ? Battlefield::Hose : Battlefield::Hill);
+	if (argc==9 && std::string_view(argv[8])=="hose") session.level = Battlefield::Hose;
 	if (std::string_view(argv[1])=="startup")
 	{
-		Startup(game,loadStart,seed,argv[2]);
+		Startup(session,loadStart,seed,argv[2]);
 		return 0;
 	}
+	Game game(session);
 	game.Start(seed);
 	Populate(game,argv[2]);
 	Run(game,argv[1],argv[2],std::atoi(argv[3]),std::atoi(argv[7])!=0);

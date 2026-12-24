@@ -16,28 +16,30 @@
 #include <array>
 #include <optional>
 
-// Preserve the SDL window, audio and connected LAN peers while replacing
-// the preview world. Only one map and its physics world exist at a time.
+// A lobby needs only a 2D window, fonts and (optionally) a connection.
+// All level-dependent resources belong to Game, constructed after Start.
 struct GameSession
 {
-	GameSession(const MultiplayerOptions& options, bool mute);
+	GameSession(const MultiplayerOptions& options, bool muted);
+	bool Menu();
+	bool MenuEvent(const SDL_Event& event);
+	void DrawMenu();
+
 	Multiplayer multiplayer;
-	bool coop;
+	bool coop, mute;
 	unsigned slot{};
+	bool launch{};
+	Battlefield level = Battlefield::Hill;
+	Difficulty difficulty = Difficulty::Normal;
 	simplegl::Renderer renderer;
-	simplegl::Renderer3D scene;
-	simplegl::Sound music;
-	Soundscape battlefield;
-	std::array<SpatialEffect, Impact::variants> impacts, hurts;
+	SDL_Window* window;
+	HudFont label, heading;
 };
 
 class Game
 {
 public:
-	explicit Game(GameSession& session, Battlefield level = Battlefield::Hill);
-	Battlefield selectedMap;
-	const Battlefield loadedMap;
-	bool loadSelected{};
+	explicit Game(GameSession& session);
 	void Run();
 
 	[[nodiscard]] bool Update();
@@ -50,7 +52,7 @@ public:
 	void SyncControl();
 	void ReadInput(bool focused);
 	void Formation(int side, Command command);
-	void Start(unsigned seed);
+	bool Start(unsigned seed);
 	bool Replaying() const { return unsigned(mission.ticks)<multiplayer.joinTick; }
 	void PlayEvents();
 	void Acknowledge(const Command& command);
@@ -142,15 +144,17 @@ public:
 	GameSession& session;
 	Multiplayer& multiplayer;
 	simplegl::Renderer& renderer;
-	simplegl::Renderer3D& scene;
+	simplegl::Renderer3D scene;
 	Map map;
 	std::vector<MeshGroup> unitGroups, wallGroups;
 	Minimap minimap;
 	Mission mission;
-	HudFont label;
-	HudFont hud_font;
+	HudFont& label;
+	HudFont& hud_font;
 	SDL_Window* window;
-	Soundscape& battlefield;
+	simplegl::Sound music;
+	Soundscape battlefield;
+	std::array<SpatialEffect, Impact::variants> impacts, hurts;
 	std::minstd_rand sound_random{std::random_device{}()};
 	ShotEffects shot_effects;
 	std::minstd_rand random{std::random_device{}()};

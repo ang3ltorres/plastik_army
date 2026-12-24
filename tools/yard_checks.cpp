@@ -64,7 +64,7 @@ static void Conquest(Game& game, bool mutual)
 	// Both maps share the HQ rules. Only Hill has a buildable center.
 	for (unsigned side=0;side<4;++side)
 	{
-		if (game.loadedMap==Battlefield::Hill)
+		if (game.session.level==Battlefield::Hill)
 		{
 			const auto front = Front(Facing(side,0));
 			for (const auto* grid : {&game.map.navigation,&m.tracks})
