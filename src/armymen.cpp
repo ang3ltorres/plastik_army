@@ -9,16 +9,18 @@ void Uniform::Load(simplegl::Renderer3D& renderer, const char* path, bool captai
 {
 	auto asset = simplegl::load_animated_gltf(path,true);
 	mesh = CreateTeamMesh(renderer,asset.mesh);
+	std::span<const simplegl::Mat4> seated;
 	for (auto& clip : asset.clips)
 	{
 		if (clip.name=="default") rest = std::move(clip);
 		else if (clip.name=="move") move = std::move(clip);
+		else if (clip.name=="driver") seated = std::span(clip.frames).first(clip.joint_count);
 		else if (clip.name.starts_with("idle")) idles.push_back(std::move(clip));
 		else if (clip.name=="prefire") raise = std::move(clip);
 		else if (clip.name=="fire") fire = std::move(clip);
 		else if (clip.name=="postfire") lower = std::move(clip);
 	}
-	if (!rest.joint_count || !move.joint_count || idles.empty() ||
+	if (!rest.joint_count || !move.joint_count || idles.empty() || seated.size()!=asset.joints.size() ||
 		(fire.joint_count && (!raise.joint_count || !lower.joint_count)))
 		throw std::runtime_error(std::string("Incomplete infantry animation in ")+path);
 	std::ranges::sort(idles,{},&simplegl::AnimationClip::name);
@@ -35,7 +37,7 @@ void Uniform::Load(simplegl::Renderer3D& renderer, const char* path, bool captai
 		else if (name.ends_with("_root") || name.ends_with("_pelvis")) bone = 0;
 		else bone = 3;
 	}
-	Split(renderer,asset.mesh,asset.joints,captain);
+	Split(renderer,asset.mesh,asset.joints,seated,captain);
 }
 
 simplegl::Color Uniform::Tint(simplegl::Color team)
@@ -61,7 +63,7 @@ SoldierModel::SoldierModel(simplegl::Renderer3D& renderer, const std::string& as
 		uniforms[i].Load(renderer,(assets+"unit_"+infantry[i].asset+".glb").c_str(),i==unsigned(Rank::Sarge));
 }
 
-Uniform::Pose Uniform::BuildPoses(const std::array<simplegl::Vec3,10>& centers, bool captain)
+void Uniform::BuildPoses(const std::array<simplegl::Vec3,10>& centers, bool captain)
 {
 	// The RTS rigs have different heights and strides. Fit the missing poses
 	// once per uniform, keeping the leg segments connected at each hinge.
@@ -72,8 +74,6 @@ Uniform::Pose Uniform::BuildPoses(const std::array<simplegl::Vec3,10>& centers, 
 	const auto bend = [](Vec3 point, float angle) {
 		return translation(point)*rotation_x(angle)*translation(point*-1);
 	};
-	Pose seated;
-	seated[3] = bend({0,shoulder,0},.42f);
 	crouching.fill(translation({0,-.42f,0}));
 	prone.fill(translation({0,.23f,0})*rotation_x(-quarter)*translation({0,-hip,0}));
 	prone[2] = translation({0,.36f-shoulder,-.78f});
@@ -91,12 +91,10 @@ Uniform::Pose Uniform::BuildPoses(const std::array<simplegl::Vec3,10>& centers, 
 			pose[leg+1] = pose[leg]*bend(knee,shin-shinAngle-thigh+upper);
 			pose[leg+2] = pose[leg+1]*bend(ankle,foot-shin+shinAngle);
 		};
-		flex(seated,quarter,0,0);
 		const float squat = captain ? .99f : 1.09f;
 		flex(crouching,squat,-squat,0);
 		flex(prone,-.14f,-.04f,0);
 	}
-	return seated;
 }
 
 unsigned SoldierModel::Equipment(Rank rank, Weapon weapon)

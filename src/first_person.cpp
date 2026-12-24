@@ -8,9 +8,10 @@ using namespace simplegl;
 
 // Split triangles once at load time. The local body, arms and integrated
 // weapon reuse the exact UVs, skin weights and texture slots of the world unit.
-void Uniform::Split(Renderer3D& renderer, const MeshData& source, std::span<const std::string> joints, bool captain)
+void Uniform::Split(Renderer3D& renderer, const MeshData& source, std::span<const std::string> joints,
+	std::span<const Mat4> seated, bool captain)
 {
-	enum Part { Torso, Arms, Gear, Head, Shell };
+	enum Part { Torso, Arms, Gear, Head, Shell, Foliage };
 	std::vector<Part> labels;
 	std::array<Vec3,max_skin_joints> centers{};
 	std::array<unsigned,max_skin_joints> counts{};
@@ -22,7 +23,8 @@ void Uniform::Split(Renderer3D& renderer, const MeshData& source, std::span<cons
 		const auto& name = joints[joint];
 		centers[joint] = centers[joint]+source.vertices[labels.size()].position;
 		++counts[joint];
-		if (bones[joint]==2) labels.push_back(Head);
+		if (name=="leaf") labels.push_back(Foliage);
+		else if (bones[joint]==2) labels.push_back(Head);
 		else if (bones[joint]!=3) labels.push_back(Torso);
 		else if (name.ends_with("_clav") || name.ends_with("_should") ||
 			name.ends_with("_elbow") || name.ends_with("_wrist"))
@@ -53,7 +55,7 @@ void Uniform::Split(Renderer3D& renderer, const MeshData& source, std::span<cons
 		else continue;
 		anchors.push_back({i,center,target,wrist});
 	}
-	const auto seated = BuildPoses(centersByRegion,captain);
+	BuildPoses(centersByRegion,captain);
 	enum class PartView { Body, Hands, EmptyHands, Unarmed, Gear, Driver };
 	auto portion = [&](PartView view) {
 		MeshData part;
@@ -68,8 +70,10 @@ void Uniform::Split(Renderer3D& renderer, const MeshData& source, std::span<cons
 				bool head = false;
 				for (auto j : face)
 				{
-					head |= labels[j]==Head;
-					equipment += labels[j]==Gear || (view!=PartView::Gear && labels[j]==Shell);
+					head |= labels[j]==Head || labels[j]==Foliage;
+					// Stow the sniper's leaf under the jeep canopy.
+					equipment += labels[j]==Gear || (view!=PartView::Gear && labels[j]==Shell) ||
+						(view==PartView::Driver && labels[j]==Foliage);
 					arms += labels[j]==Arms;
 				}
 				if (view==PartView::Body && (head || equipment || arms>=2)) continue;
@@ -95,13 +99,7 @@ void Uniform::Split(Renderer3D& renderer, const MeshData& source, std::span<cons
 		}
 		// These poses stay fixed relative to their moving seat or wrist.
 		// Bake them once so every copy needs just its model transform.
-		if (view==PartView::Driver)
-		{
-			const auto bind = Bind();
-			std::array<Mat4,max_skin_joints> pose;
-			for (unsigned i=0;i<bind.size();++i) pose[i] = seated[bones[i]]*bind[i];
-			bake_pose(part,std::span(pose).first(bind.size()));
-		}
+		if (view==PartView::Driver) bake_pose(part,seated);
 		else if (view==PartView::Gear) bake_pose(part,Bind());
 		auto piece = renderer.create_mesh(part,&mesh);
 		piece.set_tint_mask(TintMask::vertex_alpha);

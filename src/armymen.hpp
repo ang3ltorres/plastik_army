@@ -43,7 +43,7 @@ struct Uniform
 	using Pose = std::array<simplegl::Mat4,10>;
 	Pose crouching, prone;
 	const Pose& Stance(Motion motion) const { return motion==Motion::Crouch ? crouching : prone; }
-	Pose BuildPoses(const std::array<simplegl::Vec3,10>& centers, bool captain);
+	void BuildPoses(const std::array<simplegl::Vec3,10>& centers, bool captain);
 	simplegl::Mesh3D mesh, body, hands, emptyHands, unarmed, gear, driver;
 	simplegl::AnimationClip rest, move, raise, fire, lower;
 	std::vector<simplegl::AnimationClip> idles;
@@ -54,7 +54,7 @@ struct Uniform
 	static simplegl::Color Tint(simplegl::Color team);
 	std::array<unsigned,simplegl::max_skin_joints> bones{};
 	void Split(simplegl::Renderer3D& renderer, const simplegl::MeshData& source,
-		std::span<const std::string> joints, bool captain);
+		std::span<const std::string> joints, std::span<const simplegl::Mat4> seated, bool captain);
 	void Load(simplegl::Renderer3D& renderer, const char* path, bool captain = false);
 	void DrawPose(const DrawContext& context, const simplegl::Mat4& root, simplegl::Color tint,
 		std::span<const simplegl::Mat4,10> physics, float dissolve = 0) const;

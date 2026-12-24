@@ -302,8 +302,15 @@ def export_jeep(jeep, mount, output):
     for part, group in [('turret',2),('cannon',5)]:
         mesh.add(part,mount,[group],lambda x,y,z:(.77*(x+.4),.77*y+.64,.77*(z+.57)))
 
-    # Small fittings in hull space. Sample solid patches of the existing atlas
-    # so the frame and pedestal share the body material and draw call.
+    cockpit(mesh,jeep)
+    # Fit the 1.8-unit infantry rig. The finished hull spans 3.86 by 2.2.
+    # The replacement mount follows the chassis. Steering and aiming are
+    # controlled at runtime, independently of the original mine dispenser.
+    vehicle(mesh,output/'jeep.glb',jeep,'move',[13,14,2],offset=(.08,.03,-.12),units=.772,scale=.84)
+
+
+def cockpit(mesh, jeep, medic=False):
+    # The cab and controls share the body's existing atlas and draw call.
     fittings = mesh.parts['base'][jeep.textures[0]]
     def rod(start, end, radius, sides=6, dark=False):
         a,b = np.array(start),np.array(end)
@@ -323,26 +330,27 @@ def export_jeep(jeep, mount, output):
             triangle(a,a+q,a+p)
             triangle(b,b+p,b+q)
 
-    for x in (-.91,0,.91):
-        rod((x,2.06,-.28),(x,3,-.04),.045)
-    rod((-.94,3,-.04),(.94,3,-.04),.055)
-    rod((-.94,2.13,-.27),(.94,2.13,-.27),.085)
-    rod((0,1.65,1.52),(0,1.86,1.52),.61,12,True)
-    rod((0,1.85,1.52),(0,2.55,1.52),.22,8)
-    rod((0,2.41,1.52),(0,2.61,1.52),.49,12,True)
-    # Bench cushions and steering column.
-    for x in (-.45,.45):
-        rod((x,1.48,.48),(x,1.93,.48),.32,8,True)
-    rod((-.45,2.02,-.28),(-.45,2.49,.04),.046)
-    wheel = [(-.45+.21*np.cos(t),2.49+.17*np.sin(t),.04-.15*np.sin(t))
-             for t in np.arange(10)*np.pi/5]
+    if not medic:
+        for x in (-.91,0,.91):
+            rod((x,2.06,-.28),(x,3,-.04),.045)
+        rod((-.94,3,-.04),(.94,3,-.04),.055)
+        rod((-.94,2.13,-.27),(.94,2.13,-.27),.085)
+        rod((0,1.65,1.52),(0,1.86,1.52),.61,12,True)
+        rod((0,1.85,1.52),(0,2.55,1.52),.22,8)
+        rod((0,2.41,1.52),(0,2.61,1.52),.49,12,True)
+        for x in (-.45,.45):
+            rod((x,1.48,.48),(x,1.93,.48),.32,8,True)
+
+    # Both rigs have the same wheel relative to the driver's seat. Only
+    # the open jeep has a final .84 scale applied by the vehicle exporter.
+    center = np.array([-.405,2.092,-.131]) if medic else np.array([-.45,2.49,.04])
+    scale = .84 if medic else 1
+    rod(center+np.array([0,-.47,-.32])*scale,center,.046*scale,4,True)
+    wheel = [center+np.array([.21*np.cos(t),.17*np.sin(t),-.15*np.sin(t)])*scale
+             for t in np.arange(8)*np.pi/4]
     for a,b in zip(wheel,wheel[1:]+wheel[:1]):
-        rod(a,b,.026,4,True)
-    rod(wheel[0],wheel[5],.025,4,True)
-    # Fit the 1.8-unit infantry rig. The finished hull spans 3.86 by 2.2.
-    # The replacement mount follows the chassis. Steering and aiming are
-    # controlled at runtime, independently of the original mine dispenser.
-    vehicle(mesh,output/'jeep.glb',jeep,'move',[13,14,2],offset=(.08,.03,-.12),units=.772,scale=.84)
+        rod(a,b,.026*scale,3,True)
+    rod(wheel[0],wheel[4],.025*scale,4,True)
 
 
 def fighter(source, output):
@@ -519,6 +527,7 @@ def convert(source, output):
     mesh = Mesh(team_paint=True)
     for part, groups in [('base',[13]),('turret',[15]),('cannon',[14]),('wheels',[5,7,10,12])]:
         mesh.add(part,medic,groups,lambda x,y,z:(.70*(x+.08),.70*(y+.03),.70*(z+.17)))
+    cockpit(mesh,medic,medic=True)
     vehicle(mesh,output/'medic.glb',medic,'move',[13,15,14],offset=(.08,.03,.17),units=.70)
 
     export_helicopter(army('chopper'),output)

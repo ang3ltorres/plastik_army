@@ -1,6 +1,7 @@
 """Convert the local RTS infantry, including their weighted bone tracks, to GLB."""
 from rts_assets import Mesh, Path, argparse, np
 from rig import AnimatedModel
+from driver import driver_pose
 
 ACTIONS = ('move','default','idle','idle2','idle3','idle4','fire','prefire','postfire')
 ROSTER = ('grunt','grenadier','minesweeper','bazooka','machinegunner','sniper','mortar','sarge','scorch')
@@ -12,6 +13,7 @@ def convert(source, output):
         model = AnimatedModel(source/('army_'+name+'.god'),ACTIONS)
         head = np.isin(model.group,[i for i,n in enumerate(model.names) if n.endswith('_cerv')])
         scale = (2.00 if name=='sarge' else 1.80)/model.posed('default')[head,1].max()
+        driver_pose(model,scale,name=='sarge')
         model.compact_palette()
         mesh = Mesh(team_paint=True)
         mesh.add('soldier',model,np.unique(model.group),lambda x,y,z:(x,y,z))
