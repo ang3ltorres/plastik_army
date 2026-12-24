@@ -104,6 +104,27 @@ static void Hill(Game& game)
 // tests, including a blocked goal on each edge of both grids.
 static void Routes(Game& game)
 {
+	// At an exact corner the ray touches both flanking cells. Neither
+	// diagonal direction may slip past a locked door on either flank.
+	const simplegl::HeightField flat({},2,2,1,std::vector<float>(4));
+	NavigationGrid test(flat,{},9,9,1);
+	test.passes = Access(Team::Green);
+	const Vec3 center{4,0,4};
+	for (float x : {-1.f,1.f})
+		for (float z : {-1.f,1.f})
+		{
+			const Vec3 to = center+Vec3{x*3,0,z*3};
+			for (Vec3 flank : {Vec3{x,0,0},Vec3{0,0,z},Vec3{x,0,z}})
+			{
+				auto& door = test.blocked[unsigned(test.Index(center+flank))];
+				door = std::uint8_t(test.passes);
+				assert(!test.ClearSegment(center,to,Access(Team::Tan)));
+				assert(!test.ClearSegment(to,center,Access(Team::Tan)));
+				assert(test.ClearSegment(center,to,Access(Team::Green)));
+				assert(test.ClearSegment(to,center,Access(Team::Green)));
+				door = 0;
+			}
+		}
 	for (bool open : {false,true})
 	{
 		if (open)

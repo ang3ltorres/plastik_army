@@ -114,9 +114,16 @@ const std::vector<NavigationGrid::Distance>& NavigationGrid::Distances(int desti
 	constexpr auto unreachable = std::numeric_limits<Distance>::max();
 	distance.assign(blocked.size(),unreachable);
 	distance[unsigned(destination)] = 0;
+	// On a cache miss, copy the obstacle mask into reusable scratch space.
+	// Marking an enqueued cell solid folds both neighbour tests into one
+	// byte load. A door pass can never bypass a solid or visited cell.
+	visited = blocked;
+	visited[unsigned(destination)] = 1;
+	const unsigned stop = ~pass | 1u;
 	unsigned tail = 0;
 	const auto visit = [&](unsigned cell, Distance cost) {
-		if (distance[cell]!=unreachable || Blocked(cell,pass)) return;
+		if (visited[cell]&stop) return;
+		visited[cell] = 1;
 		distance[cell] = cost;
 		queue[tail++] = std::uint16_t(cell);
 	};
@@ -152,14 +159,17 @@ bool NavigationGrid::ClearSegment(Point start, Point goal, unsigned pass) const
 	const auto offset = Position(cell)-start;
 	float nextX = (offset.x*float(x)+step*.5f)*std::abs(delta.z);
 	float nextZ = (offset.z*float(z)+step*.5f)*std::abs(delta.x);
-	while (cell!=last)
+	// Consume one crossing per axis, avoiding division at each step.
+	int columns = std::abs(last%width-cell%width);
+	int rows = std::abs(last/width-cell/width);
+	while (columns || rows)
 	{
-		const bool crossX = cell%width!=last%width && (cell/width==last/width || nextX<=nextZ);
-		const bool crossZ = cell/width!=last/width && (cell%width==last%width || nextZ<=nextX);
-		if (crossX && Blocked(unsigned(cell+x),pass)) return false;
-		if (crossZ && Blocked(unsigned(cell+z*width),pass)) return false;
-		if (crossX) { cell += x; nextX += step*std::abs(delta.z); }
-		if (crossZ) { cell += z*width; nextZ += step*std::abs(delta.x); }
+		const bool crossX = columns && (!rows || nextX<=nextZ);
+		const bool crossZ = rows && (!columns || nextZ<=nextX);
+		if (crossX && crossZ && (Blocked(unsigned(cell+x),pass) || Blocked(unsigned(cell+z*width),pass)))
+			return false;
+		if (crossX) { --columns; cell += x; nextX += step*std::abs(delta.z); }
+		if (crossZ) { --rows; cell += z*width; nextZ += step*std::abs(delta.x); }
 		if (Blocked(unsigned(cell),pass)) return false;
 	}
 	return true;

@@ -37,6 +37,7 @@ struct NavigationGrid
 		std::uint64_t used{};
 	};
 	std::unordered_map<int, Field> fields;
+	std::vector<unsigned char> visited;
 	std::vector<std::uint16_t> queue;
 	std::uint64_t lookups{};
 	unsigned version{};
