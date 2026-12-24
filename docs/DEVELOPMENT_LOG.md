@@ -642,3 +642,7 @@ Added a three-process loopback scenario. The first test sent a random seed in th
 The briefing now identifies King of the Hill as the map and shows the HQ objective, team shortcuts and truck controls separately. The final tally previously credited every army with training its free truck. Paid production now updates the tally once on deployment. The separate deployment count preserves factory exit choices. Upgrades and debug spawns do not add recruits. New comparisons should allow for one less trained unit per army when comparing with older CSVs.
 
 All 104 Release checks passed. The eight-process tests and the live takeover passed on protocol `0x434e5133`. A muted Xvfb launch covered briefing, play, Sarge, return, pause and resume. The direct gnome capture showed 206 left and 34 aboard on the first pass, then full removal at tick 5,915.
+
+### 2026-12-24 · Strategic vehicle markers
+
+GCC AddressSanitizer caught a one-byte read beyond the old seven-letter vehicle string in the debug, workshop and motors checks. The Half-track was reading the terminator and the Dumdum read after it. The marker table now has one entry per fleet spec, checked at compile time. A marks the anti-air vehicle and X the explosive one. The debug control check also verifies that free spawns do not count toward trained units. All 105 game scenarios passed with GCC AddressSanitizer and UndefinedBehaviorSanitizer on the game and harness code. The linked dependencies were ordinary Release builds. Leak checking was disabled for this run.

@@ -1027,7 +1027,7 @@ static void debugControls(Game& game)
 		const auto cursor = game.Project({-15.f+15*float(i%4),0,i<8 ? 92+16.f*float(i/4) : 78.f});
 		click(cursor);
 		click(cursor);
-		assert(m.armies[0].strength==5+i);
+		assert(m.armies[0].strength==5+i && !m.armies[0].trained);
 		if (i>0 && i<5) assert(m.roster[4+i].tank->crew[0]==&m.roster[4+i]);
 	}
 	assert(m.armies[0].plastik==900);

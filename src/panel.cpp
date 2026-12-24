@@ -465,8 +465,11 @@ void Game::DrawPanel(const DrawContext& context)
 			}
 			if (u.tank && zoom > 95)
 			{
+				// A marks the anti-air Half-track, X the explosive Dumdum.
+				static constexpr std::string_view badges[]{"T","J","H","P","D","U","M","A","X"};
+				static_assert(std::size(badges)==std::size(fleet));
 				rect(p.x-8,p.y-10,16,19,ink);
-				text(p.x,p.y-13,std::string_view("TJHPDUM"+unsigned(u.tank->kind),1),color);
+				text(p.x,p.y-13,badges[unsigned(u.tank->kind)],color);
 			}
 			if (u.pilot) text(p.x,p.y-34,"FPS",color);
 			if (u.tank && u.tank->Collector())
