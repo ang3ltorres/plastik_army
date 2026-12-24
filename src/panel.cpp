@@ -140,6 +140,10 @@ void Game::DrawMission(const DrawContext& context)
 			Flow(context,map.cube,member.Position()+Vec3{0,2.2f,0},job.point+Vec3{0,.3f,0},
 				TeamColor(Team(job.side)),float(m.ticks)/60);
 	}
+	// The two stripes on each medic jeep and the wall sections are opaque.
+	// Queue repeated meshes together without reordering translucent effects.
+	auto repeated = context;
+	repeated.groups = &wallGroups;
 	for (const auto& body : map.tanks)
 	{
 		auto& v = *body.actor;
@@ -154,10 +158,14 @@ void Game::DrawMission(const DrawContext& context)
 		}
 		if (v.Medic())
 		{
-			const auto roof = v.Hull(context.interpolation)*simplegl::translation({-.02f,2.925f,.69f});
 			constexpr Color paint{147,250,255};
-			context.DrawMesh(map.cube,roof*simplegl::scaling({1.10f,.025f,.32f}),paint);
-			context.DrawMesh(map.cube,roof*simplegl::scaling({.32f,.03f,1.10f}),paint);
+			const auto center = v.patrol.previous+(v.patrol.position-v.patrol.previous)*context.interpolation;
+			if (context.bounds.Visible(center,12.f))
+			{
+				const auto roof = v.Hull(context.interpolation)*simplegl::translation({-.02f,2.925f,.69f});
+				repeated.DrawMesh(map.cube,roof*simplegl::scaling({1.10f,.025f,.32f}),paint);
+				repeated.DrawMesh(map.cube,roof*simplegl::scaling({.32f,.03f,1.10f}),paint);
+			}
 			if (v.aidUntil>m.ticks)
 				Flow(context,map.cube,v.patrol.position+Vec3{0,2.94f,0},v.aidPoint,paint,float(m.ticks)/60);
 		}
@@ -186,8 +194,6 @@ void Game::DrawMission(const DrawContext& context)
 	}
 	// Hide the local roof and shield only for the last part of the camera flight.
 	const auto hidden = flight.Active() ? (flight.progress>.86f ? flight.defense : std::nullopt) : m.Local().defense;
-	auto walls = context;
-	walls.groups = &wallGroups;
 	for (std::size_t i=0;i<m.buildings.size();++i)
 	{
 		const auto& plant = m.buildings[i];
@@ -201,13 +207,13 @@ void Game::DrawMission(const DrawContext& context)
 		else if (plant.type==Structure::Wall)
 		{
 			const float rise = plant.retrofit ? std::max(.01f,1-m.projects.at(plant.retrofit).Fraction()) : 1.f;
-			map.DrawWall(walls,plant.point,TeamColor(Team(plant.side)),plant.wall,false,rise);
+			map.DrawWall(repeated,plant.point,TeamColor(Team(plant.side)),plant.wall,false,rise);
 		}
 		else
 			DrawBuilding(context,map,plant.type,plant.point,TeamColor(Team(plant.side)),plant.facing,false,plant.gun,
 				plant.passage.slot<0 ? 0 : float(plant.passage.tick)-1+context.interpolation);
 	}
-	walls.Flush();
+	repeated.Flush();
 	// Show the addition growing only while its paid order is at the
 	// front. The base mold and its active passenger retain their own pose.
 	for (const auto& army : m.armies)

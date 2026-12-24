@@ -228,8 +228,16 @@ void Map::DrawWall(const DrawContext& context, Vec3 point, simplegl::Color tint,
 	if (!context.bounds.Visible(point,7)) return;
 	const WallLayout layout(yard,point,shape);
 	std::array<simplegl::Mat4,5> pose;
-	for (unsigned i=0;i<layout.count;++i) pose[i] = layout.parts[i].pose*layout.Stretch(i);
-	const auto root = simplegl::translation(point)*simplegl::scaling({1,rise,1});
+	// Stretch only the local X axis of each sack. Its slope, end position
+	// and width still come from the same layout as the collision shape.
+	for (unsigned i=0;i<layout.count;++i)
+	{
+		const auto& part = layout.parts[i];
+		pose[i] = part.pose;
+		for (unsigned row=0;row<3;++row) pose[i].values[row] *= part.half_extent.x*2;
+	}
+	auto root = simplegl::translation(point);
+	root.values[5] = rise;
 	context.DrawMesh(WallModel(layout.count).mesh,root,tint,true,std::span(pose).first(layout.count),{},ghost ? .375f : 0.f);
 }
 

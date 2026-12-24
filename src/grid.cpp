@@ -22,14 +22,16 @@ void Game::DrawGrid(const Construction& plan, Color color)
 		const auto v = strategy.Project(map.yard.Surface(p),width);
 		return Vec2{v.x*s,v.y*s};
 	};
+	const auto segment = [&](Vec2 p,Vec2 q,Color tint,float weight) {
+		const float dx=q.x-p.x,dy=q.y-p.y;
+		renderer.fill_rect({p.x,p.y,std::hypot(dx,dy),weight*s},tint,{.rotation=std::atan2(dy,dx)});
+	};
 	const auto line = [&](Vec3 a,Vec3 b,Color tint,float weight) {
 		float da = strategy.Depth(a)-near, db = strategy.Depth(b)-near;
 		if (da<0 && db<0) return;
 		if (da<0) a = a+(b-a)*(da/(da-db));
 		if (db<0) b = b+(a-b)*(db/(db-da));
-		const auto p = project(a), q = project(b);
-		const float dx=q.x-p.x,dy=q.y-p.y;
-		renderer.fill_rect({p.x,p.y,std::hypot(dx,dy),weight*s},tint,{.rotation=std::atan2(dy,dx)});
+		segment(project(a),project(b),tint,weight);
 	};
 	const auto square = [&](Vec3 p,float r,Color tint) {
 		const Vec3 x{r,0,0}, z{0,0,r};
@@ -72,15 +74,37 @@ void Game::DrawGrid(const Construction& plan, Color color)
 	for (unsigned i=1;i<plan.sections;++i) include(plan.Section(i));
 	if (type==Structure::Wall && wallStart) include(*wallStart);
 	constexpr Color guide{245,255,236,100};
+	// Each grid intersection can belong to four segments. Sample the
+	// terrain and project it once, keeping just the two adjacent rows.
+	struct Vertex { Vec3 point; Vec2 screen; bool visible; };
+	std::array<Vertex,WallGrid::width+1> strip[2];
+	const auto prepare = [&](unsigned i) {
+		const auto [left,right] = rows[i];
+		const float z = float(i*cellSize)-Yard::extent;
+		auto& row = strip[i%2];
+		for (float x=left;x<=right;x+=cellSize)
+		{
+			const Vec3 p{x,0,z};
+			const bool visible = strategy.Depth(p)>=near;
+			row[unsigned(x+Yard::extent)/cellSize] = {p,visible ? project(p) : Vec2{},visible};
+		}
+	};
+	const auto edge = [&](const Vertex& a,const Vertex& b) {
+		if (a.visible && b.visible) segment(a.screen,b.screen,guide,1);
+		else if (a.visible!=b.visible) line(a.point,b.point,guide,1);
+	};
+	prepare(0);
 	for (unsigned i=0;i<rows.size();++i)
 	{
 		const auto [left,right] = rows[i];
-		const float z = float(i*cellSize)-Yard::extent;
+		if (i+1<rows.size()) prepare(i+1);
+		const auto& row = strip[i%2];
 		for (float x=left;x<=right;x+=cellSize)
 		{
-			if (x<right) line({x,0,z},{x+cellSize,0,z},guide,1);
+			const auto j = unsigned(x+Yard::extent)/cellSize;
+			if (x<right) edge(row[j],row[j+1]);
 			if (i+1<rows.size() && x>=rows[i+1].left && x<=rows[i+1].right)
-				line({x,0,z},{x,0,z+cellSize},guide,1);
+				edge(row[j],strip[(i+1)%2][j]);
 		}
 	}
 	auto fill = color;
