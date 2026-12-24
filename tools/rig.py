@@ -116,7 +116,8 @@ class AnimatedModel(Model):
         return (matrices@np.c_[self.v,np.ones(len(self.v))][:,:,None])[:,:3,0]
 
     def write_skeleton(self, doc, accessor, scale):
-        write_skin(doc, accessor, scale, self.names, self.parents, self.bind, self.inverse, self.clips, self.palette)
+        write_skin(doc, accessor, scale, self.names, self.parents, self.bind, self.inverse, self.clips,
+                   self.palette, getattr(self,'root',None))
 
     def compact_palette(self):
         # Keep helper nodes in the animation hierarchy, but only allocate
@@ -130,11 +131,19 @@ class AnimatedModel(Model):
         indices[~active] = 0
 
 
-def write_skin(doc, accessor, scale, names, parents, bind, inverse, clips, joints=None):
+def write_skin(doc, accessor, scale, names, parents, bind, inverse, clips, joints=None, root=None):
     doc['nodes'][0]['skin'] = 0
-    doc['scenes'][0]['nodes'].append(1)
+    scene = doc['scenes'][0]['nodes']
+    if root:
+        # Keep the skinned mesh and all its joints in one selectable subtree.
+        # Other root meshes (wheels, tracks, payload) stay independent.
+        scene[0] = len(doc['nodes'])
+        doc['nodes'].append(dict(name=root,children=[0,len(doc['nodes'])+1]))
+    else:
+        scene.append(len(doc['nodes']))
+    first = len(doc['nodes'])
     for i,name in enumerate(names):
-        children = [j+1 for j,p in enumerate(parents) if p==i]
+        children = [j+first for j,p in enumerate(parents) if p==i]
         joint = dict(name=name,translation=(bind[i,6:9]*[scale,scale,-scale]).tolist(),
                      rotation=(bind[i,[3,4,5,2]]*[1,1,-1,1]).tolist())
         if children:
@@ -145,7 +154,7 @@ def write_skin(doc, accessor, scale, names, parents, bind, inverse, clips, joint
         joints = np.arange(len(inverse))
     inv = convert@inverse[joints]@np.linalg.inv(convert)
     ibm = accessor(inv.transpose(0,2,1),'MAT4')
-    doc['skins'] = [dict(joints=(joints+1).tolist(),inverseBindMatrices=ibm,skeleton=1)]
+    doc['skins'] = [dict(joints=(joints+first).tolist(),inverseBindMatrices=ibm,skeleton=first)]
     doc['animations'] = []
     for name,(times,keys) in clips.items():
         samplers,channels = [],[]
@@ -154,10 +163,10 @@ def write_skin(doc, accessor, scale, names, parents, bind, inverse, clips, joint
             pos = keys[:,joint,6:9]*[scale,scale,-scale]
             rot = keys[:,joint,[3,4,5,2]]*[1,1,-1,1]
             for path,values,kind in [('translation',pos,'VEC3'),('rotation',rot,'VEC4')]:
-                rest = doc['nodes'][joint+1][path]
+                rest = doc['nodes'][joint+first][path]
                 if np.abs(values-rest).max()<.00001:
                     continue
-                channels.append(dict(sampler=len(samplers),target=dict(node=joint+1,path=path)))
+                channels.append(dict(sampler=len(samplers),target=dict(node=joint+first,path=path)))
                 samplers.append(dict(input=time,output=accessor(values,kind)))
         if channels:
             doc['animations'].append(dict(name=name,samplers=samplers,channels=channels))

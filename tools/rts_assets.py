@@ -45,6 +45,7 @@ def extract(archive, output, selected=None):
 class Model:
     """The selected DOCB files store rigid bind positions and separate corner indices."""
     def __init__(self, path, skinned=False):
+        self.path = path
         data = path.read_bytes()
         if data[:4] != b'DOCB':
             raise ValueError(path)
@@ -200,7 +201,7 @@ class Mesh:
                 xyz = rows[:,:3]*scale
                 pos = accessor(xyz,'VEC3',min=xyz.min(0).tolist(),max=xyz.max(0).tolist())
                 attrs = dict(POSITION=pos,NORMAL=accessor(rows[:,3:6],'VEC3'),TEXCOORD_0=accessor(rows[:,6:8],'VEC2'))
-                if rig:
+                if rig and not doc['meshes']:
                     attrs['JOINTS_0'] = accessor(rows[:,8:12],'VEC4',dtype='u1')
                     attrs['WEIGHTS_0'] = accessor(rows[:,12:16],'VEC4')
                 if self.painted(name):
@@ -224,6 +225,34 @@ class Mesh:
         header += b' '*(-len(header)%4)
         path.write_bytes(struct.pack('<4s4I',b'glTF',2,28+len(header)+len(blob),len(header),0x4e4f534a)
                          +header+struct.pack('<I4s',len(blob),b'BIN\0')+blob)
+
+
+def vehicle(mesh, path, source, action, bones, *, offset=(0,0,0), units=1, scale=1):
+    from rig import AnimatedModel
+
+    # The first three joints are also the three Jolt wrecks. Apply the same
+    # local offsets and scale as the existing game mesh to the animated pivots.
+    rig = AnimatedModel(source.path,{action})
+    rig.palette = np.asarray(bones)
+    rig.root = 'vehicle'
+    rig.bind[0,6:9] += offset
+    rig.bind[:,6:9] *= units
+    rig.inverse[:,:3,3] -= rig.inverse[:,:3,:3]@offset
+    rig.inverse[:,:3,3] *= units
+    _,keys = rig.clips[action]
+    keys[:,0,6:9] += offset
+    keys[:,:,6:9] *= units
+
+    # Join the painted rigid pieces by material. Tracks keep their own UV
+    # scroll, and wheels follow the distance travelled in the simulation.
+    joined = Mesh(team_paint=True)
+    pieces = ('base','turret','cannon','torso','right','left')
+    for i,part in enumerate(pieces[:len(bones)]):
+        for texture,corners in mesh.parts.pop(part).items():
+            rows = joined.parts['body'][texture]
+            rows.extend((*p[:8],i,0,0,0,1,0,0,0,p[8]) for p in corners)
+    joined.parts.update(mesh.parts)
+    joined.save(path,scale=scale,rig=rig)
 
 
 def export_upgrades(art, output):
@@ -252,9 +281,9 @@ def export_reinforcements(art, output):
     # textures. Keep the boots independent for walking and wreck physics.
     robot = Model(art/'army_dum_dum.god')
     mesh = Mesh(team_paint=True)
-    for part, groups in [('base',[1,2,3,4,6]),('turret',[7]),('cannon',[8])]:
+    for part, groups in [('base',[1]),('turret',[7]),('cannon',[8]),('torso',[2,6]),('right',[3]),('left',[4])]:
         mesh.add(part,robot,groups,lambda x,y,z:(x+.045,y,z))
-    mesh.save(output/'dumdum.glb',scale=.4)
+    vehicle(mesh,output/'dumdum.glb',robot,'move',[1,7,8,2,3,4],offset=(.045,0,0),scale=.4)
 
 
 def export_jeep(jeep, mount, output):
@@ -311,7 +340,9 @@ def export_jeep(jeep, mount, output):
         rod(a,b,.026,4,True)
     rod(wheel[0],wheel[5],.025,4,True)
     # Fit the 1.8-unit infantry rig. The finished hull spans 3.86 by 2.2.
-    mesh.save(output/'jeep.glb',scale=.84)
+    # The replacement mount follows the chassis. Steering and aiming are
+    # controlled at runtime, independently of the original mine dispenser.
+    vehicle(mesh,output/'jeep.glb',jeep,'move',[13,14,2],offset=(.08,.03,-.12),units=.772,scale=.84)
 
 
 def fighter(source, output):
@@ -488,7 +519,7 @@ def convert(source, output):
     mesh = Mesh(team_paint=True)
     for part, groups in [('base',[13]),('turret',[15]),('cannon',[14]),('wheels',[5,7,10,12])]:
         mesh.add(part,medic,groups,lambda x,y,z:(.70*(x+.08),.70*(y+.03),.70*(z+.17)))
-    mesh.save(output/'medic.glb')
+    vehicle(mesh,output/'medic.glb',medic,'move',[13,15,14],offset=(.08,.03,.17),units=.70)
 
     export_helicopter(army('chopper'),output)
 
@@ -499,14 +530,14 @@ def convert(source, output):
     for part, groups in [('base',[3]),('turret',[16]),('cannon',[5]),('wheels',[7,9,12,14])]:
         mesh.add(part,truck,groups,lambda x,y,z:(.83*(x-.1),.83*(y+.17),.83*(z-.1)))
     mesh.add('cargo',army('dumptruck_plastic'),[0],lambda x,y,z:(.83*(x-.1),.83*(y+2.74),.83*(z-.1)))
-    mesh.save(output/'dumptruck.glb')
+    vehicle(mesh,output/'dumptruck.glb',truck,'move',[3,16,5],offset=(-.1,.17,-.1),units=.83)
 
     dozer = army('bulldozer')
     mesh = Mesh(team_paint=True)
     # Hull, blade arms and blade fit the existing three-piece vehicle rig.
     for part,groups in [('base',[1,2,3]),('tracks',[4,5]),('turret',[6]),('cannon',[7])]:
         mesh.add(part,dozer,groups,lambda x,y,z:(.72*x,.72*y,.72*(z-.8)))
-    mesh.save(output/'bulldozer.glb')
+    vehicle(mesh,output/'bulldozer.glb',dozer,'move',[1,6,7],offset=(0,0,-.8),units=.72)
 
     fighter(source,output)
 

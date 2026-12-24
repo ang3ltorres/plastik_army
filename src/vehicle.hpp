@@ -16,13 +16,16 @@ public:
 	Team team = Team::Green;
 };
 
-enum class DriveType { Fixed, Wheels, Tracks, Hauler, HalfTrack };
+enum class VehicleKind { Tank, Jeep, Huey, Plane, Bulldozer, Truck, Medic, Halftrack, Dumdum };
 
 struct TankModel
 {
-	TankModel(simplegl::Renderer3D& renderer, const char* path, DriveType drive = DriveType::Fixed,
-		Paint paint = Paint::Materials);
+	TankModel(simplegl::Renderer3D& renderer, const char* path, VehicleKind kind);
 
+	// Three wreck sections. Dumdum adds its torso and arms on the first.
+	using Palette = std::array<simplegl::Mat4,6>;
+	simplegl::AnimationClip motion;
+	void LoadRig(simplegl::Renderer3D& renderer, const char* path, VehicleKind kind);
 	static constexpr float scale = 1.0f;
 	simplegl::Vec3 hull_center;
 	simplegl::Vec3 half_extent;
@@ -40,7 +43,6 @@ struct TankModel
 	std::array<simplegl::Bounds3D,3> bounds;
 };
 
-enum class VehicleKind { Tank, Jeep, Huey, Plane, Bulldozer, Truck, Medic, Halftrack, Dumdum };
 struct VehicleSpec
 {
 	const char* name;
@@ -82,6 +84,9 @@ public:
 	const VehicleSpec& spec;
 	float rotor{};
 	float roll{}, previousRoll{}, steering{};
+	// The movement phase follows actual travel. Let motor-driven parts
+	// settle into the bind pose when the wheels or tracks come to a stop.
+	float phase{}, previousPhase{}, moving{}, previousMoving{};
 	int cargo{}, nextMine{}, fuse{};
 	static constexpr int capacity = 100;
 	float tipping{};
@@ -124,7 +129,7 @@ public:
 	void Update(float seconds) override;
 	void Draw(const DrawContext& context) const override;
 
-	[[nodiscard]] std::array<simplegl::Mat4,3> PartTransforms(float interpolation) const;
+	[[nodiscard]] TankModel::Palette PartTransforms(float interpolation) const;
 	void Damage(int amount);
 	[[nodiscard]] std::optional<Shot> AimCannon(float yaw, float elevation, bool fire, bool reload_requested);
 	[[nodiscard]] simplegl::Mat4 CannonTransform(const simplegl::Mat4& hull, float yaw) const;

@@ -2126,6 +2126,13 @@ static void TopUp(Game& game)
 	assert(truck.haul.returning && !truck.haul.source && truck.cargo==12);
 }
 
+static float PoseDelta(const simplegl::Mat4& a, const simplegl::Mat4& b)
+{
+	float d = 0;
+	for (unsigned i=0;i<16;++i) d = std::max(d,std::abs(a.values[i]-b.values[i]));
+	return d;
+}
+
 // Sample the same compact palettes used by the draw and debris paths.
 static void Machinery(Game& game)
 {
@@ -2137,35 +2144,30 @@ static void Machinery(Game& game)
 		m.map.structures[unsigned(type)].Pose(result,time,gun);
 		return result;
 	};
-	const auto delta = [](const simplegl::Mat4& a, const simplegl::Mat4& b) {
-		float d = 0;
-		for (unsigned i=0;i<16;++i) d = std::max(d,std::abs(a.values[i]-b.values[i]));
-		return d;
-	};
 	// The neutral banner has a separate, weighted cloth rig and a fixed pole.
 	std::array<simplegl::Mat4,Map::flagJoints> neutral, flutter;
 	m.map.wave.sample(0,neutral);
 	m.map.wave.sample(.37f,flutter);
-	assert(delta(neutral[0],flutter[0])<.001f && delta(neutral[4],flutter[4])>.02f);
+	assert(PoseDelta(neutral[0],flutter[0])<.001f && PoseDelta(neutral[4],flutter[4])>.02f);
 	const auto& hq = m.map.structures[unsigned(Structure::HQ)];
 	assert(hq.Joints()==12 && hq.islands==5 && hq.attachments.size()==7);
 	const auto start = pose(Structure::HQ,{});
 	const auto wind = pose(Structure::HQ,{.seconds=.37f});
 	const auto flagLoop = pose(Structure::HQ,{.seconds=1.5f});
 	const auto pumpLoop = pose(Structure::HQ,{.seconds=1.f});
-	for (unsigned i=0;i<hq.islands;++i) assert(delta(start[i],wind[i])<.001f);
+	for (unsigned i=0;i<hq.islands;++i) assert(PoseDelta(start[i],wind[i])<.001f);
 	for (unsigned i=5;i<9;++i)
 	{
-		assert(delta(start[i],wind[i])>.02f);
-		assert(delta(start[i],flagLoop[i])<.001f);
+		assert(PoseDelta(start[i],wind[i])>.02f);
+		assert(PoseDelta(start[i],flagLoop[i])<.001f);
 	}
-	for (unsigned i=9;i<12;++i) assert(delta(start[i],pumpLoop[i])<.001f);
+	for (unsigned i=9;i<12;++i) assert(PoseDelta(start[i],pumpLoop[i])<.001f);
 	assert(flagLoop[10].values[13]>1 && flagLoop[11].values[13]<-1);
-	assert(delta(start[9],flagLoop[9])>.5f);
+	assert(PoseDelta(start[9],flagLoop[9])>.5f);
 	const auto radar = pose(Structure::Airfield,{.seconds=1.25f});
-	assert(radar[2].values[0]<-.99f && delta(radar[1],{})<.001f);
+	assert(radar[2].values[0]<-.99f && PoseDelta(radar[1],{})<.001f);
 	const auto aa = pose(Structure::Turret,{.fire=.32f});
-	assert(aa[2].values[14]>.4f && aa[3].values[14]>.4f && delta(aa[1],{})<.001f);
+	assert(aa[2].values[14]>.4f && aa[3].values[14]>.4f && PoseDelta(aa[1],{})<.001f);
 
 	// Reservoir drain and mold travel meet at delivery. Neither mold can
 	// wrap back to its first frame while the unit is still inside.
@@ -2180,8 +2182,8 @@ static void Machinery(Game& game)
 		assert(garage ? hold[2].values[13]>3.6f : hold[3].values[2]*hold[7].values[2]<-.1f);
 		for (unsigned i=0;i<m.map.structures[unsigned(type)].Joints();++i)
 		{
-			assert(delta(full[i],opening[i])<.002f);
-			assert(delta(end[i],{})<.002f);
+			assert(PoseDelta(full[i],opening[i])<.002f);
+			assert(PoseDelta(end[i],{})<.002f);
 		}
 	}
 
@@ -2199,7 +2201,7 @@ static void Machinery(Game& game)
 		for (unsigned i=0;i<rig.attachments.size();++i)
 		{
 			const auto frozen = debris.Pose(rig.attachments[i],1)*debris.attachments[i];
-			assert(delta(frozen,simplegl::translation({0,0,96})*live[rig.islands+i])<.003f);
+			assert(PoseDelta(frozen,simplegl::translation({0,0,96})*live[rig.islands+i])<.003f);
 		}
 	}
 	m.map.remains.clear();
@@ -3235,6 +3237,48 @@ static void DemolitionRobot(Game& game)
 	assert(!m.map.shots.empty() && half.tank->pitch>.2f);
 }
 
+static void VehicleMotion(Game& game)
+{
+	auto& m = game.mission;
+	int x = -16;
+	for (auto kind : {VehicleKind::Dumdum,VehicleKind::Bulldozer,VehicleKind::Truck,VehicleKind::Medic,VehicleKind::Jeep})
+	{
+		const auto at = m.map.yard.Surface({float(x),0,100});
+		x += 8;
+		auto& v = *m.Deploy(0,{kind},at,at)->tank;
+		auto& path = v.patrol;
+		assert(v.parts.motion.name=="move" && v.parts.motion.joint_count==(v.Robot() ? 6u : 3u));
+		const auto drive = [&](int sign, int ticks) {
+			for (int i=0;i<ticks;++i)
+			{
+				path.previous = path.position;
+				path.position.z -= float(sign)*path.speed/60;
+				v.Update(1.f/60);
+			}
+		};
+		drive(1,13);
+		const auto parts = v.PartTransforms(1);
+		assert(v.moving==1 && v.phase>0 && PoseDelta(parts[0],v.Hull(1))>.001f);
+		if (v.Builder()) assert(PoseDelta(parts[0],parts[2])>.04f);
+		if (v.Robot())
+		{
+			assert(PoseDelta(parts[1],parts[2])>.1f && PoseDelta(parts[4],parts[5])>.2f);
+			m.map.Wreck(v);
+			const auto& wreck = m.map.remains.back();
+			assert(wreck.partCount==3 && wreck.attachments.size()==3);
+			for (unsigned i=0;i<3;++i) assert(PoseDelta(wreck.Pose(0,1)*wreck.attachments[i],parts[i+3])<.003f);
+			m.map.remains.clear();
+		}
+		drive(-1,13);
+		assert(std::abs(v.phase)<.001f);
+		drive(1,12);
+		const float stopped = v.phase;
+		drive(0,12);
+		assert(v.phase==stopped && v.moving==0 && PoseDelta(v.PartTransforms(1)[0],v.Hull(1))<.001f);
+	}
+	game.Draw();
+}
+
 static void Recoil(Game& game)
 {
 	auto& m = game.mission;
@@ -4075,6 +4119,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="mines") Mines(game);
 	else if (name=="workshop") Workshop(game);
 	else if (name=="dumdum") DemolitionRobot(game);
+	else if (name=="motors") VehicleMotion(game);
 	else if (name=="recoil") Recoil(game);
 	else if (name=="expansion") Expansion(game);
 	else if (name=="perimeter") Perimeter(game);

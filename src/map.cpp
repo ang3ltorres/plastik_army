@@ -48,7 +48,7 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets) :
 	navigation(yard.field, {-200,0,-200},201,201,2.f),
 	cube(renderer.create_mesh(make_unit_cube())),
 	soldier(renderer,assets),
-	tank(renderer, (assets + "tank.glb").c_str(),DriveType::Tracks)
+	tank(renderer, (assets + "tank.glb").c_str(),VehicleKind::Tank)
 {
 	yard.Load(renderer,physics,assets);
 	for (unsigned i=0;i<blobs.size();++i)
@@ -67,9 +67,9 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets) :
 	puddle = renderer.create_mesh(Puddle());
 	auto trap = simplegl::load_gltf((assets+"mine.glb").c_str(),{.load_normals=true,.load_textures=true});
 	mine = CreateTeamMesh(renderer,trap);
-	auto& jeep = models[0].emplace(renderer,(assets+"jeep.glb").c_str(),DriveType::Wheels);
+	auto& jeep = models[0].emplace(renderer,(assets+"jeep.glb").c_str(),VehicleKind::Jeep);
 	const auto helicopter = assets+"huey.glb";
-	auto& huey = models[1].emplace(renderer,helicopter.c_str());
+	auto& huey = models[1].emplace(renderer,helicopter.c_str(),VehicleKind::Huey);
 	auto gun = simplegl::load_gltf(helicopter.c_str(),{.load_normals=true,.load_textures=true,.root_node="gun"});
 	huey.chinGun = CreateTeamMesh(renderer,gun);
 	// The original turret and cannon nodes are the two rotors. Keep
@@ -78,16 +78,16 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets) :
 	huey.cannon_rest = simplegl::translation(huey.turret_pivot);
 	huey.cannon_pivot = {};
 	huey.muzzle = {0,0,gun.bounds.min.z};
-	auto& plane = models[2].emplace(renderer,(assets+"plane.glb").c_str(),DriveType::Fixed,Paint::GreenCanvas);
+	auto& plane = models[2].emplace(renderer,(assets+"plane.glb").c_str(),VehicleKind::Plane);
 	// The blade pointing along +X gives the full swept radius. A static
 	// bounding box around the three blades would be offset from the hub.
 	plane.turret_center.x = 0;
 	plane.turret_half_extent.x = plane.turret_half_extent.y = plane.bounds[1].max.x;
-	models[3].emplace(renderer,(assets+"bulldozer.glb").c_str(),DriveType::Tracks);
-	models[4].emplace(renderer,(assets+"dumptruck.glb").c_str(),DriveType::Hauler);
-	models[5].emplace(renderer,(assets+"medic.glb").c_str(),DriveType::Wheels);
-	models[6].emplace(renderer,(assets+"halftrack.glb").c_str(),DriveType::HalfTrack);
-	auto& robot = models[7].emplace(renderer,(assets+"dumdum.glb").c_str());
+	models[3].emplace(renderer,(assets+"bulldozer.glb").c_str(),VehicleKind::Bulldozer);
+	models[4].emplace(renderer,(assets+"dumptruck.glb").c_str(),VehicleKind::Truck);
+	models[5].emplace(renderer,(assets+"medic.glb").c_str(),VehicleKind::Medic);
+	models[6].emplace(renderer,(assets+"halftrack.glb").c_str(),VehicleKind::Halftrack);
+	auto& robot = models[7].emplace(renderer,(assets+"dumdum.glb").c_str(),VehicleKind::Dumdum);
 	// Its hull begins at the hips. Include the boots in the collision volume.
 	const float leg = robot.bounds[0].min.y*.5f;
 	robot.hull_center.y -= leg;

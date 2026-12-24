@@ -139,8 +139,7 @@ void Game::DrawMission(const DrawContext& context)
 			Flow(context,map.cube,member.Position()+Vec3{0,2.2f,0},job.point+Vec3{0,.3f,0},
 				TeamColor(Team(job.side)),float(m.ticks)/60);
 	}
-	// The two stripes on each medic jeep and the wall sections are opaque.
-	// Queue repeated meshes together without reordering translucent effects.
+	// Queue repeated wall meshes without reordering translucent effects.
 	auto repeated = context;
 	repeated.groups = &wallGroups;
 	for (const auto& body : map.tanks)
@@ -151,22 +150,15 @@ void Game::DrawMission(const DrawContext& context)
 		{
 			// Pulse at the fuse tip even on the last frame before detonation.
 			const float size = .58f+.26f*std::cos(float(v.fuse)*1.8f);
-			const auto pose = v.Hull(context.interpolation)*simplegl::translation({0,2.84f,0});
+			const auto pose = v.PartTransforms(context.interpolation)[3]*simplegl::translation({0,2.84f,0});
 			context.renderer.draw(map.ordnance.flare,context.view_projection*pose*
 				simplegl::rotation_x(1.2f)*simplegl::scaling({size,size,1}),{255,215,65},false,simplegl::Blend::additive);
 		}
-		if (v.Medic())
+		if (v.Medic() && v.aidUntil>m.ticks)
 		{
-			constexpr Color paint{147,250,255};
-			const auto center = v.patrol.previous+(v.patrol.position-v.patrol.previous)*context.interpolation;
-			if (context.bounds.Visible(center,12.f))
-			{
-				const auto roof = v.Hull(context.interpolation)*simplegl::translation({-.02f,2.925f,.69f});
-				repeated.DrawMesh(map.cube,roof*simplegl::scaling({1.10f,.025f,.32f}),paint);
-				repeated.DrawMesh(map.cube,roof*simplegl::scaling({.32f,.03f,1.10f}),paint);
-			}
-			if (v.aidUntil>m.ticks)
-				Flow(context,map.cube,v.patrol.position+Vec3{0,2.94f,0},v.aidPoint,paint,float(m.ticks)/60);
+			// The native canopy already has a painted insignia.
+			const auto roof = (v.PartTransforms(context.interpolation)[1]*simplegl::translation({0,2.94f,.6f})).values;
+			Flow(context,map.cube,{roof[12],roof[13],roof[14]},v.aidPoint,{147,250,255},float(m.ticks)/60);
 		}
 		if (!v.Collector() || !v.haul.progress) continue;
 		const bool dump = v.haul.returning;

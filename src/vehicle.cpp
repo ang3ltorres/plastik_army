@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <numeric>
 #include <numbers>
+#include <stdexcept>
 
 static constexpr float full_turn = 2.0f * std::numbers::pi_v<float>;
 
@@ -23,13 +24,49 @@ Vehicle::Vehicle(simplegl::Vec3 position, float speed, float turn_speed) :
 {
 }
 
-TankModel::TankModel(simplegl::Renderer3D& renderer, const char* path, DriveType drive, Paint paint)
+void TankModel::LoadRig(simplegl::Renderer3D& renderer, const char* path, VehicleKind kind)
 {
-	auto data = simplegl::load_gltf(path, {.load_normals = true, .load_textures = true, .root_node = "base"});
-	base = CreateTeamMesh(renderer,data,paint);
-	if (drive!=DriveType::Fixed)
+	auto rig = simplegl::load_animated_gltf(path,true,"vehicle");
+	const auto expected = kind==VehicleKind::Dumdum ? Palette{}.size() : bounds.size();
+	if (rig.clips.size()!=1 || rig.joints.size()!=expected)
+		throw std::runtime_error(std::string("Unexpected vehicle rig in ")+path);
+	motion = std::move(rig.clips.front());
+	base = CreateTeamMesh(renderer,rig.mesh);
+	// Keep the existing physical partitions. The extra robot joints belong
+	// to its body, so swinging arms do not need individual Jolt objects.
+	for (auto& box : bounds) box = {rig.mesh.bounds.max,rig.mesh.bounds.min};
+	for (unsigned i=0;i<rig.mesh.vertices.size();++i)
 	{
-		const bool belt = drive==DriveType::Tracks;
+		const unsigned joint = rig.mesh.skin[i].joints[0];
+		auto& [a,b] = bounds[joint<3 ? joint : 0];
+		const auto p = rig.mesh.vertices[i].position;
+		a = {std::min(p.x,a.x),std::min(p.y,a.y),std::min(p.z,a.z)};
+		b = {std::max(p.x,b.x),std::max(p.y,b.y),std::max(p.z,b.z)};
+	}
+	for (const auto& box : bounds)
+		if (box.min.x>box.max.x) throw std::runtime_error(std::string("Missing vehicle section in ")+path);
+}
+
+TankModel::TankModel(simplegl::Renderer3D& renderer, const char* path, VehicleKind kind)
+{
+	const auto paint = kind==VehicleKind::Plane ? Paint::GreenCanvas : Paint::Materials;
+	if (kind==VehicleKind::Bulldozer || kind==VehicleKind::Dumdum || kind==VehicleKind::Jeep ||
+		kind==VehicleKind::Truck || kind==VehicleKind::Medic) LoadRig(renderer,path,kind);
+	else
+	{
+		auto data = simplegl::load_gltf(path,{.load_normals=true,.load_textures=true,.root_node="base"});
+		base = CreateTeamMesh(renderer,data,paint);
+		auto ring = simplegl::load_gltf_root(path,{.load_normals=true,.load_textures=true,.root_node="turret"});
+		auto gun = simplegl::load_gltf_root(path,{.load_normals=true,.load_textures=true,.root_node="cannon"});
+		bounds = {data.bounds,ring.mesh.bounds,gun.mesh.bounds};
+		turret = CreateTeamMesh(renderer,ring.mesh,paint);
+		cannon = CreateTeamMesh(renderer,gun.mesh,paint);
+		turret_rest = ring.transform;
+		cannon_rest = gun.transform;
+	}
+	if (kind!=VehicleKind::Plane && kind!=VehicleKind::Huey && kind!=VehicleKind::Dumdum)
+	{
+		const bool belt = kind==VehicleKind::Tank || kind==VehicleKind::Bulldozer;
 		auto gear = simplegl::load_gltf(path,{.load_normals=true,.load_textures=true,.root_node=belt ? "tracks" : "wheels"});
 		if (belt) tracks = CreateTeamMesh(renderer,gear);
 		else
@@ -52,45 +89,35 @@ TankModel::TankModel(simplegl::Renderer3D& renderer, const char* path, DriveType
 				hub[i] = (tires[i].min+tires[i].max)*.5f;
 			wheelRadius = (tires[0].max.y-tires[0].min.y)*.5f;
 			wheels = CreateTeamMesh(renderer,gear);
-			if (drive==DriveType::HalfTrack)
+			if (kind==VehicleKind::Halftrack)
 			{
 				auto belts = simplegl::load_gltf(path,{.load_normals=true,.load_textures=true,.root_node="tracks"});
 				tracks = CreateTeamMesh(renderer,belts);
 			}
-			if (drive==DriveType::Hauler)
+			if (kind==VehicleKind::Truck)
 				load = renderer.create_mesh(simplegl::load_gltf(path,{.load_normals=true,.load_textures=true,.root_node="cargo"}));
 		}
-		auto& [a,b] = data.bounds;
+		auto& [a,b] = bounds[0];
 		const auto [p,q] = gear.bounds;
 		a = {std::min(p.x,a.x),std::min(p.y,a.y),std::min(p.z,a.z)};
 		b = {std::max(q.x,b.x),std::max(q.y,b.y),std::max(q.z,b.z)};
 	}
-	half_extent = (data.bounds.max - data.bounds.min) * (scale * 0.5f);
-	hull_center = (data.bounds.min + data.bounds.max) * (scale * 0.5f);
+	half_extent = (bounds[0].max - bounds[0].min) * (scale * 0.5f);
+	hull_center = (bounds[0].min + bounds[0].max) * (scale * 0.5f);
 	// The rendered hull turns 180 degrees to face patrol forward.
 	hull_center.x = -hull_center.x;
 	hull_center.z = -hull_center.z;
 
-	auto turret_data = simplegl::load_gltf_root(path, {.load_normals = true, .load_textures = true,
-		.root_node = "turret"});
-	auto cannon_data = simplegl::load_gltf_root(path, {.load_normals = true, .load_textures = true,
-		.root_node = "cannon"});
-	bounds = {data.bounds,turret_data.mesh.bounds,cannon_data.mesh.bounds};
-	turret = CreateTeamMesh(renderer,turret_data.mesh,paint);
-	cannon = CreateTeamMesh(renderer,cannon_data.mesh,paint);
-	turret_rest = turret_data.transform;
-	cannon_rest = cannon_data.transform;
-
 	// Locate both pivots before applying the exported rotations and scale.
 	// The turret yaws in hull space and the cannon pitches in its own space.
-	const auto& ring = turret_data.mesh.bounds;
+	const auto& ring = bounds[1];
 	turret_pivot = transform_point(turret_rest,
 		{std::midpoint(ring.min.x, ring.max.x), ring.min.y, std::midpoint(ring.min.z, ring.max.z)});
 	// The exported pivot is directly under the center of the turret box.
 	turret_half_extent = (transform_point(turret_rest, ring.max) - transform_point(turret_rest, ring.min))
 		* (scale * 0.5f);
 	turret_center = {-turret_pivot.x * scale, turret_pivot.y * scale + turret_half_extent.y, -turret_pivot.z * scale};
-	const auto& barrel = cannon_data.mesh.bounds;
+	const auto& barrel = bounds[2];
 	cannon_pivot = {std::midpoint(barrel.min.x, barrel.max.x), std::midpoint(barrel.min.y, barrel.max.y),
 		barrel.max.z};
 	muzzle = {cannon_pivot.x, cannon_pivot.y, barrel.min.z};
@@ -189,6 +216,8 @@ void Tank::Update(float seconds)
 	if (armor && Airborne() && crew[0]) rotor = std::remainder(rotor+seconds*20,full_turn);
 	if (!armor || Airborne()) return;
 	previousRoll = roll;
+	previousPhase = phase;
+	previousMoving = moving;
 	if (crew[0] || Remote())
 	{
 		const auto delta = patrol.position-patrol.previous;
@@ -196,9 +225,18 @@ void Tank::Update(float seconds)
 		const float travel = delta.x*std::sin(patrol.heading)+delta.z*std::cos(patrol.heading);
 		// Actual signed distance handles reverse, coasting and blocked wheels.
 		roll = std::remainder(roll+travel/(parts.wheels ? parts.wheelRadius : 1.f),full_turn);
+		if (parts.motion.joint_count)
+		{
+			const float cycle = parts.motion.duration;
+			const float dt = std::clamp(travel/patrol.speed,-seconds,seconds);
+			phase = std::remainder(phase+dt,cycle);
+			const float weight = std::abs(dt)>.001f ? 1.f : 0.f;
+			moving += std::clamp(weight-moving,-seconds*7,seconds*7);
+		}
 		const auto target = std::clamp(turn*11.f,-.44f,.44f);
 		steering += (target-steering)*std::min(1.f,seconds*12);
 	}
+	else moving = std::max(0.f,moving-seconds*7);
 }
 
 std::array<simplegl::Mat4,4> Tank::WheelPose(float interpolation) const
@@ -352,27 +390,41 @@ Shot Tank::Shell() const
 	return {tip,direction,team,kind==VehicleKind::Tank,kind==VehicleKind::Tank ? Weapon::Rifle : Weapon::Auto,colliders};
 }
 
-std::array<simplegl::Mat4,3> Tank::PartTransforms(float interpolation) const
+TankModel::Palette Tank::PartTransforms(float interpolation) const
 {
 	const auto hull = Hull(interpolation);
-	if (Robot())
+	if (parts.motion.joint_count)
 	{
-		// Drive the toy's opposing steps from actual travel. Reversing the
-		// motor also reverses the gait, even during a steering correction.
-		const float phase = previousRoll+std::remainder(roll-previousRoll,full_turn)*interpolation;
-		const float swing = .64f*std::sin(phase*3);
-		const auto boot = [&](unsigned i,float angle) {
-			const auto& box = parts.bounds[i];
-			const simplegl::Vec3 hip{0,box.max.y,(box.min.z+box.max.z)*.5f};
-			return hull*simplegl::translation(hip)*simplegl::rotation_x(angle)*simplegl::translation(hip*-1);
-		};
-		return {hull,boot(1,swing),boot(2,-swing)};
-	}
-	if (Collector())
-	{
-		const simplegl::Vec3 hinge{0,2.15f,2.25f};
-		const auto bed = hull*simplegl::translation(hinge)*simplegl::rotation_x(tipping)*simplegl::translation(hinge*-1);
-		return {hull,bed,hull};
+		TankModel::Palette pose{};
+		const auto& clip = parts.motion;
+		auto joints = std::span(pose).first(clip.joint_count);
+		const float weight = std::lerp(previousMoving,moving,interpolation);
+		if (weight>0)
+		{
+			const float step = std::remainder(phase-previousPhase,clip.duration);
+			clip.sample(clip.duration+previousPhase+step*interpolation,joints);
+		}
+		for (auto& joint : joints)
+		{
+			if (weight>0 && weight<1)
+				for (unsigned i=0;i<16;++i)
+					joint.values[i] = std::lerp(simplegl::Mat4{}.values[i],joint.values[i],weight);
+			joint = hull*joint;
+		}
+		if (Collector() && tipping>0)
+		{
+			const simplegl::Vec3 hinge{0,2.15f,2.25f};
+			pose[1] = pose[1]*simplegl::translation(hinge)*simplegl::rotation_x(tipping)*simplegl::translation(hinge*-1);
+		}
+		if (kind==VehicleKind::Jeep)
+		{
+			// Stabilize the gun independently of the suspension, keeping the
+			// visible barrel on the authoritative sight line on rough ground.
+			const float yaw = previous_yaw + std::remainder(turret_yaw-previous_yaw,full_turn)*interpolation;
+			pose[1] = TurretSweep(hull,parts.turret_pivot,yaw);
+			pose[2] = BarrelPose(pose[1]);
+		}
+		return pose;
 	}
 	if (kind == VehicleKind::Huey)
 	{
@@ -413,13 +465,19 @@ void Tank::Draw(const DrawContext& context) const
 	if (!context.bounds.Visible(center,Airborne() ? 20.f : 12.f)) return;
 	const auto matrices = PartTransforms(context.interpolation);
 	const auto tint = TeamColor(team);
-	context.DrawMesh(parts.base,matrices[0],tint,kind == VehicleKind::Tank);
-	context.DrawMesh(parts.turret,matrices[1],tint,kind == VehicleKind::Tank);
-	context.DrawMesh(parts.cannon,matrices[2],tint,kind == VehicleKind::Tank);
+	if (parts.motion.joint_count)
+		context.DrawMesh(parts.base,{},tint,false,std::span(matrices).first(parts.motion.joint_count));
+	else
+	{
+		context.DrawMesh(parts.base,matrices[0],tint,kind==VehicleKind::Tank);
+		context.DrawMesh(parts.turret,matrices[1],tint,kind==VehicleKind::Tank);
+		context.DrawMesh(parts.cannon,matrices[2],tint,kind==VehicleKind::Tank);
+	}
 	if (parts.wheels)
 	{
 		auto pose = WheelPose(context.interpolation);
-		context.DrawMesh(parts.wheels,matrices[0],tint,false,pose);
+		// The wheels stay on the ground under the sprung cab.
+		context.DrawMesh(parts.wheels,Hull(context.interpolation),tint,false,pose);
 		if (cargo && parts.load)
 		{
 			const float scale = CargoScale();
@@ -438,12 +496,14 @@ void Tank::Draw(const DrawContext& context) const
 		const float yaw = previous_yaw + std::remainder(turret_yaw-previous_yaw,full_turn)*context.interpolation;
 		context.DrawMesh(parts.chinGun,CannonTransform(matrices[0],yaw),tint,false);
 	}
-	if (kind==VehicleKind::Jeep && crew[0])
+	if ((kind==VehicleKind::Jeep || Medic()) && crew[0])
 	{
 		// The occupant follows the hull, independently of the gun traverse.
 		const auto* driver = crew[0]->soldier;
 		const auto& uniform = driver->model.uniforms[unsigned(driver->rank)];
-		const auto body = matrices[0]*simplegl::translation({-.378f,.79f,.435f});
+		const float height = driver->rank==Rank::Sarge ? .68f : .8f;
+		const auto seat = Medic() ? simplegl::Vec3{-.405f,height,.27f} : simplegl::Vec3{-.378f,.79f,.435f};
+		const auto body = matrices[0]*simplegl::translation(seat);
 		context.DrawMesh(uniform.unarmed,body,Uniform::Tint(TeamColor(driver->team)),false,uniform.driverPose);
 	}
 }

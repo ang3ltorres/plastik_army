@@ -15,6 +15,14 @@ static Vec3 Offset(const Mat4& matrix)
 	return {m[12],m[13],m[14]};
 }
 
+// Freeze moving details relative to their rigid parent at the moment of impact.
+static Mat4 Attachment(const Mat4& parent, const Mat4& detail)
+{
+	const auto& m = parent.values;
+	const Mat4 unturn{{m[0],m[4],m[8],0, m[1],m[5],m[9],0, m[2],m[6],m[10],0, 0,0,0,1}};
+	return unturn*translation(Offset(parent)*-1)*detail;
+}
+
 static float Roll(std::minstd_rand& random, float low, float high)
 {
 	return std::uniform_real_distribution<float>(low,high)(random);
@@ -89,6 +97,8 @@ void Map::Wreck(const Tank& vehicle)
 	effect.origin = vehicle.patrol.position;
 	effect.tint = TeamColor(vehicle.team);
 	const auto matrices = vehicle.PartTransforms(1);
+	for (unsigned i=3;i<vehicle.parts.motion.joint_count;++i)
+		effect.attachments.push_back(Attachment(matrices[0],matrices[i]));
 	std::array<DebrisPart,3> parts;
 	const float angle = Roll(debrisRandom,0,2*std::numbers::pi_v<float>);
 	const Vec3 outward{std::cos(angle),0,std::sin(angle)};
@@ -341,14 +351,10 @@ void Map::Shatter(Vec3 point, Team team, Structure type, unsigned facing, int wo
 		clip.sample_clamped(clip.duration*time.passage/Door::duration,std::span(pose).first(Door::parts));
 	}
 	else model.Pose(pose,time,gun);
-	// Freeze moving details relative to their rigid parent at impact. Undo
-	// the parent's turn as well as its offset, including an aimed AA stand.
 	for (unsigned parent : model.attachments)
 	{
 		const auto detail = model.islands+effect.attachments.size();
-		const auto& m = pose[parent].values;
-		const Mat4 unturn{{m[0],m[4],m[8],0, m[1],m[5],m[9],0, m[2],m[6],m[10],0, 0,0,0,1}};
-		effect.attachments.push_back(unturn*translation(Offset(pose[parent])*-1)*pose[detail]);
+		effect.attachments.push_back(Attachment(pose[parent],pose[detail]));
 	}
 	std::array<DebrisPart,10> parts;
 	for (unsigned i=0;i<effect.partCount;++i)
@@ -618,8 +624,16 @@ void Remains::Draw(const Map& map, const DrawContext& context) const
 				context.eye,context.light,{60,57,53},false,context.fog,rest);
 		}
 		if (vehicle->tracks) context.DrawMesh(vehicle->tracks,Pose(0,context.interpolation),{60,57,53},false);
-		const Mesh3D* parts[]{&vehicle->base,&vehicle->turret,&vehicle->cannon};
 		const Color scorched{std::uint8_t(32+tint.r/4),std::uint8_t(30+tint.g/4),std::uint8_t(30+tint.b/4)};
+		if (vehicle->motion.joint_count)
+		{
+			TankModel::Palette pose{};
+			for (unsigned i=0;i<3;++i) pose[i] = Pose(i,context.interpolation);
+			for (unsigned i=0;i<attachments.size();++i) pose[i+3] = pose[0]*attachments[i];
+			context.DrawMesh(vehicle->base,{},scorched,false,std::span(pose).first(vehicle->motion.joint_count),{},Dissolve());
+			return;
+		}
+		const Mesh3D* parts[]{&vehicle->base,&vehicle->turret,&vehicle->cannon};
 		for (unsigned i=0;i<3;++i)
 			context.renderer.draw_lit(*parts[i],Pose(i,context.interpolation),context.view_projection,context.eye,
 				context.light,scorched,false,context.fog,{},Dissolve());

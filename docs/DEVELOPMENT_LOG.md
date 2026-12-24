@@ -492,3 +492,9 @@ The separate summit flag now uses the yard banner's weighted 1.5 s wave. Checked
 Restored all 32 idle variations across nine roles. The body in first person stays clear of these gestures. Remote aim and AI target visibility now drive weapon poses, and the return clip follows the final shot. Combat timing is unchanged. Keep pre- and post-fire poses for the equipped role. Dialogue and cinematic actions are outside the match.
 
 Skipping keys moved some weapon tips several centimeters. Instead, the exporter removes helper joints from the skin palette while retaining their hierarchy. Compared all 5,646 frames before and after the change. The transformed vertices were identical and the palette needs 1,171,712 fewer bytes. Checked rendered idles and firing action from every role and passed all 82 muted Release cases.
+
+## 2026-12-24 · Moving machinery on the road
+
+The bulldozer uses the authored arm linkage. Dumdum has a six-part gait and three wreck bodies. The collector, jeep and medic share the suspension path. The medic uses the seated roster member and its original roof insignia. The cargo and nozzle still align when the truck stops on the platform. Combined the animated rigid pieces by material inside a single skinned root. The named-root loader permits independently controlled static equipment beside that root.
+
+Checked moving footage of all five vehicles, side and overhead views of the medic and a full depot delivery. The exported bounds for all three collision sections were identical to the matching older GLBs. Passed 23 focused muted mission cases including motors, vehicle contacts, aim, cargo and demolition.
