@@ -1,6 +1,7 @@
 // Run against the same mission loop, physics world, meshes and GL context as
 // the game. No display pacing, audio hardware, artificial income or network.
 #include "game.hpp"
+#include "commander_plan.hpp"
 #include "plastik.hpp"
 
 #include <SDL3/SDL.h>
@@ -2843,6 +2844,55 @@ static void Perimeter(Game& game)
 	}
 }
 
+// Isolate the last investment of a well-equipped base. Give the planner
+// a full production report but use actual funds, builders and terrain.
+static void Flanks(Game& game)
+{
+	auto& m = game.mission;
+	Plastik balance(m);
+	m.difficulty = Difficulty::Normal;
+	m.ticks = 200*60;
+	for (auto& body : game.map.tanks) body.actor->haul.automatic = false;
+	for (unsigned flank : {0u,1u})
+	{
+		m.participants = 0;
+		for (unsigned side=0;side<4;++side)
+		{
+			const auto f = Front(Facing(side,0)), r = Front(Facing(side,1));
+			if (!flank)
+			{
+				const auto post = Map::Home(side)+f*35;
+				assert(m.Deploy(side,{VehicleKind::Bulldozer},post,post));
+				m.armies[side].plastik -= Recruitment{VehicleKind::Bulldozer}.Cost();
+			}
+			ArmyReport report(m,side);
+			report.bases.fill(2);
+			report.trucks = report.dozers = 2;
+			report.fighters = 8;
+			for (auto& wing : report.flanks) wing.pillbox = wing.tower = 1;
+			report.flanks[1-flank].wall = 3;
+			const auto budget = m.armies[side].plastik;
+			ProduceArmy(m,m.commanders[side],side,Strategy{.reaction=4,.construction=14,.trucks=2},report,200);
+			assert(m.projects.size()==side+1);
+			const auto& job = m.projects.rbegin()->second;
+			assert(job.side==side && job.type==Structure::Wall && job.sections==3);
+			assert(m.armies[side].plastik==budget-job.Value());
+			const auto run = job.Section(2)-job.Section(0);
+			assert(dot(run,f)==2*cellSize && dot(run,r)==(flank ? -cellSize : cellSize));
+		}
+		m.participants = 15;
+		for (int i=0;i<2500 && !m.projects.empty();++i)
+		{
+			Step(game,1);
+			balance.Check(m);
+		}
+		assert(m.projects.empty());
+	}
+	assert(std::ranges::count_if(m.buildings,[](const auto& b) {
+		return b.type==Structure::Wall && b.Ready();
+	})==24);
+}
+
 // An idle neighbor gives the squad a clear approach, so reaching it is a
 // reproducible check of the orders, movement and actual combat together.
 static void Raid(Game& game)
@@ -3257,6 +3307,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="recoil") Recoil(game);
 	else if (name=="expansion") Expansion(game);
 	else if (name=="perimeter") Perimeter(game);
+	else if (name=="flanks") Flanks(game);
 	else if (name=="raid") Raid(game);
 	else if (name=="care") CommanderCare(game);
 	else if (name=="medic") Medic(game);
