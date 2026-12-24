@@ -2,6 +2,7 @@
 
 #include "map.hpp"
 #include "commander.hpp"
+#include "driving.hpp"
 #include "walls.hpp"
 #include <algorithm>
 #include <cstdint>
@@ -354,7 +355,7 @@ struct Mission
 	void Splash(Team side, simplegl::Vec3 point, float radius, int damage, int armorDamage,
 		std::span<const std::size_t> groundSource = {});
 	std::vector<unsigned char> terrainCells, vehicleCells, drivingCells;
-	std::vector<unsigned> depotObstacles;
+	DrivingGrid driving;
 	int Place(unsigned side, Structure type, simplegl::Vec3 point, unsigned turns);
 	void Activate(int index);
 	void Construct(unsigned side, Structure type, simplegl::Vec3 point, unsigned turns = 0);

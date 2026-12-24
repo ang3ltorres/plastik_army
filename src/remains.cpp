@@ -252,6 +252,7 @@ void BuildingModel::Load(Renderer3D& renderer, const std::string& path, Structur
 	if (Defense(type))
 	{
 		auto data = DefenseMesh(*this,path);
+		platform = bounds[0]; // Rotating guns and roofs can overhang the base.
 		mesh = CreateTeamMesh(renderer,data);
 		return;
 	}
@@ -266,6 +267,7 @@ void BuildingModel::Load(Renderer3D& renderer, const std::string& path, Structur
 		source.bounds.max = source.bounds.max*scale;
 	}
 	MeshData data;
+	platform = source.bounds;
 	data.textures = std::move(source.textures);
 	data.draw_ranges = std::move(source.draw_ranges);
 	data.bounds = source.bounds;

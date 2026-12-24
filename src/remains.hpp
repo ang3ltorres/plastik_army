@@ -41,7 +41,7 @@ struct GunPose
 struct BuildingModel
 {
 	simplegl::Mesh3D mesh, marking, upgrade;
-	simplegl::Bounds3D upgradeBounds{};
+	simplegl::Bounds3D upgradeBounds{}, platform{};
 	void DrawUpgrade(const DrawContext& context, simplegl::Vec3 point, simplegl::Color color,
 		unsigned facing, float progress, bool ghost = false) const;
 	Structure structure{};

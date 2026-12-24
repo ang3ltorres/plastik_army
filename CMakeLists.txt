@@ -19,6 +19,7 @@ add_executable(plastik_army
     src/hud_font.cpp
     src/sfx.cpp
     src/crew.cpp
+    src/driving.cpp
     src/world.cpp
     src/ai.cpp
     src/map.cpp

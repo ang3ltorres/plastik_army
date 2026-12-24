@@ -2010,12 +2010,80 @@ static void DriveDepot(Game& game)
 		assert(game.vehicle==member.tank);
 		drive(start,front*-1,180);
 		const auto& model = game.vehicle->parts;
-		const float edge = dot(member.Position()-base.point,front)-model.hull_center.z-model.half_extent.z;
-		assert(edge>1.3f && edge<1.6f);
+		// The dozer touches with its blade, well ahead of the track box.
+		const auto& nose = model.bounds[game.vehicle->Builder() ? 2 : 0];
+		const float edge = dot(member.Position()-base.point,front)+nose.min.z;
+		assert(std::abs(edge-1.36f)<.01f);
 		game.ToggleControl();
 		member.tank->patrol.position = parking;
 		m.map.UpdateCollisions();
 	}
+}
+
+static void BuildingContacts(Game& game)
+{
+	auto& m = game.mission;
+	auto& map = game.map;
+	std::vector<Tank*> vehicles;
+	for (auto kind : {VehicleKind::Jeep,VehicleKind::Tank,VehicleKind::Halftrack,
+		VehicleKind::Medic,VehicleKind::Truck,VehicleKind::Dumdum,VehicleKind::Bulldozer})
+		vehicles.push_back(&map.SpawnVehicle(Team::Green,kind,{-40,0,60+12*float(vehicles.size())}));
+
+	// Drive straight at each of the four faces in forward and reverse.
+	// Measure the gap with the rendered model parts, independently of the
+	// routing grid and the collision solver's separating axes.
+	unsigned runs = 0;
+	float largest = 0;
+	for (const auto& model : map.structures)
+		for (unsigned turn=0;turn<4;++turn)
+		{
+			const auto type = model.structure;
+			const auto p = map.yard.Surface(Snap({2,0,98},type));
+			const int index = m.Place(0,type,p,turn);
+			const auto& b = m.buildings[unsigned(index)];
+			m.RefreshRoutes();
+			for (auto* tank : vehicles)
+				for (unsigned face=0;face<4;++face)
+					for (bool reverse : {false,true})
+					{
+						auto& path = tank->patrol;
+						const auto normal = Front(b.facing+face);
+						const auto axis = reverse ? normal : normal*-1;
+						path.position = p+normal*15;
+						path.heading = std::atan2(axis.x,axis.z);
+						const auto& box = model.platform;
+						const float edges[]{-box.min.z,box.max.x,box.max.z,-box.min.x};
+						float edge = edges[face];
+						if (type==Structure::Wall) edge = face%2 ? 2.035f : .67f;
+						if (type==Structure::Depot)
+						{
+							// Aim between the back and the ramp posts on side approaches.
+							if (face%2) path.position = path.position-Front(b.facing)*2;
+							constexpr float motor[]{1.36f,3.03f,4.68f,3.29f};
+							edge = motor[face];
+						}
+						const auto key = reverse ? Player::Back : Player::ForwardKey;
+						for (int tick=0;tick<110;++tick) m.driving.Drive(m,*tank,key,1.f/60);
+						float tip = 0;
+						for (const auto& part : tank->parts.bounds)
+						{
+							tip = std::max(tip,reverse ? part.max.z : -part.min.z);
+							if (tank->Armed()) break; // The gun can overhang a platform.
+						}
+						const auto gap = dot(path.position-p,normal)-tip-edge;
+						largest = std::max(largest,std::abs(gap));
+						assert(gap>=-.001f && gap<.01f);
+						const auto stopped = path.position;
+						m.driving.Drive(m,*tank,key,1.f/60);
+						assert(path.position==stopped);
+						m.driving.Drive(m,*tank,reverse ? Player::ForwardKey : Player::Back,1.f/60);
+						assert(dot(path.position-stopped,normal)>.05f);
+						++runs;
+					}
+			m.RemoveFoundation(index);
+			assert(std::ranges::find(m.driving.Nearby(p),unsigned(index))==m.driving.Nearby(p).end());
+		}
+	std::printf("%u building approaches, maximum gap %.4f m\n",runs,double(largest));
 }
 
 static void Ramps(Game& game)
@@ -3068,6 +3136,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="passages") Passages(game);
 	else if (name=="lane") LoadingLane(game);
 	else if (name=="driving") DriveDepot(game);
+	else if (name=="contacts") BuildingContacts(game);
 	else if (name=="ramps") Ramps(game);
 	else if (name=="depots") Depots(game);
 	else if (name=="spill") TruckWreck(game);
