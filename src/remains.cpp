@@ -319,7 +319,8 @@ void BuildingModel::Load(Renderer3D& renderer, const std::string& path, Structur
 		(type==Structure::Garage && islands!=unsigned(GaragePart::Count)) ||
 		(type==Structure::Depot && islands!=unsigned(DepotPart::Count)))
 		throw std::runtime_error("Missing machine parts in "+path);
-	mesh = CreateTeamMesh(renderer,data);
+	const bool canvas = type==Structure::Clinic || type==Structure::AmmoTent;
+	mesh = CreateTeamMesh(renderer,data,canvas ? Paint::GreenCanvas : Paint::Materials);
 }
 
 static Mat4 Orientation(unsigned facing)

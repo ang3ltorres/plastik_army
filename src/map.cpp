@@ -54,7 +54,7 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets) :
 	{
 		auto data = simplegl::load_gltf((assets+"salvage.glb").c_str(),
 			{.load_normals=true,.load_textures=true,.root_node="blob"+std::to_string(i+2)});
-		blobs[i] = CreateTeamMesh(renderer,data);
+		blobs[i] = CreateTeamMesh(renderer,data,Paint::Salvage);
 	}
 	for (auto& box : yard.scenery) navigation.Block(box.center,box.half,1.1f);
 	ring = renderer.create_mesh(CaptureRing());
@@ -72,7 +72,7 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets) :
 	huey.cannon_rest = simplegl::translation(huey.turret_pivot);
 	huey.cannon_pivot = {};
 	huey.muzzle = {0,0,gun.bounds.min.z};
-	models[2].emplace(renderer,(assets+"plane.glb").c_str());
+	models[2].emplace(renderer,(assets+"plane.glb").c_str(),DriveType::Fixed,Paint::GreenCanvas);
 	models[3].emplace(renderer,(assets+"bulldozer.glb").c_str(),DriveType::Tracks);
 	models[4].emplace(renderer,(assets+"dumptruck.glb").c_str(),DriveType::Hauler);
 	models[5].emplace(renderer,(assets+"medic.glb").c_str(),DriveType::Wheels);

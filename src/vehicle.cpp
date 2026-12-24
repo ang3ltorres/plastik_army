@@ -23,10 +23,10 @@ Vehicle::Vehicle(simplegl::Vec3 position, float speed, float turn_speed) :
 {
 }
 
-TankModel::TankModel(simplegl::Renderer3D& renderer, const char* path, DriveType drive)
+TankModel::TankModel(simplegl::Renderer3D& renderer, const char* path, DriveType drive, Paint paint)
 {
 	auto data = simplegl::load_gltf(path, {.load_normals = true, .load_textures = true, .root_node = "base"});
-	base = CreateTeamMesh(renderer,data);
+	base = CreateTeamMesh(renderer,data,paint);
 	if (drive!=DriveType::Fixed)
 	{
 		const bool belt = drive==DriveType::Tracks;
@@ -76,8 +76,8 @@ TankModel::TankModel(simplegl::Renderer3D& renderer, const char* path, DriveType
 	auto cannon_data = simplegl::load_gltf_root(path, {.load_normals = true, .load_textures = true,
 		.root_node = "cannon"});
 	bounds = {data.bounds,turret_data.mesh.bounds,cannon_data.mesh.bounds};
-	turret = CreateTeamMesh(renderer,turret_data.mesh);
-	cannon = CreateTeamMesh(renderer,cannon_data.mesh);
+	turret = CreateTeamMesh(renderer,turret_data.mesh,paint);
+	cannon = CreateTeamMesh(renderer,cannon_data.mesh,paint);
 	turret_rest = turret_data.transform;
 	cannon_rest = cannon_data.transform;
 

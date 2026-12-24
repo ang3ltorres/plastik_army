@@ -4,23 +4,39 @@
 #include <cmath>
 #include <numbers>
 
-// The brightest channel retains the shading of saturated paint (especially
-// the green wings). Lift midtones without clipping rivets or raised edges.
-static void NeutralPaint(std::span<unsigned char> pixels)
+// The aircraft and tents were scenery. They have fixed green paint and
+// markings in one texture, with no team slots. Extract only the green
+// pigment before mip generation. Preserve the roundels, glass and dirt.
+static void GreenMask(std::span<unsigned char> pixels)
 {
 	for (std::size_t i=0;i<pixels.size();i+=4)
 	{
-		const int value = std::max({pixels[i],pixels[i+1],pixels[i+2]});
-		const auto shade = static_cast<unsigned char>(value+value*(255-value)/340);
-		pixels[i] = pixels[i+1] = pixels[i+2] = shade;
+		const int green = pixels[i+1];
+		const int excess = green-std::max(pixels[i],pixels[i+2]);
+		const int weight = std::clamp((excess-3)*12,0,255);
+		pixels[i+3] = std::uint8_t(weight);
+		if (!weight) continue;
+		const int shade = green+green*(255-green)/340;
+		for (unsigned c=0;c<3;++c)
+			pixels[i+c] = std::uint8_t((shade*weight+pixels[i+c]*(255-weight))/255);
 	}
 }
 
-simplegl::Mesh3D CreateTeamMesh(simplegl::Renderer3D& renderer, simplegl::MeshData& data)
+simplegl::Mesh3D CreateTeamMesh(simplegl::Renderer3D& renderer, simplegl::MeshData& data, Paint paint)
 {
-	// One neutral mesh for all armies. The draw call supplies the current owner.
-	for (auto& texture : data.textures) texture.process_rgba = NeutralPaint;
-	return renderer.create_mesh(data);
+	if (paint==Paint::GreenCanvas)
+		for (auto& texture : data.textures) texture.process_rgba = GreenMask;
+	if (paint==Paint::Salvage)
+		for (auto& texture : data.textures) texture.process_rgba = [](std::span<unsigned char> pixels) {
+			for (std::size_t i=0;i<pixels.size();i+=4)
+			{
+				const int value = std::max({pixels[i],pixels[i+1],pixels[i+2]});
+				pixels[i] = pixels[i+1] = pixels[i+2] = std::uint8_t(value+value*(255-value)/340);
+			}
+		};
+	auto mesh = renderer.create_mesh(data);
+	mesh.set_tint_mask(paint==Paint::GreenCanvas ? simplegl::TintMask::texture_alpha : simplegl::TintMask::vertex_alpha);
+	return mesh;
 }
 
 void DrawContext::DrawMesh(const simplegl::Mesh3D& mesh, const simplegl::Mat4& transform,

@@ -9,6 +9,7 @@ void Uniform::Load(simplegl::Renderer3D& renderer, const char* path, bool captai
 {
 	simplegl::MeshData source;
 	asset = simplegl::load_animated_gltf(renderer,path,&source,true);
+	asset.mesh.set_tint_mask(simplegl::TintMask::vertex_alpha);
 	constexpr std::array names{"default","move","idle","fire"};
 	for (unsigned i=0;i<names.size();++i)
 	{

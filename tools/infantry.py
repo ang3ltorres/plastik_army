@@ -135,11 +135,11 @@ def convert(source, output):
     output.mkdir(parents=True,exist_ok=True)
     for name in ROSTER:
         model = Infantry(source/('army_'+name+'.god'),skinned=True)
-        mesh = Mesh()
+        mesh = Mesh(team_paint=True)
         mesh.add('soldier',model,np.unique(model.group),lambda x,y,z:(x,y,z))
         head = np.isin(model.group,[i for i,n in enumerate(model.names) if n.endswith('_cerv')])
         scale = (2.00 if name=='sarge' else 1.80)/model.posed('default')[head,1].max()
-        mesh.save(output/('unit_'+name+'.glb'),scale=scale,rig=model)
+        mesh.save(output/('unit_'+name+'.glb'),scale=scale,rig=model,cutouts=True)
 
 
 if __name__=='__main__':

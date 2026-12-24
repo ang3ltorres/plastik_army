@@ -73,14 +73,19 @@ class Model:
             offset = data.index(struct.pack('<I',len(self.v)),materials+80)
         else:
             offset = data.index(struct.pack('<If',1,1),materials+110)-4
-        names = re.findall(rb'[\w-]+\.tga', data[materials:offset], re.I)
-        self.textures = [path.parent/n.decode().lower() for n in names]
-        if len(names) != data[materials]:
-            # The HQ and garage put the untextured helper last. Slot 3
-            # contains real geometry, including the garage's press shaft.
-            helper = {'army_hq_1.god':len(names), 'army_garagemold.god':len(names),
-                      'army_dum_dum.god':0}.get(path.name,3)
-            self.textures.insert(helper, None)
+        # Material slots can reuse an atlas with different paint flags.
+        # Keep untextured helpers in place so face indices never shift.
+        packet = data[materials:offset]
+        slots = packet.split(b'\x3e\x51\x09\x97')[1:]
+        if len(slots) != struct.unpack_from('<I',packet)[0]:
+            raise ValueError(f'Unexpected material table in {path.name}')
+        self.textures = []
+        self.paint = []
+        for slot in slots:
+            texture = re.search(rb'([\w-]+\.tga)\0',slot,re.I)
+            self.textures.append(path.parent/texture[1].decode().lower() if texture else None)
+            # The third word following the filename enables team color.
+            self.paint.append(struct.unpack_from('<I',slot,texture.end()+8)[0] if texture else 0)
         if skinned:
             self.read_skin(data,offset)
             return
@@ -107,17 +112,19 @@ class Model:
 def load_texture(path):
     data = path.read_bytes()
     if data[2] == 1 and data[7] == 32:
-        # The cockpit glass uses a BGRA palette unsupported by some TGA readers.
+        # Glass and the sniper's sight use a BGRA palette unsupported by
+        # some TGA readers. Retain the sight's cutout around its red glow.
         w,h = struct.unpack_from('<HH',data,12)
         palette = np.frombuffer(data,dtype=np.uint8,count=1024,offset=18).reshape(256,4)
         pixels = np.frombuffer(data,dtype=np.uint8,count=w*h,offset=1042).reshape(h,w)
-        return Image.fromarray(palette[pixels][:,:,2::-1])
+        return Image.fromarray(palette[pixels][:,:,[2,1,0,3]])
     return Image.open(path)
 
 
 class Mesh:
-    def __init__(self):
+    def __init__(self, team_paint=False):
         self.parts = defaultdict(lambda: defaultdict(list))
+        self.team_paint = team_paint
 
     def add(self, part, model, groups, transform):
         # Convert +Z forward to GLES -Z and keep the winding consistent.
@@ -135,6 +142,8 @@ class Mesh:
                 normal[2] *= -1
                 normal /= max(np.linalg.norm(normal),1.e-8)
                 extra = model.weights[v] if hasattr(model,'weights') else ()
+                if self.team_paint:
+                    extra = (*extra,model.paint[face[0]])
                 tri.append((*point,*normal,*model.uv[t],*extra))
             a,b,c = np.array(tri)[:,:3]
             if np.dot(np.cross(b-a,c-a),tri[0][3:6]) < 0:
@@ -167,10 +176,6 @@ class Mesh:
                     png = BytesIO()
                     with load_texture(texture) as image:
                         alpha = cutouts and ('A' in image.getbands() or 'transparency' in image.info)
-                        if rig:
-                            # Normalize the original monochrome uniforms and attachments for team tinting.
-                            channel = np.asarray(image.convert('RGB'),dtype=float).max(axis=2)
-                            image = Image.fromarray(np.minimum(255,channel*(1.64-channel/400)).astype('u1'))
                         image.convert('RGBA' if alpha or translucent else 'RGB').save(png,'PNG')
                     i = len(materials)
                     materials[texture] = i
@@ -188,7 +193,16 @@ class Mesh:
                 if rig:
                     attrs['JOINTS_0'] = accessor(rows[:,8:12],'VEC4',dtype='u1')
                     attrs['WEIGHTS_0'] = accessor(rows[:,12:16],'VEC4')
-                if rows.shape[1]==11:
+                if self.team_paint:
+                    # One normalized byte per component. Identical masks
+                    # share vertices and never split a draw or texture.
+                    if not np.isin(rows[:,-1],(0,1)).all():
+                        raise ValueError(f'Invalid team paint for {texture.name}')
+                    if not np.all(rows[:,-1]):
+                        color = np.full((len(rows),4),255,dtype='u1')
+                        color[:,3] = rows[:,-1]*255
+                        attrs['COLOR_0'] = accessor(color,'VEC4',dtype='u1',normalized=True)
+                elif rows.shape[1]==11:
                     attrs['COLOR_0'] = accessor(rows[:,8:],'VEC3')
                 primitives.append(dict(attributes=attrs,material=materials[texture],indices=accessor(indices.ravel(),'SCALAR')))
             doc['nodes'].append(dict(name=name,mesh=len(doc['meshes'])))
@@ -208,7 +222,7 @@ def export_garage(garage, output):
     x,y,_ = garage.v.T*.39
     rails = (garage.group==3) & (np.abs(x)>3) & (y<2)
     garage.v[rails,1] = .60/.39
-    mesh = Mesh()
+    mesh = Mesh(team_paint=True)
     mesh.add('base',garage,[2,3,4],lambda x,y,z:(x*.39,y*.39,z*.39))
     # Only the helper at the origin should be missing from the mold.
     visible = sum(len(corners) for corners in mesh.parts['base'].values())
@@ -220,7 +234,7 @@ def export_garage(garage, output):
 def export_upgrades(art, output):
     # Both upgrades are attachments, authored in the mold's local space.
     # Move the garage mast a little inward to stay inside its footprint.
-    mesh = Mesh()
+    mesh = Mesh(team_paint=True)
     mesh.add('barracks',Model(art/'army_barracks_mold_upgrade.god'),[0],
              lambda x,y,z:(x*.5,y*.5,z*.5))
     mesh.add('garage',Model(art/'army_garagemold_upgrade1.god'),[0],
@@ -232,7 +246,7 @@ def export_reinforcements(art, output):
     # Separate tire tread and sidewalls share one axle. Omit the baked gunner. The
     # driver's real roster slot and moving gun belong to the simulation.
     half = Model(art/'army_halftrack.god')
-    mesh = Mesh()
+    mesh = Mesh(team_paint=True)
     for part, groups in [('base',[1,11,13]),('turret',[2]),('cannon',[5]),
                          ('wheels',[7,8,9,10]),('tracks',[12,14])]:
         lift = .55 if part in ('turret','cannon') else 0
@@ -242,14 +256,14 @@ def export_reinforcements(art, output):
     # The toy robot's first material is a helper, before its face and fuse
     # textures. Keep the boots independent for walking and wreck physics.
     robot = Model(art/'army_dum_dum.god')
-    mesh = Mesh()
+    mesh = Mesh(team_paint=True)
     for part, groups in [('base',[1,2,3,4,6]),('turret',[7]),('cannon',[8])]:
         mesh.add(part,robot,groups,lambda x,y,z:(x+.045,y,z))
     mesh.save(output/'dumdum.glb',scale=.4)
 
 
 def export_jeep(jeep, mount, output):
-    mesh = Mesh()
+    mesh = Mesh(team_paint=True)
     # Discard the mine launcher and replace the solid windscreen with open rails.
     def place(x,y,z):
         return (.772*(x+.08),.772*(y+.03),.772*(z-.12))
@@ -277,7 +291,7 @@ def export_jeep(jeep, mount, output):
         def triangle(p,q,r):
             normal = np.cross(q-p,r-p)
             normal /= np.linalg.norm(normal)
-            fittings.extend((*point,*normal,*uv) for point in (p,q,r))
+            fittings.extend((*point,*normal,*uv,0 if dark else 1) for point in (p,q,r))
         ring = [radius*(u*np.cos(t)+v*np.sin(t)) for t in np.arange(sides)*(2*np.pi/sides)]
         for p,q in zip(ring,ring[1:]+ring[:1]):
             triangle(a+p,a+q,b+q)
@@ -333,7 +347,7 @@ def fighter(source, output):
 
 
 def export_helicopter(heli, output):
-    mesh = Mesh()
+    mesh = Mesh(team_paint=True)
     # Keep the two rotor nodes for the existing spin and wreck transforms.
     for part, groups in [('base',[1]),('turret',[2]),('cannon',[3])]:
         mesh.add(part,heli,groups,lambda x,y,z:(.91*x,.91*(y-.31),.91*(z-.705)))
@@ -350,14 +364,14 @@ def export_defenses(source, output):
     # Strip the helper geometry and seated operator from the automatic gun.
     # Seat the post on the carriage and omit the unused operator tray.
     gun.v[gun.group==1,1] *= 1.35
-    mesh = Mesh()
+    mesh = Mesh(team_paint=True)
     for name, groups in [('base',[1]), ('mount',[2,4]), ('gun',[5]), ('second',[7])]:
         mesh.add(name,gun,groups,lambda x,y,z: (.7*(x-.025),.7*y,.7*z))
     mesh.save(output/'turret.glb')
 
     for name, scale, split in [('guard_tower',.48,11.5), ('pillbox',.68,2.25)]:
         model = Model(source/('army_'+name+'.god'))
-        mesh = Mesh()
+        mesh = Mesh(team_paint=True)
         # Keep complete triangles on either side of the deck or roof joint.
         faces = model.faces
         high = model.v[faces[:,1:4],1].min(axis=1) >= split
@@ -398,7 +412,7 @@ def fieldworks(art, output):
         low, high = model.v.min(0), model.v.max(0)
         origin = (low+high)*.5
         origin[1] = low[1]
-        mesh = Mesh()
+        mesh = Mesh(team_paint=True)
         scale = np.array(size)/(high-low)
         mesh.add('base',model,np.unique(model.group),lambda *p:(np.array(p)-origin)*scale)
         mesh.save(output/(name+'.glb'))
@@ -430,7 +444,7 @@ def convert(source, output):
     origin = (low+high)*.5
     origin[1] = low[1]
     scale = min(np.array([4,4.5,4])/(high-low))
-    mesh = Mesh()
+    mesh = Mesh(team_paint=True)
     mesh.add('base',depot,np.unique(depot.group),lambda *p:(np.array(p)-origin)*scale)
     mesh.save(output/'generator.glb')
 
@@ -440,7 +454,7 @@ def convert(source, output):
     deposits(source,output)
 
     tank = army('tank')
-    mesh = Mesh()
+    mesh = Mesh(team_paint=True)
     for part, groups in [('base',[1]),('tracks',[2,3]),('turret',[8]),('cannon',[7])]:
         mesh.add(part,tank,groups,lambda x,y,z:(x,y+.19,z))
     mesh.save(output/'tank.glb')
@@ -452,31 +466,31 @@ def convert(source, output):
     # Keep the first-aid cabin and panniers as detachable parts, in the
     # same three-node layout as the rest of the fleet.
     medic = army('medicjeep')
-    mesh = Mesh()
+    mesh = Mesh(team_paint=True)
     for part, groups in [('base',[13]),('turret',[15]),('cannon',[14]),('wheels',[5,7,10,12])]:
         mesh.add(part,medic,groups,lambda x,y,z:(.70*(x+.08),.70*(y+.03),.70*(z+.17)))
     mesh.save(output/'medic.glb')
 
     export_helicopter(army('chopper'),output)
 
-    mesh = Mesh()
+    mesh = Mesh(team_paint=True)
     mesh.add('base',army('barracks_mold'),range(17),lambda x,y,z:(x*.5,y*.5,z*.5))
     mesh.save(output/'barracks.glb')
-    mesh = Mesh()
+    mesh = Mesh(team_paint=True)
     mesh.add('base',army('hq_1'),[0],lambda x,y,z:(x*.345,y*.345,z*.345))
     mesh.save(output/'hq.glb')
 
     # Keep the bucket and axle independent of the cab. The roof gun
     # belongs to a different loadout, the collector is unarmed.
     truck = army('dumptruck')
-    mesh = Mesh()
+    mesh = Mesh(team_paint=True)
     for part, groups in [('base',[3]),('turret',[16]),('cannon',[5]),('wheels',[7,9,12,14])]:
         mesh.add(part,truck,groups,lambda x,y,z:(.83*(x-.1),.83*(y+.17),.83*(z-.1)))
     mesh.add('cargo',army('dumptruck_plastic'),[0],lambda x,y,z:(.83*(x-.1),.83*(y+2.74),.83*(z-.1)))
     mesh.save(output/'dumptruck.glb')
 
     dozer = army('bulldozer')
-    mesh = Mesh()
+    mesh = Mesh(team_paint=True)
     # Hull, blade arms and blade fit the existing three-piece vehicle rig.
     for part,groups in [('base',[1,2,3]),('tracks',[4,5]),('turret',[6]),('cannon',[7])]:
         mesh.add(part,dozer,groups,lambda x,y,z:(.72*x,.72*y,.72*(z-.8)))
@@ -487,7 +501,7 @@ def convert(source, output):
 
     # The original helicopter uses the upgraded garage. For a separate
     # airfield, retain the mold platform and fit the HQ control tower.
-    mesh = Mesh()
+    mesh = Mesh(team_paint=True)
     mesh.add('base',garage,[2],lambda x,y,z:(x*.39,y*.04,z*.39))
     mesh.add('base',army('hq_3'),[0,1],lambda x,y,z:(x*.34,y*.34,z*.34))
     mesh.save(output/'airfield.glb')

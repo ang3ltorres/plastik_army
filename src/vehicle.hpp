@@ -19,7 +19,8 @@ enum class DriveType { Fixed, Wheels, Tracks, Hauler, HalfTrack };
 
 struct TankModel
 {
-	TankModel(simplegl::Renderer3D& renderer, const char* path, DriveType drive = DriveType::Fixed);
+	TankModel(simplegl::Renderer3D& renderer, const char* path, DriveType drive = DriveType::Fixed,
+		Paint paint = Paint::Materials);
 
 	static constexpr float scale = 1.0f;
 	simplegl::Vec3 hull_center;

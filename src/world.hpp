@@ -8,7 +8,9 @@
 #include <optional>
 #include <random>
 
-simplegl::Mesh3D CreateTeamMesh(simplegl::Renderer3D& renderer, simplegl::MeshData& data);
+enum class Paint { Materials, GreenCanvas, Salvage };
+simplegl::Mesh3D CreateTeamMesh(simplegl::Renderer3D& renderer, simplegl::MeshData& data,
+	Paint paint = Paint::Materials);
 
 struct DrawContext
 {

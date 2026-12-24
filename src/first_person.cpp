@@ -93,7 +93,9 @@ void Uniform::Split(Renderer3D& renderer, const MeshData& source, bool captain)
 			if (part.indices.size()>start)
 				part.draw_ranges.push_back({start,part.indices.size()-start,batch.texture,batch.alpha_cutoff});
 		}
-		return renderer.create_mesh(part,&asset.mesh);
+		auto mesh = renderer.create_mesh(part,&asset.mesh);
+		mesh.set_tint_mask(TintMask::vertex_alpha);
+		return mesh;
 	};
 	body = portion(PartView::Body);
 	hands = portion(PartView::Hands);

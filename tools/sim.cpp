@@ -144,65 +144,85 @@ static void teamColors(Game& game)
 	auto& player = game.mission.Local();
 	const auto size = game.renderer.framebuffer_size();
 	const float aspect = float(size.width)/float(size.height);
-	std::vector<Color> pixels(std::size_t(size.width)*size.height);
-	const Vec3 eye{2,1.4f,0};
-	const auto vp = perspective(.85f,aspect,.05f,6)*look_at(eye,{0,1.28f,-.37f});
-	const PhongLighting light{.toward_light={1,1,0},.ambient=.8f};
-	const DrawContext context{game.scene,vp,eye,light,1,{},0};
-	for (auto team : default_teams)
-		for (bool direct : {false,true})
+	std::vector<Color> pixels(std::size_t(size.width)*size.height), reference;
+	// Keep the pose, camera and light fixed across all four armies. Only
+	// paint should change. A correct silhouette alone can't catch lost decals.
+	const auto check = [&](auto draw, bool detail, bool can=false) {
+		for (Team team : default_teams)
 		{
-			player.team = team;
 			game.renderer.begin({0,0,0});
-			if (direct) player.DrawFirstPerson(game.map.soldier,game.renderer,game.scene,aspect,false);
-			else player.animation.Draw(context,game.map.soldier,{},TeamColor(team),Weapon::Rifle,Motion::Standing,Rank::Grunt,10);
+			draw(team);
 			game.renderer.read_pixels(pixels);
 			game.renderer.end();
-			long r=0,g=0,b=0;
-			for (auto color : pixels) { r+=color.r; g+=color.g; b+=color.b; }
-			assert(r+g+b>1000);
-			if (team==Team::Green) assert(g>r && g>b);
-			if (team==Team::Blue) assert(b>g && b>r);
-			if (team==Team::Tan) assert(r>g && g>b);
-			if (team==Team::Gray) assert(r==g && g==b);
+			if (team==Team::Green)
+			{
+				reference = pixels;
+				continue;
+			}
+			unsigned visible=0, painted=0, fixed=0, red=0;
+			for (std::size_t i=0;i<pixels.size();++i)
+			{
+				const auto a = reference[i], b = pixels[i];
+				if (a.r+a.g+a.b<30) continue;
+				++visible;
+				if (a==b)
+				{
+					++fixed;
+					if (a.r>100 && a.r>2*a.g && a.r>2*a.b) ++red;
+				}
+				else if (a.g>a.r+10 && a.g>a.b+10)
+				{
+					if (team==Team::Tan && b.r>b.g && b.g>b.b) ++painted;
+					if (team==Team::Blue && b.b>b.g && b.g>b.r) ++painted;
+					if (team==Team::Gray && std::abs(b.r-b.g)<=2 && std::abs(b.g-b.b)<=2) ++painted;
+				}
+			}
+			assert(visible>100 && painted>visible/10);
+			if (detail) assert(fixed>visible/100);
+			if (can) assert(red>visible/20);
 		}
-	// Uniform white light isolates the tint from scene lighting. Allow small
-	// unpainted details such as the helipad markings and clinic cross.
-	const Vec3 above{0,18,10};
-	const auto overview = perspective(.88f,aspect,.1f,50)*look_at(above,{});
-	const PhongLighting flat{.ambient=1,.diffuse=0,.specular=0};
-	const DrawContext world{game.scene,overview,above,flat,1,{},0};
-	const auto check = [&](simplegl::Color tint, auto draw) {
-		game.renderer.begin({0,0,0});
-		draw();
-		game.renderer.read_pixels(pixels);
-		game.renderer.end();
-
-		int visible=0, matched=0;
-		for (auto c : pixels)
-		{
-			if (c.r+c.g+c.b<30) continue;
-			++visible;
-			// Ratios survive texture shading. Allow rounding to eight bits.
-			if (std::abs(c.r*tint.g-c.g*tint.r)<=255 &&
-				std::abs(c.b*tint.g-c.g*tint.b)<=255) ++matched;
-		}
-		assert(visible>100 && matched*2>visible);
 	};
-	for (auto team : default_teams)
+	const PhongLighting flat{.ambient=1,.diffuse=0,.specular=0};
+	const Vec3 eye{1.85f,1.45f,-2.2f};
+	const auto vp = perspective(.86f,aspect,.05f,8)*look_at(eye,{0,1,0});
+	const DrawContext context{game.scene,vp,eye,flat,1,{},0};
+	for (unsigned i=0;i<std::size(infantry);++i)
 	{
-		for (unsigned i=0;i<std::size(fleet);++i)
-		{
-			Tank vehicle(game.map.physics,game.map.yard.field,i ? *game.map.models[i-1] : game.map.tank,{},VehicleKind(i));
-			vehicle.team = team;
-			check(TeamColor(team),[&]{ vehicle.Draw(world); });
-		}
-		for (auto& building : game.map.structures)
-			check(TeamColor(team),[&]{ building.Draw(world,{},TeamColor(team),0,false); });
 		SoldierAnimation animation;
-		check(Uniform::Tint(TeamColor(team)),[&]{ animation.Draw(world,game.map.soldier,{},TeamColor(team),Weapon::Rifle,Motion::Standing,Rank::Grunt,100); });
+		check([&](Team team){
+			animation.Draw(context,game.map.soldier,{},TeamColor(team),infantry[i].weapon,Motion::Standing,Rank(i),1);
+		},true);
 	}
-	std::puts("Soldiers, rifles, all vehicles and buildings match all four teams");
+	check([&](Team team){
+		player.team = team;
+		player.DrawFirstPerson(game.map.soldier,game.renderer,game.scene,aspect,false);
+	},true);
+	// From the back of the HQ the red FIZZO label covers most of its roof.
+	const Vec3 above{4,14,-17};
+	const auto overview = perspective(.88f,aspect,.1f,50)*look_at(above,{});
+	const DrawContext world{game.scene,overview,above,flat,1,{},0};
+	for (unsigned i=0;i<std::size(fleet);++i)
+	{
+		Tank vehicle(game.map.physics,game.map.yard.field,i ? *game.map.models[i-1] : game.map.tank,{},VehicleKind(i));
+		check([&](Team team){
+			vehicle.team = team;
+			vehicle.Draw(world);
+		},vehicle.kind!=VehicleKind::Tank);
+	}
+	for (auto& building : game.map.structures)
+	{
+		const auto type = building.structure;
+		check([&](Team team){
+			if (type==Structure::Wall)
+			{
+				const auto p = game.map.yard.Surface({2,0,98});
+				const auto view = overview*translation(p*-1);
+				game.map.DrawWall({game.scene,view,above+p,flat,1,{},0},p,TeamColor(team),0x11,false,1);
+			}
+			else building.Draw(world,{},TeamColor(team),0,false);
+		},type!=Structure::Wall && type!=Structure::Turret,type==Structure::HQ);
+	}
+	std::puts("Four armies recolor uniforms and machines while preserving fixed details and the red HQ can");
 }
 
 static void demolition(Game& game)
