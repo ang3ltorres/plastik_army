@@ -139,7 +139,7 @@ void Mission::UpdateWall(Building& wall)
 
 // The old straight prop is a freestanding emplacement. Its two loose
 // bags shift the whole row sideways when it is repeated. Reuse the first
-// intact sack, including its UVs, in three staggered courses instead.
+// intact sack, including its UVs, in staggered courses.
 void Map::LoadWalls(simplegl::Renderer3D& renderer, const std::string& path)
 {
 	using namespace simplegl;
@@ -169,14 +169,16 @@ void Map::LoadWalls(simplegl::Renderer3D& renderer, const std::string& path)
 		model.structure = Structure::Wall;
 		model.islands = stacks;
 		MeshData data;
-		data.bounds = {{-.62f,-.88f,-.8f},{.62f,.88f,.8f}};
+		constexpr float halfHeight = WallLayout::height*.5f;
+		data.bounds = {{-.62f,-halfHeight-.03f,-.8f},{.62f,halfHeight+.03f,.8f}};
 		for (unsigned stack=0;stack<stacks;++stack)
-			for (unsigned layer=0;layer<3;++layer)
+			for (unsigned layer=0;layer<WallLayout::layers;++layer)
 			{
-				const float width = layer==1 ? 1.02f : 1.11f;
-				const Vec3 scale{width/extent.x,.56f/extent.y,(1.52f-.14f*float(layer))/extent.z};
-				const float shift = stack ? (layer==1 ? .04f : -.015f) : 0.f;
-				const float level = .55f*(float(layer)-1)+float(stack)*.004f;
+				const bool staggered = layer%2!=0;
+				const float width = staggered ? 1.02f : 1.11f;
+				const Vec3 scale{width/extent.x,(WallLayout::layerHeight+.01f)/extent.y,(1.52f-.09f*float(layer))/extent.z};
+				const float shift = stack ? (staggered ? .04f : -.015f) : 0.f;
+				const float level = WallLayout::layerHeight*(float(layer)+.5f)-halfHeight+float(stack)*.004f;
 				for (unsigned index : sack)
 				{
 					const auto p = source.vertices[index].position-(low+high)*.5f;

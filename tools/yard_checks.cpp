@@ -313,9 +313,9 @@ static void Joins(Game& game)
 	// A diagonal blocks a low shot at every seam and stops a real Jolt
 	// character. Removing one section opens the same passage for both.
 	const Vec3 normal{.70710678f,0,-.70710678f};
-	const auto shot = [&](Vec3 p) {
+	const auto shot = [&](Vec3 p, float height=.75f) {
 		std::optional<std::size_t> hit;
-		(void)map.physics.cast_ray(map.yard.Surface(p)+Vec3{0,.75f,0}-normal*3,normal*6,&hit);
+		(void)map.physics.cast_ray(map.yard.Surface(p)+Vec3{0,height,0}-normal*3,normal*6,&hit);
 		return hit;
 	};
 	for (unsigned i=0;i<5;++i)
@@ -328,6 +328,9 @@ static void Joins(Game& game)
 	const auto& section = m.buildings[before+2];
 	const auto p = section.point;
 	assert(shot(p)==section.body);
+	assert(shot(p,ArmyMen::StanceFor(Motion::Standing).eye_height)==section.body);
+	assert(shot(p,WallLayout::height-.05f)==section.body);
+	assert(!shot(p,WallLayout::height+.05f));
 	const auto cross = [&] {
 		simplegl::Character soldier(map.physics,map.yard.Surface(p-normal*3));
 		for (int i=0;i<75;++i)
