@@ -27,9 +27,9 @@ static const char* SiteStatus(const Construction& job)
 
 // Built structures and their cursor previews share the same geometry and pose.
 static void DrawBuilding(const DrawContext& context, const Map& map, Structure type, Vec3 p,
-	Color tint, unsigned facing, bool ghost = false, GunPose gun = {}, float cycle = 0)
+	Color tint, unsigned facing, bool ghost = false, GunPose gun = {}, MachineTime time = {})
 {
-	map.structures[unsigned(type)].Draw(context,p,tint,facing,ghost,gun,1,cycle);
+	map.structures[unsigned(type)].Draw(context,p,tint,facing,ghost,gun,1,time);
 	if (type==Structure::Clinic || type==Structure::AmmoTent)
 		context.renderer.draw_lit(map.ring,simplegl::translation(p),context.view_projection,context.eye,
 			context.light,type==Structure::AmmoTent && !ghost ? gold : tint,true,context.fog,{},ghost ? .375f : 0.f);
@@ -170,13 +170,9 @@ void Game::DrawMission(const DrawContext& context)
 				Flow(context,map.cube,v.patrol.position+Vec3{0,2.94f,0},v.aidPoint,paint,float(m.ticks)/60);
 		}
 		if (!v.Collector() || !v.haul.progress) continue;
-		auto bed = v.patrol.previous+(v.patrol.position-v.patrol.previous)*context.interpolation+Vec3{0,3.7f,0};
 		const bool dump = v.haul.returning;
-		if (dump)
-		{
-			if (v.haul.progress>Passage::suctionEnd) continue;
-			bed = bed-Vec3{std::sin(v.patrol.heading),-.35f,std::cos(v.patrol.heading)}*Passage::bedOffset;
-		}
+		if (dump && v.haul.progress>Passage::suctionEnd) continue;
+		const auto bed = v.CargoPoint(context.interpolation);
 		Flow(context,map.cube,dump ? bed : v.haul.beam,dump ? v.haul.beam : bed,
 			dump ? gold : lime,float(v.haul.progress)/60);
 	}
@@ -209,9 +205,10 @@ void Game::DrawMission(const DrawContext& context)
 			const float rise = plant.retrofit ? std::max(.01f,1-m.projects.at(plant.retrofit).Fraction()) : 1.f;
 			map.DrawWall(repeated,plant.point,TeamColor(Team(plant.side)),plant.wall,false,rise);
 		}
-		else
+		else if (plant.type==Structure::Clinic || plant.type==Structure::AmmoTent ||
+			context.bounds.Visible(plant.point+Vec3{0,5,0},14.f))
 			DrawBuilding(context,map,plant.type,plant.point,TeamColor(Team(plant.side)),plant.facing,false,plant.gun,
-				plant.passage.slot<0 ? 0 : float(plant.passage.tick)-1+context.interpolation);
+				m.AnimationTime(i,context.interpolation));
 	}
 	repeated.Flush();
 	// Show the addition growing only while its paid order is at the

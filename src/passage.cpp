@@ -102,7 +102,8 @@ void Mission::AdvancePassage(SquadMember& member)
 		{
 			at = stop;
 			haul.progress = cycle;
-			haul.beam = nozzle+Vec3{0,5.5f-.9f*Ease(float(cycle)/30),0};
+			const auto mouth = map.structures[unsigned(Structure::Depot)].Intake(float(tick));
+			haul.beam = b.point+right*mouth.x-front*mouth.z+Vec3{0,mouth.y,0};
 			truck.tipping = .12f*Ease(float(cycle)/38)*Ease(float(Passage::unload-cycle)/36);
 			if (cycle==Passage::unload)
 			{

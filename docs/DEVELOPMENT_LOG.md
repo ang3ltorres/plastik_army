@@ -478,3 +478,9 @@ Commanders now budget early for short angled walls beside guard towers, keep the
 Compared 25 battles before and after on five difficulties and seeds 123, 333, 731, 1979 and 2468. Teams building walls rose from 36 of 100 to 100 of 100. Average peak completed sections rose from 1.23 to 7.90. Median first completion among builders moved from 249 to 99.5 seconds. Average PLASTIK delivered by gate opening went from 1,676 to 1,679 and units trained from 21.45 to 21.15. Very hard deliveries fell from 1,993 to 1,850 in this sample. Another 48 teams across four fresh seeds all built walls. A separate route check found no severed connections in 140 plans over 15 matches.
 
 Passed 80 muted Release cases, 28 focused Debug cases and both eight-peer exercises. Two peers also ran 15,001 ticks with ten Blue and ten Gray sections and agreed on 12,720 PLASTIK. Checked rendered views at 294 seconds on seed 333.
+
+## 2026-12-23 · Working machinery
+
+Restored the HQ flag and pump as independent 1.5 s and 1 s motions in a single three-second loop. The local RTS data supplies the airfield radar, barracks and garage production cycles, depot blender, suction bell and AA recoil. Factory doors stay open for the passenger. The transfer beam follows the bed and nozzle. Animated details freeze with the correct piece when the building breaks.
+
+Checked six rendered scenes in the muted game. A first pass exposed a bell intersecting a full truck load. Shortened its rim and verified clearance throughout the transfer. The sibling renderer now keeps skin indices when rebuilding flat normals, clamps one-shot endpoints and draws blended glass after the contents. The indexed HQ ramp omits two degenerate source triangles. Verified 81 muted mission cases in both builds and all five simplegl tests. The conversion, validation and local captures use the supplied game files. No third-party media are tracked.

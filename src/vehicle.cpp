@@ -392,6 +392,19 @@ std::array<simplegl::Mat4,3> Tank::PartTransforms(float interpolation) const
 	return {hull,sweep * parts.turret_rest,BarrelPose(sweep)};
 }
 
+float Tank::CargoScale() const
+{
+	const float remaining = haul.returning ? std::clamp(float(Passage::suctionEnd-haul.progress)/
+		(Passage::suctionEnd-Passage::suctionStart),0.f,1.f) : 1.f;
+	return float(cargo)/capacity*remaining;
+}
+
+simplegl::Vec3 Tank::CargoPoint(float interpolation) const
+{
+	const auto tray = PartTransforms(interpolation)[1];
+	return transform_point(tray,{0,2.3f+1.9f*CargoScale(),Passage::bedOffset});
+}
+
 void Tank::Draw(const DrawContext& context) const
 {
 	if (!armor) return;
@@ -409,9 +422,7 @@ void Tank::Draw(const DrawContext& context) const
 		context.DrawMesh(parts.wheels,matrices[0],tint,false,pose);
 		if (cargo && parts.load)
 		{
-			const float remaining = haul.returning ? std::clamp(float(Passage::suctionEnd-haul.progress)/
-				(Passage::suctionEnd-Passage::suctionStart),0.f,1.f) : 1.f;
-			const float scale = float(cargo)/capacity*remaining;
+			const float scale = CargoScale();
 			if (scale<=0) return;
 			context.DrawMesh(parts.load,matrices[1]*simplegl::translation({0,2.3f*(1-scale),0})
 				*simplegl::scaling({1,scale,1}),{},false);

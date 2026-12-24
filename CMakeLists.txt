@@ -23,6 +23,7 @@ add_executable(plastik_army
     src/world.cpp
     src/ai.cpp
     src/map.cpp
+    src/machinery.cpp
     src/remains.cpp
     src/deployment.cpp
     src/yard.cpp

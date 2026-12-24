@@ -37,7 +37,7 @@ void Map::DrawDoor(const DrawContext& context, Vec3 point, simplegl::Color tint,
 	const auto& clip = doorClips[unsigned(closing)];
 	std::span<const simplegl::Mat4> frames(clip.frames), pose;
 	std::array<simplegl::Mat4,Door::parts> moving;
-	// Reuse the exact end keys while stationary. sample() normally loops.
+	// Reuse the exact end keys while stationary, with no palette copy.
 	const float key = closing ? Door::duration-tick : tick;
 	if (key<=0) pose = frames.first(Door::parts);
 	else if (key>=Door::duration) pose = frames.last(Door::parts);

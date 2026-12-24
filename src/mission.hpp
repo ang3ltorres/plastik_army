@@ -476,6 +476,7 @@ struct Mission
 	SquadMember* Deploy(unsigned side, Recruitment order, simplegl::Vec3 point, simplegl::Vec3 rally);
 	void Enter(SquadMember& unit, std::size_t building, simplegl::Vec3 start, simplegl::Vec3 end);
 	void AdvancePassage(SquadMember& unit);
+	MachineTime AnimationTime(std::size_t index, float interpolation);
 	void Leave(SquadMember& unit);
 	void DestroyPassage(Building& building);
 	bool YardClear(simplegl::Vec3 yard, float clearance) const;

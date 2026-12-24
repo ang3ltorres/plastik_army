@@ -820,7 +820,7 @@ void Mission::DamageBuilding(std::size_t index, int damage, std::optional<Vec3> 
 		ScatterPlastik(b,impact,remaining-b.Salvage());
 		return;
 	}
-	const int cycle = b.door ? b.door->tick : b.passage.tick;
+	const auto time = AnimationTime(index,1);
 	DestroyPassage(b);
 	if (b.gunner) Release(*b.gunner);
 	auto& force = armies[unsigned(b.side)];
@@ -837,7 +837,7 @@ void Mission::DamageBuilding(std::size_t index, int damage, std::optional<Vec3> 
 		for (const auto& order : site.queue) force.plastik += order.Cost();
 		site = {site.type};
 	}
-	map.Shatter(b.point,Team(b.side),b.type,b.facing,remaining,b.gun,cycle,upgraded,b.wall);
+	map.Shatter(b.point,Team(b.side),b.type,b.facing,remaining,b.gun,time,upgraded,b.wall);
 	if (b.OnHill())
 	{
 		hill = -1;
@@ -937,7 +937,7 @@ void Mission::Eliminate(unsigned side)
 	{
 		if (!b.health || unsigned(b.side)!=side) continue;
 		const int remaining = b.Salvage();
-		const int doorTick = b.door ? b.door->tick : 0;
+		const auto time = AnimationTime(std::size_t(&b-buildings.data()),1);
 		b.health = 0;
 		if (b.gunner) Release(*b.gunner);
 		map.physics.remove_kinematic_box(b.body);
@@ -945,7 +945,7 @@ void Mission::Eliminate(unsigned side)
 		if (b.door) RemoveDoor(b);
 		if (b.project) { b.project = 0; continue; }
 		const auto* site = b.Production() ? force.FindSite(std::size_t(&b-buildings.data())) : nullptr;
-		map.Shatter(b.point,Team(side),b.type,b.facing,remaining,b.gun,doorTick,site && site->upgraded,b.wall);
+		map.Shatter(b.point,Team(side),b.type,b.facing,remaining,b.gun,time,site && site->upgraded,b.wall);
 	}
 	if (King()==int(side)) { hill = -1; holdTicks = 0; }
 	// The bank and outstanding orders become neutral salvage, never an

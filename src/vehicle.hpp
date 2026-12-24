@@ -99,6 +99,8 @@ public:
 		int salvageBase = -1;
 		std::vector<simplegl::Vec3> course{};
 	} haul;
+	float CargoScale() const;
+	simplegl::Vec3 CargoPoint(float interpolation) const;
 	std::array<simplegl::Mat4,4> WheelPose(float interpolation) const;
 	// Occupied slots form a prefix. Human pilots take precedence over bots.
 	std::array<SquadMember*,4> crew{};

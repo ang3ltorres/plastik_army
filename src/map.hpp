@@ -68,7 +68,7 @@ public:
 	void Fall(simplegl::Vec3 feet, float yaw, Motion motion, Team team, simplegl::Vec3 hit, Rank rank, int worth);
 	void Wreck(const Tank& vehicle);
 	void Shatter(simplegl::Vec3 point, Team team, Structure type, unsigned facing, int worth, GunPose gun = {},
-		int cycle = 0, bool upgraded = false, WallGrid::Mask wall = 0);
+		MachineTime time = {}, bool upgraded = false, WallGrid::Mask wall = 0);
 	void Step(std::span<const std::unique_ptr<Player>> pilots);
 	NavigationGrid navigation;
 

@@ -37,6 +37,14 @@ struct GunPose
 	float yaw{}, pitch{};
 };
 
+// Read from the simulation when drawing or breaking a structure.
+struct MachineTime
+{
+	float seconds{}, progress{};
+	float passage = -1; // Occupant's tick, including the opening frame.
+	float fire = -1;    // Normalized recoil time.
+};
+
 // Rigid mesh islands share one GPU mesh and its original texture set.
 struct BuildingModel
 {
@@ -47,11 +55,20 @@ struct BuildingModel
 	Structure structure{};
 	simplegl::Mat4 PartPose(unsigned part, GunPose gun) const;
 	static constexpr unsigned maxParts = 9;
+	static constexpr unsigned maxJoints = 12;
+	using Palette = std::array<simplegl::Mat4,maxJoints>;
 	std::array<simplegl::Bounds3D,maxParts> bounds{};
 	unsigned islands{};
+	// Detailed joints (flag folds and pistons) stay with a larger wreck part.
+	std::vector<unsigned> attachments;
+	unsigned Joints() const { return islands+unsigned(attachments.size()); }
+	simplegl::AnimationClip idle, process, open, close, recoil;
+	void LoadMachine(simplegl::Renderer3D& renderer, const std::string& path);
+	void Pose(Palette& pose, MachineTime time, GunPose gun = {}) const;
+	simplegl::Vec3 Intake(float passage) const;
 	void Load(simplegl::Renderer3D& renderer, const std::string& path, Structure type);
 	void Draw(const DrawContext& context, simplegl::Vec3 point,
-		simplegl::Color color, unsigned facing, bool ghost, GunPose gun = {}, float rise = 1, float cycle = 0) const;
+		simplegl::Color color, unsigned facing, bool ghost, GunPose gun = {}, float rise = 1, MachineTime time = {}) const;
 };
 
 class Map;
@@ -94,6 +111,7 @@ struct Remains
 	std::unique_ptr<simplegl::Debris> bodies;
 	// Bind-space transforms for the active Jolt parts.
 	std::array<simplegl::Mat4,10> transforms;
+	std::vector<simplegl::Mat4> attachments;
 
 	void Draw(const Map& map, const DrawContext& context) const;
 	[[nodiscard]] float Dissolve() const;

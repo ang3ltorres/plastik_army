@@ -158,7 +158,7 @@ class Mesh:
                 tri.reverse()
             self.parts[part][texture].extend(tri)
 
-    def save(self, path, scale=1, cutouts=False, rig=None, translucent=False):
+    def save(self, path, scale=1, cutouts=False, rig=None, translucent=False, blended=()):
         blob = bytearray()
         doc = dict(asset={'version':'2.0'}, scene=0, scenes=[dict(nodes=list(range(len(self.parts))))],
                    nodes=[], meshes=[], accessors=[], bufferViews=[], images=[], materials=[], textures=[])
@@ -184,13 +184,15 @@ class Mesh:
                     png = BytesIO()
                     with load_texture(texture) as image:
                         alpha = cutouts and ('A' in image.getbands() or 'transparency' in image.info)
-                        image.convert('RGBA' if alpha or translucent else 'RGB').save(png,'PNG')
+                        image.convert('RGBA' if alpha or translucent or texture in blended else 'RGB').save(png,'PNG')
                     i = len(materials)
                     materials[texture] = i
                     doc['images'].append(dict(bufferView=view(png.getvalue()),mimeType='image/png'))
                     doc['textures'].append(dict(source=i))
                     doc['materials'].append(dict(name=texture.stem,pbrMetallicRoughness=dict(baseColorTexture=dict(index=i))))
-                    if alpha:
+                    if texture in blended:
+                        doc['materials'][-1].update(alphaMode='BLEND')
+                    elif alpha:
                         doc['materials'][-1].update(alphaMode='MASK',alphaCutoff=0.48)
                 rows, indices = np.unique(np.array(corners,dtype='<f4'),axis=0,return_inverse=True)
                 if len(rows)>65535:
@@ -222,21 +224,6 @@ class Mesh:
         header += b' '*(-len(header)%4)
         path.write_bytes(struct.pack('<4s4I',b'glTF',2,28+len(header)+len(blob),len(header),0x4e4f534a)
                          +header+struct.pack('<I4s',len(blob),b'BIN\0')+blob)
-
-
-def export_garage(garage, output):
-    # Extend the moving yoke's two rails inside the fixed pillars so they
-    # remain seated at the top of the 3.7 m press stroke and its overshoot.
-    x,y,_ = garage.v.T*.39
-    rails = (garage.group==3) & (np.abs(x)>3) & (y<2)
-    garage.v[rails,1] = .60/.39
-    mesh = Mesh(team_paint=True)
-    mesh.add('base',garage,[2,3,4],lambda x,y,z:(x*.39,y*.39,z*.39))
-    # Only the helper at the origin should be missing from the mold.
-    visible = sum(len(corners) for corners in mesh.parts['base'].values())
-    if visible != 3*np.count_nonzero(garage.group[garage.faces[:,1]] != 8):
-        raise ValueError('garage press geometry is incomplete')
-    mesh.save(output/'garage.glb')
 
 
 def export_upgrades(art, output):
@@ -399,14 +386,6 @@ def export_helicopter(heli, output):
 
 def export_defenses(source, output):
     gun = Model(source/'army_aa_gun.god')
-    # Strip the helper geometry and seated operator from the automatic gun.
-    # Seat the post on the carriage and omit the unused operator tray.
-    gun.v[gun.group==1,1] *= 1.35
-    mesh = Mesh(team_paint=True)
-    for name, groups in [('base',[1]), ('mount',[2,4]), ('gun',[5]), ('second',[7])]:
-        mesh.add(name,gun,groups,lambda x,y,z: (.7*(x-.025),.7*y,.7*z))
-    mesh.save(output/'turret.glb')
-
     for name, scale, split in [('guard_tower',.48,11.5), ('pillbox',.68,2.25)]:
         model = Model(source/('army_'+name+'.god'))
         mesh = Mesh(team_paint=True)
@@ -477,16 +456,8 @@ def convert(source, output):
     def army(name):
         return Model(source/'army/art'/('army_'+name+'.god'))
 
-    # Fit the melting tank and its pipework to the generator's existing collider.
-    depot = army('resource_depot')
-    low, high = depot.v.min(0), depot.v.max(0)
-    origin = (low+high)*.5
-    origin[1] = low[1]
-    scale = min(np.array([4,4.5,4])/(high-low))
-    mesh = Mesh(team_paint=True)
-    mesh.add('base',depot,np.unique(depot.group),lambda *p:(np.array(p)-origin)*scale)
-    mesh.save(output/'generator.glb')
-
+    from machinery import convert as convert_machinery
+    convert_machinery(source/'army/art',output)
     export_defenses(source/'army/art',output)
     export_door(Mesh(),source.parents[1],output/'door.glb')
     tents(source.parents[1]/'worlds/yard.x/art/tent',output)
@@ -513,13 +484,6 @@ def convert(source, output):
 
     export_helicopter(army('chopper'),output)
 
-    mesh = Mesh(team_paint=True)
-    mesh.add('base',army('barracks_mold'),range(17),lambda x,y,z:(x*.5,y*.5,z*.5))
-    mesh.save(output/'barracks.glb')
-    mesh = Mesh(team_paint=True)
-    mesh.add('base',army('hq_1'),[0],lambda x,y,z:(x*.345,y*.345,z*.345))
-    mesh.save(output/'hq.glb')
-
     # Keep the bucket and axle independent of the cab. The roof gun
     # belongs to a different loadout, the collector is unarmed.
     truck = army('dumptruck')
@@ -536,15 +500,6 @@ def convert(source, output):
         mesh.add(part,dozer,groups,lambda x,y,z:(.72*x,.72*y,.72*(z-.8)))
     mesh.save(output/'bulldozer.glb')
 
-    garage = army('garagemold')
-    export_garage(garage,output)
-
-    # The original helicopter uses the upgraded garage. For a separate
-    # airfield, retain the mold platform and fit the HQ control tower.
-    mesh = Mesh(team_paint=True)
-    mesh.add('base',garage,[2],lambda x,y,z:(x*.39,y*.04,z*.39))
-    mesh.add('base',army('hq_3'),[0,1],lambda x,y,z:(x*.34,y*.34,z*.34))
-    mesh.save(output/'airfield.glb')
     fighter(source,output)
 
 

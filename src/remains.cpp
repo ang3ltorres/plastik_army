@@ -112,21 +112,7 @@ void Map::Wreck(const Tank& vehicle)
 
 enum class HQPart : unsigned { Platform, Can, Mast, SmallPanel, LargePanel, Count };
 
-// These planes run through gaps between the authored components of army_hq_1.
-// Test the entire triangle so the can keeps both end caps and the inset door.
-static HQPart HeadquartersPart(Vec3 a, Vec3 b, Vec3 c)
-{
-	if (std::max({a.y,b.y,c.y}) < .43f) return HQPart::Platform;
-	if (std::max({a.z,b.z,c.z}) < -4.6f) return HQPart::Mast;
-	if (std::min({a.x,b.x,c.x}) > 2.05f)
-		return std::min({a.z,b.z,c.z}) > 1.55f ? HQPart::SmallPanel : HQPart::LargePanel;
-	return HQPart::Can;
-}
-
 enum class BarracksPart : unsigned { Platform, Press, Hopper, LeftMold, Hose, TallStack, ShortStack, RightMold, Reservoir, Count };
-enum class DepotPart : unsigned { Platform, Motor, Nozzle, Blender, Melt, Tube, LeftPost, RightPost, Count };
-enum class GaragePart : unsigned { Platform, Pillars, Press, Count };
-
 // Join triangles by shared positions across UV seams before assigning
 // complete shells to machinery, breakaway parts or individual sandbags.
 std::vector<unsigned> MeshIslands(const MeshData& mesh)
@@ -151,64 +137,13 @@ std::vector<unsigned> MeshIslands(const MeshData& mesh)
 	return parent;
 }
 
-static std::vector<unsigned> MachineParts(const MeshData& mesh, Structure type)
-{
-	const auto root = MeshIslands(mesh);
-	const auto count = root.size();
-	struct Limits { float right=-100, top{}, front=100, bottom=100; };
-	std::vector<Limits> shells(count);
-	for (std::size_t i=0;i<mesh.indices.size();++i)
-	{
-		auto& box = shells[root[i/3]];
-		const auto [x,y,z] = mesh.vertices[mesh.indices[i]].position;
-		box.right = std::max(box.right,x);
-		box.top = std::max(box.top,y);
-		box.front = std::min(box.front,z);
-		box.bottom = std::min(box.bottom,y);
-	}
-	// Classify whole connected pieces once. The original single-node
-	// meshes have separate shells at the hinges and along the pipes.
-	std::vector<unsigned> parts(count);
-	for (unsigned i=0;i<count;++i)
-	{
-		const auto& box = shells[root[i]];
-		if (type==Structure::Barracks)
-		{
-			using enum BarracksPart;
-			parts[i] = unsigned(box.top<.45f ? Platform :
-				box.top>6 ? TallStack : box.top>5.3f ? ShortStack :
-				box.top>4 ? Hose : box.right>5 ? Hopper :
-				box.front< -1 ? (box.right< -3 ? LeftMold : RightMold) :
-				box.bottom>3.25f ? Reservoir : Press);
-		}
-		else if (type==Structure::Depot)
-		{
-			using enum DepotPart;
-			parts[i] = unsigned(box.top<.7f ? Platform : box.top>13 ? Tube :
-				box.front< -3 && box.right>0 && box.right<2 ? Nozzle :
-				box.bottom>5.2f && box.front>0 ? Melt :
-				box.top>11.5f ? Blender : box.top<4 ? Motor :
-				box.right<0 ? LeftPost : RightPost);
-		}
-		else
-		{
-			using enum GaragePart;
-			// The moving crossbar spans both guide rails (x up to 3.30).
-			// The fixed right pillar extends to x = 3.8.
-			parts[i] = unsigned(box.top<.6f ? Platform : box.right>0 && box.right<3.5f ? Press : Pillars);
-		}
-	}
-	return parts;
-}
-
 // Preserve the indexed vertices and share identical textures across all parts.
 // Each root doubles as a rigid joint during aiming and a fragment on destruction.
 static MeshData DefenseMesh(BuildingModel& model, const std::string& path)
 {
 	MeshData data;
-	for (auto root : {"base","mount","gun","second"})
+	for (auto root : {"base","mount","gun"})
 	{
-		if (model.islands==3 && model.structure!=Structure::Turret) break;
 		auto part = load_gltf(path.c_str(),{.load_normals=true,.load_textures=true,.root_node=root});
 		if (part.textures.size()!=1) throw std::runtime_error("Expected one texture per defense part");
 		if (!model.islands) data.bounds = part.bounds;
@@ -249,6 +184,15 @@ void BuildingModel::Load(Renderer3D& renderer, const std::string& path, Structur
 	structure = type;
 	if (type==Structure::Clinic || type==Structure::AmmoTent || type==Structure::Airfield)
 		marking = renderer.create_mesh(BuildingMark(type));
+	if (type==Structure::HQ || type==Structure::Garage || type==Structure::Barracks ||
+		type==Structure::Depot || type==Structure::Airfield || type==Structure::Turret)
+	{
+		LoadMachine(renderer,path);
+		if ((type==Structure::HQ && islands!=unsigned(HQPart::Count)) ||
+			(type==Structure::Barracks && islands!=unsigned(BarracksPart::Count)))
+			throw std::runtime_error("Missing breakaway component in "+path);
+		return;
+	}
 	if (Defense(type))
 	{
 		auto data = DefenseMesh(*this,path);
@@ -257,15 +201,6 @@ void BuildingModel::Load(Renderer3D& renderer, const std::string& path, Structur
 		return;
 	}
 	auto source = load_gltf(path.c_str(),{.load_normals=true,.load_textures=true});
-	// The depot GLB was normalized to one cell. Restore its 24-unit
-	// platform at the barracks scale, including the breakaway bounds.
-	if (type==Structure::Depot)
-	{
-		const float scale = 12.f/(source.bounds.max.x-source.bounds.min.x);
-		for (auto& v : source.vertices) v.position = v.position*scale;
-		source.bounds.min = source.bounds.min*scale;
-		source.bounds.max = source.bounds.max*scale;
-	}
 	MeshData data;
 	platform = source.bounds;
 	data.textures = std::move(source.textures);
@@ -273,8 +208,6 @@ void BuildingModel::Load(Renderer3D& renderer, const std::string& path, Structur
 	data.bounds = source.bounds;
 	// Keep materials in draw order. Each triangle follows one rigid body.
 	const auto middle = (source.bounds.min+source.bounds.max)*.5f;
-	const bool machine = type==Structure::Barracks || type==Structure::Depot || type==Structure::Garage;
-	const auto parts = machine ? MachineParts(source,type) : std::vector<unsigned>{};
 	std::array<bool,maxParts> used{};
 	std::array<unsigned,maxParts> groups{};
 	for (std::size_t face=0;face<source.indices.size();face+=3)
@@ -282,19 +215,13 @@ void BuildingModel::Load(Renderer3D& renderer, const std::string& path, Structur
 		const auto a = source.vertices[source.indices[face]].position;
 		const auto b = source.vertices[source.indices[face+1]].position;
 		const auto c = source.vertices[source.indices[face+2]].position;
-		unsigned sector;
-		if (type==Structure::HQ) sector = unsigned(HeadquartersPart(a,b,c));
-		else if (machine) sector = parts[face/3];
-		else
-		{
-			const auto center = (a+b+c)*(1.f/3)-middle;
-			sector = center.y>0 ? (center.x>0 ? 4u : 5u)+(center.z>0 && center.x<=0 ? 1u : 0u) :
-				(center.x>0 ? 2u : 0u)+(center.z>0 ? 1u : 0u);
-		}
+		const auto center = (a+b+c)*(1.f/3)-middle;
+		const unsigned sector = center.y>0 ? (center.x>0 ? 4u : 5u)+(center.z>0 && center.x<=0 ? 1u : 0u) :
+			(center.x>0 ? 2u : 0u)+(center.z>0 ? 1u : 0u);
 		if (!used[sector])
 		{
 			used[sector] = true;
-			groups[sector] = (type==Structure::HQ || machine) ? sector : islands;
+			groups[sector] = islands;
 			bounds[groups[sector]] = {a,a};
 			++islands;
 		}
@@ -313,12 +240,6 @@ void BuildingModel::Load(Renderer3D& renderer, const std::string& path, Structur
 			data.skin.push_back({{std::uint8_t(group)},{1.f}});
 		}
 	}
-	if (type==Structure::HQ && islands!=unsigned(HQPart::Count))
-		throw std::runtime_error("HQ mesh is missing a breakaway component");
-	if ((type==Structure::Barracks && islands!=unsigned(BarracksPart::Count)) ||
-		(type==Structure::Garage && islands!=unsigned(GaragePart::Count)) ||
-		(type==Structure::Depot && islands!=unsigned(DepotPart::Count)))
-		throw std::runtime_error("Missing machine parts in "+path);
 	const bool canvas = type==Structure::Clinic || type==Structure::AmmoTent;
 	mesh = CreateTeamMesh(renderer,data,canvas ? Paint::GreenCanvas : Paint::Materials);
 }
@@ -328,57 +249,17 @@ static Mat4 Orientation(unsigned facing)
 	return rotation_y(-float(facing+1)*std::numbers::pi_v<float>*.5f);
 }
 
-// The machine runs on the occupant's simulation clock. The same skin
-// palette handles movement here and individual fragments after destruction.
-static void MachinePose(Structure type, std::span<Mat4> parts, float tick)
-{
-	const auto smooth = [](float t) {
-		t = std::clamp(t,0.f,1.f);
-		return t*t*(3-2*t);
-	};
-	const auto hinge = [](Vec3 axis, float angle) {
-		return translation(axis)*rotation_y(angle)*translation(axis*-1);
-	};
-	if (type==Structure::Barracks)
-	{
-		using enum BarracksPart;
-		const float open = smooth(tick/15)*smooth((Passage::infantry-tick)/22);
-		parts[unsigned(LeftMold)] = hinge({-4.36f,0,.04f},.48f*open);
-		parts[unsigned(RightMold)] = hinge({-1.68f,0,.04f},-.5f*open);
-		parts[unsigned(Reservoir)] = translation({0,-1.6f*open,0});
-	}
-	else if (type==Structure::Garage)
-	{
-		// The press overshoots and settles before the return stroke.
-		const float lift = (smooth(tick/32)+.1f*smooth((tick-25)/11)*smooth((48-tick)/12))*
-			smooth((Passage::vehicle-tick)/25);
-		parts[unsigned(GaragePart::Press)] = translation({0,3.7f*lift,0});
-	}
-	else if (type==Structure::Depot)
-	{
-		using enum DepotPart;
-		const float t = tick-Passage::approach;
-		const float active = smooth(t/30)*smooth((Passage::unload-t)/30);
-		parts[unsigned(Nozzle)] = translation({0,-.9f*active,0})*
-			hinge({-.1f,0,-Passage::lane},active*1.57f);
-		parts[unsigned(Blender)] = hinge({-.1f,0,2.1f},active*.05f*std::sin(t*.53f));
-		parts[unsigned(Melt)] = parts[unsigned(Blender)]*hinge({0,0,2},active*.15f*t);
-	}
-}
-
 void BuildingModel::Draw(const DrawContext& context, Vec3 point, Color color,
-	unsigned facing, bool ghost, GunPose gun, float rise, float cycle) const
+	unsigned facing, bool ghost, GunPose gun, float rise, MachineTime time) const
 {
 	const float fade = ghost ? .375f : 0.f;
 	const auto root = translation(point)*Orientation(facing)*scaling({1,rise,1});
 	if (islands)
 	{
-		std::array<Mat4,maxParts> bind{};
-		if (cycle>0) MachinePose(structure,bind,cycle);
-		if (Defense(structure))
-			for (unsigned i=1;i<islands;++i) bind[i] = PartPose(i,gun);
+		Palette bind{};
+		Pose(bind,time,gun);
 		context.renderer.draw_lit(mesh,root,context.view_projection,context.eye,
-			context.light,color,true,context.fog,std::span(bind).first(islands),fade);
+			context.light,color,true,context.fog,std::span(bind).first(Joints()),fade);
 	}
 	if (marking && !ghost) context.DrawMesh(marking,root,{},false);
 }
@@ -440,7 +321,7 @@ static void RotateLaunch(DebrisPart& part, unsigned heading)
 	part.spin = rotate(part.spin);
 }
 
-void Map::Shatter(Vec3 point, Team team, Structure type, unsigned facing, int worth, GunPose gun, int cycle,
+void Map::Shatter(Vec3 point, Team team, Structure type, unsigned facing, int worth, GunPose gun, MachineTime time,
 	bool upgraded, WallGrid::Mask wall)
 {
 	const auto layout = wall ? std::optional<WallLayout>{std::in_place,yard,point,wall} : std::nullopt;
@@ -453,14 +334,22 @@ void Map::Shatter(Vec3 point, Team team, Structure type, unsigned facing, int wo
 	effect.building = &model;
 	effect.worth = worth;
 	effect.partCount = model.islands;
-	std::array<Mat4,BuildingModel::maxParts> pose{};
+	BuildingModel::Palette pose{};
 	if (type==Structure::Door)
 	{
 		const auto& clip = doorClips[0];
-		if (cycle>=Door::duration) std::copy_n(clip.frames.end()-Door::parts,Door::parts,pose.begin());
-		else clip.sample(clip.duration*float(cycle)/Door::duration,std::span(pose).first(Door::parts));
+		clip.sample_clamped(clip.duration*time.passage/Door::duration,std::span(pose).first(Door::parts));
 	}
-	else if (cycle) MachinePose(type,pose,float(cycle));
+	else model.Pose(pose,time,gun);
+	// Freeze moving details relative to their rigid parent at impact. Undo
+	// the parent's turn as well as its offset, including an aimed AA stand.
+	for (unsigned parent : model.attachments)
+	{
+		const auto detail = model.islands+effect.attachments.size();
+		const auto& m = pose[parent].values;
+		const Mat4 unturn{{m[0],m[4],m[8],0, m[1],m[5],m[9],0, m[2],m[6],m[10],0, 0,0,0,1}};
+		effect.attachments.push_back(unturn*translation(Offset(pose[parent])*-1)*pose[detail]);
+	}
 	std::array<DebrisPart,10> parts;
 	for (unsigned i=0;i<effect.partCount;++i)
 	{
@@ -492,7 +381,7 @@ void Map::Shatter(Vec3 point, Team team, Structure type, unsigned facing, int wo
 			part.spin = Scatter(debrisRandom,6.f);
 			continue;
 		}
-		part.pose = translation(point)*Orientation(facing)*pose[i]*model.PartPose(i,gun)*translation(center);
+		part.pose = translation(point)*Orientation(facing)*pose[i]*translation(center);
 		part.half_extent = (box.max-box.min)*.5f;
 		for (auto* extent : {&part.half_extent.x,&part.half_extent.y,&part.half_extent.z})
 			*extent = std::max(.08f,*extent);
@@ -709,10 +598,12 @@ void Remains::Draw(const Map& map, const DrawContext& context) const
 	{
 		if (building->islands)
 		{
-			std::array<Mat4,BuildingModel::maxParts> palette{};
+			BuildingModel::Palette palette{};
 			for (unsigned i=0;i<building->islands;++i) palette[i]=Pose(i,context.interpolation);
+			for (unsigned i=0;i<attachments.size();++i)
+				palette[building->islands+i] = palette[building->attachments[i]]*attachments[i];
 			context.renderer.draw_lit(building->mesh,{},context.view_projection,context.eye,context.light,
-				tint,false,context.fog,std::span(palette).first(building->islands),Dissolve());
+				tint,false,context.fog,std::span(palette).first(building->Joints()),Dissolve());
 		}
 		if (partCount>building->islands)
 			context.renderer.draw_lit(building->upgrade,Pose(building->islands,context.interpolation),context.view_projection,

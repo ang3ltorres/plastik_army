@@ -2126,6 +2126,99 @@ static void TopUp(Game& game)
 	assert(truck.haul.returning && !truck.haul.source && truck.cargo==12);
 }
 
+// Sample the same compact palettes used by the draw and debris paths.
+static void Machinery(Game& game)
+{
+	auto& m = game.mission;
+	m.participants = 15;
+	for (auto& body : m.map.tanks) body.actor->haul.automatic = false;
+	const auto pose = [&](Structure type, MachineTime time, GunPose gun = {}) {
+		BuildingModel::Palette result{};
+		m.map.structures[unsigned(type)].Pose(result,time,gun);
+		return result;
+	};
+	const auto delta = [](const simplegl::Mat4& a, const simplegl::Mat4& b) {
+		float d = 0;
+		for (unsigned i=0;i<16;++i) d = std::max(d,std::abs(a.values[i]-b.values[i]));
+		return d;
+	};
+	const auto& hq = m.map.structures[unsigned(Structure::HQ)];
+	assert(hq.Joints()==12 && hq.islands==5 && hq.attachments.size()==7);
+	const auto start = pose(Structure::HQ,{});
+	const auto wind = pose(Structure::HQ,{.seconds=.37f});
+	const auto flagLoop = pose(Structure::HQ,{.seconds=1.5f});
+	const auto pumpLoop = pose(Structure::HQ,{.seconds=1.f});
+	for (unsigned i=0;i<hq.islands;++i) assert(delta(start[i],wind[i])<.001f);
+	for (unsigned i=5;i<9;++i)
+	{
+		assert(delta(start[i],wind[i])>.02f);
+		assert(delta(start[i],flagLoop[i])<.001f);
+	}
+	for (unsigned i=9;i<12;++i) assert(delta(start[i],pumpLoop[i])<.001f);
+	assert(flagLoop[10].values[13]>1 && flagLoop[11].values[13]<-1);
+	assert(delta(start[9],flagLoop[9])>.5f);
+	const auto radar = pose(Structure::Airfield,{.seconds=1.25f});
+	assert(radar[2].values[0]<-.99f && delta(radar[1],{})<.001f);
+	const auto aa = pose(Structure::Turret,{.fire=.32f});
+	assert(aa[2].values[14]>.4f && aa[3].values[14]>.4f && delta(aa[1],{})<.001f);
+
+	// Reservoir drain and mold travel meet at delivery. Neither mold can
+	// wrap back to its first frame while the unit is still inside.
+	for (auto type : {Structure::Garage,Structure::Barracks})
+	{
+		const bool garage = type==Structure::Garage;
+		const auto full = pose(type,{.progress=1});
+		const auto opening = pose(type,{.passage=0});
+		const auto hold = pose(type,{.passage=garage ? 69.f : 29.f});
+		const auto end = pose(type,{.passage=float(garage ? Passage::vehicle : Passage::infantry)});
+		assert(full[garage ? 3 : 8].values[13]<-.8f);
+		assert(garage ? hold[2].values[13]>3.6f : hold[3].values[2]*hold[7].values[2]<-.1f);
+		for (unsigned i=0;i<m.map.structures[unsigned(type)].Joints();++i)
+		{
+			assert(delta(full[i],opening[i])<.002f);
+			assert(delta(end[i],{})<.002f);
+		}
+	}
+
+	// Break at a nontrivial frame, preserving the local poses including
+	// the AA gun's rotating parent and the flag's full chain of folds.
+	const MachineTime moment{.seconds=.37f,.passage=44,.fire=.32f};
+	const GunPose gun{.83f,.28f};
+	for (auto type : {Structure::HQ,Structure::Garage,Structure::Turret})
+	{
+		m.map.Shatter({0,0,96},Team::Green,type,3,0,gun,moment);
+		const auto& debris = m.map.remains.back();
+		const auto& rig = *debris.building;
+		const auto live = pose(type,moment,gun);
+		assert(debris.attachments.size()==rig.attachments.size());
+		for (unsigned i=0;i<rig.attachments.size();++i)
+		{
+			const auto frozen = debris.Pose(rig.attachments[i],1)*debris.attachments[i];
+			assert(delta(frozen,simplegl::translation({0,0,96})*live[rig.islands+i])<.003f);
+		}
+	}
+	m.map.remains.clear();
+	m.map.explosions.clear();
+
+	Plastik balance(m);
+	auto& truck = *m.roster[3].tank;
+	truck.cargo = Tank::capacity;
+	auto& army = m.armies[0];
+	army.plastik -= truck.cargo;
+	m.Dispatch(0,8,0,0);
+	int transfer = 0;
+	for (int i=0;i<800 && !army.trips;++i)
+	{
+		Step(game,1);
+		if (!truck.haul.progress || truck.haul.progress>Passage::suctionEnd) continue;
+		const auto d = truck.haul.beam-truck.CargoPoint(1);
+		assert(d.y>.2f && std::hypot(d.x,d.z)<.6f);
+		if (++transfer==60) game.Draw();
+	}
+	assert(transfer==Passage::suctionEnd && army.trips==1 && army.delivered==Tank::capacity);
+	balance.Check(m);
+}
+
 // Exercise real 60 Hz movement here. The other production fixtures skip
 // directly to the end of the exit animation.
 static void Passages(Game& game)
@@ -3913,6 +4006,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="extraction") Extraction(game);
 	else if (name=="priority") PickupPriority(game);
 	else if (name=="topup") TopUp(game);
+	else if (name=="machinery") Machinery(game);
 	else if (name=="passages") Passages(game);
 	else if (name=="lane") LoadingLane(game);
 	else if (name=="driving") DriveDepot(game);
