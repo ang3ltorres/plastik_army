@@ -456,3 +456,9 @@ Physical debris was the largest CPU spike. Jolt now uses a small worker pool dur
 Grouped repeated models, HUD elements and particles. Kept original terrain index order after a spatial reorder changed overlapping geometry. The 1080p fleet draw count fell from 2,324 to 502 and median GPU elapsed time from 1.936 to 0.470 ms. The 64-explosion case fell from 2,008 to 405 draws. Smoke remains sorted. The largest additive blending difference was three channel levels.
 
 Verified all 77 Release scenarios, 20 Debug scenarios, both eight-peer LAN tests and five library tests. Replayed 48,050 ticks against the original checksums. All 25 full AI matches produced the same summary as the last access sweep. The game rules and LAN command format are unchanged. The first gameplay frame and shader startup remain separate from the warmed measurements.
+
+## Additional profiling and solo speed control
+
+Ran 26 more paired stress workloads, including placement, rapid redirects and 4K rendering. See [the follow-up measurements](PERFORMANCE.md#follow-up-stress-tests) for the costs, caveats and discarded vehicle experiment. All 25 commander matches repeated the same team summaries and conserved 12,720 PLASTIK.
+
+Added seven solo speeds behind --cheats. F3 offers direct selection and minus/plus work during possession. Camera input retains real time while mission ticks and soldier animations follow game time. Tested all rates, keyboard limits, normal play, host and client restrictions, both eight-peer LAN exercises and the 720p menu.

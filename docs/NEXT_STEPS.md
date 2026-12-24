@@ -1,6 +1,6 @@
 # Next session
 
-For performance work start with [the paired Linux results](PERFORMANCE.md) and the [muted benchmark commands](TESTING.md#cpu-and-gpu-stress-tests). Rebuild both projects together. Repeat `play fleet combat --orbit` and `draw bursts fp` on an idle GPU to check the long tail without desktop contention. Check a cold first firefight separately because the benchmark warms up shaders. Sample Jolt contacts on a low core count CPU before changing the worker threshold. Keep 60 Hz mission checksums, owner-only diagonal access and sorted smoke intact.
+Start with [the follow-up performance results](PERFORMANCE.md#follow-up-stress-tests) and [muted test commands](TESTING.md#cpu-and-gpu-stress-tests). Repeat the 4K and wall-view tail measurements on an idle GPU. Check a 5× full match under --cheats, including rapid Tab changes. Use the speed test and both LAN scripts after timing changes. Preserve fixed 60 Hz simulation and replay checksums. Skipping parked vehicle updates diverged at tick 8,576.
 
 For commander access changes, run `encircled`, `diamond`, `blockade`, `breakout`, `shortcut` and `flanks`. Then test a second ring outside the first and a dozer trapped separately from its HQ. The current planner looks for one crossing between the base and the outside road. Nested enclosures and isolated outposts need separate evaluation. Compare hauler trip times after disrupting the crew halfway through construction.
 

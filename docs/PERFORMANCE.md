@@ -103,3 +103,28 @@ The Debug formation test used 600 ticks. Its median fell from 10.386 to 1.974 ms
 - All 77 Release mission cases, 20 targeted Debug cases and all five simplegl tests passed. Both eight-peer loopback exercises completed. The 25 full AI matches across five difficulties matched the previous per-team CSV and conserved 12,720 PLASTIK.
 - The previous and current builds produced identical mission checksums for 48,050 ticks across battle, orders, fleet, combat and mass casualties. A separate check of physical debris transforms across 295 ticks matched in three worker-pool runs.
 - Of 31 fixed and rotated 1080p camera comparisons, 29 matched byte for byte. One zoom view and one first-person angle had a one-level channel difference on 1 and 17 pixels respectively. In seven additional explosion frames the largest change was three levels from additive blending order. The shader specialization introduced no further differences in those seven frames.
+
+## Follow-up stress tests
+
+The [26 additional comparisons](performance-followup-linux.csv) start at game `de26023` and simplegl `3316d7d`. The optimized game runtime is `a037268` with simplegl `e422cb9`. Later benchmark changes add the new workloads. Each figure is the median of three alternating trials per version on the machine above. Desktop load declined during the session, so compare each pair within this table. The speed selector was added after these measurements. No game speed multiplier was active.
+
+| Release workload at 1080p | Measurement in ms | Before | After |
+| --- | --- | ---: | ---: |
+| Full infantry rosters | Median tick | 0.660 | 0.555 |
+| Four formation orders | Median tick | 1.053 | 0.916 |
+| Reversals every 15 ticks | p95 tick | 1.542 | 1.018 |
+| Two firefights | Median tick | 1.910 | 1.701 |
+| Long wall preview | Median draw CPU | 0.756 | 0.660 |
+| 64 explosions | Median GPU elapsed | 0.459 | 0.295 |
+| Vehicle fleet | Median GPU elapsed | 0.465 | 0.376 |
+| Full infantry rosters | Median GPU elapsed | 0.393 | 0.325 |
+
+The full-roster CPU profile put about 28% of samples in three Jolt terrain and triangle contact routines. Seven frequently used Jolt files now use GCC speed optimization in Release. The rest retain the size settings. Together the follow-up changes grew the local Release executable from 3,676,024 to 3,737,984 bytes before the speed controls. Restricting the casualty test process to four cores gave mean ticks of 2.85–2.98 ms with workers and 8.18–9.35 ms serially. With one core both took about 8.4 ms.
+
+The renderer caps its lit instance scratch allocation at 32 KiB, adapting to the device uniform limit. Full armies went from 556 to 223 calls. Fleet calls fell from 502 to 250 and synchronized blasts from 405 to 189, with the same triangle counts. A forced 256-vector limit restored the small batches. We also reused driver palettes, turret transforms and adjacent grid intersections. The reduction in calls mostly helped GPU elapsed time and total process CPU. Draw-thread time alone was nearly unchanged on several scenes.
+
+The first-person GPU median stayed at 0.155 ms. At 4K the fleet and explosions remained near 1.0 and 1.1 ms respectively. Some tail times increased, including the 1080p explosion GPU p95 from 0.677 to 1.267 ms. The fixed wall view improved its GPU median but mean wall time rose from 0.417 to 0.488 ms. Recheck on an idle desktop. These are hidden frames without presentation or a frame cap.
+
+First-use tests separated loading from rendering. In five launches per condition the original briefing took roughly 19–21 ms with the Mesa cache and 34–51 ms with shader caching disabled. The `startup` mode now exposes these stalls. Four extra seeds of 1,500 rapid-order ticks each stayed within 16.67 ms.
+
+Skipping apparently stationary vehicle updates changed the AI replay at tick 8,576. Removing that experiment restored all 48,050 checksums. All 31 fixed and orbit views and 16 additional UI and vehicle captures matched exactly. Seven separate explosion comparisons differed by at most three 8-bit channel levels from additive blending order.
