@@ -3367,6 +3367,26 @@ static void VehicleMotion(Game& game)
 		const float stopped = v.phase;
 		drive(0,12);
 		assert(v.phase==stopped && v.moving==0 && PoseDelta(v.PartTransforms(1)[0],v.Hull(1))<.001f);
+		if (v.Collector())
+		{
+			const auto rest = v.PartTransforms(1)[1];
+			v.RememberPose();
+			v.tipping = .12f;
+			assert(PoseDelta(rest,v.PartTransforms(0)[1])<.0001f);
+			const auto midway = v.PartTransforms(.5f)[1];
+			assert(PoseDelta(rest,midway)>.02f && PoseDelta(midway,v.PartTransforms(1)[1])>.02f);
+		}
+		if (kind==VehicleKind::Jeep)
+		{
+			const auto straight = v.WheelPose(1);
+			path.previous_heading = path.heading;
+			path.heading += .05f;
+			v.Update(1.f/60);
+			const auto midway = v.WheelPose(.5f);
+			assert(PoseDelta(straight[0],v.WheelPose(0)[0])<.0001f);
+			assert(PoseDelta(straight[0],midway[0])>.01f && PoseDelta(midway[0],v.WheelPose(1)[0])>.01f);
+			assert(PoseDelta(straight[2],midway[2])<.0001f);
+		}
 	}
 
 	// The original helicopter rocks once and spins both rotors twice per
@@ -3387,6 +3407,20 @@ static void VehicleMotion(Game& game)
 		if (tick==60)
 			for (unsigned i=0;i<3;++i) assert(PoseDelta(pose[i],initial[i])<.002f);
 		assert(sight.origin==heli.Shell().origin && sight.direction==heli.Shell().direction);
+	}
+	// At 0.2x there are five draws per physics step. A propeller must
+	// keep turning between them, including when its angle wraps.
+	const auto runway = pad+Vec3{17,6,0};
+	auto& plane = *m.Deploy(0,{VehicleKind::Plane},runway,runway)->tank;
+	auto previous = plane.PartTransforms(1)[1];
+	for (int tick=0;tick<30;++tick)
+	{
+		plane.Update(1.f/60);
+		assert(PoseDelta(previous,plane.PartTransforms(0)[1])<.0001f);
+		const auto middle = plane.PartTransforms(.5f)[1];
+		assert(PoseDelta(previous,middle)>.1f);
+		previous = plane.PartTransforms(1)[1];
+		assert(PoseDelta(previous,middle)>.1f);
 	}
 	game.Draw();
 }
@@ -3416,8 +3450,10 @@ static void Recoil(Game& game)
 			auto shot = tank.AimCannon(heading,.03f,true,false);
 			assert(shot && tank.mount && !tank.AimCannon(heading,.03f,true,false));
 			float recoil = 0, travel = 0, stroke = 0, rocking = 0;
+			auto lastBarrel = tank.PartTransforms(1)[tank.BarrelIndex()];
 			for (int i=0;i<150;++i)
 			{
+				tank.RememberPose();
 				tank.Update(1.f/60);
 				map.UpdateCollisions();
 				map.Step(m.pilots);
@@ -3428,6 +3464,9 @@ static void Recoil(Game& game)
 				const auto ray = tank.Shell();
 				const auto poses = tank.PartTransforms(1);
 				const auto& cannon = poses[tank.BarrelIndex()];
+				if (i<25 && (kind==VehicleKind::Tank || kind==VehicleKind::Halftrack))
+					assert(PoseDelta(lastBarrel,tank.PartTransforms(0)[tank.BarrelIndex()])<.001f);
+				lastBarrel = cannon;
 				assert(length(at(cannon,tank.parts.muzzle)-ray.origin)<.001f);
 				assert(std::abs(1-length(ray.direction))<.001f);
 				stroke = std::max(stroke,dot(shot->origin-ray.origin,shot->direction));

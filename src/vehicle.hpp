@@ -81,14 +81,13 @@ public:
 	[[nodiscard]] simplegl::Mat4 Hull(float interpolation) const;
 	VehicleKind kind;
 	const VehicleSpec& spec;
-	float rotor{};
-	float roll{}, previousRoll{}, steering{};
-	// The movement phase follows actual travel. Let motor-driven parts
-	// settle into the bind pose when the wheels or tracks come to a stop.
+	float roll{}, previousRoll{}, steering{}, previousSteering{};
+	// Ground rigs cycle with travel. Aircraft use elapsed time for their
+	// rotors and propellers, including while hovering or parked with crew.
 	float phase{}, previousPhase{}, moving{}, previousMoving{};
 	int cargo{}, nextMine{}, fuse{};
 	static constexpr int capacity = 100;
-	float tipping{};
+	float tipping{}, previousTipping{};
 	struct Haul
 	{
 		// Positive IDs are fixed yard props. Negative IDs identify settled wrecks.
@@ -129,10 +128,11 @@ public:
 	void Draw(const DrawContext& context) const override;
 
 	[[nodiscard]] TankModel::Palette PartTransforms(float interpolation) const;
+	void RememberPose();
 	void Damage(int amount);
 	[[nodiscard]] std::optional<Shot> AimCannon(float yaw, float elevation, bool fire, bool reload_requested);
 	[[nodiscard]] unsigned BarrelIndex() const { return kind==VehicleKind::Huey ? 3u : 2u; }
-	[[nodiscard]] simplegl::Mat4 BarrelPose(const simplegl::Mat4& sweep) const;
+	[[nodiscard]] simplegl::Mat4 BarrelPose(const simplegl::Mat4& sweep, float interpolation) const;
 	[[nodiscard]] Shot Shell() const;
 
 	Team attacker{};
@@ -141,8 +141,8 @@ public:
 	int shells = 12, magazines = reserves;
 	void Reload();
 	float reload{};
-	float cooldown{};
-	float pitch{}, turret_yaw{}, previous_yaw{};
+	float cooldown{}, previousCooldown{};
+	float pitch{}, previousPitch{}, turret_yaw{}, previous_yaw{};
 
 	std::array<std::size_t,2> colliders{};
 	const TankModel& parts;

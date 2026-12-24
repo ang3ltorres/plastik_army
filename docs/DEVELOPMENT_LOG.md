@@ -524,3 +524,9 @@ Compared clean strides with firing strides for all eight armed roles. Leg matric
 Previewed extra local clips for the three roster members with suitable gestures. Grunts come to attention, Sarge can wave and Scorch gestures with his free hand. A single click alternates between two responses per role. They use the mission clock without adding LAN orders or changing the shared random stream. Original jump sequences displaced a soldier by several metres and wounded sequences ended on the ground. Kept the existing movement and ragdoll controls for these situations.
 
 The SDL mouse regression checks Sarge's response, a repeat click and a switch to first person. Verified six responses in the pose tests and inspected the staged squad footage. All 34 exports reproduced the installed assets byte for byte at five destinations. Both builds passed all 83 scenarios, simplegl passed five suites, and the eight clients in each loopback exercise agreed through ticks 7,201 and 4,801 respectively. Rechecked the normal muted launcher, briefing, strategic view, Sarge, pause and resume.
+
+## 2026-12-24 · Between simulation ticks
+
+Reproduced jumps at the frame boundary in the propeller and gun recoil and a lost fractional tick when pausing. At 0.2× speed on a 60 Hz screen, five frames share each simulation step. Interpolate steering, pitch, recoil, bed lift and the propeller over that step. Pausing keeps the fractional tick. The firing and collision paths continue to use the exact end pose.
+
+The speed, motors and recoil regressions failed before the fix and passed afterward. Checked intermediate rendered angles through a propeller wrap, the first 25 frames of each gun stroke straight ahead and across the hull, both front and rear wheel behavior, the tipping tray, missile alignment, optics and siege controls.

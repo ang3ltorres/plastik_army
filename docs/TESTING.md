@@ -75,7 +75,7 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | Cases | What they cover |
 | --- | --- |
 | core, camera, controls, debug, colors | Mission loop, camera transitions, construction and queue clicks, refunds, rendering and team paint |
-| speed | All seven F3 speeds over 60 input frames each, shortcut limits, possession, HUD rendering, normal mode and the host and join restrictions |
+| speed | All seven F3 speeds over 60 input frames each, pausing between ticks, shortcut limits, possession, HUD rendering, normal mode and the host and join restrictions |
 | crew, shop, manual, sights, defenses, arsenal | Deployment, boarding, sight alignment, automatic and manual defenses, weapons and flight |
 | formation, pursuit, traffic, limits, full | Shared routing, moving focus, blocked lanes, roster reservations and 256 soldiers |
 | destruction, demolition, salvage | Projectiles outliving vehicles, part motion, physics release, merging, five nearby depots, value and building loss |
@@ -124,8 +124,8 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | spill | Destroy a full truck, recover its 145 plastik in two trips, then check a partial wreck merging into an existing pile |
 | salvageai | A poor Gray commander crosses past 14 guards, recovers a full load at Blue and banks it intact. Also checks a sealed road, explicit collection, player priority, adequate funds and all 12,720 PLASTIK every tick |
 | hauling, recovery, mines | Finite collection, danger and replacement, upgrades and mine detection |
-| motors | Exercise forward, reverse and stalled movement on five vehicle rigs. Compare Dumdum’s arm poses across destruction and both helicopter rotors through a complete cycle with a fixed sight |
-| recoil, arcs, effects, audio | Jolt impulse response, forward and broadside gun travel, muzzle alignment, return to rest, impact lifetime, effect cleanup and offline sample mixing |
+| motors | Exercise forward, reverse and stalled movement on five vehicle rigs, front-wheel steering, the tipping bed, Dumdum’s arm poses across destruction, a complete rotor cycle and intermediate propeller angles |
+| recoil, arcs, effects, audio | Jolt impulse response, forward and broadside recoil across frame boundaries, muzzle alignment, return to rest, impact lifetime, effect cleanup and offline sample mixing |
 
 The `battle`, `idle` and `attack` modes print a breakdown at launch and finish. Each checks the total after every 60 Hz step and aborts with both counts on the first change. The dedicated `conservation` case pins the initial values to this yard. For a longer run, link once with the conservation command above, then reuse the resulting executable from its build directory.
 

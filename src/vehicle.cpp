@@ -192,6 +192,15 @@ simplegl::Mat4 Tank::Hull(float interpolation) const
 	return frame*simplegl::translation(pivot)*pose*simplegl::translation(pivot*-1);
 }
 
+// The mission can steer the turret or raise a truck bed before Update.
+// Keep the old pose for intermediate frames. Physics always uses the new one.
+void Tank::RememberPose()
+{
+	previous_yaw = turret_yaw;
+	previousPitch = pitch;
+	previousTipping = tipping;
+}
+
 void Tank::Update(float seconds)
 {
 	if (patrol.position!=patrol.previous || patrol.previous_heading!=patrol.heading || previousSlope!=slope)
@@ -208,6 +217,7 @@ void Tank::Update(float seconds)
 		}
 	}
 	if (reload > 0 && (reload -= seconds) <= 0) { shells = spec.capacity; reload = 0; }
+	previousCooldown = cooldown;
 	cooldown = std::max(0.f, cooldown-seconds);
 	if (!armor) return;
 	previousPhase = phase;
@@ -216,11 +226,12 @@ void Tank::Update(float seconds)
 		if (crew[0])
 		{
 			if (kind==VehicleKind::Huey) phase = std::remainder(phase+seconds,parts.motion.duration);
-			else rotor = std::remainder(rotor+seconds*20,full_turn);
+			else phase = std::remainder(phase+seconds*20,full_turn);
 		}
 		return;
 	}
 	previousRoll = roll;
+	previousSteering = steering;
 	previousMoving = moving;
 	if (crew[0] || Remote())
 	{
@@ -248,7 +259,7 @@ std::array<simplegl::Mat4,4> Tank::WheelPose(float interpolation) const
 	std::array<simplegl::Mat4,4> pose;
 	const float angle = previousRoll+std::remainder(roll-previousRoll,full_turn)*interpolation;
 	const auto spin = simplegl::rotation_x(-angle);
-	const auto steer = simplegl::rotation_y(steering)*spin;
+	const auto steer = simplegl::rotation_y(std::lerp(previousSteering,steering,interpolation))*spin;
 	for (unsigned i=0;i<pose.size();++i)
 		pose[i] = simplegl::translation(parts.hub[i])*(i<2 ? steer : spin)*simplegl::translation(parts.hub[i]*-1);
 	return pose;
@@ -277,7 +288,6 @@ void Tank::Reload()
 std::optional<Shot> Tank::AimCannon(float yaw, float elevation, bool fire, bool reload_requested)
 {
 	if (!crew[0] || !armor || !Armed()) return {};
-	previous_yaw = turret_yaw;
 	turret_yaw = std::remainder(yaw-patrol.heading,full_turn);
 	if (slope!=simplegl::Vec3{})
 	{
@@ -297,7 +307,7 @@ std::optional<Shot> Tank::AimCannon(float yaw, float elevation, bool fire, bool 
 	// The half-track clip contains two distinct kicks. Alternate halves
 	// per accepted shot, even if the crew reloads while the gun is cycling.
 	if (kind==VehicleKind::Halftrack) phase = shells%2 ? 0.f : .5f;
-	cooldown = spec.interval;
+	previousCooldown = cooldown = spec.interval;
 	const float kick = kind==VehicleKind::Tank ? 9400.f : kind==VehicleKind::Jeep ? 510.f : 620.f;
 	Impulse(shot.direction*-kick,shot.origin);
 	return shot;
@@ -314,10 +324,11 @@ static simplegl::Mat4 TurretSweep(const simplegl::Mat4& hull, simplegl::Vec3 piv
 	return hull*simplegl::translation(pivot)*simplegl::rotation_y(yaw)*simplegl::translation(pivot*-1.f);
 }
 
-simplegl::Mat4 Tank::BarrelPose(const simplegl::Mat4& sweep) const
+simplegl::Mat4 Tank::BarrelPose(const simplegl::Mat4& sweep, float interpolation) const
 {
+	const float elevation = std::lerp(previousPitch,pitch,interpolation);
 	return sweep * parts.cannon_rest * simplegl::translation(parts.cannon_pivot)
-		* simplegl::rotation_x(pitch) * simplegl::translation(parts.cannon_pivot * -1.0f);
+		* simplegl::rotation_x(elevation) * simplegl::translation(parts.cannon_pivot * -1.0f);
 }
 
 void Tank::Fly(float seconds, float climb, float floor)
@@ -389,6 +400,7 @@ TankModel::Palette Tank::PartTransforms(float interpolation) const
 	const auto hull = Hull(interpolation);
 	if (kind==VehicleKind::Plane)
 	{
+		const float rotor = previousPhase+std::remainder(phase-previousPhase,full_turn)*interpolation;
 		const float c = std::cos(rotor), s = std::sin(rotor);
 		const Mat4 spin{{c,s,0,0, -s,c,0,0, 0,0,1,0, 0,0,0,1}};
 		const Vec3 hub{0,parts.turret_center.y,0};
@@ -403,8 +415,8 @@ TankModel::Palette Tank::PartTransforms(float interpolation) const
 	if (kind==VehicleKind::Tank || kind==VehicleKind::Halftrack)
 	{
 		const auto sweep = TurretSweep(hull,parts.turret_pivot,yaw);
-		const auto barrel = BarrelPose(sweep);
-		const float elapsed = spec.interval-cooldown;
+		const auto barrel = BarrelPose(sweep,interpolation);
+		const float elapsed = spec.interval-std::lerp(previousCooldown,cooldown,interpolation);
 		const float duration = std::min(clip.duration,spec.interval);
 		// Keep the exact firing transform on the first tick and between
 		// shots. Resting vehicles skip sampling and all three products.
@@ -435,10 +447,11 @@ TankModel::Palette Tank::PartTransforms(float interpolation) const
 		}
 	}
 	else std::ranges::fill(joints,hull);
-	if (Collector() && tipping>0)
+	if (Collector() && (tipping>0 || previousTipping>0))
 	{
 		const Vec3 hinge{0,2.15f,2.25f};
-		pose[1] = pose[1]*translation(hinge)*rotation_x(tipping)*translation(hinge*-1);
+		const float lift = std::lerp(previousTipping,tipping,interpolation);
+		pose[1] = pose[1]*translation(hinge)*rotation_x(lift)*translation(hinge*-1);
 	}
 	if (flying || kind==VehicleKind::Jeep)
 	{
@@ -446,7 +459,7 @@ TankModel::Palette Tank::PartTransforms(float interpolation) const
 		// Both the optic and the physical shot use this same barrel matrix.
 		const auto sweep = TurretSweep(hull,parts.turret_pivot,yaw);
 		if (!flying) pose[1] = sweep;
-		pose[BarrelIndex()] = BarrelPose(sweep);
+		pose[BarrelIndex()] = BarrelPose(sweep,interpolation);
 	}
 	return pose;
 }

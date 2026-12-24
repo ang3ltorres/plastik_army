@@ -1010,6 +1010,14 @@ static void speedControls(Game& game)
 	game.multiplayer.mode = Multiplayer::Mode::Offline;
 	game.cheats = false;
 	assert(game.GameSpeed()==1);
+	// Pausing partway between two ticks must keep the exact same pose.
+	const double remainder = game.accumulated;
+	const auto before = game.mission.ticks;
+	assert(remainder>0);
+	key(SDL_SCANCODE_ESCAPE);
+	assert(game.mission.phase==Mission::Phase::Paused && game.Update());
+	assert(game.mission.ticks==before && game.accumulated==remainder);
+	key(SDL_SCANCODE_ESCAPE);
 	std::puts("Seven fixed-step game speeds, shortcuts, normal mode and LAN lockout passed");
 }
 
@@ -1452,7 +1460,7 @@ static void planeMissiles(Game& game)
 	for (float angle : {0.f,1.37f,3.14f,4.9f})
 	{
 		plane.patrol.heading = plane.patrol.previous_heading = angle;
-		plane.rotor = angle;
+		plane.phase = angle;
 		const auto pose = plane.PartTransforms(1);
 		const auto axis = simplegl::translation({0,hub.y,-hub.z});
 		const auto fixed = pose[0]*axis, spinning = pose[1]*axis;

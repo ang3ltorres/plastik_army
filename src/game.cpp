@@ -137,7 +137,8 @@ bool Game::Update()
 	if (minimized) SDL_Delay(16);
 	if (mission.phase!=Mission::Phase::Live)
 	{
-		accumulated = 0;
+		// Keep the fractional tick so pausing freezes the frame on screen.
+		// frame_start still advances, so resuming adds no time spent paused.
 		multiplayer.Publish(*this);
 		return true;
 	}

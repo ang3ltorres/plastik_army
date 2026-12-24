@@ -62,7 +62,7 @@ void Mission::SetCrew(SquadMember& member, Tank* tank)
 		{
 			parked->patrol.previous = parked->patrol.target = parked->patrol.position;
 			parked->patrol.previous_heading = parked->patrol.heading;
-			parked->previous_yaw = parked->turret_yaw;
+			parked->RememberPose();
 		}
 	}
 	member.tank = tank;
