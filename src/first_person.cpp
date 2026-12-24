@@ -11,7 +11,7 @@ using namespace simplegl;
 void Uniform::Split(Renderer3D& renderer, const MeshData& source, std::span<const std::string> joints,
 	std::span<const Mat4> seated, bool captain)
 {
-	enum Part { Torso, Arms, Gear, Head, Shell, Foliage };
+	enum Part { Torso, Arms, Gear, Head, Foliage };
 	std::vector<Part> labels;
 	std::array<Vec3,max_skin_joints> centers{};
 	std::array<unsigned,max_skin_joints> counts{};
@@ -29,8 +29,7 @@ void Uniform::Split(Renderer3D& renderer, const MeshData& source, std::span<cons
 		else if (name.ends_with("_clav") || name.ends_with("_should") ||
 			name.ends_with("_elbow") || name.ends_with("_wrist"))
 			labels.push_back(Arms);
-		// The mortar's spare shell travels with the specialist's left hand.
-		else labels.push_back(name=="army_shell02" ? Shell : Gear);
+		else labels.push_back(Gear);
 	}
 	std::array<Vec3,10> centersByRegion{};
 	// Kneeling and prone firing clips place the shoulders high above the
@@ -77,8 +76,7 @@ void Uniform::Split(Renderer3D& renderer, const MeshData& source, std::span<cons
 				{
 					head |= labels[j]==Head || labels[j]==Foliage;
 					// Stow the sniper's leaf under the jeep canopy.
-					equipment += labels[j]==Gear || (view!=PartView::Gear && labels[j]==Shell) ||
-						(view==PartView::Driver && labels[j]==Foliage);
+					equipment += labels[j]==Gear || (view==PartView::Driver && labels[j]==Foliage);
 					arms += labels[j]==Arms;
 				}
 				if (view==PartView::Body && (head || equipment || arms>=2)) continue;
@@ -102,10 +100,9 @@ void Uniform::Split(Renderer3D& renderer, const MeshData& source, std::span<cons
 			if (part.indices.size()>start)
 				part.draw_ranges.push_back({start,part.indices.size()-start,batch.texture,batch.alpha_cutoff});
 		}
-		// These poses stay fixed relative to their moving seat or wrist.
-		// Bake them once so every copy needs just its model transform.
+		// Drivers stay fixed relative to their seat. Keep weapon joints
+		// animated so the mortar stand unfolds and the spare shell moves.
 		if (view==PartView::Driver) bake_pose(part,seated);
-		else if (view==PartView::Gear) bake_pose(part,Bind());
 		auto piece = renderer.create_mesh(part,&mesh);
 		piece.set_tint_mask(TintMask::vertex_alpha);
 		return piece;
@@ -118,7 +115,7 @@ void Uniform::Split(Renderer3D& renderer, const MeshData& source, std::span<cons
 		unarmed = portion(PartView::Unarmed);
 		emptyHands = portion(PartView::EmptyHands);
 	}
-	else gear = portion(PartView::Gear);
+	else if (fire.joint_count) gear = portion(PartView::Gear);
 }
 
 struct Grip

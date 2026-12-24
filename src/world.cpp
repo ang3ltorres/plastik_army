@@ -4,6 +4,13 @@
 #include <cmath>
 #include <numbers>
 
+simplegl::Mat4 RelativePose(const simplegl::Mat4& parent, const simplegl::Mat4& child)
+{
+	const auto& m = parent.values;
+	const simplegl::Mat4 unturn{{m[0],m[4],m[8],0, m[1],m[5],m[9],0, m[2],m[6],m[10],0, 0,0,0,1}};
+	return unturn*simplegl::translation({-m[12],-m[13],-m[14]})*child;
+}
+
 // The aircraft, tents and hill flag were scenery. They have fixed green paint and
 // markings in one texture, with no team slots. Extract only the green
 // pigment before mip generation. Preserve the roundels, glass and dirt.

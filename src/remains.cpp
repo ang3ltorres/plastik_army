@@ -15,14 +15,6 @@ static Vec3 Offset(const Mat4& matrix)
 	return {m[12],m[13],m[14]};
 }
 
-// Freeze moving details relative to their rigid parent at the moment of impact.
-static Mat4 Attachment(const Mat4& parent, const Mat4& detail)
-{
-	const auto& m = parent.values;
-	const Mat4 unturn{{m[0],m[4],m[8],0, m[1],m[5],m[9],0, m[2],m[6],m[10],0, 0,0,0,1}};
-	return unturn*translation(Offset(parent)*-1)*detail;
-}
-
 static float Roll(std::minstd_rand& random, float low, float high)
 {
 	return std::uniform_real_distribution<float>(low,high)(random);
@@ -101,7 +93,7 @@ void Map::Wreck(const Tank& vehicle)
 	// not shift that body's landing point or change a truck's next trip.
 	const auto chassis = vehicle.Hull(1);
 	for (unsigned i=3;i<vehicle.parts.motion.joint_count;++i)
-		effect.attachments.push_back(Attachment(matrices[0],matrices[i]));
+		effect.attachments.push_back(RelativePose(matrices[0],matrices[i]));
 	std::array<DebrisPart,3> parts;
 	const float angle = Roll(debrisRandom,0,2*std::numbers::pi_v<float>);
 	const Vec3 outward{std::cos(angle),0,std::sin(angle)};
@@ -121,7 +113,7 @@ void Map::Wreck(const Tank& vehicle)
 		effect.transforms[i] = scaling({scale,scale,scale})*translation(center*-1);
 	}
 	// Freeze the visible chassis at its exact animation frame on impact.
-	effect.transforms[0] = effect.transforms[0]*Attachment(chassis,matrices[0]);
+	effect.transforms[0] = effect.transforms[0]*RelativePose(chassis,matrices[0]);
 	effect.bodies = std::make_unique<Debris>(physics,parts);
 	remains.push_back(std::move(effect));
 }
@@ -360,7 +352,7 @@ void Map::Shatter(Vec3 point, Team team, Structure type, unsigned facing, int wo
 	for (unsigned parent : model.attachments)
 	{
 		const auto detail = model.islands+effect.attachments.size();
-		effect.attachments.push_back(Attachment(pose[parent],pose[detail]));
+		effect.attachments.push_back(RelativePose(pose[parent],pose[detail]));
 	}
 	std::array<DebrisPart,10> parts;
 	for (unsigned i=0;i<effect.partCount;++i)

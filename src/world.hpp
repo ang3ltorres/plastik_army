@@ -14,6 +14,9 @@ enum class Paint { Materials, GreenCanvas };
 simplegl::Mesh3D CreateTeamMesh(simplegl::Renderer3D& renderer, simplegl::MeshData& data,
 	Paint paint = Paint::Materials);
 
+// Express a transform in a rigid parent's local coordinates.
+simplegl::Mat4 RelativePose(const simplegl::Mat4& parent, const simplegl::Mat4& child);
+
 // A pass can group copies of the same opaque model. Meshes belong to Map,
 // while these buffers retain capacity across frames, including bone poses.
 struct MeshGroup

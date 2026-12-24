@@ -4,10 +4,10 @@
 #include <cmath>
 #include <numbers>
 #include <stdexcept>
+#include <string_view>
 
-void Uniform::Load(simplegl::Renderer3D& renderer, const char* path, bool captain)
+void Uniform::Load(simplegl::Renderer3D& renderer, simplegl::AnimatedMeshData& asset, Rank rank)
 {
-	auto asset = simplegl::load_animated_gltf(path,true);
 	mesh = CreateTeamMesh(renderer,asset.mesh);
 	std::span<const simplegl::Mat4> seated;
 	for (auto& clip : asset.clips)
@@ -22,8 +22,8 @@ void Uniform::Load(simplegl::Renderer3D& renderer, const char* path, bool captai
 		else if (clip.name=="postfire") lower = std::move(clip);
 	}
 	if (!rest.joint_count || !move.joint_count || idles.empty() || seated.size()!=asset.joints.size() ||
-		(fire.joint_count && (!raise.joint_count || !lower.joint_count)))
-		throw std::runtime_error(std::string("Incomplete infantry animation in ")+path);
+		(Spec(rank).weapon!=Weapon::None && (!fire.joint_count || !raise.joint_count || !lower.joint_count)))
+		throw std::runtime_error(std::string("Incomplete infantry animation for ")+Spec(rank).name);
 	std::ranges::sort(idles,{},&simplegl::AnimationClip::name);
 	std::ranges::sort(replies,{},&simplegl::AnimationClip::name);
 	for (unsigned i=0;i<asset.joints.size();++i)
@@ -39,9 +39,9 @@ void Uniform::Load(simplegl::Renderer3D& renderer, const char* path, bool captai
 		else if (name.ends_with("_root") || name.ends_with("_pelvis")) bone = 0;
 		else bone = 3;
 	}
-	Split(renderer,asset.mesh,asset.joints,seated,captain);
+	Split(renderer,asset.mesh,asset.joints,seated,rank==Rank::Sarge);
 	if (fire.joint_count && waistJoint>=rest.joint_count)
-		throw std::runtime_error(std::string("Missing infantry waist in ")+path);
+		throw std::runtime_error(std::string("Missing infantry waist for ")+Spec(rank).name);
 }
 
 simplegl::Color Uniform::Tint(simplegl::Color team)
@@ -61,10 +61,67 @@ void Uniform::DrawPose(const DrawContext& context, const simplegl::Mat4& root, s
 	context.DrawMesh(mesh,root,Uniform::Tint(tint),false,std::span(skin).first(bind.size()),{},dissolve);
 }
 
+// The converter fits the regulars to 1.80 m and Sarge to 2 m. Work in
+// the regular's space so both hands and the complete weapon stay together.
+static constexpr float regularSize = 1.8f/2.f;
+
+void Uniform::FitCaptain(const Uniform& leader, const simplegl::AnimatedMeshData& captain,
+	const simplegl::AnimatedMeshData& specialist)
+{
+	const auto fit = simplegl::scaling({regularSize,regularSize,regularSize});
+	captainFit.reserve(captain.joints.size());
+	for (unsigned i=0;i<captain.joints.size();++i)
+	{
+		// Each uniform prefixes its joints differently, e.g. s_r_wrist and g_r_wrist.
+		auto suffix = std::string_view(captain.joints[i]);
+		// The pistol is stripped from the alternate body. Scorch's compact
+		// rig has no weighted root, so his pelvis carries that joint.
+		if (suffix=="army_sarge_gun") suffix = "_r_wrist";
+		else if (suffix.starts_with("s_")) suffix.remove_prefix(1);
+		const auto find = [&](std::string_view key) {
+			return std::ranges::find_if(specialist.joints,[&](const auto& name) { return name.ends_with(key); });
+		};
+		auto joint = find(suffix);
+		if (joint==specialist.joints.end() && suffix=="_root") joint = find("_pelvis");
+		if (joint==specialist.joints.end())
+			throw std::runtime_error("Missing infantry joint for "+captain.joints[i]);
+		const auto source = unsigned(joint-specialist.joints.begin());
+		const auto offset = RelativePose(specialist.inverse_bind[source],fit*captain.inverse_bind[i]);
+		captainFit.push_back({source,offset});
+	}
+	// Wrist pivots line up, but the palms reach different distances past
+	// the joint. Correct the grip once in bind space for the entire clip.
+	for (const auto& hand : leader.anchors)
+	{
+		if (!hand.wrist) continue;
+		auto& link = captainFit[hand.joint];
+		const auto grip = std::ranges::find(anchors,link.source,&Anchor::joint);
+		if (grip==anchors.end()) throw std::runtime_error("Missing infantry grip");
+		const auto p = (link.offset*simplegl::translation(hand.center)).values;
+		link.offset = simplegl::translation(grip->center-simplegl::Vec3{p[12],p[13],p[14]})*link.offset;
+	}
+}
+
+void Uniform::CaptainPose(std::span<simplegl::Mat4> result, std::span<const simplegl::Mat4> pose) const
+{
+	for (unsigned i=0;i<captainFit.size();++i)
+		result[i] = pose[captainFit[i].source]*captainFit[i].offset;
+}
+
 SoldierModel::SoldierModel(simplegl::Renderer3D& renderer, const std::string& assets)
 {
-	for (unsigned i=0;i<uniforms.size();++i)
-		uniforms[i].Load(renderer,(assets+"unit_"+infantry[i].asset+".glb").c_str(),i==unsigned(Rank::Sarge));
+	const auto load = [&](Rank rank) {
+		auto rig = simplegl::load_animated_gltf((assets+"unit_"+Spec(rank).asset+".glb").c_str(),true);
+		uniforms[unsigned(rank)].Load(renderer,rig,rank);
+		return rig;
+	};
+	const auto captain = load(Rank::Sarge);
+	for (unsigned i=0;i<unsigned(Rank::Sarge);++i)
+	{
+		const auto specialist = load(Rank(i));
+		if (infantry[i].weapon!=Weapon::None)
+			uniforms[i].FitCaptain(uniforms[unsigned(Rank::Sarge)],captain,specialist);
+	}
 }
 
 void Uniform::BuildPoses(const std::array<simplegl::Vec3,10>& centers, bool captain)
@@ -245,7 +302,8 @@ void SoldierAnimation::Draw(const DrawContext& context, const SoldierModel& mode
 	// tallest stance, gun and the extended prone pose of the current rigs.
 	const auto& root = body.values;
 	if (!local && !context.bounds.Visible({root[12],root[13],root[14]},5)) return;
-	const auto& uniform = model.uniforms[unsigned(rank)];
+	const bool swap = !local && rank==Rank::Sarge && equipped!=Weapon::Sidearm;
+	const auto& uniform = model.uniforms[swap ? SoldierModel::Equipment(rank,equipped) : unsigned(rank)];
 	std::array<Mat4,max_skin_joints> palette;
 	auto pose = std::span(palette).first(uniform.rest.joint_count);
 	shotAge = std::max(0.f,shotAge-(1-context.interpolation)/simplegl::PhysicsWorld::ticks_per_second);
@@ -257,15 +315,21 @@ void SoldierAnimation::Draw(const DrawContext& context, const SoldierModel& mode
 		Sample(uniform,std::span(from).first(pose.size()),context.seconds,previous,shotAge,view,equipped);
 		BlendFrom(pose,from,blend);
 	}
-	// Sarge keeps his own head, uniform and skeleton. Only swap the gun.
-	const bool swap = rank==Rank::Sarge && equipped!=Weapon::Sidearm;
-	const auto& geometry = local ? uniform.body : swap ? uniform.unarmed : uniform.mesh;
-	context.DrawMesh(geometry,body,Uniform::Tint(tint),false,pose);
-	if (local || !swap || equipped==Weapon::None) return;
-	const auto& kit = model.uniforms[SoldierModel::Equipment(rank,equipped)];
-	const auto bind = kit.Bind();
-	const auto mount = body*translation(uniform.Wrist(pose)-kit.Wrist(bind));
-	context.DrawMesh(kit.gear,mount,Uniform::Tint(tint),false);
+	if (!swap || equipped==Weapon::None)
+	{
+		const auto& geometry = local ? uniform.body : swap ? uniform.unarmed : uniform.mesh;
+		return context.DrawMesh(geometry,body,Uniform::Tint(tint),false,pose);
+	}
+	// Sample the specialist only once. The weapon follows its original
+	// joints and Sarge wears the same pose with his own face and uniform.
+	const auto& captain = model.uniforms[unsigned(Rank::Sarge)];
+	std::array<Mat4,max_skin_joints> fitted;
+	auto soldier = std::span(fitted).first(captain.rest.joint_count);
+	uniform.CaptainPose(soldier,pose);
+	constexpr float size = 1/regularSize;
+	const auto rootFit = body*scaling({size,size,size});
+	context.DrawMesh(captain.unarmed,rootFit,Uniform::Tint(tint),false,soldier);
+	context.DrawMesh(uniform.gear,rootFit,Uniform::Tint(tint),false,pose);
 }
 
 ArmyMen::Stance ArmyMen::StanceFor(Motion state) noexcept

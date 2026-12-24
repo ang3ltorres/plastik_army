@@ -47,6 +47,11 @@ struct Uniform
 	simplegl::Mesh3D mesh, body, hands, emptyHands, unarmed, gear, driver;
 	simplegl::AnimationClip rest, move, raise, fire, lower;
 	std::vector<simplegl::AnimationClip> idles, replies;
+	struct JointFit { unsigned source; simplegl::Mat4 offset; };
+	std::vector<JointFit> captainFit;
+	void FitCaptain(const Uniform& leader, const simplegl::AnimatedMeshData& captain,
+		const simplegl::AnimatedMeshData& specialist);
+	void CaptainPose(std::span<simplegl::Mat4> result, std::span<const simplegl::Mat4> pose) const;
 	auto Bind() const { return std::span(rest.frames).first(rest.joint_count); }
 	simplegl::Vec3 Wrist(std::span<const simplegl::Mat4> pose) const;
 	struct Anchor { unsigned joint; simplegl::Vec3 center, target; bool wrist; };
@@ -59,7 +64,7 @@ struct Uniform
 	std::array<unsigned,simplegl::max_skin_joints> bones{};
 	void Split(simplegl::Renderer3D& renderer, const simplegl::MeshData& source,
 		std::span<const std::string> joints, std::span<const simplegl::Mat4> seated, bool captain);
-	void Load(simplegl::Renderer3D& renderer, const char* path, bool captain = false);
+	void Load(simplegl::Renderer3D& renderer, simplegl::AnimatedMeshData& asset, Rank rank);
 	void DrawPose(const DrawContext& context, const simplegl::Mat4& root, simplegl::Color tint,
 		std::span<const simplegl::Mat4,10> physics, float dissolve = 0) const;
 };

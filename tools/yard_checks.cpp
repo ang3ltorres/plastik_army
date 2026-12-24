@@ -2975,6 +2975,37 @@ static auto Portrait(Game& game, const Marksman& unit)
 	return pixels;
 }
 
+// Every alternate weapon follows its own rig. Match both palms, including
+// the mortar shell in the left hand, through every frame of the action.
+static void CaptainGrips(const Uniform& captain, const Uniform& kit)
+{
+	using namespace simplegl;
+	assert(kit.gear && kit.captainFit.size()==captain.Bind().size());
+	std::array<Mat4,max_skin_joints> fitted;
+	const auto check = [&](const AnimationClip& clip) {
+		for (std::size_t i=0;i<clip.frames.size();i+=clip.joint_count)
+		{
+			const auto pose = std::span(clip.frames).subspan(i,clip.joint_count);
+			kit.CaptainPose(fitted,pose);
+			unsigned hands = 0;
+			for (const auto& hand : captain.anchors)
+			{
+				if (!hand.wrist) continue;
+				const auto source = kit.captainFit[hand.joint].source;
+				const auto grip = std::ranges::find(kit.anchors,source,&Uniform::Anchor::joint);
+				assert(grip!=kit.anchors.end() && grip->wrist && grip->target.x==hand.target.x);
+				const auto actual = fitted[hand.joint]*translation(hand.center);
+				const auto expected = pose[source]*translation(grip->center);
+				for (int k=12;k<15;++k) assert(std::abs(actual.values[k]-expected.values[k])<.001f);
+				++hands;
+			}
+			assert(hands==2);
+		}
+	};
+	for (const auto* clip : {&kit.rest,&kit.move,&kit.raise,&kit.fire,&kit.lower}) check(*clip);
+	for (const auto& clip : kit.idles) check(clip);
+}
+
 static void SoldierClips(Game& game)
 {
 	using View = SoldierAnimation::View;
@@ -3009,6 +3040,9 @@ static void SoldierClips(Game& game)
 		actor.Sample(u,pose,18,Motion::Standing,.1f,View::FirstPerson,weapon);
 		assert(matches(u.rest,float(std::fmod(18.,u.rest.duration))));
 		const auto rank = Rank(i);
+		if (rank!=Rank::Sarge && weapon!=Weapon::None)
+			CaptainGrips(game.map.soldier.uniforms[unsigned(Rank::Sarge)],u);
+		else assert(u.captainFit.empty());
 		const bool responds = rank==Rank::Grunt || rank==Rank::Sarge || rank==Rank::Scorch;
 		assert(u.replies.size()==(responds ? 2u : 0u));
 		for (unsigned j=0;j<u.replies.size();++j)
@@ -3149,6 +3183,24 @@ static void Specialists(Game& game)
 	}
 	auto& sarge = *m.roster[0].soldier;
 	const auto pistol = Portrait(game,sarge);
+	// Exercise the first-person kit, then render the visible world model
+	// after handing control back. Only the two M16 modes share a rig.
+	std::vector<simplegl::Color> empty, rifle;
+	for (int slot=0;slot<int(std::size(arsenal));++slot)
+	{
+		game.ToggleControl(0);
+		game.Execute(0,{Action::Equip,slot});
+		game.Draw();
+		game.ToggleControl();
+		const auto weapon = Weapon(slot);
+		assert(sarge.rank==Rank::Sarge && sarge.equipped_weapon==weapon);
+		const auto view = Portrait(game,sarge);
+		if (weapon==Weapon::None) empty = view;
+		else assert(view!=empty);
+		if (weapon==Weapon::Rifle) rifle = view;
+		else if (weapon==Weapon::Auto) assert(view==rifle);
+		assert((view==pistol)==(weapon==Weapon::Sidearm));
+	}
 	game.ToggleControl(0);
 	SDL_Event key{.type=SDL_EVENT_KEY_DOWN};
 	key.key.scancode = SDL_SCANCODE_3;
@@ -3159,7 +3211,7 @@ static void Specialists(Game& game)
 	assert(armed!=pistol);
 
 	// The driver has a fixed seated pose. Dismounting must restore the
-	// articulated uniform and the same weapon on the animated wrist.
+	// articulated uniform and the same two-handed bazooka pose.
 	for (auto kind : {VehicleKind::Jeep,VehicleKind::Medic})
 	{
 		const auto pad = m.map.yard.Surface({kind==VehicleKind::Jeep ? -10.f : 10.f,0,99});
