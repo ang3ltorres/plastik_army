@@ -21,6 +21,16 @@ add_subdirectory("${SIMPLEGL_SOURCE_DIR}" "${PROJECT_BINARY_DIR}/simplegl" EXCLU
 # in Debug while the game retains source-level debugging.
 target_compile_options(Jolt PRIVATE $<$<CONFIG:Debug>:-O2>)
 
+# Terrain sweeps dominate the cost of four full squads. Enable inlining in
+# those Jolt files, without paying for code alignment or a larger solver.
+get_target_property(collision_sources Jolt SOURCES)
+list(FILTER collision_sources INCLUDE REGEX
+    "/(CharacterVirtual|QuadTree|CastConvexVsTriangles|CollideConvexVsTriangles|MeshShape|RotatedTranslatedShape|TransformedShape)[.]cpp$")
+# GCC cannot reuse Jolt's size-optimized precompiled header at -O2.
+set_property(SOURCE ${collision_sources} TARGET_DIRECTORY Jolt PROPERTY SKIP_PRECOMPILE_HEADERS ON)
+set_property(SOURCE ${collision_sources} TARGET_DIRECTORY Jolt APPEND PROPERTY
+    COMPILE_OPTIONS "$<$<CONFIG:Release>:-O2;-fno-align-functions;-fno-align-loops;-fno-align-jumps;-fno-align-labels>")
+
 # The matrix, pose and collision loops benefit from GCC's inlining and
 # vectorization. Keep the larger third-party archives on the size profile.
 foreach(runtime IN ITEMS simplegl simplegl_3d)
