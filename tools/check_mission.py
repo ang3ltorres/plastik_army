@@ -18,7 +18,7 @@ def link(source):
     includes = next(line.split("=", 1)[1] for line in flags if line.startswith("CXX_INCLUDES"))
     args[args.index("CMakeFiles/plastik_army.dir/src/main.cpp.o")] = str(root / f"tools/{source}.cpp")
     if source == "sim":
-        args.insert(1, str(root / "tools/yard_checks.cpp"))
+        args[1:1] = [str(root / "tools" / name) for name in ("yard_checks.cpp", "commander_checks.cpp")]
     elif source == "benchmark":
         args.append("-Wl,--wrap=SDL_CreateWindow,--wrap=SDL_GL_SwapWindow")
     args[args.index("-o") + 1] = output
@@ -31,7 +31,7 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["all"]:
         modes = ("core camera controls debug speed debugbuild colors crew shop manual sights missiles defenses tower siege arsenal "
                  "formation traffic limits destruction demolition full conquest draw gnomes pursuit routes minimap walls joins doors grid builders repair autobuild tents retreat ammo clearance factories groups exits foundations conservation clumps salvage lines hauling extraction priority topup machinery passages lane ramps driving contacts depots spill "
-                 "salvageai recovery rescue soldiers specialists scorch workshop dumdum mines medic care expansion perimeter flanks towercover encircled diamond blockade breakout shortcut raid motors recoil arcs effects audio")
+                 "salvageai outpost salvagepost recovery rescue soldiers specialists scorch workshop dumdum mines medic care expansion perimeter flanks towercover encircled diamond blockade breakout shortcut raid motors recoil arcs effects audio")
         for mode in modes.split():
             subprocess.run([binary,mode],cwd=build,check=True)
     else:

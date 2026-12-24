@@ -161,8 +161,7 @@ static Squad Closest(const Mission& m, unsigned side, Squad available, int count
 // the yard to finish an exposed HQ even if both neighbors are gone.
 static unsigned RaidSide(const Mission& m, unsigned side, const Commander& bot)
 {
-	constexpr unsigned clockwise[]{3,2,0,1};
-	const unsigned neighbor = clockwise[side]^((bot.doctrine+side)&1);
+	const unsigned neighbor = bot.OpeningTarget(side);
 	if (!bot.raid.next && !m.armies[neighbor].eliminated) return neighbor;
 	unsigned target = side;
 	int best = 10000;

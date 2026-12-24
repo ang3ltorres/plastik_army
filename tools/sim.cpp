@@ -11,6 +11,7 @@
 #include <cstdlib>
 
 bool YardCheck(Game& game, std::string_view name);
+bool CommanderCheck(Game& game, std::string_view name);
 
 static void checks(Game& game)
 {
@@ -1823,6 +1824,7 @@ static void PrintArmy(const Mission& m, unsigned side, bool csv)
 	const auto& army = m.armies[side];
 	assert(army.plastik>=0 && army.strength<=Mission::squad);
 	unsigned lines[4]{}, upgrades[4]{};
+	int delivered = 0, outposts = 0, remote = 0;
 	int defenses = 0, walls = 0, doors = 0, busy = 0, trucks = 0, halftracks = 0, robots = 0, scorch = 0, aircraft = 0;
 	for (const auto& site : army.sites)
 	{
@@ -1833,7 +1835,18 @@ static void PrintArmy(const Mission& m, unsigned side, bool csv)
 	}
 	for (const auto& b : m.buildings)
 	{
-		if (!b.Ready() || unsigned(b.side)!=side) continue;
+		if (unsigned(b.side)!=side) continue;
+		if (b.type==Structure::Depot)
+		{
+			delivered += b.delivered;
+			const auto delta = b.point-Map::Home(side);
+			if (dot(delta,delta)>50*50)
+			{
+				outposts += b.Ready();
+				remote += b.delivered;
+			}
+		}
+		if (!b.Ready()) continue;
 		defenses += Defense(b.type)!=nullptr;
 		walls += b.type==Structure::Wall;
 		doors += b.type==Structure::Door;
@@ -1847,15 +1860,16 @@ static void PrintArmy(const Mission& m, unsigned side, bool csv)
 		robots += u.tank->Robot();
 		aircraft += u.tank->Airborne();
 	}
+	assert(delivered==army.delivered);
 	const auto& hq = army.Headquarters();
 	const int health = hq.built ? m.buildings[hq.building].health : 0;
 	if (csv)
 	{
 		const auto& bot = m.commanders[side];
-		std::printf("%d,%u,%d,%d,%d,%d,%d,%d,%d,%d,%u,%u,%u,%u,%u,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",
+		std::printf("%d,%u,%d,%d,%d,%d,%d,%d,%d,%d,%u,%u,%u,%u,%u,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",
 			m.ticks,side,army.eliminated,army.strength,army.trained,army.plastik,army.delivered,army.trips,army.kills,health,
 			lines[0],upgrades[0],lines[1],upgrades[1],lines[2],busy,defenses,trucks,halftracks,robots,scorch,aircraft,walls,doors,
-			army.depotsBuilt,army.builders,army.recycled,std::popcount(bot.raid.units),bot.raid.enemy);
+			army.depotsBuilt,army.builders,army.recycled,std::popcount(bot.raid.units),bot.raid.enemy,outposts,remote);
 		return;
 	}
 	std::printf("  team %u%s  units %d  trained %d  PLASTIK %d  trips %d  KO %d  HQ %d  "
@@ -1877,7 +1891,7 @@ int main(int argc, char** argv)
 		checks(game);
 		return 0;
 	}
-	if (YardCheck(game,argv[1])) return 0;
+	if (YardCheck(game,argv[1]) || CommanderCheck(game,argv[1])) return 0;
 	if (std::string_view(argv[1])=="tower") { tower(game); return 0; }
 	if (std::string_view(argv[1])=="siege") { siege(game); return 0; }
 	if (std::string_view(argv[1])=="defenses") { defenses(game); return 0; }
@@ -1975,7 +1989,8 @@ int main(int argc, char** argv)
 	balance.Print(m.ticks);
 	const bool csv = argc>=5 && std::string_view(argv[4])=="--csv";
 	if (csv) std::puts("tick,side,out,units,trained,bank,delivered,trips,kills,hq,barracks,super_barracks,"
-		"garages,super_garages,airfields,busy,defenses,trucks,halftracks,dumdums,scorch,aircraft,walls,doors,depots,dozers,recycled,attackers,enemy");
+		"garages,super_garages,airfields,busy,defenses,trucks,halftracks,dumdums,scorch,aircraft,walls,doors,"
+		"depots,dozers,recycled,attackers,enemy,outposts,remote");
 	else std::printf("Simulating %s\n",difficulties[difficulty]);
 	// A laboratory cutoff exposes stalemates without ever declaring a winner.
 	const int minutes = argc>5 ? std::clamp(std::atoi(argv[5]),1,240) : 40;

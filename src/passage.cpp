@@ -108,6 +108,7 @@ void Mission::AdvancePassage(SquadMember& member)
 			if (cycle==Passage::unload)
 			{
 				auto& force = armies[unsigned(b.side)];
+				b.delivered += truck.cargo;
 				force.plastik += truck.cargo;
 				force.delivered += truck.cargo;
 				++force.trips;

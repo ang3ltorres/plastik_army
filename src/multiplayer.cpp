@@ -184,7 +184,8 @@ static unsigned Checksum(const Mission& m)
 		add(unsigned(bot.raid.gather)); add(unsigned(bot.raid.end)); add(unsigned(bot.raid.next));
 		add(unsigned(bot.nextThink)); add(unsigned(bot.nextSquads)); add(unsigned(bot.nextBuild));
 		add(unsigned(bot.nextRecruit)); add(unsigned(bot.nextVehicle)); add(unsigned(bot.nextTrap));
-		add(unsigned(bot.regroupUntil)); add(bot.infantryOrders); add(bot.vehicleOrders); add(bot.doctrine);
+		add(unsigned(bot.regroupUntil)); add(unsigned(bot.nextSurvey));
+		add(bot.infantryOrders); add(bot.vehicleOrders); add(bot.doctrine);
 	}
 	for (const auto& army : m.armies)
 	{
@@ -246,7 +247,7 @@ static unsigned Checksum(const Mission& m)
 				add(haul.returning); add(unsigned(haul.stop)); add(unsigned(haul.progress));
 				add(unsigned(haul.entry.x+200)); add(unsigned(haul.entry.z+200));
 				add(unsigned(haul.exit.x+200)); add(unsigned(haul.exit.z+200));
-				add(unsigned(haul.salvageBase)); add(unsigned(haul.course.size()));
+				add(unsigned(haul.salvageBase)); add(haul.outpost); add(unsigned(haul.course.size()));
 				for (auto p : haul.course) add(unsigned(m.tracks.Index(p)));
 			}
 		}
@@ -256,6 +257,7 @@ static unsigned Checksum(const Mission& m)
 		add(unsigned(b.passage.slot)); add(unsigned(b.passage.tick));
 		add(unsigned(b.project)); add(unsigned(b.side)); add(unsigned(b.health)); add(b.facing); add(unsigned(b.type)); add(unsigned(b.nextShot)); add(unsigned(b.fireTarget));
 		add(unsigned(b.point.x+200)); add(unsigned(b.point.z+200));
+		if (b.type==Structure::Depot) add(unsigned(b.delivered));
 		if (b.type==Structure::Wall && b.health)
 		{
 			add(b.wall);

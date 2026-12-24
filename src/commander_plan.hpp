@@ -71,6 +71,8 @@ struct ExitPlan
 	simplegl::Vec3 entry{};
 };
 
+bool SuitableSite(const Mission& m, const Construction& job);
+bool ExpandSupply(Mission& m, unsigned side, const ArmyReport& report);
 void RecoverBudget(Force& army, int need, int slots);
 bool RestoreExit(Mission& m, unsigned side, const ArmyReport& report, ExitPlan& exit);
 void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strategy& plan, ArmyReport& report, int age);

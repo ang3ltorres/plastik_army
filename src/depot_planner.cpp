@@ -1,0 +1,187 @@
+#include "commander_plan.hpp"
+#include "logistics.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+using simplegl::Vec3;
+
+static float Distance(Vec3 a, Vec3 b)
+{
+	return std::hypot(a.x-b.x,a.z-b.z);
+}
+
+// Overlapping 48 m squares keep a pile split by a cell boundary together.
+// Each pickup touches four bins, regardless of the number of wrecks.
+struct Survey
+{
+	static constexpr int step = 24;
+	static constexpr int width = int(2*Yard::extent)/step+2;
+	struct Field
+	{
+		Vec3 sum{};
+		int stock{};
+		float savings{};
+		Vec3 Center() const { return sum*(1.f/float(stock)); }
+	};
+	std::array<Field,width*width> fields{};
+
+	void Add(Pickup source, float haul)
+	{
+		const unsigned x = unsigned((std::clamp(source.point.x,-Yard::extent,Yard::extent)+Yard::extent)/step);
+		const unsigned z = unsigned((std::clamp(source.point.z,-Yard::extent,Yard::extent)+Yard::extent)/step);
+		for (unsigned offset : {0u,1u,unsigned(width),unsigned(width+1)})
+		{
+			auto& field = fields[z*width+x+offset];
+			field.sum = field.sum+source.point*float(source.amount);
+			field.stock += source.amount;
+			// Estimate one-way meters saved over all remaining truckloads.
+			field.savings += (haul-step)*float(source.amount)/Tank::capacity;
+		}
+	}
+};
+
+static bool NearRival(const Mission& m, unsigned side, Vec3 point)
+{
+	for (unsigned i=0;i<m.armies.size();++i)
+		if (i!=side && !m.armies[i].eliminated && Distance(Map::Home(i),point)<70) return true;
+	// A reserved site is visible while the bulldozer drives to it. Do not
+	// race to build on the opposite edge of the very same supply.
+	for (const auto& [id,site] : m.projects)
+		if (site.side!=side && site.type==Structure::Depot && Distance(site.point,point)<48)
+			return true;
+	for (const auto& b : m.buildings)
+		if (b.Ready() && unsigned(b.side)!=side && b.type==Structure::Depot && Distance(b.point,point)<48)
+			return true;
+	return false;
+}
+
+// Simulate a finished depot on the scratch road grid. A valid lane must
+// still connect to the crew and to enough nearby stock to repay the trip.
+// Stamping the footprint here prevents counting loads behind the new wall.
+static bool CanDeliver(const Mission& m, NavigationGrid& roads, const Building& depot,
+	Vec3 crew, int minimum)
+{
+	const auto pass = Access(Team(depot.side));
+	roads.Block(depot.point,{},depot.TrackRadius());
+	roads.fields.clear();
+	const auto lane = DepotLane(roads,m.map.navigation,depot,crew);
+	if (!lane || lane->entry==lane->exit) return false;
+	int reachable = 0;
+	ForEachPickup(m,[&](Pickup stock) {
+		if (reachable>=minimum || stock.Distance(depot.point)>44) return;
+		if (LoadingBay(roads,lane->entry,stock,pass,int(56/roads.step))) reachable += stock.amount;
+	});
+	return reachable>=minimum;
+}
+
+static bool BuildNear(Mission& m, unsigned side, SquadMember& crew, Vec3 center, int minimum)
+{
+	constexpr auto depot = Structure::Depot;
+	const auto pass = Access(Team(side));
+	const auto start = crew.Position();
+	const unsigned first = Facing(side,0);
+	auto& roads = RecoveryRoads(m,Team(side));
+	const auto origin = roads.NearestOpen(start,pass);
+	const auto clear = [&](Vec3 point) {
+		return Yard::Contains(point) && !roads.Blocked(unsigned(roads.Index(point)),pass);
+	};
+	// Put the unloading lane on the field's near side, facing the supply.
+	// Offset the deck away from the closest hostile base. Otherwise it
+	// often sits right on the exposed inside bend of the assault route.
+	const auto from = start-center;
+	const unsigned near = std::abs(from.x)>std::abs(from.z) ? (from.x>0 ? 0u : 2u) : (from.z>0 ? 1u : 3u);
+	Vec3 enemy{};
+	float exposure = 165;
+	for (unsigned i=0;i<m.armies.size();++i)
+	{
+		if (side==i || m.armies[i].eliminated) continue;
+		const auto rival = Map::Home(i);
+		const float distance = Distance(center,rival);
+		if (distance<exposure) { exposure = distance; enemy = rival; }
+	}
+	int trials = 0;
+	for (float radius : {20.f,24.f,16.f,28.f})
+		for (unsigned turn : {0u,1u,3u,2u})
+		{
+			const auto face = (near+turn+2)%4;
+			const auto front = Front(face), right = Front(face+1);
+			const float offset = dot(center-enemy,right);
+			const float away = std::copysign(12.f,offset);
+			const std::array shifts{away,0.f,8.f,-8.f};
+			const auto skip = std::abs(offset)<32 || exposure>=165 ? 1u : 0u;
+			for (float shift : std::span(shifts).subspan(skip))
+			{
+				const auto point = m.map.yard.Surface(Snap(center-front*radius+right*shift,depot));
+				const auto deck = point+front*4;
+				if (!clear(point) || !clear(deck+right*12) || !clear(deck-right*12)) continue;
+				const Construction job{depot,point,(face+4-first)%4,0,1,side};
+				if (!SuitableSite(m,job) || NearRival(m,side,point)) continue;
+				// Full route floods are reserved for the best few candidates.
+				if (CanDeliver(m,roads,{point,int(side),depot,face},origin,minimum))
+				{
+					const auto slot = unsigned(&crew-m.roster.data())%Mission::squad;
+					if (m.Build(job,false,1ULL<<slot)) return true;
+				}
+				if (++trials==3) return false;
+				RecoveryRoads(m,Team(side));
+			}
+		}
+	return false;
+}
+
+bool ExpandSupply(Mission& m, unsigned side, const ArmyReport& report)
+{
+	const auto& army = m.armies[side];
+	constexpr int truck = fleet[unsigned(VehicleKind::Truck)].price;
+	if (!army.depotsBuilt || report.Planned(Structure::Depot)>army.depotsBuilt || report.invaders ||
+		!report.trucks || army.plastik<Cost(Structure::Depot)+truck) return false;
+	auto* crew = m.Builder(side);
+	if (!crew || crew->order.repair>=0 || crew->soldier->facility>=0) return false;
+
+	Survey survey;
+	int served = 0;
+	ForEachPickup(m,[&](Pickup stock) {
+		float distance = 1e6f;
+		for (const auto& b : m.buildings)
+			if (b.AcceptsCargo(side)) distance = std::min(distance,stock.Distance(b.point));
+		if (distance<60) { served += stock.amount; return; }
+		survey.Add(stock,distance);
+	});
+	// Use an existing short supply line before spending the last reserves
+	// on another one. Dry depots should never prevent relocation.
+	if (served>=report.trucks*2*Tank::capacity) return false;
+	const int minimum = served<Tank::capacity ? 2*Tank::capacity : 3*Tank::capacity;
+	const auto& bot = m.commanders[side];
+	const unsigned flank = bot.OpeningTarget(side);
+	const bool opening = !bot.raid.next && bot.raid.enemy<0 && army.depotsBuilt==1 && !m.armies[flank].eliminated;
+	std::vector<std::pair<float,Vec3>> choices;
+	for (const auto& field : survey.fields)
+	{
+		if (field.stock<minimum || field.savings<120) continue;
+		const auto point = field.Center();
+		if (NearRival(m,side,point)) continue;
+		// Prefer a short transfer for our trucks as well as our builder.
+		// The first depot is often on the opposite flank from the crew.
+		float transfer = 1e6f;
+		for (const auto& b : m.buildings)
+			if (b.AcceptsCargo(side)) transfer = std::min(transfer,Distance(point,b.point));
+		// When two fields are comparable, let the first assault protect
+		// the new route instead of splitting the army between two flanks.
+		const float support = opening && Distance(point,Map::Home(flank))<165 ? 245.f : 0.f;
+		const float score = float(std::min(field.stock,1000))+.25f*std::min(650.f,field.savings)
+			-.6f*Distance(point,crew->Position())-3.f*transfer+support;
+		choices.emplace_back(score,point);
+	}
+	std::stable_sort(choices.begin(),choices.end(),[](const auto& a,const auto& b){ return a.first>b.first; });
+	std::array<Vec3,3> tried{};
+	unsigned count = 0;
+	for (const auto& [score,point] : choices)
+	{
+		if (std::ranges::any_of(std::span(tried).first(count),[&](Vec3 p){return Distance(p,point)<32;})) continue;
+		if (BuildNear(m,side,*crew,point,minimum)) return true;
+		tried[count++] = point;
+		if (count==tried.size()) break;
+	}
+	return false;
+}

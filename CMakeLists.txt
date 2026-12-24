@@ -30,6 +30,7 @@ add_executable(plastik_army
     src/mission.cpp
     src/commander.cpp
     src/base_planner.cpp
+    src/depot_planner.cpp
     src/perimeter.cpp
     src/economy.cpp
     src/buildings.cpp

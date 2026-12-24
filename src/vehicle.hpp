@@ -100,6 +100,8 @@ public:
 		simplegl::Vec3 entry{}, exit{};
 		// An AI recovery trip can take the outer road on both legs.
 		int salvageBase = -1;
+		bool outpost{};
+		bool AvoidThreats() const { return salvageBase>=0 || outpost; }
 		std::vector<simplegl::Vec3> course{};
 	} haul;
 	float CargoScale() const;

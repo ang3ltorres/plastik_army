@@ -64,13 +64,15 @@ There are 24 finite objects, including toy guns, robots, watches and dog bowls. 
 
 Hits on foundations and finished buildings throw team-colored clumps from the impact. They tumble and bounce before trucks can pick them up. Small hits may throw a fleck before enough damage has accumulated to release a whole unit of plastik. A completed depot that loses 9 of its 36 HP releases 15 of its original 60 plastik. Destroying it then leaves 45 in the wreck.
 
-Only a completed friendly resource depot can unload a dump truck and credit your treasury. Neither HQ accepts deliveries. Green rays show loading and gold rays show unloading. If your last depot falls, loaded trucks outside the building keep their cargo and wait for another reachable depot. Keep 60 plastik and a bulldozer available to rebuild.
+Only a completed friendly resource depot can unload a dump truck and credit your treasury. An HQ never accepts deliveries. Select a depot to see the total PLASTIK received there. Green rays show loading and gold rays show unloading. If your last depot falls, loaded trucks outside the building keep their cargo and wait for another reachable depot. Keep 60 plastik and a bulldozer available to rebuild.
 
 Leave room at both ends of the striped platform. A loaded truck compares the routes to both entrances. It lines up under the suction head, tips its bed and drives down the far ramp. Opposing arrivals wait for the crossing to clear. With one open end they back out. When driving, stop at either open ramp or on the lane beneath the nozzle to let the depot take over. The whole crossing takes 5.3 seconds. The bank receives the load when the pump finishes, before the truck leaves.
 
 A truck holds **100 plastik**. It extracts 10 plastik per second from both objects and stains. A 12-plastik stain takes 1.2 seconds. A truck already carrying 85 needs only 1.5 seconds to fill from a larger source. The stock counter drops as the bed fills, and an interrupted truck keeps every unit it has collected.
 
 Your automatic trucks choose the safe, reachable source closest to their unloading depot, regardless of how much plastik it contains. If you have several depots, a truck uses the nearest reachable friendly one unless you chose a specific depot. With no reachable depot it searches from its own position.
+
+Computer opponents survey distant toys and clusters of wrecks when the nearby supply falls below two loads per truck. A forward depot costs 60 PLASTIK and needs enough safe stock for two or three loads. Commanders avoid overlapping a rival’s investment and prefer sites their advancing troops can cover. Cutting the route or threatening the unloading lane can delay expansion.
 
 A commander with less than 200 PLASTIK can divert an empty truck to an eliminated base. Each team can send one dedicated truck per fallen base while the others keep working locally. A lone truck takes a full load within 60 m first. If local supplies run out, even a wealthy commander can send a recovery trip. Fighters can cut off the direct route, so watch the outer roads as well as the summit. The truck still needs a working depot to bank its cargo.
 

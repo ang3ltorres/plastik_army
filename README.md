@@ -4,7 +4,7 @@ A Linux RTS/FPS prototype set in a miniature backyard. Lead an army in **Conques
 
 ## Launch
 
-Use this checkout with the matching sibling `../simplegl` and your local prototype media in `assets/`. The Git repositories contain the code and conversion tools. The media stays private.
+Use this checkout with the matching sibling [`../simplegl`](https://github.com/ang3ltorres/simplegl) and your local prototype media in `assets/`. The Git repositories contain the code and conversion tools. The media stays private.
 
 ```sh
 cmake -S . -B build -G "Unix Makefiles" -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++

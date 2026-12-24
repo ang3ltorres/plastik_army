@@ -34,11 +34,11 @@ def play(game, level, seed, minutes=40):
                    opening_trained=opening["trained"], opening_bank=opening["bank"],
                    opening_walls=opening["walls"], opening_delivered=opening["delivered"],
                    first_wall=next((r["tick"]//60 for r in army if r["walls"]), None))
-        for name in ("trained", "bank", "delivered", "trips", "kills", "recycled"):
+        for name in ("trained", "bank", "delivered", "trips", "kills", "recycled", "remote"):
             row[name] = last[name]
         for name in ("units", "busy", "barracks", "super_barracks", "garages", "super_garages",
                      "airfields", "defenses", "trucks", "halftracks", "dumdums", "scorch", "aircraft", "walls",
-                     "doors", "depots", "dozers", "attackers"):
+                     "doors", "depots", "dozers", "attackers", "outposts"):
             row["peak_"+name] = max(r[name] for r in army)
         rows.append(row)
     return rows
@@ -63,6 +63,8 @@ def report(level, rows):
     print(f"  {fielded('walls')} teams built walls  {mean(r['peak_walls'] for r in rows):.1f} peak sections  "
           f"{fielded('depots', 2)} multiple depots  "
           f"{mean(r['opening_delivered'] for r in rows):.0f} PLASTIK delivered at 5 min")
+    print(f"  {fielded('outposts')} teams built forward depots, {sum(r['remote']>0 for r in rows)} "
+          f"used them for a total of {sum(r['remote'] for r in rows)} PLASTIK")
 
 
 if __name__ == "__main__":

@@ -123,6 +123,7 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | lane | Two waiting trucks, possession from the far end, collapse after credit, a rotated depot with both ramps blocked and a single-ramp return |
 | depots | HQ and enemy rejection, loss on approach, manual control, topping up from a yard object, replacement depot and AI recovery |
 | spill | Destroy a full truck, recover its 145 plastik in two trips, then check a partial wreck merging into an existing pile |
+| outpost, salvagepost | Check forward depots beside a dog bowl and eight separate stains. Require normal costs, two real deliveries and ledger balance. Also cover sufficient local stock, insufficient funds, a rival reservation, a sealed route, a hostile tank and an inaccessible nearest chip. |
 | salvageai | A poor Gray commander crosses past 14 guards, recovers a full load at Blue and banks it intact. Also checks a sealed road, explicit collection, player priority, adequate funds and all 12,720 PLASTIK every tick |
 | hauling, recovery, mines | Finite collection, danger and replacement, upgrades and mine detection |
 | motors | Exercise forward, reverse and stalled movement on five vehicle rigs, front-wheel steering, the tipping bed, a complete rotor cycle and intermediate propeller angles. Check both the physical chassis and the visible cab pose when a vehicle breaks apart. |
@@ -208,9 +209,9 @@ python3 tools/sounds.py "$root" "$root/converted"
 
 Configure the sibling repository separately with `SIMPLEGL_BUILD_TESTS=ON` and `SIMPLEGL_BUILD_EXAMPLES=OFF`. Build it, then run `SDL_VIDEO_DRIVER=x11 xvfb-run -a ctest --test-dir /path/to/library-build --output-on-failure`. Its audio tests use an offline device. See the simplegl README for dependencies.
 
-### Commander comparison
+## Commander comparison
 
-Run against the Release build with the same five seeds on each level. The diagnostic cutoff defaults to 40 simulated minutes. Adjust it with --minutes. A match with multiple survivors is recorded as unresolved. Reported mean time includes only completed matches. Each match checks the 12,720 plastik balance every simulation tick and records a sample each second.
+Run against the Release build with the same five seeds on each level. The diagnostic cutoff defaults to 40 simulated minutes. Adjust it with `--minutes`. The `remote` field counts lifetime deliveries through depots more than 50 m from home, including buildings later destroyed. `peak_outposts` counts simultaneous active forward depots. A match with multiple survivors is recorded as unresolved. Reported mean time includes only completed matches. Each match checks the 12,720 plastik balance every simulation tick and records a sample each second.
 
 ```sh
 PLASTIK_BUILD_DIR="$PWD/build/construction-checks/release" LP_NUM_THREADS=1 \

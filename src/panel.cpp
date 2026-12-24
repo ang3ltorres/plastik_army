@@ -641,7 +641,7 @@ void Game::DrawPanel(const DrawContext& context)
 					text(mid,539,"Field clinic   /   Repairs and resupplies nearby units every 5s",gold);
 				else
 				{
-					std::snprintf(buf,sizeof buf,"Resource depot   /   Truck drop off   /   %d active",army.depotsBuilt);
+					std::snprintf(buf,sizeof buf,"Resource depot   /   %d PLASTIK delivered here   /   %d active",b.delivered,army.depotsBuilt);
 					text(mid,539,buf,gold);
 				}
 			}

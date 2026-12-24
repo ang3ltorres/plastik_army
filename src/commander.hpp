@@ -16,7 +16,12 @@ struct Commander
 		std::uint64_t units{};
 		int enemy = -1, gather{}, end{}, next{};
 	} raid;
-	int nextThink{}, nextSquads{}, nextBuild{}, nextRecruit{}, nextVehicle{}, regroupUntil{}, nextTrap{};
+	int nextThink{}, nextSquads{}, nextBuild{}, nextRecruit{}, nextVehicle{}, regroupUntil{}, nextTrap{}, nextSurvey{};
 	unsigned infantryOrders{}, vehicleOrders{}, doctrine{};
+	unsigned OpeningTarget(unsigned side) const
+	{
+		constexpr unsigned clockwise[]{3,2,0,1};
+		return clockwise[side]^((doctrine+side)&1);
+	}
 	void Update(Mission& mission, unsigned side);
 };

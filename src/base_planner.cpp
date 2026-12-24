@@ -182,7 +182,7 @@ static bool PreservesAccess(Mission& m, const Construction& job)
 	return true;
 }
 
-static bool TrySite(Mission& m, const Construction& job)
+bool SuitableSite(const Mission& m, const Construction& job)
 {
 	if (m.armies[job.side].plastik<job.Value()) return false;
 	for (unsigned i=0;i<job.sections;++i)
@@ -192,6 +192,12 @@ static bool TrySite(Mission& m, const Construction& job)
 			!m.CanBuild(int(job.side),point,job.type)) return false;
 	}
 	if (EnclosesRoad(m,job)) return false;
+	return true;
+}
+
+static bool TrySite(Mission& m, const Construction& job)
+{
+	if (!SuitableSite(m,job)) return false;
 	if (job.type==Structure::Wall && !PreservesAccess(m,job)) return false;
 	return m.Build(job,false);
 }
@@ -393,8 +399,6 @@ static bool Develop(Mission& m, unsigned side, const ArmyReport& report, const S
 		if (GuardFlank(m,side,Structure::Turret,1)) return true;
 	if (skill>=Difficulty::Normal && report.Planned(Structure::Airfield)==1 && spare>=400 && age>=135)
 		if (Place(m,side,Structure::Airfield,-64,-6)) return true;
-	if (report.Planned(Structure::Depot)<2 && report.trucks>=2 && age>=185 && spare>=180)
-		if (Place(m,side,Structure::Depot,18,40)) return true;
 	if (age>=175 && !right.pillbox && spare>=150)
 		if (GuardFlank(m,side,Structure::Pillbox,1)) return true;
 	// Short runs shelter each gun without sealing the road out of the base.
@@ -653,7 +657,16 @@ void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strategy& plan
 		else if (m.ticks>=bot.nextBuild && force.plastik>=reserve+60)
 		{
 			const int spare = force.plastik-reserve;
-			const bool built = Develop(m,side,report,plan,age,spare);
+			bool built = false;
+			// Survey once per planning interval, after local emergencies.
+			// A failed survey must leave the builder free for other plans.
+			if (age>=std::max(72,plan.advance*2/3) && m.ticks>=bot.nextSurvey &&
+				report.Has(Structure::Barracks) && report.fighters>=4 && !report.invaders)
+			{
+				built = ExpandSupply(m,side,report);
+				bot.nextSurvey = m.ticks+60*(built ? 48 : 12);
+			}
+			if (!built) built = Develop(m,side,report,plan,age,spare);
 			const int delay = spare>=220 ? plan.reaction : plan.construction;
 			bot.nextBuild = m.ticks+60*(built ? delay : std::max(plan.reaction,5));
 		}

@@ -1,4 +1,4 @@
-#include "mission.hpp"
+#include "logistics.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -31,8 +31,7 @@ Pickup Mission::Stock(int id) const
 // A model can have a blocked near face and a clear loading bay on its far
 // side. Look at all reachable cells along the perimeter. A single cached
 // distance field from the truck covers every source and depot considered.
-static constexpr int anyRoute = std::numeric_limits<NavigationGrid::Distance>::max()-1;
-static std::optional<Vec3> Approach(NavigationGrid& grid, Vec3 from, Pickup target, unsigned pass, int hops = anyRoute)
+std::optional<Vec3> LoadingBay(NavigationGrid& grid, Vec3 from, Pickup target, unsigned pass, int hops)
 {
 	if (target.Distance(from)<=7.5f) return from;
 	const auto span = target.half+Vec3{7.5f,0,7.5f};
@@ -68,7 +67,7 @@ static int Danger(const Mission& m, const Tank& truck, const Pickup& target)
 	int danger = 0, guards = 0;
 	for (const auto& u : m.roster)
 	{
-		if (!u.Alive() || u.Passenger() || (u.tank && !u.tank->Combat())) continue;
+		if (!u.Alive() || u.Passenger() || (u.tank && !u.tank->Combat()) || u.OutOfAmmo()) continue;
 		const auto point = u.Position();
 		const int power = u.tank ? 2 : 1;
 		if (truck.team==u.Actor().team)
@@ -86,7 +85,8 @@ static int Danger(const Mission& m, const Tank& truck, const Pickup& target)
 		}
 	}
 	for (const auto& b : m.buildings)
-		if (const auto* spec = Defense(b.type); spec && b.Ready() && target.Distance(b.point)<spec->range+4.f)
+		if (const auto* spec = Defense(b.type); spec && b.Ready() && b.type!=Structure::Turret &&
+			target.Distance(b.point)<spec->range+4.f)
 			(Team(b.side)==truck.team ? guards : danger) += 2;
 	return std::max(0,danger-guards);
 }
@@ -102,8 +102,7 @@ static float DistanceSquared(Vec3 from, const Pickup& target)
 
 // Either ramp can be the entrance. Compare both approaches using the
 // same distance field. A single open ramp also doubles as the way out.
-struct Lane { Vec3 entry, exit; float length; };
-static std::optional<Lane> DepotLane(NavigationGrid& grid, const NavigationGrid& ground, const Building& depot, Vec3 from)
+std::optional<DepotRoute> DepotLane(NavigationGrid& grid, const NavigationGrid& ground, const Building& depot, Vec3 from)
 {
 	const auto center = depot.point+Front(depot.facing)*4;
 	const auto right = Front(depot.facing+1);
@@ -136,14 +135,14 @@ static std::optional<Lane> DepotLane(NavigationGrid& grid, const NavigationGrid&
 			float(routes[unsigned(grid.Index(p))])*grid.step;
 		return approach+std::hypot(deck.x,deck.z);
 	};
-	if (!positive) return Lane{*negative,*negative,length(*negative)};
-	if (!negative) return Lane{*positive,*positive,length(*positive)};
+	if (!positive) return DepotRoute{*negative,*negative,length(*negative)};
+	if (!negative) return DepotRoute{*positive,*positive,length(*positive)};
 	const float leftCost = length(*negative), rightCost = length(*positive);
-	if (leftCost<rightCost) return Lane{*negative,*positive,leftCost};
-	return Lane{*positive,*negative,rightCost};
+	if (leftCost<rightCost) return DepotRoute{*negative,*positive,leftCost};
+	return DepotRoute{*positive,*negative,rightCost};
 }
 
-static int NearestDepot(Mission& mission, const Tank& truck, bool manual, std::optional<Lane>* delivery = nullptr)
+static int NearestDepot(Mission& mission, const Tank& truck, bool manual, std::optional<DepotRoute>* delivery = nullptr)
 {
 	const auto here = truck.patrol.position;
 	int depot = -1;
@@ -172,7 +171,7 @@ static int NearestDepot(Mission& mission, const Tank& truck, bool manual, std::o
 // A straight line from one base to the opposite one runs through the
 // summit. Mark hostile firing positions on a temporary copy of the truck
 // grid instead. An outbound convoy can take the longer perimeter road.
-static NavigationGrid& RecoveryRoads(Mission& m, Team team)
+NavigationGrid& RecoveryRoads(Mission& m, Team team)
 {
 	auto& roads = m.PreviewTracks();
 	const auto avoid = [&](Vec3 at, float radius) {
@@ -293,7 +292,7 @@ static Pickup RecoverSalvage(Mission& m, Tank& truck, Pickup local)
 		{
 			if (!nearBase(d,base) || (job.avoid==d.scrapId && m.ticks<job.avoidUntil)) continue;
 			const Pickup candidate{d.scrapId,d.worth,d.origin,{}};
-			const auto bay = Approach(roads,here,candidate,pass);
+			const auto bay = LoadingBay(roads,here,candidate,pass);
 			if (!bay) continue;
 			reachable += d.worth;
 			// A substantial pile is worth a few extra cells of travel.
@@ -307,6 +306,68 @@ static Pickup RecoverSalvage(Mission& m, Tank& truck, Pickup local)
 	if (!best.source.id || !PlotCourse(truck,roads,best.bay)) return local;
 	job.salvageBase = best.base;
 	return best.source;
+}
+
+// Put an empty truck to work at a new depot. Keep one crew on a productive
+// local route, and avoid sending several trucks after the same remote load.
+// Once the first delivery lands, ordinary nearest-depot selection takes over.
+static Pickup SupplyOutpost(Mission& m, Tank& truck, Vec3 origin, Pickup local)
+{
+	const auto side = unsigned(truck.team);
+	auto& haul = truck.haul;
+	haul.outpost = false;
+	if (m.armies[side].depotsBuilt<2 || haul.salvageBase>=0) return {};
+	const auto staffed = [&](Vec3 point) {
+		for (const auto& u : std::span(m.roster).subspan(side*Mission::squad,Mission::squad))
+		{
+			const auto* other = u.tank;
+			if (!u.Alive() || !other || other==&truck || !other->Collector()) continue;
+			if (other->haul.source)
+			{
+				const auto task = m.Stock(other->haul.source);
+				if (task.amount && task.Distance(point)<48) return true;
+			}
+			else if (other->cargo && Pickup{0,0,point,{}}.Distance(other->patrol.position)<48)
+				return true;
+		}
+		return false;
+	};
+	const bool busy = local.amount && local.Distance(origin)<48;
+	if (busy && !staffed(origin)) return {};
+	const auto here = truck.patrol.position;
+	const auto pass = Access(truck.team);
+	NavigationGrid* roads = nullptr;
+	float best = 1e6f;
+	Pickup source;
+	Vec3 goal;
+	for (const auto& depot : m.buildings)
+	{
+		if (!depot.AcceptsCargo(side) || depot.point==origin || (busy && staffed(depot.point))) continue;
+		// Test loading positions from the ramp. One distance field serves
+		// every pile, including the ones behind a blocked nearer pickup.
+		if (!roads) roads = &RecoveryRoads(m,truck.team);
+		const auto lane = DepotLane(*roads,m.map.navigation,depot,here);
+		if (!lane) continue;
+		Pickup nearest;
+		Vec3 goalAtDepot;
+		float range = 48*48+1;
+		int stock = 0;
+		ForEachPickup(m,[&](Pickup candidate) {
+			if (haul.avoid==candidate.id && m.ticks<haul.avoidUntil) return;
+			const float d = DistanceSquared(depot.point,candidate);
+			if (d>48*48 || (d>=range && (!busy || stock>=Tank::capacity))) return;
+			const auto bay = LoadingBay(*roads,lane->entry,candidate,pass,int(56/roads->step));
+			if (!bay) return;
+			stock += candidate.amount;
+			if (d<range) { range = d; nearest = candidate; goalAtDepot = *bay; }
+		});
+		if (!nearest.amount || (busy && stock<Tank::capacity)) continue;
+		const float cost = lane->length+std::sqrt(range);
+		if (cost<best) { best = cost; source = nearest; goal = goalAtDepot; }
+	}
+	if (!source.id || !PlotCourse(truck,*roads,goal)) return {};
+	haul.outpost = true;
+	return source;
 }
 
 Pickup Mission::FindPickup(Tank& truck, bool manual)
@@ -345,23 +406,27 @@ Pickup Mission::FindPickup(Tank& truck, bool manual)
 			{
 				if (toppingUp) return;
 				const float cost = std::sqrt(distance)+float(risk)*55;
-				if (cost<contested && Approach(tracks,here,candidate,Access(truck.team)))
+				if (cost<contested && LoadingBay(tracks,here,candidate,Access(truck.team)))
 				{
 					contested = cost;
 					truck.haul.escort = candidate.id;
 				}
 				return;
 			}
-			if (!Approach(tracks,here,candidate,Access(truck.team),maxHops)) return;
+			if (!LoadingBay(tracks,here,candidate,Access(truck.team),maxHops)) return;
 		}
 		best = distance;
 		result = candidate;
 	};
-	for (unsigned i=0;i<map.yard.resources.size();++i) consider(Stock(int(i)+1));
-	for (auto& scrap : map.deposits)
-		consider({scrap.scrapId,scrap.worth,scrap.origin,{}});
+	ForEachPickup(*this,consider);
 	if (!manual && !toppingUp && !Human(unsigned(truck.team)) && truck.haul.stop<0 && !truck.haul.assigned)
-		result = RecoverSalvage(*this,truck,result);
+	{
+		const auto remote = SupplyOutpost(*this,truck,origin,result);
+		if (remote.amount) result = remote;
+		else if (!result.amount || result.Distance(origin)>48 ||
+			Pickup{0,0,origin,{}}.Distance(Map::Home(unsigned(truck.team)))<60)
+			result = RecoverSalvage(*this,truck,result);
+	}
 	if (result.id) truck.haul.escort = 0;
 	return result;
 }
@@ -446,6 +511,7 @@ void Mission::Haul(SquadMember& driver)
 			h.retry = ticks+8*60;
 			h.source = h.progress = 0;
 			h.salvageBase = -1;
+			h.outpost = false;
 			h.course.clear();
 			h.lastArmor = truck.armor;
 			driver.order = {Ground(Map::Home(side),true)};
@@ -469,7 +535,7 @@ void Mission::Haul(SquadMember& driver)
 	if (h.returning || truck.cargo==Tank::capacity)
 	{
 		h.returning = true;
-		std::optional<Lane> lane;
+		std::optional<DepotRoute> lane;
 		if (h.stop<0 || !buildings[unsigned(h.stop)].AcceptsCargo(side) || manual)
 		{
 			h.stop = NearestDepot(*this,truck,manual,&lane);
@@ -493,7 +559,7 @@ void Mission::Haul(SquadMember& driver)
 			if (!lane) lane = DepotLane(tracks,map.navigation,b,here);
 			if (!lane) { h.stop = -1; h.retry = ticks+30; return; }
 			h.course.clear();
-			if (!manual && h.salvageBase>=0)
+			if (!manual && h.AvoidThreats())
 			{
 				auto& roads = RecoveryRoads(*this,truck.team);
 				if (auto safe = DepotLane(roads,map.navigation,b,here); safe && PlotCourse(truck,roads,safe->entry))
@@ -565,15 +631,15 @@ void Mission::Haul(SquadMember& driver)
 		if (!h.course.empty()) bay = h.course.back();
 		else
 		{
-			auto& roads = h.salvageBase>=0 ? RecoveryRoads(*this,truck.team) : tracks;
-			bay = Approach(roads,here,source,Access(truck.team));
-			if (bay && h.salvageBase>=0 && !PlotCourse(truck,roads,*bay)) bay.reset();
+			auto& roads = h.AvoidThreats() ? RecoveryRoads(*this,truck.team) : tracks;
+			bay = LoadingBay(roads,here,source,Access(truck.team));
+			if (bay && h.AvoidThreats() && !PlotCourse(truck,roads,*bay)) bay.reset();
 		}
 		if (!bay)
 		{
 			h.assigned = h.source = 0;
 			h.retry = ticks+30;
-			if (h.salvageBase>=0)
+			if (h.AvoidThreats())
 			{
 				// Do not coast into an ambush on the old waypoint.
 				h.returning = truck.cargo>0;
