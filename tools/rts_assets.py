@@ -69,10 +69,13 @@ class Model:
         table('4B')
         self.faces = table('10H')
         materials = offset
+        # Some rigid vehicles have extra weights past the last vertex.
+        # A blended mesh can start with multiple influences instead.
+        offset = data.index(struct.pack('<If',1,1),materials+110)-4
         if skinned:
-            offset = data.index(struct.pack('<I',len(self.v)),materials+80)
-        else:
-            offset = data.index(struct.pack('<If',1,1),materials+110)-4
+            count = data.find(struct.pack('<I',len(self.v)),materials+80,offset)
+            if count>=0:
+                offset = count
         # Material slots can reuse an atlas with different paint flags.
         # Keep untextured helpers in place so face indices never shift.
         packet = data[materials:offset]
