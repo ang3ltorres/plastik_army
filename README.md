@@ -2,6 +2,8 @@
 
 A Linux RTS/FPS prototype set in a miniature backyard. Lead an army in **Conquest** on the **King of the Hill** map. Jump into a soldier or vehicle while your other orders keep running.
 
+See [how commanders plan a match](AI.md) for the economy, attacks and recovery rules.
+
 ## Launch
 
 Use this checkout with the matching sibling [`../simplegl`](https://github.com/ang3ltorres/simplegl) and your local prototype media in `assets/`. The Git repositories contain the code and conversion tools. The media stays private.
@@ -18,9 +20,9 @@ and rebuild. See [local media setup](docs/TESTING.md#local-prototype-media).
 
 For single-player speed controls, launch `./build/plastik_army --cheats`. Press **F3** in command view and click a speed along the bottom of the panel. **−** and **+** (or **=**) step through 0.2×, 0.5×, 1×, 1.5×, 2×, 3× and 5×, including while possessing a unit. The HUD shows the active speed beside KOs. Each new game starts at 1×. LAN games always run at 1×.
 
-Choose the difficulty with the arrows and press Enter. Select HQ and order a bulldozer. Your dump truck is already collecting plastik. Select the dozer with **7**, then press **N** to build barracks. Train a squad, right-click to send it to the ramp and press **Tab** to take control. Tab again returns to command.
+Choose the difficulty with the arrows and press Enter. Select HQ and order a bulldozer. Your dump truck is already collecting PLASTIK. Select the dozer with **7**, then press **N** to build barracks. Train a squad, right-click to send it to the ramp and press **Tab** to take control. Tab again returns to command.
 
-Select multiple bulldozers to build faster. Hold **Shift** while placing buildings to queue them, then right-click to leave placement. Redirecting a dozer preserves the site. Right-click the site with dozers selected to resume or assist. Damage knocks collectible plastik off a site. Working dozers spend from the bank to replace it. Select the site and press **Delete** to refund the material still reserved.
+Select multiple bulldozers to build faster. Hold **Shift** while placing buildings to queue them, then right-click to leave placement. Redirecting a dozer preserves the site. Right-click the site with dozers selected to resume or assist. Damage knocks collectible PLASTIK off a site. Working dozers spend from the bank to replace it. Select the site and press **Delete** to refund the material still reserved.
 
 Watch both approaches while you build. Select a barracks and buy **Super barracks** for heavy weapons and Scorch. Select a garage to order a Half-track or upgrade it to **Super garage** for a remote Dumdum. A finished Super garage also unlocks helicopters at your airfields. Shift-click several factories to share a rally or split production.
 

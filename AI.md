@@ -1,72 +1,32 @@
-# Capture the flag demo
+# Conquest commanders
 
-The host runs the simulation. Each of the four teams has six bots. Two board
-their assigned tanks and drive between the endpoints of a lane. Four run for
-enemy flags. Human players are additional units, assigned Green, Tan, Blue
-and Gray in pairs. The host and first joining player are both Green.
+Each team starts with one HQ. Destroying it eliminates that team. The last surviving HQ wins. King of the Hill is the map name. The center opens immediately and its four gnomes each contain 240 PLASTIK.
 
-The overview uses the navigation grid as its background. Team squares mark
-bases, the colored centers follow the flags, and the white marker shows the
-local player and facing direction. The overview shows all teams, including
-units outside the player's view.
+## Following an opponent
 
-## Rules
+Start a muted solo match on Normal. Click a rival's name in the top bar to watch its base. Look for the bulldozer leaving HQ, trucks unloading on the depot deck and the first barracks going up. Click another team to compare its opening. Orders keep running when you possess a unit.
 
-- A runner picks up a flag by reaching its base. Returning the flag to the
-  runner's base scores one point, even if its own flag is away.
-- An eliminated carrier returns the flag to its original base. Foot soldiers
-  and players both respawn after three seconds.
-- Soldiers walk around bases and during firefights, run across open ground and sprint home with captured flags. Walking speed is 2.4 units per second. Shift runs at five times that speed.
-- Soldiers shoot visible opponents within 32 world units. Four hits eliminate
-  a soldier. Friendly fire is disabled. A bot moved from the driver seat to the turret can fire the cannon.
-- Players and bots collect and deliver flags on foot. Boarding a tank returns a carried flag. There are no ammunition or weapon pickups yet.
+The [difficulty table](docs/GAME_DESIGN.md#opponents-and-sandbox) describes the earliest assault times and planning intervals. The AI pays the same prices, uses the same crews and factory queues, and can run out of PLASTIK. The numbers in the table guide its decisions. A commander may wait longer to replace a truck, repel an attack or assemble a larger wave.
 
-## Adding a map
+## Following a decision in code
 
-1. In `map.cpp`, set the navigation grid origin, dimensions and sample spacing
-   to cover the playable ground. The origin's Y coordinate is the reference
-   ground height. The sampler accepts elevations within 2.6 units of it.
-2. Set each sector's base X/Z, two lane X coordinates and the start and end Z
-   coordinates. Keep the entire tank footprint and turning circle clear.
-   Vehicles follow authored endpoints. They do not plan around terrain.
-3. Check that each base is reachable from every other base. The grid supports
-   one floor per cell. A bridge over a second walkable surface needs a
-   different navigation representation.
+1. [Mission](src/mission.cpp) advances at 60 Hz. A team without a human commander gets a decision when its next planning tick arrives.
+2. [Commander](src/commander.cpp) builds an `ArmyReport`. Orders already paid for count toward the production plan. Only available fighters enter the squad mask. A soldier inside a factory or on the way to a medical tent cannot fill a place in the next attack.
+3. [Perimeter planning](src/perimeter.cpp) checks whether the base has an exit. A friendly wall can accept a door. An enemy barrier calls for a breach.
+4. [Base planning](src/base_planner.cpp) protects the budget for workers and unloading. A lost supply line can force refunds of optional orders and unfinished sites. Surviving dozers resume paid work, repair priority structures and rebuild exposed defenses.
+5. [Depot planning](src/depot_planner.cpp) checks how much stock a truck can reach nearby. It considers both intact toys and clusters of wrecks, estimates driving saved over several loads and tests the proposed building on a temporary road grid. Both ramps must remain usable and at least one truck must have a route to the site. [Truck orders](src/economy.cpp) use the same loading and unloading checks. PLASTIK reaches the bank only on delivery.
+6. [Recruitment](src/recruitment.cpp) buys upgrades, fills gaps and runs extra production lines when income allows. [Squad orders](src/squads.cpp) leave guards, escort collectors and gather the attackers before advancing. A failed wave can retreat and wait for reinforcements. The next column can use a fallen base to approach from the side.
 
-`ai.cpp` builds shared distance fields for fixed destinations. Supply a stable
-goal such as a base, since each distinct destination cell adds a cached field.
-Agents choose nearby steps down the gradient at 10 Hz. Jolt moves them at
-60 Hz. `battle.cpp` selects tasks, checks visibility and issues fire orders.
-The host sends poses, flag scores and shots. Each client resolves damage
-to its own human player locally.
+Navigation uses [shared distance fields](src/ai.cpp) on separate infantry and vehicle grids. Each grid represents a single walkable surface per horizontal cell. A new map needs reachable HQs, working factory exits and room for loaded trucks to reach and leave each depot. The [yard checks](tools/yard_checks.cpp) cover the four approaches to the center, the removable pickups and door access.
 
-All LAN peers must use the same build. The demo uses all 40 actor slots.
-A full snapshot with eight players is 1,192 bytes, just below the transport's
-1,200-byte limit. Split or compress snapshots before adding more actors.
+## Reproducing a battle
 
-## Tank controls and ammunition
+After [building the game](docs/TESTING.md), run a repeatable muted match from the game directory.
 
-Approach a friendly tank and press **E** to enter or exit. **F1** requests
-the driver seat and **F2** requests the gunner seat, including from outside.
-The host grants each seat to one human at a time. Taking the wheel moves the AI driver into the empty gunner seat. If a human claims that seat, the bot returns to infantry duty. Joining as gunner leaves an AI driver in place.
-An empty driver seat leaves the tank stationary.
+```sh
+SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_mission.py battle 2 333
+```
 
-Use **W/S** for forward and reverse and **A/D** for steering. The gunner
-aims with the mouse, zooms with right click and fires with left click.
-At zero armor, a tank ejects its players and repairs for 12 seconds.
+The first number is difficulty, from 0 through 4. The second is the seed. Use [the comparison tool](tools/check_commanders.py) for a seed matrix and [controlled starts](tools/commander_checks.cpp) for a specific setback. A simulation cutoff reports an unfinished match. It cannot award victory.
 
-**R** replaces the magazine and discards any rounds still inside it. Empty
-weapons reload automatically while spares remain. A rifle starts with 30
-rounds and four spare magazines. Reloading takes 1.8 seconds. Each tank
-shares one 12-shell cannon magazine and three spares between successive
-gunners. Reloading it takes four seconds. The HUD shows remaining rounds
-and counts spare magazines separately.
-
-
-## Rifle handling
-
-Hold the left mouse button to fire or tap for a single round. The right mouse
-button steadies the rifle. Running increases spread. Crouching and going prone
-reduce it. Repeated shots raise the muzzle until the rifle settles. Bots use
-the same rifle and usually pause after three shots. They make decisions at
-10 Hz and choose when to fire, change stance, reload or run.
+All LAN peers replay the same decisions. The host orders input and sends mission checks every two game seconds. A player joining a computer team takes command after replaying the match. When the last player leaves a surviving team, its commander resumes. The [network checks](tools/check_lan.py) cover shared crews, orders and a mid-match handoff. See [architecture](docs/ARCHITECTURE.md) for timing, pathfinding and design references.
