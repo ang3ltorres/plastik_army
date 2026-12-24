@@ -18,6 +18,8 @@ Select multiple bulldozers to build faster. Hold **Shift** while placing buildin
 
 Watch both approaches while you build. Select a barracks and buy **Super barracks** for heavy weapons and Scorch. Select a garage to order a Half-track or upgrade it to **Super garage** for a remote Dumdum. A finished Super garage also unlocks helicopters at your airfields. Shift-click several factories to share a rally or split production.
 
+To give your troops a way through a wall, select a dozer and use **L** to drag a line. Once it is built, press **B** and click the middle of three aligned sections. The door costs 24 PLASTIK and opens automatically for your team, including vehicles.
+
 The ramp gates open after five minutes. Use **M** to see the summit. Select your dozers and press **K** with 75 plastik to build the hill HQ. Defend it for four uninterrupted minutes. Losing your home HQ eliminates the team.
 
 [Controls and rules](docs/GAME_DESIGN.md) · [Build, local media and LAN tests](docs/TESTING.md) · [Architecture](docs/ARCHITECTURE.md) · [Development log](docs/DEVELOPMENT_LOG.md) · [Roadmap](docs/ROADMAP.md) · [Next steps](docs/NEXT_STEPS.md)

@@ -91,7 +91,8 @@ Select one or more bulldozers, choose a building and left-click to place it. **R
 | Key | Building | Cells | Plastik | Purpose |
 | --- | --- | --- | ---: | --- |
 | G | Depot | 3 × 3 | 60 | Required for unloading. Forward depots shorten the return trip |
-| L | Sandbag wall | 1 × 1 | 12 each | Click one or drag a straight line across clear cells. The dozer builds it section by section |
+| L | Sandbag wall | 1 × 1 | 12 each | Click or drag in any direction. Start on an existing section to extend or turn a wall |
+| B | Door | 3 existing wall cells | 24 | Select a dozer and click a straight run of finished friendly wall. Shift queues more doors |
 | T | Field clinic | 2 × 2 | 45 | Restore 1 health or 2 armor and one spare magazine every five seconds |
 | E | Ammo tent | 1 × 1 | 35 | Restore one spare magazine per weapon every half second |
 | U | AA gun | 2 × 2 | 85 | Automatic air defense out to 48 |
@@ -103,6 +104,14 @@ Select one or more bulldozers, choose a building and left-click to place it. **R
 | K | Hill HQ | 4 × 4 | 75 | Summit objective |
 
 Automatic defenses need no soldier. AA guns engage aircraft first. Guard towers and pillboxes engage ground units first. With no eligible unit in view, all three fire on the nearest visible enemy building in range, including active foundations. Select a gun and right-click an enemy building on the battlefield or minimap to focus on it. A red outline marks the target. While cover blocks it, the gun engages other threats. Press **H** or click **Auto fire** to clear the order. You can possess them with Tab or double click and shoot manually. Their normal cooldowns still apply. Manual fire has a longer ballistic limit, 320 m for the tower and 300 m for a tank shell. Cover still stops shots. Destroyed buildings lose their collision and services immediately. Any team can reuse the freed cells.
+
+### Walls and doors
+
+Use **7** to select your bulldozers. Drag with **L** to build a five-layer sandbag wall, 2.75 m tall. Diagonal runs and corners join on the same grid. Reusing an existing friendly section costs nothing.
+
+Press **B** and point at the middle of three finished, aligned sections of your wall. Both arrows show the travel axis. The door follows the wall automatically, including on diagonals. Corners and junctions must remain intact. One dozer needs four seconds on site. The old wall keeps blocking during the work. If a required section falls, the crew cancels the job and refunds the 24 PLASTIK upgrade.
+
+Only the owning team can cross. An approaching soldier or ground vehicle triggers the door from either side. The lane clears on the first tick, while the panels slide for 0.6 seconds. A straight door opens 8.8 m wide. It stays open for another 0.9 seconds once the lane clears. Bullets can pass through an open lane in either direction. The posts always stop shots. At full strength the door has 120 HP and holds 60 PLASTIK including the three wall sections. Destroying it frees all three cells.
 
 ## Field support
 
@@ -152,7 +161,7 @@ If the front exit is blocked, infantry and vehicles try nearby lanes on all four
 
 A Super barracks or Super garage keeps its original production choices. Its neighbors still need their own upgrades. Helicopters use the airfield for takeoff and require one completed Super garage anywhere on the team at order time. Losing the last one blocks new helicopter orders. A paid order can still finish or be cancelled.
 
-**Scorch** carries a flamethrower with 60 fuel per tank and has 7 HP. Close to within 14 m. Hold fire to sweep a small group. The stream travels through the air and stops at cover. On his own he fires short bursts from within 13 m. You can train more than one Scorch. Sarge is still the only soldier who returns for free.
+**Scorch** carries a flamethrower with 60 fuel per tank and has 7 HP. Close to within 14 m. Hold fire to sweep a small group. The stream travels through the air and stops at cover. The flames reach enemies within 3.2 m of the impact. On his own he fires short bursts from within 13 m. You can train more than one Scorch. Sarge is still the only soldier who returns for free.
 
 **Half-track** has 15 armor, a two-person crew capacity and 64 rounds. It gives aircraft priority when it has no explicit target. Use one to cover tanks and trucks. **Dumdum** is a small remote demolition robot with 7 armor. Send it near an enemy on the ground or a building to light its fuse. Take direct control and press left mouse to time the blast yourself. The fuse burns for 0.3 seconds, so the enemy can intercept it. The blast can reach 13 m and a direct hit on a building deals 55 damage. Its chassis still leaves salvage.
 
@@ -172,6 +181,8 @@ Each soldier keeps the equipment assigned to their role, including when firing f
 | 6, 7, 8, 9 | Mortar, M-60, sniper rifle, Sarge pistol |
 
 **E** boards or exits a grounded friendly vehicle. **Tab** returns to command, leaving the soldier aboard. W/S drives, A/D steers and the mouse aims. Hold right mouse for the sight. Use Space to climb and left Ctrl to descend. Land before leaving an aircraft.
+
+The plane fires twelve small missiles per load. A missile travels at 96 m/s for up to 110 m and splashes within 3.6 m. Lead a moving target when firing manually. AI pilots lead at launch, and a sharp turn can dodge the missile.
 
 The driver also controls the gun when alone in a tank, jeep, Half-track, plane or helicopter. A second player takes the gun. The helicopter has two extra door seats with individual weapons and ammunition. A truck and a medic jeep each have one driver. Bulldozers and Dumdums are remote. All other vehicles start with a driver.
 
