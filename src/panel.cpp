@@ -81,12 +81,11 @@ void Game::DrawMission(const DrawContext& context)
 	const int leading = m.LeadingClaim();
 	const Color tint = m.hill<0 ? (m.Open() ? gold : paper) : TeamColor(Team(m.King()));
 	context.DrawMesh(map.ring,simplegl::translation(Yard::summit+Vec3{0,.2f,0}),tint,false);
-	if (m.hill<0 && !leading)
+	if (m.hill<0 && !leading && context.bounds.Visible(Yard::summit+Vec3{0,4,0},5.f))
 	{
-		context.DrawMesh(map.cube,simplegl::translation(Yard::summit)*simplegl::scaling({.24f,8,.24f}),ink);
-		const float wave = .24f*std::sin(float(m.ticks)*.07f);
-		context.DrawMesh(map.cube,simplegl::translation(Yard::summit+Vec3{2,5,wave})*simplegl::rotation_y(-wave*.5f)
-			*simplegl::scaling({4,2.8f,.16f}),tint);
+		std::array<simplegl::Mat4,Map::flagJoints> pose;
+		map.wave.sample(float(context.seconds),pose);
+		context.DrawMesh(map.flag,simplegl::translation(Yard::summit),tint,false,pose);
 	}
 	std::optional<WallGrid> planned;
 	for (const auto& [id,job] : m.projects)

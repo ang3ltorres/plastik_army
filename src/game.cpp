@@ -251,8 +251,9 @@ void Game::Draw()
 	}
 	const auto view_projection = command && !flying ? strategy.Projection(Width()) :
 		view.Projection(flying ? flight.Lens(fov) : fov,aspect,fog.end_distance);
+	// Model animations share the same interpolated tick as the actors.
 	const DrawContext context{scene, view_projection, view.eye, plastic, interpolation, command && !flying ? std::nullopt : std::optional{fog},
-		DebugAllowed() ? (double(mission.ticks)+interpolation)*physics_step : double(frame_start)*1e-9};
+		std::max(0.,double(mission.ticks)-1+interpolation)*physics_step};
 	map.Draw(context);
 	player.Draw(context);
 	auto units = context;

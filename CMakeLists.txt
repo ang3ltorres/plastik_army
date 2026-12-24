@@ -84,7 +84,7 @@ set(game_assets hill.yard hill_ground.glb hill_scenery.glb hill_gates.glb hill_s
     attack.flac sfx_gunshot.wav sfx_019.wav army_rust.ttf comic.ttf tank.glb
     unit_grunt.glb unit_grenadier.glb unit_minesweeper.glb unit_bazooka.glb
     unit_machinegunner.glb unit_sniper.glb unit_mortar.glb unit_sarge.glb unit_scorch.glb
-    clinic.glb ammo_tent.glb
+    clinic.glb ammo_tent.glb hill_flag.glb
     ordnance.glb mine.glb salvage.glb wall.glb hq.glb turret.glb pillbox.glb guard_tower.glb generator.glb bulldozer.glb dumptruck.glb medic.glb barracks.glb garage.glb airfield.glb huey.glb plane.glb jeep.glb
     halftrack.glb dumdum.glb upgrades.glb)
 foreach(sound largebuilding_death smallbuilding_death dumdum_explosion

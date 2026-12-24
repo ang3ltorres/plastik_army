@@ -4,7 +4,7 @@
 #include <cmath>
 #include <numbers>
 
-// The aircraft and tents were scenery. They have fixed green paint and
+// The aircraft, tents and hill flag were scenery. They have fixed green paint and
 // markings in one texture, with no team slots. Extract only the green
 // pigment before mip generation. Preserve the roundels, glass and dirt.
 static void GreenMask(std::span<unsigned char> pixels)

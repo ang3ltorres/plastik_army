@@ -2142,6 +2142,11 @@ static void Machinery(Game& game)
 		for (unsigned i=0;i<16;++i) d = std::max(d,std::abs(a.values[i]-b.values[i]));
 		return d;
 	};
+	// The neutral banner has a separate, weighted cloth rig and a fixed pole.
+	std::array<simplegl::Mat4,Map::flagJoints> neutral, flutter;
+	m.map.wave.sample(0,neutral);
+	m.map.wave.sample(.37f,flutter);
+	assert(delta(neutral[0],flutter[0])<.001f && delta(neutral[4],flutter[4])>.02f);
 	const auto& hq = m.map.structures[unsigned(Structure::HQ)];
 	assert(hq.Joints()==12 && hq.islands==5 && hq.attachments.size()==7);
 	const auto start = pose(Structure::HQ,{});

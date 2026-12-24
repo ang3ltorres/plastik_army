@@ -41,7 +41,9 @@ public:
 	void UpdateCollisions();
 
 	Yard yard;
-	simplegl::Mesh3D ring, puddle, mine;
+	simplegl::Mesh3D ring, puddle, mine, flag;
+	static constexpr unsigned flagJoints = 6;
+	simplegl::AnimationClip wave;
 	std::array<BuildingModel,unsigned(Structure::HQ)+1> structures;
 	std::array<BuildingModel,2> junctions;
 	void LoadWalls(simplegl::Renderer3D& renderer, const std::string& path);
