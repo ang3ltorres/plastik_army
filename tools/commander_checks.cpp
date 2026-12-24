@@ -206,7 +206,7 @@ static void DamagedDepot(Game& game)
 		depot,double(m.ticks-start)/60);
 }
 
-static void Reserve(Game& game)
+static void Reserve(Game& game, bool loseBuilder)
 {
 	auto& m = game.mission;
 	auto& army = m.armies[0];
@@ -227,13 +227,22 @@ static void Reserve(Game& game)
 		ledger.Check(m);
 	};
 	for (int i=0;i<25*60;++i) step();
-	assert(army.plastik==105 && m.buildings[factory].health>65);
+	assert(army.plastik==110 && m.buildings[factory].health>65);
 	const int start = m.ticks;
+	if (loseBuilder)
+	{
+		// Strike just after HQ accepts a replacement worker. A surviving
+		// truck full of PLASTIK is worthless without an unloading ramp.
+		m.KillSelected(0,1ULL<<4);
+		while (army.Headquarters().queue.empty() && m.ticks<start+10*60) step();
+		assert(army.plastik==60 && !army.Headquarters().queue.empty());
+		m.roster[3].tank->haul.automatic = true;
+	}
+	else m.KillSelected(0,1ULL<<3);
 	m.DamageBuilding(0,999);
-	m.KillSelected(0,1ULL<<3);
 	while (!army.delivered && m.ticks<start+100*60) step();
 	assert(army.delivered && army.depotsBuilt && ArmyReport(m,0).trucks);
-	std::printf("Repair crew kept the last 105 PLASTIK for replacement, recovery in %.1f s\n",
+	std::printf("Repair crew kept the last 110 PLASTIK for replacement, recovery in %.1f s\n",
 		double(m.ticks-start)/60);
 }
 
@@ -361,7 +370,7 @@ static void SiegeTraining(Game& game)
 	for (int i=0;i<4;++i) PaidUnit(m,0,{},m.Ground({float(i*4)-10,0,104}));
 	const int upgrade = Recruitment{.upgrade=true}.Cost();
 	const int price = Spec(Rank::Mortar).price;
-	const int budget = 105+upgrade+price;
+	const int budget = 110+upgrade+price;
 	m.armies[1].plastik -= budget-army.plastik;
 	army.plastik = budget;
 	auto& bot = m.commanders[0];
@@ -378,7 +387,7 @@ static void SiegeTraining(Game& game)
 		game.MissionStep(1.f/60);
 		ledger.Check(m);
 		if (line.upgraded && !line.queue.empty() && line.queue.front().rank==Rank::Mortar)
-			paid = army.plastik==105;
+			paid = army.plastik==110;
 		for (auto bits=bot.raid.units;bits;bits&=bits-1)
 		{
 			const auto& u = m.roster[unsigned(std::countr_zero(bits))];
@@ -393,7 +402,7 @@ bool CommanderCheck(Game& game, std::string_view name)
 	if (name=="outpost" || name=="salvagepost") Outpost(game,name=="salvagepost");
 	else if (name=="blackout") Blackout(game);
 	else if (name=="damageddepot") DamagedDepot(game);
-	else if (name=="reserve") Reserve(game);
+	else if (name=="reserve" || name=="dualloss") Reserve(game,name=="dualloss");
 	else if (name=="lasttruck") LastTruck(game);
 	else if (name=="repulse" || name=="breakthrough") Repulse(game,name=="breakthrough");
 	else if (name=="siegeresponse") SiegeTraining(game);

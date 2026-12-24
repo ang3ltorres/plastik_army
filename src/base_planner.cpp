@@ -675,9 +675,11 @@ void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strategy& plan
 	int safety = report.trucks==1 && age>=plan.advance ? 2*replacement : replacement;
 	if (force.depotsBuilt==1 && (report.invaders || age>=plan.advance))
 	{
-		safety = Cost(Structure::Depot);
-		if (report.trucks==1) safety += replacement;
-		if (report.invaders && report.dozers<=1) safety += dozer;
+		// Either worker could fall before the next decision. The dozer
+		// costs five more than the truck. During a raid plan for both.
+		const int driver = report.trucks==1 ? replacement : 0;
+		const int builder = report.dozers<=1 ? dozer : 0;
+		safety = Cost(Structure::Depot)+(report.invaders ? driver+builder : std::max(driver,builder));
 	}
 	bot.supplyReserve = safety;
 	if (hq.queue.empty() && force.HasSlot())
