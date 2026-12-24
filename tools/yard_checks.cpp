@@ -1575,6 +1575,11 @@ static void Exits(Game& game)
 	// A new building may also occupy Sarge's original return point.
 	auto& sarge = m.roster[0];
 	const auto spawn = sarge.soldier->spawn;
+	auto& animation = sarge.soldier->animation;
+	const auto phase = animation.phase_offset;
+	animation.current = Motion::Running;
+	animation.aiming = true;
+	animation.replyAt = 0;
 	sarge.soldier->Kill();
 	Step(game,1);
 	m.Construct(0,Structure::Depot,spawn);
@@ -1582,6 +1587,8 @@ static void Exits(Game& game)
 	army.sargeWait = .01f;
 	Step(game,1);
 	assert(sarge.Alive() && sarge.Position()!=spawn);
+	assert(animation.current==Motion::Standing && !animation.aiming && animation.replyAt<0);
+	assert(animation.phase_offset==phase && animation.changed>0);
 	assert(!m.map.navigation.blocked[unsigned(m.map.navigation.Index(sarge.Position()))]);
 
 	// One drag can reserve a continuous 20-cell wall.

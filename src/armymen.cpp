@@ -321,7 +321,7 @@ void ArmyMen::Kill()
 	character.set_external_position(spawn - simplegl::Vec3{0,100,0});
 }
 
-void ArmyMen::ResetAt(simplegl::Vec3 point)
+void ArmyMen::ResetAt(simplegl::Vec3 point, double now)
 {
 	spawn = point;
 	health = MaxHealth();
@@ -334,6 +334,8 @@ void ArmyMen::ResetAt(simplegl::Vec3 point)
 	attacker = team;
 	jump_requested = false;
 	motion = Motion::Standing;
+	// Keep an individual rhythm, but leave the previous life’s pose behind.
+	animation = {.changed=now,.phase_offset=animation.phase_offset};
 	character.set_external_position(point, StanceFor(motion).capsule);
 	character.respawn(point);
 }

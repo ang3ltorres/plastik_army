@@ -530,3 +530,7 @@ The SDL mouse regression checks Sarge's response, a repeat click and a switch to
 Reproduced jumps at the frame boundary in the propeller and gun recoil and a lost fractional tick when pausing. At 0.2× speed on a 60 Hz screen, five frames share each simulation step. Interpolate steering, pitch, recoil, bed lift and the propeller over that step. Pausing keeps the fractional tick. The firing and collision paths continue to use the exact end pose.
 
 The speed, motors and recoil regressions failed before the fix and passed afterward. Checked intermediate rendered angles through a propeller wrap, the first 25 frames of each gun stroke straight ahead and across the hull, both front and rear wheel behavior, the tipping tray, missile alignment, optics and siege controls.
+
+## 2026-12-24 · Returning to the field
+
+New recruits and returning captains now reset their animation at the spawn tick. A captain retains the offset that keeps his stride distinct from the other soldiers. The blocked-HQ exit regression puts Sarge in a running pose with aim and selection state set before his death. His replacement appears standing at an alternate exit with those actions cleared. The eight focused scenarios and both full 83-case builds passed.

@@ -80,7 +80,7 @@ struct SoldierAnimation
 		Motion state, float shotAge, View view, Weapon equipped) const;
 	Motion current = Motion::Standing;
 	Motion previous = Motion::Standing;
-	double changed = -1;
+	double changed{};
 	double previousChanged = -1;
 	double phase_offset{};
 	double aimChanged = -10;
@@ -139,7 +139,7 @@ public:
 	virtual void Hit();
 	virtual void Kill();
 	void Reload();
-	void ResetAt(simplegl::Vec3 point);
+	void ResetAt(simplegl::Vec3 point, double now);
 	void Tick(float seconds);
 	// The preview and the actual throw share the same muzzle and launch velocity.
 	[[nodiscard]] std::optional<Shot> Launch(simplegl::Vec3 eye, simplegl::Vec3 aim, bool aiming,

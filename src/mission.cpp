@@ -1082,7 +1082,7 @@ void Mission::Tick(float dt)
 			if (point)
 			{
 				force.sargeWait = 0;
-				unit.ResetAt(*point);
+				unit.ResetAt(*point,double(ticks)/60);
 				unit.parked = false;
 				captain.enlisted = true;
 				captain.groups = 128;
@@ -1246,10 +1246,8 @@ SquadMember* Mission::Deploy(unsigned side, Recruitment order, Vec3 point, Vec3 
 	auto& unit = *member.soldier;
 	unit.rank = order.rank;
 	unit.material = order.vehicle ? 0 : order.Cost();
-	unit.ResetAt(point);
+	unit.ResetAt(point,double(ticks)/60);
 	unit.brain = {};
-	unit.animation = {};
-	unit.animation.changed = double(ticks)/60;
 	unit.animation.phase_offset = double(free-roster.begin())*1.367;
 	unit.heading = std::atan2(Front(Facing(side,0)).x,Front(Facing(side,0)).z);
 	member.groups = 2u;
