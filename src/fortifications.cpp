@@ -75,7 +75,8 @@ bool Fortify(Mission& m, const Building& gun, int spare, bool underAttack,
 
 	// Use a stable choice per flank and vary it when an entire line falls.
 	const auto& bot = m.commanders[side];
-	const unsigned plan = ((bot.layout>>(right ? 8 : 0))&255)+lost;
+	const auto variant = GroundDistance(gun.point,m.map.Home(side))>75 ? unsigned(WallGrid::Index(gun.point)) : 0u;
+	const unsigned plan = ((bot.layout>>(right ? 8 : 0))&255)+variant+lost;
 
 	// Pillboxes fire at ground level. Wrap just the outside corner so
 	// both the lane ahead and the flank stay visible to the gunner.

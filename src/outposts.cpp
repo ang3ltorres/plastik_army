@@ -13,6 +13,7 @@ struct Outpost
 	Structure next{};
 	unsigned facing{}, worker{};
 	float score{};
+	const Building* tower{};
 };
 
 static std::optional<Outpost> SurveyOutpost(Mission& m, const Building& depot,
@@ -40,7 +41,8 @@ static std::optional<Outpost> SurveyOutpost(Mission& m, const Building& depot,
 	const unsigned facing = std::abs(bearing.x)>std::abs(bearing.z) ?
 		(bearing.x>0 ? 0u : 2u) : (bearing.z>0 ? 1u : 3u);
 
-	bool tower = false, line = false, supply = false;
+	const Building* tower = nullptr;
+	bool line = false, supply = false;
 	for (const auto& b : m.buildings)
 	{
 		if (!b.Ready()) continue;
@@ -50,7 +52,7 @@ static std::optional<Outpost> SurveyOutpost(Mission& m, const Building& depot,
 			continue;
 		}
 		if (GroundDistance(at,b.point)>36) continue;
-		tower |= b.type==Structure::Tower;
+		if (b.type==Structure::Tower) tower = &b;
 		line |= b.type==Structure::Barracks;
 		supply |= b.type==Structure::AmmoTent;
 	}
@@ -87,6 +89,8 @@ static std::optional<Outpost> SurveyOutpost(Mission& m, const Building& depot,
 		if (!line && depot.delivered>=200 && GroundDistance(home,target)>distance+32 &&
 			report.remote[unsigned(Structure::Barracks)]==0) type = Structure::Barracks;
 		else if (!supply && report.AtHome(Structure::AmmoTent) && traffic>=3) type = Structure::AmmoTent;
+		else if (depot.delivered>=200 && traffic>=2 && spare>=3*Cost(Structure::Wall)+Spec(Rank::Grunt).price)
+			type = Structure::Wall;
 		else return {};
 	}
 	if (spare<Cost(type)+Spec(Rank::Grunt).price) return {};
@@ -102,7 +106,7 @@ static std::optional<Outpost> SurveyOutpost(Mission& m, const Building& depot,
 	});
 	if (stock<Tank::capacity && !(tower && traffic>=3 && depot.delivered>=300)) return {};
 	const float value = float(std::min(stock,500)+std::min(depot.delivered,300)+30*std::min(traffic,6));
-	return Outpost{at,type,facing,worker,value-trip};
+	return Outpost{at,type,facing,worker,value-trip,tower};
 }
 
 bool DevelopOutpost(Mission& m, unsigned side, const ArmyReport& report, int spare)
@@ -113,17 +117,25 @@ bool DevelopOutpost(Mission& m, unsigned side, const ArmyReport& report, int spa
 		army.builders<2 || report.trucks<2 || report.fighters<6 || !report.defenders ||
 		!report.AtHome(Structure::Barracks) || !report.AtHome(Structure::Tower) ||
 		m.buildings[army.Headquarters().building].health<120) return false;
-	std::optional<Outpost> best;
+	// A new guard tower or a productive factory takes priority over
+	// adding sandbags to an already defended route.
+	std::optional<Outpost> site, cover;
 	for (const auto& b : m.buildings)
 		if (b.AcceptsCargo(side))
-			if (auto plan = SurveyOutpost(m,b,report,spare); plan && (!best || plan->score>best->score))
-				best = plan;
+			if (auto plan = SurveyOutpost(m,b,report,spare))
+			{
+				auto& preferred = plan->next==Structure::Wall ? cover : site;
+				if (!preferred || plan->score>preferred->score) preferred = plan;
+			}
+	const auto& best = site ? site : cover;
 	if (!best) return false;
 
-	const auto& [depot,type,facing,worker,score] = *best;
+	const auto& [depot,type,facing,worker,score,tower] = *best;
 	const auto front = Front(facing), right = Front(facing+1);
 	const auto turns = (facing+4-Facing(side,0))%4;
 	const auto mask = std::uint64_t{1}<<(worker%Mission::squad);
+	if (type==Structure::Wall)
+		return Fortify(m,*tower,spare-Spec(Rank::Grunt).price,false,mask);
 	int trials = 0;
 	// A tower faces the likely approach. Production and resupply go
 	// beside the traffic lane, with their front towards the battlefield.

@@ -768,3 +768,7 @@ Before varying the wall plans, fifty seeded games finished with a median of 13.8
 In thirty observer games the previous 194 tower screens started from only five different positions relative to HQ. Varied the two flanks independently, kept the gameplay random streams unchanged and added eight wall profiles. Repair uses the original connections of the lost section. On Hose, some old lane tests pointed beyond the map or into unreachable pockets even before construction. Both the wall and door planners now check actual routes along the bank and across the creek.
 
 An expanded sweep found that 11 of 64 layouts put the low test ray inside the tower. Left at least 10 m between the tower center and its screen. All 128 runs over 64 seeds on each map passed the four-way construction, sight, access, demolition and paid repair checks.
+
+### Supply route protection
+
+Extended sandbag placement to productive forward towers. A nearby build must preserve both ramp connections and the ability to load reachable stock within a short drive. Reproduced a wall covering the only loading spot at a stain. The revised planner chose another row. Across 32 toy and salvage runs a fully developed outpost accepted another 100 PLASTIK through automatic collection. All 120 Release cases passed. Reviewed muted rendered views of a Hill depot under attack and an angled screen at a Hose riverside tower.

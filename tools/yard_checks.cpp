@@ -4079,6 +4079,21 @@ static void WallPatterns(Game& game)
 	for (auto p : flank) assert(dot(p-gun.point,r)<0);
 	report.until = m.ticks;
 	assert(layout(0)==road);
+
+	// A legal cell can still be the last way to load a stain. Keep the
+	// working route and build the screen one row closer to the tower.
+	const auto block = m.PlanWall(0,road.front(),road.front());
+	assert(SuitableSite(m,block) && PreservesAccess(m,block));
+	bank -= 30;
+	m.map.Spill(block.point,30,{});
+	const auto stain = m.Stock(m.map.deposits.back().scrapId);
+	const auto lane = DepotLane(m.tracks,m.map.navigation,m.buildings[0],yard);
+	assert(lane && LoadingBay(m.tracks,lane->entry,stain,Access(Team::Green)));
+	assert(SuitableSite(m,block) && !PreservesAccess(m,block));
+	assert(Fortify(m,gun,bank,false));
+	const auto& alternative = m.projects.begin()->second;
+	assert(std::ranges::find(alternative.wallPath,block.point)==alternative.wallPath.end());
+	balance.Check(m);
 }
 
 // Build in all four home orientations. Test the real tower and sandbags,

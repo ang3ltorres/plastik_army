@@ -228,6 +228,26 @@ static void ForwardBase(Game& game, bool wrecks)
 	assert(rookie.Alive() && GroundDistance(rookie.Position(),site.point)<36);
 	CommandSquads(m,bot,0,plan,ArmyReport(m,0),{},100);
 	assert(GroundDistance(rookie.order.goal,site.yard)<24);
+
+	// Resupply the deployed squad before buying cover. Leave money for
+	// another Grunt and prove a loaded truck can still finish the circuit.
+	construct(Structure::AmmoTent);
+	const int funds = army.plastik;
+	assert(!expand(Spec(Rank::Grunt).price+2*Cost(Structure::Wall)));
+	assert(expand(300) && m.projects.size()==1 && !backup.work);
+	const auto& wall = m.projects.begin()->second;
+	assert(wall.type==Structure::Wall && wall.sections>=3 && funds-army.plastik==wall.Value());
+	const auto path = wall.wallPath;
+	assert(!expand(300));
+	for (int t=0;t<3600 && !m.projects.empty();++t) step();
+	assert(m.projects.empty());
+	for (auto cell : path) assert(m.walls.Friendly(cell,0));
+	assert(!expand(300));
+	const auto ramp = DepotLane(m.tracks,m.map.navigation,m.buildings[depot],m.map.Home(0));
+	assert(ramp && ramp->entry!=ramp->exit);
+	m.Dispatch(0,1ULL<<3,0,-1);
+	for (int t=0;t<7200 && m.buildings[depot].delivered<delivered+100;++t) step();
+	assert(m.buildings[depot].delivered>=delivered+100);
 	game.Draw();
 }
 

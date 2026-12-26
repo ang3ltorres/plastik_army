@@ -1,4 +1,5 @@
 #include "commander_plan.hpp"
+#include "logistics.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -118,6 +119,24 @@ static bool EnclosesRoad(const Mission& m, const Construction& site)
 	return false;
 }
 
+// Both deck ramps can be free while a wall cuts off the last loading
+// spot at a nearby toy. Repeat the truck's own search on the preview.
+static bool LeavesStockOpen(Mission& m, NavigationGrid& preview, const Building& depot, Vec3 yard)
+{
+	const auto lane = DepotLane(m.tracks,m.map.navigation,depot,yard);
+	if (!lane) return true;
+	const auto proposed = DepotLane(preview,m.map.navigation,depot,yard);
+	if (!proposed || (lane->entry!=lane->exit && proposed->entry==proposed->exit)) return false;
+	const auto pass = Access(Team(depot.side));
+	bool open = true;
+	ForEachPickup(m,[&](Pickup source) {
+		if (!open || source.Distance(depot.point)>68) return;
+		if (LoadingBay(m.tracks,lane->entry,source,pass,int(90/m.tracks.step)) &&
+			!LoadingBay(preview,proposed->entry,source,pass,int(110/preview.step))) open = false;
+	});
+	return open;
+}
+
 // A clear launch pad can still be trapped behind a wall. Compare the
 // vehicle routes before and after the full run, including paid sections
 // the other builder has yet to pour. Only shortlisted sites need a flood.
@@ -185,6 +204,7 @@ bool PreservesAccess(Mission& m, const Construction& job)
 			if ((before[a]!=unreachable && after[a]==unreachable) ||
 				(before[c]!=unreachable && after[c]==unreachable) ||
 				!acceptable(std::min(before[a],before[c]),std::min(after[a],after[c]))) return false;
+			if (GroundDistance(b.point,job.point)<60 && !LeavesStockOpen(m,preview,b,grid.Position(yard))) return false;
 		}
 		if (b.Production() && b.type!=Structure::Barracks && !clear(b.point+Front(b.facing)*14)) return false;
 	}
