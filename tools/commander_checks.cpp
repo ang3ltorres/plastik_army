@@ -973,11 +973,17 @@ static void Overwatch(Game& game)
 	auto& m = game.mission;
 	m.SetParticipants(13);
 	m.ticks = 600;
-	m.Construct(1,Structure::Tower,{-10,0,-100});
+	// The Hill lane runs through a ridge on Hose. Start on a clear
+	// stretch of the opposite bank, then add the blocker explicitly.
+	const auto base = game.session.level==Battlefield::Hose ? Vec3{2,0,124} : Vec3{-10,0,-100};
+	m.Construct(1,Structure::Tower,m.map.yard.Surface(base));
 	auto& tower = m.buildings.back();
 	const auto ledge = m.Ground(tower.point+Vec3{90,0,0});
 	auto& shooter = m.roster[1].Actor();
 	shooter.character.respawn(ledge);
+	const auto eye = tower.SightOrigin();
+	assert(GroundDistance(tower.point,ledge)>Shot::towerReach);
+	assert(!m.map.physics.cast_ray(eye,ledge+Vec3{0,1,0}-eye,nullptr,{&tower.body,1}));
 	const auto check = [&](bool visible) {
 		m.map.shots.clear();
 		m.Defend(tower);

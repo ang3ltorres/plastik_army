@@ -176,3 +176,20 @@ python3 tools/benchmark.py draw walls --width 3840 --height 2160 --orbit -n 240
 python3 tools/benchmark.py play fleet --orbit -n 360
 python3 tools/benchmark.py play combat --orbit -n 240
 ```
+
+## Autonomous fire and response, 26 December 2026
+
+Measured the Release game at `349ad19` with simplegl `48c98e3`, GCC, muted Xvfb and seed 123. These are simulation times without drawing. They do not predict the frame rate on hardware.
+
+| Map | Workload | Ticks | Mean ms | P95 ms | Max ms |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Hill | Combat | 250 | 1.440 | 1.770 | 1.828 |
+| Hill | Full armies | 1,200 | 0.567 | 0.576 | 0.918 |
+| Hill | Battle | 22,000 | 0.241 | 0.523 | 6.349 |
+| Hose | Combat | 250 | 2.044 | 2.322 | 2.512 |
+| Hose | Full armies | 1,200 | 0.596 | 0.672 | 0.961 |
+| Hose | Battle | 22,000 | 0.217 | 0.511 | 8.960 |
+
+Repeat with `python3 tools/benchmark.py sim combat full battle --map hill` and `--map hose` using the [muted instructions](TESTING.md#cpu-and-gpu-stress-tests).
+
+A separate local stress exercise sent 1,024 simultaneous rounds over 256 roster slots for 270 ticks. Median CPU time per projectile update fell from 3.959 ms to 1.065 ms for the whole volley after caching unit poses per tick. For 12 blocked approaches the average of median response times fell from 2.732 ms to 0.301 ms with cold route caches and from 0.513 ms to 0.301 ms with warm caches. The new bounded searches left the shared route cache intact. These synthetic workloads isolate costs that are much smaller in a normal game.

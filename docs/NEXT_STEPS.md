@@ -13,6 +13,8 @@ The commander work is on `feat/respond-to-fire` in Plastik Army. The sibling sim
 
 Run `crossfire`, `convoystray`, `reports`, `ambush`, `relocate`, `ridgeline`, `hulldown`, `overwatch`, `shelter`, `sandbags` and `recall` on both maps. Follow with `forwardbase`, `scrapbase`, `wallpatterns` and `guncover`. For manual balance checks, try a tank on a ridge 180–225 m out against a fresh base and then an established one. Check whether the defender still has anti-armor weapons and a clear shot. Try changing firing lanes after a wall goes up. Verify the collector can still reach the depot from either end.
 
+The 100-game Hose sample gave Blue 46 wins and a median first forward delivery at 156 seconds. Green, Tan and Gray received theirs at 203, 224 and 215 seconds respectively. Check starting haul distances and ford access across fresh seeds before changing costs or AI rules. The association alone does not establish a cause.
+
 ## Regression notes
 
 Run `teams`, `boarding` and `clinic` after changes to control, crews or tent timing. Use `./build/plastik_army --mute --debug` and F5 to watch AI crews. Test abandoning a loaded collector by a friendly gate and watch for a nearby Grunt taking over. Check that a player who boards first keeps the seat.

@@ -818,3 +818,9 @@ The commander can instead pause a nearby build after at least two heavy direct h
 With one worker building a garage and seven rockets 135 ticks apart, 64 of 64 HQs survived, up from 26. All 57 recalled workers resumed construction. With eight rockets 110 ticks apart survival rose from 1 to 20 of 64. A sufficiently fast assault can still win.
 
 The new `recall` case tracks the original paid garage through completion. All 127 cases passed in Debug, Release and with address and undefined behavior sanitizers. The 30 two-map builder checks, 150 response checks and four LAN exercises passed on matching builds with protocol `0x434e513c`. On a private Xvfb display the muted Debug executable entered Hose, switched from spectator to Tan, possessed Sarge, fired a sniper round, returned to command and exited through the pause menu.
+
+### Final counterfire checks
+
+A two-map sweep exposed an invalid tower test location on Hose. The Hill coordinates stood on a 15.9 m ridge on Hose, blocking the positive visibility case. The fixture now uses the clear bank and asserts sight before adding cover. All 120 combinations of stray fire, convoy, contact and battery checks passed across five difficulties, two maps and three seeds.
+
+The final 50 repeated matches reproduced all 200 team records. Every team built walls, 191 built a remote depot, 79 fortified an outpost, 33 built a forward barracks and 31 trained there. In the separate 240 attack scenarios 207 HQs survived, up from 197 before the emergency repair changes. Established bases survived 21 of 22 damaging tank attacks from 180–225 m. Fresh bases survived none of the 22 at that range. See the [performance measurements](PERFORMANCE.md#autonomous-fire-and-response-26-december-2026).
