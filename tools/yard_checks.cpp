@@ -1928,13 +1928,13 @@ static void Salvage(Game& game)
 	for (auto& vehicle : map.tanks) vehicle.actor->haul.automatic = false;
 	for (int i=0;i<20;++i)
 		map.Fall({-9,0,116},.12f*float(i),Motion::Standing,Team(i%4),{},Rank(i%unsigned(Rank::Sarge)),12);
-	Step(game,299);
+	Step(game,Remains::freeze-1);
 	assert(map.remains.size()==20 && map.deposits.empty());
 	Step(game,1);
 	assert(map.remains.empty() && map.deposits.size()==1 && map.deposits[0].worth==240);
 	const auto pile = map.deposits[0];
 	map.Shatter(pile.origin,Team::Tan,Structure::Barracks,0,Cost(Structure::Barracks));
-	Step(game,298);
+	Step(game,Remains::freeze-2);
 	game.SelectGroup(256,false);
 	game.OrderAt(pile.origin);
 	assert(truck.haul.assigned==pile.scrapId);

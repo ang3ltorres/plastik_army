@@ -1595,6 +1595,67 @@ static void arsenalChecks(Game& game)
 	std::puts("blast damage, arcs, flame range, crew control, flight, hover and orbit passed");
 }
 
+// One lethal rocket per target, then a second volley at the resting parts.
+static void blastDebris(Game& game)
+{
+	using simplegl::Vec3;
+	auto& map = game.map;
+	auto& m = game.mission;
+	map.debrisRandom.seed(177);
+	const Vec3 feet{0,0,90}, pad{23,0,90}, site{-23,0,90};
+	auto* victim = map.units[1];
+	victim->character.respawn(feet);
+	victim->health = 1;
+	auto* driver = m.Deploy(0,{VehicleKind::Tank},pad,pad);
+	assert(driver && driver->tank);
+	driver->tank->armor = 1;
+	m.Construct(0,Structure::Barracks,site);
+	m.buildings.back().health = 1;
+	const auto rocket = [&](Vec3 point) {
+		game.shot_effects.Add({map.yard.Surface(point)+Vec3{0,.5f,0},{0,-1,0},Team::Tan,false,Weapon::Bazooka});
+	};
+	rocket(feet-Vec3{2,0,0});
+	rocket(pad-Vec3{4,0,0});
+	rocket(site-Vec3{7,0,0});
+	game.MissionStep(1.f/60);
+	assert(!victim->health && !driver->tank && !m.buildings.back().health);
+	assert(map.remains.size()==3 && map.explosions.empty());
+	const auto advance = [&](int age) {
+		while (map.remains.front().age<age) map.Step(m.pilots);
+	};
+	advance(18);
+	for (const auto& wreck : map.remains)
+	{
+		const auto pos = wreck.bodies->center(0);
+		if (!wreck.building && !wreck.vehicle) assert(pos.x>2 && pos.y>2);
+		if (wreck.vehicle) assert(pos.x>pad.x && pos.y>1);
+		if (wreck.building) assert(wreck.bodies->center(5).y>5);
+	}
+	game.Draw();
+	advance(6*Remains::rate);
+	std::array<Vec3,3> rest;
+	for (unsigned i=0;i<rest.size();++i)
+	{
+		const auto& wreck = map.remains[i];
+		rest[i] = wreck.bodies->center(wreck.vehicle || wreck.building ? 1 : 0);
+		rocket(rest[i]-Vec3{1.5f,0,0});
+	}
+	game.MissionStep(1.f/60);
+	advance(6*Remains::rate+15);
+	for (unsigned i=0;i<rest.size();++i)
+	{
+		const auto& wreck = map.remains[i];
+		const auto delta = wreck.bodies->center(wreck.vehicle || wreck.building ? 1 : 0)-rest[i];
+		std::printf("%s second launch: +%.2f across, +%.2f up\n",wreck.vehicle ? "turret" : wreck.building ? "press" : "soldier",delta.x,delta.y);
+		assert(delta.x>.4f && delta.y>.4f);
+	}
+	game.Draw();
+	advance(599);
+	assert(map.remains.size()==3);
+	map.Step(m.pilots);
+	assert(map.remains.empty());
+}
+
 static void destruction(Game& game)
 {
 	auto& map = game.map;
@@ -1938,6 +1999,7 @@ int main(int argc, char** argv)
 	if (std::string_view(argv[1])=="controls") { barracksControls(game); return 0; }
 	if (std::string_view(argv[1])=="shop") { vehicleShop(game); return 0; }
 	if (std::string_view(argv[1])=="arsenal") { arsenalChecks(game); return 0; }
+	if (std::string_view(argv[1])=="blast") { blastDebris(game); return 0; }
 	if (std::string_view(argv[1])=="destruction") { destruction(game); return 0; }
 	if (std::string_view(argv[1])=="traffic")
 	{

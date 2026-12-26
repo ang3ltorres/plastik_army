@@ -989,7 +989,6 @@ void Game::MissionStep(float dt)
 	for (auto& pilot : m.pilots) pilot->trigger = pilot->reloadRequested = false;
 	for (const auto& entity : map.Entities()) entity->Update(dt);
 	map.UpdateCollisions();
-	map.Step(m.pilots);
 	for (const auto& blast : map.explosions)
 	{
 		auto effect = blast;
@@ -1002,7 +1001,10 @@ void Game::MissionStep(float dt)
 			Event::Explosion;
 		m.sounds.push_back({sound,blast.point});
 	}
-	map.explosions.clear();
+	// Projectile contacts already emitted their own visuals and sounds.
+	for (const auto& hit : std::span(shot_effects.impacts).first(shot_effects.impact_count))
+		if (hit.blast>0) map.explosions.push_back({hit.position,hit.blast});
+	map.Step(m.pilots);
 	PlayEvents();
 	m.sounds.clear();
 	if (m.Finished()) SDL_SetWindowRelativeMouseMode(window,false);

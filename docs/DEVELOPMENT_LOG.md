@@ -720,3 +720,9 @@ Moved host, co-op, join and UDP port selection into Multiplayer. Removed LAN lau
 Used muted Xvfb sessions to exercise solo start, sliders, resume, disconnect, another start and exit. An occupied default port exposed the need for port selection. Two game processes connected on 24681 through the menus. File traces showed no map or gameplay audio before Start and one Hose GLB open per process after confirmation. The guest disconnected at tick 312. Invalid IP and timeout checks returned to address entry. Confirmed obsolete LAN arguments return status 2.
 
 The initial Release audio harness still referenced a missing fixture. Relinking against the corrected local grunt clip gave 107 passing scenarios in both Debug and Release. Both eight-player tests and both late joins passed on loopback. Physical LAN and speaker output remain untested.
+
+## 2026-12-26 — Explosive debris
+
+Extended ragdoll physics to 600 ticks. Applied blast motion after casualty creation, including to sleeping pieces. The first pass launched foundations twice. Wrecks now ignore their own breakup burst while retaining the incoming projectile kick. Bumped LAN compatibility because debris timing and pickup positions affect the economy.
+
+Checked Jolt wake-up and additive motion in simplegl. Ran 108 scenarios in Debug and Release plus both eight-player and both late-join LAN cases. In the rendered blast case a second volley at six seconds lifted the soldier 1.24 m, turret 2.35 m and press 1.98 m over the next quarter second. The conservation run retained 12,720 plastik.

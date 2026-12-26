@@ -96,11 +96,11 @@ struct FlyingClump
 	bool bounced{};
 };
 
-// The detailed mesh and rigid bodies live for the first five seconds only.
+// The detailed mesh and rigid bodies live for the first ten seconds only.
 struct Remains
 {
 	static constexpr int rate = simplegl::PhysicsWorld::ticks_per_second;
-	static constexpr int freeze = 5*rate;
+	static constexpr int freeze = 10*rate;
 	int age{}, worth{};
 	Rank rank{};
 	const TankModel* vehicle{};

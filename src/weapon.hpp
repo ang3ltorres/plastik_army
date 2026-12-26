@@ -105,6 +105,8 @@ struct Explosion
 	simplegl::Vec3 point;
 	float radius;
 	enum Kind { Impact, Vehicle, Building, Demolition } kind = Impact;
+	// The wreck that emitted this burst already has its own launch velocity.
+	std::size_t source = std::size_t(-1);
 	float Lifetime() const { return kind==Impact ? 1.55f : kind==Vehicle ? 2.5f : 3.5f; }
 };
 

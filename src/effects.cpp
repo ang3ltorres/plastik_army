@@ -209,7 +209,7 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 	tracers.Flush();
 	for (const auto& fx : bursts)
 	{
-		const auto [point,r,kind] = fx.blast;
+		const auto [point,r,kind,source] = fx.blast;
 		if (r<=0 || fx.age<.09f || !context.bounds.Visible(point,r*3)) continue;
 		const float t = fx.age*(1.55f/fx.blast.Lifetime());
 		for (int i=0;i<4;++i)
@@ -271,7 +271,7 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 	EffectBatch<16> spikes{scene,art.spikes,Blend::additive,true}, fireballs{scene,art.fireball,Blend::additive,true};
 	for (const auto& fx : bursts)
 	{
-		const auto [point,r,kind] = fx.blast;
+		const auto [point,r,kind,source] = fx.blast;
 		const float t = fx.age;
 		if (r<=0 || !context.bounds.Visible(point,r*3)) continue;
 		const bool impact = kind==Explosion::Impact;

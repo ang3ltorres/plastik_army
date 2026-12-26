@@ -81,7 +81,7 @@ void Map::Fall(Vec3 feet, float yaw, Motion motion, Team team, Vec3 hit, Rank ra
 void Map::Wreck(const Tank& vehicle)
 {
 	explosions.push_back({vehicle.patrol.position+Vec3{0,.68f,0},vehicle.fuse<0 ? 11.f : 4.4f,
-		vehicle.fuse<0 ? Explosion::Demolition : Explosion::Vehicle});
+		vehicle.fuse<0 ? Explosion::Demolition : Explosion::Vehicle,remains.size()});
 	Remains effect;
 	effect.vehicle = &vehicle.parts;
 	effect.worth = vehicle.spec.price + vehicle.cargo;
@@ -336,7 +336,7 @@ void Map::Shatter(Vec3 point, Team team, Structure type, unsigned facing, int wo
 	const auto& model = layout ? WallModel(layout->count) : structures[unsigned(type)];
 	Remains effect;
 	explosions.push_back({point,type==Structure::Wall ? 2.f : type>=Structure::Garage ? 7.f : 4.f,
-		type==Structure::Wall ? Explosion::Impact : Explosion::Building});
+		type==Structure::Wall ? Explosion::Impact : Explosion::Building,remains.size()});
 	effect.origin = point;
 	effect.tint = TeamColor(team);
 	effect.building = &model;
@@ -444,7 +444,7 @@ void Map::Melt(const Remains& effect)
 	// The hip and chassis track the final resting place. Buildings leave
 	// their material at the foundation even if the roof flew over a wall.
 	Vec3 point = effect.origin;
-	if (!effect.building) point = Offset(effect.bodies->transform(0));
+	if (!effect.building) point = effect.bodies->center(0);
 	Spill(point,effect.worth,effect.tint);
 }
 
@@ -565,6 +565,41 @@ void Map::DrawDeposits(const DrawContext& context) const
 	}
 }
 
+// Sample each loose piece at its current location. A roof or turret can
+// be far from the original wreck when the next shell lands.
+static void BlastDebris(Remains& wreck, std::size_t index, std::span<const Explosion> blasts)
+{
+	for (unsigned i=0;i<wreck.partCount;++i)
+	{
+		const auto center = wreck.bodies->center(i);
+		Vec3 kick{};
+		for (const auto& blast : blasts)
+		{
+			if (blast.source==index) continue;
+			const auto delta = center-blast.point;
+			const float distance2 = dot(delta,delta);
+			const float reach = blast.radius*1.25f;
+			if (distance2>=reach*reach) continue;
+
+			// Ground bursts deflect upward. Soften the center so a direct
+			// hit lifts the body instead of dividing by a tiny distance.
+			const float distance = std::sqrt(distance2);
+			const float strength = std::min(16.f,8.f+blast.radius)*(1-distance/reach);
+			const auto outward = delta*(1/std::max(distance,.8f));
+			kick = kick+(outward+Vec3{0,.72f,0})*strength;
+		}
+		const float speed2 = dot(kick,kick);
+		if (speed2<.01f) continue;
+
+		// Limit simultaneous chain reactions. Heavy chassis and foundations
+		// move less than loose pieces. Jolt keeps the soldier joints linked.
+		const float response = wreck.vehicle ? (i==0 ? .36f : .75f) :
+			wreck.building ? (i==0 ? .28f : .65f) : 1.f;
+		kick = kick*(response*std::min(1.f,18.f/std::sqrt(speed2)));
+		wreck.bodies->add_velocity(i,kick,cross({0,1,0},kick)*.65f);
+	}
+}
+
 void Map::Step(std::span<const std::unique_ptr<Player>> pilots)
 {
 	const auto check = [&](ArmyMen& actor,float yaw) {
@@ -577,6 +612,13 @@ void Map::Step(std::span<const std::unique_ptr<Player>> pilots)
 	for (auto& player : pilots) check(*player,-player->yaw);
 	for (auto* unit : units) check(*unit,unit->heading+std::numbers::pi_v<float>);
 
+	// Resolve once, after this tick's casualties have their Jolt bodies.
+	if (!explosions.empty())
+	{
+		// Wreck indices stay stable until the melt pass below.
+		for (std::size_t i=0;i<remains.size();++i) BlastDebris(remains[i],i,explosions);
+		explosions.clear();
+	}
 	physics.step();
 	StepClumps();
 	for (auto& effect : remains)
