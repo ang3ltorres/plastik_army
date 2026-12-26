@@ -66,8 +66,11 @@ ArmyReport::ArmyReport(const Mission& m, unsigned side)
 			Count(u.tank->kind);
 			if (u.tank->Collector())
 			{
-				if (u.tank->haul.escort) escort = u.tank->haul.escort;
-				if (u.tank->haul.automatic && !u.pilot) collector = int(i);
+				const auto& haul = u.tank->haul;
+				// Getting hit on the road says nothing about the deposit.
+				// Send a squad only for a contested pickup the truck can visit.
+				if (haul.escort && !haul.Avoids(haul.escort,m.ticks)) escort = haul.escort;
+				if (haul.automatic && !u.pilot) collector = int(i);
 			}
 			if (!u.tank->Combat()) continue;
 		}

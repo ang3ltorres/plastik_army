@@ -290,7 +290,7 @@ static Pickup RecoverSalvage(Mission& m, Tank& truck, Pickup local)
 		int reachable = 0;
 		for (const auto& d : m.map.deposits)
 		{
-			if (!nearBase(d,base) || (job.avoid==d.scrapId && m.ticks<job.avoidUntil)) continue;
+			if (!nearBase(d,base) || job.Avoids(d.scrapId,m.ticks)) continue;
 			const Pickup candidate{d.scrapId,d.worth,d.origin,{}};
 			const auto bay = LoadingBay(roads,here,candidate,pass);
 			if (!bay) continue;
@@ -353,7 +353,7 @@ static Pickup SupplyOutpost(Mission& m, Tank& truck, Vec3 origin, Pickup local)
 		float range = 48*48+1;
 		int stock = 0;
 		ForEachPickup(m,[&](Pickup candidate) {
-			if (haul.avoid==candidate.id && m.ticks<haul.avoidUntil) return;
+			if (haul.Avoids(candidate.id,m.ticks)) return;
 			const float d = DistanceSquared(depot.point,candidate);
 			if (d>48*48 || (d>=range && (!busy || stock>=Tank::capacity))) return;
 			const auto bay = LoadingBay(*roads,lane->entry,candidate,pass,int(56/roads->step));
@@ -400,7 +400,7 @@ Pickup Mission::FindPickup(Tank& truck, bool manual)
 		if (distance>=best) return;
 		if (!manual)
 		{
-			if (truck.haul.avoid==candidate.id && ticks<truck.haul.avoidUntil) return;
+			if (truck.haul.Avoids(candidate.id,ticks)) return;
 			const int risk = Danger(*this,truck,candidate);
 			if (risk)
 			{

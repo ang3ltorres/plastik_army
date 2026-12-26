@@ -1001,6 +1001,39 @@ static void Overwatch(Game& game)
 	check(false);
 }
 
+// A truck hit en route can turn back, but the resource at the other
+// end of the route is no evidence of an ambush.
+static void ConvoyStray(Game& game)
+{
+	auto& m = game.mission;
+	m.participants = 14;
+	m.ticks = 1800;
+	auto& driver = m.roster[3];
+	auto& truck = *driver.tank;
+	auto& job = truck.haul;
+	ForEachPickup(m,[&](Pickup site) {
+		if (site.amount && site.Distance(driver.Position())>150) job.source = site.id;
+	});
+	const int remote = job.source;
+	assert(remote && job.automatic && !truck.cargo);
+	job.lastArmor = truck.armor;
+	const auto target = driver.Position()+Vec3{0,truck.parts.hull_center.y,0};
+	const auto offset = Front(Facing(0,0))*140+Vec3{0,110,0};
+	const Shot round{target+offset,offset*(-1.f/std::sqrt(dot(offset,offset))),Team::Tan};
+	m.map.QueueAutonomousShot(round,30);
+	ShotEffects flight;
+	flight.Add(m.map.shots.back());
+	for (int i=0;i<180 && !flight.projectiles.empty();++i) flight.Update(m,1.f/60);
+	assert(truck.armor==job.lastArmor-1 && m.commanders[0].contact.enemy<0);
+	m.Haul(driver);
+	assert(!job.source && job.avoid==remote && job.retry>m.ticks);
+	assert(!ArmyReport(m,0).escort);
+	// A later survey can still request a real escort for this deposit.
+	m.ticks = job.avoidUntil;
+	job.escort = remote;
+	assert(ArmyReport(m,0).escort==remote);
+}
+
 static void ContactRules(Game& game)
 {
 	auto& m = game.mission;
@@ -1052,6 +1085,7 @@ bool CommanderCheck(Game& game, std::string_view name)
 	if (name=="ambush" || name=="relocate") Ambush(game,name=="relocate");
 	else if (name=="ridgeline") Ambush(game,false,Weapon::Sniper);
 	else if (name=="hulldown") HullDown(game);
+	else if (name=="convoystray") ConvoyStray(game);
 	else if (name=="reports") ContactRules(game);
 	else if (name=="overwatch") Overwatch(game);
 	else if (name=="forwardbase" || name=="scrapbase") ForwardBase(game,name=="scrapbase");

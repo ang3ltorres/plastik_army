@@ -16,6 +16,8 @@ Direct hits beyond a Grunt's usual sight range can start an investigation. For a
 
 A second hit from a directly controlled weapon narrows the estimate to a navigation cell. Guards check short sidesteps along the incoming line and look for a visible shoulder or turret above cover. A guard taking the lead chooses a new firing position. A wall or hill that covers the whole target still blocks the shot.
 
+An empty truck hit on the road can turn back. The commander ignores the abandoned destination while the truck avoids it. The next survey can still ask for support at a contested pickup. Protection for a team's last truck remains independent of reports about incoming fire.
+
 ## Following a decision in code
 
 1. [Mission](src/mission.cpp) advances at 60 Hz. A team without a human commander gets a decision when its next planning tick arrives.
