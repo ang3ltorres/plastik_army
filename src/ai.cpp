@@ -116,10 +116,17 @@ const std::vector<NavigationGrid::Distance>& NavigationGrid::Distances(int desti
 		distance.swap(oldest->second.distance);
 		fields.erase(oldest);
 	}
+	Flood(destination,pass,distance,std::numeric_limits<Distance>::max());
+	return distance;
+}
+
+void NavigationGrid::Flood(int destination, unsigned pass, std::vector<Distance>& distance, unsigned limit)
+{
 	constexpr auto unreachable = std::numeric_limits<Distance>::max();
 	distance.assign(blocked.size(),unreachable);
 	distance[unsigned(destination)] = 0;
-	// On a cache miss, copy the obstacle mask into reusable scratch space.
+	if (!limit) return;
+	// Copy the obstacle mask into reusable scratch space.
 	// Marking an enqueued cell solid folds both neighbour tests into one
 	// byte load. A door pass can never bypass a solid or visited cell.
 	visited = blocked;
@@ -144,13 +151,13 @@ const std::vector<NavigationGrid::Distance>& NavigationGrid::Distances(int desti
 	for (unsigned head=0;head<tail;++head)
 	{
 		const unsigned cell = queue[head];
+		if (distance[cell]>=limit) break; // The queue visits cells in order of distance.
 		const auto cost = Distance(distance[cell]+1);
 		visit(cell-1,cost);
 		visit(cell+1,cost);
 		visit(cell-stride,cost);
 		visit(cell+stride,cost);
 	}
-	return distance;
 }
 
 // Walk the cells crossed by the segment. At an exact corner both flanks

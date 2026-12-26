@@ -10,7 +10,9 @@
 #include <cassert>
 #include <cmath>
 #include <cstdio>
+#include <limits>
 #include <string_view>
+#include <vector>
 
 using simplegl::Vec3;
 
@@ -1039,6 +1041,24 @@ static void ContactRules(Game& game)
 	auto& m = game.mission;
 	m.ticks = 600;
 	const auto home = m.map.Home(1);
+	// A short search must agree with the shared route inside its
+	// budget, including cells exactly at the limit. Reuse the buffer
+	// across different ranges and grids to catch stale reachability.
+	std::vector<NavigationGrid::Distance> scratch;
+	const auto pass = Access(Team::Tan);
+	for (auto* grid : {&m.map.navigation,&m.tracks})
+	{
+		const int start = grid->Index(grid->NearestOpen(home,pass));
+		const auto& full = grid->Distances(start,pass);
+		const auto lookups = grid->lookups;
+		for (unsigned limit : {72u,54u,24u,1u,0u})
+		{
+			grid->Flood(start,pass,scratch,limit);
+			assert(scratch.size()==full.size() && grid->lookups==lookups);
+			for (unsigned i=0;i<full.size();++i)
+				assert(scratch[i]==(full[i]<=limit ? full[i] : std::numeric_limits<NavigationGrid::Distance>::max()));
+		}
+	}
 	auto& bot = m.commanders[1];
 	Shot shot{m.Ground(home+Front(Facing(1,0))*72),{},Team::Green};
 	m.ReportFire(shot,home,2,2);

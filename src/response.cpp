@@ -2,6 +2,10 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
+#include <optional>
+#include <span>
+#include <vector>
 
 using simplegl::Vec3;
 
@@ -98,14 +102,38 @@ void Mission::ReportFire(const Shot& shot, Vec3 point, unsigned units, unsigned 
 	}
 }
 
+// A blocked sight line can reject many posts in a crowded base. Flood
+// from this guard once, only as far as it may walk. Reuse the scratch
+// buffer for the next guard without evicting any squad's route.
+struct PatrolRoutes
+{
+	NavigationGrid& grid;
+	unsigned pass;
+	Vec3 at;
+	float limit;
+	std::vector<NavigationGrid::Distance>& field;
+
+	float Distance(int cell) const
+	{
+		if (field.empty())
+		{
+			const int start = grid.Index(grid.NearestOpen(at,pass));
+			grid.Flood(start,pass,field,unsigned(limit/grid.step));
+		}
+		return float(field[unsigned(cell)])*grid.step;
+	}
+};
+
 // A hill can hide the shooter on a straight approach. A ledge can even
 // be disconnected from the defenders' grid. Probe a small arc on our
 // side for a clear firing lane before committing to the foot of the hill.
-static std::optional<Vec3> Lookout(const Mission& m, NavigationGrid& grid, unsigned pass,
+static std::optional<Vec3> Lookout(const Mission& m, const PatrolRoutes& routes,
 	const SquadMember& unit, const Commander::Contact& report, float sight, Vec3 post, float patrol)
 {
+	const auto& grid = routes.grid;
+	const auto pass = routes.pass;
 	const auto source = report.origin;
-	const auto at = unit.Position();
+	const auto at = routes.at;
 	const auto distance = GroundDistance(at,source);
 	const auto toward = (at-source)*(1.f/std::max(1.f,distance));
 	const Vec3 across{-toward.z,0,toward.x};
@@ -115,24 +143,22 @@ static std::optional<Vec3> Lookout(const Mission& m, NavigationGrid& grid, unsig
 	const Vec3 height{0,unit.tank ? 3.f : 1.5f,0};
 	const auto exclude = unit.tank ? std::span<const std::size_t>(unit.tank->colliders) : std::span<const std::size_t>{};
 	std::optional<Vec3> result;
-	float best = std::min(distance,1.5f*patrol);
+	float best = std::min(distance,routes.limit);
 	const auto consider = [&](Vec3 candidate) {
 		const auto cell = grid.Index(candidate);
 		const auto point = grid.Position(cell);
 		auto cost = GroundDistance(at,point);
 		if (cost>=best || cost<1 || grid.Blocked(unsigned(cell),pass) || GroundDistance(post,point)>patrol ||
 			GroundDistance(point,source)>sight-2) return;
-		const auto eye = point+height;
-		if (eye==target || m.map.physics.cast_ray(eye,target-eye,nullptr,exclude)) return;
+		// Filter inaccessible positions before querying the physics world.
 		if (!grid.ClearSegment(at,point,pass))
 		{
 			if (!volley) return;
-			// All candidate angles share one field from this post. A clear
-			// line to the ridge can still be a short walk around a factory.
-			const auto start = grid.Index(grid.NearestOpen(at,pass));
-			cost = float(grid.Distances(start,pass)[unsigned(cell)])*grid.step;
+			cost = routes.Distance(cell);
 			if (cost>=best) return;
 		}
+		const auto eye = point+height;
+		if (eye==target || m.map.physics.cast_ray(eye,target-eye,nullptr,exclude)) return;
 		best = cost;
 		result = point;
 	};
@@ -212,6 +238,7 @@ void Commander::Respond(Mission& m, unsigned side)
 	clue.guards = {};
 	clue.units = 0;
 	int sent = 0;
+	std::vector<NavigationGrid::Distance> scratch;
 	for (int i=0;i<count && sent<wanted;++i)
 	{
 		const int slot = candidates[unsigned(i)].second;
@@ -232,6 +259,9 @@ void Commander::Respond(Mission& m, unsigned side)
 		const auto post = last ? last->post : at;
 		const float patrol = cellSize*(clue.direct ? (u.tank ? 24.f : 18.f) : 8.f);
 		if (GroundDistance(post,clue.origin)>patrol+sight) continue;
+		scratch.clear();
+		const PatrolRoutes routes{grid,pass,at,1.5f*patrol,scratch};
+		bool searched = false;
 		// The flanker heads toward cover. If it takes the lead, let it
 		// choose a firing position even when its weapon hasn't changed.
 		const bool promoted = !sent && last && last!=previous.guards.data();
@@ -240,22 +270,18 @@ void Commander::Respond(Mission& m, unsigned side)
 			goal = last->goal;
 		else if (!sent && !clue.Air() && !clue.Gun() && !flying)
 		{
-			if (auto lane = Lookout(m,grid,pass,u,clue,sight,post,patrol)) goal = *lane;
+			searched = true;
+			if (auto lane = Lookout(m,routes,u,clue,sight,post,patrol)) goal = *lane;
 		}
 		const float travel = GroundDistance(post,goal);
 		if (travel>patrol)
 			goal = grid.NearestOpen(post+(goal-post)*((patrol-grid.step)/travel),pass);
-		if (!flying && !grid.ClearSegment(at,goal,pass))
+		if (!flying && !grid.ClearSegment(at,goal,pass) && routes.Distance(grid.Index(goal))>routes.limit)
 		{
-			const auto& field = grid.Distances(grid.Index(goal),pass);
-			const int start = grid.Index(grid.NearestOpen(at,pass));
-			// Reject long detours around barriers, even for nearby cells.
-			if (float(field[unsigned(start)])*grid.step>1.5f*patrol)
-			{
-				const auto lane = Lookout(m,grid,pass,u,clue,sight,post,patrol);
-				if (!lane) continue;
-				goal = *lane;
-			}
+			if (searched) continue;
+			const auto lane = Lookout(m,routes,u,clue,sight,post,patrol);
+			if (!lane) continue;
+			goal = *lane;
 		}
 		if (GroundDistance(goal,post)>patrol) continue;
 		if (!u.tank && u.Actor().rank==Rank::Sarge) u.Actor().Equip(ResponseWeapon(u,clue));
