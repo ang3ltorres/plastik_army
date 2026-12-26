@@ -756,3 +756,9 @@ The initial 160-attack sweep covered both maps, all difficulties, four bearings 
 A second sweep exercised 240 attacks with tanks, occupied towers, moving infantry and helicopters. Against a prepared base, 22 tank attacks at 180–225 m hit HQ. Giving defenders with anti-armor weapons priority and letting a tank respond to a located cannon at its own manual range increased survival from four to twelve HQs.
 
 Added intended range to autonomous shots. This affects the evidence available to commanders and never shortens projectile flight. Verified two strays hitting a third team 345 m away caused two HP of damage and no report on either map. Repeated hits 72 m away from a 30 m shot also produced no report. Guard destinations stay tied to the starting post even across successive decisions. The original 139 damaging attacks all drew return fire with this restriction. In a wider set of 432 attacks, 387 damaged the designated target and 376 of those drew return fire within 35 s. A blocked approach or an unavailable garrison can still let a shooter escape.
+
+### Expanding along working supply lines
+
+In a thirty-match sample, 113 of 120 commanders established remote depots and none protected one with a nearby tower. Added a survey of real deliveries, traffic, approach routes and the home reserve. Corrected an access check that measured the road from the map origin instead of the team's HQ on Hose. Tested both a single toy and a field of salvage through unloading, tower construction, a funded forward barracks and infantry deployment.
+
+Before varying the wall plans, fifty seeded games finished with a median of 13.8 minutes. Across 200 teams the simulation saw 83 with a forward tower, 47 with a forward barracks, 44 that placed training orders there and 39 with a forward ammo tent. The checks counted all 12,720 PLASTIK each tick.

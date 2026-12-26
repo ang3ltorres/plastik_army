@@ -2,6 +2,7 @@
 // move, pay, collect and unload through the same fixed steps as a real game.
 #include "game.hpp"
 #include "commander_plan.hpp"
+#include "logistics.hpp"
 #include "plastik.hpp"
 
 #include <algorithm>
@@ -152,6 +153,82 @@ static void Outpost(Game& game, bool wrecks)
 	game.Draw();
 	std::printf("Forward depot at %.0f,%.0f accepted %d PLASTIK after %.1f s\n",
 		double(at.x),double(at.z),depot.delivered,double(m.ticks)/60);
+}
+
+// Start with a working, paid unloading lane. Check both a large toy and
+// a cluster of small wrecks, then follow the new line through its first exit.
+static void ForwardBase(Game& game, bool wrecks)
+{
+	Outpost(game,wrecks);
+	auto& m = game.mission;
+	Plastik ledger(m);
+	auto& army = m.armies[0];
+	const auto depot = m.buildings.size()-1;
+	const auto center = m.buildings[depot].point;
+	auto& bot = m.commanders[0];
+	bot.nextThink = 600*60;
+	m.roster[3].tank->haul.automatic = false;
+	m.armies[1].plastik -= 900;
+	army.plastik += 900;
+	const auto station = [&](Structure type, Vec3 point) {
+		m.Construct(0,type,point);
+		army.plastik -= Cost(type);
+	};
+	station(Structure::Barracks,{-22,0,110});
+	station(Structure::Tower,{26,0,104});
+	station(Structure::AmmoTent,{18,0,120});
+	m.RefreshRoutes();
+	auto& truck = PaidUnit(m,0,{VehicleKind::Truck},m.Ground(center+Vec3{0,0,-30},true));
+	truck.tank->haul.automatic = false;
+	for (int i=0;i<4;++i) PaidUnit(m,0,{},m.Ground({float(2*i),0,100}));
+	const auto expand = [&](int spare) { return DevelopOutpost(m,0,ArmyReport(m,0),spare); };
+	assert(!expand(300)); // Don't send the only crew away from home.
+	auto& backup = PaidUnit(m,0,{VehicleKind::Bulldozer},m.Ground({30,0,120},true));
+	ledger.Check(m);
+	const auto balance = army.plastik;
+	assert(!expand(80));
+	bot.UnderAttack(m.ticks,0,false);
+	assert(!expand(300));
+	bot.watch = {};
+	const auto delivered = m.buildings[depot].delivered;
+	m.buildings[depot].delivered = 0;
+	assert(!expand(300));
+	m.buildings[depot].delivered = delivered;
+	assert(army.plastik==balance && m.projects.empty());
+
+	const auto step = [&] {
+		game.MissionStep(1.f/60);
+		ledger.Check(m);
+	};
+	const auto construct = [&](Structure type) {
+		const int funds = army.plastik;
+		assert(expand(300));
+		assert(m.projects.size()==1 && !backup.work && m.projects.begin()->second.type==type);
+		assert(army.plastik==funds-Cost(type) && !expand(300));
+		for (int t=0;t<3600 && !m.projects.empty();++t) step();
+		assert(m.projects.empty());
+		const auto& site = m.buildings.back();
+		assert(site.type==type && site.Ready() && GroundDistance(site.point,center)<36);
+		const auto ramp = DepotLane(m.tracks,m.map.navigation,m.buildings[depot],m.map.Home(0));
+		assert(ramp && ramp->entry!=ramp->exit);
+	};
+	construct(Structure::Tower);
+	construct(Structure::Barracks);
+	const auto& site = army.sites.back();
+	assert(site.built && site.type==Facility::Barracks);
+	ArmyReport report(m,0);
+	assert(report.AtHome(Structure::Barracks)==1 && report.forwardBarracks);
+	const Strategy plan{4,4,14,18,48,114,3,20,3,80,6};
+	const int trained = army.trained;
+	TrainForces(m,bot,0,plan,report,200,army.plastik-Spec(Rank::Grunt).price);
+	assert(site.queue.size()==1 && army.sites.front().queue.empty());
+	for (int t=0;t<1200 && (army.trained==trained || m.buildings[site.building].passage.slot>=0);++t) step();
+	assert(army.trained==trained+1 && site.queue.empty() && m.buildings[site.building].passage.slot<0);
+	const auto& rookie = m.roster[unsigned(army.strength-1)];
+	assert(rookie.Alive() && GroundDistance(rookie.Position(),site.point)<36);
+	CommandSquads(m,bot,0,plan,ArmyReport(m,0),{},100);
+	assert(GroundDistance(rookie.order.goal,site.yard)<24);
+	game.Draw();
 }
 
 // Losing the last three links of the supply chain costs 50 + 60 + 45.
@@ -895,6 +972,7 @@ bool CommanderCheck(Game& game, std::string_view name)
 	if (name=="ambush" || name=="relocate") Ambush(game,name=="relocate");
 	else if (name=="reports") ContactRules(game);
 	else if (name=="overwatch") Overwatch(game);
+	else if (name=="forwardbase" || name=="scrapbase") ForwardBase(game,name=="scrapbase");
 	else if (name=="outpost" || name=="salvagepost") Outpost(game,name=="salvagepost");
 	else if (name=="sealedstock") SealedStock(game);
 	else if (name=="twocrews") TwoCrews(game);

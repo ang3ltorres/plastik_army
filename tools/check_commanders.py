@@ -91,7 +91,8 @@ def play(game, level, seed, minutes=40, check_setbacks=False, battlefield="hill"
             row[name] = last[name]
         for name in ("units", "busy", "barracks", "super_barracks", "garages", "super_garages",
                      "airfields", "defenses", "trucks", "halftracks", "dumdums", "scorch", "aircraft", "walls",
-                     "doors", "depots", "dozers", "attackers", "outposts"):
+                     "doors", "depots", "dozers", "attackers", "outposts", "outpost_guards",
+                     "forward_lines", "forward_training", "forward_supply"):
             row["peak_"+name] = max(r[name] for r in army)
         row.update(recovery(army))
         rows.append(row)
@@ -126,6 +127,8 @@ def report(level, rows):
           f"{mean(r['opening_delivered'] for r in rows):.0f} PLASTIK delivered at 5 min")
     print(f"  {fielded('outposts')} teams built forward depots, {sum(r['remote']>0 for r in rows)} "
           f"used them for {remote} PLASTIK ({share} of income), median first load {debut}")
+    print(f"  {fielded('outpost_guards')} teams built forward towers, {fielded('forward_lines')} forward barracks, "
+          f"{fielded('forward_training')} trained there and {fielded('forward_supply')} added ammo tents")
     print(f"  {sum(r['resumed'] for r in rows)}/{sum(r['outages'] for r in rows)} supply losses recovered  "
           f"{sum(r['regroups'] for r in rows)} regroups  {sum(r['alerts'] for r in rows)} defensive holds  "
           f"{sum(r['flanking'] for r in rows)}/{sum(r['waves'] for r in rows)} waves flanked")

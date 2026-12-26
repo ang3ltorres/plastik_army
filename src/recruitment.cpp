@@ -124,10 +124,9 @@ void TrainForces(Mission& m, Commander& bot, unsigned side, const Strategy& plan
 			}
 		}
 	const bool recruit = rebuilding || m.ticks>=bot.nextRecruit;
-	for (auto& site : force.sites)
-	{
-		if (!mobilize() || !force.HasSlot() || (!recruit && spare()<150)) break;
-		if (site.type!=Facility::Barracks || !Available(site,plan,spare())) continue;
+	const auto fill = [&](ProductionSite& site) {
+		if (!mobilize() || !force.HasSlot() || (!recruit && spare()<150)) return;
+		if (!Available(site,plan,spare())) return;
 		auto rank = ChooseRecruit(bot,report,site.upgraded,attacking);
 		if (!report.roles[unsigned(Rank::Sweeper)] && report.fighters>=4 &&
 			(force.mineAlert>m.ticks || (report.enemyJeep && m.difficulty>=Difficulty::Hard)))
@@ -138,5 +137,15 @@ void TrainForces(Mission& m, Commander& bot, unsigned side, const Strategy& plan
 			++bot.infantryOrders;
 			bot.nextRecruit = m.ticks+plan.infantry*60;
 		}
+	};
+	// Give a safe forward line first use of a small delivery. Fall back
+	// to the established factories when the home garrison is thin.
+	ProductionSite* field = nullptr;
+	if (report.forwardBarracks && report.defenders>=plan.garrison && !report.invaders && !bot.watch.Holding(m.ticks))
+	{
+		field = &force.sites[*report.forwardBarracks];
+		fill(*field);
 	}
+	for (auto& site : force.sites)
+		if (site.type==Facility::Barracks && &site!=field) fill(site);
 }

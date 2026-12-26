@@ -31,7 +31,8 @@ struct ArmyReport
 	};
 	std::array<Flank,2> flanks{};
 	bool enemyJeep{};
-	std::array<int,unsigned(Structure::HQ)+1> bases{};
+	std::array<int,unsigned(Structure::HQ)+1> bases{}, remote{};
+	std::optional<std::size_t> forwardBarracks;
 	std::array<int,std::size(infantry)> roles{};
 
 	void Count(VehicleKind kind)
@@ -72,6 +73,7 @@ struct ArmyReport
 		return trucks==1 && collector>=0 && balance<fleet[unsigned(VehicleKind::Truck)].price;
 	}
 	int Planned(Structure type) const { return bases[unsigned(type)]; }
+	int AtHome(Structure type) const { return Planned(type)-remote[unsigned(type)]; }
 	bool Has(Structure type) const { return Planned(type)>0; }
 };
 
@@ -83,7 +85,9 @@ struct ExitPlan
 };
 
 bool SuitableSite(const Mission& m, const Construction& job);
+bool PreservesAccess(Mission& m, const Construction& job);
 bool ExpandSupply(Mission& m, unsigned side, const ArmyReport& report);
+bool DevelopOutpost(Mission& m, unsigned side, const ArmyReport& report, int spare);
 bool RecoverBudget(Mission& m, unsigned side, int need, int slots, bool releaseSites = false);
 bool RestoreExit(Mission& m, unsigned side, const ArmyReport& report, ExitPlan& exit);
 void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strategy& plan, ArmyReport& report, int age);

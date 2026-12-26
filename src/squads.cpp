@@ -203,6 +203,16 @@ static RaidOrder DirectRaid(Mission& m, Commander& bot, unsigned side, const Arm
 		if (bot.rally.road>=0) return m.Ground(m.map.Home(unsigned(bot.rally.road))*.82f,true,Access(Team(side)));
 		const auto home = m.map.Home(side);
 		const auto other = m.map.Home(enemy);
+		// Assemble ahead of a closer factory when it is on the attack
+		// route. Do not pull a whole army sideways to a remote mine.
+		if (report.forwardBarracks)
+		{
+			const auto& site = m.armies[side].sites[*report.forwardBarracks];
+			const auto direct = GroundDistance(home,other);
+			const auto remaining = GroundDistance(site.yard,other);
+			if (remaining+24<direct && GroundDistance(home,site.yard)+remaining<direct*1.4f)
+				return m.Ground(site.yard,true,Access(Team(side)));
+		}
 		// In the corner layout, form up on our bank before crossing.
 		// Adding two corner positions would send the squad off the map.
 		if (home.x!=0 && home.z!=0)
@@ -278,6 +288,15 @@ static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy
 	const bool protect = !threatened && !bot.rally.Active(m.ticks) && escort.amount && available>2;
 	const int defend = threatened ? std::min(available,report.invaders*2+1) : std::min(available,plan.garrison);
 	const auto guards = Closest(m,side,local,defend,threatened ? m.Position(report.threat) : home);
+	// Leave nearby reinforcements to guard a working outpost between
+	// assaults. Home guards and the last truck's escort have first call.
+	Vec3 outpost{};
+	Squad screen = 0;
+	if (report.forwardBarracks && !threatened && !bot.watch.Holding(m.ticks))
+	{
+		outpost = m.armies[side].sites[*report.forwardBarracks].yard;
+		screen = Closest(m,side,local & ~guards,2,outpost);
+	}
 	int line = 0, wing = 0, base = 0;
 	for (unsigned slot=0;slot<Mission::squad;++slot)
 	{
@@ -335,6 +354,8 @@ static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy
 		{
 			anchor = escort.point;
 		}
+		else if ((screen & bit) && GroundDistance(outpost,u.Position())<64)
+			anchor = outpost;
 		else
 			anchor = home+f*((guard ? 22.f : 32.f)+float(count/8)*5);
 		// Heavy weapons keep hitting the objective while small arms screen

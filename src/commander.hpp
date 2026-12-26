@@ -73,7 +73,7 @@ struct Commander
 		}
 	} contact;
 	void Respond(Mission& m, unsigned side);
-	int nextThink{}, nextSquads{}, nextBuild{}, nextRecruit{}, nextVehicle{}, nextTrap{}, nextSurvey{};
+	int nextThink{}, nextSquads{}, nextBuild{}, nextRecruit{}, nextVehicle{}, nextTrap{}, nextSurvey{}, nextOutpost{};
 	int supplyReserve{}; // Also applies between decisions, while dozers spend on repairs.
 	unsigned infantryOrders{}, vehicleOrders{}, doctrine{};
 	unsigned OpeningTarget(unsigned side) const

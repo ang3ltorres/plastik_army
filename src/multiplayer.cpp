@@ -256,7 +256,7 @@ static unsigned Checksum(const Game& game)
 		}
 		add(unsigned(bot.nextThink)); add(unsigned(bot.nextSquads)); add(unsigned(bot.nextBuild));
 		add(unsigned(bot.nextRecruit)); add(unsigned(bot.nextVehicle)); add(unsigned(bot.nextTrap));
-		add(unsigned(bot.nextSurvey)); add(unsigned(bot.supplyReserve));
+		add(unsigned(bot.nextSurvey)); add(unsigned(bot.nextOutpost)); add(unsigned(bot.supplyReserve));
 		add(bot.infantryOrders); add(bot.vehicleOrders); add(bot.doctrine);
 	}
 	for (const auto& army : m.armies)

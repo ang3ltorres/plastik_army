@@ -21,7 +21,11 @@ ArmyReport::ArmyReport(const Mission& m, unsigned side)
 	const auto sector = [&](Vec3 at) -> Flank& { return flanks[unsigned(dot(at-home,right)>0)]; };
 	const auto record = [&](Structure type, Vec3 at, int count) {
 		bases[unsigned(type)] += count;
-		if (GroundDistance(at,home)>75) return;
+		if (GroundDistance(at,home)>75)
+		{
+			remote[unsigned(type)] += count;
+			return;
+		}
 		auto& flank = sector(at);
 		if (type==Structure::Tower) ++flank.tower;
 		if (type==Structure::Pillbox) ++flank.pillbox;
@@ -76,8 +80,11 @@ ArmyReport::ArmyReport(const Mission& m, unsigned side)
 		ready |= bit;
 		if (!u.tank && u.Actor().rank==Rank::Mortar) mortars |= bit;
 	}
-	for (const auto& site : m.armies[side].sites)
+	const auto& sites = m.armies[side].sites;
+	for (std::size_t i=0;i<sites.size();++i)
 	{
+		const auto& site = sites[i];
+		if (site.built && site.type==Facility::Barracks && GroundDistance(site.point,home)>75) forwardBarracks = i;
 		if (site.built && site.upgraded) Count({.upgrade=true,.upgradeSite=site.type});
 		for (const auto& item : site.queue) Count(item);
 	}

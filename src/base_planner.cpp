@@ -36,9 +36,10 @@ static bool LeavesRoadsOpen(const Mission& m, const Building& candidate)
 {
 	// The home depot unloads across the road. Preserve the route from its
 	// inner ramp at -6 to the center lane, even on mirrored starts.
-	const auto right = Front(Facing(unsigned(candidate.side),1));
-	const float lateral = dot(candidate.point,right);
-	if (std::abs(lateral+2)<candidate.Radius()+9) return false;
+	const auto forward = Facing(unsigned(candidate.side),0);
+	const auto offset = candidate.point-m.map.Home(unsigned(candidate.side));
+	const float lateral = dot(offset,Front(forward+1));
+	if (std::abs(dot(offset,Front(forward)))<70 && std::abs(lateral+2)<candidate.Radius()+9) return false;
 	const auto blocked = [&](const Building& other) {
 		return BlocksExit(other,candidate) || BlocksExit(candidate,other);
 	};
@@ -119,8 +120,8 @@ static bool EnclosesRoad(const Mission& m, const Construction& site)
 
 // A clear launch pad can still be trapped behind a wall. Compare the
 // vehicle routes before and after the full run, including paid sections
-// the other builder has yet to pour. Only shortlisted walls need a flood.
-static bool PreservesAccess(Mission& m, const Construction& job)
+// the other builder has yet to pour. Only shortlisted sites need a flood.
+bool PreservesAccess(Mission& m, const Construction& job)
 {
 	const auto side = job.side;
 	const auto pass = Access(Team(side));
@@ -128,18 +129,26 @@ static bool PreservesAccess(Mission& m, const Construction& job)
 	const auto front = Front(Facing(side,0)), right = Front(Facing(side,1));
 	auto& grid = m.tracks;
 	auto& preview = m.PreviewTracks();
-	const auto block = [&](const Construction& wall) {
-		const float radius = Building{wall.point,int(side),Structure::Wall}.TrackRadius();
-		for (unsigned i=0;i<wall.sections;++i) preview.Block(wall.Section(i),{},radius);
+	const auto block = [&](const Construction& site) {
+		const float radius = Building{site.point,int(side),site.type}.TrackRadius();
+		for (unsigned i=0;i<site.sections;++i) preview.Block(site.Section(i),{},radius);
 	};
 	for (const auto& [id,paid] : m.projects)
-		if (paid.side==side && paid.type==Structure::Wall) block(paid);
+		if (paid.side==side && paid.type!=Structure::Door) block(paid);
 	block(job);
 	const int yard = grid.Index(grid.NearestOpen(home+front*6,pass));
 	if (preview.Blocked(unsigned(yard),pass)) return false;
 	const auto& before = grid.Distances(yard,pass);
 	const auto& after = preview.Distances(yard,pass);
 	constexpr auto unreachable = std::numeric_limits<NavigationGrid::Distance>::max();
+	if (job.type==Structure::Barracks)
+	{
+		const auto facing = Facing(side,job.turns);
+		const auto launch = job.point+Front(facing)*14;
+		const auto porch = job.point+Front(facing)*8-Front(facing+1)*3;
+		if (!Yard::Contains(launch) || after[unsigned(grid.Index(launch))]==unreachable ||
+			!m.map.navigation.ClearSegment(porch,launch,pass)) return false;
+	}
 	// A dozer can reach each section during construction and still lose
 	// access to the middle when both ends are complete. Keep a work spot
 	// on either face for replacing a section after a battle.
@@ -369,7 +378,7 @@ static bool Develop(Mission& m, unsigned side, const ArmyReport& report, const S
 	const auto& left = report.flanks[0];
 	const auto& right = report.flanks[1];
 	const int towers = left.tower+right.tower;
-	const int barracks = report.Planned(Structure::Barracks);
+	const int barracks = report.AtHome(Structure::Barracks);
 	const int garages = report.Planned(Structure::Garage);
 	if (!barracks) return Place(m,side,Structure::Barracks,-18,14);
 
@@ -380,7 +389,7 @@ static bool Develop(Mission& m, unsigned side, const ArmyReport& report, const S
 	// Cover the base and keep the last production line running before
 	// putting a thin reserve into optional facilities and more sandbags.
 	if (m.commanders[side].rally.Active(m.ticks) && spare<180) return false;
-	if (report.fighters>=4 && age>=plan.advance && spare>=65 && !report.Has(Structure::AmmoTent))
+	if (report.fighters>=4 && age>=plan.advance && spare>=65 && !report.AtHome(Structure::AmmoTent))
 		if (Place(m,side,Structure::AmmoTent,-12,32)) return true;
 	if (barracks==1 && spare>=(skill<Difficulty::Normal ? 330 : 180) && age>=35)
 		if (Place(m,side,Structure::Barracks,14,18)) return true;
@@ -407,7 +416,7 @@ static bool Develop(Mission& m, unsigned side, const ArmyReport& report, const S
 	if (skill<Difficulty::Normal && spare<220) return false;
 	if (!report.Has(Structure::Airfield) && spare>=115 && age>105)
 		if (Place(m,side,Structure::Airfield,52,-6)) return true;
-	if (!report.Has(Structure::Clinic) && spare>=100 && age>140)
+	if (!report.AtHome(Structure::Clinic) && spare>=100 && age>140)
 		if (Place(m,side,Structure::Clinic,28,16)) return true;
 
 	if (age>=140 && !left.pillbox && spare>=90)
@@ -614,13 +623,13 @@ void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strategy& plan
 		}
 		// All difficulties react to casualties before discretionary expansion.
 		// One clinic can treat the entire squad. Keep a replacement truck fund.
-		else if (report.wounded && !report.Has(Structure::Clinic) &&
+		else if (report.wounded && !report.AtHome(Structure::Clinic) &&
 			m.ticks>=bot.nextBuild && force.plastik>=replacement+Cost(Structure::Clinic))
 		{
 			const bool built = Place(m,side,Structure::Clinic,28,16);
 			bot.nextBuild = m.ticks+60*(built ? plan.construction : std::max(plan.reaction,5));
 		}
-		else if (report.empty && !report.Has(Structure::AmmoTent) &&
+		else if (report.empty && !report.AtHome(Structure::AmmoTent) &&
 			m.ticks>=bot.nextBuild && force.plastik>=replacement+Cost(Structure::AmmoTent))
 		{
 			const bool built = Place(m,side,Structure::AmmoTent,-12,32);
@@ -637,6 +646,11 @@ void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strategy& plan
 			{
 				built = ExpandSupply(m,side,report);
 				bot.nextSurvey = m.ticks+60*(built ? 48 : 12);
+			}
+			if (!built && force.depotsBuilt>1 && age>=std::max(100,plan.advance) && m.ticks>=bot.nextOutpost)
+			{
+				built = DevelopOutpost(m,side,report,spare);
+				bot.nextOutpost = m.ticks+60*(built ? 30 : 8);
 			}
 			if (!built) built = Develop(m,side,report,plan,age,spare);
 			const int delay = spare>=220 ? plan.reaction : plan.construction;
