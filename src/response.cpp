@@ -1,0 +1,212 @@
+#include "commander_plan.hpp"
+
+#include <algorithm>
+#include <array>
+#include <limits>
+
+using simplegl::Vec3;
+
+// A lone hit sends a patrol. Repeated fire warrants switching Sarge's
+// kit, with the same magazine, recoil and reload rules as possession.
+static Weapon ResponseWeapon(const SquadMember& member, const Commander::Contact& clue)
+{
+	const auto& unit = member.Actor();
+	if (!member.tank && unit.rank==Rank::Sarge && unit.reload<=0 && clue.hits>=2)
+	{
+		const bool armor = clue.Gun() || clue.source==Commander::Contact::Source::Vehicle;
+		const auto weapon = armor ? Weapon::Bazooka : Weapon::Sniper;
+		if (unit.inventory[unsigned(weapon)].rounds!=0) return weapon;
+	}
+	return unit.equipped_weapon;
+}
+
+// With a bearing to check, a shooter can spend time looking farther than
+// its usual all-round scan. Lobbed rounds still need a feasible arc.
+static float CounterRange(const SquadMember& member, const Commander::Contact& clue)
+{
+	if (auto* tank = member.tank)
+	{
+		if (tank->kind==VehicleKind::Tank) return 125;
+		if (tank->kind==VehicleKind::Plane) return planeMissile.range;
+		return Spec(Weapon::Auto).range;
+	}
+	const auto weapon = ResponseWeapon(member,clue);
+	return Spec(weapon).gravity || weapon==Weapon::Flame ? Spec(member.Actor().rank).reach : Spec(weapon).range;
+}
+
+// Consult damage delivered by the simulation, never the local radio alarm.
+// The first accurate hit warrants a look. A single stray from an AI volley
+// is weak evidence and must not pull a garrison across the map.
+void Mission::ReportFire(const Shot& shot, Vec3 point, unsigned units, unsigned sites)
+{
+	if (armies[unsigned(shot.team)].eliminated) return;
+	const float distance = GroundDistance(shot.origin,point);
+	const bool direct = shot.control==Shot::Control::Direct;
+	if (distance<(direct ? Spec(Rank::Grunt).reach : Shot::towerReach)) return;
+
+	const auto cell = [](float p) { return std::round(p/cellSize)*cellSize; };
+	const Vec3 source{cell(shot.origin.x),0,cell(shot.origin.z)};
+	using Source = Commander::Contact::Source;
+	const auto platform = shot.source.count==0 ? Source::Infantry : shot.source.count==1 ? Source::Emplacement :
+		shot.origin.y-map.yard.Surface(shot.origin).y>6 ? Source::Aircraft : Source::Vehicle;
+	const bool heavy = shot.shell || Spec(shot.weapon).radius>0;
+	for (unsigned side=0;side<armies.size();++side)
+	{
+		const auto bit = 1u<<side;
+		if (!((sites|units)&bit) || side==unsigned(shot.team) || Human(side) || armies[side].eliminated) continue;
+		auto& bot = commanders[side];
+		auto& clue = bot.contact;
+		const auto home = map.Home(side);
+		const bool local = GroundDistance(point,home)<75;
+		const bool building = sites & bit;
+		const bool recent = clue.enemy>=0 && ticks-clue.last<8*60;
+		const bool repeated = recent && clue.enemy==int(shot.team) && GroundDistance(source,clue.origin)<=16;
+		if (!repeated)
+		{
+			// Finish responding to a serious attack before investigating a
+			// weaker one elsewhere. A salvo is one lead, not a new squad per hit.
+			if (recent && clue.confirmed && (!direct || (clue.home && !local) ||
+				(clue.home==local && clue.building && !building))) continue;
+			constexpr int delay[]{150,108,72,48,30};
+			clue = {};
+			clue.enemy = int(shot.team);
+			clue.ready = clue.next = ticks+delay[unsigned(difficulty)];
+		}
+		clue.origin = source;
+		clue.impact = point;
+		clue.last = ticks;
+		clue.source = platform;
+		clue.until = ticks+(clue.Air() ? 8 : 25)*60;
+		clue.home |= local;
+		clue.building |= building;
+		clue.heavy |= heavy;
+		++clue.hits;
+		clue.confirmed |= direct || clue.hits>=2;
+		if (clue.confirmed && local)
+		{
+			const auto flank = unsigned(dot(source-home,Front(Facing(side,1)))>0);
+			bot.UnderAttack(ticks,flank,clue.Air());
+		}
+	}
+}
+
+// A hill can hide the shooter on a straight approach. A ledge can even
+// be disconnected from the defenders' grid. Probe a small arc on our
+// side for a clear firing lane before committing to the foot of the hill.
+static std::optional<Vec3> Lookout(const Mission& m, const NavigationGrid& grid, unsigned pass,
+	const SquadMember& unit, Vec3 source, float sight)
+{
+	const auto at = unit.Position();
+	const auto toward = (at-source)*(1.f/std::max(1.f,GroundDistance(at,source)));
+	const Vec3 across{-toward.z,0,toward.x};
+	const auto target = m.map.yard.Surface(source)+Vec3{0,1,0};
+	const Vec3 height{0,unit.tank ? 3.f : 1.6f,0};
+	const auto exclude = unit.tank ? std::span<const std::size_t>(unit.tank->colliders) : std::span<const std::size_t>{};
+	std::optional<Vec3> result;
+	float best = GroundDistance(at,source);
+	for (float radius : {.9f,.65f,.4f})
+		for (float flank : {0.f,.4f,-.4f,.65f,-.65f,.85f,-.85f})
+		{
+			const auto direction = toward*std::sqrt(1-flank*flank)+across*flank;
+			const auto cell = grid.Index(source+direction*(radius*sight));
+			const auto point = grid.Position(cell);
+			const auto cost = GroundDistance(at,point);
+			if (cost>=best || grid.Blocked(unsigned(cell),pass) || !grid.ClearSegment(at,point,pass)) continue;
+			const auto eye = point+height;
+			if (m.map.physics.cast_ray(eye,target-eye,nullptr,exclude)) continue;
+			best = cost;
+			result = point;
+		}
+	return result;
+}
+
+// Response is a short detour. The underlying patrol, escort or guard post
+// remains in place and the ordinary commander continues to run the economy.
+void Commander::Respond(Mission& m, unsigned side)
+{
+	auto& clue = contact;
+	// Don't keep running at an empty firing position after winning the duel.
+	const bool quiet = clue.seen && m.ticks-std::max(clue.seen,clue.last)>=4*60;
+	if (clue.enemy<0 || quiet || m.ticks>=clue.until || m.armies[unsigned(clue.enemy)].eliminated)
+	{
+		clue = {};
+		nextSquads = 0;
+		return;
+	}
+	clue.next = std::min(clue.until,m.ticks+60);
+	if (!clue.confirmed || m.ticks<clue.ready) return;
+
+	const auto home = m.map.Home(side);
+	const auto from = clue.origin-clue.impact;
+	const auto across = Vec3{-from.z,0,from.x}*(1.f/std::max(1.f,GroundDistance(clue.origin,clue.impact)));
+	const auto pass = Access(Team(side));
+	auto team = std::span(m.roster).subspan(side*Mission::squad,Mission::squad);
+	std::array<std::pair<float,int>,Mission::squad> candidates;
+	int count = 0, local = 0;
+	for (int i=0;i<Mission::squad;++i)
+	{
+		const auto& u = team[unsigned(i)];
+		const auto bit = std::uint64_t{1}<<i;
+		if (!u.Alive() || u.pilot || u.Passenger() || u.soldier->facility>=0 || u.ServiceGoal() || u.boardGoal ||
+			u.order.clearing || u.OutOfAmmo() || (raid.units & bit)) continue;
+		if (u.tank ? !u.tank->Armed() : u.Actor().rank==Rank::Sweeper) continue;
+		if (clue.Air() && !u.tank && (Spec(u.Actor().equipped_weapon).gravity || u.Actor().equipped_weapon==Weapon::Flame)) continue;
+		const auto at = u.Position();
+		const float distance = GroundDistance(at,clue.origin);
+		const bool assigned = clue.units & bit;
+		const bool nearby = GroundDistance(at,home)<70;
+		local += nearby;
+		const bool relief = clue.building && clue.hits>=2 && u.tank && distance<180;
+		if (!assigned && !relief && !(clue.home && nearby) && GroundDistance(at,clue.impact)>60 && distance>60) continue;
+		// Compare time to firing range. Prefer a rifle over sending a
+		// short-range specialist on a long chase, and retain moving guards.
+		const float speed = u.tank ? u.tank->spec.speed : ArmyMen::StanceFor(Motion::Running).move_speed*u.Actor().pace;
+		const float eta = std::max(0.f,distance-CounterRange(u,clue))/speed;
+		candidates[unsigned(count++)] = {eta+(assigned ? -8.f : 0.f),i};
+	}
+
+	std::sort(candidates.begin(),candidates.begin()+count);
+	const int wanted = 1+int(clue.heavy || clue.hits>=2)+int(clue.hits>=3 && m.difficulty>=Difficulty::Hard);
+	const auto previous = clue;
+	clue.guards = {};
+	clue.units = 0;
+	int sent = 0;
+	for (int i=0;i<count && sent<wanted;++i)
+	{
+		const int slot = candidates[unsigned(i)].second;
+		const auto& u = team[unsigned(slot)];
+		const auto bit = std::uint64_t{1}<<slot;
+		const auto at = u.Position();
+		const bool near = GroundDistance(at,home)<70;
+		if (near && local<=1 && !(previous.units&bit) && (sent || count>1 || !clue.home)) continue;
+		auto& grid = u.tank ? m.tracks : m.map.navigation;
+		const auto approach = grid.NearestOpen(clue.origin,pass);
+		const auto flank = across*(sent==1 ? 10.f : sent==2 ? -10.f : 0.f);
+		auto goal = grid.NearestOpen(approach+flank,pass);
+		const float sight = CounterRange(u,clue);
+		const bool flying = u.tank && u.tank->Airborne();
+		const auto* last = previous.Assigned(slot);
+		if (last && !grid.Blocked(unsigned(grid.Index(last->goal)),pass) && GroundDistance(at,last->goal)>3 &&
+			GroundDistance(last->goal,clue.origin)<=sight)
+			goal = last->goal;
+		else if (!sent && !last && !clue.Air() && !clue.Gun() && !flying)
+		{
+			if (auto post = Lookout(m,grid,pass,u,clue.origin,sight)) goal = *post;
+		}
+		if (!flying && !grid.ClearSegment(at,goal,pass))
+		{
+			const auto& field = grid.Distances(grid.Index(goal),pass);
+			const int start = grid.Index(grid.NearestOpen(at,pass));
+			if (field[unsigned(start)]==std::numeric_limits<NavigationGrid::Distance>::max())
+			{
+				const auto post = Lookout(m,grid,pass,u,clue.origin,sight);
+				if (!post) continue;
+				goal = *post;
+			}
+		}
+		if (!u.tank && u.Actor().rank==Rank::Sarge) u.Actor().Equip(ResponseWeapon(u,clue));
+		clue.guards[unsigned(sent++)] = {slot,goal,sight};
+		clue.units |= bit;
+		local -= near;
+	}
+}

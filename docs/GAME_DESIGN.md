@@ -218,6 +218,8 @@ Autonomous Grunts look for empty friendly vehicles within ten building cells (40
 
 ## Opponents and sandbox
 
+An enemy commander can trace long-range damage back to the area you fired from. A guard checks for a clear firing angle while reinforcements approach from the sides. At most three units investigate. Under repeated fire Sarge can switch to a sniper rifle or a bazooka, spending his own ammunition. Nearby defenses briefly check the reported patch at up to twice their usual scanning range. A wall still blocks their shots. Move after firing to leave the guards searching your old position.
+
 Commanders can run multiple production lines and attack from the perimeter or across the middle. Their first raid needs enough available troops and an unthreatened base. A rally at the bend helps keep the faster vehicles with their infantry. Guards respond to local threats. If a wave loses over half its fighters, the survivors fall back, leaving a guard while they build a larger force. An opponent close to finishing your HQ can press the attack. After a failed attack through the middle, watch the sides of the yard. An opponent can march through a fallen base to reach your weaker flank. Repeated losses to towers make a mortar crew a priority. Order a mortar crew to attack a building to lob shells over cover. High obstacles can still stop the projectile. The crew needs a clear view to pick targets on its own. A commander with too little income to reach the larger target eventually tries a smaller group again.
 
 | Difficulty | Planning interval | Earliest raid | First assault size before reserves | Ordinary truck target |

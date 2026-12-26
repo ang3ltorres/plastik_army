@@ -8,6 +8,12 @@ Start a muted solo match on Normal. Click a rival's name in the top bar to watch
 
 The [difficulty table](docs/GAME_DESIGN.md#opponents-and-sandbox) describes the earliest assault times and planning intervals. The AI pays the same prices, uses the same crews and factory queues, and can run out of PLASTIK. The numbers in the table guide its decisions. A commander may wait longer to replace a truck, repel an attack or assemble a larger wave.
 
+## Drawing fire
+
+Fire a bazooka from the ridge above an enemy base and move after firing. [The response planner](src/response.cpp) remembers the launch cell when the round hits. A guard can move sideways to see past the ridge, while a second soldier approaches from another angle. Breaking sight and leaving the patch lets you evade them. Camping there risks a duel with Sarge or a nearby tower.
+
+Direct hits beyond a Grunt's usual sight range can start an investigation. Two distant hits from the same area within eight seconds confirm an autonomous volley. This keeps a single stray bullet from sending a squad across the map. A commander keeps one report at a time and prioritizes damage around home. Repeated attacks on remote buildings can draw a mobile relief force.
+
 ## Following a decision in code
 
 1. [Mission](src/mission.cpp) advances at 60 Hz. A team without a human commander gets a decision when its next planning tick arrives.

@@ -115,6 +115,8 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | shortcut | Preserve a short wall, defer an expensive detour while short on funds, resume an interrupted retrofit without double payment and avoid ordering a second door |
 | contacts | 2,688 straight approaches, 72 glancing approaches, 12 wall runs and 112 owner or enemy vehicle crossings in four orientations |
 | crossfire | Order a Grunt to fire at 30 m, move the target, check a hit at 345 m and compare the same manual shot. Stop 768 simultaneous bullets with cover and check missile expiry at the yard edge. Repeat with `--map hose`. |
+| ambush, relocate | Possess Sarge and fire from over 100 m. Compare staying on the ridge with relocating before impact. Also run both with `2 355 --map hose` to test the disconnected ledge. Recount PLASTIK every tick. |
+| reports, overwatch | Confirm distant reports, protect a raid, clear a casualty and hand control to a human. Check battery delay, visibility, cover, relocation and expiry. |
 | missiles, sights, colors | Airborne fire, moving targets, cover, projected impact and all four armies' paint masks |
 | hose | Exercise briefing selection, all 56 start-to-deposit routes, HQ positions, infantry access, dry construction, both fords, depot ramps and two minutes of deliveries with 60 Hz accounting. |
 | conquest, draw, routes, minimap, walls | Initial ramp access, HQ commands, matches beyond 20 minutes, solo defeat and simultaneous losses, reference BFS, map clicks and sandbag lines |

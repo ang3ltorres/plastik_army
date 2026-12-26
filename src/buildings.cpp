@@ -797,14 +797,16 @@ void Mission::Warn(unsigned side, Alarm::Kind kind, Vec3 point)
 	alarm.until = ticks+8*60;
 }
 
-void Mission::Strike(Team attacker, std::optional<std::size_t> body, Vec3 hit, int damage, float blast,
+unsigned Mission::Strike(Team attacker, std::optional<std::size_t> body, Vec3 hit, int damage, float blast,
 	std::span<const std::size_t> excluded)
 {
+	unsigned sides = 0;
 	for (std::size_t i=0;i<buildings.size();++i)
 	{
 		const auto& b = buildings[i];
 		if (!b.health || Team(b.side)==attacker) continue;
 		const auto strike = [&](int amount) {
+			sides |= 1u<<unsigned(b.side);
 			Warn(unsigned(b.side),b.type==Structure::HQ ? Alarm::Home : Alarm::Base,b.point);
 			DamageBuilding(i,amount,hit);
 		};
@@ -822,6 +824,7 @@ void Mission::Strike(Team attacker, std::optional<std::size_t> body, Vec3 hit, i
 		if (d2>.001f && map.physics.cast_ray(hit,delta,&blocker,excluded) && blocker!=b.body) continue;
 		strike(6);
 	}
+	return sides;
 }
 
 // Losing the HQ retires the whole faction in one simulation step. Keep
@@ -830,6 +833,9 @@ void Mission::Eliminate(unsigned side)
 {
 	auto& force = armies[side];
 	force.eliminated = true;
+	commanders[side].contact = {};
+	for (auto& bot : commanders)
+		if (bot.contact.enemy==int(side)) bot.contact = {};
 	const auto tint = TeamColor(Team(side));
 	std::erase_if(projects,[&](const auto& item) {
 		const auto& job = item.second;

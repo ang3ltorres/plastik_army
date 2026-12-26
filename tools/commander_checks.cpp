@@ -754,9 +754,141 @@ static void SiegeTraining(Game& game)
 	assert(paid && launched);
 }
 
+// Fire through the possession path from the ridge, beyond every starting
+// guard's sight range. On Hose the shooter stands on a disconnected ledge.
+static void Ambush(Game& game, bool withdraw)
+{
+	auto& m = game.mission;
+	Plastik ledger(m);
+	m.participants = 13; // Only Tan is AI.
+	m.ticks = 44*60;
+	auto& player = m.Local();
+	m.Take(player,0);
+	player.Equip(Weapon::Bazooka);
+	const bool hose = game.session.level==Battlefield::Hose;
+	const auto launch = m.Ground(hose ? Vec3{54,0,-90} : Vec3{-8,0,-30});
+	player.character.respawn(launch);
+	const auto site = hose ? 1u : m.armies[1].Headquarters().building;
+	const auto point = m.buildings[site].point+Vec3{0,hose ? 5.f : 2.2f,0};
+	assert(GroundDistance(launch,point)>100);
+	const auto& alarm = m.commanders[1].contact;
+	int fired = 0, hit = 0, sent = 0, returned = 0;
+	for (int tick=0;tick<32*60;++tick)
+	{
+		const auto delta = point-player.View(1).eye;
+		player.yaw = std::atan2(delta.x,-delta.z);
+		player.pitch = std::atan2(delta.y,std::hypot(delta.x,delta.z))-.0024f;
+		player.buttons = Player::Aim;
+		if (tick>=12 && tick%4==0 && (!withdraw || !fired) && fired<5 &&
+			player.rounds && player.cooldown<=0 && !player.reload && m.buildings[site].health)
+		{
+			player.trigger = true;
+			++fired;
+		}
+		game.MissionStep(1.f/60);
+		ledger.Check(m);
+		if (tick==20 && withdraw) player.character.respawn(m.Ground(m.map.Home(0)));
+		if (!hit && alarm.confirmed)
+		{
+			assert(m.buildings[site].health<m.buildings[site].MaxHealth());
+			assert(alarm.hits==1 && alarm.home && alarm.building && alarm.heavy && alarm.enemy==0);
+			assert(GroundDistance(alarm.origin,launch)<4);
+			hit = m.ticks;
+		}
+		if (alarm.units && !sent)
+		{
+			assert(hit && m.ticks>=alarm.ready && std::popcount(alarm.units)<=2);
+			sent = m.ticks;
+		}
+		for (const auto& shot : m.map.shots)
+			if (!returned && shot.team==Team::Tan)
+			{
+				const auto offset = launch+Vec3{0,1,0}-shot.origin;
+				if (dot(offset,shot.direction)>.998f*std::sqrt(dot(offset,offset))) returned = m.ticks;
+			}
+		if (!withdraw && player.health<player.MaxHealth()) break;
+	}
+	assert(sent>hit && hit>0);
+	if (withdraw)
+	{
+		assert(!returned && !alarm.units && alarm.enemy==-1 && player.health==player.MaxHealth());
+	}
+	else
+	{
+		assert(returned>=sent && player.health<player.MaxHealth());
+		std::printf("First return fire %.2f s after the hit\n",double(returned-hit)/60);
+	}
+}
+
+static void Overwatch(Game& game)
+{
+	auto& m = game.mission;
+	m.SetParticipants(13);
+	m.ticks = 600;
+	m.Construct(1,Structure::Tower,{-10,0,-100});
+	auto& tower = m.buildings.back();
+	const auto ledge = m.Ground(tower.point+Vec3{90,0,0});
+	auto& shooter = m.roster[1].Actor();
+	shooter.character.respawn(ledge);
+	const auto check = [&](bool visible) {
+		m.map.shots.clear();
+		m.Defend(tower);
+		assert(m.map.shots.size()==unsigned(visible));
+		if (visible) assert(m.map.shots.front().CrossesYard());
+	};
+	const Shot shot{ledge+Vec3{0,1,0},{},Team::Green,false,Weapon::Sniper};
+	check(false);
+	m.ReportFire(shot,tower.point,0,2);
+	check(false);
+	m.ReportFire(shot,tower.point,0,2);
+	check(false);
+	m.ticks = m.commanders[1].contact.ready;
+	check(true);
+	const auto wall = m.map.physics.add_kinematic_box((tower.point+ledge)*.5f+Vec3{0,6,0},{3,7,7});
+	check(false);
+	m.map.physics.remove_kinematic_box(wall);
+	shooter.character.respawn(m.Ground(ledge-Vec3{0,0,18}));
+	check(false);
+	shooter.character.respawn(ledge);
+	check(true);
+	m.ticks += 5*60;
+	check(false);
+}
+
+static void ContactRules(Game& game)
+{
+	auto& m = game.mission;
+	m.ticks = 600;
+	const auto home = m.map.Home(1);
+	auto& bot = m.commanders[1];
+	Shot shot{m.Ground(home+Front(Facing(1,0))*100),{},Team::Green};
+	m.ReportFire(shot,home,2,2);
+	assert(bot.contact.enemy<0); // No AI orders for a human faction.
+	m.SetParticipants(13);
+	shot.control = Shot::Control::Autonomous;
+	m.ReportFire(shot,home,3,2);
+	assert(!bot.contact.confirmed && bot.contact.hits==1);
+	m.ticks += 180;
+	bot.Respond(m,1);
+	assert(!bot.contact.units && !bot.watch.Holding(m.ticks));
+	m.ReportFire(shot,home,2,0);
+	assert(bot.contact.confirmed && bot.watch.Holding(m.ticks));
+	bot.raid.units = 1;
+	bot.Respond(m,1);
+	assert(bot.contact.units && !(bot.raid.units&bot.contact.units));
+	const auto assigned = unsigned(std::countr_zero(bot.contact.units));
+	m.Casualty(Mission::squad+assigned);
+	assert(!bot.contact.Assigned(int(assigned)));
+	m.SetParticipants(15);
+	assert(bot.contact.enemy<0 && !bot.contact.units);
+}
+
 bool CommanderCheck(Game& game, std::string_view name)
 {
-	if (name=="outpost" || name=="salvagepost") Outpost(game,name=="salvagepost");
+	if (name=="ambush" || name=="relocate") Ambush(game,name=="relocate");
+	else if (name=="reports") ContactRules(game);
+	else if (name=="overwatch") Overwatch(game);
+	else if (name=="outpost" || name=="salvagepost") Outpost(game,name=="salvagepost");
 	else if (name=="sealedstock") SealedStock(game);
 	else if (name=="twocrews") TwoCrews(game);
 	else if (name=="blackout") Blackout(game);

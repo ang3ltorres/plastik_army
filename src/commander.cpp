@@ -72,6 +72,7 @@ ArmyReport::ArmyReport(const Mission& m, unsigned side)
 			(!u.tank && u.Actor().rank==Rank::Sweeper)) continue;
 		if (GroundDistance(at,home)<60) ++defenders;
 		const auto bit = std::uint64_t{1}<<(i%Mission::squad);
+		if (m.commanders[side].contact.units & bit) continue;
 		ready |= bit;
 		if (!u.tank && u.Actor().rank==Rank::Mortar) mortars |= bit;
 	}

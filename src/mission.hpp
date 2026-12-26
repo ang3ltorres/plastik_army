@@ -362,7 +362,9 @@ struct Mission
 	void Fuses();
 	void Assist(Tank& jeep);
 	bool Escort(unsigned side, std::uint64_t mask, int leader);
-	void Splash(Team side, simplegl::Vec3 point, float radius, int damage, int armorDamage,
+	// A single blast can wound several armies. Report it only once per side.
+	void ReportFire(const Shot& shot, simplegl::Vec3 point, unsigned units, unsigned sites);
+	unsigned Splash(Team side, simplegl::Vec3 point, float radius, int damage, int armorDamage,
 		std::span<const std::size_t> groundSource = {});
 	std::vector<unsigned char> terrainCells, vehicleCells, drivingCells;
 	DrivingGrid driving;
@@ -372,7 +374,7 @@ struct Mission
 	void RefreshRoutes();
 	void DamageBuilding(std::size_t index, int damage, std::optional<simplegl::Vec3> hit = {});
 	void ScatterPlastik(const Building& building, std::optional<simplegl::Vec3> hit, int worth);
-	void Strike(Team attacker, std::optional<std::size_t> body, simplegl::Vec3 hit, int damage, float blast,
+	unsigned Strike(Team attacker, std::optional<std::size_t> body, simplegl::Vec3 hit, int damage, float blast,
 		std::span<const std::size_t> excluded = {});
 	void Defend(Building& turret);
 	void Eliminate(unsigned side);

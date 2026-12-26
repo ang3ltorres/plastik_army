@@ -185,8 +185,10 @@ void ShotEffects::Update(Mission& mission, float seconds)
 		if (hit)
 		{
 			const auto damage = DamageFor(projectile);
+			unsigned units = 0, sites = 0;
 			if (target)
 			{
+				units |= 1u<<unsigned(target->team);
 				target->attacker = projectile.team;
 				target->lastHit = projectile.direction * (projectile.shell ? 6.f : 3.f);
 				for (int i=0;i<damage.infantry;++i) target->Hit();
@@ -199,6 +201,7 @@ void ShotEffects::Update(Mission& mission, float seconds)
 						if (projectile.shell || projectile.weapon==Weapon::Bazooka)
 							tank.actor->Impulse(projectile.direction*(projectile.shell ? 2900.f : 1700.f),
 								projectile.position+step*(*hit));
+						if (tank.actor->armor) units |= 1u<<unsigned(tank.actor->team);
 						mission.HitVehicle(*tank.actor,projectile.team,damage.armor);
 						break;
 					}
@@ -211,9 +214,10 @@ void ShotEffects::Update(Mission& mission, float seconds)
 			const float blast = flame ? 0.f : radius;
 			const auto point = projectile.position - projectile.direction*.08f;
 			if ((body && !target) || blast)
-				mission.Strike(projectile.team,target ? std::nullopt : body,point,damage.building,blast);
+				sites = mission.Strike(projectile.team,target ? std::nullopt : body,point,damage.building,blast);
 			if (radius)
-				mission.Splash(projectile.team,point,radius,damage.splash,damage.armorSplash);
+				units |= mission.Splash(projectile.team,point,radius,damage.splash,damage.armorSplash);
+			if (units || sites) mission.ReportFire(projectile,point,units,sites);
 			projectile.remaining = 0.0f;
 			if (blast) Explode({point,blast});
 			else
@@ -235,15 +239,17 @@ void ShotEffects::Update(Mission& mission, float seconds)
 // An obstruction absorbs the splash. A vehicle's own collider is a valid
 // hit, so the ray may stop on either hull or turret. A demolition robot
 // ignores its own hull and only affects ground targets.
-void Mission::Splash(Team side, simplegl::Vec3 point, float radius, int damage, int armorDamage,
+unsigned Mission::Splash(Team side, simplegl::Vec3 point, float radius, int damage, int armorDamage,
 	std::span<const std::size_t> groundSource)
 {
+	unsigned sides = 0;
 	const auto hit = [&](ArmyMen& unit) {
 		if (!unit.health || unit.team==side) return;
 		const auto delta = unit.character.feet()+simplegl::Vec3{0,.8f,0}-point;
 		const float d2 = dot(delta,delta);
 		if (d2>=radius*radius || map.physics.cast_ray(point,delta,nullptr,groundSource)) return;
 		const float d = std::sqrt(d2);
+		sides |= 1u<<unsigned(unit.team);
 		unit.attacker = side;
 		unit.lastHit = delta*(5.f/std::max(d,.1f));
 		const int wounds = int(float(damage)*(1-d/radius))+1;
@@ -251,7 +257,7 @@ void Mission::Splash(Team side, simplegl::Vec3 point, float radius, int damage, 
 	};
 	for (auto* unit : map.units) if (unit->Active()) hit(*unit);
 	for (auto& pilot : pilots) if (!pilot->mounted) hit(*pilot);
-	if (!armorDamage) return;
+	if (!armorDamage) return sides;
 	for (auto& vehicle : map.tanks)
 	{
 		auto& actor = *vehicle.actor;
@@ -260,8 +266,10 @@ void Mission::Splash(Team side, simplegl::Vec3 point, float radius, int damage, 
 		if (dot(delta,delta)>radius*radius) continue;
 		std::optional<std::size_t> blocker;
 		if (map.physics.cast_ray(point,delta,&blocker,groundSource) && blocker!=vehicle.hull && blocker!=vehicle.turret) continue;
+		sides |= 1u<<unsigned(actor.team);
 		HitVehicle(actor,side,armorDamage);
 		if (actor.armor && armorDamage>4)
 			actor.Impulse({0,2100,0},point);
 	}
+	return sides;
 }

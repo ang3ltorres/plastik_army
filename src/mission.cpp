@@ -169,6 +169,7 @@ void Mission::SetParticipants(unsigned mask)
 		commanders[side].raid = {};
 		commanders[side].rally = {};
 		commanders[side].watch = {};
+		commanders[side].contact = {};
 		// A captain inherited from the AI may still be running an assault.
 		auto& captain = roster[side*squad];
 		captain.order = {captain.Position()};
@@ -352,6 +353,7 @@ void Mission::RecruitDrivers()
 		{
 			auto& member = roster[i];
 			if (!member.enlisted || member.tank || member.pilot || member.boardGoal ||
+				commanders[unsigned(vehicle.team)].contact.Assigned(int(i-first)) ||
 				member.soldier->rank!=Rank::Grunt || !member.soldier->Active() ||
 				member.soldier->facility>=0 || member.ServiceGoal() ||
 				member.order.hold || member.order.Yielding()) continue;
@@ -806,7 +808,13 @@ void Mission::Act(int index, Targets& targets)
 	auto service = member.ServiceGoal();
 	if (!service && !tank && !member.order.hold) service = member.boardGoal;
 	Order detour{service.value_or(feet)};
-	auto& order = service && !member.order.Yielding() ? detour : member.order;
+	auto& contact = commanders[unsigned(index/squad)].contact;
+	const auto* assigned = contact.Assigned(index%squad);
+	if (!tank && unit.rank==Rank::Sarge && !Captain(index) && !assigned &&
+		!service && unit.equipped_weapon!=Weapon::Sidearm) unit.Equip(Weapon::Sidearm);
+	const auto* guard = !service && !member.order.Yielding() && !member.order.clearing ? assigned : nullptr;
+	if (guard) detour.goal = guard->goal;
+	auto& order = (guard || service) && !member.order.Yielding() ? detour : member.order;
 	auto eye = feet + Vec3{0,tank ? 3.4f : ArmyMen::StanceFor(unit.motion).eye_height,0};
 	if (tank && tank->kind==VehicleKind::Plane) eye.y = feet.y+tank->parts.turret_center.y;
 	if (tank && tank->kind==VehicleKind::Huey)
@@ -876,7 +884,10 @@ void Mission::Act(int index, Targets& targets)
 		if (range < .2f || range > best) return false;
 		const auto& enemy = roster[unsigned(i)];
 		std::optional<std::size_t> body;
-		if (map.physics.cast_ray(eye,delta,&body,excluded))
+		// Don't stop on the first sliver of a ridge visible at eye level.
+		// Aimed rifles launch below the eye and can keep striking that lip.
+		const auto sightline = guard && !tank ? eye-Vec3{0,.14f,0} : eye;
+		if (map.physics.cast_ray(sightline,chest-sightline,&body,excluded))
 		{
 			if (!enemy.tank) return false;
 			const auto& [hull,turret] = enemy.tank->colliders;
@@ -887,6 +898,27 @@ void Mission::Act(int index, Targets& targets)
 		movingTarget = &enemy;
 		return true;
 	};
+	// A warning narrows the search to the launch area. The observer must
+	// reacquire a visible target there. Leaving that patch breaks contact.
+	bool spotted = false;
+	if (guard && Range(eye,contact.origin)<guard->sight+16)
+	{
+		best = guard->sight;
+		if (contact.Gun())
+		{
+			for (const auto& b : buildings)
+				if (contact.Near(b.side,b.point) && Defense(b.type) && sight(b))
+					spotted = true;
+		}
+		else
+		{
+			for (const auto& [i,chest] : targets.For(*this,index/squad))
+				if (contact.Near(i/squad,chest) && visible(i,chest))
+					spotted = true;
+		}
+		if (spotted) contact.seen = ticks;
+		else best = reach;
+	}
 	if (order.structure>=0)
 	{
 		const auto& structure = buildings[unsigned(order.structure)];
@@ -911,7 +943,9 @@ void Mission::Act(int index, Targets& targets)
 			order.approach = (tank ? tracks : map.navigation).Index(Ground(enemy,tank!=nullptr));
 		}
 	}
-	const auto distance = firing || (focused && chase) ? 0.f : Range(feet,goal);
+	// Keep the lead guard in cover while the others close on a flank.
+	const bool covering = spotted && (guard==contact.guards.data() || best<=reach);
+	const auto distance = firing || (focused && chase) || covering ? 0.f : Range(feet,goal);
 	if (order.patrol && !order.Yielding() && distance < 2)
 	{
 		std::swap(order.anchor,order.goal);
@@ -964,7 +998,7 @@ void Mission::Act(int index, Targets& targets)
 	if ((!tank && !reach) || (tank && !tank->Armed()) || (Captain(index) && order.focus<0 && !firing)) return;
 	// Explicit targets win. Otherwise a Half-track screens its column
 	// against aircraft first and turns on ground targets between flyovers.
-	if (!firing && !focused && tank && tank->kind==VehicleKind::Halftrack)
+	if (!firing && !focused && !spotted && tank && tank->kind==VehicleKind::Halftrack)
 		for (const auto& [i,chest] : targets.For(*this,index/squad))
 			if (const auto* aircraft=roster[unsigned(i)].tank; aircraft && aircraft->Airborne()) visible(i,chest);
 	if (aim==Vec3{} && !Captain(index))
@@ -1047,13 +1081,14 @@ void Mission::Operate(Building& b)
 	if (simplegl::dot(aim,aim)>.0001f) map.shots.push_back(GunRound(b,aim,ticks));
 }
 
-static Vec3 TrackMobileThreat(const Mission& mission, const Building& b)
+static Vec3 TrackMobileThreat(const Mission& mission, const Building& b, const Commander::Contact& contact)
 {
 	const auto& map = mission.map;
 	const auto& spec = *Defense(b.type);
 	const auto eye = b.SightOrigin();
 	const bool antiAir = b.type==Structure::Turret;
-	float best = spec.range*spec.range;
+	const float scan = spec.range*spec.range;
+	float best = !contact.Gun() && contact.Warns(mission.ticks,b.point) ? 4*scan : scan;
 	Vec3 aim{};
 	for (const auto& enemy : mission.roster)
 	{
@@ -1063,7 +1098,7 @@ static Vec3 TrackMobileThreat(const Mission& mission, const Building& b)
 		if (antiAir != (vehicle && vehicle->Airborne() && position.y-map.yard.Surface(position).y>1.f)) continue;
 		const auto offset = position-eye;
 		const float distance = offset.x*offset.x+offset.z*offset.z;
-		if (distance>best) continue;
+		if (distance>best || (distance>scan && !contact.Near(int(enemy.soldier->team),position))) continue;
 
 		const float height = vehicle ? vehicle->parts.hull_center.y :
 			ArmyMen::StanceFor(enemy.Actor().motion).capsule.height*.55f;
@@ -1094,13 +1129,18 @@ void Mission::Defend(Building& b)
 {
 	const auto& spec = *Defense(b.type);
 	const auto eye = b.SightOrigin();
-	float best = spec.range*spec.range;
+	// A nearby observer can call a battery onto repeated incoming fire.
+	// Only the reported patch gets extra attention, and only for five seconds.
+	const auto& contact = commanders[unsigned(b.side)].contact;
+	const float scan = spec.range*spec.range;
+	float best = contact.Gun() && contact.Warns(ticks,b.point) ? 4*scan : scan;
 	Vec3 aim{};
 	const auto acquire = [&](const Building& site) {
 		if (!site.health || site.side==b.side) return;
 		const auto delta = site.point-eye;
 		const float distance = delta.x*delta.x+delta.z*delta.z;
-		if (distance>best || !BuildingSight(map,eye,site,{&b.body,1},aim)) return;
+		if (distance>best || (distance>scan && !(Defense(site.type) && contact.Near(site.side,site.point))) ||
+			!BuildingSight(map,eye,site,{&b.body,1},aim)) return;
 		best = distance;
 	};
 	// A passing truck can briefly hide a designated target. Keep the
@@ -1111,7 +1151,7 @@ void Mission::Defend(Building& b)
 		if (!site.health || site.side==b.side) b.fireTarget = -1;
 		else acquire(site);
 	}
-	if (aim==Vec3{}) aim = TrackMobileThreat(*this,b);
+	if (aim==Vec3{}) aim = TrackMobileThreat(*this,b,contact);
 	// AA batteries still cover aircraft first. Towers and pillboxes
 	// defend against ground units first. Any idle gun can lay siege.
 	if (aim==Vec3{})
@@ -1167,8 +1207,12 @@ void Mission::Tick(float dt)
 	if (ticks%30==0) ServiceTents();
 	if (!mines.empty() && ticks%4==0) Sweep();
 	for (unsigned side=0;side<armies.size();++side)
-		if (!Human(side) && !armies[side].eliminated && ticks>=commanders[side].nextThink)
-			commanders[side].Update(*this,side);
+	{
+		if (Human(side) || armies[side].eliminated) continue;
+		auto& bot = commanders[side];
+		if (ticks>=bot.nextThink) bot.Update(*this,side);
+		if (bot.contact.enemy>=0 && ticks>=bot.contact.next) bot.Respond(*this,side);
+	}
 	if (!projects.empty()) Work();
 	Fuses();
 	if (ticks%12==0) RecruitDrivers();
@@ -1266,6 +1310,7 @@ void Mission::Casualty(unsigned id)
 	auto& force = armies[id/squad];
 	// A later recruit reusing this slot has no part in the original raid.
 	commanders[id/squad].raid.units &= ~(std::uint64_t{1}<<(id%squad));
+	commanders[id/squad].contact.units &= ~(std::uint64_t{1}<<(id%squad));
 	auto* tank = member.tank;
 	Leave(member);
 	const bool passenger = member.Passenger();

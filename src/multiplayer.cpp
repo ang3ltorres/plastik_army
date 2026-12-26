@@ -208,11 +208,26 @@ void Multiplayer::Publish(const GameSession& session, unsigned cursorTick)
 
 // Check simulation state periodically so incompatible physics builds fail
 // visibly instead of silently playing two different matches.
-static unsigned Checksum(const Mission& m)
+static unsigned Checksum(const Game& game)
 {
+	const auto& m = game.mission;
 	unsigned sum = 2166136261u;
 	const auto add = [&](unsigned v) { sum = (sum^v)*16777619u; };
+	const auto point = [&](simplegl::Vec3 p) {
+		add(std::bit_cast<unsigned>(p.x)); add(std::bit_cast<unsigned>(p.y)); add(std::bit_cast<unsigned>(p.z));
+	};
 	add(unsigned(m.difficulty));
+	// A stray can remain live across several checksum intervals. Catch
+	// divergent rounds before an impact changes a commander's decisions.
+	add(unsigned(game.shot_effects.projectiles.size()));
+	for (const auto& p : game.shot_effects.projectiles)
+	{
+		add(unsigned(p.control)); add(unsigned(p.weapon)); add(unsigned(p.team)); add(p.shell);
+		point(p.origin); point(p.position); point(p.direction);
+		add(std::bit_cast<unsigned>(p.remaining));
+		add(p.source.count);
+		for (auto body : p.source.Excluded()) add(unsigned(body));
+	}
 	for (const auto& bot : m.commanders)
 	{
 		add(unsigned(bot.raid.units)); add(unsigned(bot.raid.units>>32)); add(unsigned(bot.raid.enemy));
@@ -222,6 +237,22 @@ static unsigned Checksum(const Mission& m)
 		add(unsigned(bot.rally.failures)); add(unsigned(bot.rally.enemy)); add(unsigned(bot.rally.road));
 		add(unsigned(bot.watch.holdUntil)); add(unsigned(bot.watch.coverUntil));
 		add(bot.watch.flank); add(bot.watch.air);
+		const auto& report = bot.contact;
+		add(unsigned(report.enemy));
+		if (report.enemy>=0)
+		{
+			point(report.origin); point(report.impact);
+			add(unsigned(report.last)); add(unsigned(report.seen)); add(unsigned(report.hits));
+			add(unsigned(report.ready)); add(unsigned(report.until)); add(unsigned(report.next));
+			add(report.home); add(report.building); add(unsigned(report.source));
+			add(report.heavy); add(report.confirmed);
+			add(unsigned(report.units)); add(unsigned(report.units>>32));
+			for (const auto& guard : report.guards)
+			{
+				add(unsigned(guard.slot)); point(guard.goal);
+				add(std::bit_cast<unsigned>(guard.sight));
+			}
+		}
 		add(unsigned(bot.nextThink)); add(unsigned(bot.nextSquads)); add(unsigned(bot.nextBuild));
 		add(unsigned(bot.nextRecruit)); add(unsigned(bot.nextVehicle)); add(unsigned(bot.nextTrap));
 		add(unsigned(bot.nextSurvey)); add(unsigned(bot.supplyReserve));
@@ -261,6 +292,8 @@ static unsigned Checksum(const Mission& m)
 		add(unsigned(unit.order.escort)); add(unsigned(unit.order.clearing));
 		add(unsigned(unit.Actor().equipped_weapon)); add(unsigned(unit.Actor().rank)); add(unsigned(unit.Actor().health)); add(unsigned(unit.Actor().rounds));
 		add(unsigned(unit.Actor().magazines)); add(unsigned(unit.Actor().material));
+		if (unit.Actor().rank==Rank::Sarge)
+			for (const auto& ammo : unit.Actor().inventory) { add(unsigned(ammo.rounds)); add(unsigned(ammo.magazines)); }
 		add(unit.clinicGoal.has_value());
 		if (unit.clinicGoal)
 		{
@@ -340,7 +373,7 @@ void Multiplayer::Step(Game& game)
 	const auto tick = unsigned(m.ticks);
 	if (!Client())
 	{
-		if (tick%120==0) history.push_back({tick,0,{Action::Check,0,0,Checksum(m)}});
+		if (tick%120==0) history.push_back({tick,0,{Action::Check,0,0,Checksum(game)}});
 		if (connected!=m.participants) history.push_back({tick,0,{Action::Participants,0,0,connected}});
 		for (auto item : pending)
 		{
@@ -355,7 +388,7 @@ void Multiplayer::Step(Game& game)
 		const auto& cmd = item.command;
 		if (cmd.action==Action::Check)
 		{
-			if (Client() && Checksum(m)!=cmd.selection)
+			if (Client() && Checksum(game)!=cmd.selection)
 				throw std::runtime_error("LAN simulation mismatch at tick "+std::to_string(tick));
 		}
 		else if (cmd.action==Action::Participants) m.SetParticipants(cmd.selection);

@@ -312,7 +312,7 @@ static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy
 			continue;
 		}
 		const auto bit = Squad{1}<<slot;
-		if (convoy & bit) continue;
+		if ((convoy | bot.contact.units) & bit) continue;
 		const bool raiding = (bot.raid.units & bit)!=0;
 		const bool guard = (guards & bit)!=0;
 		const int count = raiding ? wing++ : guard ? base++ : line++;

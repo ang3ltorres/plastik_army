@@ -1,5 +1,7 @@
 #pragma once
 
+#include <simplegl/math3d.hpp>
+#include <array>
 #include <cstdint>
 
 struct Mission;
@@ -31,6 +33,45 @@ struct Commander
 		bool Holding(int ticks) const { return ticks<holdUntil; }
 		bool Recent(int ticks) const { return ticks<coverUntil; }
 	} watch;
+	// A report describes a firing position at launch. It never follows
+	// a moving enemy or keeps a pointer into a reusable roster slot.
+	struct Contact
+	{
+		simplegl::Vec3 origin{}, impact{};
+		int enemy = -1, hits{}, last{}, seen{}, ready{}, until{}, next{};
+		enum class Source { Infantry, Vehicle, Aircraft, Emplacement };
+		Source source{};
+		bool home{}, building{}, heavy{}, confirmed{};
+		bool Air() const { return source==Source::Aircraft; }
+		bool Gun() const { return source==Source::Emplacement; }
+		bool Near(int team, simplegl::Vec3 point) const
+		{
+			const auto d = point-origin;
+			const float radius = Gun() ? 8.f : Air() ? 16.f : 10.f;
+			return team==enemy && d.x*d.x+d.z*d.z<radius*radius;
+		}
+		bool Warns(int ticks, simplegl::Vec3 battery) const
+		{
+			if (hits<2 || ticks<ready || ticks-last>=5*60) return false;
+			const auto d = battery-impact;
+			return d.x*d.x+d.z*d.z<60*60;
+		}
+		struct Guard
+		{
+			int slot = -1;
+			simplegl::Vec3 goal{};
+			float sight{};
+		};
+		std::array<Guard,3> guards{};
+		std::uint64_t units{};
+		const Guard* Assigned(int slot) const
+		{
+			if (units & (std::uint64_t{1}<<slot))
+				for (const auto& guard : guards) if (guard.slot==slot) return &guard;
+			return nullptr;
+		}
+	} contact;
+	void Respond(Mission& m, unsigned side);
 	int nextThink{}, nextSquads{}, nextBuild{}, nextRecruit{}, nextVehicle{}, nextTrap{}, nextSurvey{};
 	int supplyReserve{}; // Also applies between decisions, while dozers spend on repairs.
 	unsigned infantryOrders{}, vehicleOrders{}, doctrine{};

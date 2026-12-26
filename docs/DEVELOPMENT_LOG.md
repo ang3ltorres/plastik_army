@@ -740,3 +740,13 @@ Replaced the former `--cheats` launch flag with single-player `--debug`. F1 thro
 Empty grounded crew vehicles recruit one eligible friendly Grunt within ten building cells. The first test placed the Grunt below sloped terrain. Using the map height allowed the simulation to verify an approach from 40 m with the commander running. Clinics now heal every 180 ticks. Updated the previous five-second assertion and checked HP and armor immediately before and on two consecutive pulses. Ammo tent timing is unchanged.
 
 All 112 muted cases passed in GCC Debug and Release. Four LAN loopback exercises passed with protocol `0x434e5138`. Eight slots finished 7,201 and 4,801 ticks. Late guests replayed 7,200 ticks on each map. The Hill and Hose matches completed at 40,001 and 31,714 ticks respectively. Physical LAN hardware remains untested.
+
+## 2026-12-26
+
+### Long-range combat
+
+Separated the distance at which an autonomous gunner picks a target from how far the launched round can fly. A Grunt can miss at 30 m and hit a different enemy at 345 m. Manual weapon limits and short fuel jets remain. Live projectiles survive bursts above the old 512-slot limit. Reusing infantry poses per sweep reduced median tick time in a local 1,024-round stress fixture from 3.96 to 1.10 ms. Thirty seeded match summaries agreed before and after caching.
+
+Reproduced Sarge shooting Tan HQ from 110 m. A stationary shooter initially drew no return fire in 35 seconds. Sending a patrol alone missed a ledge on Hose with no path to its top. Guards now search for a reachable firing angle and give priority to nearby, exposed threats at the last reported location. Testing a second aim angle caught the muzzle clipping a ridge the guard could see across. Allowing clearance below the eye let the first round through.
+
+The initial 160-attack sweep covered both maps, all difficulties, four bearings and four attack types. Of 139 attacks that damaged the chosen target, zero drew return fire before the change. The revised patrols answered 139, with a median delay of 4.27 seconds after damage. These are stationary scripted shooters. Fifty observer matches with the battery response reached a winner. Median duration rose from 12.2 to 15.6 minutes. Subsequent checks covered releasing guards after losing sight, taking back a faction and replaying live rounds over LAN. All 117 muted Release cases and the four loopback exercises passed.

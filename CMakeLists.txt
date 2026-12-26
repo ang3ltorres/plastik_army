@@ -30,6 +30,7 @@ add_executable(plastik_army
     src/yard.cpp
     src/mission.cpp
     src/commander.cpp
+    src/response.cpp
     src/squads.cpp
     src/recruitment.cpp
     src/base_planner.cpp
