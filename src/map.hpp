@@ -32,9 +32,10 @@ public:
 	void Deploy();
 	simplegl::Vec3 Headquarters(Team team) const;
 	Tank& SpawnVehicle(Team team, VehicleKind kind, simplegl::Vec3 start);
-	void QueueAutonomousShot(Shot shot)
+	void QueueAutonomousShot(Shot shot, float targetDistance)
 	{
 		shot.control = Shot::Control::Autonomous;
+		shot.targetDistance = targetDistance;
 		shots.push_back(shot);
 	}
 	std::vector<Shot> shots;

@@ -12,7 +12,7 @@ The [difficulty table](docs/GAME_DESIGN.md#opponents-and-sandbox) describes the 
 
 Fire a bazooka from the ridge above an enemy base and move after firing. [The response planner](src/response.cpp) remembers the launch cell when the round hits. A guard can move sideways to see past the ridge, while a second soldier approaches from another angle. Breaking sight and leaving the patch lets you evade them. Camping there risks a duel with Sarge or a nearby tower.
 
-Direct hits beyond a Grunt's usual sight range can start an investigation. Two distant hits from the same area within eight seconds confirm an autonomous volley. This keeps a single stray bullet from sending a squad across the map. A commander keeps one report at a time and prioritizes damage around home. Repeated attacks on remote buildings can draw a mobile relief force.
+Direct hits beyond a Grunt's usual sight range can start an investigation. For autonomous fire the commander ignores hits more than two cells past the intended range or farther than 84 m. Even a stream of cross-map strays can only deal damage. Two qualifying hits from one area within eight seconds confirm a volley. A guard responding to these hits gets a destination within eight cells of its original post. For a direct attacker the limit is 18 cells for infantry and 24 for vehicles. A commander keeps one report at a time and prioritizes damage around home. Repeated attacks on remote buildings can draw a mobile relief force.
 
 ## Following a decision in code
 

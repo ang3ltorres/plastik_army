@@ -1016,7 +1016,7 @@ void Mission::Act(int index, Targets& targets)
 	if (tank)
 	{
 		const auto elevation = std::atan2(aim.y+(tank->kind == VehicleKind::Tank ? .6f : 0.f),best);
-		if (auto shot = tank->AimCannon(heading,elevation,true,false)) map.QueueAutonomousShot(*shot);
+		if (auto shot = tank->AimCannon(heading,elevation,true,false)) map.QueueAutonomousShot(*shot,best);
 	}
 	else
 	{
@@ -1026,7 +1026,7 @@ void Mission::Act(int index, Targets& targets)
 		if (unit.brain.cooldown > 0) return;
 		if (auto shot = unit.FireRifle(eye,aim,true,map.rifle_random,true))
 		{
-			map.QueueAutonomousShot(*shot);
+			map.QueueAutonomousShot(*shot,best);
 			// Sustain a short stream, then pause to reacquire a moving target.
 			if (flame) unit.brain.cooldown = unit.rounds%10 ? Spec(Weapon::Flame).interval : .55f;
 			else
@@ -1161,7 +1161,7 @@ void Mission::Defend(Building& b)
 	const auto axis = aim*(1.f/length);
 	b.gun.yaw = std::atan2(-axis.x,-axis.z)+float(b.facing+1)*pi*.5f;
 	b.gun.pitch = std::atan2(axis.y,std::hypot(axis.x,axis.z));
-	map.QueueAutonomousShot(GunRound(b,aim,ticks));
+	map.QueueAutonomousShot(GunRound(b,aim,ticks),std::hypot(aim.x,aim.z));
 }
 
 void Mission::Tick(float dt)

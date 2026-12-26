@@ -114,7 +114,7 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | blockade, breakout | Focus fire on a hostile enclosure and widen a single opening through friendly cover with an empty bank. The rectangular fallback can sacrifice at most three sections |
 | shortcut | Preserve a short wall, defer an expensive detour while short on funds, resume an interrupted retrofit without double payment and avoid ordering a second door |
 | contacts | 2,688 straight approaches, 72 glancing approaches, 12 wall runs and 112 owner or enemy vehicle crossings in four orientations |
-| crossfire | Order a Grunt to fire at 30 m, move the target, check a hit at 345 m and compare the same manual shot. Stop 768 simultaneous bullets with cover and check missile expiry at the yard edge. Repeat with `--map hose`. |
+| crossfire | Order a Grunt to fire at 30 m, move the target, check a hit at 345 m and compare the same manual shot. Two more hits on an AI victim must cause damage without identifying a shooter. Stop 768 simultaneous bullets with cover and check missile expiry at the yard edge. Repeat with `--map hose`. |
 | ambush, relocate | Possess Sarge and fire from over 100 m. Compare staying on the ridge with relocating before impact. Also run both with `2 355 --map hose` to test the disconnected ledge. Recount PLASTIK every tick. |
 | reports, overwatch | Confirm distant reports, protect a raid, clear a casualty and hand control to a human. Check battery delay, visibility, cover, relocation and expiry. |
 | missiles, sights, colors | Airborne fire, moving targets, cover, projected impact and all four armies' paint masks |

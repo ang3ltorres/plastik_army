@@ -41,7 +41,7 @@ struct Commander
 		int enemy = -1, hits{}, last{}, seen{}, ready{}, until{}, next{};
 		enum class Source { Infantry, Vehicle, Aircraft, Emplacement };
 		Source source{};
-		bool home{}, building{}, heavy{}, confirmed{};
+		bool home{}, building{}, heavy{}, direct{}, confirmed{};
 		bool Air() const { return source==Source::Aircraft; }
 		bool Gun() const { return source==Source::Emplacement; }
 		bool Armored() const { return source==Source::Vehicle || Gun(); }
@@ -60,7 +60,7 @@ struct Commander
 		struct Guard
 		{
 			int slot = -1;
-			simplegl::Vec3 goal{};
+			simplegl::Vec3 goal{}, post{};
 			float sight{};
 		};
 		std::array<Guard,3> guards{};

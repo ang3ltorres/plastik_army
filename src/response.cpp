@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <array>
-#include <limits>
 
 using simplegl::Vec3;
 
@@ -44,6 +43,10 @@ void Mission::ReportFire(const Shot& shot, Vec3 point, unsigned units, unsigned 
 	const float distance = GroundDistance(shot.origin,point);
 	const bool direct = shot.control==Shot::Control::Direct;
 	if (distance<(direct ? Spec(Rank::Grunt).reach : Shot::towerReach)) return;
+	// A bullet can cross the entire yard, but the victim has no reason
+	// to know who missed a different target on another front. Allow two
+	// cells for movement and a hit on the far side of a large model.
+	if (!direct && distance>std::min(shot.targetDistance,Spec(Rank::Sniper).reach)+2*cellSize) return;
 
 	const auto cell = [](float p) { return std::round(p/cellSize)*cellSize; };
 	const Vec3 source{cell(shot.origin.x),0,cell(shot.origin.z)};
@@ -81,6 +84,7 @@ void Mission::ReportFire(const Shot& shot, Vec3 point, unsigned units, unsigned 
 		clue.home |= local;
 		clue.building |= building;
 		clue.heavy |= heavy;
+		clue.direct |= direct;
 		++clue.hits;
 		clue.confirmed |= direct || clue.hits>=2;
 		if (clue.confirmed && local)
@@ -95,24 +99,26 @@ void Mission::ReportFire(const Shot& shot, Vec3 point, unsigned units, unsigned 
 // be disconnected from the defenders' grid. Probe a small arc on our
 // side for a clear firing lane before committing to the foot of the hill.
 static std::optional<Vec3> Lookout(const Mission& m, const NavigationGrid& grid, unsigned pass,
-	const SquadMember& unit, Vec3 source, float sight)
+	const SquadMember& unit, Vec3 source, float sight, Vec3 post, float patrol)
 {
 	const auto at = unit.Position();
-	const auto toward = (at-source)*(1.f/std::max(1.f,GroundDistance(at,source)));
+	const auto distance = GroundDistance(at,source);
+	const auto toward = (at-source)*(1.f/std::max(1.f,distance));
 	const Vec3 across{-toward.z,0,toward.x};
 	const auto target = m.map.yard.Surface(source)+Vec3{0,1,0};
 	const Vec3 height{0,unit.tank ? 3.f : 1.6f,0};
 	const auto exclude = unit.tank ? std::span<const std::size_t>(unit.tank->colliders) : std::span<const std::size_t>{};
 	std::optional<Vec3> result;
-	float best = GroundDistance(at,source);
-	for (float radius : {.9f,.65f,.4f})
+	float best = distance;
+	for (float depth : {.9f,.65f,.4f})
 		for (float flank : {0.f,.4f,-.4f,.65f,-.65f,.85f,-.85f})
 		{
 			const auto direction = toward*std::sqrt(1-flank*flank)+across*flank;
-			const auto cell = grid.Index(source+direction*(radius*sight));
+			const auto cell = grid.Index(source+direction*(sight*depth));
 			const auto point = grid.Position(cell);
 			const auto cost = GroundDistance(at,point);
-			if (cost>=best || grid.Blocked(unsigned(cell),pass) || !grid.ClearSegment(at,point,pass)) continue;
+			if (cost>=best || grid.Blocked(unsigned(cell),pass) || GroundDistance(post,point)>patrol ||
+				!grid.ClearSegment(at,point,pass)) continue;
 			const auto eye = point+height;
 			if (m.map.physics.cast_ray(eye,target-eye,nullptr,exclude)) continue;
 			best = cost;
@@ -157,7 +163,7 @@ void Commander::Respond(Mission& m, unsigned side)
 		const bool assigned = clue.units & bit;
 		const bool nearby = GroundDistance(at,home)<70;
 		local += nearby;
-		const bool relief = clue.building && clue.hits>=2 && u.tank && distance<180;
+		const bool relief = clue.direct && clue.building && clue.hits>=2 && u.tank && distance<180;
 		if (!assigned && !relief && !(clue.home && nearby) && GroundDistance(at,clue.impact)>60 && distance>60) continue;
 		// Compare time to firing range. Prefer a rifle over sending a
 		// short-range specialist on a long chase, and retain moving guards.
@@ -189,26 +195,36 @@ void Commander::Respond(Mission& m, unsigned side)
 		const float sight = CounterRange(u,clue);
 		const bool flying = u.tank && u.tank->Airborne();
 		const auto* last = previous.Assigned(slot);
+		// Anchor to the original post, not the position at the last poll.
+		// A real sniper can draw a patrol out, never across the entire map.
+		const auto post = last ? last->post : at;
+		const float patrol = cellSize*(clue.direct ? (u.tank ? 24.f : 18.f) : 8.f);
+		if (GroundDistance(post,clue.origin)>patrol+sight) continue;
 		if (last && !grid.Blocked(unsigned(grid.Index(last->goal)),pass) && GroundDistance(at,last->goal)>3 &&
 			GroundDistance(last->goal,clue.origin)<=sight)
 			goal = last->goal;
-		else if (!sent && !last && !clue.Air() && !clue.Gun() && !flying)
+		else if (!sent && !clue.Air() && !clue.Gun() && !flying)
 		{
-			if (auto post = Lookout(m,grid,pass,u,clue.origin,sight)) goal = *post;
+			if (auto lane = Lookout(m,grid,pass,u,clue.origin,sight,post,patrol)) goal = *lane;
 		}
+		const float travel = GroundDistance(post,goal);
+		if (travel>patrol)
+			goal = grid.NearestOpen(post+(goal-post)*((patrol-grid.step)/travel),pass);
 		if (!flying && !grid.ClearSegment(at,goal,pass))
 		{
 			const auto& field = grid.Distances(grid.Index(goal),pass);
 			const int start = grid.Index(grid.NearestOpen(at,pass));
-			if (field[unsigned(start)]==std::numeric_limits<NavigationGrid::Distance>::max())
+			// Reject long detours around barriers, even for nearby cells.
+			if (float(field[unsigned(start)])*grid.step>1.5f*patrol)
 			{
-				const auto post = Lookout(m,grid,pass,u,clue.origin,sight);
-				if (!post) continue;
-				goal = *post;
+				const auto lane = Lookout(m,grid,pass,u,clue.origin,sight,post,patrol);
+				if (!lane) continue;
+				goal = *lane;
 			}
 		}
+		if (GroundDistance(goal,post)>patrol) continue;
 		if (!u.tank && u.Actor().rank==Rank::Sarge) u.Actor().Equip(ResponseWeapon(u,clue));
-		clue.guards[unsigned(sent++)] = {slot,goal,sight};
+		clue.guards[unsigned(sent++)] = {slot,goal,post,sight};
 		clue.units |= bit;
 		local -= near;
 	}

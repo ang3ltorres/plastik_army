@@ -1532,7 +1532,7 @@ static void crossfire(Game& game)
 	m.Act(1);
 	assert(m.map.shots.size()==1);
 	const Shot round = m.map.shots.front();
-	assert(round.weapon==Weapon::Rifle && round.direction.x>.99f);
+	assert(round.weapon==Weapon::Rifle && round.direction.x>.99f && std::abs(round.targetDistance-30)<.1f);
 	bait.character.respawn({-140,45,40});
 	distant.character.respawn(round.origin+round.direction*345.f-Vec3{0,1,0});
 	const auto hp = distant.health;
@@ -1548,6 +1548,15 @@ static void crossfire(Game& game)
 	flight.Update(m,1.f/60);
 	assert(distant.health==hp-1 && flight.impacts.size()==1 && flight.impacts[0].hurt);
 	assert(flight.projectiles.empty());
+	// Blue is now AI. Two strays on the same line must both hurt, without
+	// telling Blue where Green's firefight happened on the far side.
+	m.SetParticipants(11);
+	flight.Add(round);
+	flight.Add(round);
+	for (int i=0;i<260 && !flight.projectiles.empty();++i) flight.Update(m,1.f/60);
+	assert(distant.health==hp-3 && flight.impacts.size()==2);
+	assert(m.commanders[2].contact.enemy<0 && !m.commanders[2].watch.Holding(m.ticks));
+	m.SetParticipants(15);
 
 	// More than 512 live rounds must all stop at the same intervening box.
 	const auto cover = m.map.physics.add_kinematic_box(round.origin+round.direction*100.f,{1,1,1});
@@ -1555,7 +1564,7 @@ static void crossfire(Game& game)
 	assert(flight.projectiles.size()==768);
 	for (int i=0;i<80 && !flight.projectiles.empty();++i) flight.Update(m,1.f/60);
 	assert(flight.projectiles.empty() && flight.impacts.size()==768);
-	assert(distant.health==hp-1);
+	assert(distant.health==hp-3);
 	m.map.physics.remove_kinematic_box(cover);
 
 	// Keep the player's airburst. An autonomous rocket leaving the map

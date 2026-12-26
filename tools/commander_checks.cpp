@@ -861,11 +861,16 @@ static void ContactRules(Game& game)
 	m.ticks = 600;
 	const auto home = m.map.Home(1);
 	auto& bot = m.commanders[1];
-	Shot shot{m.Ground(home+Front(Facing(1,0))*100),{},Team::Green};
+	Shot shot{m.Ground(home+Front(Facing(1,0))*72),{},Team::Green};
 	m.ReportFire(shot,home,2,2);
 	assert(bot.contact.enemy<0); // No AI orders for a human faction.
 	m.SetParticipants(13);
 	shot.control = Shot::Control::Autonomous;
+	shot.targetDistance = 30;
+	for (int i=0;i<10;++i) m.ReportFire(shot,home,2,0);
+	assert(bot.contact.enemy<0); // Multiple misses on the same line are still strays.
+	shot.targetDistance = 72;
+	shot.weapon = Weapon::Sniper;
 	m.ReportFire(shot,home,3,2);
 	assert(!bot.contact.confirmed && bot.contact.hits==1);
 	m.ticks += 180;
@@ -876,6 +881,8 @@ static void ContactRules(Game& game)
 	bot.raid.units = 1;
 	bot.Respond(m,1);
 	assert(bot.contact.units && !(bot.raid.units&bot.contact.units));
+	for (const auto& guard : bot.contact.guards)
+		if (guard.slot>=0) assert(GroundDistance(guard.post,guard.goal)<=8*cellSize);
 	const auto assigned = unsigned(std::countr_zero(bot.contact.units));
 	m.Casualty(Mission::squad+assigned);
 	assert(!bot.contact.Assigned(int(assigned)));

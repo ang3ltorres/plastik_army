@@ -225,6 +225,7 @@ static unsigned Checksum(const Game& game)
 		add(unsigned(p.control)); add(unsigned(p.weapon)); add(unsigned(p.team)); add(p.shell);
 		point(p.origin); point(p.position); point(p.direction);
 		add(std::bit_cast<unsigned>(p.remaining));
+		add(std::bit_cast<unsigned>(p.targetDistance));
 		add(p.source.count);
 		for (auto body : p.source.Excluded()) add(unsigned(body));
 	}
@@ -245,11 +246,11 @@ static unsigned Checksum(const Game& game)
 			add(unsigned(report.last)); add(unsigned(report.seen)); add(unsigned(report.hits));
 			add(unsigned(report.ready)); add(unsigned(report.until)); add(unsigned(report.next));
 			add(report.home); add(report.building); add(unsigned(report.source));
-			add(report.heavy); add(report.confirmed);
+			add(report.heavy); add(report.direct); add(report.confirmed);
 			add(unsigned(report.units)); add(unsigned(report.units>>32));
 			for (const auto& guard : report.guards)
 			{
-				add(unsigned(guard.slot)); point(guard.goal);
+				add(unsigned(guard.slot)); point(guard.goal); point(guard.post);
 				add(std::bit_cast<unsigned>(guard.sight));
 			}
 		}

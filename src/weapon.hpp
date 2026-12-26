@@ -2,6 +2,7 @@
 
 #include <simplegl/mesh3d.hpp>
 #include <array>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
@@ -57,7 +58,7 @@ struct ShotSource
 
 struct Shot
 {
-	enum class Control { Direct, Autonomous };
+	enum class Control : std::uint8_t { Direct, Autonomous };
 	static constexpr float speed = 80.0f;
 	// Acquisition and direct-control limits are independent of flight
 	// after an autonomous gunner has picked a target.
@@ -71,6 +72,7 @@ struct Shot
 	ShotSource source{};
 	bool tower{};
 	Control control = Control::Direct;
+	float targetDistance{}; // Intended ground range, used only to recognize strays.
 
 	// Scorch sprays a short jet of burning fuel.
 	[[nodiscard]] bool CrossesYard() const { return control==Control::Autonomous && weapon!=Weapon::Flame; }
