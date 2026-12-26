@@ -30,15 +30,15 @@ static unsigned Approach(const Mission& m, const Building& gun)
 	return bearing.z>0 ? 1u : 3u;
 }
 
-bool Fortify(Mission& m, const Building& gun, int spare, bool underAttack,
-	std::optional<std::uint64_t> crew)
+static bool Screen(Mission& m, const Building& gun, int spare, bool underAttack,
+	std::optional<std::uint64_t> crew, bool inside)
 {
 	const auto side = unsigned(gun.side);
 	const auto offset = gun.point-m.map.Home(side);
 	const bool right = dot(offset,Front(Facing(side,1)))>0;
 	const auto facing = Approach(m,gun);
 	const auto front = Front(facing);
-	const auto along = (facing+(right ? 1u : 3u))%4;
+	const auto along = (facing+(right!=inside ? 1u : 3u))%4;
 	const auto outward = Front(along);
 	// A tower and a pillbox may be neighbours. A screen protects a
 	// particular approach, not every emplacement within the same radius.
@@ -78,8 +78,8 @@ bool Fortify(Mission& m, const Building& gun, int spare, bool underAttack,
 	const auto variant = GroundDistance(gun.point,m.map.Home(side))>75 ? unsigned(WallGrid::Index(gun.point)) : 0u;
 	const unsigned plan = ((bot.layout>>(right ? 8 : 0))&255)+variant+lost;
 
-	// Pillboxes fire at ground level. Wrap just the outside corner so
-	// both the lane ahead and the flank stay visible to the gunner.
+	// Pillboxes fire at ground level. Keep at least six metres clear
+	// on both sides of the firing line and along the flank.
 	if (gun.type==Structure::Pillbox)
 	{
 		for (unsigned i=0;i<4;++i)
@@ -130,4 +130,14 @@ bool Fortify(Mission& m, const Building& gun, int spare, bool underAttack,
 	const float depth = plan&32 ? 10.f : 14.f;
 	if (build(length,plan,depth) || build(length,plan+3,24-depth) || build(length,0,10)) return true;
 	return length>3 && build(3,2,10);
+}
+
+bool Fortify(Mission& m, const Building& gun, int spare, bool underAttack,
+	std::optional<std::uint64_t> crew)
+{
+	if (Screen(m,gun,spare,underAttack,crew,false)) return true;
+	// A prosperous base can bracket its low gun or use the other corner
+	// if the outer one is blocked. Leave the center clear in either case.
+	return gun.type==Structure::Pillbox && !underAttack && spare>=120 &&
+		Screen(m,gun,spare,false,crew,true);
 }

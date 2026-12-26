@@ -4009,6 +4009,58 @@ static void Shortcut(Game& game)
 	assert(m.doors.size()==1 && !check() && m.projects.empty());
 }
 
+// Bracket a low gun with two separate paid wings. Unlike the tower,
+// the pillbox must have an unobstructed line at ground level.
+static void GunCover(Game& game)
+{
+	auto& m = game.mission;
+	Plastik ledger(m);
+	m.ticks = 200*60;
+	for (auto& body : game.map.tanks) body.actor->haul.automatic = false;
+	const auto home = m.map.Home(0), f = Front(Facing(0,0)), r = Front(Facing(0,1));
+	const auto yard = m.Ground(home+f*12,true);
+	assert(m.Deploy(0,{VehicleKind::Bulldozer},yard,yard));
+	const auto at = Snap(home+r*44+f*12,Structure::Pillbox);
+	assert(m.CanBuild(0,at,Structure::Pillbox));
+	const auto id = m.buildings.size();
+	m.Construct(0,Structure::Pillbox,at);
+	auto& bank = m.armies[0].plastik;
+	bank -= Recruitment{VehicleKind::Bulldozer}.Cost()+Cost(Structure::Pillbox);
+	m.RefreshRoutes();
+	for (float flank : {1.f,-1.f})
+	{
+		m.participants = 0;
+		const int saved = bank;
+		if (flank<0)
+		{
+			assert(!Fortify(m,m.buildings[id],119,false));
+			assert(!Fortify(m,m.buildings[id],120,true));
+		}
+		assert(Fortify(m,m.buildings[id],120,false));
+		const auto& job = m.projects.begin()->second;
+		assert(job.sections==3 && bank==saved-job.Value());
+		for (auto p : job.wallPath)
+			assert(dot(p-at,r)*flank>=6 && dot(p-at,f)>=6);
+		m.participants = 15;
+		for (int t=0;t<3600 && !m.projects.empty();++t)
+		{
+			Step(game,1);
+			ledger.Check(m);
+		}
+		assert(m.projects.empty());
+	}
+	m.participants = 0;
+	const auto& gun = m.buildings[id];
+	assert(!Fortify(m,gun,bank,false));
+	const auto eye = gun.SightOrigin();
+	for (auto lane : {f,r,r*-1})
+	{
+		// On Hill the road rises above a horizontal ray before 20 m.
+		const auto chest = m.map.yard.Surface(at+lane*20)+Vec3{0,1.2f,0};
+		assert(!m.map.physics.cast_ray(eye,chest-eye,nullptr,{&gun.body,1}));
+	}
+}
+
 // Reuse one clear site to isolate the choice of layout from terrain.
 // Pay and cancel through the regular construction API on every trial.
 static void WallPatterns(Game& game)
@@ -4745,6 +4797,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="shortcut") Shortcut(game);
 	else if (name=="flanks") Flanks(game);
 	else if (name=="wallpatterns") WallPatterns(game);
+	else if (name=="guncover") GunCover(game);
 	else if (name=="towercover") TowerCover(game);
 	else if (name=="raid") Raid(game);
 	else if (name=="care") CommanderCare(game);

@@ -772,3 +772,9 @@ An expanded sweep found that 11 of 64 layouts put the low test ray inside the to
 ### Supply route protection
 
 Extended sandbag placement to productive forward towers. A nearby build must preserve both ramp connections and the ability to load reachable stock within a short drive. Reproduced a wall covering the only loading spot at a stain. The revised planner chose another row. Across 32 toy and salvage runs a fully developed outpost accepted another 100 PLASTIK through automatic collection. All 120 Release cases passed. Reviewed muted rendered views of a Hill depot under attack and an angled screen at a Hose riverside tower.
+
+### Pillbox wings
+
+An army with at least 120 surplus PLASTIK can buy a second short wing beside a pillbox. A first wing on a threatened road takes precedence. In a 580-second observation of thirty games, wall orders increased from 265 to 340. Tower starts varied across 41 relative positions, up from five. With both wings in place the ground gun retained its three firing lanes in 64 trials. A horizontal test ray hit rising terrain even before construction, so the check aims at the chest of a soldier on that ground.
+
+In fifty full games, average peak wall sections per team rose from 7.8 to 10.1. Five-minute deliveries averaged 2,065 PLASTIK. All games finished, with a median duration of 14.2 minutes. The longest ran 52 minutes on Hose, Hard, seed 1979. Its last two teams were still trading kills and recycling PLASTIK at minute 50. All 121 Release cases passed.

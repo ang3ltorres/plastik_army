@@ -302,8 +302,12 @@ static bool RespondToRaid(Mission& m, unsigned side, const ArmyReport& report, i
 		const auto gun = watch.air ? Structure::Turret : Structure::Tower;
 		if (!(watch.air ? gap.aa : gap.tower))
 			return spare>=Cost(gun) && GuardFlank(m,side,gun,watch.flank);
+		if (!watch.air && report.fighters>=3 && spare>=80 &&
+			CoverFlank(m,side,watch.flank,Structure::Tower,spare,true)) return true;
 		if (!watch.air && !gap.pillbox && spare>=120 && report.fighters>=5)
 			return GuardFlank(m,side,Structure::Pillbox,watch.flank);
+		if (!watch.air && gap.pillbox && report.fighters>=4 && spare>=80)
+			return CoverFlank(m,side,watch.flank,Structure::Pillbox,spare,true);
 		return false;
 	}
 	if (!flank[road].tower && emergency>=Cost(Structure::Tower))
@@ -343,7 +347,7 @@ static bool Develop(Mission& m, unsigned side, const ArmyReport& report, const S
 
 	// Protect the first tower before spending the next delivery on
 	// expansion. A second tower can receive its own wing later.
-	if (towers && report.fighters>=4 && age>=90 && spare>=90)
+	if (towers && report.fighters>=4 && age>=80 && spare>=80)
 	{
 		const unsigned first = unsigned(right.danger>left.danger);
 		for (unsigned flank : {first,1-first})
@@ -364,20 +368,19 @@ static bool Develop(Mission& m, unsigned side, const ArmyReport& report, const S
 	if (!report.AtHome(Structure::Clinic) && spare>=100 && age>140)
 		if (Place(m,side,Structure::Clinic,28,16)) return true;
 
-	if (age>=140 && !left.pillbox && spare>=90)
+	if (age>=120 && !left.pillbox && spare>=90)
 		if (GuardFlank(m,side,Structure::Pillbox,0)) return true;
+	if (age>=130 && left.pillbox && spare>=80 && report.fighters>=5)
+		if (CoverFlank(m,side,0,Structure::Pillbox,spare,report.invaders>0)) return true;
 	if (age>=155 && !report.Has(Structure::Turret) && spare>=135)
 		if (GuardFlank(m,side,Structure::Turret,1)) return true;
 	if (skill>=Difficulty::Normal && report.Planned(Structure::Airfield)==1 && spare>=400 && age>=135)
 		if (Place(m,side,Structure::Airfield,-64,-6)) return true;
-	if (age>=175 && !right.pillbox && spare>=150)
+	if (age>=155 && !right.pillbox && spare>=120)
 		if (GuardFlank(m,side,Structure::Pillbox,1)) return true;
 	// Short runs shelter each gun without sealing the road out of the base.
-	if (age>=155 && spare>=80 && report.fighters>=6)
-	{
-		if (left.pillbox && CoverFlank(m,side,0,Structure::Pillbox,spare,report.invaders>0)) return true;
-		if (right.pillbox && CoverFlank(m,side,1,Structure::Pillbox,spare,report.invaders>0)) return true;
-	}
+	if (age>=155 && right.pillbox && spare>=80 && report.fighters>=5)
+		if (CoverFlank(m,side,1,Structure::Pillbox,spare,report.invaders>0)) return true;
 	return false;
 }
 

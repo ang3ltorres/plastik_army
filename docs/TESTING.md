@@ -124,6 +124,7 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | conquest, draw, routes, minimap, walls | Initial ramp access, HQ commands, matches beyond 20 minutes, solo defeat and simultaneous losses, reference BFS, map clicks and sandbag lines |
 | towercover | All four bases, ground fire blocked and tower sight clear, center and flank routes, one 12-PLASTIK replacement after a breach and a full material recount |
 | wallpatterns | On one site, pay for and refund 64 layouts twice. Verify repeatability, varied bends and starts, contiguous cells, a work lane, no duplicate purchases, and a change of facing only for a confirmed active report. |
+| guncover | Build both sides of a low pillbox with separate budgets. Test a lean budget, an active attack, duplicate prevention and actual sight lines toward infantry ahead and on either side. |
 | expansion, perimeter, raid | Transfer surplus from idle teams, check simultaneous production and independent defenses, then follow an early raiding party to a rival base and back |
 | workshop | Regular and upgraded garages, duplicate and premature orders, group eligibility, refunds, helicopter access, crew and upgrade debris |
 | dumdum, scorch | Timed demolition, manual detonation, flamethrower range, a clustered enemy pair, friendly immunity, possession, loadout and salvage |
