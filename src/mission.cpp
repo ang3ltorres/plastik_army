@@ -90,6 +90,13 @@ Mission::Mission(Map& world, unsigned count) :
 			}
 	terrainCells = map.navigation.blocked;
 	vehicleCells = tracks.blocked;
+	// Cache permanent truck access once. Temporary walls and buildings
+	// must not move salvage across a player's defences.
+	const auto road = tracks.NearestOpen(map.Home(0));
+	const auto& routes = tracks.Distances(tracks.Index(road));
+	map.salvageBlocked.resize(routes.size());
+	for (unsigned i=0;i<routes.size();++i)
+		map.salvageBlocked[i] = routes[i]==std::numeric_limits<NavigationGrid::Distance>::max();
 	for (auto team : default_teams)
 	{
 		const auto home = map.Home(unsigned(team));

@@ -6,6 +6,7 @@
 
 // Both the planner and live trucks must agree on the last few meters of
 // each trip. Distances on the vehicle grid count steps, lane length is in m.
+inline constexpr float loadingReach = 7.5f;
 inline constexpr int anyRoute = std::numeric_limits<NavigationGrid::Distance>::max()-1;
 struct DepotRoute
 {

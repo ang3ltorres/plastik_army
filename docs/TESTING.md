@@ -85,6 +85,7 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | speed | All seven F3 speeds over 60 input frames each, pausing between ticks, shortcut limits, possession, HUD rendering, normal mode and the host and join restrictions |
 | crew, shop, manual, sights, defenses, arsenal | Deployment, boarding, sight alignment, automatic and manual defenses, weapons and flight |
 | formation, pursuit, traffic, limits, full | Shared routing, moving focus, blocked lanes, roster reservations and 256 soldiers |
+| bounds | Launch a ragdoll and a clump over the boundary. Test all edges and corners, verify truck routes and bank 100 plastik from a recovered pile. Repeat with `python3 tools/check_mission.py bounds --map hose` for the creek. |
 | blast | Kill a grunt, tank and barracks with one rocket each. At six seconds fire again at the landed soldier, turret and press. Check movement and release on tick 600. |
 | destruction, demolition, salvage | Projectiles outliving vehicles, part motion, physics release, merging, five nearby depots, value and building loss |
 | grid | All four teams can build on the same clear ground. Check that B cannot place a door on bare ground, exact depot cost, open approaches, map bounds, reservations, construction and reuse by rivals after demolition |

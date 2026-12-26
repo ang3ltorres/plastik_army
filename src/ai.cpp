@@ -62,8 +62,13 @@ Vec3 NavigationGrid::Position(int index) const
 
 Vec3 NavigationGrid::NearestOpen(Point point, unsigned pass) const
 {
+	return NearestOpen(point,pass,blocked);
+}
+
+Vec3 NavigationGrid::NearestOpen(Point point, unsigned pass, const std::vector<unsigned char>& mask) const
+{
 	const int center = Index(point);
-	if (!Blocked(unsigned(center),pass)) return Position(center);
+	if (!(mask[unsigned(center)] & ~pass)) return Position(center);
 
 	// Search outward on each axis, stopping as soon as even the nearest
 	// cell on the next row is too far away. Break ties in map order.
@@ -84,7 +89,7 @@ Vec3 NavigationGrid::NearestOpen(Point point, unsigned pass) const
 					const float d = Position(i).x-point.x;
 					const float squared = d*d+z*z;
 					if (squared>bestSquared) break;
-					if (Blocked(unsigned(i),pass)) continue;
+					if (mask[unsigned(i)] & ~pass) continue;
 					if (squared<bestSquared || i<best) { best = i; bestSquared = squared; }
 					break;
 				}

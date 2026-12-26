@@ -1,4 +1,4 @@
-#include "mission.hpp"
+#include "logistics.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -451,7 +451,20 @@ void Map::Melt(const Remains& effect)
 void Map::Spill(Vec3 point, int worth, Color tint)
 {
 	if (!worth) return;
+	// A flying wreck may clear the terrain entirely. Keep the whole stain
+	// inside the yard and project inaccessible landings onto dry truck routes.
+	point.x = std::clamp(point.x,-Yard::extent,Yard::extent);
+	point.z = std::clamp(point.z,-Yard::extent,Yard::extent);
 	point = yard.Surface(point);
+	const auto cell = unsigned(navigation.Index(point));
+	const bool unsafe = !Yard::Contains(point,3.f) || point.y<yard.waterline;
+	if (unsafe || salvageBlocked[cell])
+	{
+		const auto bay = navigation.NearestOpen(point,0,salvageBlocked);
+		// The suction beam can reach past a truck's wheel clearance.
+		// Keep distinct stains in place if a truck can already load them.
+		if (unsafe || Pickup{0,0,point,{}}.Distance(bay)>loadingReach) point = bay;
+	}
 	Deposit* pool = nullptr;
 	float best = 5.5f*5.5f;
 	for (auto& other : deposits)
@@ -534,8 +547,9 @@ void Map::StepClumps()
 			chip.bounced = true;
 			return false;
 		}
+		// Bounce clear of live structures before checking permanent terrain.
 		auto point = chip.position;
-		if (!Yard::Contains(point) || navigation.blocked[unsigned(navigation.Index(point))])
+		if (Yard::Contains(point) && navigation.Blocked(unsigned(navigation.Index(point))))
 			point = navigation.NearestOpen(point);
 		Spill(point,chip.worth,chip.tint);
 		return true;

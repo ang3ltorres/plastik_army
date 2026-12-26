@@ -2820,6 +2820,54 @@ static void Depots(Game& game)
 	assert(!army.plastik && m.roster[4].work && m.projects.at(m.roster[4].work).type==Structure::Depot);
 }
 
+// Exercise real drifting wrecks plus the full border, corners and creek.
+static void SalvageBounds(Game& game)
+{
+	auto& map = game.map;
+	auto& m = game.mission;
+	const auto truck = m.Position(3);
+	int expected = 0;
+	for (int edge=-240;edge<=240;edge+=8)
+		for (float end : {-245.f,245.f})
+			for (auto point : {Vec3{end,0,float(edge)}, Vec3{float(edge),0,end}})
+			{
+				map.Spill(point,50,{});
+				expected += 50;
+			}
+	if (game.session.level==Battlefield::Hose)
+	{
+		map.Spill({},75,{});
+		expected += 75;
+	}
+	map.Fall({196,10,60},0,Motion::Standing,Team::Green,{22,0,0},Rank::Grunt,12);
+	const Vec3 edge{199,8,-60};
+	map.clumps.push_back({edge,edge,{26,1,0},{},1,0,15});
+	for (int i=0;i<Remains::freeze-1;++i) map.Step(m.pilots);
+	assert(!Yard::Contains(map.remains.front().bodies->center(0)));
+	map.Step(m.pilots);
+	expected += 27;
+	assert(map.remains.empty() && map.clumps.empty());
+	int total = 0;
+	for (const auto& pile : map.deposits)
+	{
+		assert(Yard::Contains(pile.origin,3) && pile.origin.y>=map.yard.waterline);
+		assert(LoadingBay(m.tracks,truck,m.Stock(pile.scrapId),Access(Team::Green)));
+		total += pile.worth;
+	}
+	assert(total==expected);
+	std::printf("%zu truck-accessible piles, all %d plastik inside the yard\n",map.deposits.size(),total);
+
+	// Pick up an isolated spill beyond the home edge, then drive it back.
+	map.deposits.clear();
+	for (auto& vehicle : map.tanks) vehicle.actor->haul.automatic = false;
+	auto edgePoint = truck;
+	edgePoint.z = std::copysign(Yard::extent+50,truck.z);
+	map.Spill(edgePoint,100,{});
+	m.Dispatch(0,8,map.deposits.front().scrapId,-1);
+	for (int i=0;i<60*150 && !m.armies[0].delivered;++i) Step(game,1);
+	assert(map.deposits.empty() && m.armies[0].delivered==100 && m.armies[0].plastik==500);
+}
+
 static void TruckWreck(Game& game)
 {
 	auto& m = game.mission;
@@ -4462,6 +4510,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="contacts") BuildingContacts(game);
 	else if (name=="ramps") Ramps(game);
 	else if (name=="depots") Depots(game);
+	else if (name=="bounds") SalvageBounds(game);
 	else if (name=="spill") TruckWreck(game);
 	else if (name=="salvageai") SalvageAI(game);
 	else if (name=="recovery") Recovery(game);

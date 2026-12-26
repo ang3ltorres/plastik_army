@@ -56,6 +56,7 @@ public:
 	std::vector<Remains> remains;
 	std::vector<MeshGroup> salvageGroups;
 	std::vector<Deposit> deposits;
+	std::vector<unsigned char> salvageBlocked;
 	std::vector<FlyingClump> clumps;
 	std::minstd_rand clumpRandom;
 	void StepClumps();

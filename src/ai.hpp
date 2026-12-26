@@ -22,6 +22,7 @@ struct NavigationGrid
 	Point Waypoint(Point start, Point goal, int approach = -1, unsigned pass = 0);
 	Point RouteGoal(Point goal, int approach, unsigned pass = 0) const;
 	Point NearestOpen(Point point, unsigned pass = 0) const;
+	Point NearestOpen(Point point, unsigned pass, const std::vector<unsigned char>& mask) const;
 	const std::vector<Distance>& Distances(int destination, unsigned pass = 0);
 	int Index(Point p) const;
 	Point Position(int index) const;

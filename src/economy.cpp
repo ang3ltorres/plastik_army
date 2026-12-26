@@ -33,8 +33,8 @@ Pickup Mission::Stock(int id) const
 // distance field from the truck covers every source and depot considered.
 std::optional<Vec3> LoadingBay(NavigationGrid& grid, Vec3 from, Pickup target, unsigned pass, int hops)
 {
-	if (target.Distance(from)<=7.5f) return from;
-	const auto span = target.half+Vec3{7.5f,0,7.5f};
+	if (target.Distance(from)<=loadingReach) return from;
+	const auto span = target.half+Vec3{loadingReach,0,loadingReach};
 	const int a = grid.Index(target.point-span), b = grid.Index(target.point+span);
 	const int origin = grid.Index(grid.NearestOpen(from,pass));
 	const auto& routes = grid.Distances(origin,pass);
@@ -47,7 +47,7 @@ std::optional<Vec3> LoadingBay(NavigationGrid& grid, Vec3 from, Pickup target, u
 			const int cost = routes[unsigned(cell)];
 			if (cost>hops) continue;
 			const auto p = grid.Position(cell);
-			if (target.Distance(p)>7.5f) continue;
+			if (target.Distance(p)>loadingReach) continue;
 			const float distance = simplegl::dot(p-from,p-from);
 			if (cost==hops && distance>=nearest) continue;
 			best = p;
@@ -395,7 +395,7 @@ Pickup Mission::FindPickup(Tank& truck, bool manual)
 	const auto consider = [&](Pickup candidate) {
 		if (candidate.amount<=0) return;
 		const float reach = candidate.Distance(here);
-		if ((manual && reach>=7.5f) || (toppingUp && reach>nearby)) return;
+		if ((manual && reach>=loadingReach) || (toppingUp && reach>nearby)) return;
 		const float distance = manual ? reach : DistanceSquared(origin,candidate);
 		if (distance>=best) return;
 		if (!manual)
@@ -597,7 +597,7 @@ void Mission::Haul(SquadMember& driver)
 	}
 
 	Pickup source = Stock(h.source);
-	if (!source.amount || (manual && source.Distance(here)>7.5f))
+	if (!source.amount || (manual && source.Distance(here)>loadingReach))
 	{
 		h.course.clear();
 		h.progress = h.source = 0;
@@ -651,7 +651,7 @@ void Mission::Haul(SquadMember& driver)
 		driver.order = {*bay};
 		driver.order.commanded = true;
 	}
-	if (source.Distance(here)>(manual ? 7.5f : 8.6f))
+	if (source.Distance(here)>(manual ? loadingReach : 8.6f))
 	{
 		if (!manual) FollowCourse(driver);
 		if (!manual && tracks.Blocked(unsigned(tracks.Index(driver.order.goal)),Access(truck.team))) h.source = 0;

@@ -726,3 +726,9 @@ The initial Release audio harness still referenced a missing fixture. Relinking 
 Extended ragdoll physics to 600 ticks. Applied blast motion after casualty creation, including to sleeping pieces. The first pass launched foundations twice. Wrecks now ignore their own breakup burst while retaining the incoming projectile kick. Bumped LAN compatibility because debris timing and pickup positions affect the economy.
 
 Checked Jolt wake-up and additive motion in simplegl. Ran 108 scenarios in Debug and Release plus both eight-player and both late-join LAN cases. In the rendered blast case a second volley at six seconds lifted the soldier 1.24 m, turret 2.35 m and press 1.98 m over the next quarter second. The conservation run retained 12,720 plastik.
+
+### Recoverable edge salvage
+
+Reproduced a soldier leaving the yard before melting. All spills now use a cached mask of dry terrain connected to the truck network. The first pass merged two valid stains on a narrow verge. Using the same 7.5 m loading reach as the collector preserved the eight-pile AI outpost test.
+
+The bounds case tests 244 off-map drops, a moving ragdoll and a ballistic clump. It also tests the middle of the creek on Hose. Verified a loading route to all 184 resulting piles on Hill and 168 on Hose. A separate truck trip banked all 100 plastik on each map. The full 109-case suite passed in Debug and Release, including conservation. Both eight-player layouts and both late joins passed on loopback.
