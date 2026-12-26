@@ -420,10 +420,11 @@ static void defenses(Game& game)
 		m.Tick(1.f/60);
 		const auto round = std::ranges::find(m.map.shots,ShotSource(b.body),&Shot::source);
 		assert(round!=m.map.shots.end());
+		assert(round->CrossesYard());
 		ShotEffects test;
 		test.Add(*round);
-		for (int t=0;t<40 && !test.impact_count;++t) test.Update(m,1.f/60);
-		assert(test.impact_count);
+		for (int t=0;t<40 && test.impacts.empty();++t) test.Update(m,1.f/60);
+		assert(!test.impacts.empty());
 		assert(aircraft.armor==armor-(type==Structure::Turret));
 		assert(soldier.health==hp-(type!=Structure::Turret));
 		game.Draw();
@@ -467,14 +468,15 @@ static void manualDefenses(Game& game)
 		game.MissionStep(1.f/60);
 		const auto round = std::ranges::find(m.map.shots,ShotSource(b.body),&Shot::source);
 		assert(round!=m.map.shots.end() && round->team==Team::Green);
+		assert(!round->CrossesYard());
 		assert(round->Range()==b.Sight(player.yaw,player.pitch).Range());
 		const auto next = b.nextShot;
 		assert(next==m.ticks+interval);
 		game.Draw();
 		ShotEffects test;
 		test.Add(*round);
-		for (int t=0;t<20 && !test.impact_count;++t) test.Update(m,1.f/60);
-		assert(test.impact_count==1);
+		for (int t=0;t<20 && test.impacts.empty();++t) test.Update(m,1.f/60);
+		assert(test.impacts.size()==1);
 		const auto contact = test.impacts[0].position;
 		const auto offset = simplegl::cross(contact-view.eye,view.direction);
 		assert(simplegl::dot(offset,offset)<.00001f && simplegl::dot(contact-target,contact-target)<1);
@@ -538,8 +540,8 @@ static void vehicleSights(Game& game)
 			const auto box = game.map.physics.add_kinematic_box(target,{.45f,.45f,.45f});
 			ShotEffects test;
 			test.Add(*shot);
-			for (int i=0;i<16 && !test.impact_count;++i) test.Update(m,1.f/60);
-			assert(test.impact_count==1);
+			for (int i=0;i<16 && test.impacts.empty();++i) test.Update(m,1.f/60);
+			assert(test.impacts.size()==1);
 			const auto delta = test.impacts[0].position-view.eye;
 			const auto offset = simplegl::cross(delta,view.direction);
 			assert(simplegl::dot(offset,offset)<.00001f && simplegl::dot(delta,view.direction)>7);
@@ -597,8 +599,8 @@ static void vehicleSights(Game& game)
 			game.Draw();
 			ShotEffects test;
 			test.Add(*shot);
-			for (int i=0;i<65 && !test.impact_count;++i) test.Update(m,1.f/60);
-			assert(test.impact_count==1);
+			for (int i=0;i<65 && test.impacts.empty();++i) test.Update(m,1.f/60);
+			assert(test.impacts.size()==1);
 			const auto impact = test.impacts[0].position;
 			assert(simplegl::dot(impact-target,impact-target)<1.f);
 			assert(simplegl::dot(impact-predicted,impact-predicted)<.00001f);
@@ -726,7 +728,7 @@ static void tower(Game& game)
 		const int hp = tank.armor;
 		ShotEffects flight;
 		flight.Add(m.map.shots.front());
-		for (int t=0;t<60 && !flight.impact_count;++t) flight.Update(m,1.f/60);
+		for (int t=0;t<60 && flight.impacts.empty();++t) flight.Update(m,1.f/60);
 		assert(tank.armor==hp-1);
 	};
 	duel(61,false,false);
@@ -767,8 +769,8 @@ static void siege(Game& game)
 			assert(hp==m.buildings[victim].health);
 			ShotEffects flight;
 			flight.Add(map.shots.back());
-			for (int i=0;i<40 && !flight.impact_count;++i) flight.Update(m,1.f/60);
-			assert(flight.impact_count && m.buildings[victim].health==hp-1);
+			for (int i=0;i<40 && flight.impacts.empty();++i) flight.Update(m,1.f/60);
+			assert(!flight.impacts.empty() && m.buildings[victim].health==hp-1);
 		};
 		hit(near);
 		for (int bad : {int(friendly),int(m.armies[1].Site(Facility::HQ).building),999999})
@@ -835,7 +837,7 @@ static void siege(Game& game)
 		assert(!map.shots.empty());
 		ShotEffects flight;
 		flight.Add(map.shots.front());
-		for (int k=0;k<32 && !flight.impact_count;++k) flight.Update(m,1.f/60);
+		for (int k=0;k<32 && flight.impacts.empty();++k) flight.Update(m,1.f/60);
 		balance.Check(m);
 	}
 	assert(m.buildings[unsigned(foundation)].health==23 && m.projects.at(job).missing==1);
@@ -1474,12 +1476,12 @@ static void planeMissiles(Game& game)
 	const auto predicted = shot->AimPoint(m);
 	auto& fx = game.shot_effects;
 	game.AddShot(*shot);
-	for (int i=0;i<60 && !fx.impact_count;++i)
+	for (int i=0;i<60 && fx.impacts.empty();++i)
 	{
 		fx.Update(m,1.f/60);
 		if (i==10) { assert(exposed.health==exposed.MaxHealth()); game.Draw(); }
 	}
-	assert(fx.impact_count==1 && fx.impacts[0].blast==planeMissile.radius && fx.nextBurst==1);
+	assert(fx.impacts.size()==1 && fx.impacts[0].blast==planeMissile.radius && fx.nextBurst==1);
 	const auto error = predicted-fx.impacts[0].position;
 	assert(dot(error,error)<.0001f && exposed.health<exposed.MaxHealth());
 	assert(covered.health==covered.MaxHealth() && ally.health==ally.MaxHealth());
@@ -1497,21 +1499,94 @@ static void planeMissiles(Game& game)
 	m.Act(int(&pilot-m.roster.data()));
 	assert(map.shots.size()==1 && map.shots[0].weapon==Weapon::Missile);
 	const auto& lead = map.shots.front();
+	assert(lead.CrossesYard() && !shot->CrossesYard());
 	const float flight = (target.x-lead.origin.x)/(lead.direction.x*planeMissile.speed);
 	const auto aim = lead.origin+lead.direction*(flight*planeMissile.speed)-target-speed*flight;
 	assert(std::abs(aim.z)<.1f && flight*speed.z>planeMissile.radius);
 	ShotEffects run;
 	run.Add(lead);
 	const int armor = truck.armor;
-	for (int i=0;i<60 && !run.impact_count;++i)
+	for (int i=0;i<60 && run.impacts.empty();++i)
 	{
 		truck.patrol.position = truck.patrol.position+speed*(1.f/60);
 		map.UpdateCollisions();
 		map.physics.step();
 		run.Update(m,1.f/60);
 	}
-	assert(run.impact_count==1 && truck.armor<armor);
+	assert(run.impacts.size()==1 && truck.armor<armor);
 	std::puts("Fighter missile travel, sight, near miss, cover and moving target passed");
+}
+
+// Fire at a nearby soldier who ducks out of the way. Keep the test lane
+// above the terrain so that a missed round can cross either entire yard.
+static void crossfire(Game& game)
+{
+	using simplegl::Vec3;
+	auto& m = game.mission;
+	auto& grunt = *m.roster[1].soldier;
+	auto& bait = m.roster[Mission::squad+1].Actor();
+	auto& distant = m.roster[2*Mission::squad+1].Actor();
+	grunt.character.respawn({-170,45,20});
+	bait.character.respawn({-140,45,20});
+	game.Formation(0,{Action::Move,Mission::squad+1,-1,2});
+	m.Act(1);
+	assert(m.map.shots.size()==1);
+	const Shot round = m.map.shots.front();
+	assert(round.weapon==Weapon::Rifle && round.direction.x>.99f);
+	bait.character.respawn({-140,45,40});
+	distant.character.respawn(round.origin+round.direction*345.f-Vec3{0,1,0});
+	const auto hp = distant.health;
+	ShotEffects flight;
+	flight.Add({round.origin,round.direction,round.team});
+	flight.Add(round);
+	for (int i=0;i<258;++i)
+	{
+		flight.Update(m,1.f/60);
+		if (i==62) assert(flight.projectiles.size()==1 && flight.projectiles.front().CrossesYard());
+	}
+	assert(distant.health==hp);
+	flight.Update(m,1.f/60);
+	assert(distant.health==hp-1 && flight.impacts.size()==1 && flight.impacts[0].hurt);
+	assert(flight.projectiles.empty());
+
+	// More than 512 live rounds must all stop at the same intervening box.
+	const auto cover = m.map.physics.add_kinematic_box(round.origin+round.direction*100.f,{1,1,1});
+	for (int i=0;i<768;++i) flight.Add(round);
+	assert(flight.projectiles.size()==768);
+	for (int i=0;i<80 && !flight.projectiles.empty();++i) flight.Update(m,1.f/60);
+	assert(flight.projectiles.empty() && flight.impacts.size()==768);
+	assert(distant.health==hp-1);
+	m.map.physics.remove_kinematic_box(cover);
+
+	// Keep the player's airburst. An autonomous rocket leaving the map
+	// must not explode near a player standing just inside the boundary.
+	for (auto weapon : {Weapon::Bazooka,Weapon::Missile})
+	{
+		Shot rocket{{-180,60,0},{1,0,0},Team::Green,false,weapon};
+		flight.Add(rocket);
+		rocket.control = Shot::Control::Autonomous;
+		flight.Add(rocket);
+		int hits = 0;
+		for (int i=0;i<520 && !flight.projectiles.empty();++i)
+		{
+			flight.Update(m,1.f/60);
+			for (const auto& hit : flight.impacts)
+			{
+				assert(hit.blast>0 && std::abs(hit.position.x+180-Spec(weapon).range)<.002f);
+				++hits;
+			}
+		}
+		assert(hits==1 && flight.projectiles.empty());
+	}
+	Shot stray = round;
+	stray.origin = {198,50,-198};
+	stray.direction = {-.6f,0,.8f};
+	assert(std::abs(stray.Range()-497.5f)<.001f);
+	stray.direction = {0,1,0};
+	assert(stray.Range()==150);
+	stray.weapon = Weapon::Flame;
+	assert(stray.Range()==Spec(Weapon::Flame).range);
+	std::puts("Grunt hit at 345 m, 768 rounds stopped by cover, direct fire and map edges passed");
 }
 
 static void arsenalChecks(Game& game)
@@ -1525,7 +1600,7 @@ static void arsenalChecks(Game& game)
 		for (int tick=0; tick<360; ++tick)
 		{
 			shots.Update(m,1.f/60);
-			if (shots.impact_count)
+			if (!shots.impacts.empty())
 			{
 				if (id==Weapon::Flame)
 					assert(shots.impacts[0].flame && !shots.impacts[0].blast && !shots.nextBurst);
@@ -1674,7 +1749,6 @@ static void destruction(Game& game)
 	auto shell = tank->Shell();
 	shell.origin.y += 10;
 	shell.direction = {1,0,0};
-	const auto slot = game.shot_effects.next;
 	game.shot_effects.Add(shell);
 	tank->Damage(20);
 	game.MissionStep(1.f/60);
@@ -1682,10 +1756,11 @@ static void destruction(Game& game)
 	assert(map.Entities().size()+1==count && !game.mission.roster[4].tank);
 	assert(!map.physics.cast_ray(start+simplegl::Vec3{0,6,0},{0,-5,0}));
 	// Its shell must keep flying after the firing unit is freed.
-	const auto& round = game.shot_effects.projectiles[slot];
+	assert(game.shot_effects.projectiles.size()==1);
+	const auto& round = game.shot_effects.projectiles.front();
 	const float before = round.remaining;
 	game.shot_effects.Update(game.mission,1.f/60);
-	assert(round.remaining>0 && round.remaining<before);
+	assert(game.shot_effects.projectiles.size()==1 && round.remaining>0 && round.remaining<before);
 	assert(map.remains.front().vehicle);
 	game.strategy.center = {15,0,105};
 	game.strategy.zoom = game.strategy.targetZoom = 27;
@@ -1986,6 +2061,7 @@ int main(int argc, char** argv)
 	if (std::string_view(argv[1])=="manual") { manualDefenses(game); return 0; }
 	if (std::string_view(argv[1])=="sights") { vehicleSights(game); return 0; }
 	if (std::string_view(argv[1])=="missiles") { planeMissiles(game); return 0; }
+	if (std::string_view(argv[1])=="crossfire") { crossfire(game); return 0; }
 	if (std::string_view(argv[1])=="formation") { formation(game); return 0; }
 	if (std::string_view(argv[1])=="full") { fullArmies(game); return 0; }
 	if (std::string_view(argv[1])=="limits") { limits(game); return 0; }

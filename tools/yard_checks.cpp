@@ -4352,9 +4352,9 @@ static void ArcFire(Game& game)
 		p.cooldown = p.recoil = p.reload = 0;
 		p.pitch = .35f;
 		const int before = p.rounds;
-		const auto slot = shots.next;
+		const auto slot = shots.projectiles.size();
 		game.Fire(p,true);
-		assert(p.rounds==before && slot==shots.next);
+		assert(p.rounds==before && slot==shots.projectiles.size());
 		const auto eye = p.View(1).eye;
 		const float distance = weapon==Weapon::Frag ? 19.f : 43.f;
 		p.pitch = -std::atan2(eye.y,distance);
@@ -4377,8 +4377,8 @@ static void ArcFire(Game& game)
 		assert(shots.projectiles[slot].direction==arc->direction);
 		int ticks = 0;
 		do { shots.Update(m,1.f/60); ++ticks; }
-		while (shots.projectiles[slot].remaining>0 && ticks<320);
-		assert(shots.impact_count==1 && std::abs(float(ticks)/60-guide.seconds)<.03f);
+		while (!shots.projectiles.empty() && ticks<320);
+		assert(shots.impacts.size()==1 && std::abs(float(ticks)/60-guide.seconds)<.03f);
 		const auto delta = shots.impacts[0].position-predicted;
 		assert(dot(delta,delta)<.03f);
 	}
@@ -4388,17 +4388,16 @@ static void Effects(Game& game)
 {
 	auto& fx = game.shot_effects;
 	fx.Add({{-16,5,100},{.957826f,-.287348f,0},Team::Green,false,Weapon::Bazooka});
-	const auto& projectile = fx.projectiles[0];
 	int ticks = 0;
-	while (projectile.remaining>0 && ticks++<300) fx.Update(game.mission,1.f/60);
-	assert(ticks==24 && fx.impact_count==1 && fx.impacts[0].blast==6 && fx.nextBurst==1);
+	while (!fx.projectiles.empty() && ticks++<300) fx.Update(game.mission,1.f/60);
+	assert(ticks==24 && fx.impacts.size()==1 && fx.impacts[0].blast==6 && fx.nextBurst==1);
 	assert(std::abs(fx.impacts[0].position.y)<.001f);
-	assert(fx.impacts[0].position==projectile.position);
+	assert(fx.projectiles.empty() && std::abs(fx.impacts[0].position.x-2.f/3)<.001f);
 	for (int i=0;i<100;++i)
 	{
 		if (i==3 || i==12 || i==35 || i==68) game.Draw();
 		fx.Update(game.mission,1.f/60);
-		assert(fx.impact_count==0);
+		assert(fx.impacts.empty());
 	}
 	assert(fx.bursts[0].blast.radius==0);
 	// The crater has an independent, bounded lifetime. Recycling effects

@@ -993,7 +993,7 @@ void Game::MissionStep(float dt)
 	shot_effects.Update(m,dt);
 	if (selectedBuilding && !m.buildings[*selectedBuilding].health) ClearBuildingSelection();
 	if (direct && health()<hp) damageFlash = 0.3f;
-	for (auto& impact : std::span(shot_effects.impacts).first(shot_effects.impact_count))
+	for (auto& impact : shot_effects.impacts)
 	{
 		impact.variant = std::uniform_int_distribution<unsigned>(0,Impact::variants-1)(sound_random);
 		PlayImpact(impact);
@@ -1049,7 +1049,7 @@ void Game::MissionStep(float dt)
 		m.sounds.push_back({sound,blast.point});
 	}
 	// Projectile contacts already emitted their own visuals and sounds.
-	for (const auto& hit : std::span(shot_effects.impacts).first(shot_effects.impact_count))
+	for (const auto& hit : shot_effects.impacts)
 		if (hit.blast>0) map.explosions.push_back({hit.position,hit.blast});
 	map.Step(m.pilots);
 	PlayEvents();

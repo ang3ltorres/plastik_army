@@ -4,6 +4,27 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
+
+float Shot::Range() const
+{
+	if (!CrossesYard()) return tower ? towerRange : shell ? shellRange : Spec(weapon).range;
+
+	// Clip once at launch. A near-vertical shot also leaves the playable
+	// volume, even if it would never cross a side of the yard.
+	const auto exit = [](float start, float axis) {
+		if (!axis) return std::numeric_limits<float>::infinity();
+		return (std::copysign(Yard::extent,axis)-start)/axis;
+	};
+	const float edge = std::min(exit(origin.x,direction.x),exit(origin.z,direction.z));
+	const auto& spec = Spec(weapon);
+	if (!spec.gravity) return std::min(edge,exit(origin.y,direction.y));
+	// A lob comes back down. The positive root is its time to the bottom
+	// of the world, expressed as travel at the original muzzle speed.
+	const float vy = spec.speed*direction.y;
+	const float fall = (vy+std::sqrt(vy*vy+2*spec.gravity*(origin.y+Yard::extent)))/spec.gravity;
+	return std::min(edge,fall*spec.speed);
+}
 
 // Chase sight and live bullets must agree on cover, crew and friendly fire.
 static std::optional<float> Trace(Mission& mission, simplegl::Vec3 origin, simplegl::Vec3 step,
@@ -79,16 +100,14 @@ Trajectory::Trajectory(Mission& mission, const Shot& shot)
 void ShotEffects::Add(const Shot& shot)
 {
 	if (shot.weapon==Weapon::None) return;
-	// Prefer expired slots even when a slow mortar shell outlives its peers.
-	for (std::size_t i=0;i<capacity && projectiles[next].remaining>0;++i)
-		next = (next+1)%capacity;
+	const float travel = shot.Range();
+	if (travel<=0 || !std::isfinite(travel)) return;
 	if (shot.weapon!=Weapon::Frag && shot.weapon!=Weapon::Flame)
 	{
 		flashes[nextFlash] = {shot.origin,.072f,shot.shell ? .99f : .35f};
 		nextFlash = (nextFlash+1)%flashes.size();
 	}
-	projectiles[next] = {shot.origin, shot.origin, shot.direction, shot.Range(), 0, shot.team, shot.shell, shot.weapon, shot.source};
-	next = (next + 1) % projectiles.size();
+	projectiles.push_back({shot,shot.origin,shot.origin,travel});
 }
 
 void Mission::HitVehicle(Tank& vehicle, Team attacker, int damage)
@@ -125,14 +144,13 @@ static HitDamage DamageFor(const ShotEffects::Projectile& shot)
 void ShotEffects::Update(Mission& mission, float seconds)
 {
 	auto& map = mission.map;
-	impact_count = 0;
+	impacts.clear();
 	for (auto& fx : flashes) if (fx.life>0) fx.life -= seconds;
 	for (auto& fx : bursts)
 		if (fx.blast.radius>0 && (fx.age+=seconds)>=fx.blast.Lifetime()) fx.blast.radius = 0;
 	for (auto& mark : marks) if (mark.life>0) mark.life -= seconds;
 	for (auto& projectile : projectiles)
 	{
-		if (projectile.remaining<=0) continue;
 		projectile.age += seconds;
 		projectile.previous = projectile.position;
 		if (mission.armies[unsigned(projectile.team)].eliminated)
@@ -149,7 +167,9 @@ void ShotEffects::Update(Mission& mission, float seconds)
 		ArmyMen* target = nullptr;
 		auto hit = Trace(mission,projectile.position,step,projectile.team,projectile.source,target,&body);
 		const bool hurt = target!=nullptr;
-		if (!hit && radius && projectile.remaining <= distance) hit = 1.f;
+		// A manual explosive still detonates at its sight limit. Crossing
+		// the yard boundary silently retires a miss, without a phantom hit.
+		if (!hit && radius && !projectile.CrossesYard() && projectile.remaining<=distance) hit = 1.f;
 		if (hit)
 		{
 			const auto damage = DamageFor(projectile);
@@ -189,7 +209,7 @@ void ShotEffects::Update(Mission& mission, float seconds)
 				flashes[nextFlash] = {point,.095f,flame ? radius*.34f : .29f};
 				nextFlash = (nextFlash+1)%flashes.size();
 			}
-			impacts[impact_count++] = {projectile.position,hurt,flame,0,blast};
+			impacts.push_back({projectile.position,hurt,flame,0,blast});
 		}
 		else
 		{
@@ -197,6 +217,7 @@ void ShotEffects::Update(Mission& mission, float seconds)
 			projectile.remaining -= distance;
 		}
 	}
+	std::erase_if(projectiles,[](const Projectile& p) { return p.remaining<=0; });
 }
 
 // An obstruction absorbs the splash. A vehicle's own collider is a valid

@@ -128,7 +128,7 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 	if (std::ranges::none_of(bursts,[](const Burst& b) { return b.blast.radius>0; }) &&
 		std::ranges::none_of(marks,[](const Scorch& m) { return m.life>0; }) &&
 		std::ranges::none_of(flashes,[](const Flash& f) { return f.life>0; }) &&
-		std::ranges::none_of(projectiles,[](const Projectile& p) { return p.remaining>0; })) return;
+		projectiles.empty()) return;
 	auto& scene = context.renderer;
 	const auto& vp = context.view_projection;
 	EffectBatch<> tracers{scene,art.tracer,Blend::opaque}, haze{scene,art.smoke,Blend::alpha};
@@ -166,7 +166,6 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 	};
 	for (const auto& p : projectiles)
 	{
-		if (p.remaining<=0) continue;
 		const auto point = head(p);
 		const auto delta = point-context.eye;
 		const float distance = std::sqrt(dot(delta,delta));
@@ -230,7 +229,6 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 		if (f.life>0) billboard(flares,f.point,f.size*(.5f+f.life*9),Opacity({255,197,90},f.life*18));
 	for (const auto& p : projectiles)
 	{
-		if (p.remaining<=0) continue;
 		const auto point = head(p);
 		const auto delta = point-context.eye;
 		const float d2 = dot(delta,delta);

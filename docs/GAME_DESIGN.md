@@ -123,7 +123,7 @@ Select one or more bulldozers, choose a building and left-click to place it. **R
 | V | Garage | 3 × 3 | 70 | Armor and support vehicles |
 | Y | Airfield | 4 × 4 | 90 | Aircraft |
 
-Automatic defenses need no soldier. AA guns engage aircraft first. Guard towers and pillboxes engage ground units first. With no eligible unit in view, all three fire on the nearest visible enemy building in range, including active foundations. Select a gun and right-click an enemy building on the battlefield or minimap to focus on it. A red outline marks the target. While cover blocks it, the gun engages other threats. Press **H** or click **Auto fire** to clear the order. You can possess them with Tab or double click and shoot manually. Their normal cooldowns still apply. Manual fire has a longer ballistic limit, 320 m for the tower and 300 m for a tank shell. Cover still stops shots. Destroyed buildings lose their collision and services immediately. Any team can reuse the freed cells.
+Automatic defenses need no soldier. AA guns engage aircraft first. Guard towers and pillboxes engage ground units first. With no eligible unit in view, all three fire on the nearest visible enemy building in range, including active foundations. Select a gun and right-click an enemy building on the battlefield or minimap to focus on it. A red outline marks the target. While cover blocks it, the gun engages other threats. Press **H** or click **Auto fire** to clear the order. You can possess them with Tab or double click and shoot manually. Their normal cooldowns still apply. Direct control allows you to aim a tower out to 320 m or a tank shell out to 300 m. Cover still stops shots. Destroyed buildings lose their collision and services immediately. Any team can reuse the freed cells.
 
 ### Walls and doors
 
@@ -195,6 +195,8 @@ Select or drive an armed jeep and press **X** to drop a mine behind it. It costs
 
 On foot, use WASD, Shift to sprint, Space to jump, C to crouch and Z to go prone. Left mouse fires, right mouse aims with reduced sensitivity, and R reloads. A reload discards the partial magazine. Aiming a grenade or mortar displays a ballistic path, time and landing point. Check for obstructions and watch moving targets. Shots take time to travel.
 
+A missed shot can still hit you. When a unit or defensive gun fires on its own, including on your attack order, its bullets and rockets keep flying until they hit something or leave the yard. The gunner still needs a target in acquisition range. Grenades and mortars follow gravity. The flamethrower still reaches 14 m. Firing while possessing infantry, a vehicle or a gun keeps that weapon’s direct-control range, even if you return to command while a round is in flight.
+
 Each soldier keeps the equipment assigned to their role, including when firing from a helicopter door. A mine sweeper carries a detector. **Only Sarge can switch weapons.** Each of his weapons keeps its own ammunition when you switch or return to command.
 
 When you return to command, Sarge keeps his own uniform and uses the stance and hand movements of the soldier trained on that weapon. Watch him shoulder the launcher or plant the mortar and handle the shell. Both M16 variants use the Grunt's technique. His pistol retains his original actions.
@@ -208,7 +210,7 @@ When you return to command, Sarge keeps his own uniform and uses the stance and 
 
 **E** boards or exits a grounded friendly vehicle. **Tab** returns to command, leaving the soldier aboard. W/S drives, A/D steers and the mouse aims. Hold right mouse for the sight. Use Space to climb and left Ctrl to descend. Land before leaving an aircraft.
 
-The plane fires twelve small missiles per load. A missile travels at 96 m/s for up to 110 m and splashes within 3.6 m. Lead a moving target when firing manually. AI pilots lead at launch, and a sharp turn can dodge the missile.
+The plane fires twelve small missiles per load. A missile travels at 96 m/s, splashes within 3.6 m and has a 110 m limit under direct control. Lead a moving target when firing manually. AI pilots lead at launch, and a sharp turn can dodge the missile.
 
 The driver also controls the gun when alone in a tank, jeep, Half-track, plane or helicopter. A second player takes the gun. The helicopter has two extra door seats with individual weapons and ammunition. A truck and a medic jeep each have one driver. Bulldozers and Dumdums are remote. All other vehicles start with a driver.
 

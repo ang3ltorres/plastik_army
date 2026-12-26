@@ -5,6 +5,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <vector>
 #include "team.hpp"
 
 struct DrawContext;
@@ -56,10 +57,10 @@ struct ShotSource
 
 struct Shot
 {
-	static constexpr float range = 80.0f;
+	enum class Control { Direct, Autonomous };
 	static constexpr float speed = 80.0f;
-	// Automatic gunners acquire much closer than the ballistic limit of
-	// a manually aimed shot. The guard tower outranges armor in both modes.
+	// Acquisition and direct-control limits are independent of flight
+	// after an autonomous gunner has picked a target.
 	static constexpr float vehicleReach = 56.f, towerReach = vehicleReach+4.f;
 	static constexpr float shellRange = 300.f, towerRange = shellRange+20.f;
 	simplegl::Vec3 origin{};
@@ -69,8 +70,11 @@ struct Shot
 	Weapon weapon = Weapon::Rifle;
 	ShotSource source{};
 	bool tower{};
+	Control control = Control::Direct;
 
-	[[nodiscard]] float Range() const { return tower ? towerRange : shell ? shellRange : Spec(weapon).range; }
+	// Scorch sprays a short jet of burning fuel.
+	[[nodiscard]] bool CrossesYard() const { return control==Control::Autonomous && weapon!=Weapon::Flame; }
+	[[nodiscard]] float Range() const;
 	[[nodiscard]] simplegl::Vec3 AimPoint(Mission& mission) const;
 };
 
@@ -117,17 +121,12 @@ struct ShotEffects
 	void Draw(const DrawContext& context, const Ordnance& art) const;
 	void Explode(Explosion event);
 
-	struct Projectile
+	struct Projectile : Shot
 	{
 		simplegl::Vec3 previous{};
 		simplegl::Vec3 position{};
-		simplegl::Vec3 direction{};
 		float remaining{};
 		float age{};
-		Team team{};
-		bool shell{};
-		Weapon weapon = Weapon::Rifle;
-		ShotSource source{};
 	};
 	// Visuals are expendable under load. Recycling one never cancels a
 	// projectile in flight or changes gameplay random numbers.
@@ -140,10 +139,8 @@ struct ShotEffects
 	std::size_t nextMark{};
 	std::array<Flash,192> flashes{};
 	std::size_t nextBurst{}, nextFlash{};
-	static constexpr std::size_t capacity = 512;
-	std::array<Projectile, capacity> projectiles{};
-	// A projectile can produce at most one contact per tick.
-	std::array<Impact, capacity> impacts{};
-	std::size_t impact_count{};
-	std::size_t next{};
+	// Keep live rounds in launch order. A long flight must survive even
+	// when an entire army fires a second volley before the first lands.
+	std::vector<Projectile> projectiles;
+	std::vector<Impact> impacts;
 };
