@@ -76,7 +76,10 @@ void Mission::ReportFire(const Shot& shot, Vec3 point, unsigned units, unsigned 
 			clue.enemy = int(shot.team);
 			clue.ready = clue.next = ticks+delay[unsigned(difficulty)];
 		}
-		clue.origin = source;
+		// A second direct hit narrows the launch estimate to a navigation
+		// cell. It still describes the shot, never the shooter's live pose.
+		clue.origin = repeated && direct ? map.navigation.Position(map.navigation.Index(shot.origin)) : source;
+		if (platform==Source::Vehicle) clue.origin.y = std::round(shot.origin.y);
 		clue.impact = point;
 		clue.last = ticks;
 		clue.source = platform;
@@ -98,32 +101,61 @@ void Mission::ReportFire(const Shot& shot, Vec3 point, unsigned units, unsigned 
 // A hill can hide the shooter on a straight approach. A ledge can even
 // be disconnected from the defenders' grid. Probe a small arc on our
 // side for a clear firing lane before committing to the foot of the hill.
-static std::optional<Vec3> Lookout(const Mission& m, const NavigationGrid& grid, unsigned pass,
-	const SquadMember& unit, Vec3 source, float sight, Vec3 post, float patrol)
+static std::optional<Vec3> Lookout(const Mission& m, NavigationGrid& grid, unsigned pass,
+	const SquadMember& unit, const Commander::Contact& report, float sight, Vec3 post, float patrol)
 {
+	const auto source = report.origin;
 	const auto at = unit.Position();
 	const auto distance = GroundDistance(at,source);
 	const auto toward = (at-source)*(1.f/std::max(1.f,distance));
 	const Vec3 across{-toward.z,0,toward.x};
-	const auto target = m.map.yard.Surface(source)+Vec3{0,1,0};
-	const Vec3 height{0,unit.tank ? 3.f : 1.6f,0};
+	const bool volley = report.direct && report.hits>=2;
+	const auto target = report.source==Commander::Contact::Source::Vehicle ? source :
+		m.map.yard.Surface(source)+Vec3{0,volley ? 1.4f : 1.f,0};
+	const Vec3 height{0,unit.tank ? 3.f : 1.5f,0};
 	const auto exclude = unit.tank ? std::span<const std::size_t>(unit.tank->colliders) : std::span<const std::size_t>{};
 	std::optional<Vec3> result;
-	float best = distance;
+	float best = std::min(distance,1.5f*patrol);
+	const auto consider = [&](Vec3 candidate) {
+		const auto cell = grid.Index(candidate);
+		const auto point = grid.Position(cell);
+		auto cost = GroundDistance(at,point);
+		if (cost>=best || cost<1 || grid.Blocked(unsigned(cell),pass) || GroundDistance(post,point)>patrol ||
+			GroundDistance(point,source)>sight-2) return;
+		const auto eye = point+height;
+		if (eye==target || m.map.physics.cast_ray(eye,target-eye,nullptr,exclude)) return;
+		if (!grid.ClearSegment(at,point,pass))
+		{
+			if (!volley) return;
+			// All candidate angles share one field from this post. A clear
+			// line to the ridge can still be a short walk around a factory.
+			const auto start = grid.Index(grid.NearestOpen(at,pass));
+			cost = float(grid.Distances(start,pass)[unsigned(cell)])*grid.step;
+			if (cost>=best) return;
+		}
+		best = cost;
+		result = point;
+	};
+	// A second direct hit identifies a firing lane. Check a short step
+	// around cover and points along the incoming line before closing on
+	// the ridge. Only the impact and reported launch cell are known.
+	if (volley)
+	{
+		for (float lateral : {6.f,-6.f,14.f,-14.f,26.f,-26.f})
+			consider(at+across*lateral);
+		for (float part : {.15f,.3f,.45f,.6f})
+			consider(report.impact+(source-report.impact)*part);
+	}
 	for (float depth : {.9f,.65f,.4f})
 		for (float flank : {0.f,.4f,-.4f,.65f,-.65f,.85f,-.85f})
 		{
 			const auto direction = toward*std::sqrt(1-flank*flank)+across*flank;
-			const auto cell = grid.Index(source+direction*(sight*depth));
-			const auto point = grid.Position(cell);
-			const auto cost = GroundDistance(at,point);
-			if (cost>=best || grid.Blocked(unsigned(cell),pass) || GroundDistance(post,point)>patrol ||
-				!grid.ClearSegment(at,point,pass)) continue;
-			const auto eye = point+height;
-			if (m.map.physics.cast_ray(eye,target-eye,nullptr,exclude)) continue;
-			best = cost;
-			result = point;
+			consider(source+direction*(sight*depth));
 		}
+	if (volley && !result)
+		for (float radius : {12.f,28.f,44.f,60.f})
+			for (unsigned dir=0;dir<8;++dir)
+				consider(post+WallGrid::Direction(dir)*radius);
 	return result;
 }
 
@@ -200,12 +232,15 @@ void Commander::Respond(Mission& m, unsigned side)
 		const auto post = last ? last->post : at;
 		const float patrol = cellSize*(clue.direct ? (u.tank ? 24.f : 18.f) : 8.f);
 		if (GroundDistance(post,clue.origin)>patrol+sight) continue;
-		if (last && !grid.Blocked(unsigned(grid.Index(last->goal)),pass) && GroundDistance(at,last->goal)>3 &&
-			GroundDistance(last->goal,clue.origin)<=sight)
+		// The flanker heads toward cover. If it takes the lead, let it
+		// choose a firing position even when its weapon hasn't changed.
+		const bool promoted = !sent && last && last!=previous.guards.data();
+		if (last && !promoted && last->sight==sight && !grid.Blocked(unsigned(grid.Index(last->goal)),pass) &&
+			GroundDistance(at,last->goal)>1 && GroundDistance(last->goal,clue.origin)<=sight)
 			goal = last->goal;
 		else if (!sent && !clue.Air() && !clue.Gun() && !flying)
 		{
-			if (auto lane = Lookout(m,grid,pass,u,clue.origin,sight,post,patrol)) goal = *lane;
+			if (auto lane = Lookout(m,grid,pass,u,clue,sight,post,patrol)) goal = *lane;
 		}
 		const float travel = GroundDistance(post,goal);
 		if (travel>patrol)
@@ -217,7 +252,7 @@ void Commander::Respond(Mission& m, unsigned side)
 			// Reject long detours around barriers, even for nearby cells.
 			if (float(field[unsigned(start)])*grid.step>1.5f*patrol)
 			{
-				const auto lane = Lookout(m,grid,pass,u,clue.origin,sight,post,patrol);
+				const auto lane = Lookout(m,grid,pass,u,clue,sight,post,patrol);
 				if (!lane) continue;
 				goal = *lane;
 			}

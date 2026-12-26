@@ -853,7 +853,7 @@ static void SiegeTraining(Game& game)
 
 // Fire through the possession path from the ridge, beyond every starting
 // guard's sight range. On Hose the shooter stands on a disconnected ledge.
-static void Ambush(Game& game, bool withdraw)
+static void Ambush(Game& game, bool withdraw, Weapon weapon = Weapon::Bazooka)
 {
 	auto& m = game.mission;
 	Plastik ledger(m);
@@ -861,12 +861,15 @@ static void Ambush(Game& game, bool withdraw)
 	m.ticks = 44*60;
 	auto& player = m.Local();
 	m.Take(player,0);
-	player.Equip(Weapon::Bazooka);
+	player.Equip(weapon);
 	const bool hose = game.session.level==Battlefield::Hose;
-	const auto launch = m.Ground(hose ? Vec3{54,0,-90} : Vec3{-8,0,-30});
+	const bool sniper = weapon==Weapon::Sniper;
+	const auto ridge = hose ? Vec3{48,0,-28} : Vec3{-116,0,-158};
+	const auto launch = m.Ground(sniper ? ridge : hose ? Vec3{54,0,-90} : Vec3{-8,0,-30});
 	player.character.respawn(launch);
-	const auto site = hose ? 1u : m.armies[1].Headquarters().building;
-	const auto point = m.buildings[site].point+Vec3{0,hose ? 5.f : 2.2f,0};
+	const bool depot = hose && !sniper;
+	const auto site = depot ? 1u : m.armies[1].Headquarters().building;
+	const auto point = m.buildings[site].point+Vec3{0,depot ? 5.f : 2.2f,0};
 	assert(GroundDistance(launch,point)>100);
 	const auto& alarm = m.commanders[1].contact;
 	int fired = 0, hit = 0, sent = 0, returned = 0;
@@ -876,7 +879,7 @@ static void Ambush(Game& game, bool withdraw)
 		player.yaw = std::atan2(delta.x,-delta.z);
 		player.pitch = std::atan2(delta.y,std::hypot(delta.x,delta.z))-.0024f;
 		player.buttons = Player::Aim;
-		if (tick>=12 && tick%4==0 && (!withdraw || !fired) && fired<5 &&
+		if (tick>=12 && tick%4==0 && (!withdraw || !fired) && fired<(sniper ? 20 : 5) &&
 			player.rounds && player.cooldown<=0 && !player.reload && m.buildings[site].health)
 		{
 			player.trigger = true;
@@ -888,7 +891,7 @@ static void Ambush(Game& game, bool withdraw)
 		if (!hit && alarm.confirmed)
 		{
 			assert(m.buildings[site].health<m.buildings[site].MaxHealth());
-			assert(alarm.hits==1 && alarm.home && alarm.building && alarm.heavy && alarm.enemy==0);
+			assert(alarm.hits==1 && alarm.home && alarm.building && alarm.heavy!=sniper && alarm.enemy==0);
 			assert(GroundDistance(alarm.origin,launch)<4);
 			hit = m.ticks;
 		}
@@ -897,6 +900,12 @@ static void Ambush(Game& game, bool withdraw)
 			assert(hit && m.ticks>=alarm.ready && std::popcount(alarm.units)<=2);
 			sent = m.ticks;
 		}
+		for (const auto& guard : alarm.guards)
+			if (guard.slot>=0)
+			{
+				const auto& u = m.roster[Mission::squad+unsigned(guard.slot)];
+				assert(GroundDistance(guard.post,guard.goal)<=cellSize*(u.tank ? 24.f : 18.f));
+			}
 		for (const auto& shot : m.map.shots)
 			if (!returned && shot.team==Team::Tan)
 			{
@@ -915,6 +924,46 @@ static void Ambush(Game& game, bool withdraw)
 		assert(returned>=sent && player.health<player.MaxHealth());
 		std::printf("First return fire %.2f s after the hit\n",double(returned-hit)/60);
 	}
+}
+
+// The tank occupies a shelf with a clear line to Tan HQ. A guard at
+// ground level sees the turret first. Use the player's actual gun and
+// stop the test as soon as a returning round connects.
+static void HullDown(Game& game)
+{
+	auto& m = game.mission;
+	Plastik ledger(m);
+	m.participants = 13;
+	m.ticks = 44*60;
+	const auto hill = game.session.level==Battlefield::Hill;
+	const auto launch = m.Ground(hill ? Vec3{32,0,-6} : Vec3{28,0,-34},true);
+	auto& crew = PaidUnit(m,0,{VehicleKind::Tank},launch);
+	game.ToggleControl(int(&crew-m.roster.data()));
+	auto& player = m.Local();
+	auto& tank = *crew.tank;
+	assert(game.vehicle==&tank);
+	const auto hq = m.armies[1].Headquarters().building;
+	const auto target = m.buildings[hq].point+Vec3{0,2.3f,0};
+	assert(GroundDistance(launch,target)>130);
+	const auto& contact = m.commanders[1].contact;
+	int seen = 0;
+	for (int i=0;i<20*60 && tank.armor==tank.spec.armor && !m.armies[1].eliminated;++i)
+	{
+		const auto d = target-tank.Shell().origin;
+		player.yaw = std::atan2(d.x,-d.z);
+		player.pitch = std::atan2(d.y,std::hypot(d.x,d.z))-.0008f;
+		player.buttons = Player::Aim;
+		if (i>12) player.buttons |= Player::Fire;
+		game.MissionStep(1.f/60);
+		ledger.Check(m);
+		if (contact.seen && !seen)
+		{
+			assert(contact.Armored() && contact.direct && contact.confirmed);
+			assert(m.buildings[hq].health<m.buildings[hq].MaxHealth());
+			seen = i;
+		}
+	}
+	assert(seen && tank.armor<tank.spec.armor);
 }
 
 static void Overwatch(Game& game)
@@ -980,6 +1029,17 @@ static void ContactRules(Game& game)
 	assert(bot.contact.units && !(bot.raid.units&bot.contact.units));
 	for (const auto& guard : bot.contact.guards)
 		if (guard.slot>=0) assert(GroundDistance(guard.post,guard.goal)<=8*cellSize);
+	// A firefight on the opposite bank can produce cross-map hits.
+	// Even a fresh hit must not redirect this patrol,
+	// extend its lifetime or let nearby guns keep their extra range.
+	const auto before = bot.contact;
+	shot.origin = m.map.Home(0);
+	shot.targetDistance = GroundDistance(shot.origin,home);
+	assert(shot.targetDistance>100);
+	m.ticks += 6*60;
+	for (int i=0;i<5;++i) m.ReportFire(shot,home,2,2);
+	assert(bot.contact.origin==before.origin && bot.contact.units==before.units);
+	assert(bot.contact.hits==before.hits && bot.contact.until==before.until && !bot.contact.Warns(m.ticks,home));
 	const auto assigned = unsigned(std::countr_zero(bot.contact.units));
 	m.Casualty(Mission::squad+assigned);
 	assert(!bot.contact.Assigned(int(assigned)));
@@ -990,6 +1050,8 @@ static void ContactRules(Game& game)
 bool CommanderCheck(Game& game, std::string_view name)
 {
 	if (name=="ambush" || name=="relocate") Ambush(game,name=="relocate");
+	else if (name=="ridgeline") Ambush(game,false,Weapon::Sniper);
+	else if (name=="hulldown") HullDown(game);
 	else if (name=="reports") ContactRules(game);
 	else if (name=="overwatch") Overwatch(game);
 	else if (name=="forwardbase" || name=="scrapbase") ForwardBase(game,name=="scrapbase");

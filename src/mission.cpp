@@ -913,8 +913,17 @@ void Mission::Act(int index, Targets& targets)
 		else
 		{
 			for (const auto& [i,chest] : targets.For(*this,index/squad))
-				if (contact.Near(i/squad,chest) && visible(i,chest))
-					spotted = true;
+			{
+				if (!contact.Near(i/squad,chest)) continue;
+				if (visible(i,chest)) { spotted = true; continue; }
+				// A shoulder or turret can be exposed above a ridge. Only
+				// check a second sight line after repeated direct hits.
+				if (!contact.direct || contact.hits<2) continue;
+				const auto& rival = roster[unsigned(i)];
+				const auto height = rival.tank ? rival.tank->parts.turret_center.y :
+					ArmyMen::StanceFor(rival.Actor().motion).capsule.height*.8f;
+				if (visible(i,rival.Position()+Vec3{0,height,0})) spotted = true;
+			}
 		}
 		if (spotted) contact.seen = ticks;
 		else best = reach;

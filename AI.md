@@ -14,6 +14,8 @@ Fire a bazooka from the ridge above an enemy base and move after firing. [The re
 
 Direct hits beyond a Grunt's usual sight range can start an investigation. For autonomous fire the commander ignores hits more than two cells past the intended range or farther than 84 m. Even a stream of cross-map strays can only deal damage. Two qualifying hits from one area within eight seconds confirm a volley. A guard responding to these hits gets a destination within eight cells of its original post. For a direct attacker the limit is 18 cells for infantry and 24 for vehicles. A commander keeps one report at a time and prioritizes damage around home. Repeated attacks on remote buildings can draw a mobile relief force.
 
+A second hit from a directly controlled weapon narrows the estimate to a navigation cell. Guards check short sidesteps along the incoming line and look for a visible shoulder or turret above cover. A guard taking the lead chooses a new firing position. A wall or hill that covers the whole target still blocks the shot.
+
 ## Following a decision in code
 
 1. [Mission](src/mission.cpp) advances at 60 Hz. A team without a human commander gets a decision when its next planning tick arrives.

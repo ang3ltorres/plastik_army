@@ -118,7 +118,8 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | contacts | 2,688 straight approaches, 72 glancing approaches, 12 wall runs and 112 owner or enemy vehicle crossings in four orientations |
 | crossfire | Order a Grunt to fire at 30 m, move the target, check a hit at 345 m and compare the same manual shot. Two more hits on an AI victim must cause damage without identifying a shooter. Stop 768 simultaneous bullets with cover and check missile expiry at the yard edge. Repeat with `--map hose`. |
 | ambush, relocate | Possess Sarge and fire from over 100 m. Compare staying on the ridge with relocating before impact. Also run both with `2 355 --map hose` to test the disconnected ledge. Recount PLASTIK every tick. |
-| reports, overwatch | Confirm distant reports, protect a raid, clear a casualty and hand control to a human. Check battery delay, visibility, cover, relocation and expiry. |
+| ridgeline, hulldown | Use a possessed sniper or tank on a shelf. Verify delayed counterfire that actually damages the shooter. Run both with `4 355 --map hose` too. On Very Hard a flanker can take the lead and must find a fresh angle. |
+| reports, overwatch | Confirm distant reports, protect a raid, clear a casualty and hand control to a human. Check battery delay, visibility, cover, relocation and expiry. Unrelated hits must never refresh an existing alert. |
 | missiles, sights, colors | Airborne fire, moving targets, cover, projected impact and all four armies' paint masks |
 | hose | Exercise briefing selection, all 56 start-to-deposit routes, HQ positions, infantry access, dry construction, both fords, depot ramps and two minutes of deliveries with 60 Hz accounting. |
 | conquest, draw, routes, minimap, walls | Initial ramp access, HQ commands, matches beyond 20 minutes, solo defeat and simultaneous losses, reference BFS, map clicks and sandbag lines |
