@@ -68,6 +68,8 @@ xvfb-run -a python3 tools/check_mission.py expansion
 xvfb-run -a python3 tools/check_mission.py perimeter
 xvfb-run -a python3 tools/check_mission.py flanks
 xvfb-run -a python3 tools/check_mission.py towercover
+xvfb-run -a python3 tools/check_mission.py towercover 3 731 --map hose
+xvfb-run -a python3 tools/check_mission.py wallpatterns
 xvfb-run -a python3 tools/check_mission.py encircled
 xvfb-run -a python3 tools/check_mission.py diamond
 xvfb-run -a python3 tools/check_mission.py blockade
@@ -121,6 +123,7 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | hose | Exercise briefing selection, all 56 start-to-deposit routes, HQ positions, infantry access, dry construction, both fords, depot ramps and two minutes of deliveries with 60 Hz accounting. |
 | conquest, draw, routes, minimap, walls | Initial ramp access, HQ commands, matches beyond 20 minutes, solo defeat and simultaneous losses, reference BFS, map clicks and sandbag lines |
 | towercover | All four bases, ground fire blocked and tower sight clear, center and flank routes, one 12-PLASTIK replacement after a breach and a full material recount |
+| wallpatterns | On one site, pay for and refund 64 layouts twice. Verify repeatability, varied bends and starts, contiguous cells, a work lane, no duplicate purchases, and a change of facing only for a confirmed active report. |
 | expansion, perimeter, raid | Transfer surplus from idle teams, check simultaneous production and independent defenses, then follow an early raiding party to a rival base and back |
 | workshop | Regular and upgraded garages, duplicate and premature orders, group eligibility, refunds, helicopter access, crew and upgrade debris |
 | dumdum, scorch | Timed demolition, manual detonation, flamethrower range, a clustered enemy pair, friendly immunity, possession, loadout and salvage |

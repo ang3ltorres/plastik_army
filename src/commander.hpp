@@ -75,7 +75,7 @@ struct Commander
 	void Respond(Mission& m, unsigned side);
 	int nextThink{}, nextSquads{}, nextBuild{}, nextRecruit{}, nextVehicle{}, nextTrap{}, nextSurvey{}, nextOutpost{};
 	int supplyReserve{}; // Also applies between decisions, while dozers spend on repairs.
-	unsigned infantryOrders{}, vehicleOrders{}, doctrine{};
+	unsigned infantryOrders{}, vehicleOrders{}, doctrine{}, layout{};
 	unsigned OpeningTarget(unsigned side) const
 	{
 		constexpr unsigned clockwise[]{3,2,0,1};

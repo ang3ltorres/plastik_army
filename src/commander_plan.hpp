@@ -84,8 +84,22 @@ struct ExitPlan
 	simplegl::Vec3 entry{};
 };
 
+// Check the same three routes when placing walls and when looking for
+// a way out. Corner starts need a road along the bank and a crossing to
+// the far bank. Stop short of the two neighbouring bases.
+inline std::array<simplegl::Vec3,3> BaseRoads(simplegl::Vec3 home, unsigned side)
+{
+	const auto front = Front(Facing(side,0)), right = Front(Facing(side,1));
+	const auto road = home+front*52;
+	if (home.x!=0 && home.z!=0)
+		return {road,simplegl::Vec3{-.75f*home.x,0,home.z},{home.x,0,-.75f*home.z}};
+	return {road,home+front*22+right*96,home+front*22-right*96};
+}
+
 bool SuitableSite(const Mission& m, const Construction& job);
 bool PreservesAccess(Mission& m, const Construction& job);
+bool Fortify(Mission& m, const Building& gun, int spare, bool underAttack,
+	std::optional<std::uint64_t> crew = {});
 bool ExpandSupply(Mission& m, unsigned side, const ArmyReport& report);
 bool DevelopOutpost(Mission& m, unsigned side, const ArmyReport& report, int spare);
 bool RecoverBudget(Mission& m, unsigned side, int need, int slots, bool releaseSites = false);

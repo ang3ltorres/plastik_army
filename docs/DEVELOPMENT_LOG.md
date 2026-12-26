@@ -762,3 +762,9 @@ Added intended range to autonomous shots. This affects the evidence available to
 In a thirty-match sample, 113 of 120 commanders established remote depots and none protected one with a nearby tower. Added a survey of real deliveries, traffic, approach routes and the home reserve. Corrected an access check that measured the road from the map origin instead of the team's HQ on Hose. Tested both a single toy and a field of salvage through unloading, tower construction, a funded forward barracks and infantry deployment.
 
 Before varying the wall plans, fifty seeded games finished with a median of 13.8 minutes. Across 200 teams the simulation saw 83 with a forward tower, 47 with a forward barracks, 44 that placed training orders there and 39 with a forward ammo tent. The checks counted all 12,720 PLASTIK each tick.
+
+### Defensive layouts and access
+
+In thirty observer games the previous 194 tower screens started from only five different positions relative to HQ. Varied the two flanks independently, kept the gameplay random streams unchanged and added eight wall profiles. Repair uses the original connections of the lost section. On Hose, some old lane tests pointed beyond the map or into unreachable pockets even before construction. Both the wall and door planners now check actual routes along the bank and across the creek.
+
+An expanded sweep found that 11 of 64 layouts put the low test ray inside the tower. Left at least 10 m between the tower center and its screen. All 128 runs over 64 seeds on each map passed the four-way construction, sight, access, demolition and paid repair checks.

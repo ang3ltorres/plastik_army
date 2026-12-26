@@ -34,6 +34,7 @@ add_executable(plastik_army
     src/squads.cpp
     src/recruitment.cpp
     src/base_planner.cpp
+    src/fortifications.cpp
     src/depot_planner.cpp
     src/outposts.cpp
     src/perimeter.cpp

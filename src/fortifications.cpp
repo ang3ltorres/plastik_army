@@ -1,0 +1,132 @@
+#include "commander_plan.hpp"
+
+#include <algorithm>
+#include <array>
+#include <bit>
+
+using simplegl::Vec3;
+
+// A destroyed section retains the shape it had when it broke. Check the
+// actual adjoining cells, including both sides of an elbow. Fitting a new
+// straight line between the endpoints could close a deliberate opening.
+static bool Breach(const Mission& m, const Building& wall)
+{
+	if (wall.health || !wall.wall || m.walls.Friendly(wall.point,unsigned(wall.side))) return false;
+	for (unsigned links = wall.wall; links; links &= links-1)
+	{
+		const auto step = WallGrid::step[unsigned(std::countr_zero(links))];
+		if (!m.walls.Friendly(wall.point+step*cellSize,unsigned(wall.side))) return false;
+	}
+	return true;
+}
+
+static unsigned Approach(const Mission& m, const Building& gun)
+{
+	const auto& report = m.commanders[unsigned(gun.side)].contact;
+	if (!report.confirmed || report.Air() || m.ticks<report.ready || m.ticks>=report.until ||
+		GroundDistance(report.impact,gun.point)>65) return gun.facing;
+	const auto bearing = report.origin-gun.point;
+	if (std::abs(bearing.x)>std::abs(bearing.z)) return bearing.x>0 ? 0u : 2u;
+	return bearing.z>0 ? 1u : 3u;
+}
+
+bool Fortify(Mission& m, const Building& gun, int spare, bool underAttack,
+	std::optional<std::uint64_t> crew)
+{
+	const auto side = unsigned(gun.side);
+	const auto offset = gun.point-m.map.Home(side);
+	const bool right = dot(offset,Front(Facing(side,1)))>0;
+	const auto facing = Approach(m,gun);
+	const auto front = Front(facing);
+	const auto along = (facing+(right ? 1u : 3u))%4;
+	const auto outward = Front(along);
+	// A tower and a pillbox may be neighbours. A screen protects a
+	// particular approach, not every emplacement within the same radius.
+	const auto covers = [&](Vec3 point) {
+		const auto delta = point-gun.point;
+		const auto ahead = dot(delta,front);
+		const auto lateral = dot(delta,outward);
+		if (ahead<6 || ahead>18) return false;
+		if (gun.type==Structure::Pillbox) return lateral>=6 && lateral<=14;
+		return std::abs(lateral)<=10;
+	};
+	for (const auto& [id,job] : m.projects)
+		if (job.side==side && (job.type==Structure::Wall || job.type==Structure::Door))
+			for (unsigned i=0;i<job.sections;++i)
+				if (covers(job.Section(i))) return false;
+
+	const auto place = [&](const Construction& job) {
+		return job.Value()<=spare && SuitableSite(m,job) && PreservesAccess(m,job) && m.Build(job,false,crew);
+	};
+	unsigned standing = 0, lost = 0;
+	const Building* gap = nullptr;
+	for (const auto& b : m.buildings)
+	{
+		if (b.side!=gun.side || (b.type!=Structure::Wall && b.type!=Structure::Door) || !covers(b.point)) continue;
+		if (b.door || b.retrofit) return false;
+		if (b.Ready()) ++standing;
+		else
+		{
+			++lost;
+			if (!underAttack && Breach(m,b)) gap = &b;
+		}
+	}
+	if (standing) return gap && place({Structure::Wall,gap->point,0,0,1,side});
+
+	// Use a stable choice per flank and vary it when an entire line falls.
+	const auto& bot = m.commanders[side];
+	const unsigned plan = ((bot.layout>>(right ? 8 : 0))&255)+lost;
+
+	// Pillboxes fire at ground level. Wrap just the outside corner so
+	// both the lane ahead and the flank stay visible to the gunner.
+	if (gun.type==Structure::Pillbox)
+	{
+		for (unsigned i=0;i<4;++i)
+		{
+			const auto corner = plan+i;
+			const float advance = corner&1 ? 10.f : 6.f;
+			const float lateral = corner&2 ? 14.f : 10.f;
+			const auto start = gun.point+outward*lateral+front*advance;
+			const auto job = m.PlanWall(side,start,start+front*(2*cellSize)-outward*cellSize);
+			if (job.sections==3 && place(job)) return true;
+		}
+		return false;
+	}
+
+	// Each number shifts one column in the direction of the approach.
+	// Consecutive columns share an edge or corner on the placement grid.
+	// Shorter runs use the central columns of the same plan.
+	static constexpr std::array<int,5> profiles[]{
+		{ 0, 0, 0, 0, 0}, // straight, with room for a gate
+		{-1, 0, 0, 0,-1}, // turned ends
+		{-1, 0, 1, 0,-1}, // point toward the enemy
+		{ 1, 0,-1, 0, 1}, // recessed center
+		{-1,-1, 0, 0, 1}, // stepped flank
+		{ 1, 1, 0,-1,-1},
+		{-1, 0, 1, 1, 1},
+		{ 0, 1, 1, 0,-1},
+	};
+	const unsigned length = 3+unsigned(m.difficulty>=Difficulty::Easy)+unsigned(m.difficulty>=Difficulty::Hard);
+	const auto build = [&](unsigned count, unsigned pattern, float depth) {
+		const auto& columns = profiles[pattern%std::size(profiles)];
+		const unsigned first = (5-count)/2;
+		const int start = -int(count/2)*cellSize+((count%2 && (pattern&8)) ? -2 : 2);
+		Construction job{Structure::Wall,{},(along+4-Facing(side,1))%4,0,count,side};
+		job.wallPath.reserve(count);
+		for (unsigned i=0;i<count;++i)
+		{
+			const auto step = first+i;
+			const int shift = columns[pattern&16 ? 4-step : step];
+			// Leave a work lane even in the recess of a close screen.
+			const auto advance = std::max(10.f,depth+float(shift*cellSize));
+			const auto at = gun.point+front*advance+outward*float(start+int(i)*cellSize);
+			job.wallPath.push_back(m.map.yard.Surface(Snap(at,Structure::Wall)));
+		}
+		job.point = job.wallPath.front();
+		return place(job);
+	};
+	// Cap the number of expensive route previews in a crowded base.
+	const float depth = plan&32 ? 10.f : 14.f;
+	if (build(length,plan,depth) || build(length,plan+3,24-depth) || build(length,0,10)) return true;
+	return length>3 && build(3,2,10);
+}

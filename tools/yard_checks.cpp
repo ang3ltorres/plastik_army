@@ -4009,6 +4009,78 @@ static void Shortcut(Game& game)
 	assert(m.doors.size()==1 && !check() && m.projects.empty());
 }
 
+// Reuse one clear site to isolate the choice of layout from terrain.
+// Pay and cancel through the regular construction API on every trial.
+static void WallPatterns(Game& game)
+{
+	auto& m = game.mission;
+	Plastik balance(m);
+	m.participants = 0;
+	m.difficulty = Difficulty::Hard;
+	m.ticks = 180*60;
+	const auto home = m.map.Home(0);
+	const auto f = Front(Facing(0,0)), r = Front(Facing(0,1));
+	const auto yard = m.Ground(home+f*12,true);
+	assert(m.Deploy(0,{VehicleKind::Bulldozer},yard,yard));
+	const auto at = Snap(home-r*26+f*26,Structure::Tower);
+	assert(m.CanBuild(0,at,Structure::Tower));
+	m.Construct(0,Structure::Tower,at);
+	const auto& gun = m.buildings.back();
+	m.RefreshRoutes();
+	auto& bank = m.armies[0].plastik;
+	bank -= Recruitment{VehicleKind::Bulldozer}.Cost()+Cost(Structure::Tower);
+	const auto saved = bank;
+	auto& bot = m.commanders[0];
+	const auto layout = [&](unsigned plan) {
+		bot.layout = plan;
+		assert(Fortify(m,gun,bank,false));
+		const auto& [id,job] = *m.projects.begin();
+		assert(job.side==0 && job.sections==5 && job.type==Structure::Wall);
+		assert(bank==saved-5*Cost(Structure::Wall));
+		assert(!Fortify(m,gun,bank,false) && m.projects.size()==1);
+		balance.Check(m);
+		auto points = job.wallPath;
+		m.EndProject(id,Mission::ProjectEnd::Cancelled);
+		assert(bank==saved);
+		balance.Check(m);
+		return points;
+	};
+	std::vector<std::vector<Vec3>> profiles;
+	std::vector<Vec3> starts;
+	for (unsigned plan=0;plan<64;++plan)
+	{
+		const auto line = layout(plan);
+		assert(line==layout(plan));
+		if (std::ranges::find(starts,line.front())==starts.end()) starts.push_back(line.front());
+		std::vector<Vec3> shape;
+		for (unsigned i=0;i<line.size();++i)
+		{
+			assert(dot(line[i]-gun.point,f)>=10);
+			if (!i) continue;
+			const auto d = line[i]-line[i-1];
+			assert(dot(d,r)==-cellSize && std::abs(dot(d,f))<=cellSize);
+			shape.push_back({d.x,0,d.z});
+		}
+		if (std::ranges::find(profiles,shape)==profiles.end()) profiles.push_back(shape);
+	}
+	assert(profiles.size()>=6 && starts.size()>=4);
+
+	// Only a confirmed live bearing should turn a new wall toward the
+	// outside flank. The same plan faces the road again after expiry.
+	auto& report = bot.contact;
+	report.enemy = 1;
+	report.origin = gun.point-r*90;
+	report.impact = gun.point;
+	report.until = m.ticks+60;
+	const auto road = layout(0);
+	report.confirmed = true;
+	const auto flank = layout(0);
+	assert(flank!=road);
+	for (auto p : flank) assert(dot(p-gun.point,r)<0);
+	report.until = m.ticks;
+	assert(layout(0)==road);
+}
+
 // Build in all four home orientations. Test the real tower and sandbags,
 // including an interior breach that costs just one replacement section.
 static void TowerCover(Game& game)
@@ -4049,7 +4121,9 @@ static void TowerCover(Game& game)
 		assert(m.Deploy(side,{VehicleKind::Bulldozer},post,post));
 		auto& bank = m.armies[side].plastik;
 		bank -= Recruitment{VehicleKind::Bulldozer}.Cost();
-		const auto gun = Snap(home-r*26+f*26,Structure::Tower);
+		// A pickup on Hose occupies Blue's first choice.
+		auto gun = Snap(home-r*26+f*26,Structure::Tower);
+		if (!m.CanBuild(int(side),gun,Structure::Tower)) gun = gun+f*cellSize;
 		assert(m.CanBuild(int(side),gun,Structure::Tower));
 		tower[side] = unsigned(m.buildings.size());
 		m.Construct(side,Structure::Tower,gun);
@@ -4070,11 +4144,14 @@ static void TowerCover(Game& game)
 	m.participants = 0;
 	for (unsigned side=0;side<4;++side)
 	{
-		const auto f = Front(Facing(side,0)), r = Front(Facing(side,1)), home = game.map.Home(side);
+		const auto f = Front(Facing(side,0)), home = game.map.Home(side);
 		const auto pass = Access(Team(side));
 		const auto& field = m.tracks.Distances(m.tracks.Index(m.tracks.NearestOpen(home+f*6,pass)),pass);
-		for (auto point : {home+f*52,home+f*22-r*96,home+f*22+r*96})
+		for (auto point : BaseRoads(home,side))
+		{
+			assert(Yard::Contains(point));
 			assert(field[unsigned(m.tracks.Index(m.tracks.NearestOpen(point,pass)))]<10000);
+	}
 		const auto wall = std::ranges::find_if(m.buildings,[&](const auto& b) {
 			return b.Ready() && b.type==Structure::Wall && b.point==breach[side];
 		});
@@ -4652,6 +4729,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="breakout") Encircled(game,0,false,false,true);
 	else if (name=="shortcut") Shortcut(game);
 	else if (name=="flanks") Flanks(game);
+	else if (name=="wallpatterns") WallPatterns(game);
 	else if (name=="towercover") TowerCover(game);
 	else if (name=="raid") Raid(game);
 	else if (name=="care") CommanderCare(game);

@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cstring>
 #include <limits>
+#include <random>
 #include <stdexcept>
 
 using Event = simplegl::NetworkEvent;
@@ -42,11 +43,15 @@ bool Game::Start(unsigned seed)
 	map.debrisRandom.seed(seed+2);
 	map.clumpRandom.seed(seed+4);
 	sound_random.seed(seed+3);
+	// Base layouts use a separate sequence. Considering another wall
+	// must never advance the random stream for movement or combat.
+	std::minstd_rand layouts(seed+5);
 	for (unsigned side=0;side<mission.commanders.size();++side)
 	{
 		auto& bot = mission.commanders[side];
 		bot.nextThink = int(side)+1;
 		bot.doctrine = (seed+side)%4;
+		bot.layout = unsigned(layouts());
 	}
 	mission.phase = Mission::Phase::Live;
 	const auto forward = Front(Facing(mission.Side(),0));
@@ -257,7 +262,7 @@ static unsigned Checksum(const Game& game)
 		add(unsigned(bot.nextThink)); add(unsigned(bot.nextSquads)); add(unsigned(bot.nextBuild));
 		add(unsigned(bot.nextRecruit)); add(unsigned(bot.nextVehicle)); add(unsigned(bot.nextTrap));
 		add(unsigned(bot.nextSurvey)); add(unsigned(bot.nextOutpost)); add(unsigned(bot.supplyReserve));
-		add(bot.infantryOrders); add(bot.vehicleOrders); add(bot.doctrine);
+		add(bot.infantryOrders); add(bot.vehicleOrders); add(bot.doctrine); add(bot.layout);
 	}
 	for (const auto& army : m.armies)
 	{

@@ -12,7 +12,7 @@ using simplegl::Vec3;
 static ExitPlan FindExit(Mission& m, unsigned side, bool allowDoor, bool allowShortcut)
 {
 	const auto home = m.map.Home(side);
-	const auto front = Front(Facing(side,0)), right = Front(Facing(side,1));
+	const auto front = Front(Facing(side,0));
 	const auto nearby = [&](const Building& b) {
 		return b.health && (b.type==Structure::Wall || (b.door && unsigned(b.side)!=side)) &&
 			dot(b.point-home,b.point-home)<96*96;
@@ -22,15 +22,16 @@ static ExitPlan FindExit(Mission& m, unsigned side, bool allowDoor, bool allowSh
 	auto& grid = m.tracks;
 	const auto pass = Access(Team(side));
 	const auto yard = grid.NearestOpen(home+front*6,pass);
-	const auto road = grid.NearestOpen(front*-78,pass);
-	const auto flank = grid.NearestOpen(home+right*96+front*22,pass);
+	const auto roads = BaseRoads(home,side);
+	const auto road = grid.NearestOpen(roads[0],pass);
+	const auto flank = grid.NearestOpen(roads[1],pass);
 	if (grid.ClearSegment(yard,flank,pass) && (!allowShortcut || grid.ClearSegment(yard,road,pass))) return {};
 	const auto cell = [&](Vec3 p) { return unsigned(grid.Index(p)); };
 	const auto& inside = grid.Distances(grid.Index(yard),pass);
 	constexpr int unreachable = std::numeric_limits<NavigationGrid::Distance>::max();
 	// If a flank is open, only consider a voluntary shortcut that
 	// saves the column at least 40 metres on the way to the ramp.
-	const auto other = grid.NearestOpen(home-right*96+front*22,pass);
+	const auto other = grid.NearestOpen(roads[2],pass);
 	const bool connected = inside[cell(flank)]!=unreachable || inside[cell(other)]!=unreachable;
 	const int detour = inside[cell(road)];
 	constexpr int saving = 20; // Two metres per navigation cell.
