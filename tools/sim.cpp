@@ -1586,6 +1586,17 @@ static void crossfire(Game& game)
 	assert(stray.Range()==150);
 	stray.weapon = Weapon::Flame;
 	assert(stray.Range()==Spec(Weapon::Flame).range);
+	// Two rounds in one tick. The second must pass the first casualty
+	// and find the possessed soldier immediately behind him.
+	m.Take(m.Local(),1);
+	assert(m.Local().controlled==1);
+	bait.character.respawn({0,50,0});
+	bait.health = 1;
+	m.Local().character.respawn({.7f,50,0});
+	const int before = m.Local().health;
+	for (int i=0;i<2;++i) flight.Add({{-.25f,51,0},{1,0,0},Team::Gray});
+	flight.Update(m,1.f/60);
+	assert(!bait.health && m.Local().health==before-1 && flight.impacts.size()==2);
 	std::puts("Grunt hit at 345 m, 768 rounds stopped by cover, direct fire and map edges passed");
 }
 

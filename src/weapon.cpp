@@ -26,45 +26,55 @@ float Shot::Range() const
 	return std::min(edge,fall*spec.speed);
 }
 
-// Chase sight and live bullets must agree on cover, crew and friendly fire.
-static std::optional<float> Trace(Mission& mission, simplegl::Vec3 origin, simplegl::Vec3 step,
-	Team team, const ShotSource& source,
-	ArmyMen*& target, std::optional<std::size_t>* body)
+// No character moves between round sweeps in the same tick. Cache their
+// capsules once, but recheck casualties before accepting a hit. A pilot
+// replaces a parked soldier, so there is at most one entry per roster slot.
+struct ShotTargets
 {
-	auto& map = mission.map;
-	auto hit = map.Physics().cast_ray(origin, step, body, source.Excluded());
-	// Clip the swept bullet against the nearest opposing soldier.
-	const auto intersect = [&](Team other, simplegl::Vec3 feet, float height) {
-		if (other == team) return false;
-		const auto local = origin - feet;
-		const float t = std::clamp(-(local.x*step.x + local.z*step.z) /
-			std::max(1e-8f, step.x*step.x + step.z*step.z), 0.f, 1.f);
-		const auto point = local + step*t;
-		if ((hit && t >= *hit) || point.y < 0 || point.y > height ||
-			point.x*point.x + point.z*point.z > 0.09f) return false;
-		hit = t;
-		return true;
-	};
-	for (auto* unit : map.units)
+	struct Soldier { ArmyMen* unit; simplegl::Vec3 feet; float height; };
+	Mission& mission;
+	std::array<Soldier,4*Mission::squad> soldiers;
+	unsigned count{};
+
+	explicit ShotTargets(Mission& world) : mission(world)
 	{
-		if (unit->Active() && intersect(unit->team, unit->character.feet(),
-			ArmyMen::StanceFor(unit->motion).capsule.height))
-			target = unit;
+		const auto add = [&](ArmyMen& unit) {
+			soldiers[count++] = {&unit,unit.character.feet(),ArmyMen::StanceFor(unit.motion).capsule.height};
+		};
+		for (auto* unit : world.map.units)
+			if (unit->Active()) add(*unit);
+		for (auto& pilot : world.pilots)
+			if (pilot->health && !pilot->mounted) add(*pilot);
 	}
-	for (auto& pilot : mission.pilots)
-		if (pilot->health && !pilot->mounted && intersect(pilot->team,pilot->character.feet(),
-			ArmyMen::StanceFor(pilot->motion).capsule.height))
+
+	// Chase sight, ballistic previews and live rounds use the same trace.
+	std::optional<float> Trace(const Shot& shot, simplegl::Vec3 origin, simplegl::Vec3 step,
+		ArmyMen** target = nullptr, std::optional<std::size_t>* body = nullptr) const
+	{
+		auto hit = mission.map.physics.cast_ray(origin,step,body,shot.source.Excluded());
+		const auto center = origin+step*.5f;
+		const float halfX = std::abs(step.x)*.5f+.31f, halfZ = std::abs(step.z)*.5f+.31f;
+		const float length2 = std::max(1e-8f,step.x*step.x+step.z*step.z);
+		for (auto& [unit,feet,height] : std::span(soldiers).first(count))
 		{
-			target = pilot.get();
+			// Reject distant capsules before loading the actor or doing a division.
+			if (std::abs(center.x-feet.x)>halfX || std::abs(center.z-feet.z)>halfZ) continue;
+			if (unit->team==shot.team || !unit->health || mission.armies[unsigned(unit->team)].eliminated) continue;
+			const auto local = origin-feet;
+			const float t = std::clamp(-(local.x*step.x+local.z*step.z)/length2,0.f,1.f);
+			const auto point = local+step*t;
+			if ((hit && t>=*hit) || point.y<0 || point.y>height || point.x*point.x+point.z*point.z>.09f) continue;
+			hit = t;
+			if (target) *target = unit;
 		}
-	return hit;
-}
+		return hit;
+	}
+};
 
 simplegl::Vec3 Shot::AimPoint(Mission& mission) const
 {
 	const auto ray = direction*Range();
-	ArmyMen* target = nullptr;
-	return origin+ray*Trace(mission,origin,ray,team,source,target,nullptr).value_or(1.f);
+	return origin+ray*ShotTargets(mission).Trace(*this,origin,ray).value_or(1.f);
 }
 
 // Integrate displacement exactly over the segment and update the tangent.
@@ -82,12 +92,12 @@ Trajectory::Trajectory(Mission& mission, const Shot& shot)
 	const auto& spec = Spec(shot.weapon);
 	auto direction = shot.direction, point = shot.origin;
 	float left = shot.Range();
+	const ShotTargets targets(mission);
 	while (left>0 && count<points.size())
 	{
 		const float distance = std::min(left,spec.speed*.1f);
 		const auto step = Travel(spec,direction,distance);
-		ArmyMen* target{};
-		const auto hit = Trace(mission,point,step,shot.team,shot.source,target,nullptr);
+		const auto hit = targets.Trace(shot,point,step);
 		const float fraction = hit.value_or(1.f);
 		seconds += distance*fraction/spec.speed;
 		point = point+step*fraction;
@@ -149,6 +159,8 @@ void ShotEffects::Update(Mission& mission, float seconds)
 	for (auto& fx : bursts)
 		if (fx.blast.radius>0 && (fx.age+=seconds)>=fx.blast.Lifetime()) fx.blast.radius = 0;
 	for (auto& mark : marks) if (mark.life>0) mark.life -= seconds;
+	if (projectiles.empty()) return;
+	const ShotTargets targets(mission);
 	for (auto& projectile : projectiles)
 	{
 		projectile.age += seconds;
@@ -165,7 +177,7 @@ void ShotEffects::Update(Mission& mission, float seconds)
 		// Sweep only this tick's travel so thin walls still stop the projectile.
 		std::optional<std::size_t> body;
 		ArmyMen* target = nullptr;
-		auto hit = Trace(mission,projectile.position,step,projectile.team,projectile.source,target,&body);
+		auto hit = targets.Trace(projectile,projectile.position,step,&target,&body);
 		const bool hurt = target!=nullptr;
 		// A manual explosive still detonates at its sight limit. Crossing
 		// the yard boundary silently retires a miss, without a phantom hit.
