@@ -732,3 +732,11 @@ Checked Jolt wake-up and additive motion in simplegl. Ran 108 scenarios in Debug
 Reproduced a soldier leaving the yard before melting. All spills now use a cached mask of dry terrain connected to the truck network. The first pass merged two valid stains on a narrow verge. Using the same 7.5 m loading reach as the collector preserved the eight-pile AI outpost test.
 
 The bounds case tests 244 off-map drops, a moving ragdoll and a ballistic clump. It also tests the middle of the creek on Hose. Verified a loading route to all 184 resulting piles on Hill and 168 on Hose. A separate truck trip banked all 100 plastik on each map. The full 109-case suite passed in Debug and Release, including conservation. Both eight-player layouts and both late joins passed on loopback.
+
+## 2026-12-26 — Team switching, vehicle crews and clinic timing
+
+Replaced the former `--cheats` launch flag with single-player `--debug`. F1 through F4 release possession and take a surviving army. F5 hands all four to their commanders. The cheats panel, attack location and minimap use F6, F7 and F8 in this mode. A muted Xvfb run switched to Tan, observed all four, opened the debug panel and switched to Blue. Verified the old launch flag exits with status 2.
+
+Empty grounded crew vehicles recruit one eligible friendly Grunt within ten building cells. The first test placed the Grunt below sloped terrain. Using the map height allowed the simulation to verify an approach from 40 m with the commander running. Clinics now heal every 180 ticks. Updated the previous five-second assertion and checked HP and armor immediately before and on two consecutive pulses. Ammo tent timing is unchanged.
+
+All 112 muted cases passed in GCC Debug and Release. Four LAN loopback exercises passed with protocol `0x434e5138`. Eight slots finished 7,201 and 4,801 ticks. Late guests replayed 7,200 ticks on each map. The Hill and Hose matches completed at 40,001 and 31,714 ticks respectively. Physical LAN hardware remains untested.

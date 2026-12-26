@@ -114,7 +114,7 @@ Select one or more bulldozers, choose a building and left-click to place it. **R
 | G | Depot | 3 × 3 | 60 | Required for unloading. Forward depots shorten the return trip |
 | L | Sandbag wall | 1 × 1 | 12 each | Click or drag in any direction. Start on an existing section to extend or turn a wall |
 | B | Door | 3 existing wall cells | 24 | Select a dozer and click a straight run of finished friendly wall. Shift queues more doors |
-| T | Field clinic | 2 × 2 | 45 | Restore 1 health or 2 armor and one spare magazine every five seconds |
+| T | Field clinic | 2 × 2 | 45 | Restore 1 health or 2 armor and one spare magazine every three seconds |
 | E | Ammo tent | 1 × 1 | 35 | Restore one spare magazine per weapon every half second |
 | U | AA gun | 2 × 2 | 85 | Automatic air defense out to 48 |
 | I | Guard tower | 2 × 2 | 75 | Elevated ground defense out to 60 m, 4 m beyond tank acquisition |
@@ -212,6 +212,8 @@ The plane fires twelve small missiles per load. A missile travels at 96 m/s for 
 
 The driver also controls the gun when alone in a tank, jeep, Half-track, plane or helicopter. A second player takes the gun. The helicopter has two extra door seats with individual weapons and ammunition. A truck and a medic jeep each have one driver. Bulldozers and Dumdums are remote. All other vehicles start with a driver.
 
+Autonomous Grunts look for empty friendly vehicles within ten building cells (40 m). They walk to the vehicle and take the driver seat. A held position, a supply trip or direct control takes priority. A Grunt following your explicit movement order can board when already within reach. Specialists and Sarge keep their roles.
+
 ## Opponents and sandbox
 
 Commanders can run multiple production lines and attack from the perimeter or across the middle. Their first raid needs enough available troops and an unthreatened base. A rally at the bend helps keep the faster vehicles with their infantry. Guards respond to local threats. If a wave loses over half its fighters, the survivors fall back, leaving a guard while they build a larger force. An opponent close to finishing your HQ can press the attack. After a failed attack through the middle, watch the sides of the yard. An opponent can march through a fallen base to reach your weaker flank. Repeated losses to towers make a mortar crew a priority. Order a mortar crew to attack a building to lob shells over cover. High obstacles can still stop the projectile. The crew needs a clear view to pick targets on its own. A commander with too little income to reach the larger target eventually tries a smaller group again.
@@ -240,6 +242,8 @@ On every difficulty, a commander can prioritize building a field clinic after a 
 
 ### Debug menu
 
-Launch solo with `--cheats` and press **F3** in command view. Choose a team, then **Troops**, **Fleet** or **Buildings**. Click a card and then click the map as often as needed. The **+500** button adds plastik to the chosen team. Unit slots still apply and Sarge remains unique. Right click, Esc or F3 closes the menu.
+Launch solo with `--debug`. **F1** takes Green, **F2** Tan, **F3** Blue and **F4** Gray. **F5** returns all teams to AI control. Losing your HQ also switches to observation while the fight continues. Press a surviving team's key to take over. These shortcuts work during possession. Switching releases your unit and returns to command view. In debug mode **F7** locates an attack, **F8** toggles the map and **F5** also selects observation during pause.
+
+Press **F6** in command view. Choose a team, then **Troops**, **Fleet** or **Buildings**. Click a card and then click the map as often as needed. The **+500** button adds plastik to the chosen team. Unit slots still apply and Sarge remains unique. Right click, Esc or F6 closes the menu.
 
 Buildings appear fully built for free. **R** rotates the preview and **Shift+R** rotates it back. Drag a wall to place a row. Right click cancels a drag. Red cells mean the whole placement is blocked. The bottom panel explains why. Move units off the footprint first, since instant placement skips the normal clearing step. Super factories start upgraded and operate just like paid buildings. The four home HQs remain unique. Debug actions are unavailable on LAN.
