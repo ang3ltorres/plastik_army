@@ -83,7 +83,7 @@ public:
 
 	void MissionStep(float dt);
 	void AdvanceSimulation(double elapsed);
-	bool DebugAllowed() const { return cheats && !multiplayer.Online(); }
+	bool DebugAllowed() const { return mission.debugMode && !multiplayer.Online(); }
 	double GameSpeed() const { return DebugAllowed() ? DebugMenu::rates[debug.speed].factor : 1.; }
 	bool MissionEvent(const SDL_Event& event);
 	void ToggleControl(int index = -1);
@@ -129,7 +129,7 @@ public:
 	[[nodiscard]] simplegl::Rect BuildingBox(const Building& building) const;
 	[[nodiscard]] simplegl::Rect SiteLabel(const ProductionSite& site) const;
 	bool restart{}, dragging{}, patrolOrder{};
-	bool cheats{};
+	void SwitchTeam(unsigned side);
 	DebugMenu debug;
 	void DebugClick(bool pressed, bool right);
 	void DebugSpawn(simplegl::Vec3 point);

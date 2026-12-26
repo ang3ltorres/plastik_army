@@ -362,7 +362,7 @@ void Game::PauseEvent(const SDL_Event& event)
 		if (key==SDL_SCANCODE_UP) pauseRow = (pauseRow+4)%5;
 		if (key==SDL_SCANCODE_DOWN) pauseRow = (pauseRow+1)%5;
 		if (key==SDL_SCANCODE_ESCAPE) pauseRow = 0;
-		if (key==SDL_SCANCODE_F5 && !multiplayer.Online()) restart = true;
+		if (key==SDL_SCANCODE_F5 && !multiplayer.Online() && !DebugAllowed()) restart = true;
 		activate = key==SDL_SCANCODE_ESCAPE || key==SDL_SCANCODE_RETURN || key==SDL_SCANCODE_KP_ENTER;
 	}
 	if (event.type==SDL_EVENT_MOUSE_BUTTON_UP || event.type==SDL_EVENT_WINDOW_FOCUS_LOST) slider = 0;

@@ -1255,7 +1255,7 @@ void Mission::Tick(float dt)
 	// An eliminated host still runs the match for the surviving LAN teams.
 	const auto survivors = std::ranges::count(armies,false,&Force::eliminated);
 	if (!survivors) phase = Phase::Draw;
-	else if (survivors==1 || (pilots.size()==1 && armies[Side()].eliminated))
+	else if (survivors==1 || (!debugMode && pilots.size()==1 && armies[Side()].eliminated))
 		phase = armies[Side()].eliminated ? Phase::Defeat : Phase::Victory;
 }
 

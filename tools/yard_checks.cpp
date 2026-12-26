@@ -571,6 +571,63 @@ static void Doors(Game& game)
 	balance.Check(m);
 }
 
+static void DebugTeams(Game& game)
+{
+	auto& m = game.mission;
+	m.participants = 1;
+	const auto key = [&](SDL_Scancode code) {
+		SDL_Event event{.type=SDL_EVENT_KEY_DOWN};
+		event.key.scancode = code;
+		game.MissionEvent(event);
+	};
+	key(SDL_SCANCODE_F2);
+	assert(!m.Side() && m.participants==1);
+	m.debugMode = true;
+	for (auto mode : {Multiplayer::Mode::Host,Multiplayer::Mode::Join})
+	{
+		game.multiplayer.mode = mode;
+		key(SDL_SCANCODE_F2);
+		key(SDL_SCANCODE_F5);
+		key(SDL_SCANCODE_F6);
+		assert(!m.Side() && m.participants==1 && !game.debug.open);
+	}
+	game.multiplayer.mode = Multiplayer::Mode::Offline;
+	game.ToggleControl(1);
+	assert(m.Local().controlled==1);
+	for (unsigned side : {1u,2u,3u,0u})
+	{
+		key(SDL_Scancode(SDL_SCANCODE_F1+side));
+		assert(m.Side()==side && m.Strategic() && !game.vehicle && !game.flight.Active());
+		assert(m.participants==(1u<<side) && game.debug.side==side);
+		assert(!game.selectedBuilding && game.factories.empty());
+		for (unsigned i=0;i<4;++i) assert(m.Human(i)==(side==i));
+		for (const auto& u : m.roster) assert(!u.pilot && (!u.selected || unsigned(u.soldier->team)==side));
+		game.Submit({Action::Hold});
+		assert(m.roster[side*Mission::squad+1].order.hold);
+		game.ToggleControl(int(side*Mission::squad+3));
+		assert(game.vehicle && unsigned(game.vehicle->team)==side);
+	}
+	key(SDL_SCANCODE_F5);
+	assert(m.Observing() && !m.participants && m.Strategic() && !game.vehicle);
+	game.Submit({Action::Take,1});
+	assert(m.Strategic());
+	Step(game,12);
+	for (const auto& commander : m.commanders) assert(commander.nextThink>m.ticks);
+	game.Draw();
+	key(SDL_SCANCODE_F6);
+	assert(game.debug.open);
+	key(SDL_SCANCODE_F3);
+	assert(!m.Observing() && m.Side()==2 && !game.debug.open);
+	m.DamageBuilding(m.armies[2].Headquarters().building,999);
+	Step(game,1);
+	assert(m.Observing() && !m.Finished());
+	key(SDL_SCANCODE_F3);
+	assert(m.Observing());
+	key(SDL_SCANCODE_F1);
+	assert(!m.Observing() && m.Human(0));
+	game.Draw();
+}
+
 static void AutoBoard(Game& game)
 {
 	auto& m = game.mission;
@@ -4549,6 +4606,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="repair") AutoRepair(game);
 	else if (name=="autobuild") AutoBuild(game);
 	else if (name=="builders") Builders(game);
+	else if (name=="teams") DebugTeams(game);
 	else if (name=="boarding") AutoBoard(game);
 	else if (name=="clinic") ClinicPulse(game);
 	else if (name=="tents") Tents(game);

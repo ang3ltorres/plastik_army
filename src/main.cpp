@@ -8,13 +8,13 @@
 
 int main(int argc, char** argv)
 {
-	constexpr const char* usage = "Usage: plastik_army [--mute] [--cheats]";
-	bool mute = false, cheats = false;
+	constexpr const char* usage = "Usage: plastik_army [--mute] [--debug]";
+	bool mute = false, debugMode = false;
 	for (int i=1;i<argc;++i)
 	{
 		const std::string_view arg(argv[i]);
 		if (arg=="--mute") mute = true;
-		else if (arg=="--cheats") cheats = true;
+		else if (arg=="--debug") debugMode = true;
 		else
 		{
 			const bool help = arg=="--help";
@@ -29,7 +29,7 @@ int main(int argc, char** argv)
 		while (session.Menu())
 		{
 			Game game(session);
-			game.cheats = cheats && !session.multiplayer.Online();
+			game.mission.debugMode = debugMode && !session.multiplayer.Online();
 			if (!game.Start(session.multiplayer.seed)) break;
 			game.Run();
 			if (!game.restart && !game.disconnect) break;

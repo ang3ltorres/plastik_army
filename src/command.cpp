@@ -175,7 +175,7 @@ void Game::SelectGroup(unsigned group, bool save)
 void Game::DebugSpawn(Vec3 point)
 {
 	auto& m = mission;
-	if (!cheats || !debug.open || multiplayer.Online() || !m.Strategic() || m.phase!=Phase::Live) return;
+	if (!DebugAllowed() || !debug.open || !m.Strategic() || m.phase!=Phase::Live) return;
 	if (debug.Building())
 	{
 		const auto plan = PlacementPlan(point);
@@ -489,6 +489,42 @@ void Game::CommandAction(int button)
 	}
 }
 
+// Keep one local player. Only the commander mask and team affiliation
+// change. No army, vehicle or production queue is recreated.
+void Game::SwitchTeam(unsigned side)
+{
+	auto& m = mission;
+	if (!DebugAllowed() || side>m.armies.size()) return;
+	const bool observe = side==m.armies.size();
+	if (!observe && m.armies[side].eliminated) { m.Notify("Team eliminated"); return; }
+	auto& player = m.Local();
+	m.Release(player);
+	const auto previous = m.Side();
+	for (auto& member : m.roster) member.selected = false;
+	SyncControl();
+	flight = {};
+	damageFlash = 0;
+	debug.open = false;
+	wallStart.reset();
+	productionTargets[m.localSlot].clear();
+	m.alarm = {};
+	SDL_SetWindowRelativeMouseMode(window,false);
+	if (!observe)
+	{
+		player.team = Team(side);
+		player.character.set_collision_groups(Access(player.team));
+		debug.side = side;
+		strategy.center = map.Home(side);
+		strategy.targetZoom = 96;
+		strategy.Clamp();
+	}
+	m.SetParticipants(observe ? 0u : 1u<<side);
+	if (!m.Human(previous)) m.commanders[previous].nextThink = m.ticks;
+	if (!observe) SelectGroup(1,false);
+	constexpr const char* names[]{"Green","Tan","Blue","Gray"};
+	m.Notify(observe ? "All teams under AI control" : std::string("Commanding ")+names[side]);
+}
+
 bool Game::MissionEvent(const SDL_Event& event)
 {
 	auto& m = mission;
@@ -497,6 +533,11 @@ bool Game::MissionEvent(const SDL_Event& event)
 	const auto code = key ? event.key.scancode : SDL_SCANCODE_UNKNOWN;
 	if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED || code == SDL_SCANCODE_F11)
 		return false;
+	if (DebugAllowed() && !m.Finished() && code>=SDL_SCANCODE_F1 && code<=SDL_SCANCODE_F5)
+	{
+		SwitchTeam(unsigned(code-SDL_SCANCODE_F1));
+		return true;
+	}
 	if (pauseOpen)
 	{
 		PauseEvent(event);
@@ -528,9 +569,9 @@ bool Game::MissionEvent(const SDL_Event& event)
 			return true;
 		}
 	}
-	if (code==SDL_SCANCODE_F3 && DebugAllowed() && !flight.Active())
+	if (code==SDL_SCANCODE_F6 && DebugAllowed() && !flight.Active())
 	{
-		if (!m.Strategic()) { m.Notify("Tab to command, then F3"); return true; }
+		if (!m.Strategic()) { m.Notify("Tab to command, then F6"); return true; }
 		minimap.dragging = false;
 		debug.open = !debug.open;
 		wallStart.reset();
@@ -546,14 +587,15 @@ bool Game::MissionEvent(const SDL_Event& event)
 		OpenPause();
 		return true;
 	}
-	const bool spectating = m.armies[m.Side()].eliminated;
-	if (code==SDL_SCANCODE_F4 && m.Strategic())
+	const bool spectating = m.Observing() || m.armies[m.Side()].eliminated;
+	if (code==(DebugAllowed() ? SDL_SCANCODE_F8 : SDL_SCANCODE_F4) && m.Strategic())
 	{
 		minimap.enabled = !minimap.enabled;
 		minimap.dragging = false;
 		return true;
 	}
-	if (spectating && key && code!=SDL_SCANCODE_HOME) return true;
+	if (spectating && key && code!=SDL_SCANCODE_HOME && code!=SDL_SCANCODE_M &&
+		!(debug.open && debug.Building() && code==SDL_SCANCODE_R)) return true;
 	if (code==SDL_SCANCODE_X && !debug.open && !flight.Active())
 	{
 		Submit({Action::Plant});
@@ -600,6 +642,8 @@ bool Game::MissionEvent(const SDL_Event& event)
 		else Submit({Action::Delete});
 		break;
 	case SDL_SCANCODE_F2:
+	case SDL_SCANCODE_F7:
+		if (code==SDL_SCANCODE_F7 && !DebugAllowed()) break;
 		if (!m.alarm.until) m.Notify("No attack reported");
 		else
 		{
@@ -740,7 +784,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 			return true;
 		}
 	}
-	if (spectating || strategy.drag!=Drag::None || strategy.rightDown) return true;
+	if (strategy.drag!=Drag::None || strategy.rightDown) return true;
 	mouse = right ? strategy.rightStart : cursor;
 	const bool activate = click || right;
 	if (placement==Placement::Wall && wallStart)
@@ -784,6 +828,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 		if (right || event.button.button==SDL_BUTTON_LEFT) DebugClick(click,right);
 		return true;
 	}
+	if (spectating && (!click || event.button.button!=SDL_BUTTON_LEFT || mouse.y>=57)) return true;
 	if (activate && mouse.y<57)
 	{
 		// The team strip doubles as a shortcut to each base. A ruined base
@@ -956,7 +1001,9 @@ void Game::MissionStep(float dt)
 	m.Tick(dt);
 	std::erase_if(factories,[](const auto* site){ return !site->built; });
 	if (selectedProject && !m.projects.contains(selectedProject)) selectedProject = 0;
-	if (m.armies[m.Side()].eliminated)
+	if (DebugAllowed() && !m.Observing() && m.armies[m.Side()].eliminated && !m.Finished())
+		SwitchTeam(unsigned(m.armies.size()));
+	if (m.armies[m.Side()].eliminated && !m.Observing())
 	{
 		placement = Placement::None;
 		debug.open = dragging = patrolOrder = false;

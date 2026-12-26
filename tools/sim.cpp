@@ -847,9 +847,9 @@ static void debugBuildings(Game& game)
 	auto& m = game.mission;
 	auto& team = m.armies[1];
 	team.plastik = 0;
-	game.cheats = true;
+	game.mission.debugMode = true;
 	SDL_Event key{.type=SDL_EVENT_KEY_DOWN};
-	key.key.scancode = SDL_SCANCODE_F3;
+	key.key.scancode = SDL_SCANCODE_F6;
 	game.multiplayer.mode = Multiplayer::Mode::Host;
 	game.MissionEvent(key);
 	assert(!game.debug.open);
@@ -953,8 +953,8 @@ static void speedControls(Game& game)
 	};
 	key(SDL_SCANCODE_MINUS);
 	assert(game.GameSpeed()==1 && game.debug.speed==DebugMenu::normal);
-	game.cheats = true;
-	key(SDL_SCANCODE_F3);
+	game.mission.debugMode = true;
+	key(SDL_SCANCODE_F6);
 	assert(game.debug.open);
 	// Keep half a tick in reserve so floating point roundoff at a tick
 	// boundary cannot change the expected count. Carry it across changes.
@@ -971,7 +971,7 @@ static void speedControls(Game& game)
 		assert(game.mission.ticks-start==expected[i]);
 		game.Draw();
 	}
-	key(SDL_SCANCODE_F3);
+	key(SDL_SCANCODE_F6);
 	key(SDL_SCANCODE_EQUALS);
 	assert(!game.debug.open && game.GameSpeed()==5);
 	game.ToggleControl(0);
@@ -986,12 +986,12 @@ static void speedControls(Game& game)
 	for (auto mode : {Multiplayer::Mode::Host,Multiplayer::Mode::Join})
 	{
 		game.multiplayer.mode = mode;
-		key(SDL_SCANCODE_F3);
+		key(SDL_SCANCODE_F6);
 		key(SDL_SCANCODE_EQUALS);
 		assert(!game.debug.open && game.debug.speed==1 && game.GameSpeed()==1);
 	}
 	game.multiplayer.mode = Multiplayer::Mode::Offline;
-	game.cheats = false;
+	game.mission.debugMode = false;
 	assert(game.GameSpeed()==1);
 	// Pausing partway between two ticks must keep the exact same pose.
 	const double remainder = game.accumulated;
@@ -1009,10 +1009,10 @@ static void debugControls(Game& game)
 	auto& m = game.mission;
 	SDL_Event key{};
 	key.type = SDL_EVENT_KEY_DOWN;
-	key.key.scancode = SDL_SCANCODE_F3;
+	key.key.scancode = SDL_SCANCODE_F6;
 	game.MissionEvent(key);
 	assert(!game.debug.open);
-	game.cheats = true;
+	game.mission.debugMode = true;
 	game.MissionEvent(key);
 	assert(game.debug.open);
 	game.Draw();

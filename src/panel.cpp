@@ -528,7 +528,7 @@ void Game::DrawPanel(const DrawContext& context)
 					"Left click to place   /   R rotate   /   Shift R reverse",gold);
 			else text(mid,579,"Left click on clear ground to spawn",gold);
 			text(mid,606,wallStart ? "Release to place   /   Right click to cancel" :
-				"Free placement   /   Right click or F3 to close",paper);
+				"F1 - F4 teams   /   F5 all AI   /   F6 close",paper);
 		}
 		else if (!factories.empty()) DrawProduction(ProductionMenu(factories));
 		else
@@ -536,7 +536,7 @@ void Game::DrawPanel(const DrawContext& context)
 			std::snprintf(buf,sizeof buf,"%d selected   /   Q army   /   1-6 squads   /   7 build   /   8 trucks   /   C Sarge   /   Right click %s",
 				selected,patrolOrder ? "patrol" : "order");
 			if (ChartVisible() && !dragging && (minimap.dragging || Minimap::Contains(mouse)))
-				text(mid,539,"Map   /   Drag to look   /   Right click order   /   Gold is PLASTIK   /   F4 hide",gold);
+				text(mid,539,DebugAllowed() ? "Map   /   Drag to look   /   Right click order   /   F8 hide" : "Map   /   Drag to look   /   Right click order   /   Gold is PLASTIK   /   F4 hide",gold);
 			else if (wounded && !preview)
 			{
 				std::snprintf(buf,sizeof buf,"%d selected   /   %d seeking medical care   /   Orders resume at full health",selected,wounded);
@@ -908,7 +908,7 @@ void Game::DrawPanel(const DrawContext& context)
 		const auto& hq = m.armies[i].Headquarters();
 		const bool hover = m.Strategic() && mouse.y<57 && std::abs(mouse.x-x)<box.width/2;
 		rect(box.x,box.y,box.width,box.height,hover ? Color{50,78,87} : Color{26,44,54});
-		if (i==m.Side()) rect(box.x,box.y,3,box.height,gold);
+		if (!m.Observing() && i==m.Side()) rect(box.x,box.y,3,box.height,gold);
 		text(x,4,teams[i],colors[i]);
 		if (!hq.built) { text(x,26,"OUT",{159,167,168}); continue; }
 		const auto& base = m.buildings[hq.building];
@@ -918,17 +918,26 @@ void Game::DrawPanel(const DrawContext& context)
 		rect(box.x+6,48,box.width-12,4,ink);
 		rect(box.x+6,48,(box.width-12)*hp,4,hp<.3f ? amber : colors[i]);
 	}
-	std::snprintf(buf,sizeof buf,"%d PLASTIK",army.plastik);
-	text(76,6,buf,gold);
-	std::snprintf(buf,sizeof buf,"%d / %d units",army.strength,Mission::squad);
-	text(76,29,buf);
-	const auto* mode = !m.Strategic() ? "Direct" : cheats ? "F3 Debug" : "Command";
-	text(width-79,6,multiplayer.Online() ? teams[m.Side()] : mode,colors[m.Side()]);
+	if (m.Observing())
+	{
+		text(76,6,"All AI",gold);
+		text(76,29,"F6 Debug");
+	}
+	else
+	{
+		std::snprintf(buf,sizeof buf,"%d PLASTIK",army.plastik);
+		text(76,6,buf,gold);
+		std::snprintf(buf,sizeof buf,"%d / %d units",army.strength,Mission::squad);
+		text(76,29,buf);
+	}
+	const auto* mode = m.Observing() ? "Spectator" : !m.Strategic() ? "Direct" : DebugAllowed() ? "F6 Debug" : "Command";
+	text(width-79,6,multiplayer.Online() ? teams[m.Side()] : mode,m.Observing() ? paper : colors[m.Side()]);
 	const auto* knockout = army.kills==1 ? "KO" : "KOs";
-	if (DebugAllowed()) std::snprintf(buf,sizeof buf,"%d %s   /   %s",army.kills,knockout,DebugMenu::rates[debug.speed].label);
+	if (m.Observing()) std::snprintf(buf,sizeof buf,"%s",DebugMenu::rates[debug.speed].label);
+	else if (DebugAllowed()) std::snprintf(buf,sizeof buf,"%d %s   /   %s",army.kills,knockout,DebugMenu::rates[debug.speed].label);
 	else std::snprintf(buf,sizeof buf,"%d %s",army.kills,knockout);
 	text(width-79,29,buf);
-	if (army.sargeWait>0 && m.noticeTime<=0 && m.phase==Phase::Live)
+	if (!m.Observing() && army.sargeWait>0 && m.noticeTime<=0 && m.phase==Phase::Live)
 	{
 		std::snprintf(buf,sizeof buf,"Sarge returns in %ds",int(std::ceil(army.sargeWait)));
 		text(mid,60,buf,gold);
@@ -939,20 +948,20 @@ void Game::DrawPanel(const DrawContext& context)
 		rect(mid-w/2,62,w,28,ink);
 		text(mid,64,m.notice,gold);
 	}
-	if (m.ticks<m.alarm.until && m.phase==Phase::Live && !army.eliminated)
+	if (!m.Observing() && m.ticks<m.alarm.until && m.phase==Phase::Live && !army.eliminated)
 	{
 		constexpr const char* names[]{"Truck", "Bulldozer", "Base", "Home HQ"};
-		std::snprintf(buf,sizeof buf,"%s under fire   /   %s",names[m.alarm.kind],m.Strategic() ? "F2 locate" : "Tab then F2");
+		std::snprintf(buf,sizeof buf,"%s under fire   /   %s",names[m.alarm.kind],DebugAllowed() ? (m.Strategic() ? "F7 locate" : "Tab then F7") : (m.Strategic() ? "F2 locate" : "Tab then F2"));
 		const float w = label.Width(buf)+28;
 		const float y = m.noticeTime>0 || army.sargeWait>0 ? 94.f : 62.f;
 		rect(mid-w/2,y,w,28,ink);
 		rect(mid-w/2,y,4,28,{255,94,53});
 		text(mid,y+2,buf,amber);
 	}
-	if (army.eliminated && m.phase==Phase::Live)
+	if ((m.Observing() || army.eliminated) && !debug.open && m.phase==Phase::Live)
 	{
 		rect(0,536,width,104,ink);
-		title(mid,548,"HQ destroyed   /   Spectating",gold);
+		title(mid,548,m.Observing() ? "AI controls all teams   /   F1 - F4 to join" : "HQ destroyed   /   Spectating",gold);
 		text(mid,596,"Right drag to pan   /   Middle drag to orbit   /   Wheel to zoom");
 	}
 	if (DebugAllowed() && debug.open && m.phase==Phase::Live)
@@ -1008,7 +1017,7 @@ void Game::DrawPanel(const DrawContext& context)
 		rect(0,0,width,640,{9,15,24,147});
 		rect(mid-310,143,620,354,ink);
 		rect(mid-310,143,620,5,gold);
-		title(mid,164,m.phase==Phase::Victory ? "VICTORY" : m.phase==Phase::Defeat ? "DEFEAT" : "DRAW",gold);
+		title(mid,164,m.Observing() ? "MATCH OVER" : m.phase==Phase::Victory ? "VICTORY" : m.phase==Phase::Defeat ? "DEFEAT" : "DRAW",gold);
 		const int survivors = int(std::ranges::count(m.armies,false,&Force::eliminated));
 		if (survivors==1)
 			for (unsigned i=0;i<m.armies.size();++i)

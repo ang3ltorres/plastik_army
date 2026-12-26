@@ -33,7 +33,7 @@ bool Command::Valid() const
 
 void Game::Submit(Command command)
 {
-	if (!command.Valid()) return;
+	if (mission.Observing() || !command.Valid()) return;
 	if (command.action<Action::Take && command.action!=Action::FactoryMask)
 		for (int i=0;i<Mission::squad;++i)
 			if (mission.roster[unsigned(First()+i)].selected)
