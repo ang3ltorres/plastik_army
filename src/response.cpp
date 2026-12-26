@@ -13,8 +13,7 @@ static Weapon ResponseWeapon(const SquadMember& member, const Commander::Contact
 	const auto& unit = member.Actor();
 	if (!member.tank && unit.rank==Rank::Sarge && unit.reload<=0 && clue.hits>=2)
 	{
-		const bool armor = clue.Gun() || clue.source==Commander::Contact::Source::Vehicle;
-		const auto weapon = armor ? Weapon::Bazooka : Weapon::Sniper;
+		const auto weapon = clue.Armored() ? Weapon::Bazooka : Weapon::Sniper;
 		if (unit.inventory[unsigned(weapon)].rounds!=0) return weapon;
 	}
 	return unit.equipped_weapon;
@@ -26,7 +25,9 @@ static float CounterRange(const SquadMember& member, const Commander::Contact& c
 {
 	if (auto* tank = member.tank)
 	{
-		if (tank->kind==VehicleKind::Tank) return 125;
+		// A reported cannon can be answered at the same range as a
+		// possessed tank. Keep small, moving targets much closer.
+		if (tank->kind==VehicleKind::Tank) return clue.Armored() ? Shot::shellRange : 125;
 		if (tank->kind==VehicleKind::Plane) return planeMissile.range;
 		return Spec(Weapon::Auto).range;
 	}
@@ -162,7 +163,9 @@ void Commander::Respond(Mission& m, unsigned side)
 		// short-range specialist on a long chase, and retain moving guards.
 		const float speed = u.tank ? u.tank->spec.speed : ArmyMen::StanceFor(Motion::Running).move_speed*u.Actor().pace;
 		const float eta = std::max(0.f,distance-CounterRange(u,clue))/speed;
-		candidates[unsigned(count++)] = {eta+(assigned ? -8.f : 0.f),i};
+		const bool counter = u.tank ? u.tank->kind==VehicleKind::Tank : ResponseWeapon(u,clue)==Weapon::Bazooka;
+		const float advantage = clue.Armored() && counter ? 5.f : 0.f;
+		candidates[unsigned(count++)] = {eta-advantage-(assigned ? 8.f : 0.f),i};
 	}
 
 	std::sort(candidates.begin(),candidates.begin()+count);

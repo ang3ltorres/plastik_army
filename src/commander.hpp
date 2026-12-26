@@ -44,6 +44,7 @@ struct Commander
 		bool home{}, building{}, heavy{}, confirmed{};
 		bool Air() const { return source==Source::Aircraft; }
 		bool Gun() const { return source==Source::Emplacement; }
+		bool Armored() const { return source==Source::Vehicle || Gun(); }
 		bool Near(int team, simplegl::Vec3 point) const
 		{
 			const auto d = point-origin;
