@@ -712,3 +712,11 @@ File traces of the muted executable showed only fonts from the assets directory 
 The first eight-player run exposed an early-command race while the clients were loading. Protocol `0x434e5136` adds a client readiness signal outside the order history. Initial peers get up to 15 seconds before the host starts ticking. Late joins still use replay.
 
 All 107 scenarios passed in Debug and Release. Both eight-player loopback tests passed after the readiness change. Late joins still replayed 7,200 ticks and produced matching final states at 29,834 ticks on Hill and 34,886 on Hose. The Debug fullscreen menu exited with Escape without touching either map. One muted 960 × 640 Mesa software run measured 37 ms of session setup and 13 ms for the first briefing. The 487 ms Hose world setup cost came after Start.
+
+## 2026-12-25 — Main menu, LAN setup and pause controls
+
+Moved host, co-op, join and UDP port selection into Multiplayer. Removed LAN launch flags. The session retains the window, map choice, difficulty and audio levels across matches. Disconnect drops the transport and returns to the solo map picker. The pause menu freezes solo play and leaves LAN ticks running. Music and SFX sliders update independently, including active spatial voices.
+
+Used muted Xvfb sessions to exercise solo start, sliders, resume, disconnect, another start and exit. An occupied default port exposed the need for port selection. Two game processes connected on 24681 through the menus. File traces showed no map or gameplay audio before Start and one Hose GLB open per process after confirmation. The guest disconnected at tick 312. Invalid IP and timeout checks returned to address entry. Confirmed obsolete LAN arguments return status 2.
+
+The initial Release audio harness still referenced a missing fixture. Relinking against the corrected local grunt clip gave 107 passing scenarios in both Debug and Release. Both eight-player tests and both late joins passed on loopback. Physical LAN and speaker output remain untested.

@@ -35,7 +35,7 @@ The default directory is `build`. Check that the reported GPU name matches your 
 
 ## Check deferred loading
 
-Run `strace -f -e trace=openat -o build/menu-files.log ./build/plastik_army --mute`. Choose the other map, change difficulty, resize the window and leave the menu open. In a second terminal, `grep /assets/ build/menu-files.log` should show only fonts. Start A Hose Too Far. The first map open should be `hose.glb`, exactly once. Pause and press F5. Returning to the menu should add no map opens. Select King of the Hill and start to see one `hill.glb` open. For LAN, trace the host and client separately. Both should wait for the host to confirm.
+Run `strace -f -e trace=openat -o build/menu-files.log ./build/plastik_army --mute`. Select Singleplayer. Choose the other map, change difficulty, resize the window and leave the menu open. In a second terminal, `grep /assets/ build/menu-files.log` should show only fonts. Start A Hose Too Far. The first map open should be `hose.glb`, exactly once. Pause and press F5. Returning to the menu should add no map opens. Select King of the Hill and start to see one `hill.glb` open. For LAN, trace the host and client separately. Both should wait for the host to confirm.
 
 ## Simulation
 
@@ -164,14 +164,13 @@ xvfb-run -a sh -ec '
 
 ## LAN
 
-Run two copies in separate terminals on the same PC or replace loopback with the host's LAN IPv4 address. Use matching code, dependency versions and assets. UDP defaults to port 24680. Add `--port 25000` to both commands to change it.
+Launch two copies with `./build/plastik_army --mute` using matching builds and assets. Open Multiplayer on both. Use Left/Right or the port buttons to select the same free UDP port on both copies. The default is 24680.
 
-```sh
-./build/plastik_army --mute --lan
-./build/plastik_army --mute --lan 127.0.0.1
-```
-
-The host chooses the map and difficulty and presses Enter. Up to eight players occupy Green, Tan, Blue and Gray in round-robin order. For two four-person crews, pass `--coop` on the host only. Clients inherit the layout. Check simultaneous control, handoffs, disconnection and a late join. The host must remain connected while others play.
+1. Choose Create LAN game on the host. For two crews of four choose Create co-op game instead.
+2. Choose Join LAN game on the client. Enter the host’s LAN IPv4 address or 127.0.0.1 on the same PC. Select Connect.
+3. Check the player count before the host starts. The host selects the map and difficulty. Normal games assign up to eight players across four teams in round-robin order.
+4. Check handoffs and a late join. Press Esc on one peer and verify that the other keeps playing. Disconnect should return to map selection. Back returns to the main menu.
+5. Test an invalid address, an unused port and an occupied host port. Each should allow another attempt. Test Exit from the home and pause menus.
 
 ```sh
 SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_lan.py
@@ -190,7 +189,7 @@ To test the commander, start a muted solo game with `--cheats`. Use F3 Buildings
 
 For a fast wall test, start with `./build/plastik_army --mute --cheats`. In F3 Buildings, drag five wall cells on level ground, choose Door and click the middle. Drive a tank through from each side. Try the same with a diagonal. A hostile tank should remain blocked even while your soldier holds the passage open. For paid construction train a dozer at HQ and press **7**, **L**, drag, wait for completion, then **B** and click the middle. Repeat with two dozers, Shift and Delete.
 
-1. Run `./build/plastik_army --mute --cheats`. Choose Hose by mouse, adjust difficulty with Left/Right and press Enter. Check both creek crossings, the hose coil, minimap and first-person view. Try F11, Esc twice and F5 from pause. Verify the selection survives, then use Up/Down to switch to Hill. Check font sharpness at native size and fullscreen.
+1. Run `./build/plastik_army --mute --cheats`. Select Singleplayer. Choose Hose by mouse, adjust difficulty with Left/Right and press Enter. Check both creek crossings, the hose coil, minimap and first-person view. Try F11, Esc twice and F5 from pause. Verify the selection survives, then use Up/Down to switch to Hill. Check font sharpness at native size and fullscreen.
    Select a pair of bulldozers with **7** near a damaged friendly building. Press **F** to stop repairs, click **Repair** to resume and compare the HUD cost with the drop in the bank. Check the two beams and the on/off label at window size and fullscreen.
 
 2. Watch a truck’s wheels, beam and delivery. Keep the striped lane visible. Verify the load shrinks under the suction head, the treasury changes once and the empty truck drives off. Train a grunt and a jeep. Check the two halves of the mold and the garage press. Demolish one factory during release and another after the unit has left. During loading, check the bed and source counters at 50/100 and 100/100. Right-click the HQ with a loaded truck selected and check the depot reminder. Destroy the only depot, check the warning and build a replacement before the truck unloads. Select HQ. Queue truck, dozer, truck. Cancel one truck and verify the first timer keeps running. Select two dozers, place a rotated factory and Shift-drag a wall. Close placement with right click. Move one away, then stop the other with H. Confirm the model and progress stay visible. Right-click the site with both selected and Shift-right-click the wall. Check that two beams appear and the queue advances. Select the unfinished wall and press Delete. Only unbuilt sections should refund. Shoot a partially built enemy depot near its future roof and watch the progress bar shrink. Confirm the site and collision disappear at zero HP.

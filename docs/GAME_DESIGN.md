@@ -4,7 +4,7 @@ Four armies fight to keep the last HQ standing. Choose King of the Hill or A Hos
 
 ## The first match
 
-1. Click a map and difficulty or use Up/Down for the map and Left/Right for difficulty. Enter starts the match. The LAN host chooses both. The minimap keeps north at the top.
+1. Select Singleplayer or host from Multiplayer. Click a map and difficulty or use Up/Down for the map and Left/Right for difficulty. Enter starts the match. The LAN host chooses both. The minimap keeps north at the top.
 2. You start with 400 plastik, a home HQ, a resource depot, Sarge, two grunts and a crewed dump truck. The truck immediately looks for a reachable load. Buy a bulldozer at HQ for 50. A second truck costs 45.
 3. Select your bulldozer with **7**. Press **N**, check the ghost and build barracks on clear ground. Click the finished building to train troops. A garage adds tanks, jeeps and mobile repair. Leave a clear factory exit and a lane for trucks.
 4. Clear a supply route. Press **M** to see the center. On Hill the four ramps lead to collectible watches and gnomes. On Hose watch the two creek crossings. Infantry can wade through the water. Ground vehicles need a dry route and buildings need dry foundations.
@@ -41,7 +41,7 @@ Click an idle Grunt, Sarge or Scorch with their usual weapon to see them acknowl
 | Double click, Tab, C | Possess clicked unit or defense, toggle direct control, take Sarge |
 | Delete / Supr | Destroy selected units or a single building. Select one building before demolition. Demolishing home HQ eliminates your team |
 | F11 | Toggle fullscreen |
-| Esc, F5 | Solo pause or resume, restart from pause. Esc leaves an active LAN match |
+| Esc, F5 | Esc opens or closes the menu. F5 resets from solo pause. LAN keeps running. Choose Disconnect to leave |
 
 Sarge on a human team waits for your orders. Other infantry engage visible enemies on their own. Sarge returns 30 seconds after death if the home HQ is standing. If his usual spot is blocked, he uses a clear HQ exit or waits until one opens. The team cap is 64, including queued units and a reserved slot for Sarge.
 
