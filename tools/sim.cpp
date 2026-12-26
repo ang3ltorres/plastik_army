@@ -110,10 +110,10 @@ static void checks(Game& game)
 	unit.character.respawn({-15,0,90});
 	unit.health = 2;
 	unit.magazines = 1;
-	m.ticks = 2098;
+	m.ticks = 2158; // Two ticks before the 36-second pulse.
 	game.MissionStep(1.f/60);
 	assert(unit.health==2 && unit.magazines==1);
-	game.MissionStep(1.f/60); // First five-second clinic pulse after construction.
+	game.MissionStep(1.f/60); // First three-second clinic pulse after construction.
 	assert(unit.health==3 && unit.magazines==2);
 	for (unsigned side=1;side<m.armies.size();++side)
 		m.DamageBuilding(m.armies[side].Headquarters().building,999);

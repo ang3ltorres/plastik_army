@@ -11,7 +11,7 @@
 #include <stdexcept>
 
 using Event = simplegl::NetworkEvent;
-static constexpr unsigned protocol = 0x434e5137;
+static constexpr unsigned protocol = 0x434e5138;
 static constexpr unsigned maxTick = std::numeric_limits<int>::max()-60*60;
 
 // Same-build Linux LAN. Fixed-width, padding-free records, never pointers,
@@ -266,6 +266,12 @@ static unsigned Checksum(const Mission& m)
 		{
 			add(unsigned(unit.clinicGoal->x+200));
 			add(unsigned(unit.clinicGoal->z+200));
+		}
+		add(unit.boardGoal.has_value());
+		if (unit.boardGoal)
+		{
+			add(unsigned(unit.boardGoal->x+200));
+			add(unsigned(unit.boardGoal->z+200));
 		}
 		add(unit.ammoGoal.has_value());
 		if (unit.ammoGoal)

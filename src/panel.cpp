@@ -208,6 +208,7 @@ void Game::DrawMission(const DrawContext& context)
 Vec3 Game::OrderTarget(const SquadMember& unit) const
 {
 	if (auto goal = unit.ServiceGoal()) return *goal;
+	if (unit.boardGoal && !unit.tank && !unit.order.hold) return *unit.boardGoal;
 	if (unit.order.repair>=0) return mission.buildings[unsigned(unit.order.repair)].point;
 	if (unit.work) return mission.projects.at(unit.work).point;
 	if (unit.tank && unit.tank->Collector() && unit.tank->haul.automatic)
@@ -641,7 +642,10 @@ void Game::DrawPanel(const DrawContext& context)
 				else if (b.type==Structure::AmmoTent)
 					text(mid,539,"Ammo tent   /   1 spare magazine every 0.5s   /   Friendly units inside the gold ring",gold);
 				else if (b.type==Structure::Clinic)
-					text(mid,539,"Field clinic   /   Repairs and resupplies nearby units every 5s",gold);
+				{
+					std::snprintf(buf,sizeof buf,"Field clinic   /   Repairs and resupplies nearby units every %ds",Mission::clinicSeconds);
+					text(mid,539,buf,gold);
+				}
 				else
 				{
 					std::snprintf(buf,sizeof buf,"Resource depot   /   %d PLASTIK delivered here   /   %d active",b.delivered,army.depotsBuilt);

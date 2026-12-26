@@ -571,6 +571,68 @@ static void Doors(Game& game)
 	balance.Check(m);
 }
 
+static void AutoBoard(Game& game)
+{
+	auto& m = game.mission;
+	auto& map = game.map;
+	const auto point = map.yard.Surface({0,0,90});
+	auto& jeep = map.SpawnVehicle(Team::Green,VehicleKind::Jeep,point);
+	auto& driver = m.roster[1];
+	auto& other = m.roster[2];
+	other.soldier->rank = Rank::Sniper;
+	other.soldier->character.respawn(map.yard.Surface({0,0,95}));
+	other.order = {other.Position()};
+	driver.soldier->character.respawn(map.yard.Surface({41,0,90}));
+	m.RecruitDrivers();
+	assert(!jeep.crew[0] && !driver.boardGoal && !other.boardGoal);
+	driver.soldier->character.respawn(map.yard.Surface({40,0,90}));
+	driver.order = {driver.Position()};
+	m.Take(m.Local(),1);
+	m.RecruitDrivers();
+	assert(!driver.boardGoal && !driver.tank);
+	m.Release(m.Local());
+	m.RecruitDrivers();
+	assert(driver.boardGoal && !driver.tank && !jeep.crew[0]);
+	// Let the actual commander run during the approach from the tenth cell.
+	m.SetParticipants(m.participants & ~m.Slots(0));
+	for (int i=0;i<1200 && !driver.tank;++i) Step(game,1);
+	assert(driver.tank==&jeep && jeep.crew[0]==&driver && driver.soldier->parked);
+	other.soldier->rank = Rank::Grunt;
+	other.soldier->character.respawn(map.yard.Surface({0,0,95}));
+	m.RecruitDrivers();
+	assert(!other.tank && !jeep.crew[1] && !other.boardGoal);
+	auto& enemy = map.SpawnVehicle(Team::Tan,VehicleKind::Jeep,{0,0,99});
+	auto& bot = map.SpawnVehicle(Team::Green,VehicleKind::Bulldozer,{4,0,95});
+	auto& heli = map.SpawnVehicle(Team::Green,VehicleKind::Huey,{-5,10,95});
+	m.RecruitDrivers();
+	assert(!bot.crew[0] && !enemy.crew[0] && !heli.crew[0] && !other.boardGoal);
+	heli.patrol.position = map.yard.Surface(heli.patrol.position);
+	m.RecruitDrivers();
+	assert(heli.crew[0]==&other && other.tank==&heli);
+}
+
+static void ClinicPulse(Game& game)
+{
+	auto& m = game.mission;
+	m.Construct(0,Structure::Clinic,{0,0,90});
+	auto& soldier = m.roster[0].Actor();
+	soldier.character.respawn({-8,0,90});
+	soldier.health = 6;
+	auto& truck = *m.roster[3].tank;
+	truck.haul.automatic = false;
+	truck.patrol.position = truck.patrol.target = {8,0,90};
+	m.roster[3].order = {truck.patrol.position};
+	truck.armor = 6;
+	Step(game,179);
+	assert(soldier.health==6 && truck.armor==6);
+	Step(game,1);
+	assert(soldier.health==7 && truck.armor==8);
+	Step(game,179);
+	assert(soldier.health==7 && truck.armor==8);
+	Step(game,1);
+	assert(soldier.health==8 && truck.armor==10);
+}
+
 static void Tents(Game& game)
 {
 	auto& m = game.mission;
@@ -4487,6 +4549,8 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="repair") AutoRepair(game);
 	else if (name=="autobuild") AutoBuild(game);
 	else if (name=="builders") Builders(game);
+	else if (name=="boarding") AutoBoard(game);
+	else if (name=="clinic") ClinicPulse(game);
 	else if (name=="tents") Tents(game);
 	else if (name=="retreat") Retreat(game);
 	else if (name=="ammo") AmmoRuns(game);

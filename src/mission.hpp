@@ -323,7 +323,7 @@ struct SquadMember
 		tank->patrol.target = order.goal;
 	}
 	std::vector<int> buildQueue;
-	std::optional<simplegl::Vec3> ammoGoal, clinicGoal;
+	std::optional<simplegl::Vec3> ammoGoal, clinicGoal, boardGoal;
 	std::optional<simplegl::Vec3> ServiceGoal() const { return clinicGoal ? clinicGoal : ammoGoal; }
 	bool OutOfAmmo() const;
 	int refillUntil{}; // Local HUD feedback only.
@@ -416,6 +416,7 @@ struct Mission
 		std::optional<std::uint64_t> mask = {}, unsigned turns = 0, unsigned sections = 1, bool append = false);
 	bool Build(const Construction& job, bool preview, std::optional<std::uint64_t> mask = {}, bool append = false);
 	bool ApproachSite(SquadMember& worker, const Construction& job, bool preview, int id = 0, int repair = -1);
+	static constexpr int clinicSeconds = 3;
 	void ServiceTents();
 	void SeekAmmo(SquadMember& member);
 	void SeekClinic(SquadMember& member);
@@ -483,6 +484,7 @@ struct Mission
 	void Operate(Building& building);
 	void Release(Player& player);
 	void Board(Player& player);
+	void RecruitDrivers();
 	void SetCrew(SquadMember& member, Tank* tank);
 	simplegl::Vec3 Position(int i) const;
 	simplegl::Vec3 Ground(simplegl::Vec3 point, bool tank = false, unsigned pass = 0) const;

@@ -171,7 +171,8 @@ static bool Refill(SquadMember& member, bool rapid)
 // multiply the refill rate and the result is independent of build order.
 void Mission::ServiceTents()
 {
-	const bool healing = ticks%300==0;
+	constexpr int interval = clinicSeconds*simplegl::PhysicsWorld::ticks_per_second;
+	const bool healing = ticks%interval==0;
 	struct Coverage { bool clinic{}, ammo{}; };
 	std::array<Coverage,std::tuple_size_v<decltype(roster)>> coverage{};
 	for (const auto& tent : buildings)

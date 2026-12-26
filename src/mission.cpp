@@ -327,6 +327,70 @@ void Mission::Release(Player& player)
 	controlled = -1;
 }
 
+static constexpr float boardingRange = 7.f;
+
+// Search from empty vehicles so a fully crewed battle needs no infantry
+// searches. Rebuild assignments in stable order without keeping vehicle
+// pointers alive between scans. Only one Grunt approaches each driver seat.
+void Mission::RecruitDrivers()
+{
+	constexpr float radius = 10.f*cellSize;
+	for (auto& member : roster) member.boardGoal.reset();
+	for (const auto& body : map.tanks)
+	{
+		auto& vehicle = *body.actor;
+		if (!vehicle.armor || vehicle.Remote() || vehicle.crew[0]) continue;
+		const auto point = vehicle.patrol.position;
+		if (point.y-map.yard.Surface(point).y>1.f) continue;
+		const auto pass = Access(vehicle.team);
+		const auto bay = map.navigation.NearestOpen(point,pass);
+		if (Range(bay,point)>boardingRange) continue;
+		const unsigned first = unsigned(vehicle.team)*squad;
+		SquadMember* driver = nullptr;
+		float nearest = radius*radius;
+		for (unsigned i=first;i<first+squad;++i)
+		{
+			auto& member = roster[i];
+			if (!member.enlisted || member.tank || member.pilot || member.boardGoal ||
+				member.soldier->rank!=Rank::Grunt || !member.soldier->Active() ||
+				member.soldier->facility>=0 || member.ServiceGoal() ||
+				member.order.hold || member.order.Yielding()) continue;
+			const auto feet = member.Position();
+			const auto delta = feet-point;
+			const float distance = delta.x*delta.x+delta.z*delta.z;
+			if (distance>nearest || (driver && distance==nearest)) continue;
+			// Do not divert a player's explicit march across the map.
+			if (Human(unsigned(vehicle.team)) && member.order.commanded &&
+				distance>boardingRange*boardingRange) continue;
+			if (!map.navigation.ClearSegment(feet,bay,pass))
+			{
+				const auto& route = map.navigation.Distances(map.navigation.Index(bay),pass);
+				if (route[unsigned(map.navigation.Index(feet))]==std::numeric_limits<NavigationGrid::Distance>::max()) continue;
+			}
+			driver = &member;
+			nearest = distance;
+		}
+		if (!driver) continue;
+		const auto feet = driver->Position();
+		if (nearest>boardingRange*boardingRange || std::abs(feet.y-point.y)>2 ||
+			!map.navigation.ClearSegment(feet,point,pass))
+		{
+			driver->boardGoal = bay;
+			continue;
+		}
+
+		SetCrew(*driver,&vehicle);
+		driver->soldier->brain = {};
+		auto& order = driver->order;
+		if (!order.commanded && !order.patrol && order.escort<0 && order.focus<0 && order.structure<0)
+			order.goal = point;
+		else if (!vehicle.Airborne())
+			order.goal = Ground(order.goal,true,pass);
+		order.approach = order.returnApproach = -1;
+		if (vehicle.Collector()) vehicle.haul = {.returning=vehicle.cargo==Tank::capacity};
+	}
+}
+
 void Mission::Board(Player& player)
 {
 	const int controlled = player.controlled;
@@ -337,7 +401,7 @@ void Mission::Board(Player& player)
 	if (tank && tank->Remote()) { Notify("Remote control   /   Tab returns to command"); return; }
 	if (!tank)
 	{
-		float nearest = 7;
+		float nearest = boardingRange;
 		for (auto& body : map.tanks)
 		{
 			auto* candidate = body.actor;
@@ -739,7 +803,8 @@ void Mission::Act(int index, Targets& targets)
 	// Keep patrol, escort and attack orders intact through the supply trip.
 	// A construction clearance or a short traffic detour still takes priority.
 	if (!member.clinicGoal) SeekAmmo(member);
-	const auto service = member.ServiceGoal();
+	auto service = member.ServiceGoal();
+	if (!service && !tank && !member.order.hold) service = member.boardGoal;
 	Order detour{service.value_or(feet)};
 	auto& order = service && !member.order.Yielding() ? detour : member.order;
 	auto eye = feet + Vec3{0,tank ? 3.4f : ArmyMen::StanceFor(unit.motion).eye_height,0};
@@ -1106,6 +1171,7 @@ void Mission::Tick(float dt)
 			commanders[side].Update(*this,side);
 	if (!projects.empty()) Work();
 	Fuses();
+	if (ticks%12==0) RecruitDrivers();
 	for (auto& pilot : pilots) if (pilot->controlled>=0) pilot->Tick(dt);
 	Targets targets;
 	for (int i = 0; i < int(roster.size()); ++i)
