@@ -808,3 +808,13 @@ On both maps, a fixed battery fired ten rockets toward a damaged HQ, one every 1
 The final policy reserves the assigned repairers under heavy fire and prefers reachable work positions to the side or rear. All 64 HQs survived the same barrage. For a low rifle volley a second worker can build two sandbag sections. Frame captures and impact coordinates on both maps confirmed that subsequent rounds hit the new cover. These are controlled volleys without a live shooter to kill. The separate possession fixtures exercise return fire.
 
 Both GCC builds and the address and undefined behavior sanitizer run passed 126 cases each. The sanitizer build instrumented game and check code with the normal library dependencies and leak checking off. Another 20 construction scenarios and 150 counterfire scenarios passed. A 50-game comparison retained identical summaries across all 200 teams. Four loopback runs passed with protocol `0x434e513b`, which includes the screen decision in the contact checksum. The AI matches again ended at 27,738 ticks on Hill and 66,071 on Hose.
+
+### Recall a builder before losing HQ
+
+A second bulldozer ordered after a bombardment started produced the same outcomes as leaving the queue alone in 192 matched single-worker trials. When HQ was already making a dump truck, the second vehicle left too late. That purchase rule was discarded.
+
+The commander can instead pause a nearby build after at least two heavy direct hits leave HQ below 75% health. It requires enough funds to repair and respects Auto-Repair. Depot work, doors, queued work, service and possession take precedence. The builder can return to the same paid project.
+
+With one worker building a garage and seven rockets 135 ticks apart, 64 of 64 HQs survived, up from 26. All 57 recalled workers resumed construction. With eight rockets 110 ticks apart survival rose from 1 to 20 of 64. A sufficiently fast assault can still win.
+
+The new `recall` case tracks the original paid garage through completion. All 127 cases passed in Debug, Release and with address and undefined behavior sanitizers. The 30 two-map builder checks, 150 response checks and four LAN exercises passed on matching builds with protocol `0x434e513c`. On a private Xvfb display the muted Debug executable entered Hose, switched from spectator to Tan, possessed Sarge, fired a sniper round, returned to command and exited through the pause menu.

@@ -498,6 +498,25 @@ static int DefenseBudget(const Commander::Watch& watch, const ArmyReport& report
 	return gap.tower ? 0 : Cost(Structure::Tower);
 }
 
+static void RecallForRepairs(Mission& m, unsigned side, std::size_t index)
+{
+	const auto& base = m.buildings[index];
+	// Pause one nearby project. The paid foundation survives and the
+	// normal crew assignment below resumes it after the attack.
+	SquadMember* closest = nullptr;
+	float distance = 12*cellSize;
+	for (auto& u : std::span(m.roster).subspan(side*Mission::squad,Mission::squad))
+	{
+		if (!u.work || !u.Alive() || !u.tank || !u.tank->Builder() || !u.autoRepair || u.pilot ||
+			u.clinicGoal || u.order.Yielding() || !u.buildQueue.empty() || u.soldier->facility>=0) continue;
+		const auto& job = m.projects.at(u.work);
+		if (job.type==Structure::Depot || job.type==Structure::Door) continue;
+		const auto travel = GroundDistance(u.Position(),base.point);
+		if (travel<distance) { distance = travel; closest = &u; }
+	}
+	if (closest) m.SendToRepair(*closest,int(index));
+}
+
 void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strategy& plan, ArmyReport& report, int age)
 {
 	auto& force = m.armies[side];
@@ -554,8 +573,12 @@ void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strategy& plan
 	// One worker can intercept an incoming volley while another keeps
 	// repairing HQ. A hit on the new cover still counts as incoming fire.
 	const auto* worker = m.Builder(side);
-	const bool threat = worker && bot.contact.ThreatensSite(m.ticks,m.buildings[hq.building].point);
-	if (threat && !report.invaders && ShieldHeadquarters(m,side,force.plastik-safety))
+	const auto& base = m.buildings[hq.building];
+	const bool threat = bot.contact.ThreatensSite(m.ticks,base.point);
+	if (!worker && threat && bot.contact.heavy && bot.contact.hits>=2 &&
+		4*base.health<3*base.MaxHealth() && m.RepairBudget(base)>=base.RepairCost())
+		RecallForRepairs(m,side,hq.building);
+	else if (worker && threat && !report.invaders && ShieldHeadquarters(m,side,force.plastik-safety))
 		bot.nextBuild = m.ticks+plan.reaction*60;
 	else if (worker && !(threat && worker->order.repair==int(hq.building)))
 	{

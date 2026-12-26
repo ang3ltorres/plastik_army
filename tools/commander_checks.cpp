@@ -1095,6 +1095,48 @@ static void Shelter(Game& game, bool rockets)
 	else assert(checkedBudget && hit);
 }
 
+// The only dozer has already paid for a garage. Interrupt it with a
+// barrage and check that it returns to the same site without a refund.
+static void Recall(Game& game)
+{
+	auto& m = game.mission;
+	Plastik ledger(m);
+	m.participants = 14;
+	m.ticks = 120*60;
+	m.difficulty = Difficulty::Normal;
+	auto& bot = m.commanders[0];
+	bot.nextBuild = bot.nextRecruit = bot.nextVehicle = 1000*60;
+	for (auto& v : m.map.tanks) v.actor->haul.automatic = false;
+	const auto home = m.map.Home(0);
+	const auto front = Front(Facing(0,0)), right = Front(Facing(0,1));
+	const auto& crew = PaidUnit(m,0,{VehicleKind::Bulldozer},m.Ground(home+front*6+right*6,true));
+	assert(m.Build(0,home+front*26+right*22,Structure::Garage));
+	const auto project = crew.work;
+	const auto site = m.projects.at(project).point;
+	const auto hq = m.armies[0].Headquarters().building;
+	const auto target = m.buildings[hq].point+Vec3{0,2,0};
+	const auto muzzle = m.Ground(target+front*105)+Vec3{0,1.55f,0};
+	const auto ray = target-muzzle;
+	const Shot rocket{muzzle,ray*(1.f/std::sqrt(dot(ray,ray))),Team::Tan,false,Weapon::Bazooka};
+	bool recalled = false, resumed = false;
+	for (int t=0;t<50*60 && m.projects.contains(project);++t)
+	{
+		if (t%135==0 && t<=6*135) game.shot_effects.Add(rocket);
+		game.MissionStep(1.f/60);
+		ledger.Check(m);
+		assert(!m.armies[0].eliminated);
+		if (crew.order.repair==int(hq))
+		{
+			assert(!crew.work && m.projects.contains(project));
+			recalled = true;
+		}
+		if (recalled && crew.work==project) resumed = true;
+	}
+	assert(recalled && resumed && std::ranges::any_of(m.buildings,[&](const auto& b) {
+		return b.Ready() && b.point==site && b.type==Structure::Garage && b.side==0;
+	}));
+}
+
 static void ContactRules(Game& game)
 {
 	auto& m = game.mission;
@@ -1166,6 +1208,7 @@ bool CommanderCheck(Game& game, std::string_view name)
 	else if (name=="hulldown") HullDown(game);
 	else if (name=="convoystray") ConvoyStray(game);
 	else if (name=="sandbags" || name=="shelter") Shelter(game,name=="shelter");
+	else if (name=="recall") Recall(game);
 	else if (name=="reports") ContactRules(game);
 	else if (name=="overwatch") Overwatch(game);
 	else if (name=="forwardbase" || name=="scrapbase") ForwardBase(game,name=="scrapbase");
