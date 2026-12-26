@@ -1898,6 +1898,8 @@ int main(int argc, char** argv)
 		session.DrawMenu();
 		SDL_Event event{};
 		event.type = SDL_EVENT_KEY_DOWN;
+		event.key.scancode = SDL_SCANCODE_RETURN;
+		assert(session.MenuEvent(event) && session.page==GameSession::Page::Briefing);
 		event.key.scancode = SDL_SCANCODE_DOWN;
 		assert(session.MenuEvent(event) && session.level==Battlefield::Hose);
 		event.key.scancode = SDL_SCANCODE_RETURN;

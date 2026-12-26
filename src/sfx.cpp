@@ -8,6 +8,7 @@ void SpatialEffect::Load(simplegl::AudioEngine& audio, const char* path, unsigne
 {
 	clear.resize(std::max(1u, voices));
 	muffled.resize(std::max(1u, voices / 2));
+	gains.resize(clear.size()+muffled.size());
 	for (auto& voice : clear) voice = audio.load_sound(path);
 	for (auto& voice : muffled) voice = audio.load_sound(path, {.low_pass_hz = 950.f});
 }
@@ -22,7 +23,8 @@ bool SpatialEffect::Play(const simplegl::PhysicsWorld& world, const PlayerView& 
 	// Sample once at emission. Trim the ray to avoid grazing the listener or muzzle.
 	const bool blocked = distance > 2.f && world.cast_ray(
 		listener.eye + offset*(0.15f/distance), offset*(1.f - 0.3f/distance));
-	auto& voice = blocked ? muffled[next_muffled++ % muffled.size()] : clear[next_clear++ % clear.size()];
+	const auto index = blocked ? next_muffled++ % muffled.size() : next_clear++ % clear.size();
+	auto& voice = blocked ? muffled[index] : clear[index];
 	if (voice.is_playing()) voice.stop();
 
 	// Keep nearby shots centered and roll off smoothly to silence at the audible limit.
@@ -32,9 +34,30 @@ bool SpatialEffect::Play(const simplegl::PhysicsWorld& world, const PlayerView& 
 	const float pan = simplegl::dot(offset, right) / (width * std::max(distance, 2.f));
 	const float gain = (1.f - distance/reach) / (1.f + distance/12.f);
 	voice.set_pan(0.8f * pan);
-	voice.set_volume(gain * (blocked ? 0.18f : 0.65f));
+	auto& base = gains[blocked ? clear.size()+index : index];
+	base = gain * (blocked ? 0.18f : 0.65f);
+	voice.set_volume(base*volume);
 	voice.play();
 	return true;
+}
+
+// Preserve each playing sound's distance and obstruction when dragging the bar.
+void SpatialEffect::SetVolume(float value)
+{
+	volume = value;
+	unsigned i = 0;
+	for (auto& voice : clear) voice.set_volume(gains[i++]*value);
+	for (auto& voice : muffled) voice.set_volume(gains[i++]*value);
+}
+
+void Game::ApplyVolume()
+{
+	if (music) music.set_volume(float(session.volume.music)/100);
+	const float gain = float(session.volume.sfx)/100;
+	for (auto& clip : battlefield.clips) clip.SetVolume(gain);
+	for (auto& clip : impacts) clip.SetVolume(gain);
+	for (auto& clip : hurts) clip.SetVolume(gain);
+	for (auto& voice : battlefield.voices) if (voice) voice.set_volume(.56f*gain);
 }
 
 void Soundscape::Load(simplegl::AudioEngine& mixer, const std::string& directory)

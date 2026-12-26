@@ -29,8 +29,8 @@ static void Send(simplegl::NetworkHost& transport, unsigned peer, const T& data)
 
 Multiplayer::Multiplayer(const MultiplayerOptions& options) : mode(options.mode), seed(std::random_device{}())
 {
-	if (Client()) transport.emplace(options.address,options.port,protocol);
-	else if (Online()) transport.emplace(options.port,capacity-1);
+	if (Client()) transport = std::make_unique<simplegl::NetworkHost>(options.address,options.port,protocol);
+	else if (Online()) transport = std::make_unique<simplegl::NetworkHost>(options.port,capacity-1);
 }
 
 bool Game::Start(unsigned seed)
@@ -133,7 +133,10 @@ void Multiplayer::Receive(GameSession& session, const Mission* mission, const Ev
 	}
 
 	if (event.kind==Event::Kind::disconnected)
-		throw std::runtime_error("LAN host disconnected or rejected this version");
+	{
+		hostLeft = true;
+		return;
+	}
 	if (event.kind!=Event::Kind::packet) return;
 	if (event.payload.size()%sizeof(Record)) throw std::runtime_error("Invalid LAN packet size");
 	for (std::size_t offset=0;offset<event.payload.size();offset+=sizeof(Record))

@@ -16,6 +16,9 @@ struct SpatialEffect
 	bool Play(const simplegl::PhysicsWorld& world, const PlayerView& listener,
 		simplegl::Vec3 source, float reach = 180.f);
 
+	void SetVolume(float value);
+	float volume = 1;
+	std::vector<float> gains;
 	std::vector<simplegl::Sound> clear;
 	std::vector<simplegl::Sound> muffled;
 	unsigned next_clear{}, next_muffled{};

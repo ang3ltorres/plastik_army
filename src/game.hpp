@@ -18,9 +18,23 @@
 
 // A lobby needs only a 2D window, fonts and (optionally) a connection.
 // All level-dependent resources belong to Game, constructed after Start.
+struct VolumeSettings
+{
+	int sfx = 100, music = 35;
+};
+
 struct GameSession
 {
 	GameSession(const MultiplayerOptions& options, bool muted);
+	enum class Page { Main, Network, Join, Briefing };
+	Page page = Page::Main;
+	int choice{};
+	int port = MultiplayerOptions{}.port;
+	std::string address, error;
+	Uint64 joinDeadline{};
+	void ResetLobby();
+	void Show(Page next);
+	bool Choose();
 	bool Menu();
 	bool MenuEvent(const SDL_Event& event);
 	void DrawMenu();
@@ -29,6 +43,7 @@ struct GameSession
 	bool coop, mute;
 	unsigned slot{};
 	bool launch{};
+	VolumeSettings volume;
 	Battlefield level = Battlefield::Hill;
 	Difficulty difficulty = Difficulty::Normal;
 	simplegl::Renderer renderer;
@@ -41,6 +56,12 @@ class Game
 public:
 	explicit Game(GameSession& session);
 	void Run();
+	void OpenPause();
+	void PauseEvent(const SDL_Event& event);
+	void DrawPause();
+	void ApplyVolume();
+	bool pauseOpen{}, blockFire{}, disconnect{}, exitRequested{};
+	int pauseRow{}, slider{};
 
 	[[nodiscard]] bool Update();
 	[[nodiscard]] bool PollEvents();

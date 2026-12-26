@@ -26,6 +26,7 @@ GameSession::GameSession(const MultiplayerOptions& options, bool muted) :
 	label{asset_directory(),19,1,{},{}},
 	heading{asset_directory(),28,1,{},{}}
 {
+	if (multiplayer.Online()) page = Page::Briefing;
 	SDL_SetWindowRelativeMouseMode(window,false);
 }
 
@@ -57,7 +58,7 @@ Game::Game(GameSession& host) :
 		hurts[i].Load(audio, (asset_directory() + "sfx_armymen_hurt_0" + suffix).c_str(), 8);
 	}
 	music = audio.load_sound((asset_directory() + "attack.flac").c_str(), {.streaming = true, .looping = true});
-	music.set_volume(0.35f);
+	ApplyVolume();
 	music.play();
 }
 
@@ -71,7 +72,7 @@ void Game::Run()
 
 bool Game::IsAiming() const
 {
-	return !mission.Strategic() && (vehicle || mission.Local().defense || mission.Local().equipped_weapon!=Weapon::None) &&
+	return !pauseOpen && !mission.Strategic() && (vehicle || mission.Local().defense || mission.Local().equipped_weapon!=Weapon::None) &&
 		(SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0 &&
 		(SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_RMASK) != 0;
 }
@@ -143,7 +144,8 @@ bool Game::Update()
 	const Uint64 frame_elapsed_ns = frame_start ? now - frame_start : 0;
 	frame_start = now;
 	multiplayer.Poll(session,&mission);
-	if (!PollEvents() || restart) return false;
+	if (multiplayer.hostLeft) disconnect = true;
+	if (!PollEvents() || restart || disconnect || exitRequested) return false;
 	const auto flags = SDL_GetWindowFlags(window);
 	minimized = flags & SDL_WINDOW_MINIMIZED;
 	if (minimized) SDL_Delay(16);
@@ -155,7 +157,8 @@ bool Game::Update()
 		return true;
 	}
 	const auto elapsed = std::min(double(frame_elapsed_ns)*1e-9,.1);
-	const bool focused = flags & SDL_WINDOW_INPUT_FOCUS;
+	if (blockFire && !(SDL_GetMouseState(nullptr,nullptr)&SDL_BUTTON_LMASK)) blockFire = false;
+	const bool focused = !pauseOpen && (flags & SDL_WINDOW_INPUT_FOCUS);
 	const bool capture = focused && (!mission.Strategic() || strategy.drag==StrategyCamera::Drag::Orbit) && !Replaying();
 	if (SDL_GetWindowRelativeMouseMode(window)!=capture) SDL_SetWindowRelativeMouseMode(window,capture);
 	if (!mission.Strategic() && !Replaying()) ReadInput(focused);
@@ -199,7 +202,7 @@ void Game::ReadInput(bool focused)
 		if (keys[SDL_SCANCODE_SPACE]) buttons |= Player::Climb;
 		if (keys[SDL_SCANCODE_LCTRL]) buttons |= Player::Land;
 		if (IsAiming()) buttons |= Player::Aim;
-		if (SDL_GetMouseState(nullptr,nullptr)&SDL_BUTTON_LMASK) buttons |= Player::Fire;
+		if (!blockFire && (SDL_GetMouseState(nullptr,nullptr)&SDL_BUTTON_LMASK)) buttons |= Player::Fire;
 	}
 	if (lastInput.arg!=int(buttons) || lastInput.x!=lookYaw || lastInput.z!=lookPitch)
 	{

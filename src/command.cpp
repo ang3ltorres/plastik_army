@@ -497,34 +497,24 @@ bool Game::MissionEvent(const SDL_Event& event)
 	const auto code = key ? event.key.scancode : SDL_SCANCODE_UNKNOWN;
 	if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED || code == SDL_SCANCODE_F11)
 		return false;
-	if (code == SDL_SCANCODE_F5 && m.phase == Phase::Paused) { restart = true; return true; }
+	if (pauseOpen)
+	{
+		PauseEvent(event);
+		return true;
+	}
 	if (event.type==SDL_EVENT_WINDOW_FOCUS_LOST)
 	{
 		wallStart.reset();
 		strategy.Stop();
 		minimap.dragging = dragging = false;
+		if (!multiplayer.Online() && m.phase==Phase::Live) OpenPause();
+		return true;
 	}
-	if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST && !multiplayer.Online() && m.phase == Phase::Live)
+	if (m.Finished())
 	{
-		m.phase = Phase::Paused;
-		strategy.Stop();
-		minimap.dragging = dragging = false;
-		SDL_SetWindowRelativeMouseMode(window,false);
-	}
-	if (m.phase != Phase::Live)
-	{
-		if (code == SDL_SCANCODE_ESCAPE)
-		{
-			if (m.phase!=Phase::Paused) return false;
-			m.phase = Phase::Live;
-			return true;
-		}
-		if (code == SDL_SCANCODE_RETURN || (click && event.button.button == SDL_BUTTON_LEFT))
-		{
-			if (multiplayer.Client()) return true;
-			if (m.Finished()) restart = true;
-			else m.phase = Phase::Live;
-		}
+		if (code==SDL_SCANCODE_ESCAPE) { disconnect = true; return true; }
+		if (!multiplayer.Client() && (code==SDL_SCANCODE_RETURN || (click && event.button.button==SDL_BUTTON_LEFT)))
+			restart = true;
 		return true;
 	}
 	if (key && DebugAllowed())
@@ -553,11 +543,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 	if (debug.open && code==SDL_SCANCODE_ESCAPE) { debug.open=false; wallStart.reset(); return true; }
 	if (code == SDL_SCANCODE_ESCAPE)
 	{
-		if (multiplayer.Online()) return false;
-		m.phase = Phase::Paused;
-		strategy.Stop();
-		minimap.dragging = dragging = false;
-		SDL_SetWindowRelativeMouseMode(window,false);
+		OpenPause();
 		return true;
 	}
 	const bool spectating = m.armies[m.Side()].eliminated;

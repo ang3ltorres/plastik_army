@@ -4311,7 +4311,7 @@ static void Audio(Game& game)
 	auto& bank = game.battlefield;
 	assert(!bank.enabled);
 	bank.Load(offline,std::string(SDL_GetBasePath())+"assets/");
-	const auto check = [&](simplegl::Sound& sound) {
+	const auto check = [&](simplegl::Sound& sound, bool audible=true) {
 		assert(sound && sound.duration_seconds()>.1);
 		std::array<float,4096> samples;
 		float peak = 0;
@@ -4325,11 +4325,22 @@ static void Audio(Game& game)
 				peak = std::max(std::abs(sample),peak);
 			}
 		}
-		assert(peak>.002f);
+		assert(audible ? peak>.002f : peak<.00001f);
 		sound.stop();
 	};
 	for (auto& track : bank.clips) { check(track.clear[0]); check(track.muffled[0]); }
 	for (auto& track : bank.voices) check(track);
+	game.music = offline.load_sound((std::string(SDL_GetBasePath())+"assets/rts_grunt_move-0.wav").c_str());
+	for (int gain : {0,100})
+	{
+		game.session.volume = {gain,100-gain};
+		game.ApplyVolume();
+		check(game.music,gain==0);
+		check(bank.voices[0],gain!=0);
+	}
+	game.session.volume = {};
+	game.ApplyVolume();
+	game.music = {};
 	game.Submit({Action::Move,-1,-1,2,4,115});
 	assert(bank.voices[Soundscape::Move].is_playing());
 	game.mission.sounds.push_back({Mission::SoundEvent::Complete,game.Listener().eye-Vec3{0,1,0}});

@@ -998,45 +998,30 @@ void Game::DrawPanel(const DrawContext& context)
 		std::snprintf(buf,sizeof buf,"Joining Conquest    %d%%",int(100LL*m.ticks/multiplayer.joinTick));
 		title(mid,300,buf,gold);
 	}
-	else if (m.phase != Phase::Live)
+	else if (pauseOpen) DrawPause();
+	else if (m.Finished())
 	{
 		rect(0,0,width,640,{9,15,24,147});
-		const float top = m.Finished() ? 143.f : 114.f;
-		rect(mid-310,top,620,497-top,ink);
-		rect(mid-310,top,620,5,gold);
-		title(mid,top+(m.Finished() ? 21 : 12),m.Finished() ? m.phase == Phase::Victory ? "VICTORY" :
-			m.phase == Phase::Defeat ? "DEFEAT" : "DRAW" : "CONQUEST",gold);
-		if (m.Finished())
-		{
-			const int survivors = int(std::ranges::count(m.armies,false,&Force::eliminated));
-			if (survivors==1)
-				for (unsigned i=0;i<m.armies.size();++i)
-					if (!m.armies[i].eliminated)
-					{
-						std::snprintf(buf,sizeof buf,"%s controls the yard",teams[i]);
-						title(mid,218,buf,colors[i]);
-					}
-			if (survivors!=1) title(mid,218,survivors ? "Your HQ was destroyed" : "All HQs destroyed",paper);
-			std::snprintf(buf,sizeof buf,"Time %d:%02d   /   %d %s trained",elapsed/60,elapsed%60,
-				army.trained,army.trained==1 ? "unit" : "units");
-			text(mid,268,buf,paper);
-			std::snprintf(buf,sizeof buf,"%d %s   /   %d PLASTIK delivered   /   %d recycled",army.kills,knockout,army.delivered,army.recycled);
-			text(mid,314,buf,lime);
-		}
-		else
-		{
-			text(mid,171,battlefields[unsigned(session.level)].title,paper);
-			text(mid,207,"Destroy every enemy HQ. Keep yours standing.",gold);
-			text(mid,233,"Click a team to see its base. Right click to attack its HQ.",lime);
-			text(mid,269,"Right drag pan   /   Middle orbit   /   M center   /   F4 map");
-			text(mid,294,"8 select trucks   /   Right click PLASTIK   /   J auto haul");
-			text(mid,319,"C Sarge   /   Double click to possess   /   Tab to return");
-			text(mid,344,"HQ trains dozers   /   N barracks   /   L walls   /   B door",gold);
-			text(mid,384,"F2 last attack   /   E ammo tent   /   H stop");
-		}
+		rect(mid-310,143,620,354,ink);
+		rect(mid-310,143,620,5,gold);
+		title(mid,164,m.phase==Phase::Victory ? "VICTORY" : m.phase==Phase::Defeat ? "DEFEAT" : "DRAW",gold);
+		const int survivors = int(std::ranges::count(m.armies,false,&Force::eliminated));
+		if (survivors==1)
+			for (unsigned i=0;i<m.armies.size();++i)
+				if (!m.armies[i].eliminated)
+				{
+					std::snprintf(buf,sizeof buf,"%s controls the yard",teams[i]);
+					title(mid,218,buf,colors[i]);
+				}
+		if (survivors!=1) title(mid,218,survivors ? "Your HQ was destroyed" : "All HQs destroyed",paper);
+		std::snprintf(buf,sizeof buf,"Time %d:%02d   /   %d %s trained",elapsed/60,elapsed%60,
+			army.trained,army.trained==1 ? "unit" : "units");
+		text(mid,268,buf,paper);
+		std::snprintf(buf,sizeof buf,"%d %s   /   %d PLASTIK delivered   /   %d recycled",army.kills,knockout,army.delivered,army.recycled);
+		text(mid,314,buf,lime);
 		rect(mid-195,429,390,44,lime);
-		text(mid,439,multiplayer.Client() ? "Esc   /   Disconnect" : multiplayer.Online() ? "Enter   /   New lobby" :
-			m.Finished() ? "Enter   /   Play again" : "Esc or Enter resume   /   F5 reset",ink);
+		text(mid,439,multiplayer.Client() ? "Esc   /   Disconnect" : multiplayer.Online() ? "Enter   /   Multiplayer" :
+			"Enter   /   Play again",ink);
 	}
 	renderer.reset_view();
 }

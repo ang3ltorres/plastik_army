@@ -4,7 +4,7 @@
 
 #include <array>
 #include <cstdint>
-#include <optional>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -66,9 +66,9 @@ struct Multiplayer
 	void Receive(GameSession& session, const Mission* mission, const simplegl::NetworkEvent& event);
 
 	Mode mode;
-	std::optional<simplegl::NetworkHost> transport;
+	std::unique_ptr<simplegl::NetworkHost> transport;
 	unsigned seed{}, connected = 1, through{}, joinTick{}, loading{};
-	bool welcomed{}, started{};
+	bool welcomed{}, started{}, hostLeft{};
 	struct Peer
 	{
 		bool active{};

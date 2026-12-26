@@ -12,13 +12,13 @@ void HudFont::Resize(simplegl::Renderer& renderer, float density)
 	face.emplace(renderer,(folder+"army_rust.ttf").c_str(),simplegl::FontOptions{
 		.pixel_size=pixels,.atlas_width=width,.max_atlas_height=4096});
 	symbols.emplace(renderer,(folder+"comic.ttf").c_str(),simplegl::FontOptions{
-		.pixel_size=pixels*4/5,.characters=U":/-+<>%()'",.atlas_width=width});
+		.pixel_size=pixels*4/5,.characters=U".:/-+<>%()'",.atlas_width=width});
 }
 
 // Army Rust has letters and digits but lacks the clock and ammo separators.
 static std::string_view Run(std::string_view& text, bool& symbol)
 {
-	constexpr std::string_view punctuation = ":/-+<>%()'";
+	constexpr std::string_view punctuation = ".:/-+<>%()'";
 	symbol = punctuation.find(text.front()) != text.npos;
 	const auto end = symbol ? text.find_first_not_of(punctuation) : text.find_first_of(punctuation);
 	const auto run = text.substr(0,end);

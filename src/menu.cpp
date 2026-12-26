@@ -4,10 +4,15 @@
 
 #include <algorithm>
 #include <bit>
+#include <arpa/inet.h>
+#include <span>
 #include <cmath>
 #include <string>
 
 using simplegl::Color;
+static constexpr float firstRow = 178, spacing = 58, buttonWidth = 390, buttonHeight = 48;
+static constexpr float trackLeft = -75, trackWidth = 188;
+static int ButtonAt(float x,float y,int count);
 
 // Keep the briefing usable in narrow windows as well as on high-DPI screens.
 static float MenuScale(float width, float height)
@@ -18,16 +23,125 @@ static float MenuScale(float width, float height)
 static constexpr float mapTop = 163, difficultyTop = 379, startTop = 429;
 static constexpr float rowWidth = 580, rowHeight = 39, startWidth = 390;
 
+using Page = GameSession::Page;
+
+static std::span<const char* const> Buttons(Page page)
+{
+	static constexpr const char* main[]{"Singleplayer","Multiplayer","Exit"};
+	static constexpr const char* network[]{"Create LAN game","Join LAN game","Create co-op game","Back"};
+	static constexpr const char* join[]{"Connect","Back"};
+	if (page==Page::Network) return network;
+	if (page==Page::Join) return join;
+	return main;
+}
+
+void GameSession::Show(Page next)
+{
+	if (page==Page::Join) SDL_StopTextInput(window);
+	page = next;
+	choice = 0;
+	error.clear();
+	if (page==Page::Join) SDL_StartTextInput(window);
+}
+
+void GameSession::ResetLobby()
+{
+	SDL_SetWindowRelativeMouseMode(window,false);
+	multiplayer = Multiplayer({});
+	coop = launch = false;
+	slot = 0;
+	joinDeadline = 0;
+	Show(Page::Briefing);
+}
+
+bool GameSession::Choose()
+{
+	if (page==Page::Main)
+	{
+		if (choice==2) return false;
+		Show(choice==0 ? Page::Briefing : Page::Network);
+		return true;
+	}
+	if (page==Page::Network && (choice==1 || choice==3))
+	{
+		Show(choice==1 ? Page::Join : Page::Main);
+		return true;
+	}
+	MultiplayerOptions options;
+	options.port = std::uint16_t(port);
+	if (page==Page::Join)
+	{
+		if (choice==1)
+		{
+			Show(Page::Network);
+			return true;
+		}
+		in_addr ip{};
+		if (inet_pton(AF_INET,address.c_str(),&ip)!=1)
+		{
+			error = "Enter a valid IPv4 address";
+			return true;
+		}
+		options.mode = Multiplayer::Mode::Join;
+		options.address = address;
+	}
+	else
+	{
+		options.mode = Multiplayer::Mode::Host;
+		options.coop = choice==2;
+	}
+	try
+	{
+		multiplayer = Multiplayer(options);
+		coop = options.coop;
+		if (multiplayer.Client()) joinDeadline = SDL_GetTicks()+8000;
+		Show(Page::Briefing);
+	}
+	catch (const std::exception&)
+	{
+		error = page==Page::Join ? "Connection failed" : "Cannot open port "+std::to_string(port);
+	}
+	return true;
+}
+
 // Mouse and keyboard change the same lobby settings. Clients only observe.
 bool GameSession::MenuEvent(const SDL_Event& event)
 {
 	if (event.type==SDL_EVENT_QUIT || event.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED) return false;
+	const auto changePort = [&](int step) {
+		port = std::clamp(port+step,1024,65535);
+		error.clear();
+	};
+	const auto back = [&] {
+		if (page==Page::Main || launch) return false;
+		const bool network = page==Page::Join || multiplayer.Online();
+		if (page==Page::Briefing) ResetLobby();
+		Show(network ? Page::Network : Page::Main);
+		return true;
+	};
+	if (page==Page::Join && event.type==SDL_EVENT_TEXT_INPUT)
+	{
+		for (char c : std::string_view(event.text.text))
+			if (address.size()<15 && ((c>='0' && c<='9') || c=='.')) address += c;
+		error.clear();
+	}
 	if (event.type==SDL_EVENT_KEY_DOWN && !event.key.repeat)
 	{
 		const auto code = event.key.scancode;
-		if (code==SDL_SCANCODE_ESCAPE) return false;
+		if (code==SDL_SCANCODE_ESCAPE) return back();
 		if (code==SDL_SCANCODE_F11)
 			SDL_SetWindowFullscreen(window,!(SDL_GetWindowFlags(window)&SDL_WINDOW_FULLSCREEN));
+		if (page!=Page::Briefing)
+		{
+			if (page==Page::Network && code==SDL_SCANCODE_LEFT) changePort(-1);
+			if (page==Page::Network && code==SDL_SCANCODE_RIGHT) changePort(1);
+			const int count = int(Buttons(page).size());
+			if (code==SDL_SCANCODE_UP) choice = (choice+count-1)%count;
+			if (code==SDL_SCANCODE_DOWN) choice = (choice+1)%count;
+			if (code==SDL_SCANCODE_BACKSPACE && page==Page::Join && !address.empty()) address.pop_back();
+			if (code==SDL_SCANCODE_RETURN || code==SDL_SCANCODE_KP_ENTER) return Choose();
+			return true;
+		}
 		if (multiplayer.Client() || launch) return true;
 		if (code==SDL_SCANCODE_UP || code==SDL_SCANCODE_DOWN)
 		{
@@ -41,13 +155,24 @@ bool GameSession::MenuEvent(const SDL_Event& event)
 		}
 		if (code==SDL_SCANCODE_RETURN || code==SDL_SCANCODE_KP_ENTER) launch = true;
 	}
-	if (!multiplayer.Client() && !launch && event.type==SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.button==SDL_BUTTON_LEFT)
+	if (!launch && event.type==SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.button==SDL_BUTTON_LEFT)
 	{
 		int w,h;
 		if (!SDL_GetWindowSize(window,&w,&h) || w<=0 || h<=0) return true;
 		const float scale = MenuScale(float(w),float(h));
 		const float x = (event.button.x-float(w)/2)/scale;
 		const float y = (event.button.y-float(h)/2)/scale+320;
+		if (page!=Page::Briefing)
+		{
+			if (page==Page::Network && y>=410 && y<452 && std::abs(x)<135)
+				changePort(x<0 ? -1 : 1);
+			const int row = ButtonAt(x,y-(page==Page::Join ? spacing*2 : 0),int(Buttons(page).size()));
+			if (row<0) return true;
+			choice = row;
+			return Choose();
+		}
+		if (y>=584 && y<626 && std::abs(x)<100) return back();
+		if (multiplayer.Client()) return true;
 		if (x>=-rowWidth/2 && x<rowWidth/2)
 		{
 			const float fraction = (x+rowWidth/2)/rowWidth;
@@ -89,7 +214,33 @@ void GameSession::DrawMenu()
 	box(-310,68,620,436,ink);
 	box(-310,68,620,4,gold);
 	text(heading,0,89,"PLASTIK ARMY",gold);
-	text(label,0,131,"CONQUEST   /   SELECT MAP",paper);
+	if (page!=Page::Briefing)
+	{
+		if (page==Page::Network) text(label,0,131,"MULTIPLAYER",paper);
+		if (page==Page::Join)
+		{
+			text(label,0,145,"Host IPv4 address",paper);
+			box(-buttonWidth/2,firstRow,buttonWidth,buttonHeight,tile);
+			text(label,0,firstRow+13,address.empty() ? "Type IP here" : address,address.empty() ? muted : gold);
+		}
+		int index = 0;
+		for (auto name : Buttons(page))
+		{
+			const float y = firstRow+spacing*float(index+(page==Page::Join ? 2 : 0));
+			box(-buttonWidth/2,y,buttonWidth,buttonHeight,index==choice ? lime : tile);
+			text(label,0,y+13,name,index==choice ? ink : paper);
+			++index;
+		}
+		if (page==Page::Network)
+		{
+			box(-135,410,270,42,tile);
+			text(label,0,419,"<   UDP port "+std::to_string(port)+"   >",gold);
+		}
+		if (!error.empty()) text(label,0,465,error,gold);
+		renderer.end();
+		return;
+	}
+	text(label,0,131,multiplayer.Online() ? "LAN   /   CONQUEST" : "CONQUEST   /   SELECT MAP",paper);
 
 	const auto row = [&](float y, unsigned count, unsigned selected, Color highlight, auto name) {
 		const float width = rowWidth/float(count);
@@ -121,7 +272,12 @@ void GameSession::DrawMenu()
 		text(label,0,523,info,paper);
 	}
 	text(label,0,555,multiplayer.Client() ? "Host selects the map and difficulty   /   Esc disconnect" :
-		"Up Down   /   Map      Left Right   /   Difficulty      Esc   /   Quit",muted);
+		"Up Down   /   Map      Left Right   /   Difficulty      Esc   /   Back",muted);
+	if (!launch)
+	{
+		box(-100,584,200,42,tile);
+		text(label,0,594,"Back",paper);
+	}
 	renderer.end();
 }
 
@@ -135,11 +291,20 @@ bool GameSession::Menu()
 		const auto players = multiplayer.connected;
 		const bool welcomed = multiplayer.welcomed;
 		multiplayer.Poll(*this);
+		if (multiplayer.hostLeft || (joinDeadline && !multiplayer.welcomed && SDL_GetTicks()>=joinDeadline))
+		{
+			ResetLobby();
+			Show(Page::Join);
+			error = "Connection lost   /   Check the host IP";
+			redraw = true;
+		}
 		SDL_Event event;
 		while (!launch && renderer.poll_event(event))
 		{
 			if (!MenuEvent(event)) return false;
-			if (event.type>=SDL_EVENT_WINDOW_FIRST && event.type<=SDL_EVENT_WINDOW_LAST) redraw = true;
+			if ((event.type>=SDL_EVENT_WINDOW_FIRST && event.type<=SDL_EVENT_WINDOW_LAST) ||
+				event.type==SDL_EVENT_MOUSE_BUTTON_DOWN || event.type==SDL_EVENT_KEY_DOWN ||
+				event.type==SDL_EVENT_TEXT_INPUT) redraw = true;
 		}
 		// Notify peers before disk I/O so they can load concurrently.
 		if (redraw || launch || level!=previous || difficulty!=setting ||
@@ -152,4 +317,111 @@ bool GameSession::Menu()
 		if (!launch) SDL_Delay(12);
 	}
 	return true;
+}
+
+
+static int ButtonAt(float x,float y,int count)
+{
+	if (std::abs(x)>buttonWidth/2 || y<firstRow) return -1;
+	const int index = int((y-firstRow)/spacing);
+	return index<count && y-firstRow-spacing*float(index)<buttonHeight ? index : -1;
+}
+
+void Game::OpenPause()
+{
+	pauseOpen = true;
+	pauseRow = slider = 0;
+	if (!multiplayer.Online()) mission.phase = Mission::Phase::Paused;
+	shotRequested = dragging = minimap.dragging = false;
+	strategy.Stop();
+	SDL_SetWindowRelativeMouseMode(window,false);
+}
+
+void Game::PauseEvent(const SDL_Event& event)
+{
+	auto& volume = session.volume;
+	const auto adjust = [&](int value) {
+		(slider==1 ? volume.sfx : volume.music) = std::clamp(value,0,100);
+		ApplyVolume();
+	};
+	bool activate = false;
+	if (event.type==SDL_EVENT_KEY_DOWN)
+	{
+		const auto key = event.key.scancode;
+		if (key==SDL_SCANCODE_LEFT || key==SDL_SCANCODE_RIGHT)
+		{
+			if (pauseRow==1 || pauseRow==2)
+			{
+				slider = pauseRow;
+				adjust((slider==1 ? volume.sfx : volume.music)+(key==SDL_SCANCODE_RIGHT ? 5 : -5));
+				slider = 0;
+			}
+			return;
+		}
+		if (event.key.repeat) return;
+		if (key==SDL_SCANCODE_UP) pauseRow = (pauseRow+4)%5;
+		if (key==SDL_SCANCODE_DOWN) pauseRow = (pauseRow+1)%5;
+		if (key==SDL_SCANCODE_ESCAPE) pauseRow = 0;
+		if (key==SDL_SCANCODE_F5 && !multiplayer.Online()) restart = true;
+		activate = key==SDL_SCANCODE_ESCAPE || key==SDL_SCANCODE_RETURN || key==SDL_SCANCODE_KP_ENTER;
+	}
+	if (event.type==SDL_EVENT_MOUSE_BUTTON_UP || event.type==SDL_EVENT_WINDOW_FOCUS_LOST) slider = 0;
+	const bool click = event.type==SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.button==SDL_BUTTON_LEFT;
+	if (click || event.type==SDL_EVENT_MOUSE_MOTION)
+	{
+		int w,h;
+		if (!SDL_GetWindowSize(window,&w,&h) || w<=0 || h<=0) return;
+		const float x = ((click ? event.button.x : event.motion.x)/float(w)-.5f)*Width();
+		const float y = (click ? event.button.y : event.motion.y)*640/float(h);
+		const int row = ButtonAt(x,y,5);
+		if (!slider && row>=0) pauseRow = row;
+		if (click && (row==1 || row==2) && x>=trackLeft-10 && x<=trackLeft+trackWidth+10) slider = row;
+		if (slider) adjust(int(std::round((x-trackLeft)*100/trackWidth)));
+		activate = click && row>=0 && !slider;
+	}
+	if (!activate) return;
+	if (pauseRow==0)
+	{
+		blockFire = click;
+		pauseOpen = false;
+		slider = 0;
+		if (mission.phase==Mission::Phase::Paused) mission.phase = Mission::Phase::Live;
+	}
+	if (pauseRow==3) disconnect = true;
+	if (pauseRow==4) exitRequested = true;
+}
+
+void Game::DrawPause()
+{
+	constexpr Color ink{17,30,38}, paper{248,242,211}, lime{143,240,126}, gold{255,197,80};
+	const float s = label.scale, mid = Width()/2;
+	auto box = [&](float x,float y,float w,float h,Color c) {
+		renderer.fill_rect({(mid+x)*s,y*s,w*s,h*s},c);
+	};
+	auto text = [&](const HudFont& font,float x,float y,std::string_view str,Color c) {
+		font.draw(renderer,str,{mid+x-font.Width(str)/2,y},c);
+	};
+	box(-mid,0,2*mid,640,{9,15,24,175});
+	box(-220,105,440,378,ink);
+	box(-220,105,440,4,gold);
+	text(hud_font,0,125,multiplayer.Online() ? "LAN   /   MATCH LIVE" : "PAUSED",gold);
+	constexpr const char* names[]{"Resume","SFX","Music","Disconnect","Exit"};
+	for (int i=0;i<5;++i)
+	{
+		const float y = firstRow+spacing*float(i);
+		box(-buttonWidth/2,y,buttonWidth,buttonHeight,i==pauseRow ? Color{56,82,89} : Color{35,56,65});
+		if (i==pauseRow) box(-buttonWidth/2,y,4,buttonHeight,gold);
+		if (i!=1 && i!=2)
+		{
+			text(label,0,y+13,names[i],i==0 ? lime : i==4 ? Color{255,145,100} : paper);
+			continue;
+		}
+		const int value = i==1 ? session.volume.sfx : session.volume.music;
+		text(label,-137,y+13,names[i],paper);
+		const float filled = trackWidth*float(value)/100;
+		box(trackLeft,y+20,trackWidth,8,ink);
+		if (filled>0) box(trackLeft,y+20,filled,8,lime);
+		box(trackLeft+filled-3,y+13,6,22,paper);
+		text(label,154,y+13,std::to_string(value)+"%",gold);
+	}
 }
