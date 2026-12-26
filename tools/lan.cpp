@@ -5,6 +5,7 @@
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <cassert>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 
@@ -385,6 +386,29 @@ static void CrewCommands(Game& game)
 	}
 }
 
+// Start the host on a distant ridge. All peers set up the same fixture,
+// including the late guest during replay. Only the host sends inputs.
+static void RidgeVolley(Game& game)
+{
+	auto& m = game.mission;
+	const bool host = !game.multiplayer.Client();
+	if (host && m.ticks==60) game.Submit({Action::Take,0});
+	auto& shooter = *m.pilots[0];
+	if (m.ticks==61)
+	{
+		assert(shooter.controlled==0);
+		const bool hose = game.session.level==Battlefield::Hose;
+		shooter.character.respawn(m.Ground(hose ? simplegl::Vec3{-94,0,18} : simplegl::Vec3{-102,0,130}));
+		if (host) game.Submit({Action::Equip,int(Weapon::Sniper)});
+	}
+	if (!host || shooter.controlled!=0 || (m.ticks!=75 && m.ticks!=180 && m.ticks!=285)) return;
+	const auto& hq = m.buildings[m.armies[2].Headquarters().building];
+	const auto d = hq.point+simplegl::Vec3{0,2.2f,0}-shooter.View(1).eye;
+	assert(std::hypot(d.x,d.z)>100);
+	game.Submit({Action::Input,Player::Aim,-1,0,std::atan2(d.x,-d.z),std::atan2(d.y,std::hypot(d.x,d.z))-.0024f});
+	game.Submit({Action::Shoot});
+}
+
 // Join a live AI team after two minutes, let the new player take over,
 // then hand it back and finish the match on both of the original peers.
 static void CommanderMatch(Game& game)
@@ -396,7 +420,7 @@ static void CommanderMatch(Game& game)
 	Plastik balance(m);
 	// Welcome carries the seed, including for peers joining in the lobby.
 	if (!lan.Client()) lan.seed = 731;
-	bool invited = false;
+	bool invited = false, responded = false;
 	while (!m.Finished())
 	{
 		assert(SDL_GetTicks()<deadline && m.ticks<60*60*60);
@@ -424,11 +448,17 @@ static void CommanderMatch(Game& game)
 		}
 		while (lan.started && m.ticks<limit && !m.Finished())
 		{
+			if (m.ticks<300) RidgeVolley(game);
 			lan.Step(game);
 			assert(m.difficulty==Difficulty::Hard);
+			const auto& report = m.commanders[2].contact;
+			const auto& shooter = *m.pilots[0];
+			if (report.direct && report.enemy==0 && report.units && report.seen &&
+				shooter.health<shooter.MaxHealth()) responded = true;
 			assert(m.Human(2)==(m.ticks>=join && m.ticks<leave));
 			if (m.ticks==join)
 			{
+				assert(responded && report.enemy<0 && !report.units);
 				assert(!m.armies[2].eliminated && m.armies[2].delivered>0);
 				assert(m.pilots[2]->controlled==captain);
 				assert(!m.commanders[2].raid.units && !m.commanders[2].rally.failures);
