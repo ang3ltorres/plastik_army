@@ -98,6 +98,7 @@ inline std::array<simplegl::Vec3,3> BaseRoads(simplegl::Vec3 home, unsigned side
 
 bool SuitableSite(const Mission& m, const Construction& job);
 bool PreservesAccess(Mission& m, const Construction& job);
+bool ShieldHeadquarters(Mission& m, unsigned side, int spare);
 bool Fortify(Mission& m, const Building& gun, int spare, bool underAttack,
 	std::optional<std::uint64_t> crew = {});
 bool ExpandSupply(Mission& m, unsigned side, const ArmyReport& report);

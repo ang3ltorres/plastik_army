@@ -16,6 +16,8 @@ Direct hits beyond a Grunt's usual sight range can start an investigation. For a
 
 A second hit from a directly controlled weapon narrows the estimate to a navigation cell. Guards check short sidesteps along the incoming line and look for a visible shoulder or turret above cover. A guard taking the lead chooses a new firing position. A wall or hill that covers the whole target still blocks the shot.
 
+Watch the bulldozers as you fire along a base road. Repair crews prefer the sides of the building or a position behind it. A spare dozer can try to block repeated low shots with a short wall. Changing your angle can expose the HQ again. Rocket barrages keep the repair crews busy because a single blast can flatten a new section.
+
 An empty truck hit on the road can turn back. The commander ignores the abandoned destination while the truck avoids it. The next survey can still ask for support at a contested pickup. Protection for a team's last truck remains independent of reports about incoming fire.
 
 ## Following a decision in code

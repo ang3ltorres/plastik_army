@@ -1036,6 +1036,65 @@ static void ConvoyStray(Game& game)
 	assert(ArmyReport(m,0).escort==remote);
 }
 
+// Keep the gun firing even after a counterattack would kill the shooter.
+// Low rifle fire can be screened. Rockets can destroy a fresh section
+// in one hit, so both repairers should stay off the line of approach.
+static void Shelter(Game& game, bool rockets)
+{
+	auto& m = game.mission;
+	Plastik ledger(m);
+	m.participants = 14;
+	m.ticks = 120*60;
+	m.difficulty = Difficulty::Normal;
+	auto& bot = m.commanders[0];
+	bot.nextBuild = bot.nextRecruit = bot.nextVehicle = 1000*60;
+	for (auto& v : m.map.tanks) v.actor->haul.automatic = false;
+	const auto home = m.map.Home(0);
+	const auto hq = m.armies[0].Headquarters().building;
+	const auto front = Front(Facing(0,0)), right = Front(Facing(0,1));
+	const auto crew = [&](float lane) -> SquadMember& {
+		return PaidUnit(m,0,{VehicleKind::Bulldozer},m.Ground(home+front*6+right*lane,true));
+	};
+	const auto& first = crew(6);
+	const auto& second = crew(14);
+	const auto low = game.session.level==Battlefield::Hose ? Vec3{-6,0,124} : Vec3{-96,0,140};
+	const auto target = m.buildings[hq].point+Vec3{0,2,0};
+	const auto muzzle = m.Ground(rockets ? target+front*105 : low)+Vec3{0,1.55f,0};
+	const auto ray = target-muzzle;
+	const Shot round{muzzle,ray*(1.f/std::sqrt(dot(ray,ray))),Team::Tan,false,rockets ? Weapon::Bazooka : Weapon::Sniper};
+	bool together = false, hit = false, repaired = false, checkedBudget = false;
+	for (int tick=0;tick<18*60;++tick)
+	{
+		const auto before = m.buildings[hq].health;
+		if (tick%100==0 && tick<1000) game.shot_effects.Add(round);
+		game.MissionStep(1.f/60);
+		ledger.Check(m);
+		const auto& clue = bot.contact;
+		assert(!m.armies[0].eliminated);
+		repaired |= m.buildings[hq].health>before;
+		if (rockets)
+		{
+			assert(!clue.screened);
+			together |= first.order.repair==int(hq) && second.order.repair==int(hq);
+			continue;
+		}
+		if (clue.hits<3) { assert(!clue.screened); continue; }
+		if (!clue.screened)
+		{
+			assert(!ShieldHeadquarters(m,0,2*Cost(Structure::Wall)));
+			checkedBudget = true;
+			continue;
+		}
+		assert(!ShieldHeadquarters(m,0,400));
+		if (clue.directLine && GroundDistance(clue.impact,target)>8)
+			for (const auto& b : m.buildings)
+				if (b.type==Structure::Wall && b.side==0 && GroundDistance(clue.impact,b.point)<3) hit = true;
+	}
+	assert(repaired && bot.contact.hits>=5);
+	if (rockets) assert(together && m.buildings[hq].health>50);
+	else assert(checkedBudget && hit);
+}
+
 static void ContactRules(Game& game)
 {
 	auto& m = game.mission;
@@ -1106,6 +1165,7 @@ bool CommanderCheck(Game& game, std::string_view name)
 	else if (name=="ridgeline") Ambush(game,false,Weapon::Sniper);
 	else if (name=="hulldown") HullDown(game);
 	else if (name=="convoystray") ConvoyStray(game);
+	else if (name=="sandbags" || name=="shelter") Shelter(game,name=="shelter");
 	else if (name=="reports") ContactRules(game);
 	else if (name=="overwatch") Overwatch(game);
 	else if (name=="forwardbase" || name=="scrapbase") ForwardBase(game,name=="scrapbase");

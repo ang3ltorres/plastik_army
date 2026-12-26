@@ -114,12 +114,17 @@ bool Mission::ApproachSite(SquadMember& worker, const Construction& job, bool pr
 	Vec3 approach{};
 	float shortest = 1e6f;
 	constexpr float occupied = 1000.f; // More than the diagonal of the map.
+	// A worker repairing the front face can soak up the next rocket.
+	// Prefer a reachable side or rear position under direct fire.
+	const auto& clue = commanders[job.side].contact;
+	const bool exposed = !preview && !Human(job.side) && (repair>=0 || job.type==Structure::Wall) &&
+		clue.ThreatensSite(ticks,job.point);
 	bool sharing = false;
 	// Prefer distinct positions along the nearest face. Keep a fallback for
 	// tight spaces where only one side is accessible.
 	for (float offset : {0.f,6.f,-6.f})
 	{
-		if (offset && !sharing && shortest<occupied) break;
+		if (offset && !sharing && !exposed && shortest<occupied) break;
 		for (unsigned turn : {0u,2u,1u,3u})
 		{
 			if (turn%2 && job.type==Structure::Wall && job.sections>1 && shortest<occupied) continue;
@@ -130,6 +135,7 @@ bool Mission::ApproachSite(SquadMember& worker, const Construction& job, bool pr
 			if (tracks.blocked[unsigned(cell)] || Range(at,job.point)<reach-1.5f) continue;
 			if (preview) return true;
 			float distance = Range(start,at);
+			if (exposed && clue.InFiringLane(at)) distance += 60;
 			for (unsigned i=job.side*squad;i<(job.side+1)*squad;++i)
 			{
 				const auto& other = roster[i];

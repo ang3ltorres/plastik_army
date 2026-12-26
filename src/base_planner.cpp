@@ -551,7 +551,13 @@ void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strategy& plan
 	}
 	const bool lowSupply = report.trucks==1 && age>360 && report.fighters<5;
 	const int reserve = lowSupply ? safety : std::max(safety,plan.reserve);
-	if (m.Builder(side))
+	// One worker can intercept an incoming volley while another keeps
+	// repairing HQ. A hit on the new cover still counts as incoming fire.
+	const auto* worker = m.Builder(side);
+	const bool threat = worker && bot.contact.ThreatensSite(m.ticks,m.buildings[hq.building].point);
+	if (threat && !report.invaders && ShieldHeadquarters(m,side,force.plastik-safety))
+		bot.nextBuild = m.ticks+plan.reaction*60;
+	else if (worker && !(threat && worker->order.repair==int(hq.building)))
 	{
 		// A replacement crew should finish paid foundations after a casualty.
 		bool resumed = false;

@@ -6,11 +6,13 @@ Conquest on King of the Hill or A Hose Too Far. Choose the battlefield at the so
 
 Super barracks and Super garages gate specialist orders. Scorch, Half-tracks and Dumdums are playable. The AI can build in parallel, cover both flanks, send an early raid and regroup to assault a rival HQ.
 
-Commanders survey toys and wreck clusters for forward depots. They check the loading route before paying, then transfer an automatic truck. Select a depot to check deliveries.
+Commanders survey toys and wreck clusters for forward depots. They check the loading route before paying, then transfer an automatic truck. After successful deliveries, the AI can fortify the outpost and train reinforcements there. Select a depot to check deliveries.
 
 Recruits and vehicles now leave their production buildings in play. Each 3 × 3 depot serves one truck at a time. Both ramps accept deliveries. Ground vehicles can drive on the platform. Defensive guns attack buildings and accept designated targets, and guard towers outrange tanks. Attacking a facility while it is occupied can destroy both the building and the unit.
 
 Five-layer walls support diagonal joins and owner-only sliding doors. Commanders can retrofit a sealed perimeter, focus fire on hostile walls and build cover beside their guns. Ground vehicle contacts follow the visible structures. The rebuilt plane fires splash missiles and the flamethrower reaches a wider group. Team paint preserves the original fixed details.
+
+Autonomous shots cross the yard. Long-range hits from a controlled unit can draw a local search and return fire. Repeated fire on HQ can prompt protective walls, with repair crews working from the safer faces of the building.
 
 The HQ flag and pump, factory machinery, depot, radar and guns animate on the mission clock. Vehicle parts follow travel and recoil. Soldiers have individual idle cycles, weapon actions and fitted driving poses. Grunt, Scorch and Sarge also acknowledge individual selection.
 

@@ -800,3 +800,11 @@ Both limited searches matched full distances inside their budgets in the reports
 ### LAN counterfire and team handoff
 
 Protocol `0x434e513a` separates the revised commander decisions from earlier builds. The state check includes the collector's escort, route avoidance and retry timing. The host now uses real commands to shoot from a distant test ridge in the two AI loopback cases. A late peer must observe the retaliation during replay and clear the AI report on taking control. Both eight-player exercises passed, followed by complete matches at 27,738 ticks on Hill and 66,071 ticks on Hose. All peers ran locally.
+
+### Repair positions and emergency sandbags
+
+On both maps, a fixed battery fired ten rockets toward a damaged HQ, one every 100 ticks. The exercise used Normal difficulty, two paid dozers, an idle truck and a PLASTIK recount each tick. Of 64 clear approaches, the earlier planner kept 7 HQs alive. Keeping workers on repairs improved that to 51. Calling one repairer away to build a wall under rocket fire reduced it to 47. The replay on Hose showed a rocket already past the fresh wall hitting the worker and destroying the foundation.
+
+The final policy reserves the assigned repairers under heavy fire and prefers reachable work positions to the side or rear. All 64 HQs survived the same barrage. For a low rifle volley a second worker can build two sandbag sections. Frame captures and impact coordinates on both maps confirmed that subsequent rounds hit the new cover. These are controlled volleys without a live shooter to kill. The separate possession fixtures exercise return fire.
+
+Both GCC builds and the address and undefined behavior sanitizer run passed 126 cases each. The sanitizer build instrumented game and check code with the normal library dependencies and leak checking off. Another 20 construction scenarios and 150 counterfire scenarios passed. A 50-game comparison retained identical summaries across all 200 teams. Four loopback runs passed with protocol `0x434e513b`, which includes the screen decision in the contact checksum. The AI matches again ended at 27,738 ticks on Hill and 66,071 on Hose.

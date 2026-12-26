@@ -42,9 +42,25 @@ struct Commander
 		enum class Source { Infantry, Vehicle, Aircraft, Emplacement };
 		Source source{};
 		bool home{}, building{}, heavy{}, direct{}, confirmed{};
+		bool directLine{}, screened{};
 		bool Air() const { return source==Source::Aircraft; }
 		bool Gun() const { return source==Source::Emplacement; }
 		bool Armored() const { return source==Source::Vehicle || Gun(); }
+		bool ThreatensSite(int ticks, simplegl::Vec3 site) const
+		{
+			// Hits on the adjacent cover or crew still endanger this job.
+			if (!direct || !building || ticks-last>=4*60) return false;
+			const auto d = site-impact;
+			return d.x*d.x+d.z*d.z<=32*32;
+		}
+		bool InFiringLane(simplegl::Vec3 point) const
+		{
+			const auto line = origin-impact;
+			const auto d = point-impact;
+			const float cross = d.x*line.z-d.z*line.x;
+			// Five metres either side. The far face of the building is safe.
+			return d.x*line.x+d.z*line.z>0 && cross*cross<25*(line.x*line.x+line.z*line.z);
+		}
 		bool Near(int team, simplegl::Vec3 point) const
 		{
 			const auto d = point-origin;

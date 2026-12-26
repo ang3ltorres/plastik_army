@@ -6,6 +6,72 @@
 
 using simplegl::Vec3;
 
+// Keep both repairers working through rocket attacks. One dozer can
+// handle rifle damage while the other sets up the sandbags.
+static std::uint64_t CoverCrew(const Mission& m, unsigned side, std::size_t index)
+{
+	std::uint64_t crew = 0;
+	float best = 1e6f;
+	bool repairing = false;
+	for (unsigned slot=0;slot<Mission::squad;++slot)
+	{
+		const auto& u = m.roster[side*Mission::squad+slot];
+		if (!u.Alive() || !u.tank || !u.tank->Builder() || u.work || u.pilot || u.clinicGoal ||
+			u.order.Yielding() || u.soldier->facility>=0) continue;
+		const auto distance = GroundDistance(u.Position(),m.buildings[index].point);
+		if (distance>48) continue;
+		if (u.order.repair>=0)
+		{
+			if (u.order.repair!=int(index) || m.commanders[side].contact.heavy) continue;
+			if (!repairing) { repairing = true; continue; }
+		}
+		// Always prefer a free dozer over a second repairer.
+		const float cost = distance+(u.order.repair>=0 ? 50.f : 0.f);
+		if (cost<best) { best = cost; crew = std::uint64_t{1}<<slot; }
+	}
+	return crew;
+}
+
+// Work outward from the impact, placing the section in the line of
+// fire first. Use the same exit and supply checks as permanent walls.
+bool ShieldHeadquarters(Mission& m, unsigned side, int spare)
+{
+	auto& report = m.commanders[side].contact;
+	if (!report.directLine || report.screened || report.hits<(report.heavy ? 2 : 3) ||
+		m.ticks<report.ready || m.ticks-report.last>=4*60 || spare<2*Cost(Structure::Wall)+Spec(Rank::Grunt).price)
+		return false;
+	const auto index = m.armies[side].Headquarters().building;
+	const auto& hq = m.buildings[index];
+	if (hq.health==hq.MaxHealth() || GroundDistance(report.impact,hq.point)>8 ||
+		GroundDistance(report.origin,report.impact)<Shot::towerReach) return false;
+	const auto crew = CoverCrew(m,side,index);
+	if (!crew) return false;
+
+	const auto ray = report.origin-report.impact;
+	const bool eastWest = std::abs(ray.x)>std::abs(ray.z);
+	const auto along = Front(eastWest ? 1 : 0);
+	const float span = std::max(std::abs(ray.x),std::abs(ray.z));
+	for (float depth : {8.f,12.f,16.f,20.f})
+	{
+		const auto point = m.map.yard.Surface(Snap(report.impact+ray*(depth/span),Structure::Wall));
+		const auto offset = point-report.impact;
+		const auto crossing = report.impact+ray*(eastWest ? offset.x/ray.x : offset.z/ray.z);
+		// A high gun or steep shot can clear the whole stack.
+		const float height = crossing.y-point.y;
+		if (height<0 || height>WallLayout::height-.08f) continue;
+		const float sign = dot(crossing-point,along)>0 ? 1.f : -1.f;
+		for (float wing : {sign,-sign})
+		{
+			const auto job = m.PlanWall(side,point,point+along*(wing*cellSize));
+			if (job.sections!=2 || !SuitableSite(m,job) || !PreservesAccess(m,job)) continue;
+			if (!m.Build(job,false,crew)) continue;
+			report.screened = true;
+			return true;
+		}
+	}
+	return false;
+}
+
 // A destroyed section retains the shape it had when it broke. Check the
 // actual adjoining cells, including both sides of an elbow. Fitting a new
 // straight line between the endpoints could close a deliberate opening.

@@ -83,10 +83,11 @@ void Mission::ReportFire(const Shot& shot, Vec3 point, unsigned units, unsigned 
 		// A second direct hit narrows the launch estimate to a navigation
 		// cell. It still describes the shot, never the shooter's live pose.
 		clue.origin = repeated && direct ? map.navigation.Position(map.navigation.Index(shot.origin)) : source;
-		if (platform==Source::Vehicle) clue.origin.y = std::round(shot.origin.y);
+		clue.origin.y = std::round(shot.origin.y);
 		clue.impact = point;
 		clue.last = ticks;
 		clue.source = platform;
+		clue.directLine = direct && building && !clue.Air() && !Spec(shot.weapon).gravity;
 		clue.until = ticks+(clue.Air() ? 8 : 25)*60;
 		clue.home |= local;
 		clue.building |= building;
