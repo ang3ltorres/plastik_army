@@ -929,7 +929,14 @@ bool Game::MissionEvent(const SDL_Event& event)
 	}
 	if (right)
 	{
-		if (!factories.empty()) FactoryOrder(Action::Rally,int(factories.front()->type),Unproject(mouse));
+		// At a low tilt a click may be over sky. Only a visible target or
+		// a point inside the battlefield can receive a command.
+		const auto point = Unproject(mouse);
+		const bool onMap = std::max(std::abs(point.x),std::abs(point.z))<=strategy.extent;
+		if (!factories.empty())
+		{
+			if (onMap) FactoryOrder(Action::Rally,int(factories.front()->type),point);
+		}
 		else if (selectedBuilding && Defense(m.buildings[*selectedBuilding].type))
 		{
 			if (const auto target = PickBuilding(mouse,true))
@@ -943,7 +950,9 @@ bool Game::MissionEvent(const SDL_Event& event)
 			OrderAt(m.buildings[*target].point,-1,int(*target));
 		else if (const int ally = Pick(mouse,0); !patrolOrder && ally>=0 && !m.roster[unsigned(ally)].selected)
 			Submit({Action::Escort,ally});
-		else OrderAt(Unproject(mouse),Pick(mouse,1));
+		else if (const int enemy = Pick(mouse,1); enemy>=0)
+			OrderAt(m.roster[unsigned(enemy)].Position(),enemy);
+		else if (onMap) OrderAt(point,-1);
 		return true;
 	}
 	if (event.button.button != SDL_BUTTON_LEFT) return true;

@@ -1080,6 +1080,32 @@ static void debugControls(Game& game)
 static void cameraControls(Game& game)
 {
 	auto& camera = game.strategy;
+	// At full zoom the camera can look across the battlefield. Dragging
+	// and zooming over sky must not throw the pivot to the opposite edge.
+	{
+		StrategyCamera low;
+		low.center = {};
+		low.zoom = low.targetZoom = 16;
+		low.Orbit(0,-2);
+		assert(low.View().eye.y>1.8f && low.View().eye.y<2.2f);
+		assert(low.Ray({0,-200}).y>0);
+		low.Grab({0,-200},{32,-180});
+		assert(low.center.x<0 && std::hypot(low.center.x,low.center.z)<1);
+		const auto pivot = low.center;
+		low.Wheel(-3,{100,-200});
+		for (int i=0;i<40;++i) low.Update(.016f,{});
+		assert(low.zoom>25 && simplegl::dot(low.center-pivot,low.center-pivot)<.001f);
+
+		// Orbit past the uphill side, then recover the requested low tilt.
+		const simplegl::HeightField slope({-20,0,-20},2,3,40,{8,8,8,8,24,24});
+		low.field = &slope;
+		low.center = {0,0,20};
+		low.Clamp();
+		const auto eye = low.View().eye;
+		assert(eye.y>slope.height(eye.x,eye.z)+1);
+		low.Orbit(3.14159265f,0);
+		assert(std::abs(low.direction.y+std::sin(StrategyCamera::minPitch))<.0001f);
+	}
 	// Cursor rejection must retain the padded corners of the exact screen
 	// box, even on a diagonal gate and a tall roof at a shallow pitch.
 	{
@@ -1092,7 +1118,7 @@ static void cameraControls(Game& game)
 		for (auto type : {Structure::Wall,Structure::Door,Structure::Depot,Structure::Tower})
 		for (float zoom : {24.f,75.f,230.f})
 		for (float yaw : {-2.6f,-.9f,0.f,1.4f})
-		for (float pitch : {.54f,1.47f})
+		for (float pitch : {StrategyCamera::minPitch,.54f,1.47f})
 		{
 			test.type = type;
 			camera.zoom = zoom;
@@ -1110,7 +1136,7 @@ static void cameraControls(Game& game)
 		camera = saved;
 	}
 	for (float yaw : {-3.f,-.81f,0.f,1.47f,3.f})
-	for (float pitch : {.54f,1.f,1.47f})
+	for (float pitch : {StrategyCamera::minPitch,.54f,1.f,1.47f})
 	{
 		camera.Orbit(yaw-camera.yaw,pitch-camera.pitch);
 		const simplegl::Vec2 cursor{game.Width()*.58f,366};

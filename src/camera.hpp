@@ -9,6 +9,7 @@ struct StrategyCamera
 {
 	using Vec2 = simplegl::Vec2;
 	using Vec3 = simplegl::Vec3;
+	static constexpr float minPitch = .105f; // About 6 degrees above level.
 	static constexpr float lens = 2.41421356f; // cot(45 degrees / 2)
 	static constexpr float focal = 320* lens;
 	const simplegl::HeightField* field{};
@@ -24,6 +25,7 @@ struct StrategyCamera
 
 	StrategyCamera();
 	void Orbit(float horizontal, float vertical);
+	void UpdateTilt();
 	void Wheel(float steps, Vec2 cursor);
 	void Update(float seconds, Vec2 movement);
 	void Stop();

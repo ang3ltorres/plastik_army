@@ -19,7 +19,7 @@ Click an idle Grunt, Sarge or Scorch with their usual weapon to see them acknowl
 | Input | Action |
 | --- | --- |
 | WASD, wheel | Pan and zoom toward the cursor |
-| Middle drag or arrows | Orbit and tilt the perspective camera |
+| Middle drag or arrows | Orbit and tilt down to 6° above level on flat ground. Zoom in for a side view |
 | Right drag or Shift + middle drag | Pan along the ground |
 | Middle + right drag | Turn and travel at the same time |
 | Home, Space, M | Reset view, frame the selection, view map center |

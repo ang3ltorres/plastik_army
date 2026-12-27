@@ -24,11 +24,32 @@ StrategyCamera::StrategyCamera()
 void StrategyCamera::Orbit(float horizontal, float vertical)
 {
 	yaw = std::remainder(yaw+horizontal,2*std::numbers::pi_v<float>);
-	// Stay clear of the look-at singularity and keep the top ray below the horizon.
-	pitch = std::clamp(pitch+vertical,.54f,1.47f);
+	pitch = std::clamp(pitch+vertical,minPitch,1.47f);
 	right = {std::cos(yaw),0,std::sin(yaw)};
 	forward = {right.z,0,-right.x};
-	direction = forward*std::cos(pitch)-Vec3{0,std::sin(pitch),0};
+	UpdateTilt();
+}
+
+void StrategyCamera::UpdateTilt()
+{
+	// Keep the requested angle when crossing a slope. Lift the view just
+	// enough to see over terrain between the pivot and the camera.
+	float tilt = pitch;
+	if (field && pitch<.54f)
+	{
+		const float radius = zoom*lens*.5f;
+		const float reach = radius*std::cos(pitch);
+		const int steps = std::min(64,int(std::ceil(reach/2)));
+		float slope = 0;
+		for (int i=1;i<=steps;++i)
+		{
+			const float distance = reach*float(i)/float(steps);
+			const auto p = center-forward*distance;
+			slope = std::max(slope,(field->height(p.x,p.z)-center.y)/distance);
+		}
+		tilt = std::max(pitch,std::atan(slope+1.4f/reach));
+	}
+	direction = forward*std::cos(tilt)-Vec3{0,std::sin(tilt),0};
 	up = simplegl::cross(right,direction);
 }
 
@@ -71,7 +92,11 @@ Vec3 StrategyCamera::Ground(Vec2 offset) const
 	const auto eye = View().eye;
 	if (field)
 		if (auto fraction = field->cast_ray(eye,ray*8)) return eye+ray*(8 * *fraction);
-	const auto hit = eye-ray*(eye.y/std::min(ray.y,-1.f));
+	// A ray above the horizon has no ground intercept. Bound the minimap
+	// footprint by the far plane even when the ray is nearly horizontal.
+	const float farPlane = 5*extent;
+	const float distance = ray.y<0 ? std::clamp(-eye.y/ray.y,0.f,farPlane/focal) : farPlane/focal;
+	const auto hit = eye+ray*distance;
 	return {hit.x,0,hit.z};
 }
 
@@ -80,17 +105,23 @@ void StrategyCamera::Clamp()
 	center.x = std::clamp(center.x,6-extent,extent-6);
 	center.z = std::clamp(center.z,6-extent,extent-6);
 	center.y = field ? field->height(center.x,center.z) : 0;
+	if (field && pitch<.54f) UpdateTilt();
 }
 
 void StrategyCamera::Grab(Vec2 from, Vec2 to)
 {
-	center = center+(Ground(from)-Ground(to));
+	// Near the horizon a pixel of drag can span the whole map. Pan at
+	// the pivot scale there, including when both rays point into the sky.
+	if (Ray(from).y>-.08f*focal || Ray(to).y>-.08f*focal)
+		center = center+(right*(from.x-to.x)+forward*(to.y-from.y))*(zoom/640);
+	else
+		center = center+(Ground(from)-Ground(to));
 	Clamp();
 }
 
 void StrategyCamera::Wheel(float steps, Vec2 cursor)
 {
-	anchor = cursor;
+	anchor = Ray(cursor).y>-.08f*focal ? Vec2{} : cursor;
 	// Keep the existing zoom on the original yards. Fit the distant
 	// corners above the command bar when inspecting the larger field.
 	const float overview = extent>200 ? 3.05f*extent : 420.f;
@@ -151,7 +182,7 @@ PlayerView CameraFlight::View(const StrategyCamera& camera) const
 {
 	const float t = progress;
 	const float yaw = camera.yaw+turn*Ease((t-.26f)/.54f);
-	const float steep = std::lerp(camera.pitch,1.50f,Ease(t/.58f));
+	const float steep = std::lerp(-std::asin(camera.direction.y),1.50f,Ease(t/.58f));
 	const float pitch = std::lerp(steep,-std::asin(std::clamp(destination.direction.y,-1.f,1.f)),Ease((t-.62f)/.38f));
 	const auto axis = [yaw](float angle) {
 		return Vec3{std::sin(yaw)*std::cos(angle),-std::sin(angle),-std::cos(yaw)*std::cos(angle)};

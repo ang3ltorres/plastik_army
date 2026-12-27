@@ -903,3 +903,7 @@ GCC Debug and Release builds succeeded. The muted squads, teams and draw checks 
 Reproduced enemy construction progress and truck load bars on Test Range. Scoped unit overlays to the controlled roster and filtered project markers by owner. Queued ghosts are private until construction begins. Started sites stay visible and targetable.
 
 Built Debug and Release with GCC. Checked 24 screen regions across Green, Tan and spectator captures using empty and half-loaded trucks, queued sites and active construction. Repeated the health capture comparison and ran the muted teams, builders, foundations, groups, squads and controls checks. All passed.
+
+### Low command camera
+
+Lowered the orbit limit from 31° to 6° with automatic clearance over rising ground. Sky drags pan at the pivot scale and sky zooms stay centered. Off-map clicks cannot assign a destination or rally point. Rendered four soldiers and a tank on Test Range through a muted SDL middle drag. At minimum zoom the camera dropped from 9.93 m to 2.02 m, lifted to 15.37° on a slope and returned to 6.02° on the reverse angle. Added low-angle projection, zoom, drag and slope checks. GCC Debug and Release builds and the camera, groups, lines, controls, teams, builders and range simulations passed.
