@@ -85,15 +85,15 @@ The Debug formation test used 600 ticks. Its median fell from 10.386 to 1.974 ms
 
 ## Workloads
 
-`sim` advances fixed 60 Hz ticks as fast as possible. `draw` freezes the simulation after 10 ticks, 55 for combat or 13,500 for battle. `play` runs one tick per draw. The optional `--orbit` rotates the strategic camera once during measurement. `startup` measures first-use and repeat draws without warmup.
+`sim` advances fixed 60 Hz ticks as fast as possible. `draw` freezes the simulation after 10 ticks, 55 for combat or 13,500 for battle. `play` runs one tick per draw. Before the 27 December population increase, full armies had 64 slots and the orders benchmark sent one formation per team. Compare past timings only with the matching workload. The optional `--orbit` rotates the strategic camera once during measurement. `startup` measures first-use and repeat draws without warmup.
 
 | Scene name | Workload |
 | --- | --- |
 | `base`, `close`, `fp` | Opening army viewed from strategic, close and infantry cameras |
-| `full`, `zoom` | Four 64-slot armies, viewed from afar or near the ground |
-| `orders`, `redirect` | Four formations receive new movement orders every 180 or 15 ticks respectively. The local army stays selected |
+| `full`, `zoom` | Four 128-slot armies, viewed from afar or near the ground |
+| `orders`, `redirect` | Eight formations of 64 or 63 fighters receive new movement orders every 180 or 15 ticks respectively. The first local squad stays selected |
 | `combat` | Two opposing pairs of armies deployed within fighting distance |
-| `fleet` | 240 extra vehicles split among jeeps, tanks, half-tracks and medics |
+| `fleet` | 496 extra vehicles split among jeeps, tanks, half-tracks and medics |
 | `walls`, `fort` | 670 structures including walls, wide and close cameras |
 | `blueprint` | A long diagonal ghost wall and placement grid in the fortified yard |
 | `bursts` | 64 synchronized building explosions |

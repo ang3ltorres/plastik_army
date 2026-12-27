@@ -1294,6 +1294,29 @@ static void LargeSquads(Game& game)
 	assert(bot.raid.units.Count()==Mission::squadLimit);
 	assert(bot.raid.units.words[2] || bot.raid.units.words[3]);
 	game.Draw();
+
+	// Exercise the same bit in all four words of the last team. A shift
+	// wrapping at 32 or 64 would give a different dozer the order.
+	m.SetParticipants(15);
+	auto gray = std::span(m.roster).last(Mission::teamSize);
+	for (unsigned i=4;i<gray.size();++i)
+	{
+		Recruitment recruit{};
+		if (i%32==31) recruit.vehicle = VehicleKind::Bulldozer;
+		if (i==32 || i==96) recruit.vehicle = VehicleKind::Truck;
+		const auto p = m.Ground({float(i%12)*7+48,0,float(i/12)*7-75},recruit.vehicle.has_value());
+		assert(m.Deploy(3,recruit,p,p)==&gray[i]);
+	}
+	const auto builders = UnitMask::One(63) | UnitMask::One(127);
+	assert(m.Build(3,{82,0,42},Structure::Barracks,false,builders));
+	assert(gray[127].work && gray[127].work==gray[63].work && !gray[31].work && !gray[95].work);
+	m.Dispatch(3,UnitMask::One(96),1,-1);
+	assert(gray[96].tank->haul.assigned==1 && !gray[32].tank->haul.assigned);
+	const int last = int(m.roster.size())-1;
+	assert(m.Escort(3,UnitMask::One(126),last) && gray[126].order.escort==last);
+	m.KillSelected(3,UnitMask::One(127));
+	game.MissionStep(1.f/60);
+	assert(!gray[127].enlisted && gray[126].order.escort==-1 && gray[63].work);
 }
 
 // A depot on the open floor of Test Range can afford several different
