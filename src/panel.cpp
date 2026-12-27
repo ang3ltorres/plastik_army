@@ -291,6 +291,10 @@ void Game::DrawPanel(const DrawContext& context)
 			map.structures[unsigned(type)].DrawUpgrade(context,plan.point,previewColor,facing,1,true);
 	}
 	const auto& army = m.armies[m.Side()];
+	// Spectator mode still has a local player slot, but no team.
+	const auto showHealth = [&](int side, int current, int maximum) {
+		return !m.Observing() && side==int(m.Side()) && current<maximum;
+	};
 	constexpr auto& colors = hudTeams;
 	const char* teams[]{"GREEN","TAN","BLUE","GRAY"};
 	const float width = Width(), mid = width/2;
@@ -358,13 +362,11 @@ void Game::DrawPanel(const DrawContext& context)
 			number(worker->work,1);
 			for (unsigned i=0;i<worker->buildQueue.size();++i) number(worker->buildQueue[i],i+2);
 		}
-		const auto enemy = PickBuilding(mouse,true);
-		for (std::size_t i=0;i<m.buildings.size();++i)
+		for (const auto& b : m.buildings)
 		{
-			const auto& b = m.buildings[i];
-			if (!b.Ready() || (b.health==b.MaxHealth() && enemy!=i && selectedBuilding!=i &&
-				!std::ranges::any_of(factories,[i](const auto* site){ return site->building==i; }))) continue;
+			if (!b.Ready() || !showHealth(b.side,b.health,b.MaxHealth())) continue;
 			const auto box = BuildingBox(b);
+			if (!box.width) continue;
 			const float w = std::max(24.f,box.width);
 			const float x = box.x+(box.width-w)*.5f;
 			rect(x,box.y-8,w,4,ink);
@@ -449,33 +451,20 @@ void Game::DrawPanel(const DrawContext& context)
 			if (u.soldier->team==team && (!u.tank || u.tank->Combat())) ++fighters;
 			if (u.selected && u.clinicGoal) ++wounded;
 			else if (u.selected && u.ammoGoal) ++rearming;
+			const int current = u.tank ? u.tank->armor : u.Actor().health;
+			const int maximum = u.tank ? u.tank->spec.armor : u.Actor().MaxHealth();
+			const bool damaged = showHealth(int(u.soldier->team),current,maximum);
+			const bool refill = u.refillUntil>m.ticks && u.soldier->team==team;
+			const bool collector = u.tank && u.tank->Collector();
+			if (!u.selected && !damaged && !refill && !collector && !u.pilot) continue;
 			const Color color = colors[unsigned(u.soldier->team)];
 			const auto position = u.Position();
 			const auto p = strategy.Project(position,width);
 			const float scale = strategy.Scale(position);
 			if (!scale) { if (u.selected) ++selected; continue; }
 			const float r = u.tank ? std::max(9.f,u.tank->spec.clearance*scale) : std::max(6.f,.75f*scale);
-			// At high zoom distances the infantry meshes are only a few pixels tall.
-			if (!u.tank && u.soldier->rank==Rank::Sarge)
-			{
-				rect(p.x-8,p.y-11,16,18,ink);
-				text(p.x,p.y-14,"S",u.soldier->team==Team(m.Side()) ? gold : color);
-			}
-			else if (!u.tank && zoom > 60)
-			{
-				rect(p.x-5,p.y-8,10,10,ink);
-				rect(p.x-3,p.y-6,6,6,color);
-			}
-			if (u.tank && zoom > 95)
-			{
-				// A marks the anti-air Half-track, X the explosive Dumdum.
-				static constexpr std::string_view badges[]{"T","J","H","P","D","U","M","A","X"};
-				static_assert(std::size(badges)==std::size(fleet));
-				rect(p.x-8,p.y-10,16,19,ink);
-				text(p.x,p.y-13,badges[unsigned(u.tank->kind)],color);
-			}
 			if (u.pilot) text(p.x,p.y-34,"FPS",color);
-			if (u.tank && u.tank->Collector())
+			if (collector)
 			{
 				const float fill = float(u.tank->cargo)/Tank::capacity;
 				rect(p.x-r,p.y-r-14,2*r,3,ink);
@@ -496,13 +485,16 @@ void Game::DrawPanel(const DrawContext& context)
 					rect(x-1,b,2,cap,paper);
 				}
 			}
-			const float hp = u.tank ? float(u.tank->armor)/float(u.tank->spec.armor) : float(u.Actor().health)/float(u.soldier->MaxHealth());
+			if (!damaged && !refill) continue;
 			// At low orbit angles a bar tied to the feet would cover the face.
 			const float top = u.tank ? p.y-r : std::min(p.y-r,strategy.Project(position+Vec3{0,2.04f,0},width).y);
-			const float bar = std::min(32.f,r);
-			rect(p.x-bar-1,top-11,2*bar+2,5,ink);
-			rect(p.x-bar,top-10,2*bar*hp,3,color);
-			if (u.refillUntil>m.ticks && u.soldier->team==Team(m.Side()))
+			if (damaged)
+			{
+				const float bar = std::min(32.f,r);
+				rect(p.x-bar-1,top-11,2*bar+2,5,ink);
+				rect(p.x-bar,top-10,2*bar*float(current)/float(maximum),3,color);
+			}
+			if (refill)
 			{
 				const float y = top-27+float(u.refillUntil-m.ticks)*.25f;
 				rect(p.x-8,y-2,16,11,ink);
@@ -918,6 +910,11 @@ void Game::DrawPanel(const DrawContext& context)
 		text(x,4,teams[i],colors[i]);
 		if (!hq.built) { text(x,26,"OUT",{159,167,168}); continue; }
 		const auto& base = m.buildings[hq.building];
+		if (!showHealth(base.side,base.health,base.MaxHealth()))
+		{
+			text(x,24,"Active",paper);
+			continue;
+		}
 		const float hp = float(base.health)/float(base.MaxHealth());
 		std::snprintf(buf,sizeof buf,"HQ %d%%",int(std::ceil(100*hp)));
 		text(x,24,buf,paper);

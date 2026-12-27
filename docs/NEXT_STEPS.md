@@ -2,6 +2,8 @@
 
 ## Start here
 
+During the next large battle, check squad visibility at maximum zoom without the unit type icons. Selection brackets should remain visible at full health. Switch teams with F1–F4 in debug mode and verify that damage bars follow the controlled team.
+
 For future spawn experiments, feed generated placements into `PlaceResource` in `src/resources.cpp` before collision registration. Preserve deterministic ordering across peers and equal value per corner. The current layouts load once at match start. Changing sources mid-match would also require updating Jolt, blocked cells and truck targeting. Repeat the Normal seed 123 Test Range battle with a longer cutoff to evaluate the doubled stock.
 
 The commander work is on `feat/respond-to-fire` in Plastik Army. The sibling simplegl checkout is on `main`. Check each working tree and recent history before editing. Keep the older local simplegl branches with private fixtures off the remote. See [the current commander guide](../AI.md) and [the development log](DEVELOPMENT_LOG.md) for the Conquest changes.

@@ -9,7 +9,7 @@ Four armies fight to keep the last HQ standing. Choose King of the Hill, A Hose 
 3. Select your bulldozer with **7**. Press **N**, check the ghost and build barracks on clear ground. Click the finished building to train troops. A garage adds tanks, jeeps and mobile repair. Leave a clear factory exit and a lane for trucks.
 4. Clear a supply route. Press **M** to see the center. On Hill the four ramps lead to collectible watches and gnomes. On Hose watch the two creek crossings. Infantry can wade through the water. Ground vehicles need a dry route and buildings need dry foundations.
 5. Select troops and right-click a rival on the top bar. That sends the group after its HQ. Cover your heavy weapons, destroy defensive guns and interrupt deliveries. In direct control the compass points to the nearest enemy HQ.
-6. The top bar shows HQ health and elapsed time. Each team has one 150 HP headquarters. Losing it eliminates that army and spills its PLASTIK. Keep yours standing and destroy all three enemy HQs to win. Simultaneous destruction of the last HQs is a draw.
+6. The top bar shows elapsed time and which teams remain. Health bars appear only for damaged units, vehicles and buildings on your team. Your HQ percentage appears on the top bar while it needs repairs. Each team has one 150 HP headquarters. Losing it eliminates that army and spills its PLASTIK. Keep yours standing and destroy all three enemy HQs to win. Simultaneous destruction of the last HQs is a draw.
 7. A solo match ends when you win or lose. Press Enter on the result screen to play again. Eliminated LAN players can watch surviving teams, including when the host is eliminated.
 
 ## Strategy controls

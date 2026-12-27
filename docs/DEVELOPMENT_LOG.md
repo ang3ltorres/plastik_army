@@ -891,3 +891,9 @@ Also ran three matches per remaining difficulty with seeds 123, 333 and 731. On 
 All 133 muted mission cases passed in GCC Release. Fourteen targeted mission cases also passed with GCC address and undefined-behavior sanitizers on the game objects. Leak detection was disabled. The eight-peer Test Range run passed again in Debug. In a four-minute replay of seed 123 every one-second CSV sample matched between Debug and Release. Another 120,000 random combinations, complements and differences matched the corresponding `std::bitset<128>` reference including iteration order. The full squad test covers the final team's highest roster index, including construction, truck orders, escorts and removal.
 
 Launched the rebuilt Debug executable muted under Xvfb, chose Test Range, transferred all four teams to the AI, took Green back, selected troops, possessed Sarge and exited through the menu. The 128-unit render fixture displayed 64 and 63 combat units on alternating Q selections, leaving the initial truck alone. The local comparison CSV in `build/outpost-ai/commander-results.csv` contains 184 team records, including the earlier ten control matches. It is a disposable build artifact. The screenshots used software rendering. LAN validation used loopback.
+
+## 2026-12-27 — Command view health bars
+
+Removed overhead unit type icons at every zoom. Only damaged members and buildings of the controlled team show health bars. The scoreboard reports Active or Out for other teams. Units with no visible indicators skip screen projection.
+
+GCC Debug and Release builds succeeded. The muted squads, teams and draw checks passed. Rendered a Test Range scene under Xvfb with two teams of infantry, tanks and barracks. Damaging only the opponent produced a byte-identical frame. Damaging the local team showed its bars and HQ percentage. Healing it restored the original frame exactly. All-AI spectator mode hid the bars for both damaged teams.
