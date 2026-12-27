@@ -22,7 +22,7 @@ simplegl::MeshData Puddle();
 class Map
 {
 public:
-	Map(simplegl::Renderer3D& renderer, const std::string& asset_directory, Battlefield level, unsigned seed);
+	Map(simplegl::Renderer3D& renderer, const AssetPaths& assets, Battlefield level, unsigned seed);
 
 	[[nodiscard]] simplegl::PhysicsWorld& Physics() noexcept { return physics; }
 	[[nodiscard]] std::span<const std::unique_ptr<WorldEntity>> Entities() const noexcept { return entities; }

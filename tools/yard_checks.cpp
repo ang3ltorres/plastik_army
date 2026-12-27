@@ -4622,7 +4622,7 @@ static void Audio(Game& game)
 	simplegl::AudioEngine offline({.device=false});
 	auto& bank = game.battlefield;
 	assert(!bank.enabled);
-	bank.Load(offline,std::string(SDL_GetBasePath())+"assets/");
+	game.LoadAudio(offline);
 	const auto check = [&](simplegl::Sound& sound, bool audible=true) {
 		assert(sound && sound.duration_seconds()>.1);
 		std::array<float,4096> samples;
@@ -4642,7 +4642,8 @@ static void Audio(Game& game)
 	};
 	for (auto& track : bank.clips) { check(track.clear[0]); check(track.muffled[0]); }
 	for (auto& track : bank.voices) check(track);
-	game.music = offline.load_sound((std::string(SDL_GetBasePath())+"assets/rts_grunt_move-0.wav").c_str());
+	for (auto& track : game.impacts) check(track.clear[0]);
+	for (auto& track : game.hurts) check(track.clear[0]);
 	for (int gain : {0,100})
 	{
 		game.session.volume = {gain,100-gain};

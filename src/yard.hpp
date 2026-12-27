@@ -1,5 +1,6 @@
 #pragma once
 
+#include "assets.hpp"
 #include "world.hpp"
 
 #include <simplegl/height_field.hpp>
@@ -59,7 +60,7 @@ struct Yard
 	Yard(simplegl::Renderer3D& renderer, simplegl::GltfScene scene, Battlefield level);
 	std::array<simplegl::Vec3,4> homes{};
 	float waterline = -std::numeric_limits<float>::infinity();
-	void LoadResources(simplegl::Renderer3D& renderer, const std::string& directory, Battlefield level);
+	void LoadResources(simplegl::Renderer3D& renderer, const AssetPaths& assets, Battlefield level);
 	void AddColliders(simplegl::PhysicsWorld& physics);
 	void Draw(const DrawContext& context) const;
 	void Block(NavigationGrid& grid, float margin) const;

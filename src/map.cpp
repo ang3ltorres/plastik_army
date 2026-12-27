@@ -43,37 +43,37 @@ static simplegl::MeshData make_unit_cube()
 	return cube;
 }
 
-Map::Map(simplegl::Renderer3D& renderer, const std::string& assets, Battlefield level, unsigned seed) :
-	ordnance(renderer,assets),
-	yard(renderer, simplegl::load_gltf_scene((assets+battlefields[unsigned(level)].asset+".glb").c_str(),
+Map::Map(simplegl::Renderer3D& renderer, const AssetPaths& assets, Battlefield level, unsigned seed) :
+	ordnance(renderer,assets.models),
+	yard(renderer, simplegl::load_gltf_scene((assets.maps+battlefields[unsigned(level)].asset+".glb").c_str(),
 		{.load_normals=true,.load_textures=true}),level),
 	// Allow simultaneous ten-part ragdolls for all four armies plus buildings.
 	physics(4096u, yard.field.mesh()),
 	navigation(yard.field, {-yard.extent,0,-yard.extent},int(yard.extent)+1,int(yard.extent)+1,2.f),
 	cube(renderer.create_mesh(make_unit_cube())),
-	soldier(renderer,assets),
-	tank(renderer, (assets + "tank.glb").c_str(),VehicleKind::Tank)
+	soldier(renderer,assets.models),
+	tank(renderer, (assets.models + "tank.glb").c_str(),VehicleKind::Tank)
 {
 	if (level==Battlefield::Hill)
 		for (unsigned i=0;i<yard.homes.size();++i) yard.homes[i] = Front(Inward(i))*-130;
 	// Use the shared match seed before deploying a single unit. Late LAN
 	// joiners reconstruct the same four starts without consuming gameplay RNG.
 	std::shuffle(starts.begin(),starts.end(),std::mt19937(seed));
-	yard.LoadResources(renderer,assets+"resources/",level);
+	yard.LoadResources(renderer,assets,level);
 	yard.AddColliders(physics);
 	for (unsigned i=0;i<blobs.size();++i)
 	{
-		auto data = simplegl::load_gltf((assets+"salvage.glb").c_str(),
+		auto data = simplegl::load_gltf((assets.models+"salvage.glb").c_str(),
 			{.load_normals=true,.load_textures=true,.root_node="blob"+std::to_string(i+2)});
 		blobs[i] = CreateTeamMesh(renderer,data);
 	}
 	for (auto& box : yard.scenery) navigation.Block(box.center,box.half,1.1f);
 	ring = renderer.create_mesh(RangeRing());
 	puddle = renderer.create_mesh(Puddle());
-	auto trap = simplegl::load_gltf((assets+"mine.glb").c_str(),{.load_normals=true,.load_textures=true});
+	auto trap = simplegl::load_gltf((assets.models+"mine.glb").c_str(),{.load_normals=true,.load_textures=true});
 	mine = CreateTeamMesh(renderer,trap);
-	auto& jeep = models[0].emplace(renderer,(assets+"jeep.glb").c_str(),VehicleKind::Jeep);
-	const auto helicopter = assets+"huey.glb";
+	auto& jeep = models[0].emplace(renderer,(assets.models+"jeep.glb").c_str(),VehicleKind::Jeep);
+	const auto helicopter = assets.models+"huey.glb";
 	auto& huey = models[1].emplace(renderer,helicopter.c_str(),VehicleKind::Huey);
 	auto gun = simplegl::load_gltf(helicopter.c_str(),{.load_normals=true,.load_textures=true,.root_node="gun"});
 	huey.chinGun = CreateTeamMesh(renderer,gun);
@@ -83,16 +83,16 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets, Battlefield 
 	huey.cannon_rest = simplegl::translation(huey.turret_pivot);
 	huey.cannon_pivot = {};
 	huey.muzzle = {0,0,gun.bounds.min.z};
-	auto& plane = models[2].emplace(renderer,(assets+"plane.glb").c_str(),VehicleKind::Plane);
+	auto& plane = models[2].emplace(renderer,(assets.models+"plane.glb").c_str(),VehicleKind::Plane);
 	// The blade pointing along +X gives the full swept radius. A static
 	// bounding box around the three blades would be offset from the hub.
 	plane.turret_center.x = 0;
 	plane.turret_half_extent.x = plane.turret_half_extent.y = plane.bounds[1].max.x;
-	models[3].emplace(renderer,(assets+"bulldozer.glb").c_str(),VehicleKind::Bulldozer);
-	models[4].emplace(renderer,(assets+"dumptruck.glb").c_str(),VehicleKind::Truck);
-	models[5].emplace(renderer,(assets+"medic.glb").c_str(),VehicleKind::Medic);
-	models[6].emplace(renderer,(assets+"halftrack.glb").c_str(),VehicleKind::Halftrack);
-	auto& robot = models[7].emplace(renderer,(assets+"dumdum.glb").c_str(),VehicleKind::Dumdum);
+	models[3].emplace(renderer,(assets.models+"bulldozer.glb").c_str(),VehicleKind::Bulldozer);
+	models[4].emplace(renderer,(assets.models+"dumptruck.glb").c_str(),VehicleKind::Truck);
+	models[5].emplace(renderer,(assets.models+"medic.glb").c_str(),VehicleKind::Medic);
+	models[6].emplace(renderer,(assets.models+"halftrack.glb").c_str(),VehicleKind::Halftrack);
+	auto& robot = models[7].emplace(renderer,(assets.models+"dumdum.glb").c_str(),VehicleKind::Dumdum);
 	// Its hull begins at the hips. Include the boots in the collision volume.
 	const float leg = robot.bounds[0].min.y*.5f;
 	robot.hull_center.y -= leg;
@@ -103,12 +103,12 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets, Battlefield 
 	jeep.hull_center.y -= trim;
 	jeep.half_extent.y -= trim;
 	const auto load = [&](Structure type, const char* file) {
-		structures[unsigned(type)].Load(renderer,assets+file,type);
+		structures[unsigned(type)].Load(renderer,assets.models+file,type);
 	};
 	load(Structure::Clinic,"clinic.glb");
 	load(Structure::AmmoTent,"ammo_tent.glb");
-	LoadWalls(renderer,assets+"wall.glb");
-	LoadDoor(renderer,assets+"door.glb");
+	LoadWalls(renderer,assets.models+"wall.glb");
+	LoadDoor(renderer,assets.models+"door.glb");
 	load(Structure::Tower,"guard_tower.glb");
 	load(Structure::Pillbox,"pillbox.glb");
 	load(Structure::Turret,"turret.glb");
@@ -119,7 +119,7 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets, Battlefield 
 	load(Structure::Airfield,"airfield.glb");
 	for (auto type : {Structure::Barracks,Structure::Garage})
 	{
-		auto attachment = simplegl::load_gltf((assets+"upgrades.glb").c_str(),
+		auto attachment = simplegl::load_gltf((assets.models+"upgrades.glb").c_str(),
 			{.load_normals=true,.load_textures=true,.root_node=type==Structure::Garage ? "garage" : "barracks"});
 		auto& model = structures[unsigned(type)];
 		model.upgradeBounds = attachment.bounds;

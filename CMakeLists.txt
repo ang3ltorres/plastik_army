@@ -100,80 +100,66 @@ foreach(config IN LISTS CMAKE_CONFIGURATION_TYPES CMAKE_BUILD_TYPE)
     endif()
 endforeach()
 
-set(game_assets hill.glb hose.glb
-    resources/hill.txt resources/hose.txt
-    resources/watergun.glb resources/megarobo.glb resources/walkietalkie.glb
-    resources/dogbowl.glb resources/battery.glb resources/watch.glb
-    resources/watchdigital.glb resources/gnome.glb resources/lamp.glb
-    attack.flac sfx_gunshot.wav sfx_019.wav army_rust.ttf comic.ttf tank.glb
+# Only reviewed runtime files belong in the build. Extraction is an offline step.
+set(models
+    watergun.glb megarobo.glb walkietalkie.glb dogbowl.glb battery.glb
+    watch.glb watchdigital.glb gnome.glb lamp.glb
     unit_grunt.glb unit_grenadier.glb unit_minesweeper.glb unit_bazooka.glb
     unit_machinegunner.glb unit_sniper.glb unit_mortar.glb unit_sarge.glb unit_scorch.glb
-    clinic.glb ammo_tent.glb
-    ordnance.glb mine.glb salvage.glb wall.glb hq.glb turret.glb pillbox.glb guard_tower.glb generator.glb bulldozer.glb dumptruck.glb medic.glb barracks.glb garage.glb airfield.glb huey.glb plane.glb jeep.glb
-    halftrack.glb dumdum.glb upgrades.glb)
+    tank.glb bulldozer.glb dumptruck.glb medic.glb huey.glb plane.glb jeep.glb
+    halftrack.glb dumdum.glb
+    clinic.glb ammo_tent.glb wall.glb door.glb hq.glb turret.glb pillbox.glb
+    guard_tower.glb generator.glb barracks.glb garage.glb airfield.glb upgrades.glb
+    ordnance.glb mine.glb salvage.glb)
+list(TRANSFORM models PREPEND "models/")
+set(game_assets ${models}
+    maps/hill.glb maps/hose.glb maps/hill.txt maps/hose.txt maps/range.txt
+    fonts/army_rust.ttf fonts/comic.ttf
+    music/attack.flac sound/sfx_gunshot.wav sound/sfx_019.wav)
 foreach(sound largebuilding_death smallbuilding_death dumdum_explosion
     dumptruck_collect unload_plastic barracks_finish tank_death mine-construct mine_spotted
     tank_fire bazooka_fire mortar_fire mortar_exp chopper_fire machinegun_fire sarge_fire sniper_fire flame_fire
     grunt_move-0 grunt_move-1 grunt_attack-0 grunt_attack-1 sarge_move-0 sarge_attack-1 scorch_move-0 scorch_attack-0
     dumptruck_move-1 bulldozer_move-0 tank_move-1
     bulldozer_attacked-0 dumptruck_attacked-0 baseunderattack)
-    list(APPEND game_assets "rts_${sound}.wav")
+    list(APPEND game_assets "sound/rts_${sound}.wav")
 endforeach()
 foreach(variant 01 02 03)
-    list(APPEND game_assets "sfx_bullet_impact_${variant}.wav" "sfx_armymen_hurt_${variant}.wav")
+    list(APPEND game_assets "sound/sfx_bullet_impact_${variant}.wav" "sound/sfx_armymen_hurt_${variant}.wav")
 endforeach()
 # The original test field has no dependency on the private map conversions.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
-set(range_asset "${game_runtime_dir}/assets/range.glb")
+set(runtime_assets "${game_runtime_dir}/assets")
+set(range_asset "${runtime_assets}/maps/range.glb")
 add_custom_command(
     OUTPUT "${range_asset}"
-    COMMAND ${CMAKE_COMMAND} -E make_directory "${game_runtime_dir}/assets"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${runtime_assets}/maps"
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/range.py" "${range_asset}"
     DEPENDS tools/range.py
     COMMENT "Building Test Range"
     VERBATIM
 )
-set(resource_dir "${game_runtime_dir}/assets/resources")
+set(model_dir "${runtime_assets}/models")
 set(toys brick robot racer die tokens handheld)
-list(TRANSFORM toys PREPEND "${resource_dir}/")
+list(TRANSFORM toys PREPEND "${model_dir}/")
 list(TRANSFORM toys APPEND ".glb")
 add_custom_command(
     OUTPUT ${toys}
-    COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/toys.py" "${resource_dir}"
+    COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/toys.py" "${model_dir}"
     DEPENDS tools/toys.py tools/range.py
     COMMENT "Building collectible toys"
     VERBATIM
 )
-add_custom_command(
-    OUTPUT "${resource_dir}/range.txt"
-    COMMAND ${CMAKE_COMMAND} -E make_directory "${resource_dir}"
-    COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_CURRENT_SOURCE_DIR}/data/range.txt" "${resource_dir}/range.txt"
-    DEPENDS data/range.txt
-    VERBATIM
-)
-set(staged_assets "${range_asset}" ${toys} "${resource_dir}/range.txt")
-# Prefer the editable GLB. The offline converter can also build it from
-# the local crate texture using the same tooling as the other RTS assets.
-if(EXISTS "${PLASTIK_ASSET_DIR}/door.glb")
-    list(APPEND game_assets door.glb)
-else()
-    set(extracted "${PLASTIK_ASSET_DIR}/ripp/army_men_rts/extracted")
-    set(door_asset "${game_runtime_dir}/assets/door.glb")
-    add_custom_command(
-        OUTPUT "${door_asset}"
-        COMMAND ${CMAKE_COMMAND} -E make_directory "${game_runtime_dir}/assets"
-        COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/door.py" "${door_asset}" "${extracted}"
-        DEPENDS tools/door.py tools/rts_assets.py "${extracted}/base.x/objects/army/art/props/army_crate.tga"
-        VERBATIM
-    )
-    list(APPEND staged_assets "${door_asset}")
-endif()
+set(staged_assets "${range_asset}" ${toys})
 foreach(asset IN LISTS game_assets)
     set(source "${PLASTIK_ASSET_DIR}/${asset}")
+    if(asset STREQUAL "maps/range.txt" AND NOT EXISTS "${source}")
+        set(source "${CMAKE_CURRENT_SOURCE_DIR}/data/range.txt")
+    endif()
     if(NOT EXISTS "${source}")
         message(FATAL_ERROR "Missing private asset ${source}. See docs/TESTING.md.")
     endif()
-    set(destination "${game_runtime_dir}/assets/${asset}")
+    set(destination "${runtime_assets}/${asset}")
     get_filename_component(destination_dir "${destination}" DIRECTORY)
     add_custom_command(
         OUTPUT "${destination}"

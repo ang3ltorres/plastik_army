@@ -1,6 +1,7 @@
 #pragma once
 
 #include "armymen.hpp"
+#include "assets.hpp"
 #include "camera.hpp"
 #include "debug_menu.hpp"
 #include "map.hpp"
@@ -48,6 +49,7 @@ struct GameSession
 	Difficulty difficulty = Difficulty::Normal;
 	simplegl::Renderer renderer;
 	SDL_Window* window;
+	const AssetPaths assets;
 	HudFont label, heading;
 };
 
@@ -59,6 +61,7 @@ public:
 	void OpenPause();
 	void PauseEvent(const SDL_Event& event);
 	void DrawPause();
+	void LoadAudio(simplegl::AudioEngine& audio);
 	void ApplyVolume();
 	bool pauseOpen{}, blockFire{}, disconnect{}, exitRequested{};
 	int pauseRow{}, slider{};

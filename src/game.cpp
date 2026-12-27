@@ -14,17 +14,13 @@
 
 static constexpr double physics_step = 1.0 / simplegl::PhysicsWorld::ticks_per_second;
 
-static std::string asset_directory()
-{
-	return std::string(SDL_GetBasePath()) + "assets/";
-}
-
 GameSession::GameSession(const MultiplayerOptions& options, bool muted) :
 	multiplayer(options), coop(options.coop), mute(muted),
 	renderer({.title = "Plastik Army", .size = {960, 640}, .batch_capacity = 1024, .depth_buffer = true}),
 	window(SDL_GetWindowFromID(renderer.window_id())),
-	label{asset_directory(),19,1,{},{}},
-	heading{asset_directory(),28,1,{},{}}
+	assets(std::string(SDL_GetBasePath())+"assets/"),
+	label{assets.fonts,19,1,{},{}},
+	heading{assets.fonts,28,1,{},{}}
 {
 	if (multiplayer.Online()) page = Page::Briefing;
 	SDL_SetWindowRelativeMouseMode(window,false);
@@ -32,7 +28,7 @@ GameSession::GameSession(const MultiplayerOptions& options, bool muted) :
 
 Game::Game(GameSession& host) :
 	session(host), multiplayer(host.multiplayer), renderer(host.renderer), scene(renderer),
-	map(scene,asset_directory(),host.level,multiplayer.seed),
+	map(scene,host.assets,host.level,multiplayer.seed),
 	minimap(renderer,scene,map.yard),
 	mission(map,multiplayer.Online() ? Multiplayer::capacity : 1),
 	label(host.label), hud_font(host.heading), window(host.window)
@@ -51,16 +47,22 @@ Game::Game(GameSession& host) :
 	if (host.mute) return;
 	// The loaded sound keeps the audio engine state alive after setup.
 	simplegl::AudioEngine audio;
-	battlefield.Load(audio,asset_directory());
+	LoadAudio(audio);
+	ApplyVolume();
+	music.play();
+}
+
+void Game::LoadAudio(simplegl::AudioEngine& audio)
+{
+	const auto& directory = session.assets.sound;
+	battlefield.Load(audio,directory);
 	for (unsigned i = 0; i < Impact::variants; ++i)
 	{
 		const auto suffix = std::to_string(i + 1) + ".wav";
-		impacts[i].Load(audio, (asset_directory() + "sfx_bullet_impact_0" + suffix).c_str(), 8);
-		hurts[i].Load(audio, (asset_directory() + "sfx_armymen_hurt_0" + suffix).c_str(), 8);
+		impacts[i].Load(audio, (directory + "sfx_bullet_impact_0" + suffix).c_str(), 8);
+		hurts[i].Load(audio, (directory + "sfx_armymen_hurt_0" + suffix).c_str(), 8);
 	}
-	music = audio.load_sound((asset_directory() + "attack.flac").c_str(), {.streaming = true, .looping = true});
-	ApplyVolume();
-	music.play();
+	music = audio.load_sound((session.assets.music + "attack.flac").c_str(), {.streaming = true, .looping = true});
 }
 
 void Game::Run()

@@ -71,4 +71,4 @@ if __name__=='__main__':
     from rts_assets import Mesh
     assets = Path(__file__).resolve().parents[1]/'assets'
     extracted = Path(sys.argv[2]) if len(sys.argv)>2 else assets/'ripp/army_men_rts/extracted'
-    export_door(Mesh(), extracted, Path(sys.argv[1]) if len(sys.argv)>1 else assets/'door.glb')
+    export_door(Mesh(), extracted, Path(sys.argv[1]) if len(sys.argv)>1 else assets/'models/door.glb')

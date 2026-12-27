@@ -31,9 +31,9 @@ static void PlaceResource(Yard& yard, simplegl::Renderer3D& renderer, const std:
 
 // Layout order defines stable, one-based hauling targets. Keep placement
 // independent of the static GLB and upload each requested model only once.
-void Yard::LoadResources(simplegl::Renderer3D& renderer, const std::string& directory, Battlefield level)
+void Yard::LoadResources(simplegl::Renderer3D& renderer, const AssetPaths& assets, Battlefield level)
 {
-	const auto path = directory+battlefields[unsigned(level)].asset+".txt";
+	const auto path = assets.maps+battlefields[unsigned(level)].asset+".txt";
 	std::ifstream layout(path);
 	if (!layout) throw std::runtime_error("Missing resource layout " + path);
 	std::string line;
@@ -52,7 +52,7 @@ void Yard::LoadResources(simplegl::Renderer3D& renderer, const std::string& dire
 			name.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_")!=std::string::npos)
 			throw std::runtime_error("Invalid resource in " + path + " at line " + std::to_string(row));
 
-		PlaceResource(*this,renderer,directory,name,position,yaw,stock);
+		PlaceResource(*this,renderer,assets.models,name,position,yaw,stock);
 	}
 	if (layout.bad()) throw std::runtime_error("Could not read resource layout " + path);
 }
