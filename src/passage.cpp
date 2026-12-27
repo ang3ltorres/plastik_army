@@ -109,6 +109,7 @@ void Mission::AdvancePassage(SquadMember& member)
 			{
 				auto& force = armies[unsigned(b.side)];
 				b.delivered += truck.cargo;
+				b.lastDelivery = ticks;
 				force.plastik += truck.cargo;
 				force.delivered += truck.cargo;
 				++force.trips;

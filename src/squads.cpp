@@ -194,11 +194,10 @@ static int FlankingRoad(Mission& m, unsigned side, unsigned enemy, const Command
 }
 
 static RaidOrder DirectRaid(Mission& m, Commander& bot, unsigned side, const ArmyReport& report,
-	const Strategy& plan, int age)
+	const Strategy& plan, int age, Squad availableUnits, int guards)
 {
 	auto& raid = bot.raid;
-	const int available = std::popcount(report.ready);
-	ReviewRaid(m,bot,side,report,plan);
+	const int available = std::popcount(availableUnits);
 	const auto assembly = [&](unsigned enemy) {
 		if (bot.rally.road>=0) return m.Ground(m.map.Home(unsigned(bot.rally.road))*.82f,true,Access(Team(side)));
 		const auto home = m.map.Home(side);
@@ -229,8 +228,6 @@ static RaidOrder DirectRaid(Mission& m, Commander& bot, unsigned side, const Arm
 	if (raid.enemy<0)
 	{
 		const bool regroup = bot.rally.Active(m.ticks);
-		const int keep = regroup || bot.watch.Recent(m.ticks) || report.NeedsEscort(m.armies[side].plastik) ? 2 : 1;
-		const int guards = std::max(keep,plan.garrison-report.flanks[0].tower-report.flanks[1].tower);
 		const int minimum = regroup ? bot.rally.minimum : plan.assault;
 		if (report.invaders || bot.watch.Holding(m.ticks) || m.ticks<raid.next ||
 			age<plan.advance || available<minimum+guards) return {};
@@ -241,8 +238,8 @@ static RaidOrder DirectRaid(Mission& m, Commander& bot, unsigned side, const Arm
 		const auto point = assembly(enemy);
 		// Leave the home guard behind without stranding the only mortar
 		// at its factory when the next wave needs it to outrange towers.
-		const auto support = Closest(m,side,report.mortars,1,point);
-		raid.units = support | Closest(m,side,report.ready & ~support,available-guards-std::popcount(support),point);
+		const auto support = Closest(m,side,report.mortars & availableUnits,1,point);
+		raid.units = support | Closest(m,side,availableUnits & ~support,available-guards-std::popcount(support),point);
 		raid.strength = std::popcount(raid.units);
 		raid.initialHealth = m.buildings[m.armies[enemy].Headquarters().building].health;
 		bot.rally.until = 0;
@@ -285,22 +282,31 @@ static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy
 	const bool threatened = report.threat>=0;
 	const auto escort = m.Stock(report.escort);
 	const int combatants = std::popcount(report.ready);
-	const auto raid = DirectRaid(m,bot,side,report,plan,age);
-	const auto convoy = ScreenTruck(m,side,report,report.ready & ~bot.raid.units);
-	const Squad local = report.ready & ~(bot.raid.units | convoy);
+	ReviewRaid(m,bot,side,report,plan);
+	const bool regroup = bot.rally.Active(m.ticks);
+	const bool escorting = report.NeedsEscort(m.armies[side].plastik);
+	const int keep = regroup || bot.watch.Recent(m.ticks) || escorting ? 2 : 1;
+	const int homeGuard = std::max(keep,plan.garrison-report.flanks[0].tower-report.flanks[1].tower);
+
+	// Staff productive depots before launching a wave. Keep the attack
+	// threshold intact and leave room for the last truck's escort.
+	const Squad reserves = report.ready & ~bot.raid.units;
+	const int spare = std::popcount(reserves)-homeGuard-int(escorting);
+	int budget = std::min(spare,(combatants+1)/5);
+	if (threatened || bot.watch.Holding(m.ticks)) budget = 0;
+	else if (bot.raid.enemy<0 && m.ticks>=bot.raid.next && age>=plan.advance)
+	{
+		const int minimum = regroup ? bot.rally.minimum : plan.assault;
+		if (spare>=minimum) budget = std::min(budget,spare-minimum);
+	}
+	const auto posts = GuardOutposts(m,bot,side,report,reserves,budget);
+	const auto raid = DirectRaid(m,bot,side,report,plan,age,report.ready & ~posts,homeGuard);
+	const auto convoy = ScreenTruck(m,side,report,report.ready & ~(bot.raid.units | posts));
+	const Squad local = report.ready & ~(bot.raid.units | convoy | posts);
 	const int available = std::popcount(local);
 	const bool protect = !threatened && !bot.rally.Active(m.ticks) && escort.amount && available>2;
 	const int defend = threatened ? std::min(available,report.invaders*2+1) : std::min(available,plan.garrison);
 	const auto guards = Closest(m,side,local,defend,threatened ? m.Position(report.threat) : home);
-	// Leave nearby reinforcements to guard a working outpost between
-	// assaults. Home guards and the last truck's escort have first call.
-	Vec3 outpost{};
-	Squad screen = 0;
-	if (report.forwardBarracks && !threatened && !bot.watch.Holding(m.ticks))
-	{
-		outpost = m.armies[side].sites[*report.forwardBarracks].yard;
-		screen = Closest(m,side,local & ~guards,2,outpost);
-	}
 	int line = 0, wing = 0, base = 0;
 	for (unsigned slot=0;slot<Mission::squad;++slot)
 	{
@@ -335,7 +341,7 @@ static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy
 			continue;
 		}
 		const auto bit = Squad{1}<<slot;
-		if ((convoy | bot.contact.units) & bit) continue;
+		if ((convoy | bot.contact.units | posts) & bit) continue;
 		const bool raiding = (bot.raid.units & bit)!=0;
 		const bool guard = (guards & bit)!=0;
 		const int count = raiding ? wing++ : guard ? base++ : line++;
@@ -358,8 +364,6 @@ static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy
 		{
 			anchor = escort.point;
 		}
-		else if ((screen & bit) && GroundDistance(outpost,u.Position())<64)
-			anchor = outpost;
 		else
 			anchor = home+f*((guard ? 22.f : 32.f)+float(count/8)*5);
 		// Heavy weapons keep hitting the objective while small arms screen

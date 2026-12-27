@@ -19,6 +19,15 @@ struct Commander
 		int enemy = -1, gather{}, end{}, next{};
 		int strength{}, initialHealth{};
 	} raid;
+	// Shortlist by stable depot index. A survivor can change posts without
+	// becoming part of the next assault while travelling between them.
+	struct Post
+	{
+		int depot = -1;
+		std::uint64_t units{};
+	};
+	static constexpr unsigned maxPosts = 3;
+	std::array<Post,maxPosts> posts{};
 	struct Rally
 	{
 		int minimum{}, until{}, failures{}, enemy = -1;

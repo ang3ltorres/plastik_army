@@ -841,6 +841,7 @@ void Mission::Eliminate(unsigned side)
 	auto& force = armies[side];
 	force.eliminated = true;
 	commanders[side].contact = {};
+	commanders[side].posts = {};
 	for (auto& bot : commanders)
 		if (bot.contact.enemy==int(side)) bot.contact = {};
 	const auto tint = TeamColor(Team(side));

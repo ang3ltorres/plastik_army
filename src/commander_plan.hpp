@@ -108,5 +108,7 @@ bool RecoverBudget(Mission& m, unsigned side, int need, int slots, bool releaseS
 bool RestoreExit(Mission& m, unsigned side, const ArmyReport& report, ExitPlan& exit);
 void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strategy& plan, ArmyReport& report, int age);
 void TrainForces(Mission& m, Commander& bot, unsigned side, const Strategy& plan, ArmyReport& report, int age, int reserve);
+std::uint64_t GuardOutposts(Mission& m, Commander& bot, unsigned side, const ArmyReport& report,
+	std::uint64_t reserves, int budget);
 void CommandSquads(Mission& m, Commander& bot, unsigned side, const Strategy& plan,
 	const ArmyReport& report, const ExitPlan& exit, int age);

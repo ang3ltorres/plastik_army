@@ -167,6 +167,7 @@ void Mission::SetParticipants(unsigned mask)
 		const auto slots = Slots(side);
 		if ((previous & slots) || !Human(side)) continue;
 		commanders[side].raid = {};
+		commanders[side].posts = {};
 		commanders[side].rally = {};
 		commanders[side].watch = {};
 		commanders[side].contact = {};
@@ -1317,9 +1318,12 @@ void Mission::Casualty(unsigned id)
 	auto& member = roster[id];
 	auto& unit = *member.soldier;
 	auto& force = armies[id/squad];
-	// A later recruit reusing this slot has no part in the original raid.
-	commanders[id/squad].raid.units &= ~(std::uint64_t{1}<<(id%squad));
-	commanders[id/squad].contact.units &= ~(std::uint64_t{1}<<(id%squad));
+	// A later recruit reusing this slot must not inherit its assignment.
+	auto& bot = commanders[id/squad];
+	const auto keep = ~(std::uint64_t{1}<<(id%squad));
+	bot.raid.units &= keep;
+	bot.contact.units &= keep;
+	for (auto& post : bot.posts) post.units &= keep;
 	auto* tank = member.tank;
 	Leave(member);
 	const bool passenger = member.Passenger();

@@ -32,6 +32,8 @@ An empty truck hit on the road can turn back. The commander ignores the abandone
 6. [Outpost planning](src/outposts.cpp) looks for working forward depots when the home garrison is secure. A tower covers the likely approach. A barracks becomes worthwhile after two full loads if it saves a substantial march to a surviving rival. Busy outposts can add ammunition tents.
 7. [Recruitment](src/recruitment.cpp) buys upgrades, fills gaps and runs extra production lines when income allows. [Squad orders](src/squads.cpp) leave guards, escort collectors and gather the attackers before advancing. A failed wave can retreat and wait for reinforcements. The next column can meet at a forward barracks or use a fallen base to approach from the side.
 
+[Garrisons](src/garrison.cpp) reserve available ground troops at up to three outposts before choosing a new attack. A truck on the way in, a delivery in the past 65 seconds or a working field barracks can justify the assignment. Nearby enemies change the direction of the watch. Guards can return to HQ, move to another site or leave for treatment.
+
 Navigation uses [shared distance fields](src/ai.cpp) on separate infantry and vehicle grids. Each grid represents a single walkable surface per horizontal cell. A new map needs reachable HQs, working factory exits and room for loaded trucks to reach and leave each depot. The [yard checks](tools/yard_checks.cpp) cover the four Hill approaches, all 56 Hose and 96 Test Range truck routes, removable pickups and door access.
 
 ## Reproducing a battle

@@ -1207,6 +1207,89 @@ static void ContactRules(Game& game)
 	assert(bot.contact.enemy<0 && !bot.contact.units);
 }
 
+// Two working depots without factories need a watch even during a raid.
+// This fixture uses Test Range, so no unit at HQ can defend either by accident.
+static void Garrison(Game& game)
+{
+	auto& m = game.mission;
+	assert(game.session.level==Battlefield::Range);
+	Plastik ledger(m);
+	m.SetParticipants(0);
+	auto& bot = m.commanders[0];
+	auto& army = m.armies[0];
+	m.armies[1].plastik -= 300;
+	army.plastik += 300;
+	const auto build = [&](Vec3 point) {
+		m.Construct(0,Structure::Depot,point);
+		army.plastik -= Cost(Structure::Depot);
+		auto& depot = m.buildings.back();
+		depot.delivered = Tank::capacity;
+		depot.lastDelivery = m.ticks;
+		return int(m.buildings.size()-1);
+	};
+	const auto first = build({-80,0,40});
+	const auto second = build({80,0,40});
+	m.RefreshRoutes();
+	const auto home = m.map.Home(0);
+	for (int i=0;i<8;++i)
+		PaidUnit(m,0,{},m.Ground(home+Vec3{float(i*2-8),0,22}));
+	for (auto depot : {first,second})
+		PaidUnit(m,0,{},m.Ground(m.buildings[unsigned(depot)].point+Vec3{0,0,20}));
+	ledger.Check(m);
+
+	const Strategy plan{4,4,14,18,48,114,3,20,3,80,6};
+	const auto command = [&] {
+		bot.nextSquads = 0;
+		CommandSquads(m,bot,0,plan,ArmyReport(m,0),{},180);
+	};
+	const auto guards = [&](int index) {
+		for (const auto& post : bot.posts) if (post.depot==index) return post.units;
+		return std::uint64_t{};
+	};
+	command();
+	assert(std::popcount(bot.raid.units)>=plan.assault);
+	const auto a = guards(first), b = guards(second);
+	assert(std::has_single_bit(a) && std::has_single_bit(b) && !(a&b) && !((a|b)&(bot.raid.units|1)));
+	for (auto depot : {first,second})
+	{
+		const auto& sentry = m.roster[unsigned(std::countr_zero(guards(depot)))];
+		assert(GroundDistance(sentry.order.goal,m.buildings[unsigned(depot)].point)<25);
+	}
+	command();
+	assert(guards(first)==a && guards(second)==b);
+	// A guard on a medical detour is free to get treatment. Use a
+	// replacement immediately and leave the advancing wave intact.
+	const auto raid = bot.raid.units;
+	PaidUnit(m,0,{},m.Ground(home+Vec3{24,0,22}));
+	const auto injury = unsigned(std::countr_zero(a));
+	auto& hurt = m.roster[injury];
+	hurt.clinicGoal = home;
+	command();
+	assert(guards(first) && !(guards(first)&a) && guards(second)==b && bot.raid.units==raid);
+	hurt.clinicGoal.reset();
+
+	// A stale site releases its squad while the active one stays covered.
+	m.ticks += 70*60;
+	m.buildings[unsigned(second)].lastDelivery = m.ticks;
+	command();
+	assert(!guards(first) && guards(second));
+	m.DamageBuilding(unsigned(second),1000);
+	command();
+	assert(!guards(second));
+	m.buildings[unsigned(first)].lastDelivery = m.ticks;
+	command();
+	assert(guards(first));
+	bot.UnderAttack(m.ticks,0,false);
+	command();
+	assert(!guards(first));
+	bot.watch = {};
+	command();
+	assert(guards(first));
+	m.SetParticipants(1);
+	assert(!guards(first) && !bot.raid.units);
+	ledger.Check(m);
+}
+
 bool CommanderCheck(Game& game, std::string_view name)
 {
 	if (name=="ambush" || name=="relocate") Ambush(game,name=="relocate");
@@ -1217,6 +1300,7 @@ bool CommanderCheck(Game& game, std::string_view name)
 	else if (name=="recall") Recall(game);
 	else if (name=="reports") ContactRules(game);
 	else if (name=="overwatch") Overwatch(game);
+	else if (name=="garrison") Garrison(game);
 	else if (name=="forwardbase" || name=="scrapbase") ForwardBase(game,name=="scrapbase");
 	else if (name=="outpost" || name=="salvagepost") Outpost(game,name=="salvagepost");
 	else if (name=="sealedstock") SealedStock(game);

@@ -12,7 +12,7 @@
 #include <stdexcept>
 
 using Event = simplegl::NetworkEvent;
-static constexpr unsigned protocol = 0x434e513f;
+static constexpr unsigned protocol = 0x434e5140;
 static constexpr unsigned maxTick = std::numeric_limits<int>::max()-60*60;
 
 // Same-build Linux LAN. Fixed-width, padding-free records, never pointers,
@@ -241,6 +241,10 @@ static unsigned Checksum(const Game& game)
 		add(unsigned(bot.raid.units)); add(unsigned(bot.raid.units>>32)); add(unsigned(bot.raid.enemy));
 		add(unsigned(bot.raid.gather)); add(unsigned(bot.raid.end)); add(unsigned(bot.raid.next));
 		add(unsigned(bot.raid.strength)); add(unsigned(bot.raid.initialHealth));
+		for (const auto& post : bot.posts)
+		{
+			add(unsigned(post.depot)); add(unsigned(post.units)); add(unsigned(post.units>>32));
+		}
 		add(unsigned(bot.rally.minimum)); add(unsigned(bot.rally.until));
 		add(unsigned(bot.rally.failures)); add(unsigned(bot.rally.enemy)); add(unsigned(bot.rally.road));
 		add(unsigned(bot.watch.holdUntil)); add(unsigned(bot.watch.coverUntil));
@@ -345,7 +349,7 @@ static unsigned Checksum(const Game& game)
 		add(unsigned(b.passage.slot)); add(unsigned(b.passage.tick));
 		add(unsigned(b.project)); add(unsigned(b.side)); add(unsigned(b.health)); add(b.facing); add(unsigned(b.type)); add(unsigned(b.nextShot)); add(unsigned(b.fireTarget));
 		point(b.point);
-		if (b.type==Structure::Depot) add(unsigned(b.delivered));
+		if (b.type==Structure::Depot) { add(unsigned(b.delivered)); add(unsigned(b.lastDelivery)); }
 		if (b.type==Structure::Wall && b.health)
 		{
 			add(b.wall);
