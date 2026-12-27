@@ -95,6 +95,8 @@ def play(game, level, seed, minutes=40, check_setbacks=False, battlefield="hill"
                      "doors", "depots", "dozers", "attackers", "outposts", "outpost_guards",
                      "forward_lines", "forward_training", "forward_supply"):
             row["peak_"+name] = max(r[name] for r in army)
+        for name in ("working_posts", "armed_posts", "walled_posts", "staffed_posts", "combined_posts"):
+            row[name] = sum(r[name] for r in army)
         row.update(recovery(army))
         rows.append(row)
     return rows
@@ -130,6 +132,14 @@ def report(level, rows):
           f"used them for {remote} PLASTIK ({share} of income), median first load {debut}")
     print(f"  {fielded('outpost_guards')} teams built forward towers, {fielded('forward_lines')} forward barracks, "
           f"{fielded('forward_training')} trained there and {fielded('forward_supply')} added ammo tents")
+    working = sum(r["working_posts"] for r in rows)
+    if working:
+        def share_of_working(name):
+            return sum(r[name+"_posts"] for r in rows) / working
+
+        print(f"  {working} working depot samples  {share_of_working('armed'):.1%} ground gun  "
+              f"{share_of_working('walled'):.1%} wall  {share_of_working('staffed'):.1%} sentry  "
+              f"{share_of_working('combined'):.1%} gun and sentry")
     print(f"  {sum(r['resumed'] for r in rows)}/{sum(r['outages'] for r in rows)} supply losses recovered  "
           f"{sum(r['regroups'] for r in rows)} regroups  {sum(r['alerts'] for r in rows)} defensive holds  "
           f"{sum(r['flanking'] for r in rows)}/{sum(r['waves'] for r in rows)} waves flanked")
