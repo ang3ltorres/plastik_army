@@ -1,8 +1,8 @@
 #include "commander_plan.hpp"
 
 #include <algorithm>
-#include <bit>
 #include <limits>
+#include <utility>
 
 using simplegl::Vec3;
 
@@ -34,21 +34,22 @@ static void SendMedic(Mission& m, unsigned side, unsigned slot)
 
 static UnitMask Closest(const Mission& m, unsigned side, UnitMask available, int count, Vec3 point)
 {
-	UnitMask chosen = 0;
-	while (count-- && available)
+	if (count<=0) return {};
+	if (count>=available.Count()) return available;
+
+	// Measure each candidate once. The slot breaks ties, so the resulting
+	// set stays deterministic regardless of the partition order.
+	std::array<std::pair<float,unsigned>,Mission::teamSize> candidates;
+	auto end = candidates.begin();
+	for (;available;available.DropFirst())
 	{
-		float best = 1e9f;
-		unsigned slot = 0;
-		for (auto bits=available; bits; bits.DropFirst())
-		{
-			const auto i = bits.First();
-			const auto delta = m.roster[side*Mission::teamSize+i].Position()-point;
-			const float distance = dot(delta,delta);
-			if (distance<best) { best = distance; slot = i; }
-		}
-		chosen |= UnitMask::One(slot);
-		available &= ~chosen;
+		const auto slot = available.First();
+		const auto delta = m.roster[side*Mission::teamSize+slot].Position()-point;
+		*end++ = {dot(delta,delta),slot};
 	}
+	std::nth_element(candidates.begin(),candidates.begin()+count,end);
+	UnitMask chosen;
+	for (int i=0;i<count;++i) chosen.Add(candidates[unsigned(i)].second);
 	return chosen;
 }
 
