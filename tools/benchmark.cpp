@@ -106,8 +106,8 @@ static void Populate(Game& game, std::string_view scene)
 				}
 			continue;
 		}
-		// Four starting units plus sixty fixtures per team at the normal cap.
-		for (int i=4;i<Mission::squad;++i)
+		// Fill each team to the normal cap, counting the four starting units.
+		for (int i=4;i<Mission::teamSize;++i)
 		{
 			const float row = float(i/10), column = float(i%10);
 			auto point = home+forward*(26+row*3)+right*(3*(column-5));
@@ -123,7 +123,7 @@ static void Populate(Game& game, std::string_view scene)
 			point = game.map.yard.Surface(point);
 			if (!mission.Deploy(side,order,point,point)) throw std::runtime_error("benchmark deployment failed");
 		}
-		if (scene=="loss") mission.KillSelected(side,~0ULL);
+		if (scene=="loss") mission.KillSelected(side,~UnitMask{});
 	}
 	if (scene=="walls" || scene=="fort" || scene=="blueprint") mission.RefreshRoutes();
 	if (scene=="blueprint")

@@ -260,7 +260,7 @@ static Pickup RecoverSalvage(Mission& m, Tank& truck, Pickup local)
 	const int threshold = local.id && !diverted ? std::clamp(local.amount,Tank::capacity/2,Tank::capacity) : 1;
 	if (std::ranges::max(available)<threshold) return local;
 	int trucks = 0;
-	for (const auto& u : std::span(m.roster).subspan(side*Mission::squad,Mission::squad))
+	for (const auto& u : std::span(m.roster).subspan(side*Mission::teamSize,Mission::teamSize))
 	{
 		if (!u.Alive() || !u.tank || !u.tank->Collector() || u.Passenger()) continue;
 		++trucks;
@@ -318,7 +318,7 @@ static Pickup SupplyOutpost(Mission& m, Tank& truck, Vec3 origin, Pickup local)
 	haul.outpost = false;
 	if (m.armies[side].depotsBuilt<2 || haul.salvageBase>=0) return {};
 	const auto staffed = [&](Vec3 point) {
-		for (const auto& u : std::span(m.roster).subspan(side*Mission::squad,Mission::squad))
+		for (const auto& u : std::span(m.roster).subspan(side*Mission::teamSize,Mission::teamSize))
 		{
 			const auto* other = u.tank;
 			if (!u.Alive() || !other || other==&truck || !other->Collector()) continue;
@@ -431,16 +431,16 @@ Pickup Mission::FindPickup(Tank& truck, bool manual)
 	return result;
 }
 
-void Mission::Dispatch(unsigned side, std::uint64_t mask, int source, int building)
+void Mission::Dispatch(unsigned side, UnitMask mask, int source, int building)
 {
 	if (source && !Stock(source).amount) return;
 	if (building>=0 && (unsigned(building)>=buildings.size() || !buildings[unsigned(building)].AcceptsCargo(side))) return;
 	bool assigned = false;
-	for (unsigned slot=0;slot<squad;++slot)
+	for (unsigned slot=0;slot<teamSize;++slot)
 	{
-		auto& member = roster[side*squad+slot];
+		auto& member = roster[side*teamSize+slot];
 		auto* truck = member.tank;
-		if (!(mask & (1ULL<<slot)) || !member.Alive() || !truck || !truck->Collector() || member.pilot || member.soldier->facility>=0) continue;
+		if (!mask.Contains(slot) || !member.Alive() || !truck || !truck->Collector() || member.pilot || member.soldier->facility>=0) continue;
 		const bool unload = truck->cargo==Tank::capacity || (building>=0 && truck->cargo>0);
 		truck->haul = {.assigned=source,.stop=building,.returning=unload};
 		member.order = {member.Position()};

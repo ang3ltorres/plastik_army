@@ -65,7 +65,7 @@ int Game::Pick(Vec2 p, int side) const
 	float best = 1;
 	for (int i=0;i<int(mission.roster.size());++i)
 	{
-		if ((unsigned(i/Mission::squad)!=mission.Side())!=bool(side)) continue;
+		if ((unsigned(i/Mission::teamSize)!=mission.Side())!=bool(side)) continue;
 		const auto& member = mission.roster[unsigned(i)];
 		if (!member.Alive()) continue;
 		const auto point = member.Position();
@@ -158,18 +158,36 @@ void Game::OrderAt(Vec3 point, int focus, int structure, bool fromMap)
 
 void Game::SelectGroup(unsigned group, bool save)
 {
-	if (!save) { ClearBuildingSelection(); placement = Placement::None; }
-	for (int i = First(); i < First()+Mission::squad; ++i)
+	auto team = std::span(mission.roster).subspan(unsigned(First()),Mission::teamSize);
+	if (save)
 	{
-		auto& u = mission.roster[unsigned(i)];
-		if (save)
+		for (auto& u : team)
 		{
 			if (u.selected) u.groups |= group;
 			else u.groups &= ~group;
 		}
-		else u.selected = u.Alive() && !u.Passenger() && (group ? (u.groups & group)!=0 : !u.tank || u.tank->Combat());
+		mission.Notify("Group saved");
+		return;
 	}
-	if (save) mission.Notify("Group saved");
+
+	ClearBuildingSelection();
+	placement = Placement::None;
+	// Q and the automatic type groups can cover more than one squad.
+	// Press the key again to select the remainder in stable roster order.
+	UnitMask current, first, rest;
+	int count = 0;
+	for (unsigned i=0;i<team.size();++i)
+	{
+		const auto& u = team[i];
+		if (u.selected) current.Add(i);
+		if (!u.Alive() || u.Passenger()) continue;
+		if (group ? !(u.groups & group) : u.tank && !u.tank->Combat()) continue;
+		(count++<Mission::squadLimit ? first : rest).Add(i);
+	}
+	const bool second = rest && current==first;
+	const auto chosen = second ? rest : first;
+	for (unsigned i=0;i<team.size();++i) team[i].selected = chosen.Contains(i);
+	if (rest) mission.Notify(second ? "Squad 2 of 2   /   Press again to switch" : "Squad 1 of 2   /   Press again to switch");
 }
 
 void Game::DebugSpawn(Vec3 point)
@@ -215,7 +233,7 @@ void Game::ToggleControl(int index)
 			return;
 		}
 		if (index < 0)
-			for (int i = First(); i < First()+Mission::squad; ++i)
+			for (int i = First(); i < First()+Mission::teamSize; ++i)
 				if (m.roster[unsigned(i)].selected && m.roster[unsigned(i)].Alive()) { index = i; break; }
 		Submit({Action::Take,index});
 	}
@@ -440,7 +458,7 @@ void Game::DebugClick(bool pressed, bool right)
 Game::RepairMode Game::SelectedRepairMode() const
 {
 	bool on = false, off = false;
-	for (const auto& u : std::span(mission.roster).subspan(unsigned(First()),Mission::squad))
+	for (const auto& u : std::span(mission.roster).subspan(unsigned(First()),Mission::teamSize))
 		if (u.selected && u.Alive() && !u.pilot && u.tank && u.tank->Builder())
 		{
 			if (u.autoRepair && !u.order.hold) on = true;
@@ -948,7 +966,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 		const bool forceFactories = box && (mods & SDL_KMOD_CTRL);
 		bool troops = false;
 		if (box && !forceFactories && !((mods & SDL_KMOD_SHIFT) && !factories.empty()))
-			for (int i=First();i<First()+Mission::squad;++i)
+			for (int i=First();i<First()+Mission::teamSize;++i)
 			{
 				const auto& u = m.roster[unsigned(i)];
 				if (u.Alive() && inside(Project(u.Position()))) { troops = true; break; }
@@ -966,16 +984,28 @@ bool Game::MissionEvent(const SDL_Event& event)
 			return true;
 		}
 		const int id = Pick(mouse,0);
-		for (int i = First(); i < First()+Mission::squad; ++i)
+		auto team = std::span(m.roster).subspan(unsigned(First()),Mission::teamSize);
+		const bool shift = mods & SDL_KMOD_SHIFT;
+		// Resolve Shift removals before adding newcomers. A full squad
+		// keeps its members even when a lower roster slot gets clicked.
+		UnitMask add;
+		int count = 0;
+		for (unsigned i=0;i<team.size();++i)
 		{
-			auto& member = m.roster[unsigned(i)];
-			if (!member.Alive()) { member.selected = false; continue; }
-			const auto p = Project(member.Position());
-			if (box ? inside(p) : i==id) member.selected = !(mods & SDL_KMOD_SHIFT) || !member.selected;
-			else if (!(mods & SDL_KMOD_SHIFT)) member.selected = false;
-			if (!box && i==id && member.selected && !member.tank && !member.pilot)
-				member.soldier->Respond(double(m.ticks)/60);
+			auto& member = team[i];
+			const bool canSelect = member.Alive() && !member.Passenger();
+			const bool pick = canSelect && (box ? inside(Project(member.Position())) : First()+int(i)==id);
+			if (pick && !(shift && member.selected)) add.Add(i);
+			member.selected = canSelect && shift && member.selected && !pick;
+			count += member.selected;
 		}
+		for (;add && count<Mission::squadLimit;add.DropFirst(),++count)
+		{
+			auto& member = team[add.First()];
+			member.selected = true;
+			if (!box && !member.tank && !member.pilot) member.soldier->Respond(double(m.ticks)/60);
+		}
+		if (add) m.Notify("Squad full   /   64 units");
 	}
 	return true;
 }

@@ -36,12 +36,12 @@ static void checks(Game& game)
 	for (unsigned i=0;i<m.roster.size();++i)
 	{
 		const auto& member = m.roster[i];
-		const auto slot = i%Mission::squad;
+		const auto slot = i%Mission::teamSize;
 		assert(member.enlisted==(slot<4) && (member.soldier->rank==Rank::Sarge)==(slot==0));
 		assert(member.soldier->health==(slot ? 4 : 12));
 		if (!slot)
 		{
-			const auto side = i/Mission::squad;
+			const auto side = i/Mission::teamSize;
 			assert(m.armies[side].strength==4 && m.armies[side].depotsBuilt==1 && m.armies[side].plastik==400);
 			assert(!m.armies[side].trained && m.armies[side].deployments==1);
 			assert(m.armies[side].sites[3].built && !m.armies[side].sites[0].built);
@@ -280,7 +280,7 @@ static void demolition(Game& game)
 	assert(force.depotsBuilt==4 && m.CanBuild(1,{-22,0,78},Structure::Depot));
 	assert(!m.CanBuild(0,extra,Structure::Depot));
 	// A distant AI unit has no infantry target and attacks the depot.
-	auto& attacker = m.roster[Mission::squad+1];
+	auto& attacker = m.roster[Mission::teamSize+1];
 	m.roster[0].soldier->character.respawn({-6,0,146});
 	attacker.soldier->character.respawn({19,0,90});
 	attacker.order = {attacker.Position()};
@@ -406,8 +406,8 @@ static void defenses(Game& game)
 			m.Deploy(1,{VehicleKind::Huey},air,air);
 			game.map.UpdateCollisions();
 		}
-		auto& soldier = m.roster[Mission::squad+4].Actor();
-		auto& aircraft = *m.roster[Mission::squad+5].tank;
+		auto& soldier = m.roster[Mission::teamSize+4].Actor();
+		auto& aircraft = *m.roster[Mission::teamSize+5].tank;
 		const int hp = soldier.health, armor = aircraft.armor;
 		const auto wall = game.map.physics.add_kinematic_box({0,6,88},{4,6,1});
 		m.Defend(b);
@@ -1044,7 +1044,7 @@ static void debugControls(Game& game)
 		assert(!game.debug.Order(game.debug.index).vehicle && game.debug.Order(game.debug.index).rank==Rank(i));
 	}
 	game.DebugSpawn({10,0,79});
-	assert(m.roster[Mission::squad+4].Alive() && m.roster[Mission::squad+4].soldier->rank==Rank::Scorch);
+	assert(m.roster[Mission::teamSize+4].Alive() && m.roster[Mission::teamSize+4].soldier->rank==Rank::Scorch);
 	game.Draw();
 	game.MissionEvent(key);
 	assert(!game.debug.open);
@@ -1424,7 +1424,7 @@ static void vehicleShop(Game& game)
 		m.RefreshRoutes();
 		assert(m.Purchase(int(side),kind,m.armies[side].Site(Factory(kind)).rally));
 		FastProduce(m,side,25);
-		assert(m.armies[side].purchases==1 && m.roster[side*Mission::squad+4].tank);
+		assert(m.armies[side].purchases==1 && m.roster[side*Mission::teamSize+4].tank);
 	}
 	game.Draw();
 	std::puts("vehicle queues, prices, blocked exit, crews, seats, AI orders and recruitment passed");
@@ -1463,8 +1463,8 @@ static void planeMissiles(Game& game)
 		assert(hit(-1.3f,hub.z)==plane.colliders[1] && hit(1.3f,hub.z)==plane.colliders[1]);
 	}
 	assert(!(Command{Action::Equip,int(Weapon::Missile)}.Valid()));
-	auto& exposed = *map.units[Mission::squad+1];
-	auto& covered = *map.units[Mission::squad+2];
+	auto& exposed = *map.units[Mission::teamSize+1];
+	auto& covered = *map.units[Mission::teamSize+2];
 	auto& ally = *map.units[1];
 	exposed.character.respawn({14,0,92.5f});
 	covered.character.respawn({14,0,87.5f});
@@ -1490,12 +1490,12 @@ static void planeMissiles(Game& game)
 	// A crossing truck travels several metres while the missile is airborne.
 	// Check lead using the same one-tick motion sample used by the AI.
 	const Vec3 target{22,0,90}, speed{0,0,14};
-	auto& truck = *m.roster[Mission::squad+3].tank;
+	auto& truck = *m.roster[Mission::teamSize+3].tank;
 	truck.patrol.position = target;
 	truck.patrol.previous = target-speed*(1.f/60);
 	map.UpdateCollisions();
 	plane.cooldown = 0;
-	pilot.order.focus = Mission::squad+3;
+	pilot.order.focus = Mission::teamSize+3;
 	m.Act(int(&pilot-m.roster.data()));
 	assert(map.shots.size()==1 && map.shots[0].weapon==Weapon::Missile);
 	const auto& lead = map.shots.front();
@@ -1524,11 +1524,11 @@ static void crossfire(Game& game)
 	using simplegl::Vec3;
 	auto& m = game.mission;
 	auto& grunt = *m.roster[1].soldier;
-	auto& bait = m.roster[Mission::squad+1].Actor();
-	auto& distant = m.roster[2*Mission::squad+1].Actor();
+	auto& bait = m.roster[Mission::teamSize+1].Actor();
+	auto& distant = m.roster[2*Mission::teamSize+1].Actor();
 	grunt.character.respawn({-170,45,20});
 	bait.character.respawn({-140,45,20});
-	game.Formation(0,{Action::Move,Mission::squad+1,-1,2});
+	game.Formation(0,{Action::Move,Mission::teamSize+1,-1,2});
 	m.Act(1);
 	assert(m.map.shots.size()==1);
 	const Shot round = m.map.shots.front();
@@ -1613,7 +1613,7 @@ static void arsenalChecks(Game& game)
 {
 	auto& map = game.map;
 	auto& m = game.mission;
-	auto* victim = map.units[Mission::squad+1];
+	auto* victim = map.units[Mission::teamSize+1];
 	const auto impact = [&](Weapon id, simplegl::Vec3 origin, simplegl::Vec3 axis) {
 		ShotEffects shots;
 		shots.Add({origin,axis,Team::Green,false,id});
@@ -1635,8 +1635,8 @@ static void arsenalChecks(Game& game)
 	assert(grenade.x+36>24 && grenade.x+36<32 && mortar.x+36>75 && mortar.x+36<90);
 	// An exposed soldier between the old and new radii takes one wound.
 	// Equal distance behind cover, beyond the plume, and allies stay safe.
-	auto* shielded = map.units[Mission::squad+2];
-	auto* distant = map.units[2*Mission::squad+1];
+	auto* shielded = map.units[Mission::teamSize+2];
+	auto* distant = map.units[2*Mission::teamSize+1];
 	auto* friendly = map.units[1];
 	victim->character.respawn({14,0,92.8f});
 	shielded->character.respawn({14,0,87.2f});
@@ -1812,7 +1812,7 @@ static void destruction(Game& game)
 	std::puts("death, launch, terrain collisions and salvage passed");
 }
 
-// Four full teams can produce 2,560 debris bodies in a single tick.
+// Four full teams can produce 5,120 debris bodies in a single tick.
 static void fullArmies(Game& game)
 {
 	auto& m = game.mission;
@@ -1820,21 +1820,21 @@ static void fullArmies(Game& game)
 	{
 		const float x = side<2 ? -1.f : 1.f;
 		const float z = side==0 || side==3 ? 1.f : -1.f;
-		for (int i=4;i<Mission::squad;++i)
+		for (int i=4;i<Mission::teamSize;++i)
 		{
 			const simplegl::Vec3 at{x*(98.f+float(i%8)*3),0,z*(20.f+float(i/8)*4)};
 			m.Deploy(side,{},at,at);
 		}
-		assert(m.armies[side].strength==64 && !m.armies[side].HasSlot());
+		assert(m.armies[side].strength==Mission::teamSize && !m.armies[side].HasSlot());
 	}
 	game.Draw();
 	const auto start = SDL_GetTicksNS();
 	for (int i=0;i<60;++i) game.MissionStep(1.f/60);
 	const auto elapsed = SDL_GetTicksNS()-start;
-	for (unsigned side=0;side<4;++side) m.KillSelected(side,~0ULL);
+	for (unsigned side=0;side<4;++side) m.KillSelected(side,~UnitMask{});
 	for (int i=0;i<5;++i) game.MissionStep(1.f/60);
 	// The outer squads can also destroy a nearby depot during the first second.
-	assert(std::ranges::count_if(game.map.remains,[](const auto& r) { return !r.building; })==256);
+	assert(std::ranges::count_if(game.map.remains,[](const auto& r) { return !r.building; })==4*Mission::teamSize);
 	game.Draw();
 	std::printf("Four full teams and simultaneous losses passed, %.2f ms per live tick\n",double(elapsed)/6e7);
 }
@@ -1909,7 +1909,8 @@ static void limits(Game& game)
 	auto& green = m.armies[0];
 	factories(m);
 	green.plastik = 2000;
-	for (int i=4;i<63;++i)
+	constexpr int last = Mission::teamSize-1;
+	for (int i=4;i<last;++i)
 	{
 		const simplegl::Vec3 at{-110.f+3*float(i%10),0,5.f*float(i/10)};
 		m.Deploy(0,{},at,at);
@@ -1917,24 +1918,28 @@ static void limits(Game& game)
 	m.Recruit(0);
 	assert(!green.HasSlot() && !m.Purchase(0,VehicleKind::Tank,{-90,0,78}));
 	FastProduce(m,0,13);
-	assert(green.strength==64 && !green.HasSlot());
+	assert(green.strength==Mission::teamSize && !green.HasSlot());
+	const auto selected = [&] { return std::ranges::count(m.roster,true,&SquadMember::selected); };
 	game.SelectGroup(0,false);
+	assert(selected()==Mission::squadLimit && m.roster[0].selected && !m.roster[last].selected);
+	game.SelectGroup(0,false);
+	assert(selected()==Mission::teamSize-Mission::squadLimit-1 && !m.roster[0].selected && m.roster[last].selected);
 	game.OrderAt({-90,0,0});
-	assert(m.roster[63].order.commanded && !m.roster[64].order.commanded);
+	assert(m.roster[last].order.commanded && !m.roster[Mission::teamSize].order.commanded);
 	game.Draw();
 	for (auto& u : m.roster) u.selected=false;
-	m.roster[63].selected=true;
+	m.roster[last].selected=true;
 	game.Submit({Action::Delete});
 	game.MissionStep(1.f/60);
-	assert(!m.roster[63].enlisted && green.strength==63 && green.HasSlot());
+	assert(!m.roster[last].enlisted && green.strength==last && green.HasSlot());
 	m.Tick(60);
-	assert(!m.roster[63].Alive() && !m.roster[63].soldier->Active());
+	assert(!m.roster[last].Alive() && !m.roster[last].soldier->Active());
 
 	// Sarge is the only survivor of this wreck, returning on foot even
 	// without a barracks. His place stays reserved for the entire wait.
 	const simplegl::Vec3 yard{-96,0,-40};
 	m.Deploy(0,{VehicleKind::Jeep},yard,yard);
-	auto& jeep = *m.roster[63].tank;
+	auto& jeep = *m.roster[last].tank;
 	m.Take(m.Local(),0);
 	m.Local().character.respawn(yard+simplegl::Vec3{0,0,5});
 	m.Board(m.Local());
@@ -1944,21 +1949,21 @@ static void limits(Game& game)
 	const auto vehicles = m.map.tanks.size();
 	jeep.Damage(100);
 	game.MissionStep(1.f/60);
-	assert(!m.roster[63].tank && !m.roster[0].tank && m.map.tanks.size()+1==vehicles);
+	assert(!m.roster[last].tank && !m.roster[0].tank && m.map.tanks.size()+1==vehicles);
 	std::optional<std::size_t> hit;
 	(void)m.map.physics.cast_ray(yard+simplegl::Vec3{0,8,0},{0,-12,0},&hit);
 	assert(hit!=retired[0] && hit!=retired[1]);
-	assert(green.strength==62 && green.sargeWait>0 && m.Strategic());
+	assert(green.strength==last-1 && green.sargeWait>0 && m.Strategic());
 	m.Deploy(0,{},yard,yard);
 	assert(!green.HasSlot());
 	m.Tick(29);
 	assert(!m.roster[0].Alive());
 	m.Tick(2);
-	assert(green.strength==64 && m.roster[0].Alive() && !m.roster[0].tank);
+	assert(green.strength==Mission::teamSize && m.roster[0].Alive() && !m.roster[0].tank);
 	assert(m.roster[0].soldier->health==12 && m.roster[0].soldier->equipped_weapon==Weapon::Sidearm);
 
 	auto& tan = m.armies[1];
-	auto& captain = *m.roster[Mission::squad].soldier;
+	auto& captain = *m.roster[Mission::teamSize].soldier;
 	captain.Kill();
 	game.MissionStep(1.f/60);
 	assert(tan.sargeWait>0);
@@ -1971,7 +1976,7 @@ static void limits(Game& game)
 	game.MissionStep(1.f/60);
 	assert(m.phase==Mission::Phase::Victory);
 	game.Draw();
-	std::puts("64 slots, queue reservations, permanent loss, Sarge, HQ elimination and last team victory passed");
+	std::puts("128 slots, two selection pages, queue reservations, permanent loss, Sarge, HQ elimination and last team victory passed");
 }
 
 // Record actual deliveries rather than relying on the commander's plans.
@@ -2005,11 +2010,11 @@ struct FieldCoverage
 		}
 		const auto side = unsigned(depot.side);
 		const auto raid = m.commanders[side].raid.units;
-		for (unsigned slot=0;slot<Mission::squad;++slot)
+		for (unsigned slot=0;slot<Mission::teamSize;++slot)
 		{
-			const auto& u = m.roster[side*Mission::squad+slot];
+			const auto& u = m.roster[side*Mission::teamSize+slot];
 			if (!u.Alive() || u.Passenger() || u.soldier->facility>=0 || u.ServiceGoal() ||
-				u.OutOfAmmo() || (raid & (std::uint64_t{1}<<slot))) continue;
+				u.OutOfAmmo() || raid.Contains(slot)) continue;
 			if (u.tank ? !u.tank->Combat() : u.Actor().rank==Rank::Sweeper) continue;
 			// Passing troops and distant reinforcements are not yet defending.
 			if (near(u.order.goal,36) && near(u.Position(),44)) { guard = true; break; }
@@ -2026,7 +2031,7 @@ struct FieldCoverage
 static void PrintArmy(const Mission& m, unsigned side, bool csv, std::vector<DepotSample>& samples)
 {
 	const auto& army = m.armies[side];
-	assert(army.plastik>=0 && army.strength<=Mission::squad);
+	assert(army.plastik>=0 && army.strength<=Mission::teamSize);
 	unsigned lines[4]{}, upgrades[4]{};
 	int delivered = 0, outposts = 0, remote = 0;
 	int fieldGuns = 0, fieldLines = 0, training = 0, supplies = 0;
@@ -2074,7 +2079,7 @@ static void PrintArmy(const Mission& m, unsigned side, bool csv, std::vector<Dep
 		walls += b.type==Structure::Wall;
 		doors += b.type==Structure::Door;
 	}
-	for (const auto& u : std::span(m.roster).subspan(side*Mission::squad,Mission::squad))
+	for (const auto& u : std::span(m.roster).subspan(side*Mission::teamSize,Mission::teamSize))
 	{
 		if (!u.Alive() || u.Passenger()) continue;
 		if (!u.tank) { scorch += u.Actor().rank==Rank::Scorch; continue; }
@@ -2093,7 +2098,7 @@ static void PrintArmy(const Mission& m, unsigned side, bool csv, std::vector<Dep
 			"%d,%d,%d,%d,%d,%d,%d,%d,%d\n",
 			m.ticks,side,army.eliminated,army.strength,army.trained,army.plastik,army.delivered,army.trips,army.kills,health,
 			lines[0],upgrades[0],lines[1],upgrades[1],lines[2],busy,defenses,trucks,halftracks,robots,scorch,aircraft,walls,doors,
-			army.depotsBuilt,army.builders,army.recycled,std::popcount(bot.raid.units),bot.raid.enemy,outposts,remote,
+			army.depotsBuilt,army.builders,army.recycled,bot.raid.units.Count(),bot.raid.enemy,outposts,remote,
 			bot.raid.units ? bot.rally.road : -1,int(bot.rally.Active(m.ticks)),int(bot.watch.Holding(m.ticks)),
 			fieldGuns,fieldLines,training,supplies,
 			coverage.working,coverage.armed,coverage.walled,coverage.staffed,coverage.combined);
@@ -2120,7 +2125,7 @@ int main(int argc, char** argv)
 	GameSession session({},true);
 	session.level = level;
 	const std::string_view scenario = argc>1 ? argv[1] : "core";
-	if (scenario=="garrison" || scenario=="fieldworks") session.level = Battlefield::Range;
+	if (scenario=="garrison" || scenario=="fieldworks" || scenario=="squads") session.level = Battlefield::Range;
 	if (scenario=="hose" || scenario=="range")
 	{
 		session.level = Battlefield::Hill;
@@ -2190,7 +2195,7 @@ int main(int argc, char** argv)
 		m.roster[4].order = {tank.patrol.position};
 		game.map.UpdateCollisions();
 		// Keep combat away from the route so casualties cannot mask a blockage.
-		for (unsigned i=Mission::squad; i<m.roster.size(); ++i)
+		for (unsigned i=Mission::teamSize; i<m.roster.size(); ++i)
 			m.roster[i].order = {m.roster[i].Position()};
 		game.SelectGroup(1,false);
 		for (int i=1; i<=2; ++i)

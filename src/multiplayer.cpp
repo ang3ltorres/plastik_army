@@ -12,13 +12,13 @@
 #include <stdexcept>
 
 using Event = simplegl::NetworkEvent;
-static constexpr unsigned protocol = 0x434e5140;
+static constexpr unsigned protocol = 0x434e5141;
 static constexpr unsigned maxTick = std::numeric_limits<int>::max()-60*60;
 
 // Same-build Linux LAN. Fixed-width, padding-free records, never pointers,
 // bools or serialized game objects. One ENet channel preserves total order.
 static_assert(std::endian::native==std::endian::little);
-static_assert(sizeof(Command)==28 && sizeof(Record)==36 && std::is_trivially_copyable_v<Record>);
+static_assert(sizeof(Command)==36 && sizeof(Record)==44 && std::is_trivially_copyable_v<Record>);
 static constexpr auto batchSize = simplegl::NetworkHost::max_payload/sizeof(Record);
 
 template<class T>
@@ -154,7 +154,7 @@ void Multiplayer::Receive(GameSession& session, const Mission* mission, const Ev
 		{
 			if (cmd.action!=Action::Welcome || cmd.arg!=int(protocol) || !item.slot)
 				throw std::runtime_error("Incompatible Conquest host");
-			seed = cmd.selection;
+			seed = cmd.selection.words[0];
 			session.coop = cmd.target==1;
 			session.slot = item.slot;
 			joinTick = item.tick;
@@ -164,13 +164,13 @@ void Multiplayer::Receive(GameSession& session, const Mission* mission, const Ev
 		if (cmd.action==Action::Advance)
 		{
 			if (item.tick<through) throw std::runtime_error("Invalid LAN clock");
-			connected = cmd.selection;
+			connected = cmd.selection.words[0];
 			through = item.tick;
 			if (!session.launch)
 			{
 				if (unsigned(cmd.target)>=std::size(difficulties)) throw std::runtime_error("Invalid host difficulty");
-				if (cmd.upper>=std::size(battlefields)) throw std::runtime_error("Invalid host battlefield");
-				session.level = Battlefield(cmd.upper);
+				if (cmd.selection.words[1]>=std::size(battlefields)) throw std::runtime_error("Invalid host battlefield");
+				session.level = Battlefield(cmd.selection.words[1]);
 				session.difficulty = Difficulty(cmd.target);
 				session.launch = cmd.arg!=0;
 			}
@@ -206,7 +206,7 @@ void Multiplayer::Publish(const GameSession& session, unsigned cursorTick)
 			peer.sent += batch.size();
 		}
 		const auto limit = peer.sent<history.size() ? history[peer.sent].tick : cursorTick;
-		Send(*transport,i,Record{limit,0,{Action::Advance,int(session.launch),int(session.difficulty),connected,0,0,unsigned(session.level)}});
+		Send(*transport,i,Record{limit,0,{Action::Advance,int(session.launch),int(session.difficulty),connected | (std::uint64_t(session.level)<<32)}});
 	}
 	transport->flush();
 }
@@ -221,6 +221,7 @@ static unsigned Checksum(const Game& game)
 	const auto point = [&](simplegl::Vec3 p) {
 		add(std::bit_cast<unsigned>(p.x)); add(std::bit_cast<unsigned>(p.y)); add(std::bit_cast<unsigned>(p.z));
 	};
+	const auto mask = [&](UnitMask slots) { for (auto word : slots.words) add(word); };
 	add(unsigned(m.difficulty));
 	add(unsigned(game.session.level));
 	for (auto start : game.map.starts) add(start);
@@ -238,12 +239,12 @@ static unsigned Checksum(const Game& game)
 	}
 	for (const auto& bot : m.commanders)
 	{
-		add(unsigned(bot.raid.units)); add(unsigned(bot.raid.units>>32)); add(unsigned(bot.raid.enemy));
+		mask(bot.raid.units); add(unsigned(bot.raid.enemy));
 		add(unsigned(bot.raid.gather)); add(unsigned(bot.raid.end)); add(unsigned(bot.raid.next));
 		add(unsigned(bot.raid.strength)); add(unsigned(bot.raid.initialHealth));
 		for (const auto& post : bot.posts)
 		{
-			add(unsigned(post.depot)); add(unsigned(post.units)); add(unsigned(post.units>>32));
+			add(unsigned(post.depot)); mask(post.units);
 		}
 		add(unsigned(bot.rally.minimum)); add(unsigned(bot.rally.until));
 		add(unsigned(bot.rally.failures)); add(unsigned(bot.rally.enemy)); add(unsigned(bot.rally.road));
@@ -259,7 +260,7 @@ static unsigned Checksum(const Game& game)
 			add(report.home); add(report.building); add(unsigned(report.source));
 			add(report.heavy); add(report.direct); add(report.confirmed);
 			add(report.directLine); add(report.screened);
-			add(unsigned(report.units)); add(unsigned(report.units>>32));
+			mask(report.units);
 			for (const auto& guard : report.guards)
 			{
 				add(unsigned(guard.slot)); point(guard.goal); point(guard.post);
@@ -407,10 +408,10 @@ void Multiplayer::Step(Game& game)
 		const auto& cmd = item.command;
 		if (cmd.action==Action::Check)
 		{
-			if (Client() && Checksum(game)!=cmd.selection)
+			if (Client() && Checksum(game)!=cmd.selection.words[0])
 				throw std::runtime_error("LAN simulation mismatch at tick "+std::to_string(tick));
 		}
-		else if (cmd.action==Action::Participants) m.SetParticipants(cmd.selection);
+		else if (cmd.action==Action::Participants) m.SetParticipants(cmd.selection.words[0]);
 		else if (item.slot==m.localSlot) game.Execute(item.slot,cmd);
 		else
 		{

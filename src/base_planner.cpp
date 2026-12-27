@@ -395,7 +395,7 @@ static bool Develop(Mission& m, unsigned side, const ArmyReport& report, const S
 		if (GuardFlank(m,side,Structure::Pillbox,0)) return true;
 	if (age>=130 && left.pillbox && spare>=80 && report.fighters>=5)
 		if (CoverFlank(m,side,0,Structure::Pillbox,spare,report.invaders>0)) return true;
-	if (age>=155 && !report.Has(Structure::Turret) && spare>=135)
+	if (age>=155 && !report.AtHome(Structure::Turret) && spare>=135)
 		if (GuardFlank(m,side,Structure::Turret,1)) return true;
 	if (skill>=Difficulty::Normal && report.Planned(Structure::Airfield)==1 && spare>=400 && age>=135 && need(Structure::Airfield))
 		if (Place(m,side,Structure::Airfield,-64,-6)) return true;
@@ -497,7 +497,7 @@ static void RestoreSupply(Mission& m, unsigned side, const ArmyReport& report)
 	if (army.plastik<cost) return;
 	if (!m.Builder(side))
 	{
-		for (auto& u : std::span(m.roster).subspan(side*Mission::squad,Mission::squad))
+		for (auto& u : std::span(m.roster).subspan(side*Mission::teamSize,Mission::teamSize))
 		{
 			if (!u.work || u.pilot || u.clinicGoal) continue;
 			if (u.work==depot) return;
@@ -528,7 +528,7 @@ static void RecallForRepairs(Mission& m, unsigned side, std::size_t index)
 	// normal crew assignment below resumes it after the attack.
 	SquadMember* closest = nullptr;
 	float distance = 12*cellSize;
-	for (auto& u : std::span(m.roster).subspan(side*Mission::squad,Mission::squad))
+	for (auto& u : std::span(m.roster).subspan(side*Mission::teamSize,Mission::teamSize))
 	{
 		if (!u.work || !u.Alive() || !u.tank || !u.tank->Builder() || !u.autoRepair || u.pilot ||
 			u.clinicGoal || u.order.Yielding() || !u.buildQueue.empty() || u.soldier->facility>=0) continue;
@@ -584,8 +584,10 @@ void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strategy& plan
 		const bool fieldCrew = report.remote[unsigned(Structure::Depot)] && report.trucks>=2 &&
 			force.plastik>=safety+defense+dozer+Cost(Structure::Tower);
 		const int truckBudget = split ? Cost(Structure::Depot) : safety;
-		if (!threatened && (report.trucks<plan.trucks || split) && (!rebuilding || report.trucks<2) &&
-			(age<540 || report.trucks==1) && !report.escort &&
+		// A third ramp can use one spare driver even after the opening.
+		const bool network = force.depotsBuilt>=3 && report.fighters>=9 && m.difficulty>=Difficulty::Normal;
+		if (!threatened && (report.trucks<plan.trucks+int(network) || split) && (!rebuilding || report.trucks<2) &&
+			(age<540 || report.trucks==1 || force.depotsBuilt>1) && !report.escort &&
 			force.plastik>125 && force.plastik>=truckBudget+defense+replacement)
 			m.Purchase(id,VehicleKind::Truck,hq.rally);
 		else if (!threatened && !rebuilding && report.dozers==1 && age>=35 &&

@@ -113,7 +113,7 @@ Mission::Mission(Map& world, unsigned count) :
 	{
 		auto& member = roster[i];
 		auto& unit = *map.units[i];
-		const unsigned side = i/squad, slot = i%squad;
+		const unsigned side = i/teamSize, slot = i%teamSize;
 		member.soldier = &unit;
 		member.enlisted = int(slot) < armies[side].strength;
 		if (!member.enlisted) Park(unit);
@@ -172,21 +172,21 @@ void Mission::SetParticipants(unsigned mask)
 		commanders[side].watch = {};
 		commanders[side].contact = {};
 		// A captain inherited from the AI may still be running an assault.
-		auto& captain = roster[side*squad];
+		auto& captain = roster[side*teamSize];
 		captain.order = {captain.Position()};
 		captain.soldier->brain.velocity = {};
 		if (ArmyMen::StanceFor(captain.soldier->motion).upright) captain.soldier->motion = Motion::Standing;
 	}
 }
 
-void Mission::KillSelected(unsigned side, std::uint64_t mask)
+void Mission::KillSelected(unsigned side, UnitMask mask)
 {
 	if (phase!=Phase::Live) return;
 	int killed = 0;
-	for (unsigned i=side*squad; i<(side+1)*squad; ++i)
+	for (unsigned i=side*teamSize; i<(side+1)*teamSize; ++i)
 	{
 		auto& member = roster[unsigned(i)];
-		if (member.Passenger() || member.pilot || !(mask & (1ULL<<(i%squad))) || !member.Alive()) continue;
+		if (member.Passenger() || member.pilot || !mask.Contains(unsigned(i%teamSize)) || !member.Alive()) continue;
 		member.selected = false;
 		// Use normal casualty handling without rewarding the previous attacker.
 		if (auto* vehicle = member.tank)
@@ -245,7 +245,7 @@ static void Transfer(ArmyMen& from, ArmyMen& to, Vec3 point)
 void Mission::Take(Player& player, int index)
 {
 	auto& controlled = player.controlled;
-	if (player.InControl() || unsigned(index)>=roster.size() || index/squad!=int(player.team)) return;
+	if (player.InControl() || unsigned(index)>=roster.size() || index/teamSize!=int(player.team)) return;
 	// Tab can reclaim a seated soldier that returned to command mode.
 	auto& requested = roster[unsigned(index)];
 	if (requested.pilot && requested.tank)
@@ -347,10 +347,10 @@ void Mission::RecruitDrivers()
 		const auto pass = Access(vehicle.team);
 		const auto bay = map.navigation.NearestOpen(point,pass);
 		if (Range(bay,point)>boardingRange) continue;
-		const unsigned first = unsigned(vehicle.team)*squad;
+		const unsigned first = unsigned(vehicle.team)*teamSize;
 		SquadMember* driver = nullptr;
 		float nearest = radius*radius;
-		for (unsigned i=first;i<first+squad;++i)
+		for (unsigned i=first;i<first+teamSize;++i)
 		{
 			auto& member = roster[i];
 			if (!member.enlisted || member.tank || member.pilot || member.boardGoal ||
@@ -672,8 +672,8 @@ void Mission::ClearLane(int index, Vec3 travel)
 	const float remaining = Range(from,mover.ServiceGoal().value_or(mover.order.goal));
 	const Vec3 forward{travel.x/length,0,travel.z/length};
 	const Vec3 side{-forward.z,0,forward.x};
-	const int first = index/squad*squad;
-	for (int i = first; i < first+squad; ++i)
+	const int first = index/teamSize*teamSize;
+	for (int i = first; i < first+teamSize; ++i)
 	{
 		auto& ally = roster[unsigned(i)];
 		auto& order = ally.order;
@@ -769,7 +769,7 @@ static Vec3 AimPoint(const SquadMember& enemy)
 struct Mission::Targets
 {
 	struct Candidate { int index; Vec3 chest; };
-	std::array<Candidate,3*squad> entries;
+	std::array<Candidate,3*teamSize> entries;
 	int side = -1;
 	unsigned count{};
 
@@ -782,7 +782,7 @@ struct Mission::Targets
 			for (int i=0;i<int(mission.roster.size());++i)
 			{
 				const auto& enemy = mission.roster[unsigned(i)];
-				if (i/squad==side || !enemy.Alive() || enemy.Passenger()) continue;
+				if (i/teamSize==side || !enemy.Alive() || enemy.Passenger()) continue;
 				entries[count++] = {i,AimPoint(enemy)};
 			}
 		}
@@ -809,8 +809,8 @@ void Mission::Act(int index, Targets& targets)
 	auto service = member.ServiceGoal();
 	if (!service && !tank && !member.order.hold) service = member.boardGoal;
 	Order detour{service.value_or(feet)};
-	auto& contact = commanders[unsigned(index/squad)].contact;
-	const auto* assigned = contact.Assigned(index%squad);
+	auto& contact = commanders[unsigned(index/teamSize)].contact;
+	const auto* assigned = contact.Assigned(index%teamSize);
 	if (!tank && unit.rank==Rank::Sarge && !Captain(index) && !assigned &&
 		!service && unit.equipped_weapon!=Weapon::Sidearm) unit.Equip(Weapon::Sidearm);
 	const auto* guard = !service && !member.order.Yielding() && !member.order.clearing ? assigned : nullptr;
@@ -835,8 +835,8 @@ void Mission::Act(int index, Targets& targets)
 	{
 		order.yieldUntil = 0;
 		// Wait for the last squad member before pulling back into the lane.
-		const int first = index/squad*squad;
-		for (int i = first; i < first+squad; ++i)
+		const int first = index/teamSize*teamSize;
+		for (int i = first; i < first+teamSize; ++i)
 		{
 			const auto& other = roster[unsigned(i)];
 			if (i == index || !other.Alive()) continue;
@@ -867,7 +867,7 @@ void Mission::Act(int index, Targets& targets)
 	float best = reach;
 	const SquadMember* movingTarget = nullptr;
 	const auto sight = [&](const Building& b, bool bombard=false) {
-		if (!b.health || b.side==index/squad) return false;
+		if (!b.health || b.side==index/teamSize) return false;
 		if (std::abs(eye.x-b.point.x)>best || std::abs(eye.z-b.point.z)>best) return false;
 		const float range = Range(eye,b.point);
 		if (range>best || range<.2f) return false;
@@ -913,9 +913,9 @@ void Mission::Act(int index, Targets& targets)
 		}
 		else
 		{
-			for (const auto& [i,chest] : targets.For(*this,index/squad))
+			for (const auto& [i,chest] : targets.For(*this,index/teamSize))
 			{
-				if (!contact.Near(i/squad,chest)) continue;
+				if (!contact.Near(i/teamSize,chest)) continue;
 				if (visible(i,chest)) { spotted = true; continue; }
 				// A shoulder or turret can be exposed above a ridge. Only
 				// check a second sight line after repeated direct hits.
@@ -932,7 +932,7 @@ void Mission::Act(int index, Targets& targets)
 	if (order.structure>=0)
 	{
 		const auto& structure = buildings[unsigned(order.structure)];
-		if (!structure.health || structure.side==index/squad) order.structure = -1;
+		if (!structure.health || structure.side==index/teamSize) order.structure = -1;
 	}
 	if (order.focus>=0 && !roster[unsigned(order.focus)].Alive()) order.focus = -1;
 	// A designated mortar target can be behind cover. FireRifle solves
@@ -1009,10 +1009,10 @@ void Mission::Act(int index, Targets& targets)
 	// Explicit targets win. Otherwise a Half-track screens its column
 	// against aircraft first and turns on ground targets between flyovers.
 	if (!firing && !focused && !spotted && tank && tank->kind==VehicleKind::Halftrack)
-		for (const auto& [i,chest] : targets.For(*this,index/squad))
+		for (const auto& [i,chest] : targets.For(*this,index/teamSize))
 			if (const auto* aircraft=roster[unsigned(i)].tank; aircraft && aircraft->Airborne()) visible(i,chest);
 	if (aim==Vec3{} && !Captain(index))
-		for (const auto& [i,chest] : targets.For(*this,index/squad))
+		for (const auto& [i,chest] : targets.For(*this,index/teamSize))
 			if (i!=order.focus) visible(i,chest);
 	if (!Captain(index) && aim==Vec3{})
 		for (const auto& building : buildings) sight(building);
@@ -1194,7 +1194,7 @@ void Mission::Tick(float dt)
 		auto& hq = force.Site(Facility::HQ);
 		if (hq.built && force.sargeWait>0 && (force.sargeWait-=dt)<=0)
 		{
-			auto& captain = roster[side*squad];
+			auto& captain = roster[side*teamSize];
 			auto& unit = *captain.soldier;
 			auto point = std::optional{unit.spawn};
 			if (map.navigation.blocked[unsigned(map.navigation.Index(*point))] || !YardClear(*point,1.f))
@@ -1317,10 +1317,10 @@ void Mission::Casualty(unsigned id)
 {
 	auto& member = roster[id];
 	auto& unit = *member.soldier;
-	auto& force = armies[id/squad];
+	auto& force = armies[id/teamSize];
 	// A later recruit reusing this slot must not inherit its assignment.
-	auto& bot = commanders[id/squad];
-	const auto keep = ~(std::uint64_t{1}<<(id%squad));
+	auto& bot = commanders[id/teamSize];
+	const auto keep = ~(UnitMask::One(id%teamSize));
 	bot.raid.units &= keep;
 	bot.contact.units &= keep;
 	for (auto& post : bot.posts) post.units &= keep;
@@ -1360,9 +1360,9 @@ SquadMember* Mission::Deploy(unsigned side, Recruitment order, Vec3 point, Vec3 
 	auto& force = armies[side];
 	if (force.eliminated) return nullptr;
 	// Slot zero belongs to Sarge, even during his recovery countdown.
-	auto first = roster.begin()+side*squad;
-	auto free = std::find_if(first+1,first+squad,[](const auto& u){ return !u.enlisted; });
-	if (free==first+squad) return nullptr;
+	auto first = roster.begin()+side*teamSize;
+	auto free = std::find_if(first+1,first+teamSize,[](const auto& u){ return !u.enlisted; });
+	if (free==first+teamSize) return nullptr;
 	auto& member = *free;
 	auto& unit = *member.soldier;
 	unit.rank = order.rank;

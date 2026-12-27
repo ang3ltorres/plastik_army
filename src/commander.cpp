@@ -52,7 +52,7 @@ ArmyReport::ArmyReport(const Mission& m, unsigned side)
 		const auto& u = m.roster[i];
 		if (!u.Alive() || u.Passenger()) continue;
 		const auto at = u.Position();
-		if (i/Mission::squad!=side)
+		if (i/Mission::teamSize!=side)
 		{
 			if ((u.tank ? !u.tank->Combat() : u.Actor().rank==Rank::Sweeper) || u.OutOfAmmo()) continue;
 			const float range = GroundDistance(at,home);
@@ -87,7 +87,7 @@ ArmyReport::ArmyReport(const Mission& m, unsigned side)
 		if (u.pilot || u.ServiceGoal() || u.order.clearing || u.soldier->facility>=0 || u.OutOfAmmo() ||
 			(!u.tank && u.Actor().rank==Rank::Sweeper)) continue;
 		if (GroundDistance(at,home)<60) ++defenders;
-		const auto bit = std::uint64_t{1}<<(i%Mission::squad);
+		const auto bit = UnitMask::One(i%Mission::teamSize);
 		if (m.commanders[side].contact.units & bit) continue;
 		ready |= bit;
 		if (!u.tank && u.Actor().rank==Rank::Mortar) mortars |= bit;
@@ -107,7 +107,7 @@ ArmyReport::ArmyReport(const Mission& m, unsigned side)
 static void SendRepairCrews(Mission& m, unsigned side)
 {
 	if (!m.armies[side].builders) return;
-	auto units = std::span(m.roster).subspan(side*Mission::squad,Mission::squad);
+	auto units = std::span(m.roster).subspan(side*Mission::teamSize,Mission::teamSize);
 	for (auto& u : units)
 	{
 		if (!u.Alive() || !u.tank || !u.tank->Builder() || !u.autoRepair || u.work || u.pilot ||

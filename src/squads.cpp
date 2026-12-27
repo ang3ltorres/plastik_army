@@ -9,10 +9,10 @@ using simplegl::Vec3;
 // Favor patients over healthy escorts. The jeep heals only mobile units.
 static void SendMedic(Mission& m, unsigned side, unsigned slot)
 {
-	auto& medic = m.roster[side*Mission::squad+slot];
+	auto& medic = m.roster[side*Mission::teamSize+slot];
 	int leader = -1;
 	float best = -1e6f;
-	for (unsigned i=side*Mission::squad;i<(side+1)*Mission::squad;++i)
+	for (unsigned i=side*Mission::teamSize;i<(side+1)*Mission::teamSize;++i)
 	{
 		const auto& other = m.roster[i];
 		if (!other.Alive() || other.Passenger() || other.order.escort>=0 || &other==&medic) continue;
@@ -26,28 +26,27 @@ static void SendMedic(Mission& m, unsigned side, unsigned slot)
 			importance+(other.order.structure>=0 ? 40.f : 0.f)-.2f*travel;
 		if (score>best) { leader = int(i); best = score; }
 	}
-	if (leader>=0 && leader!=medic.order.escort) m.Escort(side,1ULL<<slot,leader);
+	if (leader>=0 && leader!=medic.order.escort) m.Escort(side,UnitMask::One(unsigned(slot)),leader);
 }
 
 // Reserve actual soldiers for a sortie. A queued tank or a soldier in the
 // clinic must never make the commander believe a squad is ready to march.
-using Squad = std::uint64_t;
 
-static Squad Closest(const Mission& m, unsigned side, Squad available, int count, Vec3 point)
+static UnitMask Closest(const Mission& m, unsigned side, UnitMask available, int count, Vec3 point)
 {
-	Squad chosen = 0;
+	UnitMask chosen = 0;
 	while (count-- && available)
 	{
 		float best = 1e9f;
 		unsigned slot = 0;
-		for (auto bits=available; bits; bits&=bits-1)
+		for (auto bits=available; bits; bits.DropFirst())
 		{
-			const auto i = unsigned(std::countr_zero(bits));
-			const auto delta = m.roster[side*Mission::squad+i].Position()-point;
+			const auto i = bits.First();
+			const auto delta = m.roster[side*Mission::teamSize+i].Position()-point;
 			const float distance = dot(delta,delta);
 			if (distance<best) { best = distance; slot = i; }
 		}
-		chosen |= Squad{1}<<slot;
+		chosen |= UnitMask::One(slot);
 		available &= ~chosen;
 	}
 	return chosen;
@@ -55,10 +54,10 @@ static Squad Closest(const Mission& m, unsigned side, Squad available, int count
 
 // An escort follows the moving truck through the same order as a player.
 // A guard sent to a resource point would miss the loaded return trip.
-static Squad ScreenTruck(Mission& m, unsigned side, const ArmyReport& report, Squad local)
+static UnitMask ScreenTruck(Mission& m, unsigned side, const ArmyReport& report, UnitMask local)
 {
 	if (!report.NeedsEscort(m.armies[side].plastik) || report.invaders>1) return 0;
-	const int available = std::popcount(local);
+	const int available = local.Count();
 	if (available<2+report.invaders) return 0;
 	const auto screen = Closest(m,side,local & ~report.mortars,available>=6 ? 2 : 1,m.Position(report.collector));
 	if (screen && m.Escort(side,screen,report.collector)) return screen;
@@ -82,7 +81,7 @@ static unsigned RaidSide(const Mission& m, unsigned side, const Commander& bot)
 		for (const auto& b : m.buildings)
 			if (b.Ready() && unsigned(b.side)==i && Defense(b.type) && GroundDistance(hq.point,b.point)<65)
 				risk += b.type==Structure::Tower ? 4 : 2;
-		for (const auto& u : std::span(m.roster).subspan(i*Mission::squad,Mission::squad))
+		for (const auto& u : std::span(m.roster).subspan(i*Mission::teamSize,Mission::teamSize))
 			if (u.Alive() && !u.Passenger() && GroundDistance(u.Position(),hq.point)<65)
 				risk += u.tank ? (u.tank->Combat() ? 2 : 0) : 1;
 		if (risk<best || (risk==best && i==neighbor)) { best = risk; target = i; }
@@ -123,8 +122,8 @@ static void ReviewRaid(const Mission& m, Commander& bot, unsigned side, const Ar
 	raid.units &= report.ready;
 	const auto& enemy = m.armies[unsigned(raid.enemy)];
 	const bool cutOff = !report.trucks || !m.armies[side].depotsBuilt;
-	const int left = std::popcount(raid.units);
-	const int reserves = std::popcount(report.ready)-left;
+	const int left = raid.units.Count();
+	const int reserves = report.ready.Count()-left;
 	const bool overrun = report.invaders>=std::max(3,reserves) ||
 		(cutOff && 2*report.invaders>report.defenders);
 	// An assault can still finish a damaged HQ. Otherwise, preserve the
@@ -185,7 +184,7 @@ static int FlankingRoad(Mission& m, unsigned side, unsigned enemy, const Command
 			if (b.type==Structure::Pillbox) risk += 3;
 			if (b.type==Structure::Depot && b.delivered) risk -= 2;
 		}
-		for (const auto& u : std::span(m.roster).subspan(enemy*Mission::squad,Mission::squad))
+		for (const auto& u : std::span(m.roster).subspan(enemy*Mission::teamSize,Mission::teamSize))
 			if (u.Alive() && !u.Passenger() && GroundDistance(u.Position(),entry)<44)
 				risk += u.tank ? (u.tank->Combat() ? 2 : 0) : 1;
 		if (risk<best) { best = risk; road = int(i); }
@@ -194,10 +193,10 @@ static int FlankingRoad(Mission& m, unsigned side, unsigned enemy, const Command
 }
 
 static RaidOrder DirectRaid(Mission& m, Commander& bot, unsigned side, const ArmyReport& report,
-	const Strategy& plan, int age, Squad availableUnits, int guards)
+	const Strategy& plan, int age, UnitMask availableUnits, int guards)
 {
 	auto& raid = bot.raid;
-	const int available = std::popcount(availableUnits);
+	const int available = availableUnits.Count();
 	const auto assembly = [&](unsigned enemy) {
 		if (bot.rally.road>=0) return m.Ground(m.map.Home(unsigned(bot.rally.road))*.82f,true,Access(Team(side)));
 		const auto home = m.map.Home(side);
@@ -239,8 +238,9 @@ static RaidOrder DirectRaid(Mission& m, Commander& bot, unsigned side, const Arm
 		// Leave the home guard behind without stranding the only mortar
 		// at its factory when the next wave needs it to outrange towers.
 		const auto support = Closest(m,side,report.mortars & availableUnits,1,point);
-		raid.units = support | Closest(m,side,availableUnits & ~support,available-guards-std::popcount(support),point);
-		raid.strength = std::popcount(raid.units);
+		const int size = std::min(Mission::squadLimit,available-guards);
+		raid.units = support | Closest(m,side,availableUnits & ~support,size-support.Count(),point);
+		raid.strength = raid.units.Count();
 		raid.initialHealth = m.buildings[m.armies[enemy].Headquarters().building].health;
 		bot.rally.until = 0;
 		raid.gather = m.ticks+60*(bot.rally.road>=0 ? 42 : 24);
@@ -257,12 +257,12 @@ static RaidOrder DirectRaid(Mission& m, Commander& bot, unsigned side, const Arm
 		// Wait for the infantry at the bend instead of losing the fastest
 		// vehicle to the first tower. A straggler cannot stall the sortie.
 		int together = 0;
-		for (auto bits=raid.units;bits;bits&=bits-1)
+		for (auto bits=raid.units;bits;bits.DropFirst())
 		{
-			const auto& u = m.roster[side*Mission::squad+unsigned(std::countr_zero(bits))];
+			const auto& u = m.roster[side*Mission::teamSize+bits.First()];
 			if (GroundDistance(u.Position(),rally)<24) ++together;
 		}
-		if (together*3<std::popcount(raid.units)*2) return {rally};
+		if (together*3<raid.units.Count()*2) return {rally};
 		raid.gather = 0;
 	}
 	const int target = RaidTarget(m,enemy,rally);
@@ -281,7 +281,7 @@ static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy
 	const auto home = m.map.Home(side);
 	const bool threatened = report.threat>=0;
 	const auto escort = m.Stock(report.escort);
-	const int combatants = std::popcount(report.ready);
+	const int combatants = report.ready.Count();
 	ReviewRaid(m,bot,side,report,plan);
 	const bool regroup = bot.rally.Active(m.ticks);
 	const bool escorting = report.NeedsEscort(m.armies[side].plastik);
@@ -290,8 +290,8 @@ static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy
 
 	// Staff productive depots before launching a wave. Keep the attack
 	// threshold intact and leave room for the last truck's escort.
-	const Squad reserves = report.ready & ~bot.raid.units;
-	const int spare = std::popcount(reserves)-homeGuard-int(escorting);
+	const UnitMask reserves = report.ready & ~bot.raid.units;
+	const int spare = reserves.Count()-homeGuard-int(escorting);
 	int budget = std::min(spare,(combatants+1)/5);
 	if (threatened || bot.watch.Holding(m.ticks)) budget = 0;
 	else if (bot.raid.enemy<0 && m.ticks>=bot.raid.next && age>=plan.advance)
@@ -302,15 +302,15 @@ static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy
 	const auto posts = GuardOutposts(m,bot,side,report,reserves,budget);
 	const auto raid = DirectRaid(m,bot,side,report,plan,age,report.ready & ~posts,homeGuard);
 	const auto convoy = ScreenTruck(m,side,report,report.ready & ~(bot.raid.units | posts));
-	const Squad local = report.ready & ~(bot.raid.units | convoy | posts);
-	const int available = std::popcount(local);
+	const UnitMask local = report.ready & ~(bot.raid.units | convoy | posts);
+	const int available = local.Count();
 	const bool protect = !threatened && !bot.rally.Active(m.ticks) && escort.amount && available>2;
-	const int defend = threatened ? std::min(available,report.invaders*2+1) : std::min(available,plan.garrison);
+	const int defend = threatened ? std::min({Mission::squadLimit,available,report.invaders*2+1}) : std::min(available,plan.garrison);
 	const auto guards = Closest(m,side,local,defend,threatened ? m.Position(report.threat) : home);
 	int line = 0, wing = 0, base = 0;
-	for (unsigned slot=0;slot<Mission::squad;++slot)
+	for (unsigned slot=0;slot<Mission::teamSize;++slot)
 	{
-		auto& u = m.roster[side*Mission::squad+slot];
+		auto& u = m.roster[side*Mission::teamSize+slot];
 		if (!u.Alive() || u.pilot || u.Passenger() || u.ServiceGoal() || u.order.clearing || u.soldier->facility>=0) continue;
 		if (u.tank && !u.tank->Combat())
 		{
@@ -340,7 +340,7 @@ static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy
 			u.order = {m.Ground(destination)};
 			continue;
 		}
-		const auto bit = Squad{1}<<slot;
+		const auto bit = UnitMask::One(slot);
 		if ((convoy | bot.contact.units | posts) & bit) continue;
 		const bool raiding = (bot.raid.units & bit)!=0;
 		const bool guard = (guards & bit)!=0;
@@ -411,9 +411,9 @@ void CommandSquads(Mission& m, Commander& bot, unsigned side, const Strategy& pl
 	// Hostile walls cannot be upgraded. Concentrate a local fire team
 	// on one section at a time until the vehicle route is clear.
 	auto team = Closest(m,side,report.ready,4,exit.entry);
-	for (;team;team&=team-1)
+	for (;team;team.DropFirst())
 	{
-		auto& u = m.roster[side*Mission::squad+unsigned(std::countr_zero(team))];
+		auto& u = m.roster[side*Mission::teamSize+team.First()];
 		u.order = {exit.entry};
 		u.order.structure = exit.wall;
 	}

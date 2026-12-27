@@ -33,7 +33,7 @@ struct ShotTargets
 {
 	struct Soldier { ArmyMen* unit; simplegl::Vec3 feet; float height; };
 	Mission& mission;
-	std::array<Soldier,4*Mission::squad> soldiers;
+	std::array<Soldier,4*Mission::teamSize> soldiers;
 	unsigned count{};
 
 	explicit ShotTargets(Mission& world) : mission(world)

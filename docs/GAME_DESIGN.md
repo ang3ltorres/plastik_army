@@ -43,41 +43,41 @@ Click an idle Grunt, Sarge or Scorch with their usual weapon to see them acknowl
 | F11 | Toggle fullscreen |
 | Esc, F5 | Esc opens or closes the menu. F5 resets from solo pause. LAN keeps running. Choose Disconnect to leave |
 
-Sarge on a human team waits for your orders. Other infantry engage visible enemies on their own. Sarge returns 30 seconds after death if the home HQ is standing. If his usual spot is blocked, he uses a clear HQ exit or waits until one opens. The team cap is 64, including queued units and a reserved slot for Sarge.
+Sarge on a human team waits for your orders. Other infantry engage visible enemies on their own. Sarge returns 30 seconds after death if the home HQ is standing. If his usual spot is blocked, he uses a clear HQ exit or waits until one opens. A team can field **128 units** including queued units and a reserved slot for Sarge. An order or a control group can select up to **64 units**. When Q or a unit type key matches more, press the same key again for the rest. Shift-click preserves the other selected units when the squad is full.
 
 ## How plastik moves
 
-Hill and Hose each start with **12,720 plastik**. Test Range starts with **22,800 plastik**. Each team owns 660, including 400 in the bank, a 75-plastik HQ, a 60-plastik depot, two 40-plastik grunts and a 45-plastik truck. Sarge drops zero plastik and respawns for free.
+Hill and Hose each start with **42,960 plastik**. Test Range starts with **83,280 plastik**. Each team owns 660, including 400 in the bank, a 75-plastik HQ, a 60-plastik depot, two 40-plastik grunts and a 45-plastik truck. Sarge drops zero plastik and respawns for free.
 
 Each match randomly assigns Green, Tan, Blue and Gray to four distinct starts. The same assignment holds for the whole match, including late LAN joins. Your team color and F1–F4 debug controls stay the same.
 
-**Test Range** has one base on a level plateau in each corner. Each plateau rises 16 m above the open center. Build on the summit or expand into the valley. A toy robot and a studded brick start on each plateau. The others require traveling down the slopes. Its 992 × 992 m terrain contains an 800 × 800 m playable square. Both areas are four times those of the original maps. The open field has 40 m checkers, dashed axes and a center square. Each quadrant has the same six toys. Find a race car, a die, a token stack and a handheld game in the valley. Each object holds 840 plastik, giving 5,040 per quadrant and 20,160 across the field. Use **M** and zoom out to compare the four armies.
+**Test Range** has one base on a level plateau in each corner. Each plateau rises 16 m above the open center. Build on the summit or expand into the valley. A toy robot and a studded brick start on each plateau. The others require traveling down the slopes. Its 992 × 992 m terrain contains an 800 × 800 m playable square. Both areas are four times those of the original maps. The open field has 40 m checkers, dashed axes and a center square. Each quadrant has the same six toys. Find a race car, a die, a token stack and a handheld game in the valley. Each object holds 3,360 plastik, giving 20,160 per quadrant and 80,640 across the field. Use **M** and zoom out to compare the four armies.
 
 **King of the Hill** has north, south, east and west starts.
 
 | Map object | Count | Plastik each | Total |
 | --- | ---: | ---: | ---: |
-| Water gun | 2 | 600 | 1,200 |
-| Robot | 2 | 600 | 1,200 |
-| Walkie-talkie | 4 | 400 | 1,600 |
-| Dog bowl | 4 | 800 | 3,200 |
-| Battery | 4 | 240 | 960 |
-| Watches, both models | 4 | 240 | 960 |
-| Garden gnomes | 4 | 240 | 960 |
-| **Map stock** | **24** | | **10,080** |
+| Water gun | 2 | 2,400 | 4,800 |
+| Robot | 2 | 2,400 | 4,800 |
+| Walkie-talkie | 4 | 1,600 | 6,400 |
+| Dog bowl | 4 | 3,200 | 12,800 |
+| Battery | 4 | 960 | 3,840 |
+| Watches, both models | 4 | 960 | 3,840 |
+| Garden gnomes | 4 | 960 | 3,840 |
+| **Map stock** | **24** | | **40,320** |
 
 **A Hose Too Far** uses the four corners. Each corner has a water gun and walkie-talkie. The robots and lamps reward expanding along the bank, while the batteries sit at the crossings.
 
 | Map object | Count | PLASTIK each | Total |
 | --- | ---: | ---: | ---: |
-| Water gun | 4 | 900 | 3,600 |
-| Robot | 2 | 1,000 | 2,000 |
-| Walkie-talkie | 4 | 600 | 2,400 |
-| Garden lamp | 2 | 600 | 1,200 |
-| Battery | 2 | 440 | 880 |
-| **Map stock** | **14** | | **10,080** |
+| Water gun | 4 | 3,600 | 14,400 |
+| Robot | 2 | 4,000 | 8,000 |
+| Walkie-talkie | 4 | 2,400 | 9,600 |
+| Garden lamp | 2 | 2,400 | 4,800 |
+| Battery | 2 | 1,760 | 3,520 |
+| **Map stock** | **14** | | **40,320** |
 
-There are 24 finite objects, including toy guns, robots, watches and dog bowls. Broken soldiers, vehicles, buildings and spilled cargo can also be reclaimed. The killing blast throws soldiers and broken parts. Nearby explosions can throw them again for ten seconds. The original timer then turns the material into a small pile. If debris flies over the map edge or lands on inaccessible terrain, its plastik settles on the nearest truck route inside the yard. Nearby piles merge without losing value. Anyone can collect them. Vehicles retain the price of their bundled driver even if the driver gets out. A separately trained passenger still carries their own value. Spent and disarmed mines leave their full 15 plastik. A defeated team's remaining money and orders become salvage at its base and factories. Debug grants are the only exception to the fixed supply.
+The collectible objects on every map are finite. Broken soldiers, vehicles, buildings and spilled cargo can also be reclaimed. The killing blast throws soldiers and broken parts. Nearby explosions can throw them again for ten seconds. The original timer then turns the material into a small pile. If debris flies over the map edge or lands on inaccessible terrain, its plastik settles on the nearest truck route inside the yard. Nearby piles merge without losing value. Anyone can collect them. Vehicles retain the price of their bundled driver even if the driver gets out. A separately trained passenger still carries their own value. Spent and disarmed mines leave their full 15 plastik. A defeated team's remaining money and orders become salvage at its base and factories. Debug grants are the only exception to the fixed supply.
 
 Hits on foundations and finished buildings throw team-colored clumps from the impact. They tumble and bounce before trucks can pick them up. Small hits may throw a fleck before enough damage has accumulated to release a whole unit of plastik. A completed depot that loses 9 of its 36 HP releases 15 of its original 60 plastik. Destroying it then leaves 45 in the wreck.
 
@@ -155,7 +155,7 @@ When the last round and all reserves are gone, autonomous troops and armed vehic
 
 The buildings show what is happening on the production line. Watch the reservoir drain as an order progresses, the mold open to release the unit, and the intake lower when a truck delivers its load. The home HQ flag and pump run continuously. Pausing freezes the scene and the speed setting affects all of these motions.
 
-You can build multiple barracks, garages and airfields. They produce units in parallel. Each has its own rally point and queue. Any one factory can use all available team slots. An upgrade takes 25 seconds and 125 plastik. It occupies that factory’s queue and needs no population slot. Watch the attachment rise on the factory and the label change when the upgrade completes. All buildings draw from the same team supply of plastik and share the 64-unit limit.
+You can build multiple barracks, garages and airfields. They produce units in parallel. Each has its own rally point and queue. Any one factory can use all available team slots. An upgrade takes 25 seconds and 125 plastik. It occupies that factory’s queue and needs no population slot. Watch the attachment rise on the factory and the label change when the upgrade completes. All buildings draw from the same team supply of plastik and share the 128-unit limit.
 
 Select a finished barracks, garage, airfield or home HQ, then Shift-click others to add or remove them. Dragging a box picks units first and picks factories when no units are inside. Ctrl-drag always targets factories. Press Space to center the camera on the group.
 

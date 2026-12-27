@@ -1,5 +1,7 @@
 #pragma once
 
+#include "unit_mask.hpp"
+
 #include <simplegl/network.hpp>
 
 #include <array>
@@ -34,11 +36,8 @@ struct Command
 {
 	Action action{};
 	int arg = -1, target = -1;
-	unsigned selection{};
+	UnitMask selection{};
 	float x{}, z{};
-	// Keep the two halves separate so the LAN record has no alignment padding.
-	unsigned upper{};
-	std::uint64_t Mask() const { return selection | (std::uint64_t(upper)<<32); }
 	bool Valid() const;
 };
 

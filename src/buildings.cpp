@@ -79,15 +79,15 @@ const char* Mission::FootprintError(int side, Vec3 point, Structure type,
 
 // Explicit LAN masks always win over local selection. AI development assigns
 // one idle dozer at a time, leaving others available for repairs.
-std::uint64_t Mission::Builders(unsigned side, std::optional<std::uint64_t> mask, std::optional<Vec3> site) const
+UnitMask Mission::Builders(unsigned side, std::optional<UnitMask> mask, std::optional<Vec3> site) const
 {
-	std::uint64_t chosen = 0;
+	UnitMask chosen = 0;
 	float nearest = 1e9f;
 	bool repairing = true;
-	for (unsigned i=0;i<squad;++i)
+	for (unsigned i=0;i<teamSize;++i)
 	{
-		const auto& u = roster[side*squad+i];
-		const auto bit = std::uint64_t{1}<<i;
+		const auto& u = roster[side*teamSize+i];
+		const auto bit = UnitMask::One(unsigned(i));
 		if (!u.Alive() || !u.tank || !u.tank->Builder() || u.pilot) continue;
 		if (!mask && !Human(side))
 		{
@@ -110,10 +110,10 @@ std::uint64_t Mission::Builders(unsigned side, std::optional<std::uint64_t> mask
 	return chosen;
 }
 
-SquadMember* Mission::Builder(unsigned side, std::optional<std::uint64_t> mask)
+SquadMember* Mission::Builder(unsigned side, std::optional<UnitMask> mask)
 {
 	const auto chosen = Builders(side,mask);
-	return chosen ? &roster[side*squad+unsigned(std::countr_zero(chosen))] : nullptr;
+	return chosen ? &roster[side*teamSize+chosen.First()] : nullptr;
 }
 
 bool Mission::ApproachSite(SquadMember& worker, const Construction& job, bool preview, int id, int repair)
@@ -148,7 +148,7 @@ bool Mission::ApproachSite(SquadMember& worker, const Construction& job, bool pr
 			if (preview) return true;
 			float distance = Range(start,at);
 			if (exposed && clue.InFiringLane(at)) distance += 60;
-			for (unsigned i=job.side*squad;i<(job.side+1)*squad;++i)
+			for (unsigned i=job.side*teamSize;i<(job.side+1)*teamSize;++i)
 			{
 				const auto& other = roster[i];
 				if (&other==&worker || other.work!=id || other.order.repair!=repair) continue;
@@ -246,14 +246,14 @@ void Mission::Repair(SquadMember& worker)
 		if (SendToRepair(worker,index)) return;
 }
 
-bool Mission::Assign(unsigned side, int id, std::uint64_t mask, bool append)
+bool Mission::Assign(unsigned side, int id, UnitMask mask, bool append)
 {
 	const auto found = projects.find(id);
 	if (found==projects.end() || found->second.side!=side) return false;
 	bool accepted = false;
-	for (auto bits=Builders(side,mask);bits;bits &= bits-1)
+	for (auto bits=Builders(side,mask);bits;bits.DropFirst())
 	{
-		auto& u = roster[side*squad+unsigned(std::countr_zero(bits))];
+		auto& u = roster[side*teamSize+bits.First()];
 		if (append && u.work)
 		{
 			if (u.work!=id && std::ranges::find(u.buildQueue,id)==u.buildQueue.end())
@@ -269,14 +269,14 @@ bool Mission::Assign(unsigned side, int id, std::uint64_t mask, bool append)
 	return accepted;
 }
 
-bool Mission::Build(int side, Vec3 p, Structure type, bool preview, std::optional<std::uint64_t> mask,
+bool Mission::Build(int side, Vec3 p, Structure type, bool preview, std::optional<UnitMask> mask,
 	unsigned turns, unsigned sections, bool append)
 {
 	if (type==Structure::Door) return sections==1 && Build(PlanDoor(unsigned(side),p),preview,mask,append);
 	return Build({type,map.yard.Surface(Snap(p,type)),turns,0,sections,unsigned(side)},preview,mask,append);
 }
 
-bool Mission::Build(const Construction& job, bool preview, std::optional<std::uint64_t> mask, bool append)
+bool Mission::Build(const Construction& job, bool preview, std::optional<UnitMask> mask, bool append)
 {
 	const auto type = job.type;
 	const auto sections = job.sections, team = job.side;
@@ -293,7 +293,7 @@ bool Mission::Build(const Construction& job, bool preview, std::optional<std::ui
 	if (force.plastik<job.Value()) return false;
 	for (unsigned i=0;!retrofit && i<sections;++i)
 		if (!CanBuild(int(team),job.Section(map,i),type)) return false;
-	if (!ApproachSite(roster[team*squad+unsigned(std::countr_zero(builders))],job,true)) return false;
+	if (!ApproachSite(roster[team*teamSize+builders.First()],job,true)) return false;
 	if (preview) return true;
 	projects.emplace(nextProject,job);
 	if (!Assign(team,nextProject,builders,append))
@@ -364,7 +364,7 @@ void Mission::EndProject(int id, ProjectEnd reason)
 	if (reason==ProjectEnd::Cancelled) armies[job.side].plastik += job.Value();
 	if (job.building>=0) RemoveFoundation(job.building);
 	// A teammate can finish a site before another crew even starts it.
-	for (unsigned i=job.side*squad;i<(job.side+1)*squad;++i)
+	for (unsigned i=job.side*teamSize;i<(job.side+1)*teamSize;++i)
 	{
 		auto& u = roster[i];
 		std::erase(u.buildQueue,id);
@@ -422,7 +422,7 @@ static std::optional<Vec3> StepAside(Mission& mission, const SquadMember& unit, 
 						if (distance>60) continue;
 						cost += distance*distance;
 					}
-					for (const auto& other : std::span(mission.roster).subspan(job.side*Mission::squad,Mission::squad))
+					for (const auto& other : std::span(mission.roster).subspan(job.side*Mission::teamSize,Mission::teamSize))
 					{
 						if (&other==&unit || !other.Alive() || other.Passenger()) continue;
 						const auto at = other.order.clearing ? other.order.yieldPoint :
@@ -869,7 +869,7 @@ void Mission::Eliminate(unsigned side)
 	});
 	for (auto& body : map.tanks)
 		if (unsigned(body.actor->team)==side) body.actor->Damage(body.actor->armor);
-	for (unsigned i=side*squad;i<(side+1)*squad;++i)
+	for (unsigned i=side*teamSize;i<(side+1)*teamSize;++i)
 	{
 		auto& member = roster[i];
 		if (!member.enlisted) continue;

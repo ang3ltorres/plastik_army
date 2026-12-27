@@ -21,7 +21,7 @@ struct Strategy
 // cannot independently order the same last truck or construction crew.
 struct ArmyReport
 {
-	std::uint64_t ready{}, mortars{};
+	UnitMask ready{}, mortars{};
 	int robots{}, halftracks{}, superGarages{};
 	int trucks{}, dozers{}, medics{}, guns{}, fighters{}, air{}, heavy{}, empty{}, wounded{};
 	int invaders{}, defenders{}, threat = -1, upgrades{}, escort{}, collector = -1;
@@ -101,14 +101,14 @@ bool SuitableSite(const Mission& m, const Construction& job);
 bool PreservesAccess(Mission& m, const Construction& job);
 bool ShieldHeadquarters(Mission& m, unsigned side, int spare);
 bool Fortify(Mission& m, const Building& gun, int spare, bool underAttack,
-	std::optional<std::uint64_t> crew = {});
+	std::optional<UnitMask> crew = {});
 bool ExpandSupply(Mission& m, unsigned side, const ArmyReport& report);
 bool DevelopOutpost(Mission& m, unsigned side, const ArmyReport& report, int spare);
 bool RecoverBudget(Mission& m, unsigned side, int need, int slots, bool releaseSites = false);
 bool RestoreExit(Mission& m, unsigned side, const ArmyReport& report, ExitPlan& exit);
 void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strategy& plan, ArmyReport& report, int age);
 void TrainForces(Mission& m, Commander& bot, unsigned side, const Strategy& plan, ArmyReport& report, int age, int reserve);
-std::uint64_t GuardOutposts(Mission& m, Commander& bot, unsigned side, const ArmyReport& report,
-	std::uint64_t reserves, int budget);
+UnitMask GuardOutposts(Mission& m, Commander& bot, unsigned side, const ArmyReport& report,
+	UnitMask reserves, int budget);
 void CommandSquads(Mission& m, Commander& bot, unsigned side, const Strategy& plan,
 	const ArmyReport& report, const ExitPlan& exit, int age);

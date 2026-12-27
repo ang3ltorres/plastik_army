@@ -48,7 +48,7 @@ Map::Map(simplegl::Renderer3D& renderer, const AssetPaths& assets, Battlefield l
 	yard(renderer, simplegl::load_gltf_scene((assets.maps+battlefields[unsigned(level)].asset+".glb").c_str(),
 		{.load_normals=true,.load_textures=true}),level),
 	// Allow simultaneous ten-part ragdolls for all four armies plus buildings.
-	physics(4096u, yard.field.mesh()),
+	physics(8192u, yard.field.mesh()),
 	navigation(yard.field, {-yard.extent,0,-yard.extent},int(yard.extent)+1,int(yard.extent)+1,2.f),
 	cube(renderer.create_mesh(make_unit_cube())),
 	soldier(renderer,assets.models),

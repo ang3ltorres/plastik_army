@@ -145,7 +145,7 @@ void Mission::UpdateDoors()
 			return std::abs(z)<(vehicle ? 14.f : 8.f) && z*dot(at-previous,normal)<-.0001f;
 		};
 		bool active = false;
-		for (const auto& u : std::span(roster).subspan(unsigned(gate.side)*squad,squad))
+		for (const auto& u : std::span(roster).subspan(unsigned(gate.side)*teamSize,teamSize))
 		{
 			if (!u.Alive() || u.Passenger()) continue;
 			if (u.tank && u.tank->Airborne()) continue;

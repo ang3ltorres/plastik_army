@@ -165,15 +165,15 @@ void Game::AddShot(const Shot& shot)
 void Game::Acknowledge(const Command& command)
 {
 	using Bank = Soundscape;
-	if (!battlefield.enabled || !command.Mask() || mission.ticks<battlefield.nextResponse || Replaying()) return;
+	if (!battlefield.enabled || !command.selection || mission.ticks<battlefield.nextResponse || Replaying()) return;
 	const bool build = command.action>=Action::Build && command.action<=Action::QueueAssist;
 	const bool haul = command.action==Action::Haul;
 	if (command.action!=Action::Move && command.action!=Action::Patrol && !build && !haul) return;
 	const bool attack = command.arg>=0 || command.target>=0;
-	for (int i=0;i<Mission::squad;++i)
+	for (int i=0;i<Mission::teamSize;++i)
 	{
 		const auto& unit = mission.roster[unsigned(First()+i)];
-		if (!(command.Mask()&(1ULL<<i)) || !unit.Alive() || unit.pilot || unit.Passenger()) continue;
+		if (!command.selection.Contains(unsigned(i)) || !unit.Alive() || unit.pilot || unit.Passenger()) continue;
 		if (build && (!unit.tank || !unit.tank->Builder())) continue;
 		if (haul && (!unit.tank || !unit.tank->Collector())) continue;
 		const auto voice = unit.tank ? (unit.tank->Builder() ? Bank::Build : unit.tank->Collector() ? Bank::Haul : Bank::Tank) :

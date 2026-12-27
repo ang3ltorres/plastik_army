@@ -5,13 +5,14 @@
 
 bool Command::Valid() const
 {
+	if (action<Action::Take && action!=Action::FactoryMask && selection.Count()>UnitMask::squadLimit) return false;
 	if (!std::isfinite(x) || !std::isfinite(z) || std::abs(x)>512 || std::abs(z)>512) return false;
 	switch (action)
 	{
 	case Action::FocusDefense: return arg>=0 && target>=-1;
 	case Action::AutoRepair: return arg==0 || arg==1;
-	case Action::Escort: return arg>=0 && arg<4*Mission::squad;
-	case Action::FactoryMask: return target>=0 && (arg==0 || arg==1) && Mask()!=0;
+	case Action::Escort: return arg>=0 && arg<4*Mission::teamSize;
+	case Action::FactoryMask: return target>=0 && (arg==0 || arg==1) && bool(selection);
 	case Action::TrainEach:
 	case Action::Train:
 	case Action::Cancel: return target!=-1 && arg>=Recruitment::garageCode && arg<int(std::size(fleet));
@@ -33,11 +34,12 @@ bool Command::Valid() const
 
 void Game::Submit(Command command)
 {
-	if (mission.Observing() || !command.Valid()) return;
+	if (mission.Observing()) return;
 	if (command.action<Action::Take && command.action!=Action::FactoryMask)
-		for (int i=0;i<Mission::squad;++i)
+		for (int i=0;i<Mission::teamSize;++i)
 			if (mission.roster[unsigned(First()+i)].selected)
-				(i<32 ? command.selection : command.upper) |= 1u<<(i%32);
+				command.selection.Add(unsigned(i));
+	if (!command.Valid()) return;
 	Acknowledge(command);
 	if (multiplayer.Online()) multiplayer.Submit(command);
 	else Execute(0,command);
@@ -47,7 +49,7 @@ void Game::Submit(Command command)
 // slot. Terrain or a building cutting the formation in two creates another route.
 struct FormationRoutes
 {
-	std::array<int,Mission::squad> cells;
+	std::array<int,Mission::squadLimit> cells;
 	unsigned count{};
 
 	int Add(const NavigationGrid& grid, simplegl::Vec3 point, unsigned pass)
@@ -63,21 +65,22 @@ void Game::Formation(int side, Command command)
 	auto& m = mission;
 	const int focus = command.arg, structure = command.target;
 	const bool patrol = command.action==Action::Patrol;
-	if (focus>=0 && (focus>=int(m.roster.size()) || focus/Mission::squad==side || !m.roster[unsigned(focus)].Alive())) return;
+	if (focus>=0 && (focus>=int(m.roster.size()) || focus/Mission::teamSize==side || !m.roster[unsigned(focus)].Alive())) return;
 	if (structure>=0 && (unsigned(structure)>=m.buildings.size() || m.buildings[unsigned(structure)].side==side)) return;
 	const auto point = focus>=0 ? m.Position(focus) : simplegl::Vec3{command.x,0,command.z};
 	int n = 0;
 	const auto chosen = [&](int i) {
 		const auto& u = m.roster[unsigned(i)];
-		return (command.Mask() & (1ULL<<(i%Mission::squad))) && u.Alive() && !u.pilot && !u.Passenger() && u.soldier->facility<0;
+		return command.selection.Contains(unsigned(i%Mission::teamSize)) && u.Alive() && !u.pilot && !u.Passenger() && u.soldier->facility<0;
 	};
-	for (int i=side*Mission::squad;i<(side+1)*Mission::squad;++i)
+	for (int i=side*Mission::teamSize;i<(side+1)*Mission::teamSize;++i)
 		if (chosen(i)) ++n;
 	if (!n) { m.Notify("Select troops first"); return; }
+	if (n>Mission::squadLimit) return;
 	int slot = 0, vehicleSlot = 0;
 	FormationRoutes outbound[2], inbound[2];
 	const auto pass = Access(Team(side));
-	for (int i=side*Mission::squad; i<(side+1)*Mission::squad; ++i)
+	for (int i=side*Mission::teamSize; i<(side+1)*Mission::teamSize; ++i)
 	{
 		auto& u = m.roster[unsigned(i)];
 		if (!chosen(i)) continue;
@@ -128,10 +131,10 @@ static void StrategicOrder(Game& game, int side, Command command)
 	case Action::Move:
 	case Action::Patrol: game.Formation(side,command); break;
 	case Action::Hold:
-		for (int i=0;i<Mission::squad;++i)
+		for (int i=0;i<Mission::teamSize;++i)
 		{
-			auto& u = m.roster[unsigned(side*Mission::squad+i)];
-			if (!(command.Mask() & (1ULL<<i)) || u.pilot || u.Passenger() || !u.Alive() || u.soldier->facility>=0) continue;
+			auto& u = m.roster[unsigned(side*Mission::teamSize+i)];
+			if (!command.selection.Contains(unsigned(i)) || u.pilot || u.Passenger() || !u.Alive() || u.soldier->facility>=0) continue;
 			u.LeaveWork();
 			if (u.tank && u.tank->Collector()) u.tank->haul = {.automatic=false};
 			u.order = {u.Position()};
@@ -141,25 +144,25 @@ static void StrategicOrder(Game& game, int side, Command command)
 		}
 		m.Notify("Hold position");
 		break;
-	case Action::Delete: m.KillSelected(unsigned(side),command.Mask()); break;
+	case Action::Delete: m.KillSelected(unsigned(side),command.selection); break;
 	case Action::Demolish:
 		if (unsigned(arg)<m.buildings.size() && m.buildings[unsigned(arg)].side==side && m.buildings[unsigned(arg)].Ready())
 			m.DamageBuilding(unsigned(arg),m.buildings[unsigned(arg)].health);
 		break;
 	case Action::Escort:
-		m.Notify(m.Escort(unsigned(side),command.Mask(),arg) ? "Escorting friendly unit" : "Select an escort first");
+		m.Notify(m.Escort(unsigned(side),command.selection,arg) ? "Escorting friendly unit" : "Select an escort first");
 		break;
 	case Action::AutoRepair:
-		for (int i=0;i<Mission::squad;++i)
+		for (int i=0;i<Mission::teamSize;++i)
 		{
-			auto& u = m.roster[unsigned(side*Mission::squad+i)];
-			if (!(command.Mask() & (1ULL<<i)) || !u.Alive() || u.pilot || !u.tank || !u.tank->Builder()) continue;
+			auto& u = m.roster[unsigned(side*Mission::teamSize+i)];
+			if (!command.selection.Contains(unsigned(i)) || !u.Alive() || u.pilot || !u.tank || !u.tank->Builder()) continue;
 			u.autoRepair = arg!=0;
 			if (!u.autoRepair) u.StopRepair();
 			else u.order.hold = false;
 		}
 		break;
-	case Action::Haul: m.Dispatch(unsigned(side),command.Mask(),arg,command.target); break;
+	case Action::Haul: m.Dispatch(unsigned(side),command.selection,arg,command.target); break;
 	case Action::CancelSite:
 		if (auto site=m.projects.find(arg); site!=m.projects.end() && site->second.side==unsigned(side))
 		{
@@ -170,7 +173,7 @@ static void StrategicOrder(Game& game, int side, Command command)
 		break;
 	case Action::Assist:
 	case Action::QueueAssist:
-		m.Notify(m.Assign(unsigned(side),arg,command.Mask(),command.action==Action::QueueAssist) ?
+		m.Notify(m.Assign(unsigned(side),arg,command.selection,command.action==Action::QueueAssist) ?
 			"Construction assigned" : "Select a bulldozer with a route to this site");
 		break;
 	case Action::QueueWall:
@@ -178,7 +181,7 @@ static void StrategicOrder(Game& game, int side, Command command)
 	{
 		const auto end = point+simplegl::Vec3{float(arg*cellSize),0,float(command.target*cellSize)};
 		const auto job = m.PlanWall(unsigned(side),point,end);
-		if (m.Build(job,false,command.Mask(),command.action==Action::QueueWall))
+		if (m.Build(job,false,command.selection,command.action==Action::QueueWall))
 			m.Notify(std::to_string(job.sections)+" sandbag sections ordered");
 		else m.Notify("Wall needs clear cells, a bulldozer and PLASTIK");
 		break;
@@ -187,7 +190,7 @@ static void StrategicOrder(Game& game, int side, Command command)
 	case Action::Build:
 	{
 		const auto type = Structure(arg);
-		if (m.Build(side,point,type,false,command.Mask(),unsigned(command.target),1,command.action==Action::QueueBuild))
+		if (m.Build(side,point,type,false,command.selection,unsigned(command.target),1,command.action==Action::QueueBuild))
 			m.Notify(command.action==Action::QueueBuild ? "Construction queued" : "Construction assigned");
 		else if (const auto* reason = m.FootprintError(side,point,type)) m.Notify(reason);
 		else m.Notify("Select a bulldozer with a route to this site");
@@ -209,10 +212,10 @@ void Game::Execute(unsigned slot, Command command)
 		bool placed = false;
 		if (player.controlled>=0) placed = m.Plant(m.roster[unsigned(player.controlled)]);
 		else if (!player.InControl())
-			for (unsigned i=0;i<Mission::squad;++i)
+			for (unsigned i=0;i<Mission::teamSize;++i)
 			{
-				auto& member = m.roster[side*Mission::squad+i];
-				if ((command.Mask() & (1ULL<<i)) && !member.pilot) placed |= m.Plant(member);
+				auto& member = m.roster[side*Mission::teamSize+i];
+				if (command.selection.Contains(unsigned(i)) && !member.pilot) placed |= m.Plant(member);
 			}
 		if (local) m.Notify(placed ? "Mine planted   /   Arms in 2s" : "Jeep needs clear ground, 15 PLASTIK and 8s to reload");
 		return;

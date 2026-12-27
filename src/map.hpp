@@ -1,5 +1,7 @@
 #pragma once
 
+#include "unit_mask.hpp"
+
 #include "armymen.hpp"
 #include "remains.hpp"
 #include "vehicle.hpp"
@@ -28,7 +30,7 @@ public:
 	[[nodiscard]] std::span<const std::unique_ptr<WorldEntity>> Entities() const noexcept { return entities; }
 	void Draw(DrawContext context);
 
-	static constexpr int teamSize = 64;
+	static constexpr int teamSize = UnitMask::capacity;
 	void Deploy();
 	simplegl::Vec3 Headquarters(Team team) const;
 	Tank& SpawnVehicle(Team team, VehicleKind kind, simplegl::Vec3 start);

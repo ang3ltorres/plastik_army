@@ -315,7 +315,7 @@ void Game::DrawPanel(const DrawContext& context)
 		const float zoom = strategy.zoom;
 		// Draw under the stock amounts and construction progress bars.
 		const int first = First();
-		for (int i=first;i<first+Mission::squad;++i)
+		for (int i=first;i<first+Mission::teamSize;++i)
 		{
 			const auto& u = m.roster[unsigned(i)];
 			if (!u.selected || !u.Alive() || u.Passenger()) continue;
@@ -927,7 +927,7 @@ void Game::DrawPanel(const DrawContext& context)
 	{
 		std::snprintf(buf,sizeof buf,"%d PLASTIK",army.plastik);
 		text(76,6,buf,gold);
-		std::snprintf(buf,sizeof buf,"%d / %d units",army.strength,Mission::squad);
+		std::snprintf(buf,sizeof buf,"%d / %d units",army.strength,Mission::teamSize);
 		text(76,29,buf);
 	}
 	const auto* mode = m.Observing() ? "Spectator" : !m.Strategic() ? "Direct" : DebugAllowed() ? "F6 Debug" : "Command";

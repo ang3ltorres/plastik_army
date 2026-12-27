@@ -76,7 +76,7 @@ static void Outpost(Game& game, bool wrecks)
 	auto& m = game.mission;
 	auto& green = m.armies[0];
 	Plastik ledger(m);
-	assert(ledger.Total()==12720);
+	assert(ledger.Total()==42960);
 	m.participants = 14;
 	m.commanders[0].nextThink = 60*300;
 	for (auto& body : m.map.tanks) body.actor->haul.automatic = false;
@@ -97,7 +97,7 @@ static void Outpost(Game& game, bool wrecks)
 		}
 		assert(m.map.deposits.size()==8);
 	}
-	else assert(m.Stock(6).amount==800);
+	else assert(m.Stock(6).amount==3200);
 
 	const auto funds = green.plastik;
 	green.plastik = Cost(Structure::Depot)+Recruitment{VehicleKind::Truck}.Cost()-1;
@@ -111,7 +111,7 @@ static void Outpost(Game& game, bool wrecks)
 	// A competing foundation already paid for by another team is visible
 	// before it gets a collider. Don't spend on the other end of that field.
 	auto& rival = PaidUnit(m,1,{VehicleKind::Bulldozer},{0,0,-100});
-	assert(m.Build(1,field+Vec3{0,0,20},Structure::Depot,false,~0ULL));
+	assert(m.Build(1,field+Vec3{0,0,20},Structure::Depot,false,~UnitMask{}));
 	assert(!plan() && green.plastik==funds && m.projects.size()==1);
 	ledger.Check(m);
 	m.EndProject(rival.work,Mission::ProjectEnd::Cancelled);
@@ -274,7 +274,7 @@ static void Blackout(Game& game)
 	m.armies[1].plastik += army.plastik-39;
 	army.plastik = 39;
 	m.DamageBuilding(0,999);
-	m.KillSelected(0,(1ULL<<3)|(1ULL<<unsigned(&crew-m.roster.data())));
+	m.KillSelected(0,UnitMask::One(3) | UnitMask::One(unsigned(&crew-m.roster.data())));
 	game.MissionStep(1.f/60);
 	ledger.Check(m);
 	assert(!army.depotsBuilt && !army.builders && !ArmyReport(m,0).trucks);
@@ -323,7 +323,7 @@ static void DamagedDepot(Game& game)
 	const auto depot = unsigned(job.building);
 	m.DamageBuilding(depot,9);
 	assert(job.missing==15 && job.Health()==9);
-	m.KillSelected(0,(1ULL<<3)|(1ULL<<unsigned(&crew-m.roster.data())));
+	m.KillSelected(0,UnitMask::One(3) | UnitMask::One(unsigned(&crew-m.roster.data())));
 	step();
 	m.armies[1].plastik += army.plastik-110;
 	army.plastik = 110; // One crew, one truck and exactly 15 for repairs.
@@ -465,7 +465,7 @@ static void LastTruck(Game& game)
 	game.MissionStep(1.f/60);
 	for (int i=0;i<3;++i)
 		m.roster[unsigned(i)].Actor().character.respawn({-100.f+4*i,0,98});
-	auto& raider = m.roster[Mission::squad+1].Actor();
+	auto& raider = m.roster[Mission::teamSize+1].Actor();
 	const auto spawn = raider.character.feet(1);
 	raider.character.respawn({-22,0,96});
 	m.armies[1].plastik += army.plastik-45;
@@ -568,7 +568,7 @@ static void Breach(Game& game)
 		ledger.Check(m);
 	};
 	for (int t=0;t<5*60;++t) step();
-	assert(std::popcount(bot.raid.units)>=6 && army.plastik==185);
+	assert(bot.raid.units.Count()>=6 && army.plastik==185);
 	auto& tower = m.buildings.back();
 	assert(tower.Ready() && tower.type==Structure::Tower);
 	m.Strike(Team::Tan,tower.body,tower.point+Vec3{0,2,0},tower.health,0);
@@ -578,7 +578,7 @@ static void Breach(Game& game)
 	assert(m.projects.size()==1 && army.plastik==110 && !bot.raid.units);
 	const auto& job = m.projects.begin()->second;
 	assert(job.side==0 && job.type==Structure::Tower && dot(job.point-home,right)>0);
-	const auto covering = std::ranges::count_if(std::span(m.roster).first(Mission::squad),[&](const auto& unit) {
+	const auto covering = std::ranges::count_if(std::span(m.roster).first(Mission::teamSize),[&](const auto& unit) {
 		return unit.Alive() && !unit.tank && dot(unit.order.goal-home,right)>12 &&
 			GroundDistance(unit.order.goal,home)<45;
 	});
@@ -621,8 +621,8 @@ static void Rearm(Game& game)
 	army.plastik = 110;
 	for (int flank : {-1,1})
 	{
-		auto& scout = m.roster[Mission::squad+1].Actor();
-		auto& leader = m.roster[Mission::squad+2].Actor();
+		auto& scout = m.roster[Mission::teamSize+1].Actor();
+		auto& leader = m.roster[Mission::teamSize+2].Actor();
 		const auto a = scout.character.feet(1), b = leader.character.feet(1);
 		const auto position = home+front*36+right*float(29*flank);
 		scout.character.respawn(m.Ground(position));
@@ -668,14 +668,14 @@ static void Repulse(Game& game, bool breakthrough)
 	};
 	step();
 	const auto first = bot.raid.units;
-	assert(std::popcount(first)==6 && bot.raid.enemy>=0);
+	assert(first.Count()==6 && bot.raid.enemy>=0);
 	for (int i=0;i<8*60;++i) step();
 	assert(bot.raid.units==first);
 	auto keep = first;
-	for (int i=0;i<4;++i) keep &= keep-1;
+	for (int i=0;i<4;++i) keep.DropFirst();
 	const auto hq = m.armies[unsigned(bot.raid.enemy)].Headquarters().building;
 	if (breakthrough) m.DamageBuilding(hq,130);
-	m.KillSelected(0,first^keep);
+	m.KillSelected(0,first & ~keep);
 	const int start = m.ticks;
 	const auto income = army.delivered;
 	for (int tick=0;tick<6*60 && bot.raid.enemy>=0;++tick) step();
@@ -684,17 +684,17 @@ static void Repulse(Game& game, bool breakthrough)
 		assert(bot.raid.units==keep && !bot.rally.Active(m.ticks));
 		for (int tick=0;tick<18*60 && bot.raid.units;++tick)
 		{
-			for (auto bits=keep;bits;bits&=bits-1)
-				if (m.roster[unsigned(std::countr_zero(bits))].order.structure==int(hq)) return;
+			for (auto bits=keep;bits;bits.DropFirst())
+				if (m.roster[bits.First()].order.structure==int(hq)) return;
 			step();
 		}
 		assert(!m.buildings[hq].health);
 		return;
 	}
 	assert(bot.raid.enemy<0 && !bot.raid.units);
-	for (auto bits=keep;bits;bits&=bits-1)
+	for (auto bits=keep;bits;bits.DropFirst())
 	{
-		const auto& u = m.roster[unsigned(std::countr_zero(bits))];
+		const auto& u = m.roster[bits.First()];
 		const auto delta = u.order.goal-game.map.Home(0);
 		assert(u.Alive() && u.order.structure<0 && dot(delta,delta)<48*48);
 	}
@@ -703,14 +703,14 @@ static void Repulse(Game& game, bool breakthrough)
 	{
 		step();
 		bool together = true;
-		for (auto bits=keep;bits;bits&=bits-1)
+		for (auto bits=keep;bits;bits.DropFirst())
 		{
-			const auto delta = m.Position(std::countr_zero(bits))-game.map.Home(0);
+			const auto delta = m.Position(int(bits.First()))-game.map.Home(0);
 			together &= dot(delta,delta)<48*48;
 		}
 		home |= together;
 	}
-	const int next = std::popcount(bot.raid.units);
+	const int next = bot.raid.units.Count();
 	std::printf("Repulse at 6, returned=%d, second wave=%d after %.1f s with %d PLASTIK collected\n",
 		int(home),next,double(m.ticks-start)/60,army.delivered-income);
 	assert(home && next>=8 && army.delivered>income && m.ticks-start>=20*60);
@@ -746,13 +746,13 @@ static void Outflank(Game& game, int direction)
 		ledger.Check(m);
 		if (m.ticks==start+1)
 		{
-			assert(bot.raid.enemy==1 && std::popcount(bot.raid.units)>=8);
+			assert(bot.raid.enemy==1 && bot.raid.units.Count()>=8);
 			assert(bot.rally.road==(direction>0 ? 3 : 2));
 		}
 		int nearby = 0;
-		for (auto members=bot.raid.units;members;members&=members-1)
+		for (auto members=bot.raid.units;members;members.DropFirst())
 		{
-			const auto p = m.Position(std::countr_zero(members));
+			const auto p = m.Position(int(members.First()));
 			if (p.x*direction>75 && std::abs(p.z)<38) ++nearby;
 			if (p.x*direction>15 && GroundDistance(p,game.map.Home(1))<60) reached = m.ticks-start;
 		}
@@ -844,9 +844,9 @@ static void SiegeTraining(Game& game)
 		ledger.Check(m);
 		if (line.upgraded && !line.queue.empty() && line.queue.front().rank==Rank::Mortar)
 			paid = army.plastik==110;
-		for (auto bits=bot.raid.units;bits;bits&=bits-1)
+		for (auto bits=bot.raid.units;bits;bits.DropFirst())
 		{
-			const auto& u = m.roster[unsigned(std::countr_zero(bits))];
+			const auto& u = m.roster[bits.First()];
 			if (u.Actor().rank==Rank::Mortar && u.soldier->facility<0) launched = true;
 		}
 	}
@@ -899,13 +899,13 @@ static void Ambush(Game& game, bool withdraw, Weapon weapon = Weapon::Bazooka)
 		}
 		if (alarm.units && !sent)
 		{
-			assert(hit && m.ticks>=alarm.ready && std::popcount(alarm.units)<=2);
+			assert(hit && m.ticks>=alarm.ready && alarm.units.Count()<=2);
 			sent = m.ticks;
 		}
 		for (const auto& guard : alarm.guards)
 			if (guard.slot>=0)
 			{
-				const auto& u = m.roster[Mission::squad+unsigned(guard.slot)];
+				const auto& u = m.roster[Mission::teamSize+unsigned(guard.slot)];
 				assert(GroundDistance(guard.post,guard.goal)<=cellSize*(u.tank ? 24.f : 18.f));
 			}
 		for (const auto& shot : m.map.shots)
@@ -1200,11 +1200,88 @@ static void ContactRules(Game& game)
 	for (int i=0;i<5;++i) m.ReportFire(shot,home,2,2);
 	assert(bot.contact.origin==before.origin && bot.contact.units==before.units);
 	assert(bot.contact.hits==before.hits && bot.contact.until==before.until && !bot.contact.Warns(m.ticks,home));
-	const auto assigned = unsigned(std::countr_zero(bot.contact.units));
-	m.Casualty(Mission::squad+assigned);
+	const auto assigned = unsigned(bot.contact.units.First());
+	m.Casualty(Mission::teamSize+assigned);
 	assert(!bot.contact.Assigned(int(assigned)));
 	m.SetParticipants(15);
 	assert(bot.contact.enemy<0 && !bot.contact.units);
+}
+
+// Exercise actual mouse selection and command dispatch across all four
+// words. Deliberately put the last trained soldier outside the first squad.
+static void LargeSquads(Game& game)
+{
+	auto& m = game.mission;
+	static_assert(Mission::teamSize==128 && Mission::squadLimit==64);
+	for (int i=4;i<Mission::teamSize;++i)
+	{
+		const auto p = m.Ground({float((i-4)%13-6)*5,0,float((i-4)/13-5)*5});
+		assert(m.Deploy(0,{},p,p));
+	}
+	assert(!m.Deploy(0,{},{},{}) && !m.armies[0].HasSlot());
+	game.strategy.center = {};
+	game.strategy.zoom = game.strategy.targetZoom = 120;
+	game.strategy.Orbit(-game.strategy.yaw,1.3f-game.strategy.pitch);
+	int w,h;
+	SDL_GetWindowSize(game.window,&w,&h);
+	const auto mouse = [&](simplegl::Vec2 p, bool down) {
+		SDL_Event event{};
+		event.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
+		event.button.button = SDL_BUTTON_LEFT;
+		event.button.x = p.x*float(w)/game.Width();
+		event.button.y = p.y*float(h)/640;
+		assert(game.MissionEvent(event));
+	};
+	const auto toggle = [&](int id) {
+		auto p = game.Project(m.Position(id));
+		p.y -= 4;
+		assert(game.Pick(p,0)==id);
+		SDL_SetModState(SDL_KMOD_LSHIFT);
+		mouse(p,true);
+		mouse(p,false);
+		SDL_SetModState(SDL_KMOD_NONE);
+	};
+	const auto count = [&] { return std::ranges::count(m.roster,true,&SquadMember::selected); };
+	mouse({game.Width()/2-240,110},true);
+	mouse({game.Width()/2+240,510},false);
+	assert(count()==64 && m.roster[4].selected && !m.roster[127].selected);
+	toggle(127);
+	assert(count()==64 && m.roster[4].selected && !m.roster[127].selected);
+	toggle(4);
+	toggle(127);
+	assert(count()==64 && !m.roster[4].selected && m.roster[127].selected);
+	game.SelectGroup(16,true);
+	game.SelectGroup(1,false);
+	game.SelectGroup(16,false);
+	assert(count()==64 && m.roster[127].selected && !m.roster[4].selected);
+	game.OrderAt({50,0,10});
+	assert(m.roster[127].order.commanded && !m.roster[4].order.commanded && !m.roster[128].order.commanded);
+
+	Command order{Action::Move};
+	for (unsigned i=0;i<128;i+=2) order.selection.Add(i);
+	assert(order.Valid() && order.selection.Count()==64);
+	order.selection.Add(127);
+	assert(!order.Valid());
+	auto bits = order.selection;
+	for (unsigned i=0;i<128;i+=2)
+	{
+		assert(bits.First()==i);
+		bits.DropFirst();
+	}
+	assert(bits==UnitMask::One(127));
+	bits.DropFirst();
+	assert(!bits);
+
+	// The AI can draw from the entire roster but sends only one squad.
+	m.SetParticipants(0);
+	auto& bot = m.commanders[0];
+	const Strategy plan{4,4,14,18,48,114,3,20,3,80,6};
+	const ArmyReport report(m,0);
+	assert(report.ready.Count()==127 && report.ready.Contains(127));
+	CommandSquads(m,bot,0,plan,report,{},180);
+	assert(bot.raid.units.Count()==Mission::squadLimit);
+	assert(bot.raid.units.words[2] || bot.raid.units.words[3]);
+	game.Draw();
 }
 
 // A depot on the open floor of Test Range can afford several different
@@ -1243,7 +1320,7 @@ static void FieldWorks(Game& game)
 	ledger.Check(m);
 	// The first roster slot belongs to the field worker. A home job
 	// should still go to the other crew, and explicit selections win.
-	const auto bit = [&](const SquadMember& u) { return 1ULL<<unsigned(&u-m.roster.data()); };
+	const auto bit = [&](const SquadMember& u) { return UnitMask::One(unsigned(&u-m.roster.data())); };
 	assert(m.Builders(0,{},home)==bit(local));
 	assert(m.Builders(0,bit(field),home)==bit(field));
 	assert(m.Builders(0,{},point)==bit(field));
@@ -1328,15 +1405,15 @@ static void Garrison(Game& game)
 	};
 	const auto guards = [&](int index) {
 		for (const auto& post : bot.posts) if (post.depot==index) return post.units;
-		return std::uint64_t{};
+		return UnitMask{};
 	};
 	command();
-	assert(std::popcount(bot.raid.units)>=plan.assault);
+	assert(bot.raid.units.Count()>=plan.assault);
 	const auto a = guards(first), b = guards(second);
-	assert(std::has_single_bit(a) && std::has_single_bit(b) && !(a&b) && !((a|b)&(bot.raid.units|1)));
+	assert(a.Count()==1 && b.Count()==1 && !(a&b) && !((a|b)&(bot.raid.units|1)));
 	for (auto depot : {first,second})
 	{
-		const auto& sentry = m.roster[unsigned(std::countr_zero(guards(depot)))];
+		const auto& sentry = m.roster[unsigned(guards(depot).First())];
 		assert(GroundDistance(sentry.order.goal,m.buildings[unsigned(depot)].point)<25);
 	}
 	command();
@@ -1345,7 +1422,7 @@ static void Garrison(Game& game)
 	// replacement immediately and leave the advancing wave intact.
 	const auto raid = bot.raid.units;
 	PaidUnit(m,0,{},m.Ground(home+Vec3{24,0,22}));
-	const auto injury = unsigned(std::countr_zero(a));
+	const auto injury = unsigned(a.First());
 	auto& hurt = m.roster[injury];
 	hurt.clinicGoal = home;
 	command();
@@ -1384,6 +1461,7 @@ bool CommanderCheck(Game& game, std::string_view name)
 	else if (name=="recall") Recall(game);
 	else if (name=="reports") ContactRules(game);
 	else if (name=="overwatch") Overwatch(game);
+	else if (name=="squads") LargeSquads(game);
 	else if (name=="fieldworks") FieldWorks(game);
 	else if (name=="garrison") Garrison(game);
 	else if (name=="forwardbase" || name=="scrapbase") ForwardBase(game,name=="scrapbase");

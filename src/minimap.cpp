@@ -83,7 +83,7 @@ void Game::ChartOrder(Vec2 cursor)
 		for (unsigned i=0;i<mission.roster.size();++i)
 		{
 			const auto& u = mission.roster[i];
-			if (i/Mission::squad!=mission.Side() && u.Alive() && !u.Passenger() && closer(u.Position()))
+			if (i/Mission::teamSize!=mission.Side() && u.Alive() && !u.Passenger() && closer(u.Position()))
 				focus = int(i);
 		}
 	}

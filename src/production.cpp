@@ -98,7 +98,7 @@ void Game::Train(Recruitment order, bool each)
 }
 
 // Group commands carry permanent building IDs. Masks cover sparse runs
-// of up to 64 IDs, so the usual five-factory group needs just one mask.
+// of up to 128 IDs, so the usual five-factory group needs just one mask.
 void Game::FactoryOrder(Action action, int code, Vec3 point)
 {
 	if (factories.empty()) return;
@@ -112,10 +112,10 @@ void Game::FactoryOrder(Action action, int code, Vec3 point)
 	{
 		const auto base = factories[i]->building;
 		Command page{Action::FactoryMask,int(i!=0),int(base)};
-		while (i<factories.size() && factories[i]->building-base<64)
+		while (i<factories.size() && factories[i]->building-base<UnitMask::capacity)
 		{
 			const auto bit = factories[i++]->building-base;
-			(bit<32 ? page.selection : page.upper) |= 1u<<(bit%32);
+			page.selection.Add(unsigned(bit));
 		}
 		Submit(page);
 	}
@@ -134,9 +134,9 @@ void Game::ExecuteProduction(unsigned slot, Command command)
 	{
 		if (!command.arg) ids.clear();
 		else if (ids.empty()) return;
-		for (auto bits=command.Mask();bits;bits&=bits-1)
+		for (auto bits=command.selection;bits;bits.DropFirst())
 		{
-			const unsigned id = unsigned(command.target)+unsigned(std::countr_zero(bits));
+			const unsigned id = unsigned(command.target)+bits.First();
 			if (id>=m.buildings.size() || (!ids.empty() && id<=ids.back())) { ids.clear(); return; }
 			ids.push_back(id);
 		}

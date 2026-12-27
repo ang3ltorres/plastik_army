@@ -91,7 +91,7 @@ void TrainForces(Mission& m, Commander& bot, unsigned side, const Strategy& plan
 
 	// At low income follow the difficulty's ordinary recruitment rhythm.
 	// When flush, run all idle production lines and grow past the usual
-	// standing force. The same 64 slots and actual training times still apply.
+	// standing force. The same roster limit and actual training times still apply.
 	const auto mobilize = [&] { return report.fighters<plan.formation || spare()>=160; };
 	// Give flight crews the first chance at an air order. Iterating the
 	// site list just once lets the older garage spend every cooldown.

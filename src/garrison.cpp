@@ -4,24 +4,23 @@
 #include <bit>
 
 using simplegl::Vec3;
-using Squad = std::uint64_t;
 
 struct Station
 {
 	int depot = -1, score{}, threat = -1;
 	Vec3 center{}, facing{};
-	Squad veterans{};
+	UnitMask veterans{};
 	bool reinforce{};
 };
 
 // A lifetime delivery count cannot distinguish a busy mine from an empty
 // corner of the map. A truck on its way in also counts before the first tip.
-static Station Survey(const Mission& m, unsigned side, unsigned index, Squad veterans)
+static Station Survey(const Mission& m, unsigned side, unsigned index, UnitMask veterans)
 {
 	const auto& depot = m.buildings[index];
 	const auto at = depot.point;
 	bool inbound = false;
-	for (const auto& u : std::span(m.roster).subspan(side*Mission::squad,Mission::squad))
+	for (const auto& u : std::span(m.roster).subspan(side*Mission::teamSize,Mission::teamSize))
 		if (u.Alive() && u.tank && u.tank->Collector() && u.tank->haul.stop==int(index) && u.tank->cargo)
 			inbound = true;
 	const int age = (m.ticks-depot.lastDelivery)/60;
@@ -55,7 +54,7 @@ static Station Survey(const Mission& m, unsigned side, unsigned index, Squad vet
 	nearest = 56;
 	for (unsigned i=0;i<m.roster.size();++i)
 	{
-		if (i/Mission::squad==side) continue;
+		if (i/Mission::teamSize==side) continue;
 		const auto& u = m.roster[i];
 		if (!u.Alive() || u.Passenger() || (u.tank ? !u.tank->Combat() : u.Actor().rank==Rank::Sweeper)) continue;
 		const float distance = GroundDistance(at,u.Position());
@@ -72,24 +71,24 @@ static Station Survey(const Mission& m, unsigned side, unsigned index, Squad vet
 	return {int(index),value,threat,center,direction,veterans,pressure || factory || !gun};
 }
 
-static Squad Assign(Mission& m, unsigned side, const Station& post, Squad candidates, bool second)
+static UnitMask Assign(Mission& m, unsigned side, const Station& post, UnitMask candidates, bool second)
 {
 	// Keep a sentry at its post unless a much closer replacement is
 	// available. Prefer ordinary infantry over scarce siege specialists.
 	float best = 1e6f;
 	unsigned slot = 0;
-	for (auto bits=candidates;bits;bits&=bits-1)
+	for (auto bits=candidates;bits;bits.DropFirst())
 	{
-		const unsigned i = unsigned(std::countr_zero(bits));
-		const auto& u = m.roster[side*Mission::squad+i];
+		const unsigned i = bits.First();
+		const auto& u = m.roster[side*Mission::teamSize+i];
 		if (u.boardGoal || (u.tank && (u.tank->Robot() || u.tank->Airborne()))) continue;
-		const bool veteran = post.veterans & (Squad{1}<<i);
+		const bool veteran = post.veterans.Contains(i);
 		const float score = GroundDistance(u.Position(),post.center) - (veteran ? 55.f : 0.f)
 			+ (u.tank || u.soldier->rank==Rank::Bazooka ? 18.f : 0.f);
 		if (score<best) { best=score; slot=i; }
 	}
 	if (slot==0) return 0;
-	auto& u = m.roster[side*Mission::squad+slot];
+	auto& u = m.roster[side*Mission::teamSize+slot];
 	const Vec3 right{-post.facing.z,0,post.facing.x};
 	const auto& depot = m.buildings[unsigned(post.depot)];
 	const auto ramp = depot.point+Front(depot.facing)*Passage::lane;
@@ -102,17 +101,17 @@ static Squad Assign(Mission& m, unsigned side, const Station& post, Squad candid
 	const auto goal = m.Ground(point,u.tank!=nullptr,Access(Team(side)));
 	if (u.order.goal!=goal || u.order.focus!=post.threat || u.order.structure>=0 || u.order.escort>=0)
 		u.order = {goal,u.Position(),post.threat};
-	return Squad{1}<<slot;
+	return UnitMask::One(slot);
 }
 
-Squad GuardOutposts(Mission& m, Commander& bot, unsigned side, const ArmyReport& report,
-	Squad reserves, int budget)
+UnitMask GuardOutposts(Mission& m, Commander& bot, unsigned side, const ArmyReport& report,
+	UnitMask reserves, int budget)
 {
 	const auto previous = bot.posts;
 	bot.posts = {};
 	// Sarge stays available for the main army and medics, engineers and
 	// contact responders were already removed from the ready mask.
-	auto free = reserves & ~report.mortars & ~Squad{1};
+	auto free = reserves & ~report.mortars & ~UnitMask{1};
 	if (budget<=0 || !free || !report.remote[unsigned(Structure::Depot)]) return 0;
 
 	std::array<Station,Commander::maxPosts> sites{};
@@ -120,14 +119,14 @@ Squad GuardOutposts(Mission& m, Commander& bot, unsigned side, const ArmyReport&
 	{
 		const auto& b = m.buildings[i];
 		if (!b.AcceptsCargo(side) || GroundDistance(m.map.Home(side),b.point)<=75) continue;
-		Squad veterans = 0;
+		UnitMask veterans = 0;
 		for (const auto& post : previous) if (post.depot==int(i)) veterans = post.units & free;
 		auto candidate = Survey(m,side,i,veterans);
 		for (auto& site : sites) if (candidate.score>site.score) std::swap(site,candidate);
 	}
 
 	// Cover several routes before doubling up at a contested one.
-	Squad deployed = 0;
+	UnitMask deployed = 0;
 	for (bool second : {false,true})
 		for (unsigned i=0;i<sites.size() && budget && free;++i)
 		{

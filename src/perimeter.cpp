@@ -79,7 +79,7 @@ static ExitPlan FindExit(Mission& m, unsigned side, bool allowDoor, bool allowSh
 // resume that site afterwards. Voluntary shortcuts use idle crews only.
 static bool DispatchCrew(Mission& m, unsigned side, int project, const ExitPlan& exit)
 {
-	const auto crews = std::span(m.roster).subspan(side*Mission::squad,Mission::squad);
+	const auto crews = std::span(m.roster).subspan(side*Mission::teamSize,Mission::teamSize);
 	for (bool busy : {false,true})
 	{
 		if (busy && exit.shortcut) break;
@@ -89,7 +89,7 @@ static bool DispatchCrew(Mission& m, unsigned side, int project, const ExitPlan&
 			if (!u.Alive() || !u.tank || !u.tank->Builder() || u.pilot || u.clinicGoal ||
 				u.soldier->facility>=0 || bool(u.work)!=busy) continue;
 			if (exit.shortcut && (u.order.repair>=0 || u.order.Yielding())) continue;
-			const auto mask = std::uint64_t{1}<<slot;
+			const auto mask = UnitMask::One(unsigned(slot));
 			if (project)
 			{
 				if (m.Assign(side,project,mask)) return true;

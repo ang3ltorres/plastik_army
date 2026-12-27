@@ -8,14 +8,14 @@ using simplegl::Vec3;
 
 // Keep both repairers working through rocket attacks. One dozer can
 // handle rifle damage while the other sets up the sandbags.
-static std::uint64_t CoverCrew(const Mission& m, unsigned side, std::size_t index)
+static UnitMask CoverCrew(const Mission& m, unsigned side, std::size_t index)
 {
-	std::uint64_t crew = 0;
+	UnitMask crew = 0;
 	float best = 1e6f;
 	bool repairing = false;
-	for (unsigned slot=0;slot<Mission::squad;++slot)
+	for (unsigned slot=0;slot<Mission::teamSize;++slot)
 	{
-		const auto& u = m.roster[side*Mission::squad+slot];
+		const auto& u = m.roster[side*Mission::teamSize+slot];
 		if (!u.Alive() || !u.tank || !u.tank->Builder() || u.work || u.pilot || u.clinicGoal ||
 			u.order.Yielding() || u.soldier->facility>=0) continue;
 		const auto distance = GroundDistance(u.Position(),m.buildings[index].point);
@@ -27,7 +27,7 @@ static std::uint64_t CoverCrew(const Mission& m, unsigned side, std::size_t inde
 		}
 		// Always prefer a free dozer over a second repairer.
 		const float cost = distance+(u.order.repair>=0 ? 50.f : 0.f);
-		if (cost<best) { best = cost; crew = std::uint64_t{1}<<slot; }
+		if (cost<best) { best = cost; crew = UnitMask::One(unsigned(slot)); }
 	}
 	return crew;
 }
@@ -97,7 +97,7 @@ static unsigned Approach(const Mission& m, const Building& gun)
 }
 
 static bool Screen(Mission& m, const Building& gun, int spare, bool underAttack,
-	std::optional<std::uint64_t> crew, bool inside)
+	std::optional<UnitMask> crew, bool inside)
 {
 	const auto side = unsigned(gun.side);
 	const auto offset = gun.point-m.map.Home(side);
@@ -199,7 +199,7 @@ static bool Screen(Mission& m, const Building& gun, int spare, bool underAttack,
 }
 
 bool Fortify(Mission& m, const Building& gun, int spare, bool underAttack,
-	std::optional<std::uint64_t> crew)
+	std::optional<UnitMask> crew)
 {
 	if (Screen(m,gun,spare,underAttack,crew,false)) return true;
 	// A prosperous base can bracket its low gun or use the other corner

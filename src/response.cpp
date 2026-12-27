@@ -206,20 +206,20 @@ void Commander::Respond(Mission& m, unsigned side)
 	const auto from = clue.origin-clue.impact;
 	const auto across = Vec3{-from.z,0,from.x}*(1.f/std::max(1.f,GroundDistance(clue.origin,clue.impact)));
 	const auto pass = Access(Team(side));
-	auto team = std::span(m.roster).subspan(side*Mission::squad,Mission::squad);
-	std::array<std::pair<float,int>,Mission::squad> candidates;
+	auto team = std::span(m.roster).subspan(side*Mission::teamSize,Mission::teamSize);
+	std::array<std::pair<float,int>,Mission::teamSize> candidates;
 	int count = 0, local = 0;
-	for (int i=0;i<Mission::squad;++i)
+	for (int i=0;i<Mission::teamSize;++i)
 	{
 		const auto& u = team[unsigned(i)];
-		const auto bit = std::uint64_t{1}<<i;
+		const auto bit = UnitMask::One(unsigned(i));
 		if (!u.Alive() || u.pilot || u.Passenger() || u.soldier->facility>=0 || u.ServiceGoal() || u.boardGoal ||
 			u.order.clearing || u.OutOfAmmo() || (raid.units & bit)) continue;
 		if (u.tank ? !u.tank->Armed() : u.Actor().rank==Rank::Sweeper) continue;
 		if (clue.Air() && !u.tank && (Spec(u.Actor().equipped_weapon).gravity || u.Actor().equipped_weapon==Weapon::Flame)) continue;
 		const auto at = u.Position();
 		const float distance = GroundDistance(at,clue.origin);
-		const bool assigned = clue.units & bit;
+		const bool assigned = clue.units.Contains(unsigned(i));
 		const bool nearby = GroundDistance(at,home)<70;
 		local += nearby;
 		const bool relief = clue.direct && clue.building && clue.hits>=2 && u.tank && distance<180;
@@ -244,7 +244,7 @@ void Commander::Respond(Mission& m, unsigned side)
 	{
 		const int slot = candidates[unsigned(i)].second;
 		const auto& u = team[unsigned(slot)];
-		const auto bit = std::uint64_t{1}<<slot;
+		const auto bit = UnitMask::One(unsigned(slot));
 		const auto at = u.Position();
 		const bool near = GroundDistance(at,home)<70;
 		if (near && local<=1 && !(previous.units&bit) && (sent || count>1 || !clue.home)) continue;

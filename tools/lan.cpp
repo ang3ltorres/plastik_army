@@ -40,7 +40,7 @@ static void Commands(Game& game)
 			game.Submit({Action::Cancel,int(VehicleKind::Truck),hq});
 		}
 		// A commander cannot possess another team or demolish its depot.
-		game.Submit({Action::Take,(first+Mission::squad)%int(m.roster.size())});
+		game.Submit({Action::Take,(first+Mission::teamSize)%int(m.roster.size())});
 		game.Submit({Action::Demolish,int((m.Side()+1)%4)});
 		break;
 	case 150:
@@ -415,7 +415,7 @@ static void CommanderMatch(Game& game)
 {
 	auto& lan = game.multiplayer;
 	auto& m = game.mission;
-	constexpr int join = 120*60, leave = 150*60+1, captain = 2*Mission::squad;
+	constexpr int join = 120*60, leave = 150*60+1, captain = 2*Mission::teamSize;
 	const auto deadline = SDL_GetTicks()+120000;
 	Plastik balance(m);
 	bool invited = false, responded = false;
@@ -529,6 +529,18 @@ int main(int argc,char** argv)
 	Game game(session);
 	if (lan.Client()) game.Start(lan.seed);
 	auto& m = game.mission;
+	// Fill a remote player's roster on every peer. A real LAN order must
+	// survive each word boundary, including slot 127, without selecting
+	// adjacent units or crossing into Blue's roster.
+	constexpr unsigned probes[]{31,32,63,64,95,96,127};
+	if (range)
+	{
+		for (int i=4;i<Mission::teamSize;++i)
+		{
+			const auto at = m.Ground(game.map.Home(1)*.35f+simplegl::Vec3{float(i%12)*3,0,float(i/12)*3});
+			assert(m.Deploy(1,{},at,at));
+		}
+	}
 	if (crew)
 	{
 		assert(m.buildings.size()==firstPillbox);
@@ -537,19 +549,19 @@ int main(int argc,char** argv)
 		for (unsigned side=0;side<2;++side)
 		{
 			// Two salvage piles per truck. Only the first is explicitly ordered.
-			auto& truck = *m.roster[side*Mission::squad+3].tank;
+			auto& truck = *m.roster[side*Mission::teamSize+3].tank;
 			const auto start = truck.patrol.position;
 			truck.haul.assigned = m.map.nextScrap;
 			m.map.deposits.push_back({m.map.nextScrap--,12,start,{}});
 			m.map.deposits.push_back({m.map.nextScrap--,88,start+simplegl::Vec3{6,0,0},{}});
 			const simplegl::Vec3 yard{0,0,side ? -92.f : 92.f};
 			m.Deploy(side,{VehicleKind::Huey},yard,yard);
-			m.roster[side*Mission::squad+4].tank->magazines = 0;
+			m.roster[side*Mission::teamSize+4].tank->magazines = 0;
 			m.Construct(side,Structure::AmmoTent,yard+simplegl::Vec3{6,0,2});
 			// The north post is on a bank almost a meter above the yard.
 			const auto post = m.map.yard.Surface(yard+simplegl::Vec3{26,0,2});
 			m.Deploy(side,{},post,post);
-			auto& runner = m.roster[side*Mission::squad+5].Actor();
+			auto& runner = m.roster[side*Mission::teamSize+5].Actor();
 			runner.rounds = runner.magazines = 0;
 			const float z = side ? -104.f : 104.f;
 			m.Construct(side,Structure::Clinic,{-28,0,z});
@@ -561,7 +573,7 @@ int main(int argc,char** argv)
 			m.RefreshRoutes();
 			for (unsigned i=0;i<3;++i)
 			{
-				auto& member = m.roster[side*Mission::squad+i];
+				auto& member = m.roster[side*Mission::teamSize+i];
 				const auto at = yard+simplegl::Vec3{2*float(i)-2,0,5};
 				member.soldier->character.respawn(at);
 				member.soldier->magazines = 0;
@@ -595,6 +607,8 @@ int main(int argc,char** argv)
 				if (m.ticks==120 && m.localSlot<4)
 				{
 					game.SelectGroup(1,false);
+					if (m.Side()==1)
+						for (auto i : probes) m.roster[Mission::teamSize+i].selected = true;
 					game.OrderAt(game.map.Home(m.Side())*.6f);
 				}
 			}
@@ -611,10 +625,12 @@ int main(int argc,char** argv)
 	if (range)
 	{
 		assert(game.map.yard.extent==400 && lan.seed==100);
+		for (auto i : probes) assert(m.roster[Mission::teamSize+i].order.commanded);
+		assert(!m.roster[Mission::teamSize+126].order.commanded && !m.roster[2*Mission::teamSize].order.commanded);
 		for (unsigned i=0;i<4;++i)
 		{
 			assert(m.armies[i].delivered>=100);
-			const auto delta = m.Position(int(i)*Mission::squad+1)-game.map.Home(i);
+			const auto delta = m.Position(int(i)*Mission::teamSize+1)-game.map.Home(i);
 			assert(dot(delta,delta)>100*100);
 		}
 	}

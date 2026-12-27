@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <fstream>
+#include <limits>
 #include <sstream>
 #include <stdexcept>
 
@@ -33,6 +34,9 @@ static void PlaceResource(Yard& yard, simplegl::Renderer3D& renderer, const std:
 // independent of the static GLB and upload each requested model only once.
 void Yard::LoadResources(simplegl::Renderer3D& renderer, const AssetPaths& assets, Battlefield level)
 {
+	// Scale authored deposits once. Cargo, salvage and demolition already
+	// represent paid material and must retain their original value.
+	constexpr int richness = 4;
 	const auto path = assets.maps+battlefields[unsigned(level)].asset+".txt";
 	std::ifstream layout(path);
 	if (!layout) throw std::runtime_error("Missing resource layout " + path);
@@ -48,11 +52,12 @@ void Yard::LoadResources(simplegl::Renderer3D& renderer, const AssetPaths& asset
 		int stock;
 		if (!(entry>>name) || name.starts_with('#')) continue;
 		if (!(entry>>position.x>>position.z>>yaw>>stock) || entry>>extra || stock<=0 ||
+			stock>std::numeric_limits<int>::max()/richness ||
 			!Contains(position) || !std::isfinite(yaw) ||
 			name.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_")!=std::string::npos)
 			throw std::runtime_error("Invalid resource in " + path + " at line " + std::to_string(row));
 
-		PlaceResource(*this,renderer,assets.models,name,position,yaw,stock);
+		PlaceResource(*this,renderer,assets.models,name,position,yaw,stock*richness);
 	}
 	if (layout.bad()) throw std::runtime_error("Could not read resource layout " + path);
 }

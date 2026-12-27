@@ -346,23 +346,24 @@ struct Alarm
 	bool call{};
 };
 
-// Each team owns a 64-bit selection mask. Only vacant slots may be reused.
+// Each team owns a contiguous block of roster slots. Only vacant slots may be reused.
 struct Mission
 {
 	Map& map;
-	static constexpr int squad = Map::teamSize;
+	static constexpr int teamSize = Map::teamSize;
+	static constexpr int squadLimit = UnitMask::squadLimit;
 	enum class Phase { Live, Paused, Victory, Defeat, Draw };
 	Phase phase = Phase::Live;
 	bool Strategic() const { return !Local().InControl(); }
 	bool Finished() const { return phase >= Phase::Victory; }
-	void KillSelected(unsigned side, std::uint64_t mask);
+	void KillSelected(unsigned side, UnitMask mask);
 	std::vector<Building> buildings;
 	std::vector<Mine> mines;
 	bool Plant(SquadMember& driver);
 	void Sweep();
 	void Fuses();
 	void Assist(Tank& jeep);
-	bool Escort(unsigned side, std::uint64_t mask, int leader);
+	bool Escort(unsigned side, UnitMask mask, int leader);
 	// A single blast can wound several armies. Report it only once per side.
 	void ReportFire(const Shot& shot, simplegl::Vec3 point, unsigned units, unsigned sites);
 	unsigned Splash(Team side, simplegl::Vec3 point, float radius, int damage, int armorDamage,
@@ -386,7 +387,7 @@ struct Mission
 	{
 		return !FootprintError(side,point,type);
 	}
-	SquadMember* Builder(unsigned side, std::optional<std::uint64_t> mask = {});
+	SquadMember* Builder(unsigned side, std::optional<UnitMask> mask = {});
 	std::map<int,Construction> projects;
 	WallGrid walls{map.yard.extent};
 	std::map<unsigned,Door> doors;
@@ -400,9 +401,9 @@ struct Mission
 	void UpdateWall(Building& wall);
 	Construction PlanWall(unsigned side, simplegl::Vec3 start, simplegl::Vec3 end, unsigned rotation = 0) const;
 	int nextProject = 1;
-	std::uint64_t Builders(unsigned side, std::optional<std::uint64_t> mask,
+	UnitMask Builders(unsigned side, std::optional<UnitMask> mask,
 		std::optional<simplegl::Vec3> site = {}) const;
-	bool Assign(unsigned side, int id, std::uint64_t mask, bool append = false);
+	bool Assign(unsigned side, int id, UnitMask mask, bool append = false);
 	void AdvanceQueue(SquadMember& worker);
 	enum class ProjectEnd { Completed, Cancelled, Destroyed };
 	void EndProject(int id, ProjectEnd reason);
@@ -415,10 +416,10 @@ struct Mission
 	bool SendToRepair(SquadMember& worker, int index);
 	void Repair(SquadMember& worker);
 	std::array<Force,4> armies{};
-	std::array<SquadMember,squad*4> roster{};
+	std::array<SquadMember,teamSize*4> roster{};
 	bool Build(int side, simplegl::Vec3 point, Structure type = Structure::Depot, bool preview = false,
-		std::optional<std::uint64_t> mask = {}, unsigned turns = 0, unsigned sections = 1, bool append = false);
-	bool Build(const Construction& job, bool preview, std::optional<std::uint64_t> mask = {}, bool append = false);
+		std::optional<UnitMask> mask = {}, unsigned turns = 0, unsigned sections = 1, bool append = false);
+	bool Build(const Construction& job, bool preview, std::optional<UnitMask> mask = {}, bool append = false);
 	bool ApproachSite(SquadMember& worker, const Construction& job, bool preview, int id = 0, int repair = -1);
 	static constexpr int clinicSeconds = 3;
 	void ServiceTents();
@@ -434,7 +435,7 @@ struct Mission
 	unsigned Side() const { return unsigned(Local().team); }
 	bool Human(unsigned side) const { return participants & Slots(side); }
 	void SetParticipants(unsigned mask);
-	bool Captain(int i) const { return i%squad==0 && Human(unsigned(i/squad)); }
+	bool Captain(int i) const { return i%teamSize==0 && Human(unsigned(i/teamSize)); }
 	NavigationGrid tracks;
 	// Planners borrow this grid for a single query. Only tracks holds
 	// the live routes used to steer vehicles.
@@ -454,7 +455,7 @@ struct Mission
 	Pickup Stock(int id) const;
 	Pickup FindPickup(Tank& truck, bool manual);
 	void Haul(SquadMember& driver);
-	void Dispatch(unsigned side, std::uint64_t mask, int source, int building);
+	void Dispatch(unsigned side, UnitMask mask, int source, int building);
 	void Collect(Tank& truck);
 	struct SoundEvent
 	{

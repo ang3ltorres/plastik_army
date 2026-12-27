@@ -1,5 +1,7 @@
 #pragma once
 
+#include "unit_mask.hpp"
+
 #include <simplegl/math3d.hpp>
 #include <array>
 #include <cstdint>
@@ -15,7 +17,7 @@ struct Commander
 {
 	struct Raid
 	{
-		std::uint64_t units{};
+		UnitMask units{};
 		int enemy = -1, gather{}, end{}, next{};
 		int strength{}, initialHealth{};
 	} raid;
@@ -24,7 +26,7 @@ struct Commander
 	struct Post
 	{
 		int depot = -1;
-		std::uint64_t units{};
+		UnitMask units{};
 	};
 	static constexpr unsigned maxPosts = 3;
 	std::array<Post,maxPosts> posts{};
@@ -89,10 +91,10 @@ struct Commander
 			float sight{};
 		};
 		std::array<Guard,3> guards{};
-		std::uint64_t units{};
+		UnitMask units{};
 		const Guard* Assigned(int slot) const
 		{
-			if (units & (std::uint64_t{1}<<slot))
+			if (units.Contains(unsigned(slot)))
 				for (const auto& guard : guards) if (guard.slot==slot) return &guard;
 			return nullptr;
 		}

@@ -71,7 +71,7 @@ static void SurveyOutpost(Mission& m, unsigned index, const ArmyReport& report,
 		const auto& u = m.roster[i];
 		if (!u.Alive() || u.Passenger()) continue;
 		const float range = GroundDistance(u.Position(),at);
-		if (i/Mission::squad!=side)
+		if (i/Mission::teamSize!=side)
 		{
 			if (range<52 && (u.tank ? u.tank->Combat() : u.Actor().rank!=Rank::Sweeper)) return;
 			aircraft |= range<115 && u.tank && u.tank->Airborne();
@@ -133,7 +133,7 @@ static bool PlaceOutpost(Mission& m, unsigned side, const Proposal& choice, int 
 	const auto& [depot,type,facing,worker,priority,value,tower] = choice;
 	const auto front = Front(facing), right = Front(facing+1);
 	const auto turns = (facing+4-m.map.Facing(side,0))%4;
-	const auto mask = std::uint64_t{1}<<(worker%Mission::squad);
+	const auto mask = UnitMask::One(worker%Mission::teamSize);
 	if (type==Structure::Wall)
 		return Fortify(m,*tower,spare-Spec(Rank::Grunt).price,false,mask);
 	int trials = 0;

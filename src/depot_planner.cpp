@@ -67,7 +67,7 @@ static bool CanDeliver(const Mission& m, NavigationGrid& roads, const Building& 
 	// The bulldozer can be on the far side of a closed road. Reuse the
 	// ramp's loading field to check every truck without flooding per unit.
 	const auto& routes = roads.Distances(roads.Index(lane->entry),pass);
-	const auto units = std::span(m.roster).subspan(unsigned(depot.side)*Mission::squad,Mission::squad);
+	const auto units = std::span(m.roster).subspan(unsigned(depot.side)*Mission::teamSize,Mission::teamSize);
 	if (std::ranges::none_of(units,[&](const SquadMember& u) {
 		if (!u.Alive() || u.Passenger() || !u.tank || !u.tank->Collector()) return false;
 		const auto cell = roads.Index(roads.NearestOpen(u.Position(),pass));
@@ -127,8 +127,8 @@ static bool BuildNear(Mission& m, unsigned side, SquadMember& crew, Vec3 center,
 				// Full route floods are reserved for the best few candidates.
 				if (CanDeliver(m,roads,{point,int(side),depot,face},origin,minimum))
 				{
-					const auto slot = unsigned(&crew-m.roster.data())%Mission::squad;
-					if (m.Build(job,false,1ULL<<slot)) return true;
+					const auto slot = unsigned(&crew-m.roster.data())%Mission::teamSize;
+					if (m.Build(job,false,UnitMask::One(unsigned(slot)))) return true;
 				}
 				if (++trials==3) return false;
 				RecoveryRoads(m,Team(side));
@@ -173,11 +173,23 @@ bool ExpandSupply(Mission& m, unsigned side, const ArmyReport& report)
 		}
 		if (distance>=60) survey.Add(stock,distance);
 	});
-	// Use an existing short supply line before spending the last reserves
-	// on another one. Dry depots should never prevent relocation.
-	if (served>=report.trucks*2*Tank::capacity) return false;
-	const int minimum = served<Tank::capacity ? 2*Tank::capacity : 3*Tank::capacity;
+	// A rich start can keep a single ramp occupied for most of the game.
+	// Open a second route while it still pays, then require a working
+	// first outpost and a third truck before splitting the crews again.
 	const auto& bot = m.commanders[side];
+	const bool surplus = served>=report.trucks*2*Tank::capacity;
+	if (surplus)
+	{
+		if (report.trucks<=army.depotsBuilt || army.depotsBuilt>=3 || report.fighters<6 ||
+			!report.AtHome(Structure::Tower) || !report.AtHome(Structure::Barracks) ||
+			bot.watch.Holding(m.ticks) || bot.rally.Active(m.ticks) ||
+			army.plastik<bot.supplyReserve+Cost(Structure::Depot)+Spec(Rank::Grunt).price) return false;
+		if (army.depotsBuilt>1 && std::ranges::none_of(m.buildings,[&](const Building& b) {
+			return b.AcceptsCargo(side) && GroundDistance(b.point,m.map.Home(side))>75 &&
+				b.delivered>=3*Tank::capacity && m.ticks-b.lastDelivery<60*60;
+		})) return false;
+	}
+	const int minimum = (surplus ? 6 : served<Tank::capacity ? 2 : 3)*Tank::capacity;
 	const unsigned flank = bot.OpeningTarget(m,side);
 	const bool opening = !bot.raid.next && bot.raid.enemy<0 && army.depotsBuilt==1 && !m.armies[flank].eliminated;
 	std::vector<std::pair<float,Vec3>> choices;
@@ -185,7 +197,7 @@ bool ExpandSupply(Mission& m, unsigned side, const ArmyReport& report)
 	{
 		if (field.stock<minimum || field.savings<120) continue;
 		const auto point = field.Center();
-		if (NearRival(m,side,point)) continue;
+		if (NearRival(m,side,point) || (surplus && GroundDistance(m.map.Home(side),point)<76)) continue;
 		// Prefer a short transfer for our trucks as well as our builder.
 		// The first depot is often on the opposite flank from the crew.
 		float transfer = 1e6f;

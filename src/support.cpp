@@ -179,8 +179,8 @@ void Mission::ServiceTents()
 	{
 		const bool ammo = tent.type==Structure::AmmoTent;
 		if (!tent.Ready() || (!ammo && (!healing || tent.type!=Structure::Clinic))) continue;
-		const int first = tent.side*squad;
-		for (int i=first;i<first+squad;++i)
+		const int first = tent.side*teamSize;
+		for (int i=first;i<first+teamSize;++i)
 		{
 			auto& area = coverage[unsigned(i)];
 			const auto& member = roster[unsigned(i)];
@@ -214,16 +214,16 @@ void Mission::ServiceTents()
 	}
 }
 
-bool Mission::Escort(unsigned side, std::uint64_t mask, int leader)
+bool Mission::Escort(unsigned side, UnitMask mask, int leader)
 {
-	if (unsigned(leader)>=roster.size() || unsigned(leader)/squad!=side) return false;
+	if (unsigned(leader)>=roster.size() || unsigned(leader)/teamSize!=side) return false;
 	const auto& guard = roster[unsigned(leader)];
 	if (!guard.Alive() || guard.Passenger() || guard.order.escort>=0) return false;
 	unsigned count = 0;
-	for (unsigned slot=0;slot<squad;++slot)
+	for (unsigned slot=0;slot<teamSize;++slot)
 	{
-		if (!(mask & (1ULL<<slot))) continue;
-		auto& u = roster[side*squad+slot];
+		if (!mask.Contains(slot)) continue;
+		auto& u = roster[side*teamSize+slot];
 		if (&u==&guard || !u.Alive() || u.Passenger() || u.pilot) continue;
 		if (u.tank && (u.tank->Builder() || u.tank->Collector())) continue;
 		// Space the escort around the unit. A persistent offset keeps the
@@ -263,7 +263,7 @@ void Mission::Assist(Tank& jeep)
 		gain = std::min(full-hp,amount);
 		jeep.aidPoint = at;
 	};
-	for (auto& u : std::span(roster).subspan(side*squad,squad))
+	for (auto& u : std::span(roster).subspan(side*teamSize,teamSize))
 	{
 		if (!u.Alive() || u.Passenger() || u.tank==&jeep) continue;
 		if (auto* v = u.tank)
