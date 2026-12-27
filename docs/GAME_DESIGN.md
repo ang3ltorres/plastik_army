@@ -47,11 +47,11 @@ Sarge on a human team waits for your orders. Other infantry engage visible enemi
 
 ## How plastik moves
 
-The demo starts with **12,720 plastik**. Each team owns 660, including 400 in the bank, a 75-plastik HQ, a 60-plastik depot, two 40-plastik grunts and a 45-plastik truck. Sarge drops zero plastik and respawns for free.
+Hill and Hose each start with **12,720 plastik**. Test Range starts with **22,800 plastik**. Each team owns 660, including 400 in the bank, a 75-plastik HQ, a 60-plastik depot, two 40-plastik grunts and a 45-plastik truck. Sarge drops zero plastik and respawns for free.
 
 Each match randomly assigns Green, Tan, Blue and Gray to four distinct starts. The same assignment holds for the whole match, including late LAN joins. Your team color and F1–F4 debug controls stay the same.
 
-**Test Range** has one base on a level plateau in each corner. Each plateau rises 16 m above the open center. Build on the summit or expand into the valley. Two bricks per team start on high ground. The others require traveling down the slopes. Its 992 × 992 m terrain contains an 800 × 800 m playable square. Both areas are four times those of the original maps. The open field has 40 m checkers, dashed axes and a center square. Each quadrant has six gold toy bricks worth 420 plastik each, for 10,080 total. Use **M** and zoom out to compare the four armies.
+**Test Range** has one base on a level plateau in each corner. Each plateau rises 16 m above the open center. Build on the summit or expand into the valley. A toy robot and a studded brick start on each plateau. The others require traveling down the slopes. Its 992 × 992 m terrain contains an 800 × 800 m playable square. Both areas are four times those of the original maps. The open field has 40 m checkers, dashed axes and a center square. Each quadrant has the same six toys. Find a race car, a die, a token stack and a handheld game in the valley. Each object holds 840 plastik, giving 5,040 per quadrant and 20,160 across the field. Use **M** and zoom out to compare the four armies.
 
 **King of the Hill** has north, south, east and west starts.
 
