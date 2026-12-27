@@ -79,9 +79,11 @@ const char* Mission::FootprintError(int side, Vec3 point, Structure type,
 
 // Explicit LAN masks always win over local selection. AI development assigns
 // one idle dozer at a time, leaving others available for repairs.
-std::uint64_t Mission::Builders(unsigned side, std::optional<std::uint64_t> mask) const
+std::uint64_t Mission::Builders(unsigned side, std::optional<std::uint64_t> mask, std::optional<Vec3> site) const
 {
 	std::uint64_t chosen = 0;
+	float nearest = 1e9f;
+	bool repairing = true;
 	for (unsigned i=0;i<squad;++i)
 	{
 		const auto& u = roster[side*squad+i];
@@ -89,10 +91,19 @@ std::uint64_t Mission::Builders(unsigned side, std::optional<std::uint64_t> mask
 		if (!u.Alive() || !u.tank || !u.tank->Builder() || u.pilot) continue;
 		if (!mask && !Human(side))
 		{
-			if (u.work || u.clinicGoal) continue;
-			if (u.order.repair<0) return bit;
-			// A new construction order can recall a repair crew if all are busy.
-			if (!chosen) chosen = bit;
+			if (u.work || u.clinicGoal || u.soldier->facility>=0) continue;
+			// Keep the field crew near its depot when the home crew can do
+			// the job. Only recall repairers when no dozer is idle.
+			const bool busy = u.order.repair>=0;
+			if (!site && !busy) return bit;
+			const auto delta = site.value_or(u.Position())-u.Position();
+			const float distance = dot(delta,delta);
+			if (busy<repairing || (busy==repairing && distance<nearest))
+			{
+				chosen = bit;
+				repairing = busy;
+				nearest = distance;
+			}
 		}
 		else if (mask ? (*mask & bit)!=0 : u.selected) chosen |= bit;
 	}
@@ -276,7 +287,7 @@ bool Mission::Build(const Construction& job, bool preview, std::optional<std::ui
 		retrofit = FindDoorSite(team,job.point);
 		if (!retrofit || retrofit->axis!=job.turns) return false;
 	}
-	const auto builders = Builders(team,mask);
+	const auto builders = Builders(team,mask,job.point);
 	if (!builders) return false;
 	auto& force = armies[team];
 	if (force.plastik<job.Value()) return false;

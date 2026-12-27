@@ -2120,7 +2120,7 @@ int main(int argc, char** argv)
 	GameSession session({},true);
 	session.level = level;
 	const std::string_view scenario = argc>1 ? argv[1] : "core";
-	if (scenario=="garrison") session.level = Battlefield::Range;
+	if (scenario=="garrison" || scenario=="fieldworks") session.level = Battlefield::Range;
 	if (scenario=="hose" || scenario=="range")
 	{
 		session.level = Battlefield::Hill;

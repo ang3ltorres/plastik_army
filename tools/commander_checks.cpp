@@ -1207,6 +1207,90 @@ static void ContactRules(Game& game)
 	assert(bot.contact.enemy<0 && !bot.contact.units);
 }
 
+// A depot on the open floor of Test Range can afford several different
+// projects. Hold the terrain and crew constant and vary the reason to build.
+static void FieldWorks(Game& game)
+{
+	auto& m = game.mission;
+	assert(game.session.level==Battlefield::Range);
+	m.SetParticipants(0);
+	Plastik ledger(m);
+	auto& army = m.armies[0];
+	for (unsigned side : {1u,2u,3u})
+	{
+		army.plastik += 260;
+		m.armies[side].plastik -= 260;
+	}
+	const auto home = m.map.Home(0);
+	const auto main = m.Ground(home*.95f,true);
+	const auto next = m.Ground({-68,0,20},true);
+	const auto building = [&](Structure type, Vec3 point) {
+		m.Construct(0,type,point);
+		army.plastik -= Cost(type);
+		return m.buildings.size()-1;
+	};
+	building(Structure::Tower,home+Vec3{26,0,26});
+	building(Structure::Barracks,home+Vec3{-26,0,26});
+	const auto depot = building(Structure::Depot,{-84,0,42});
+	const auto point = m.buildings[depot].point;
+	m.map.Spill(point+Vec3{38,0,0},300,{});
+	army.plastik -= 300;
+	m.RefreshRoutes();
+	auto& field = PaidUnit(m,0,{VehicleKind::Bulldozer},next);
+	auto& local = PaidUnit(m,0,{VehicleKind::Bulldozer},main);
+	auto& truck = *PaidUnit(m,0,{VehicleKind::Truck},m.Ground(point+Vec3{0,0,32},true)).tank;
+	for (int i=0;i<3;++i) PaidUnit(m,0,{},m.Ground(home+Vec3{-20,0,float(i)*3}));
+	ledger.Check(m);
+	// The first roster slot belongs to the field worker. A home job
+	// should still go to the other crew, and explicit selections win.
+	const auto bit = [&](const SquadMember& u) { return 1ULL<<unsigned(&u-m.roster.data()); };
+	assert(m.Builders(0,{},home)==bit(local));
+	assert(m.Builders(0,bit(field),home)==bit(field));
+	assert(m.Builders(0,{},point)==bit(field));
+
+	const auto expand = [&](int funds) { return DevelopOutpost(m,0,ArmyReport(m,0),funds); };
+	const auto proposal = [&](int funds, Structure type) {
+		const int balance = army.plastik;
+		assert(expand(funds) && m.projects.size()==1 && field.work && !local.work);
+		const auto job = m.projects.at(field.work);
+		assert(job.type==type && balance-army.plastik==job.Value() && job.Value()<=funds);
+		assert(!expand(funds));
+		ledger.Check(m);
+		m.EndProject(field.work,Mission::ProjectEnd::Cancelled);
+		assert(army.plastik==balance);
+		return job;
+	};
+	assert(!expand(300));
+	// Cargo contributes evidence of a useful route but remains on the
+	// truck until it actually unloads. The team pays out of its own bank.
+	truck.haul.stop = int(depot);
+	truck.cargo = Tank::capacity;
+	army.plastik -= truck.cargo;
+	const auto job = proposal(150,Structure::Tower);
+	m.Construct(0,job.type,job.point,job.turns);
+	army.plastik -= job.Value();
+	m.RefreshRoutes();
+	truck.haul.stop = -1;
+	army.plastik += truck.cargo;
+	m.buildings[depot].delivered = truck.cargo;
+	truck.cargo = 0;
+	const int cover = 3*Cost(Structure::Wall)+Spec(Rank::Grunt).price;
+	assert(!expand(cover-1));
+	assert(proposal(cover,Structure::Wall).sections==3);
+	m.buildings[depot].delivered += Tank::capacity;
+	proposal(300,Structure::Barracks);
+	// An idle factory is no reason to block a cheaper defense order.
+	assert(proposal(cover,Structure::Wall).sections==3);
+	auto& plane = *PaidUnit(m,1,{VehicleKind::Plane},m.Ground(point+Vec3{0,0,-90},true)).tank;
+	proposal(300,Structure::Turret);
+	plane.patrol.position = point+Vec3{0,0,30};
+	assert(!expand(300));
+	plane.patrol.position = m.map.Home(1);
+	m.ticks += 61*60;
+	assert(!expand(300));
+	ledger.Check(m);
+}
+
 // Two working depots without factories need a watch even during a raid.
 // This fixture uses Test Range, so no unit at HQ can defend either by accident.
 static void Garrison(Game& game)
@@ -1300,6 +1384,7 @@ bool CommanderCheck(Game& game, std::string_view name)
 	else if (name=="recall") Recall(game);
 	else if (name=="reports") ContactRules(game);
 	else if (name=="overwatch") Overwatch(game);
+	else if (name=="fieldworks") FieldWorks(game);
 	else if (name=="garrison") Garrison(game);
 	else if (name=="forwardbase" || name=="scrapbase") ForwardBase(game,name=="scrapbase");
 	else if (name=="outpost" || name=="salvagepost") Outpost(game,name=="salvagepost");

@@ -321,6 +321,28 @@ static bool RespondToRaid(Mission& m, unsigned side, const ArmyReport& report, i
 	return false;
 }
 
+// Another line at home only saves time if there are orders for it.
+// A large delivery can finance a batch immediately, even if the existing
+// lines are between orders when the construction decision is made.
+static bool NeedsCapacity(const Force& army, const ArmyReport& report, const Strategy& plan,
+	Structure type, int spare)
+{
+	const auto facility = SiteType(type);
+	int idle = 0;
+	for (const auto& site : army.sites)
+		if (site.built && site.type==facility && site.queue.empty()) ++idle;
+	if (army.FreeSlots()<=idle || (report.fighters>=plan.formation && spare<Cost(type)+160)) return false;
+	if (facility!=Facility::Barracks)
+	{
+		if (report.guns>=1+report.fighters/3) return false;
+		if (facility==Facility::Airfield && report.air>report.guns/2) return false;
+	}
+	if (!idle) return true;
+	const int price = facility==Facility::Barracks ? Spec(Rank::Grunt).price :
+		fleet[unsigned(facility==Facility::Garage ? VehicleKind::Tank : VehicleKind::Plane)].price;
+	return spare>=Cost(type)+price*idle+(facility==Facility::Barracks ? 150 : 220);
+}
+
 static bool Develop(Mission& m, unsigned side, const ArmyReport& report, const Strategy& plan, int age, int spare)
 {
 	const auto skill = m.difficulty;
@@ -328,7 +350,8 @@ static bool Develop(Mission& m, unsigned side, const ArmyReport& report, const S
 	const auto& right = report.flanks[1];
 	const int towers = left.tower+right.tower;
 	const int barracks = report.AtHome(Structure::Barracks);
-	const int garages = report.Planned(Structure::Garage);
+	const int garages = report.AtHome(Structure::Garage);
+	const auto need = [&](Structure type) { return NeedsCapacity(m.armies[side],report,plan,type,spare); };
 	if (!barracks) return Place(m,side,Structure::Barracks,-18,14);
 
 	// Stagger fortifications with production. Guard the depot first, then
@@ -340,7 +363,7 @@ static bool Develop(Mission& m, unsigned side, const ArmyReport& report, const S
 	if (m.commanders[side].rally.Active(m.ticks) && spare<180) return false;
 	if (report.fighters>=4 && age>=plan.advance && spare>=65 && !report.AtHome(Structure::AmmoTent))
 		if (Place(m,side,Structure::AmmoTent,-12,32)) return true;
-	if (barracks==1 && spare>=(skill<Difficulty::Normal ? 330 : 180) && age>=35)
+	if (barracks==1 && spare>=(skill<Difficulty::Normal ? 330 : 180) && age>=35 && need(Structure::Barracks))
 		if (Place(m,side,Structure::Barracks,14,18)) return true;
 	if (!garages && spare>=95 && age>(skill==Difficulty::VeryEasy ? 145 : 38))
 		if (Place(m,side,Structure::Garage,34,-4)) return true;
@@ -358,9 +381,9 @@ static bool Develop(Mission& m, unsigned side, const ArmyReport& report, const S
 	// first orders. The higher levels also cover both roads on a lean budget.
 	if (towers<2 && age>=95 && spare>=(skill<Difficulty::Normal ? 180 : 85))
 		if (GuardFlank(m,side,Structure::Tower,unsigned(left.tower>0))) return true;
-	if (garages==1 && skill>=Difficulty::Easy && spare>=360 && age>=64)
+	if (garages==1 && skill>=Difficulty::Easy && spare>=360 && age>=64 && need(Structure::Garage))
 		if (Place(m,side,Structure::Garage,-46,-6)) return true;
-	if (barracks==2 && skill>=Difficulty::Normal && spare>=480 && age>=80)
+	if (barracks==2 && skill>=Difficulty::Normal && spare>=480 && age>=80 && need(Structure::Barracks))
 		if (Place(m,side,Structure::Barracks,-34,14)) return true;
 	if (skill<Difficulty::Normal && spare<220) return false;
 	if (!report.Has(Structure::Airfield) && spare>=115 && age>105)
@@ -374,7 +397,7 @@ static bool Develop(Mission& m, unsigned side, const ArmyReport& report, const S
 		if (CoverFlank(m,side,0,Structure::Pillbox,spare,report.invaders>0)) return true;
 	if (age>=155 && !report.Has(Structure::Turret) && spare>=135)
 		if (GuardFlank(m,side,Structure::Turret,1)) return true;
-	if (skill>=Difficulty::Normal && report.Planned(Structure::Airfield)==1 && spare>=400 && age>=135)
+	if (skill>=Difficulty::Normal && report.Planned(Structure::Airfield)==1 && spare>=400 && age>=135 && need(Structure::Airfield))
 		if (Place(m,side,Structure::Airfield,-64,-6)) return true;
 	if (age>=155 && !right.pillbox && spare>=120)
 		if (GuardFlank(m,side,Structure::Pillbox,1)) return true;
@@ -558,13 +581,15 @@ void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strategy& plan
 		// Give a second depot its own crew. Once a second truck is on
 		// order we can spend the first truck's reserve on that backup.
 		const bool split = force.depotsBuilt>1 && report.trucks==1;
+		const bool fieldCrew = report.remote[unsigned(Structure::Depot)] && report.trucks>=2 &&
+			force.plastik>=safety+defense+dozer+Cost(Structure::Tower);
 		const int truckBudget = split ? Cost(Structure::Depot) : safety;
 		if (!threatened && (report.trucks<plan.trucks || split) && (!rebuilding || report.trucks<2) &&
 			(age<540 || report.trucks==1) && !report.escort &&
 			force.plastik>125 && force.plastik>=truckBudget+defense+replacement)
 			m.Purchase(id,VehicleKind::Truck,hq.rally);
 		else if (!threatened && !rebuilding && report.dozers==1 && age>=35 &&
-			force.plastik>=safety+defense+dozer && (force.plastik>=360 ||
+			force.plastik>=safety+defense+dozer && (fieldCrew || force.plastik>=360 ||
 			(m.difficulty>=Difficulty::Normal && age>=175 && force.plastik>=240)))
 			m.Purchase(id,VehicleKind::Bulldozer,hq.rally);
 	}
@@ -627,7 +652,7 @@ void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strategy& plan
 			if (!built && force.depotsBuilt>1 && age>=std::max(100,plan.advance) && m.ticks>=bot.nextOutpost)
 			{
 				built = DevelopOutpost(m,side,report,spare);
-				bot.nextOutpost = m.ticks+60*(built ? 30 : 8);
+				bot.nextOutpost = m.ticks+60*(built ? 14 : 8);
 			}
 			if (!built) built = Develop(m,side,report,plan,age,spare);
 			const int delay = spare>=220 ? plan.reaction : plan.construction;

@@ -400,7 +400,8 @@ struct Mission
 	void UpdateWall(Building& wall);
 	Construction PlanWall(unsigned side, simplegl::Vec3 start, simplegl::Vec3 end, unsigned rotation = 0) const;
 	int nextProject = 1;
-	std::uint64_t Builders(unsigned side, std::optional<std::uint64_t> mask) const;
+	std::uint64_t Builders(unsigned side, std::optional<std::uint64_t> mask,
+		std::optional<simplegl::Vec3> site = {}) const;
 	bool Assign(unsigned side, int id, std::uint64_t mask, bool append = false);
 	void AdvanceQueue(SquadMember& worker);
 	enum class ProjectEnd { Completed, Cancelled, Destroyed };
