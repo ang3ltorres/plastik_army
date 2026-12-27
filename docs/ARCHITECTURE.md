@@ -32,6 +32,12 @@ A `SquadMember` links its soldier, optional human pilot, vehicle, orders, select
 
 A casualty releases possession and invalidates follow and focus orders before a roster slot can be reused. After crew release, `Map::UpdateCollisions` removes a destroyed vehicle's boxes, creates its independent wreck and retires the active vehicle. Shots store the launch platform's stable collider handles. Wrecks borrow the shared rig and never hold a freed vehicle pointer.
 
+## Runtime media
+
+`GameSession` constructs `AssetPaths` from SDL’s executable directory once. Only the fonts load in the menu. Starting a match loads terrain and placement data from `maps/` and model geometry from `models/`. `Game::LoadAudio` reads voices and effects from `sound/` and streams the soundtrack from `music/`. Muted sessions skip audio setup. Tests can call the same loader with an offline mixer.
+
+CMake stages the [five runtime folders](../README.md#launch) from `PLASTIK_ASSET_DIR` and the original Test Range generators. The build has no dependency on extracted archives.
+
 ## Yard, navigation and orders
 
 `tools/yard.py` converts `4koth.x` into `hill.glb` and `4hose.x` into `hose.glb`. CMake runs `tools/range.py` to build the original vertex-colored Test Range using only the Python standard library. All scenes share three common roots. `simplegl::load_gltf_scene` retains the hierarchy, world transforms and shared meshes in one parse. `Yard` uploads them and releases the import data before creating the Jolt world.
@@ -42,7 +48,7 @@ A casualty releases possession and invalidates follow and focus orders before a 
 | `Scenery` | Static props batched by material. Terrain and scenery use independent draw ranges for culling and are baked into the minimap. |
 | `Collision` | Empty box markers under a separate root. Translation places the center and scale sets half-extents. The game projects rotated markers onto the world axes and extends their lower faces into the soil. |
 
-Harvestable objects live outside the map. After loading terrain, `Map` calls `Yard::LoadResources` in `src/resources.cpp` before registering collision and navigation. Each line of `assets/resources/<map>.txt` defines a model stem, X, Z, yaw in radians and stock. Row order excluding blank lines and comments determines positive truck target IDs. `PlaceResource` projects the position onto the height field, caches each referenced GLB once per match and derives a rotated footprint from its bounds. Each placement owns its stock and Jolt body. Gnomes retain their compound hitboxes. Hill uses eight models, Hose five and Test Range six.
+Harvestable objects live outside the map. After loading terrain, `Map` calls `Yard::LoadResources` in `src/resources.cpp` before registering collision and navigation. Each line of `assets/maps/<map>.txt` defines a model stem, X, Z, yaw in radians and stock. Row order excluding blank lines and comments determines positive truck target IDs. `PlaceResource` projects the position onto the height field, caches each referenced GLB from `assets/models/` once per match and derives a rotated footprint from its bounds. Each placement owns its stock and Jolt body. Gnomes retain their compound hitboxes. Hill uses eight models, Hose five and Test Range six.
 
 Hose and Test Range contain `Spawns` with four numbered starting locations. Hose also has `Waterline` with the surface elevation. The creek mesh is batched with scenery. Water below the crossing paths stays shallow for infantry. Vehicle clearance, chassis probes and building footprints check the same elevation. Hill keeps its original cardinal starts and has no water. Deployment, HQ controls, targeting, AI and salvage use the loaded map’s home positions.
 

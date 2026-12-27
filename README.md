@@ -6,7 +6,17 @@ See [how commanders plan a match](AI.md) for the economy, attacks and recovery r
 
 ## Launch
 
-Use this checkout with the matching sibling [`../simplegl`](https://github.com/ang3ltorres/simplegl) and your local prototype media in `assets/`. The Git repositories contain the code and conversion tools. The media stays private. The private maps use `assets/hill.glb` and `assets/hose.glb`. CMake generates `build/assets/range.glb` with Python 3. The [named groups](docs/ARCHITECTURE.md#yard-navigation-and-orders) separate terrain, scenery, collectible deposits and collision markers.
+Use this checkout with the matching sibling [`../simplegl`](https://github.com/ang3ltorres/simplegl) and your local prototype media in `assets/`. The Git repositories contain the code and conversion tools. The media stays private. CMake stages five folders beside the executable. It generates Test Range and its six toys with Python 3.
+
+| Folder | Contents |
+| --- | --- |
+| `assets/models/` | Units, vehicles, buildings, effects and reusable collectible GLBs |
+| `assets/maps/` | Static battlefield GLBs and matching text files for resource placements |
+| `assets/sound/` | Sound effects and radio voices |
+| `assets/music/` | Soundtrack |
+| `assets/fonts/` | Interface and fallback fonts |
+
+`assets/ripp/` is reserved for offline extraction. The build and the game never use it.
 
 ```sh
 cmake -S . -B build -G "Unix Makefiles" -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++
