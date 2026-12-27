@@ -47,7 +47,7 @@ static void SealedStock(Game& game)
 	m.participants = 14;
 	ClearSupplies(m,6);
 	PaidUnit(m,0,{VehicleKind::Bulldozer},{10,0,100});
-	const auto local = m.Ground(m.buildings[0].point+Front(Facing(0,0))*42,true);
+	const auto local = m.Ground(m.buildings[0].point+Front(game.map.Facing(0,0))*42,true);
 	m.armies[1].plastik -= 300;
 	m.map.Spill(local,300,{});
 	const auto plan = [&] { return ExpandSupply(m,0,ArmyReport(m,0)); };
@@ -501,7 +501,7 @@ static void Convoy(Game& game)
 	m.armies[1].plastik += army.plastik-100;
 	army.plastik = 0;
 	const auto home = game.map.Home(0);
-	m.map.Spill(m.Ground(home+Front(Facing(0,0))*56,true),100,{});
+	m.map.Spill(m.Ground(home+Front(game.map.Facing(0,0))*56,true),100,{});
 	const auto step = [&] {
 		game.MissionStep(1.f/60);
 		ledger.Check(m);
@@ -550,7 +550,7 @@ static void Breach(Game& game)
 	PaidUnit(m,0,{VehicleKind::Bulldozer},{14,0,90});
 	for (int i=0;i<6;++i) PaidUnit(m,0,{},m.Ground({float(i*4)-10,0,104}));
 	const auto home = game.map.Home(0);
-	const auto front = Front(Facing(0,0)), right = Front(Facing(0,1));
+	const auto front = Front(game.map.Facing(0,0)), right = Front(game.map.Facing(0,1));
 	for (float offset : {-26.f,26.f})
 	{
 		const auto post = Snap(home+front*26+right*offset,Structure::Tower);
@@ -612,7 +612,7 @@ static void Rearm(Game& game)
 	for (auto& body : m.map.tanks) body.actor->haul.automatic = false;
 	ClearSupplies(m);
 	const auto home = game.map.Home(0);
-	const auto front = Front(Facing(0,0)), right = Front(Facing(0,1));
+	const auto front = Front(game.map.Facing(0,0)), right = Front(game.map.Facing(0,1));
 	m.map.Spill(m.Ground(home+front*56,true),100,{});
 	m.Construct(0,Structure::Barracks,{22,0,118});
 	army.plastik -= Cost(Structure::Barracks);
@@ -1026,7 +1026,7 @@ static void ConvoyStray(Game& game)
 	assert(remote && job.automatic && !truck.cargo);
 	job.lastArmor = truck.armor;
 	const auto target = driver.Position()+Vec3{0,truck.parts.hull_center.y,0};
-	const auto offset = Front(Facing(0,0))*140+Vec3{0,110,0};
+	const auto offset = Front(game.map.Facing(0,0))*140+Vec3{0,110,0};
 	const Shot round{target+offset,offset*(-1.f/std::sqrt(dot(offset,offset))),Team::Tan};
 	m.map.QueueAutonomousShot(round,30);
 	ShotEffects flight;
@@ -1057,7 +1057,7 @@ static void Shelter(Game& game, bool rockets)
 	for (auto& v : m.map.tanks) v.actor->haul.automatic = false;
 	const auto home = m.map.Home(0);
 	const auto hq = m.armies[0].Headquarters().building;
-	const auto front = Front(Facing(0,0)), right = Front(Facing(0,1));
+	const auto front = Front(game.map.Facing(0,0)), right = Front(game.map.Facing(0,1));
 	const auto crew = [&](float lane) -> SquadMember& {
 		return PaidUnit(m,0,{VehicleKind::Bulldozer},m.Ground(home+front*6+right*lane,true));
 	};
@@ -1114,7 +1114,7 @@ static void Recall(Game& game)
 	bot.nextBuild = bot.nextRecruit = bot.nextVehicle = 1000*60;
 	for (auto& v : m.map.tanks) v.actor->haul.automatic = false;
 	const auto home = m.map.Home(0);
-	const auto front = Front(Facing(0,0)), right = Front(Facing(0,1));
+	const auto front = Front(game.map.Facing(0,0)), right = Front(game.map.Facing(0,1));
 	const auto& crew = PaidUnit(m,0,{VehicleKind::Bulldozer},m.Ground(home+front*6+right*6,true));
 	assert(m.Build(0,home+front*26+right*22,Structure::Garage));
 	const auto project = crew.work;
@@ -1167,7 +1167,7 @@ static void ContactRules(Game& game)
 		}
 	}
 	auto& bot = m.commanders[1];
-	Shot shot{m.Ground(home+Front(Facing(1,0))*72),{},Team::Green};
+	Shot shot{m.Ground(home+Front(game.map.Facing(1,0))*72),{},Team::Green};
 	m.ReportFire(shot,home,2,2);
 	assert(bot.contact.enemy<0); // No AI orders for a human faction.
 	m.SetParticipants(13);

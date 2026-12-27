@@ -69,7 +69,7 @@ static Squad ScreenTruck(Mission& m, unsigned side, const ArmyReport& report, Sq
 // the yard to finish an exposed HQ even if both neighbors are gone.
 static unsigned RaidSide(const Mission& m, unsigned side, const Commander& bot)
 {
-	const unsigned neighbor = bot.OpeningTarget(side);
+	const unsigned neighbor = bot.OpeningTarget(m,side);
 	if (!bot.raid.next && !m.armies[neighbor].eliminated) return neighbor;
 	unsigned target = side;
 	int best = 10000;
@@ -157,7 +157,7 @@ static void ReviewRaid(const Mission& m, Commander& bot, unsigned side, const Ar
 static int FlankingRoad(Mission& m, unsigned side, unsigned enemy, const Commander::Rally& last)
 {
 	const auto home = m.map.Home(side), target = m.map.Home(enemy);
-	if (last.enemy!=int(enemy) || (side^1u)!=enemy ||
+	if (last.enemy!=int(enemy) || (m.map.starts[side]^1u)!=m.map.starts[enemy] ||
 		m.buildings[m.armies[enemy].Headquarters().building].health<=45) return -1;
 	const auto pass = Access(Team(side));
 	int road = -1, best = 10000;
@@ -275,7 +275,7 @@ static RaidOrder DirectRaid(Mission& m, Commander& bot, unsigned side, const Arm
 // few meters split into individual positions and leave a lane for trucks.
 static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy& plan, const ArmyReport& report, int age)
 {
-	const auto facing = Facing(side,0);
+	const auto facing = m.map.Facing(side,0);
 	const auto f = Front(facing), r = Front(facing+1);
 	const auto home = m.map.Home(side);
 	const bool threatened = report.threat>=0;

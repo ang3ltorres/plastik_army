@@ -299,10 +299,10 @@ struct Construction
 	int Required() const { return Duration()*MaxHealth(); }
 	int Health() const { return (progress+Duration()-1)/Duration(); }
 	float Fraction() const { return float(progress)/float(Required()); }
-	simplegl::Vec3 Section(unsigned i) const
+	simplegl::Vec3 Section(const Map& map, unsigned i) const
 	{
 		if (!wallPath.empty()) return wallPath[wallPath.size()-sections+i];
-		return point+Front(Facing(side,turns)+1)*float(cellSize*i);
+		return point+Front(map.Facing(side,turns)+1)*float(cellSize*i);
 	}
 };
 

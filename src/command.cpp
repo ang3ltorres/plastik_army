@@ -112,7 +112,7 @@ int Game::PickProject(Vec3 point) const
 		if (job.side!=mission.Side()) continue;
 		for (unsigned i=0;i<job.sections;++i)
 		{
-			const auto offset = point-job.Section(i);
+			const auto offset = point-job.Section(map,i);
 			if (std::max(std::abs(offset.x),std::abs(offset.z))<=HalfFootprint(job.type)) return id;
 		}
 	}
@@ -181,7 +181,7 @@ void Game::DebugSpawn(Vec3 point)
 		const auto plan = PlacementPlan(point);
 		if (const auto* reason = m.InstantBuildError(plan)) { m.Notify(reason); return; }
 		for (unsigned i=0;i<plan.sections;++i)
-			m.Construct(plan.side,plan.type,plan.Section(i),plan.turns);
+			m.Construct(plan.side,plan.type,plan.Section(map,i),plan.turns);
 		if (debug.Card().upgraded)
 			m.armies[plan.side].FindSite(m.buildings.size()-1)->upgraded = true;
 		m.RefreshRoutes();

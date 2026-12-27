@@ -130,7 +130,7 @@ void Mission::UpdateWall(Building& wall)
 			const auto& job = projects.at(wall.project);
 			if (job.sections>1)
 			{
-				const auto step = job.Section(1)-wall.point;
+				const auto step = job.Section(map,1)-wall.point;
 				if (std::abs(step.x)==cellSize && std::abs(step.z)==cellSize)
 					shape = step.x*step.z>0 ? 0x22 : 0x88;
 			}
@@ -246,7 +246,7 @@ WallGrid Mission::PlannedWalls() const
 	auto plan = walls;
 	for (const auto& [id,job] : projects)
 		if (job.type==Structure::Wall)
-			for (unsigned i=0;i<job.sections;++i) plan.Add(job.Section(i),job.side);
+			for (unsigned i=0;i<job.sections;++i) plan.Add(job.Section(map,i),job.side);
 	return plan;
 }
 
@@ -267,7 +267,7 @@ Construction Mission::PlanWall(unsigned side, Vec3 start, Vec3 end, unsigned rot
 	job.sections = 0;
 	if (steps>=WallGrid::width) return job;
 	const unsigned along = std::abs(dx)>=std::abs(dz) ? (dx>0 ? 0u : 2u) : (dz>0 ? 1u : 3u);
-	job.turns = (along+4-Facing(side,1))%4;
+	job.turns = (along+4-map.Facing(side,1))%4;
 	job.wallPath.reserve(unsigned(steps)+1);
 	// Interpolate in integer grid coordinates. Round half cells toward
 	// the positive axis so dragging backwards visits exactly the same cells.

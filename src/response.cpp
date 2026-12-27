@@ -97,7 +97,7 @@ void Mission::ReportFire(const Shot& shot, Vec3 point, unsigned units, unsigned 
 		clue.confirmed |= direct || clue.hits>=2;
 		if (clue.confirmed && local)
 		{
-			const auto flank = unsigned(dot(source-home,Front(Facing(side,1)))>0);
+			const auto flank = unsigned(dot(source-home,Front(map.Facing(side,1)))>0);
 			bot.UnderAttack(ticks,flank,clue.Air());
 		}
 	}

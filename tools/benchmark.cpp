@@ -82,7 +82,7 @@ static void Populate(Game& game, std::string_view scene)
 	}
 	if (scene=="base" || scene=="close" || scene=="fp")
 	{
-		game.strategy.center = game.map.Home(0)+Front(Facing(0,0))*8;
+		game.strategy.center = game.map.Home(0)+Front(game.map.Facing(0,0))*8;
 		if (scene=="close") game.strategy.targetZoom = game.strategy.zoom = 70;
 		if (scene=="fp")
 		{
@@ -94,7 +94,7 @@ static void Populate(Game& game, std::string_view scene)
 	for (unsigned side=0;side<4;++side)
 	{
 		const auto home = game.map.Home(side);
-		const auto forward = Front(Facing(side,0)), right = Front(Facing(side,1));
+		const auto forward = Front(game.map.Facing(side,0)), right = Front(game.map.Facing(side,1));
 		if (scene=="walls" || scene=="fort" || scene=="blueprint")
 		{
 			for (int row=0;row<4;++row)
@@ -163,7 +163,7 @@ static void Tick(Game& game, std::string_view scene)
 		const bool reverse = (tick/interval)%2!=0;
 		for (unsigned side=0;side<4;++side)
 		{
-			const auto forward = Front(Facing(side,0)), right = Front(Facing(side,1));
+			const auto forward = Front(game.map.Facing(side,0)), right = Front(game.map.Facing(side,1));
 			const auto at = game.map.Home(side)+forward*(reverse ? 20.f : 36.f)+right*(reverse ? -47.f : 20.f);
 			game.Formation(int(side),{Action::Move,-1,-1,~8u,at.x,at.z,~0u});
 		}
@@ -288,6 +288,7 @@ static void Startup(GameSession& session, double loadStart, unsigned seed, std::
 	frame("First briefing",menu);
 	frame("Repeat briefing",menu);
 	const double start = Milliseconds(CLOCK_MONOTONIC);
+	session.multiplayer.seed = seed;
 	Game game(session);
 	game.frame_start = 1000000000;
 	game.Start(seed);
@@ -318,6 +319,7 @@ int main(int argc, char** argv)
 		Startup(session,loadStart,seed,argv[2]);
 		return 0;
 	}
+	session.multiplayer.seed = seed;
 	Game game(session);
 	game.Start(seed);
 	Populate(game,argv[2]);

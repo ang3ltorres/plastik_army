@@ -100,7 +100,7 @@ Mission::Mission(Map& world, unsigned count) :
 	for (auto team : default_teams)
 	{
 		const auto home = map.Home(unsigned(team));
-		Construct(unsigned(team),Structure::Depot,home-Front(Facing(unsigned(team),0))*4-Front(Facing(unsigned(team),1))*18);
+		Construct(unsigned(team),Structure::Depot,home-Front(map.Facing(unsigned(team),0))*4-Front(map.Facing(unsigned(team),1))*18);
 	}
 	for (auto team : default_teams) Construct(unsigned(team),Structure::HQ,map.Headquarters(team));
 	RefreshRoutes();
@@ -125,7 +125,7 @@ Mission::Mission(Map& world, unsigned count) :
 			unit.health = unit.MaxHealth();
 			unit.Equip(Spec(unit.rank).weapon);
 		}
-		unit.heading = std::atan2(Front(Facing(side,0)).x,Front(Facing(side,0)).z);
+		unit.heading = std::atan2(Front(map.Facing(side,0)).x,Front(map.Facing(side,0)).z);
 		member.order.goal = member.Position();
 		member.groups = slot==0 ? 128u : slot <= 2 ? 1u : 2u;
 		member.selected = !side && member.enlisted && unit.rank!=Rank::Sarge;
@@ -133,7 +133,7 @@ Mission::Mission(Map& world, unsigned count) :
 	// All sides get one piloted truck, so the economy is working at launch.
 	for (unsigned side=0;side<armies.size();++side)
 	{
-		const auto start = Ground(map.Home(side)-Front(Facing(side,1))*8,true);
+		const auto start = Ground(map.Home(side)-Front(map.Facing(side,1))*8,true);
 		Deploy(side,{VehicleKind::Truck},start,start);
 	}
 	noticeTime = 0;
@@ -1366,7 +1366,7 @@ SquadMember* Mission::Deploy(unsigned side, Recruitment order, Vec3 point, Vec3 
 	unit.ResetAt(point,double(ticks)/60);
 	unit.brain = {};
 	unit.animation.phase_offset = double(free-roster.begin())*1.367;
-	unit.heading = std::atan2(Front(Facing(side,0)).x,Front(Facing(side,0)).z);
+	unit.heading = std::atan2(Front(map.Facing(side,0)).x,Front(map.Facing(side,0)).z);
 	member.groups = 2u;
 	member.refillUntil = 0;
 	if (order.vehicle)

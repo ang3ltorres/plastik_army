@@ -8,7 +8,6 @@ std::vector<unsigned> MeshIslands(const simplegl::MeshData& mesh);
 enum class Structure { Depot, Clinic, AmmoTent, Wall, Door, Turret, Tower, Pillbox, Garage, Airfield, Barracks, HQ };
 
 // Clockwise quarter-turns from east. Each army starts facing inward.
-constexpr unsigned Facing(unsigned side, unsigned turns) { constexpr unsigned inward[]{3,1,0,2}; return (turns+inward[side])%4; }
 constexpr simplegl::Vec3 Front(unsigned facing)
 {
 	constexpr simplegl::Vec3 axes[]{{1,0,0},{0,0,1},{-1,0,0},{0,0,-1}};

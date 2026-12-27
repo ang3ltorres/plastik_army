@@ -14,8 +14,8 @@ static void Commands(Game& game)
 	auto& m = game.mission;
 	const auto first = game.First();
 	const auto home = game.map.Home(m.Side());
-	const auto forward = Front(Facing(m.Side(),0));
-	const auto right = Front(Facing(m.Side(),1));
+	const auto forward = Front(game.map.Facing(m.Side(),0));
+	const auto right = Front(game.map.Facing(m.Side(),1));
 	const auto construct = [&](Structure type, Action action=Action::Build) {
 		game.SelectGroup(64,false);
 		for (float z : {12.f,20.f,4.f,-20.f})
@@ -418,8 +418,6 @@ static void CommanderMatch(Game& game)
 	constexpr int join = 120*60, leave = 150*60+1, captain = 2*Mission::squad;
 	const auto deadline = SDL_GetTicks()+120000;
 	Plastik balance(m);
-	// Welcome carries the seed, including for peers joining in the lobby.
-	if (!lan.Client()) lan.seed = 731;
 	bool invited = false, responded = false;
 	while (!m.Finished())
 	{
@@ -520,7 +518,12 @@ int main(int argc,char** argv)
 		assert(session.Menu());
 		assert(session.level==level && session.coop==crew);
 	}
-	else session.level = level;
+	else
+	{
+		session.level = level;
+		// Fix the drill layout before deployment and before the first Welcome.
+		lan.seed = std::getenv("PLASTIK_TEST_AI") ? 731 : 6;
+	}
 	Game game(session);
 	if (lan.Client()) game.Start(lan.seed);
 	auto& m = game.mission;

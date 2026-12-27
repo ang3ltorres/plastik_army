@@ -14,10 +14,19 @@ static constexpr Strategy plans[]{
 };
 static_assert(std::size(plans)==std::size(difficulties));
 
+unsigned Commander::OpeningTarget(const Mission& m, unsigned side) const
+{
+	// Raid a neighbouring start, even when the opposing colors move.
+	constexpr unsigned clockwise[]{3,2,0,1};
+	const auto& starts = m.map.starts;
+	const unsigned target = clockwise[starts[side]]^((doctrine+side)&1);
+	return unsigned(std::ranges::find(starts,target)-starts.begin());
+}
+
 ArmyReport::ArmyReport(const Mission& m, unsigned side)
 {
 	const auto home = m.map.Home(side);
-	const auto right = Front(Facing(side,1));
+	const auto right = Front(m.map.Facing(side,1));
 	const auto sector = [&](Vec3 at) -> Flank& { return flanks[unsigned(dot(at-home,right)>0)]; };
 	const auto record = [&](Structure type, Vec3 at, int count) {
 		bases[unsigned(type)] += count;

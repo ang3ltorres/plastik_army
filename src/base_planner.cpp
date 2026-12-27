@@ -37,7 +37,7 @@ static bool LeavesRoadsOpen(const Mission& m, const Building& candidate)
 {
 	// The home depot unloads across the road. Preserve the route from its
 	// inner ramp at -6 to the center lane, even on mirrored starts.
-	const auto forward = Facing(unsigned(candidate.side),0);
+	const auto forward = m.map.Facing(unsigned(candidate.side),0);
 	const auto offset = candidate.point-m.map.Home(unsigned(candidate.side));
 	const float lateral = dot(offset,Front(forward+1));
 	if (std::abs(dot(offset,Front(forward)))<70 && std::abs(lateral+2)<candidate.Radius()+9) return false;
@@ -49,9 +49,9 @@ static bool LeavesRoadsOpen(const Mission& m, const Building& candidate)
 	for (const auto& [id,job] : m.projects)
 	{
 		if (int(job.side)!=candidate.side) continue;
-		const auto facing = job.type==Structure::Door ? job.turns : Facing(job.side,job.turns);
+		const auto facing = job.type==Structure::Door ? job.turns : m.map.Facing(job.side,job.turns);
 		for (unsigned i=0;i<job.sections;++i)
-			if (blocked({job.Section(i),candidate.side,job.type,facing})) return false;
+			if (blocked({job.Section(m.map,i),candidate.side,job.type,facing})) return false;
 	}
 	return true;
 }
@@ -64,7 +64,7 @@ static bool EnclosesRoad(const Mission& m, const Construction& site)
 {
 	const auto& grid = m.tracks;
 	constexpr int radius = 14, width = radius*2+1;
-	const int center = grid.Index(site.Section(site.sections/2));
+	const int center = grid.Index(site.Section(m.map,site.sections/2));
 	const int column = center%grid.width, row = center/grid.width;
 	enum Tile : unsigned char { Blocked, Open, NewSite };
 	std::array<Tile,width*width> tiles{};
@@ -89,7 +89,7 @@ static bool EnclosesRoad(const Mission& m, const Construction& site)
 		const int half = int(Building{job.point,int(job.side),job.type}.TrackRadius()/grid.step);
 		for (unsigned i=0;i<job.sections;++i)
 		{
-			const int cell = grid.Index(job.Section(i));
+			const int cell = grid.Index(job.Section(m.map,i));
 			const int x = radius+cell%grid.width-column, z = radius+cell/grid.width-row;
 			for (int j=std::max(0,z-half);j<=std::min(width-1,z+half);++j)
 				for (int k=std::max(0,x-half);k<=std::min(width-1,x+half);++k)
@@ -145,12 +145,12 @@ bool PreservesAccess(Mission& m, const Construction& job)
 	const auto side = job.side;
 	const auto pass = Access(Team(side));
 	const auto home = m.map.Home(side);
-	const auto front = Front(Facing(side,0));
+	const auto front = Front(m.map.Facing(side,0));
 	auto& grid = m.tracks;
 	auto& preview = m.PreviewTracks();
 	const auto block = [&](const Construction& site) {
 		const float radius = Building{site.point,int(side),site.type}.TrackRadius();
-		for (unsigned i=0;i<site.sections;++i) preview.Block(site.Section(i),{},radius);
+		for (unsigned i=0;i<site.sections;++i) preview.Block(site.Section(m.map,i),{},radius);
 	};
 	for (const auto& [id,paid] : m.projects)
 		if (paid.side==side && paid.type!=Structure::Door) block(paid);
@@ -162,7 +162,7 @@ bool PreservesAccess(Mission& m, const Construction& job)
 	constexpr auto unreachable = std::numeric_limits<NavigationGrid::Distance>::max();
 	if (job.type==Structure::Barracks)
 	{
-		const auto facing = Facing(side,job.turns);
+		const auto facing = m.map.Facing(side,job.turns);
 		const auto launch = job.point+Front(facing)*14;
 		const auto porch = job.point+Front(facing)*8-Front(facing+1)*3;
 		if (!Yard::Contains(launch) || after[unsigned(grid.Index(launch))]==unreachable ||
@@ -173,7 +173,7 @@ bool PreservesAccess(Mission& m, const Construction& job)
 	// on either face for replacing a section after a battle.
 	for (unsigned i=1;i+1<job.sections;++i)
 	{
-		const auto point = job.Section(i);
+		const auto point = job.Section(m.map,i);
 		bool serviceable = false;
 		for (unsigned turn=0;turn<4 && !serviceable;++turn)
 			for (float offset : {0.f,6.f,-6.f})
@@ -191,7 +191,7 @@ bool PreservesAccess(Mission& m, const Construction& job)
 		return oldCost==unreachable || (newCost!=unreachable && newCost<=oldCost+allowance);
 	};
 	const auto clear = [&](Vec3 p) { const auto i = cell(p); return acceptable(before[i],after[i]); };
-	for (auto road : BaseRoads(home,side)) if (!clear(road)) return false;
+	for (auto road : BaseRoads(m.map,side)) if (!clear(road)) return false;
 	for (const auto& b : m.buildings)
 	{
 		if (!b.Ready() || unsigned(b.side)!=side) continue;
@@ -216,8 +216,8 @@ bool SuitableSite(const Mission& m, const Construction& job)
 	if (m.armies[job.side].plastik<job.Value()) return false;
 	for (unsigned i=0;i<job.sections;++i)
 	{
-		const auto point = job.Section(i);
-		if (!LeavesRoadsOpen(m,{point,int(job.side),job.type,Facing(job.side,job.turns)}) ||
+		const auto point = job.Section(m.map,i);
+		if (!LeavesRoadsOpen(m,{point,int(job.side),job.type,m.map.Facing(job.side,job.turns)}) ||
 			!m.CanBuild(int(job.side),point,job.type)) return false;
 	}
 	if (EnclosesRoad(m,job)) return false;
@@ -230,7 +230,7 @@ bool SuitableSite(const Mission& m, const Construction& job)
 static bool Place(Mission& m, unsigned side, Structure type, float lateral, float advance)
 {
 	if (m.armies[side].plastik<Cost(type)) return false;
-	const auto facing = Facing(side,0);
+	const auto facing = m.map.Facing(side,0);
 	const auto f = Front(facing), r = Front(facing+1);
 	const auto target = Snap(m.map.Home(side)+f*advance+r*lateral,type);
 	for (int radius=0;radius<=8;++radius)
@@ -248,7 +248,7 @@ static bool Place(Mission& m, unsigned side, Structure type, float lateral, floa
 static bool CoverFlank(Mission& m, unsigned side, unsigned flank, Structure type, int spare, bool underAttack)
 {
 	const auto home = m.map.Home(side);
-	const auto outward = Front(Facing(side,1))*(flank ? 1.f : -1.f);
+	const auto outward = Front(m.map.Facing(side,1))*(flank ? 1.f : -1.f);
 	for (const auto& gun : m.buildings)
 	{
 		if (gun.type!=type || unsigned(gun.side)!=side || !gun.Ready()) continue;

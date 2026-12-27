@@ -87,9 +87,10 @@ struct ExitPlan
 // Check the same three routes when placing walls and when looking for
 // a way out. Corner starts need a road along the bank and a crossing to
 // the far bank. Stop short of the two neighbouring bases.
-inline std::array<simplegl::Vec3,3> BaseRoads(simplegl::Vec3 home, unsigned side)
+inline std::array<simplegl::Vec3,3> BaseRoads(const Map& map, unsigned side)
 {
-	const auto front = Front(Facing(side,0)), right = Front(Facing(side,1));
+	const auto home = map.Home(side);
+	const auto front = Front(map.Facing(side,0)), right = Front(map.Facing(side,1));
 	const auto road = home+front*52;
 	if (home.x!=0 && home.z!=0)
 		return {road,simplegl::Vec3{-.75f*home.x,0,home.z},{home.x,0,-.75f*home.z}};

@@ -12,7 +12,7 @@
 #include <stdexcept>
 
 using Event = simplegl::NetworkEvent;
-static constexpr unsigned protocol = 0x434e513c;
+static constexpr unsigned protocol = 0x434e513d;
 static constexpr unsigned maxTick = std::numeric_limits<int>::max()-60*60;
 
 // Same-build Linux LAN. Fixed-width, padding-free records, never pointers,
@@ -54,7 +54,7 @@ bool Game::Start(unsigned seed)
 		bot.layout = unsigned(layouts());
 	}
 	mission.phase = Mission::Phase::Live;
-	const auto forward = Front(Facing(mission.Side(),0));
+	const auto forward = Front(map.Facing(mission.Side(),0));
 	strategy.center = map.Home(mission.Side()) + forward*8;
 	strategy.Orbit(std::atan2(forward.x,-forward.z)-strategy.yaw,0);
 	strategy.zoom = strategy.targetZoom = 96;
@@ -222,6 +222,8 @@ static unsigned Checksum(const Game& game)
 		add(std::bit_cast<unsigned>(p.x)); add(std::bit_cast<unsigned>(p.y)); add(std::bit_cast<unsigned>(p.z));
 	};
 	add(unsigned(m.difficulty));
+	add(unsigned(game.session.level));
+	for (auto start : game.map.starts) add(start);
 	// A stray can remain live across several checksum intervals. Catch
 	// divergent rounds before an impact changes a commander's decisions.
 	add(unsigned(game.shot_effects.projectiles.size()));
@@ -283,7 +285,7 @@ static unsigned Checksum(const Game& game)
 	{
 		add(unsigned(id)); add(job.side); add(unsigned(job.type)); add(job.sections); add(job.turns);
 		if (job.type==Structure::Wall)
-			for (unsigned i=0;i<job.sections;++i) add(unsigned(WallGrid::Index(job.Section(i))));
+			for (unsigned i=0;i<job.sections;++i) add(unsigned(WallGrid::Index(job.Section(game.map,i))));
 		add(unsigned(job.point.x+200)); add(unsigned(job.point.z+200)); add(unsigned(job.progress));
 		add(unsigned(job.missing)); add(unsigned(job.wear));
 	}

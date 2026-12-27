@@ -9,6 +9,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <random>
 #include <stdexcept>
 #include <utility>
 
@@ -42,7 +43,7 @@ static simplegl::MeshData make_unit_cube()
 	return cube;
 }
 
-Map::Map(simplegl::Renderer3D& renderer, const std::string& assets, Battlefield level) :
+Map::Map(simplegl::Renderer3D& renderer, const std::string& assets, Battlefield level, unsigned seed) :
 	ordnance(renderer,assets),
 	yard(renderer, simplegl::load_gltf_scene((assets+battlefields[unsigned(level)].asset).c_str(),
 		{.load_normals=true,.load_textures=true}),level),
@@ -54,7 +55,10 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets, Battlefield 
 	tank(renderer, (assets + "tank.glb").c_str(),VehicleKind::Tank)
 {
 	if (level==Battlefield::Hill)
-		for (unsigned i=0;i<yard.homes.size();++i) yard.homes[i] = Front(Facing(i,0))*-130;
+		for (unsigned i=0;i<yard.homes.size();++i) yard.homes[i] = Front(Inward(i))*-130;
+	// Use the shared match seed before deploying a single unit. Late LAN
+	// joiners reconstruct the same four starts without consuming gameplay RNG.
+	std::shuffle(starts.begin(),starts.end(),std::mt19937(seed));
 	yard.AddColliders(physics);
 	for (unsigned i=0;i<blobs.size();++i)
 	{

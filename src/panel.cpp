@@ -80,7 +80,7 @@ void Game::DrawMission(const DrawContext& context)
 	std::optional<WallGrid> planned;
 	for (const auto& [id,job] : m.projects)
 	{
-		const auto facing = Facing(job.side,job.turns);
+		const auto facing = map.Facing(job.side,job.turns);
 		const auto color = TeamColor(Team(job.side));
 		if (job.type==Structure::Wall && !planned) planned = m.PlannedWalls();
 		const auto draw = [&](Vec3 at,bool ghost,float rise = 1.f) {
@@ -94,7 +94,7 @@ void Game::DrawMission(const DrawContext& context)
 			else map.structures[unsigned(job.type)].Draw(context,at,color,facing,ghost,{},rise);
 		};
 		for (unsigned i=1;i<job.sections;++i)
-			draw(map.yard.Surface(job.Section(i)),true);
+			draw(map.yard.Surface(job.Section(map,i)),true);
 		const float t = job.Fraction();
 		if (!job.progress || (!job.builders && t<.35f))
 			draw(job.point,true);
@@ -241,7 +241,7 @@ void Game::DrawPanel(const DrawContext& context)
 		(placement!=Placement::None || (debug.Building() && !debug.Contains(mouse)));
 	const auto plan = preview ? PlacementPlan(Unproject(mouse)) : Construction{};
 	const auto type = plan.type;
-	const auto facing = Facing(plan.side,plan.turns);
+	const auto facing = map.Facing(plan.side,plan.turns);
 	const auto* reason = preview && debug.Building() ? m.InstantBuildError(plan) : nullptr;
 	const bool valid = preview && (debug.Building() ? !reason : m.Build(plan,true));
 	const bool anchor = preview && type==Structure::Wall && !plan.sections && m.PlannedWalls().Friendly(plan.point,plan.side);
@@ -271,10 +271,10 @@ void Game::DrawPanel(const DrawContext& context)
 		{
 			auto previewWalls = m.PlannedWalls();
 			if (anchor) map.DrawWall(context,plan.point,gold,previewWalls.Shape(plan.point,facing),true);
-			for (unsigned i=0;i<plan.sections;++i) previewWalls.Add(plan.Section(i),plan.side);
+			for (unsigned i=0;i<plan.sections;++i) previewWalls.Add(plan.Section(map,i),plan.side);
 			for (unsigned i=0;i<plan.sections;++i)
 			{
-				const auto p = map.yard.Surface(plan.Section(i));
+				const auto p = map.yard.Surface(plan.Section(map,i));
 				map.DrawWall(context,p,previewColor,previewWalls.Shape(p,facing),true);
 			}
 			// Show how placing the next section will turn a neighbouring end cap.

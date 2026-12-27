@@ -924,7 +924,7 @@ static void debugBuildings(Game& game)
 		}
 		assert(m.buildings.size()==n+1);
 		const auto& b = m.buildings[n];
-		assert(b.Ready() && b.type==card.type && b.side==1 && b.facing==Facing(1,1));
+		assert(b.Ready() && b.type==card.type && b.side==1 && b.facing==game.map.Facing(1,1));
 		assert(m.tracks.blocked[unsigned(m.tracks.Index(b.point))]);
 		if (b.Production())
 		{
@@ -1415,10 +1415,10 @@ static void vehicleShop(Game& game)
 		m.armies[side].plastik = 500;
 		const auto kind = VehicleKind(side);
 		m.Construct(side,SiteType(Structure::Garage)==Factory(kind) ? Structure::Garage : Structure::Airfield,
-			game.map.Home(side)+Front(Facing(side,1))*30);
+			game.map.Home(side)+Front(game.map.Facing(side,1))*30);
 		if (kind==VehicleKind::Huey)
 		{
-			m.Construct(side,Structure::Garage,game.map.Home(side)-Front(Facing(side,1))*30);
+			m.Construct(side,Structure::Garage,game.map.Home(side)-Front(game.map.Facing(side,1))*30);
 			m.armies[side].Site(Facility::Garage).upgraded = true;
 		}
 		m.RefreshRoutes();
@@ -2078,10 +2078,15 @@ int main(int argc, char** argv)
 		event.key.scancode = SDL_SCANCODE_RETURN;
 		assert(session.MenuEvent(event) && session.launch && !session.multiplayer.started);
 	}
+	// Coordinate-based fixtures use the canonical layout. Full matches
+	// exercise the same shuffled starts as the interactive game.
+	const unsigned seed = argc>=4 ? unsigned(std::strtoul(argv[3],nullptr,10)) : 100;
+	const std::string_view scenario = argc>1 ? argv[1] : "core";
+	session.multiplayer.seed = scenario=="battle" || scenario=="starts" ? seed : 6;
 	Game game(session);
 	assert(!game.music && !game.battlefield.enabled && game.impacts[0].clear.empty());
 	auto& m = game.mission;
-	game.Start(argc>=4 ? unsigned(std::strtoul(argv[3],nullptr,10)) : 100);
+	game.Start(seed);
 	const int difficulty = argc>2 ? std::atoi(argv[2]) : int(Difficulty::Normal);
 	if (difficulty<0 || difficulty>=int(std::size(difficulties))) return 2;
 	m.difficulty = Difficulty(difficulty);

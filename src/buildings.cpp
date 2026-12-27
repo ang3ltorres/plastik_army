@@ -69,7 +69,7 @@ const char* Mission::FootprintError(int side, Vec3 point, Structure type,
 		if (&job==paid) continue;
 		for (unsigned i=0;i<job.sections;++i)
 		{
-			const auto reserved = job.Section(i);
+			const auto reserved = job.Section(map,i);
 			if (Overlap(p,radius,reserved,HalfFootprint(job.type))) return "Cells already reserved";
 		}
 	}
@@ -107,7 +107,7 @@ SquadMember* Mission::Builder(unsigned side, std::optional<std::uint64_t> mask)
 bool Mission::ApproachSite(SquadMember& worker, const Construction& job, bool preview, int id, int repair)
 {
 	const auto start = worker.Position();
-	const auto face = Facing(job.side,job.turns);
+	const auto face = map.Facing(job.side,job.turns);
 	const bool door = job.type==Structure::Door;
 	const float reach = door ? 11.f : HalfFootprint(job.type)+6;
 	const auto pass = Access(Team(job.side));
@@ -179,7 +179,7 @@ bool Mission::SendToRepair(SquadMember& worker, int index)
 	const auto& b = buildings[unsigned(index)];
 	const auto side = unsigned(worker.soldier->team);
 	if (b.side!=int(side) || !b.Ready() || b.health>=b.MaxHealth()) return false;
-	const Construction site{b.type,b.point,b.door ? b.facing : (b.facing+4-Facing(side,0))%4,0,1,side};
+	const Construction site{b.type,b.point,b.door ? b.facing : (b.facing+4-map.Facing(side,0))%4,0,1,side};
 	return ApproachSite(worker,site,false,0,index);
 }
 
@@ -280,7 +280,7 @@ bool Mission::Build(const Construction& job, bool preview, std::optional<std::ui
 	auto& force = armies[team];
 	if (force.plastik<job.Value()) return false;
 	for (unsigned i=0;!retrofit && i<sections;++i)
-		if (!CanBuild(int(team),job.Section(i),type)) return false;
+		if (!CanBuild(int(team),job.Section(map,i),type)) return false;
 	if (!ApproachSite(roster[team*squad+unsigned(std::countr_zero(builders))],job,true)) return false;
 	if (preview) return true;
 	projects.emplace(nextProject,job);
@@ -366,7 +366,7 @@ void Mission::EndProject(int id, ProjectEnd reason)
 void Mission::NextSection(int id)
 {
 	auto& job = projects.at(id);
-	job.point = map.yard.Surface(job.Section(1));
+	job.point = map.yard.Surface(job.Section(map,1));
 	--job.sections;
 	job.progress = 0;
 	job.missing = job.wear = 0;
@@ -441,7 +441,7 @@ const char* Mission::InstantBuildError(const Construction& plan) const
 	// before any section changes the world or the navigation grids.
 	for (unsigned i=0;i<plan.sections;++i)
 	{
-		const auto p = map.yard.Surface(plan.Section(i));
+		const auto p = map.yard.Surface(plan.Section(map,i));
 		if (const auto* reason = FootprintError(int(plan.side),p,plan.type,&plan)) return reason;
 		// There is no dozer to clear a site when placing instantly. Include
 		// empty vehicles and ignore aircraft already clear of the ground.
@@ -608,7 +608,7 @@ void Mission::Construct(unsigned side, Structure type, Vec3 p, unsigned turns)
 
 int Mission::Place(unsigned side, Structure type, Vec3 p, unsigned turns)
 {
-	auto& building = buildings.emplace_back(p,int(side),type,Facing(side,turns));
+	auto& building = buildings.emplace_back(p,int(side),type,map.Facing(side,turns));
 	building.health = building.MaxHealth();
 	const float h = building.Height()/2, r = building.Radius();
 	Vec3 half{r,h,r};
@@ -720,7 +720,7 @@ void Mission::DamageBuilding(std::size_t index, int damage, std::optional<Vec3> 
 	{
 		const auto offset = *impact-map.Home(side);
 		if (dot(offset,offset)<75*75)
-			commanders[side].UnderAttack(ticks,unsigned(dot(offset,Front(Facing(side,1)))>0),b.type==Structure::Turret);
+			commanders[side].UnderAttack(ticks,unsigned(dot(offset,Front(map.Facing(side,1)))>0),b.type==Structure::Turret);
 	}
 	if (b.project)
 	{

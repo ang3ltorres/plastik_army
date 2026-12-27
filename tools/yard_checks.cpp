@@ -66,7 +66,7 @@ static void Conquest(Game& game, bool mutual)
 	{
 		if (game.session.level==Battlefield::Hill)
 		{
-			const auto front = Front(Facing(side,0));
+			const auto front = Front(game.map.Facing(side,0));
 			for (const auto* grid : {&game.map.navigation,&m.tracks})
 				assert(grid->ClearSegment(front*-80,front*-42));
 			assert(m.CanBuild(int(side),game.map.yard.Surface({}),Structure::Wall));
@@ -331,7 +331,7 @@ static void Joins(Game& game)
 			const auto end = center+Vec3{float(x*cellSize),0,float(z*cellSize)};
 			const auto a = m.PlanWall(0,center,end), b = m.PlanWall(0,end,center);
 			assert(a.sections==unsigned(std::max(std::abs(x),std::abs(z))+1) && a.sections==b.sections);
-			for (unsigned i=0;i<a.sections;++i) assert(a.Section(i)==b.Section(a.sections-1-i));
+			for (unsigned i=0;i<a.sections;++i) assert(a.Section(game.map,i)==b.Section(game.map,a.sections-1-i));
 		}
 	assert(m.PlanWall(0,{-198,0,198},{198,0,-198}).sections==WallGrid::width);
 
@@ -1825,7 +1825,7 @@ static void Foundations(Game& game)
 	const int line = worker.work;
 	work(72);
 	const auto segment = unsigned(m.projects.at(line).building);
-	const auto following = m.projects.at(line).Section(1);
+	const auto following = m.projects.at(line).Section(game.map,1);
 	assert(m.buildings[segment].health==16);
 	m.DamageBuilding(segment,16);
 	assert(!m.buildings[segment].health && m.projects.at(line).sections==1);
@@ -2773,7 +2773,7 @@ static void BuildingContacts(Game& game)
 		const auto before = m.buildings.size();
 		const Vec3 half{20,0,sign*20};
 		const auto line = m.PlanWall(0,p-half,p+half);
-		for (unsigned i=0;i<line.sections;++i) m.Construct(0,line.type,line.Section(i),line.turns);
+		for (unsigned i=0;i<line.sections;++i) m.Construct(0,line.type,line.Section(game.map,i),line.turns);
 		m.RefreshRoutes();
 		const Vec3 tangent{.70710678f,0,sign*.70710678f}, normal{.70710678f,0,-sign*.70710678f};
 		for (float sine : {.05f,.15f,.3f,.5f,.7f,.92f})
@@ -3881,7 +3881,7 @@ static void Encircled(Game& game, unsigned side, bool diagonal, bool hostile, bo
 	auto& m = game.mission;
 	Plastik balance(m);
 	const auto home = game.map.Home(side);
-	const auto f = Front(Facing(side,0)), r = Front(Facing(side,1));
+	const auto f = Front(game.map.Facing(side,0)), r = Front(game.map.Facing(side,1));
 	const auto owner = hostile ? side^1 : side;
 	// Start with the nearby toys exhausted. A successful trip must
 	// collect outside and return through the new door.
@@ -3902,7 +3902,7 @@ static void Encircled(Game& game, unsigned side, bool diagonal, bool hostile, bo
 		const auto run = m.PlanWall(owner,corners[i],corners[(i+1)%4]);
 		for (unsigned j=0;j<run.sections;++j)
 		{
-			const auto at = run.Section(j);
+			const auto at = run.Section(game.map,j);
 			while (donor==side || m.armies.at(donor).plastik<2*Cost(Structure::Wall)) ++donor;
 			m.armies[donor].plastik -= Cost(Structure::Wall);
 			assert(!m.FootprintError(int(owner),at,Structure::Wall));
@@ -4017,7 +4017,7 @@ static void GunCover(Game& game)
 	Plastik ledger(m);
 	m.ticks = 200*60;
 	for (auto& body : game.map.tanks) body.actor->haul.automatic = false;
-	const auto home = m.map.Home(0), f = Front(Facing(0,0)), r = Front(Facing(0,1));
+	const auto home = m.map.Home(0), f = Front(game.map.Facing(0,0)), r = Front(game.map.Facing(0,1));
 	const auto yard = m.Ground(home+f*12,true);
 	assert(m.Deploy(0,{VehicleKind::Bulldozer},yard,yard));
 	const auto at = Snap(home+r*44+f*12,Structure::Pillbox);
@@ -4071,7 +4071,7 @@ static void WallPatterns(Game& game)
 	m.difficulty = Difficulty::Hard;
 	m.ticks = 180*60;
 	const auto home = m.map.Home(0);
-	const auto f = Front(Facing(0,0)), r = Front(Facing(0,1));
+	const auto f = Front(game.map.Facing(0,0)), r = Front(game.map.Facing(0,1));
 	const auto yard = m.Ground(home+f*12,true);
 	assert(m.Deploy(0,{VehicleKind::Bulldozer},yard,yard));
 	const auto at = Snap(home-r*26+f*26,Structure::Tower);
@@ -4183,7 +4183,7 @@ static void TowerCover(Game& game)
 	for (unsigned side=0;side<4;++side)
 	{
 		const auto home = game.map.Home(side);
-		const auto f = Front(Facing(side,0)), r = Front(Facing(side,1));
+		const auto f = Front(game.map.Facing(side,0)), r = Front(game.map.Facing(side,1));
 		const auto post = m.Ground(home+f*12,true);
 		assert(m.Deploy(side,{VehicleKind::Bulldozer},post,post));
 		auto& bank = m.armies[side].plastik;
@@ -4202,19 +4202,19 @@ static void TowerCover(Game& game)
 		const auto& job = m.projects.rbegin()->second;
 		assert(job.side==side && job.type==Structure::Wall && job.sections==5);
 		assert(bank==initial-job.Value() && bank>=Recruitment{VehicleKind::Truck}.Cost());
-		breach[side] = job.Section(2);
+		breach[side] = job.Section(game.map,2);
 		for (unsigned k=0;k<job.sections;++k)
-			assert(dot(job.Section(k)-home,r)<=-14 && dot(job.Section(k)-gun,f)>0);
+			assert(dot(job.Section(game.map,k)-home,r)<=-14 && dot(job.Section(game.map,k)-gun,f)>0);
 	}
 	finish();
 
 	m.participants = 0;
 	for (unsigned side=0;side<4;++side)
 	{
-		const auto f = Front(Facing(side,0)), home = game.map.Home(side);
+		const auto f = Front(game.map.Facing(side,0)), home = game.map.Home(side);
 		const auto pass = Access(Team(side));
 		const auto& field = m.tracks.Distances(m.tracks.Index(m.tracks.NearestOpen(home+f*6,pass)),pass);
-		for (auto point : BaseRoads(home,side))
+		for (auto point : BaseRoads(game.map,side))
 		{
 			assert(Yard::Contains(point));
 			assert(field[unsigned(m.tracks.Index(m.tracks.NearestOpen(point,pass)))]<10000);
@@ -4256,7 +4256,7 @@ static void Flanks(Game& game)
 		m.participants = 0;
 		for (unsigned side=0;side<4;++side)
 		{
-			const auto f = Front(Facing(side,0)), r = Front(Facing(side,1));
+			const auto f = Front(game.map.Facing(side,0)), r = Front(game.map.Facing(side,1));
 			if (!flank)
 			{
 				const auto post = game.map.Home(side)+f*35;
@@ -4283,11 +4283,11 @@ static void Flanks(Game& game)
 			const auto& job = m.projects.rbegin()->second;
 			assert(job.side==side && job.type==Structure::Wall && job.sections==3);
 			assert(m.armies[side].plastik==budget-job.Value());
-			const auto run = job.Section(2)-job.Section(0);
+			const auto run = job.Section(game.map,2)-job.Section(game.map,0);
 			assert(dot(run,f)==2*cellSize && dot(run,r)==(flank ? -cellSize : cellSize));
 			for (unsigned i=0;i<job.sections;++i)
 			{
-				const auto at = job.Section(i)-gun;
+				const auto at = job.Section(game.map,i)-gun;
 				assert(dot(at,f)>=6 && dot(at,outward)>=6 && dot(at,at)<22*22);
 			}
 		}
@@ -4734,9 +4734,39 @@ static void Hose(Game& game)
 	std::puts("Four bases, 56 truck routes, opening deliveries and PLASTIK conservation passed");
 }
 
+static void Starts(Game& game)
+{
+	auto& map = game.map;
+	auto& m = game.mission;
+	auto slots = map.starts;
+	std::ranges::sort(slots);
+	assert((slots==std::array<unsigned,4>{0,1,2,3}));
+	assert(Plastik(m).Total()==12720);
+	for (unsigned side=0;side<4;++side)
+	{
+		const auto home = map.Home(side);
+		const auto front = Front(map.Facing(side,0));
+		const auto enemy = m.commanders[side].OpeningTarget(m,side);
+		assert(enemy!=side && (map.starts[side]^1u)!=map.starts[enemy]);
+		assert(dot(home,front)<0);
+		const auto& hq = m.buildings[m.armies[side].Headquarters().building];
+		assert(hq.point==map.Headquarters(Team(side)) && hq.facing==map.Facing(side,0));
+		const auto& depot = m.buildings[side];
+		assert(depot.side==int(side) && depot.facing==hq.facing);
+		const int first = int(side)*Mission::squad;
+		assert(DepotLane(m.tracks,map.navigation,depot,m.Position(first+3)));
+		for (int i=0;i<4;++i)
+			assert(GroundDistance(m.Position(first+i),home)<20);
+		if (side==m.Side()) assert(GroundDistance(game.strategy.center,home+front*8)<.1f);
+	}
+	std::printf("Starts %u%u%u%u\n",map.starts[0],map.starts[1],map.starts[2],map.starts[3]);
+	game.Draw();
+}
+
 bool YardCheck(Game& game, std::string_view name)
 {
-	if (name=="hose") Hose(game);
+	if (name=="starts") Starts(game);
+	else if (name=="hose") Hose(game);
 	else if (name=="conquest" || name=="draw") Conquest(game,name=="draw");
 	else if (name=="gnomes") Gnomes(game);
 	else if (name=="pursuit") Pursuit(game);

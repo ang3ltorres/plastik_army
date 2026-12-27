@@ -132,7 +132,7 @@ bool DevelopOutpost(Mission& m, unsigned side, const ArmyReport& report, int spa
 
 	const auto& [depot,type,facing,worker,score,tower] = *best;
 	const auto front = Front(facing), right = Front(facing+1);
-	const auto turns = (facing+4-Facing(side,0))%4;
+	const auto turns = (facing+4-m.map.Facing(side,0))%4;
 	const auto mask = std::uint64_t{1}<<(worker%Mission::squad);
 	if (type==Structure::Wall)
 		return Fortify(m,*tower,spare-Spec(Rank::Grunt).price,false,mask);

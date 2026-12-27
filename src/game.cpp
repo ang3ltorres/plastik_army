@@ -32,7 +32,7 @@ GameSession::GameSession(const MultiplayerOptions& options, bool muted) :
 
 Game::Game(GameSession& host) :
 	session(host), multiplayer(host.multiplayer), renderer(host.renderer), scene(renderer),
-	map(scene,asset_directory(),host.level),
+	map(scene,asset_directory(),host.level,multiplayer.seed),
 	minimap(renderer,scene,map.yard),
 	mission(map,multiplayer.Online() ? Multiplayer::capacity : 1),
 	label(host.label), hud_font(host.heading), window(host.window)

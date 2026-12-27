@@ -101,7 +101,7 @@ static bool Screen(Mission& m, const Building& gun, int spare, bool underAttack,
 {
 	const auto side = unsigned(gun.side);
 	const auto offset = gun.point-m.map.Home(side);
-	const bool right = dot(offset,Front(Facing(side,1)))>0;
+	const bool right = dot(offset,Front(m.map.Facing(side,1)))>0;
 	const auto facing = Approach(m,gun);
 	const auto front = Front(facing);
 	const auto along = (facing+(right!=inside ? 1u : 3u))%4;
@@ -119,7 +119,7 @@ static bool Screen(Mission& m, const Building& gun, int spare, bool underAttack,
 	for (const auto& [id,job] : m.projects)
 		if (job.side==side && (job.type==Structure::Wall || job.type==Structure::Door))
 			for (unsigned i=0;i<job.sections;++i)
-				if (covers(job.Section(i))) return false;
+				if (covers(job.Section(m.map,i))) return false;
 
 	const auto place = [&](const Construction& job) {
 		return job.Value()<=spare && SuitableSite(m,job) && PreservesAccess(m,job) && m.Build(job,false,crew);
@@ -178,7 +178,7 @@ static bool Screen(Mission& m, const Building& gun, int spare, bool underAttack,
 		const auto& columns = profiles[pattern%std::size(profiles)];
 		const unsigned first = (5-count)/2;
 		const int start = -int(count/2)*cellSize+((count%2 && (pattern&8)) ? -2 : 2);
-		Construction job{Structure::Wall,{},(along+4-Facing(side,1))%4,0,count,side};
+		Construction job{Structure::Wall,{},(along+4-m.map.Facing(side,1))%4,0,count,side};
 		job.wallPath.reserve(count);
 		for (unsigned i=0;i<count;++i)
 		{

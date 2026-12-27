@@ -86,7 +86,7 @@ static bool BuildNear(Mission& m, unsigned side, SquadMember& crew, Vec3 center,
 	constexpr auto depot = Structure::Depot;
 	const auto pass = Access(Team(side));
 	const auto start = crew.Position();
-	const unsigned first = Facing(side,0);
+	const unsigned first = m.map.Facing(side,0);
 	auto& roads = RecoveryRoads(m,Team(side));
 	const auto origin = roads.NearestOpen(start,pass);
 	const auto clear = [&](Vec3 point) {
@@ -177,7 +177,7 @@ bool ExpandSupply(Mission& m, unsigned side, const ArmyReport& report)
 	if (served>=report.trucks*2*Tank::capacity) return false;
 	const int minimum = served<Tank::capacity ? 2*Tank::capacity : 3*Tank::capacity;
 	const auto& bot = m.commanders[side];
-	const unsigned flank = bot.OpeningTarget(side);
+	const unsigned flank = bot.OpeningTarget(m,side);
 	const bool opening = !bot.raid.next && bot.raid.enemy<0 && army.depotsBuilt==1 && !m.armies[flank].eliminated;
 	std::vector<std::pair<float,Vec3>> choices;
 	for (const auto& field : survey.fields)

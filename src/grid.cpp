@@ -71,7 +71,7 @@ void Game::DrawGrid(const Construction& plan, Color color)
 		}
 	};
 	include(point);
-	for (unsigned i=1;i<plan.sections;++i) include(plan.Section(i));
+	for (unsigned i=1;i<plan.sections;++i) include(plan.Section(map,i));
 	if (type==Structure::Wall && wallStart) include(*wallStart);
 	constexpr Color guide{245,255,236,100};
 	// Each grid intersection can belong to four segments. Sample the
@@ -112,8 +112,8 @@ void Game::DrawGrid(const Construction& plan, Color color)
 	if (type==Structure::Wall && wallStart) grid(*wallStart,half,1,{255,206,91},3);
 	for (unsigned i=0;i<plan.sections;++i)
 	{
-		square(plan.Section(i),half,fill);
-		grid(plan.Section(i),half,Cells(type),color,2);
+		square(plan.Section(map,i),half,fill);
+		grid(plan.Section(map,i),half,Cells(type),color,2);
 	}
 	if (type==Structure::Wall) return;
 	if (type==Structure::Door)
@@ -131,7 +131,7 @@ void Game::DrawGrid(const Construction& plan, Color color)
 		}
 		return;
 	}
-	const auto facing = Facing(plan.side,plan.turns);
+	const auto facing = map.Facing(plan.side,plan.turns);
 	const auto front = Front(facing), side = Front(facing+1);
 	const float reach = type>=Structure::Garage ? 14.f : half+2;
 	const auto tip = point+front*reach;

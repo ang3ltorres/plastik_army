@@ -22,7 +22,7 @@ simplegl::MeshData Puddle();
 class Map
 {
 public:
-	Map(simplegl::Renderer3D& renderer, const std::string& asset_directory, Battlefield level);
+	Map(simplegl::Renderer3D& renderer, const std::string& asset_directory, Battlefield level, unsigned seed);
 
 	[[nodiscard]] simplegl::PhysicsWorld& Physics() noexcept { return physics; }
 	[[nodiscard]] std::span<const std::unique_ptr<WorldEntity>> Entities() const noexcept { return entities; }
@@ -43,7 +43,16 @@ public:
 	Ordnance ordnance;
 	std::minstd_rand rifle_random{std::random_device{}()};
 	std::vector<Marksman*> units;
-	simplegl::Vec3 Home(unsigned side) const { return yard.homes[side]; }
+	// A start owns its position and orientation. Roster IDs, LAN slots and
+	// access permissions always use the team, regardless of its start.
+	std::array<unsigned,4> starts{0,1,2,3};
+	static constexpr unsigned Inward(unsigned start)
+	{
+		constexpr unsigned inward[]{3,1,0,2};
+		return inward[start];
+	}
+	unsigned Facing(unsigned side, unsigned turns) const { return (Inward(starts[side])+turns)%4; }
+	simplegl::Vec3 Home(unsigned side) const { return yard.homes[starts[side]]; }
 	void UpdateCollisions();
 
 	Yard yard;

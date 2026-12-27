@@ -12,7 +12,7 @@ using simplegl::Vec3;
 static ExitPlan FindExit(Mission& m, unsigned side, bool allowDoor, bool allowShortcut)
 {
 	const auto home = m.map.Home(side);
-	const auto front = Front(Facing(side,0));
+	const auto front = Front(m.map.Facing(side,0));
 	const auto nearby = [&](const Building& b) {
 		return b.health && (b.type==Structure::Wall || (b.door && unsigned(b.side)!=side)) &&
 			dot(b.point-home,b.point-home)<96*96;
@@ -22,7 +22,7 @@ static ExitPlan FindExit(Mission& m, unsigned side, bool allowDoor, bool allowSh
 	auto& grid = m.tracks;
 	const auto pass = Access(Team(side));
 	const auto yard = grid.NearestOpen(home+front*6,pass);
-	const auto roads = BaseRoads(home,side);
+	const auto roads = BaseRoads(m.map,side);
 	const auto road = grid.NearestOpen(roads[0],pass);
 	const auto flank = grid.NearestOpen(roads[1],pass);
 	if (grid.ClearSegment(yard,flank,pass) && (!allowShortcut || grid.ClearSegment(yard,road,pass))) return {};
@@ -134,7 +134,7 @@ bool RestoreExit(Mission& m, unsigned side, const ArmyReport& report, ExitPlan& 
 			if (!army.builders)
 			{
 				auto& hq = army.Site(Facility::HQ);
-				hq.rally = m.Ground(m.map.Home(side)+Front(Facing(side,0))*6,true);
+				hq.rally = m.Ground(m.map.Home(side)+Front(m.map.Facing(side,0))*6,true);
 				if (!report.dozers) m.Purchase(int(side),VehicleKind::Bulldozer,hq.rally);
 				return true;
 			}
