@@ -7,11 +7,10 @@
 
 using simplegl::Vec3;
 
-// A shortest path visits a cell at most once. One value is reserved
-// for unreachable cells. Check the size before allocating or multiplying.
+// The cache key combines an index with the door access bits.
 static unsigned CellCount(int columns, int rows)
 {
-	constexpr int limit = std::numeric_limits<NavigationGrid::Distance>::max();
+	constexpr int limit = std::numeric_limits<int>::max()/256;
 	if (columns<3 || rows<3 || rows>limit/columns)
 		throw std::invalid_argument("Invalid navigation grid size");
 	return unsigned(columns*rows);
@@ -126,6 +125,9 @@ void NavigationGrid::Flood(int destination, unsigned pass, std::vector<Distance>
 	distance.assign(blocked.size(),unreachable);
 	distance[unsigned(destination)] = 0;
 	if (!limit) return;
+	// Cell IDs can exceed 65535. Keep the many cached hop fields compact
+	// and stop before the reserved unreachable value (over 131 km).
+	limit = std::min(limit,unsigned(unreachable)-1);
 	// Copy the obstacle mask into reusable scratch space.
 	// Marking an enqueued cell solid folds both neighbour tests into one
 	// byte load. A door pass can never bypass a solid or visited cell.
@@ -137,7 +139,7 @@ void NavigationGrid::Flood(int destination, unsigned pass, std::vector<Distance>
 		if (visited[cell]&stop) return;
 		visited[cell] = 1;
 		distance[cell] = cost;
-		queue[tail++] = std::uint16_t(cell);
+		queue[tail++] = cell;
 	};
 
 	// The requested goal may itself be blocked or on the outer boundary.

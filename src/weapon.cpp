@@ -6,15 +6,15 @@
 #include <cmath>
 #include <limits>
 
-float Shot::Range() const
+float Shot::Range(float extent) const
 {
 	if (!CrossesYard()) return tower ? towerRange : shell ? shellRange : Spec(weapon).range;
 
 	// Clip once at launch. A near-vertical shot also leaves the playable
 	// volume, even if it would never cross a side of the yard.
-	const auto exit = [](float start, float axis) {
+	const auto exit = [extent](float start, float axis) {
 		if (!axis) return std::numeric_limits<float>::infinity();
-		return (std::copysign(Yard::extent,axis)-start)/axis;
+		return (std::copysign(extent,axis)-start)/axis;
 	};
 	const float edge = std::min(exit(origin.x,direction.x),exit(origin.z,direction.z));
 	const auto& spec = Spec(weapon);
@@ -22,7 +22,7 @@ float Shot::Range() const
 	// A lob comes back down. The positive root is its time to the bottom
 	// of the world, expressed as travel at the original muzzle speed.
 	const float vy = spec.speed*direction.y;
-	const float fall = (vy+std::sqrt(vy*vy+2*spec.gravity*(origin.y+Yard::extent)))/spec.gravity;
+	const float fall = (vy+std::sqrt(vy*vy+2*spec.gravity*(origin.y+extent)))/spec.gravity;
 	return std::min(edge,fall*spec.speed);
 }
 
@@ -73,7 +73,7 @@ struct ShotTargets
 
 simplegl::Vec3 Shot::AimPoint(Mission& mission) const
 {
-	const auto ray = direction*Range();
+	const auto ray = direction*Range(mission.map.yard.extent);
 	return origin+ray*ShotTargets(mission).Trace(*this,origin,ray).value_or(1.f);
 }
 
@@ -91,7 +91,7 @@ Trajectory::Trajectory(Mission& mission, const Shot& shot)
 {
 	const auto& spec = Spec(shot.weapon);
 	auto direction = shot.direction, point = shot.origin;
-	float left = shot.Range();
+	float left = shot.Range(mission.map.yard.extent);
 	const ShotTargets targets(mission);
 	while (left>0 && count<points.size())
 	{
@@ -110,7 +110,7 @@ Trajectory::Trajectory(Mission& mission, const Shot& shot)
 void ShotEffects::Add(const Shot& shot)
 {
 	if (shot.weapon==Weapon::None) return;
-	const float travel = shot.Range();
+	const float travel = shot.Range(extent);
 	if (travel<=0 || !std::isfinite(travel)) return;
 	if (shot.weapon!=Weapon::Frag && shot.weapon!=Weapon::Flame)
 	{

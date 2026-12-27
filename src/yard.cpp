@@ -16,12 +16,12 @@ using simplegl::Vec3;
 struct Source
 {
 	std::string_view name;
-	int hill, hose;
+	int hill, hose, range{};
 };
 
 static constexpr Source sources[]{
 	{"watergun",600,900}, {"megarobo",600,1000}, {"walkietalkie",400,600}, {"dogbowl",800,0},
-	{"battery",240,440}, {"watch",240,0}, {"watchdigital",240,0}, {"gnome",240,0}, {"lamp",0,600}
+	{"battery",240,440}, {"watch",240,0}, {"watchdigital",240,0}, {"gnome",240,0}, {"lamp",0,600}, {"brick",0,0,420}
 };
 
 static GltfScene::Node& Layer(GltfScene& scene, std::string_view name)
@@ -43,8 +43,11 @@ static simplegl::HeightField GroundField(const simplegl::MeshData& terrain)
 {
 	// Texture seams duplicate vertices. All copies at a grid point must agree.
 	constexpr unsigned width = 125;
-	constexpr float step = 4;
-	constexpr Vec3 origin{-256,0,-248};
+	auto origin = terrain.bounds.min;
+	origin.y = 0;
+	const float step = (terrain.bounds.max.x-origin.x)/(width-1);
+	if (!(step>0) || terrain.bounds.max.z-origin.z!=step*(width-1))
+		throw std::runtime_error("Expected a square terrain grid");
 	std::vector<float> heights(width*width,std::numeric_limits<float>::quiet_NaN());
 	for (const auto& vertex : terrain.vertices)
 	{
@@ -82,13 +85,14 @@ static simplegl::Mesh3D UploadStatic(simplegl::Renderer3D& renderer, simplegl::M
 }
 
 Yard::Yard(simplegl::Renderer3D& renderer, GltfScene scene, Battlefield level) :
+	extent(float(battlefields[unsigned(level)].extent)),
 	field(GroundField(Geometry(scene,"Terrain"))),
 	ground(UploadStatic(renderer,Geometry(scene,"Terrain"))),
 	props(UploadStatic(renderer,Geometry(scene,"Scenery")))
 {
-	if (level==Battlefield::Hose)
+	if (level==Battlefield::Hose) waterline = Layer(scene,"Waterline").transform.values[13];
+	if (level!=Battlefield::Hill)
 	{
-		waterline = Layer(scene,"Waterline").transform.values[13];
 		auto& spawns = Layer(scene,"Spawns").children;
 		if (spawns.size()!=homes.size()) throw std::runtime_error("Expected four map starts");
 		std::ranges::sort(spawns,{},&GltfScene::Node::name);
@@ -131,7 +135,8 @@ Yard::Yard(simplegl::Renderer3D& renderer, GltfScene scene, Battlefield level) :
 		auto size = (bounds.max-bounds.min)*.5f;
 		if (std::abs(m[2])>.7f) std::swap(size.x,size.z);
 		const Obstacle shape{point+Vec3{0,size.y,0},{size.x*.83f,size.y,size.z*.83f}};
-		resources.push_back({model,point,heading,level==Battlefield::Hill ? item->hill : item->hose,shape});
+		const int amounts[]{item->hill,item->hose,item->range};
+		resources.push_back({model,point,heading,amounts[unsigned(level)],shape});
 	}
 }
 

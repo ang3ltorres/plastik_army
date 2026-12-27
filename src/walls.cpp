@@ -8,10 +8,10 @@
 
 using simplegl::Vec3;
 
-int WallGrid::Index(Point p)
+int WallGrid::Index(Point p) const
 {
-	if (!Yard::Contains(p,cellSize*.5f)) return -1;
-	return int(p.z+Yard::extent)/cellSize*width+int(p.x+Yard::extent)/cellSize;
+	if (std::abs(p.x)>extent-cellSize*.5f || std::abs(p.z)>extent-cellSize*.5f) return -1;
+	return int(p.z+extent)/cellSize*width+int(p.x+extent)/cellSize;
 }
 
 bool WallGrid::Friendly(Point p, unsigned side) const
@@ -265,7 +265,7 @@ Construction Mission::PlanWall(unsigned side, Vec3 start, Vec3 end, unsigned rot
 	const int dx = int(span.x)/cellSize, dz = int(span.z)/cellSize;
 	const int steps = std::max(std::abs(dx),std::abs(dz));
 	job.sections = 0;
-	if (steps>=WallGrid::width) return job;
+	if (steps>=walls.width) return job;
 	const unsigned along = std::abs(dx)>=std::abs(dz) ? (dx>0 ? 0u : 2u) : (dz>0 ? 1u : 3u);
 	job.turns = (along+4-map.Facing(side,1))%4;
 	job.wallPath.reserve(unsigned(steps)+1);

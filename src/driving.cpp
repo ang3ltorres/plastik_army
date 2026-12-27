@@ -7,9 +7,9 @@
 
 using simplegl::Vec3;
 
-static unsigned Tile(float p)
+unsigned DrivingGrid::Tile(float p) const
 {
-	return unsigned(std::clamp(int(p+Yard::extent)/DrivingGrid::tile,0,DrivingGrid::width-1));
+	return unsigned(std::clamp(int(p+extent)/tile,0,int(width)-1));
 }
 
 void DrivingGrid::Clear()

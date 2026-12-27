@@ -49,7 +49,7 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets, Battlefield 
 		{.load_normals=true,.load_textures=true}),level),
 	// Allow simultaneous ten-part ragdolls for all four armies plus buildings.
 	physics(4096u, yard.field.mesh()),
-	navigation(yard.field, {-200,0,-200},201,201,2.f),
+	navigation(yard.field, {-yard.extent,0,-yard.extent},int(yard.extent)+1,int(yard.extent)+1,2.f),
 	cube(renderer.create_mesh(make_unit_cube())),
 	soldier(renderer,assets),
 	tank(renderer, (assets + "tank.glb").c_str(),VehicleKind::Tank)

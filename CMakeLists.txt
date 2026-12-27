@@ -117,13 +117,23 @@ endforeach()
 foreach(variant 01 02 03)
     list(APPEND game_assets "sfx_bullet_impact_${variant}.wav" "sfx_armymen_hurt_${variant}.wav")
 endforeach()
-set(staged_assets)
+# The original test field has no dependency on the private map conversions.
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+set(range_asset "${game_runtime_dir}/assets/range.glb")
+add_custom_command(
+    OUTPUT "${range_asset}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${game_runtime_dir}/assets"
+    COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/range.py" "${range_asset}"
+    DEPENDS tools/range.py
+    COMMENT "Building Test Range"
+    VERBATIM
+)
+set(staged_assets "${range_asset}")
 # Prefer the editable GLB. The offline converter can also build it from
 # the local crate texture using the same tooling as the other RTS assets.
 if(EXISTS "${PLASTIK_ASSET_DIR}/door.glb")
     list(APPEND game_assets door.glb)
 else()
-    find_package(Python3 REQUIRED COMPONENTS Interpreter)
     set(extracted "${PLASTIK_ASSET_DIR}/ripp/army_men_rts/extracted")
     set(door_asset "${game_runtime_dir}/assets/door.glb")
     add_custom_command(

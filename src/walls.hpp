@@ -14,7 +14,10 @@ struct WallGrid
 {
 	using Point = simplegl::Vec3;
 	using Mask = std::uint8_t;
-	static constexpr int width = int(Yard::extent*2)/cellSize;
+	static constexpr int maxWidth = 2*Yard::maxExtent/cellSize;
+	float extent;
+	int width;
+	explicit WallGrid(float half) : extent(half), width(int(half)*2/cellSize), cells(unsigned(width*width)) {}
 	static constexpr std::array<Point,8> step{{
 		{1,0,0},{1,0,1},{0,0,1},{-1,0,1},
 		{-1,0,0},{-1,0,-1},{0,0,-1},{1,0,-1}
@@ -23,9 +26,9 @@ struct WallGrid
 	{
 		Mask owner{}, links{}, permitted{0xff};
 	};
-	std::array<Cell,width*width> cells{};
+	std::vector<Cell> cells;
 
-	static int Index(Point p);
+	int Index(Point p) const;
 	static constexpr Point Direction(unsigned d) { return step[d]*(d%2 ? .70710678f : 1.f); }
 	void Add(Point p, unsigned side);
 	void Remove(Point p);

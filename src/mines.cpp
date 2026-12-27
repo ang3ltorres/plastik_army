@@ -16,7 +16,7 @@ bool Mission::Plant(SquadMember& driver)
 	const auto angle = jeep->patrol.heading;
 	const Vec3 rear{-std::sin(angle),0,-std::cos(angle)};
 	const auto point = map.yard.Surface(driver.Position()+rear*4.2f);
-	if (!Yard::Contains(point) || !map.navigation.ClearSegment(driver.Position(),point)) return false;
+	if (!map.yard.Contains(point) || !map.navigation.ClearSegment(driver.Position(),point)) return false;
 	for (const auto& other : mines) if (dot(point-other.point,point-other.point)<25) return false;
 	army.plastik -= Mine::price;
 	jeep->nextMine = ticks+480;

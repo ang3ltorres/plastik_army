@@ -524,7 +524,7 @@ bool Mission::Purchase(int side, VehicleKind kind, Vec3 point, bool preview)
 	if (line==force.sites.end() || !force.HasSlot() || force.plastik < spec.price) return false;
 	if (kind==VehicleKind::Huey && !force.SuperGarage()) return false;
 
-	if (!Yard::Contains(point) || tracks.blocked[unsigned(tracks.Index(point))]) return false;
+	if (!map.yard.Contains(point) || tracks.blocked[unsigned(tracks.Index(point))]) return false;
 	if (preview) return true;
 	line->rally = tracks.Position(tracks.Index(point));
 	return Train(unsigned(side),*line,{kind});
@@ -559,7 +559,7 @@ std::optional<Vec3> Mission::ExitPoint(const ProductionSite& site, std::optional
 			const auto door = site.point+front*8+right*std::clamp(offset,-4.f,4.f);
 			const auto pad = map.yard.Surface(site.point+front*reach+right*offset);
 			const auto cell = unsigned(grid.Index(pad));
-			if (!Yard::Contains(pad) || grid.blocked[cell] || map.navigation.blocked[unsigned(map.navigation.Index(door))] ||
+			if (!map.yard.Contains(pad) || grid.blocked[cell] || map.navigation.blocked[unsigned(map.navigation.Index(door))] ||
 				!map.navigation.ClearSegment(door,pad) || !YardClear(pad,clearance)) continue;
 			if (!flying && !grid.ClearSegment(pad,site.rally,Access(Team(building.side))))
 			{

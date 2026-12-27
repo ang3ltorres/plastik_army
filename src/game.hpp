@@ -177,7 +177,7 @@ public:
 	Soundscape battlefield;
 	std::array<SpatialEffect, Impact::variants> impacts, hurts;
 	std::minstd_rand sound_random{std::random_device{}()};
-	ShotEffects shot_effects;
+	ShotEffects shot_effects{map.yard.extent};
 	std::minstd_rand random{std::random_device{}()};
 
 	Uint64 frame_start{};

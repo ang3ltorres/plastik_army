@@ -334,8 +334,8 @@ simplegl::Mat4 Tank::BarrelPose(const simplegl::Mat4& sweep, float interpolation
 void Tank::Fly(float seconds, float climb, float floor)
 {
 	patrol.position.y = std::clamp(patrol.position.y+climb*seconds*10,floor,26.f);
-	patrol.position.x = std::clamp(patrol.position.x,-192.f,192.f);
-	patrol.position.z = std::clamp(patrol.position.z,-192.f,192.f);
+	patrol.position.x = std::clamp(patrol.position.x,-flightLimit,flightLimit);
+	patrol.position.z = std::clamp(patrol.position.z,-flightLimit,flightLimit);
 }
 
 // A helicopter hovers at its order. A fighter keeps flying a circuit over it.

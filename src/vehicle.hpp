@@ -65,6 +65,7 @@ public:
 	Tank(simplegl::PhysicsWorld& physics, const simplegl::HeightField& terrain, const TankModel& parts, simplegl::Vec3 position, VehicleKind type = VehicleKind::Tank);
 	simplegl::PhysicsWorld& physics;
 	const simplegl::HeightField& terrain;
+	float flightLimit = 192;
 	simplegl::Vec3 slope{}, previousSlope{}; // nose pitch, suspension height, side roll
 	void FollowTerrain();
 	[[nodiscard]] simplegl::Mat4 Tilt(float interpolation) const;

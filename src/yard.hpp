@@ -5,6 +5,7 @@
 #include <simplegl/height_field.hpp>
 #include <simplegl/physics.hpp>
 
+#include <algorithm>
 #include <array>
 #include <limits>
 
@@ -27,18 +28,21 @@ struct Resource
 	std::size_t body{};
 };
 
-enum class Battlefield : unsigned { Hill, Hose };
-struct MapInfo { const char* title; const char* asset; };
+enum class Battlefield : unsigned { Hill, Hose, Range };
+struct MapInfo { const char* title; const char* asset; const char* hint; int extent; };
 inline constexpr MapInfo battlefields[]{
-	{"King of the Hill","hill.glb"}, {"A Hose Too Far","hose.glb"}
+	{"King of the Hill","hill.glb","Four ramps lead to the garden gnomes",200},
+	{"A Hose Too Far","hose.glb","Infantry can wade   /   Vehicles use the two fords",200},
+	{"Test Range","range.glb","Four corners   /   Flat ground   /   4x area",400}
 };
 
 // Geometry and placement come from one local glTF scene. Rendering,
 // navigation, ground vehicles and Jolt use the same triangle elevations.
 struct Yard
 {
-	static constexpr float extent = 200;
-	static bool Contains(simplegl::Vec3 point, float half = 0)
+	static constexpr int maxExtent = std::ranges::max(battlefields,{},&MapInfo::extent).extent;
+	const float extent; // Distance from center to the playable boundary.
+	bool Contains(simplegl::Vec3 point, float half = 0) const
 	{
 		return point.x>=-extent+half && point.x<=extent-half &&
 			point.z>=-extent+half && point.z<=extent-half;
@@ -54,6 +58,6 @@ struct Yard
 	std::vector<Obstacle> scenery;
 	std::vector<Resource> resources;
 	simplegl::HeightField field;
-	std::array<simplegl::Mesh3D,9> salvage;
+	std::array<simplegl::Mesh3D,10> salvage;
 	simplegl::Mesh3D ground, props;
 };

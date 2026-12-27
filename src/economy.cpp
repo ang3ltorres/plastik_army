@@ -112,13 +112,13 @@ std::optional<DepotRoute> DepotLane(NavigationGrid& grid, const NavigationGrid& 
 		// The truck grid includes the depot's own turning clearance.
 		// Use the tighter grid for the last straight stretch to its deck.
 		const auto ramp = center+right*(8*sign);
-		if (!Yard::Contains(ramp) || ground.blocked[unsigned(ground.Index(ramp))]) return {};
+		if (!ground.Contains(ramp) || ground.blocked[unsigned(ground.Index(ramp))]) return {};
 		for (float side : {12.f,14.f,10.f})
 			for (float offset : {0.f,2.f,-2.f,4.f})
 			{
 				const auto point = center+right*(side*sign)+Front(depot.facing)*offset;
 				const int cell = grid.Index(point);
-				if (Yard::Contains(point) && routes[unsigned(cell)]<=anyRoute && !grid.blocked[unsigned(cell)] &&
+				if (grid.Contains(point) && routes[unsigned(cell)]<=anyRoute && !grid.blocked[unsigned(cell)] &&
 					ground.ClearSegment(ramp,point))
 					return grid.Position(cell);
 			}
@@ -577,7 +577,7 @@ void Mission::Haul(SquadMember& driver)
 			if (driver.order.goal==h.entry)
 			{
 				const auto wait = h.entry+Front(b.facing)*8;
-				if (Yard::Contains(wait) && tracks.ClearSegment(h.entry,wait))
+				if (map.yard.Contains(wait) && tracks.ClearSegment(h.entry,wait))
 					driver.order.goal = wait;
 			}
 			return;

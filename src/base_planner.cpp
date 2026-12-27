@@ -165,7 +165,7 @@ bool PreservesAccess(Mission& m, const Construction& job)
 		const auto facing = m.map.Facing(side,job.turns);
 		const auto launch = job.point+Front(facing)*14;
 		const auto porch = job.point+Front(facing)*8-Front(facing+1)*3;
-		if (!Yard::Contains(launch) || after[unsigned(grid.Index(launch))]==unreachable ||
+		if (!m.map.yard.Contains(launch) || after[unsigned(grid.Index(launch))]==unreachable ||
 			!m.map.navigation.ClearSegment(porch,launch,pass)) return false;
 	}
 	// A dozer can reach each section during construction and still lose

@@ -13,6 +13,7 @@ struct StrategyCamera
 	static constexpr float focal = 320* lens;
 	const simplegl::HeightField* field{};
 	Vec3 center{0,0,16}, velocity{};
+	float extent = 200;
 	float zoom = 290, targetZoom = zoom;
 	float yaw{}, pitch = 1.065f;
 	Vec2 anchor{};

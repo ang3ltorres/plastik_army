@@ -247,7 +247,11 @@ static RaidOrder DirectRaid(Mission& m, Commander& bot, unsigned side, const Arm
 		raid.initialHealth = m.buildings[m.armies[enemy].Headquarters().building].health;
 		bot.rally.until = 0;
 		raid.gather = m.ticks+60*(bot.rally.road>=0 ? 42 : 24);
-		raid.end = raid.gather+60*76;
+		// Long crossings can exceed the whole raid clock on large maps.
+		// Budget travel beyond a normal yard at infantry column speed.
+		const float crossing = GroundDistance(m.map.Home(side),point)+GroundDistance(point,m.map.Home(enemy));
+		const int extra = int(std::max(0.f,crossing-400.f)/5.f);
+		raid.end = raid.gather+60*(76+extra);
 	}
 	const auto enemy = unsigned(raid.enemy);
 	const auto rally = assembly(enemy);

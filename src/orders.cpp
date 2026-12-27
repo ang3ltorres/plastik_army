@@ -20,8 +20,8 @@ bool Command::Valid() const
 	case Action::CancelSite: return arg>0;
 	case Action::QueueWall:
 	case Action::Wall:
-		return (arg || target) && arg>-WallGrid::width && arg<WallGrid::width &&
-			target>-WallGrid::width && target<WallGrid::width;
+		return (arg || target) && arg>-WallGrid::maxWidth && arg<WallGrid::maxWidth &&
+			target>-WallGrid::maxWidth && target<WallGrid::maxWidth;
 	case Action::QueueBuild:
 	case Action::Build: return target>=0 && target<4 && arg>=0 && arg<int(Structure::HQ);
 	case Action::Equip: return arg>=0 && arg<int(std::size(arsenal));

@@ -15,8 +15,11 @@ class Tank;
 struct DrivingGrid
 {
 	static constexpr int tile = 16;
-	static constexpr int width = int(2*Yard::extent)/tile;
-	std::array<std::vector<unsigned>,width*width> cells;
+	float extent;
+	unsigned width;
+	std::vector<std::vector<unsigned>> cells;
+	explicit DrivingGrid(float half) : extent(half), width(unsigned(half)*2/tile), cells(width*width) {}
+	unsigned Tile(float p) const;
 
 	void Clear();
 	void Add(unsigned index, const Building& building);

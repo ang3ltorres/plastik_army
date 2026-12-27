@@ -61,7 +61,7 @@ static void Conquest(Game& game, bool mutual)
 {
 	auto& m = game.mission;
 	Plastik ledger(m);
-	// Both maps share the HQ rules. Only Hill has a buildable center.
+	// The creek prevents building at the center of Hose.
 	for (unsigned side=0;side<4;++side)
 	{
 		if (game.session.level==Battlefield::Hill)
@@ -71,7 +71,7 @@ static void Conquest(Game& game, bool mutual)
 				assert(grid->ClearSegment(front*-80,front*-42));
 			assert(m.CanBuild(int(side),game.map.yard.Surface({}),Structure::Wall));
 		}
-		else assert(!m.CanBuild(int(side),{},Structure::Wall));
+		else assert(m.CanBuild(int(side),{},Structure::Wall)==(game.session.level==Battlefield::Range));
 		assert(!m.CanBuild(int(side),game.map.yard.Surface({}),Structure::HQ));
 		assert(m.armies[side].Headquarters().built);
 	}
@@ -174,8 +174,8 @@ static void Chart(Game& game)
 	int w,h;
 	SDL_GetWindowSize(game.window,&w,&h);
 	auto press = [&](Vec3 point, Uint8 button, bool down) {
-		const auto p = Minimap::Plot(point);
-		const auto world = Minimap::World(p);
+		const auto p = game.minimap.Plot(point);
+		const auto world = game.minimap.World(p);
 		assert(std::hypot(point.x-world.x,point.z-world.z)<.001f);
 		SDL_Event event{};
 		event.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
@@ -193,7 +193,7 @@ static void Chart(Game& game)
 	game.Draw();
 	press(game.map.yard.Surface({}),SDL_BUTTON_LEFT,true);
 	assert(game.minimap.dragging && std::abs(game.strategy.center.y-5)<.1f);
-	const auto far = Minimap::Plot({-136,0,20});
+	const auto far = game.minimap.Plot({-136,0,20});
 	SDL_Event motion{.type=SDL_EVENT_MOUSE_MOTION};
 	motion.motion.x = far.x*float(w)/game.Width();
 	motion.motion.y = far.y*float(h)/640;
@@ -304,7 +304,7 @@ static void Joins(Game& game)
 	for (unsigned mask=0;mask<256;++mask)
 		for (bool first : {false,true})
 		{
-			WallGrid grid;
+			WallGrid grid(game.map.yard.extent);
 			if (first) grid.Add(center,0);
 			for (unsigned i=0;i<8;++i)
 				grid.Add(center+WallGrid::step[i]*cellSize,(mask>>i)&1 ? 0 : 1);
@@ -333,7 +333,7 @@ static void Joins(Game& game)
 			assert(a.sections==unsigned(std::max(std::abs(x),std::abs(z))+1) && a.sections==b.sections);
 			for (unsigned i=0;i<a.sections;++i) assert(a.Section(game.map,i)==b.Section(game.map,a.sections-1-i));
 		}
-	assert(m.PlanWall(0,{-198,0,198},{198,0,-198}).sections==WallGrid::width);
+	assert(m.PlanWall(0,{-198,0,198},{198,0,-198}).sections==unsigned(m.walls.width));
 
 	Plastik balance(m);
 	assert(balance.Total()==12720);
@@ -1604,7 +1604,7 @@ static void FactoryGroups(Game& game)
 	box();
 	SDL_SetModState(SDL_KMOD_NONE);
 	assert(game.factories.size()==5 && !m.roster[1].selected);
-	const auto p = Minimap::Plot({0,0,84});
+	const auto p = game.minimap.Plot({0,0,84});
 	press(p,SDL_BUTTON_RIGHT,true);
 	press(p,SDL_BUTTON_RIGHT,false);
 	for (const auto* site : game.factories) assert(site->rally==Vec3(0,0,84));
@@ -2962,14 +2962,14 @@ static void SalvageBounds(Game& game)
 	const Vec3 edge{199,8,-60};
 	map.clumps.push_back({edge,edge,{26,1,0},{},1,0,15});
 	for (int i=0;i<Remains::freeze-1;++i) map.Step(m.pilots);
-	assert(!Yard::Contains(map.remains.front().bodies->center(0)));
+	assert(!game.map.yard.Contains(map.remains.front().bodies->center(0)));
 	map.Step(m.pilots);
 	expected += 27;
 	assert(map.remains.empty() && map.clumps.empty());
 	int total = 0;
 	for (const auto& pile : map.deposits)
 	{
-		assert(Yard::Contains(pile.origin,3) && pile.origin.y>=map.yard.waterline);
+		assert(game.map.yard.Contains(pile.origin,3) && pile.origin.y>=map.yard.waterline);
 		assert(LoadingBay(m.tracks,truck,m.Stock(pile.scrapId),Access(Team::Green)));
 		total += pile.worth;
 	}
@@ -2980,7 +2980,7 @@ static void SalvageBounds(Game& game)
 	map.deposits.clear();
 	for (auto& vehicle : map.tanks) vehicle.actor->haul.automatic = false;
 	auto edgePoint = truck;
-	edgePoint.z = std::copysign(Yard::extent+50,truck.z);
+	edgePoint.z = std::copysign(game.map.yard.extent+50,truck.z);
 	map.Spill(edgePoint,100,{});
 	m.Dispatch(0,8,map.deposits.front().scrapId,-1);
 	for (int i=0;i<60*150 && !m.armies[0].delivered;++i) Step(game,1);
@@ -4216,7 +4216,7 @@ static void TowerCover(Game& game)
 		const auto& field = m.tracks.Distances(m.tracks.Index(m.tracks.NearestOpen(home+f*6,pass)),pass);
 		for (auto point : BaseRoads(game.map,side))
 		{
-			assert(Yard::Contains(point));
+			assert(game.map.yard.Contains(point));
 			assert(field[unsigned(m.tracks.Index(m.tracks.NearestOpen(point,pass)))]<10000);
 	}
 		const auto wall = std::ranges::find_if(m.buildings,[&](const auto& b) {
@@ -4763,9 +4763,59 @@ static void Starts(Game& game)
 	game.Draw();
 }
 
+static void TestRange(Game& game)
+{
+	Starts(game);
+	auto& map = game.map;
+	auto& m = game.mission;
+	Plastik ledger(m);
+	assert(map.yard.extent==400 && m.tracks.width==401 && m.tracks.height==401);
+	assert(map.yard.resources.size()==24 && ledger.sources==10080);
+	assert(m.PlanWall(0,{-398,0,398},{398,0,-398}).sections==200);
+	assert(m.CanBuild(0,{374,0,374},Structure::Barracks));
+	assert(!m.CanBuild(0,{398,0,398},Structure::Barracks));
+	Shot round{{-370,40,0},{1,0,0},Team::Green};
+	round.control = Shot::Control::Autonomous;
+	game.shot_effects.Add(round);
+	assert(game.shot_effects.projectiles.back().remaining==770);
+	for (unsigned side=0;side<4;++side)
+	{
+		const auto home = map.Home(side);
+		assert(std::abs(home.x)>300 && std::abs(home.z)>300);
+		const auto chart = game.minimap.Plot(home);
+		assert(Minimap::Contains(chart));
+		game.ChartPan(chart);
+		assert(GroundDistance(game.strategy.center,home)<.001f);
+		const auto truck = m.Position(int(side)*Mission::squad+3);
+		const auto pass = Access(Team(side));
+		for (unsigned i=1;i<=24;++i)
+			assert(LoadingBay(m.tracks,truck,m.Stock(int(i)),pass));
+		for (auto* grid : {&map.navigation,&m.tracks})
+		{
+			// The HQ turning clearance includes the home pivot. Navigate
+			// between the open lanes in front of each HQ, as the AI does.
+			const auto lane = [&](unsigned team) {
+				return grid->Index(map.Home(team)+Front(map.Facing(team,0))*8);
+			};
+			const auto& paths = grid->Distances(lane(side),pass);
+			for (unsigned rival=0;rival<4;++rival)
+				assert(paths[unsigned(lane(rival))]<=anyRoute);
+		}
+	}
+	for (int i=0;i<60*60;++i)
+	{
+		Step(game,1);
+		ledger.Check(m);
+	}
+	for (const auto& army : m.armies) assert(army.delivered>=100);
+	game.Draw();
+	std::puts("Test Range corners, 96 loading routes, deliveries and outer grid passed");
+}
+
 bool YardCheck(Game& game, std::string_view name)
 {
 	if (name=="starts") Starts(game);
+	else if (name=="range") TestRange(game);
 	else if (name=="hose") Hose(game);
 	else if (name=="conquest" || name=="draw") Conquest(game,name=="draw");
 	else if (name=="gnomes") Gnomes(game);

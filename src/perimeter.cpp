@@ -54,7 +54,7 @@ static ExitPlan FindExit(Mission& m, unsigned side, bool allowDoor, bool allowSh
 			// per axis. Require walkable ground on BOTH sides of the gap.
 			const auto offset = WallGrid::step[d]*8;
 			const auto entry = b.point-offset, exit = b.point+offset;
-			if (!Yard::Contains(entry) || !Yard::Contains(exit)) continue;
+			if (!m.map.yard.Contains(entry) || !m.map.yard.Contains(exit)) continue;
 			const int cost = inside[cell(entry)]+field[cell(exit)]+(d%2 ? 16 : 8);
 			if (cost>=unreachable) continue;
 			const auto axis = (d+2)%4;

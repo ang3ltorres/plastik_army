@@ -36,7 +36,7 @@ static std::optional<Outpost> SurveyOutpost(Mission& m, const Building& depot,
 		const float range = GroundDistance(rival,at);
 		if (range<distance) { target = rival; distance = range; }
 	}
-	if (distance<70 || distance>2*Yard::extent) return {};
+	if (distance<70 || distance>2*m.map.yard.extent) return {};
 	const auto bearing = target-at;
 	const unsigned facing = std::abs(bearing.x)>std::abs(bearing.z) ?
 		(bearing.x>0 ? 0u : 2u) : (bearing.z>0 ? 1u : 3u);

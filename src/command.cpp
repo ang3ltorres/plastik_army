@@ -194,7 +194,7 @@ void Game::DebugSpawn(Vec3 point)
 	const auto& grid = order.vehicle ? m.tracks : map.navigation;
 	const int cell = grid.Index(point);
 	const auto at = grid.Position(cell);
-	if (!Yard::Contains(point) || grid.blocked[unsigned(cell)] ||
+	if (!map.yard.Contains(point) || grid.blocked[unsigned(cell)] ||
 		!m.YardClear(at,order.vehicle ? fleet[unsigned(*order.vehicle)].clearance : 1.f))
 	{
 		m.Notify("Choose clear ground");

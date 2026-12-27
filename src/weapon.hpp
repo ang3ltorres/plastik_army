@@ -76,7 +76,7 @@ struct Shot
 
 	// Scorch sprays a short jet of burning fuel.
 	[[nodiscard]] bool CrossesYard() const { return control==Control::Autonomous && weapon!=Weapon::Flame; }
-	[[nodiscard]] float Range() const;
+	[[nodiscard]] float Range(float extent = 200) const;
 	[[nodiscard]] simplegl::Vec3 AimPoint(Mission& mission) const;
 };
 
@@ -118,6 +118,8 @@ struct Explosion
 
 struct ShotEffects
 {
+	explicit ShotEffects(float half = 200) : extent(half) {}
+	float extent;
 	void Add(const Shot& shot);
 	void Update(Mission& mission, float seconds);
 	void Draw(const DrawContext& context, const Ordnance& art) const;

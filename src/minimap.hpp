@@ -7,7 +7,7 @@
 struct Minimap
 {
 	static constexpr float left = 12, top = 372, size = 152;
-	static constexpr float scale = size/(2*Yard::extent);
+	float scale;
 	simplegl::RenderTexture terrain;
 	bool enabled = true, dragging{};
 
@@ -16,11 +16,11 @@ struct Minimap
 	{
 		return p.x>=left && p.x<left+size && p.y>=top && p.y<top+size;
 	}
-	static simplegl::Vec2 Plot(simplegl::Vec3 p)
+	simplegl::Vec2 Plot(simplegl::Vec3 p) const
 	{
 		return {left+size/2+p.x*scale,top+size/2+p.z*scale};
 	}
-	static simplegl::Vec3 World(simplegl::Vec2 p)
+	simplegl::Vec3 World(simplegl::Vec2 p) const
 	{
 		return {(p.x-left-size/2)/scale,0,(p.y-top-size/2)/scale};
 	}

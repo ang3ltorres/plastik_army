@@ -15,10 +15,11 @@ Vec3 Snap(Vec3 point, Structure type)
 {
 	// Snap the lower corner, keeping even footprints on grid intersections.
 	const float half = HalfFootprint(type);
-	const auto axis = [half](float value, float origin) {
-		return origin+half+cellSize*std::floor((value-origin-half)/cellSize+.5f);
+	// Every map edge is a multiple of cellSize, so the origin is shared.
+	const auto axis = [half](float value) {
+		return half+cellSize*std::floor((value-half)/cellSize+.5f);
 	};
-	return {axis(point.x,-Yard::extent),0,axis(point.z,-Yard::extent)};
+	return {axis(point.x),0,axis(point.z)};
 }
 
 static bool Overlap(Vec3 a, float ra, Vec3 b, float rb)
@@ -38,7 +39,7 @@ const char* Mission::FootprintError(int side, Vec3 point, Structure type,
 	if (type==Structure::HQ) return "Each team has one headquarters";
 	const float radius = HalfFootprint(type);
 
-	if (!Yard::Contains(p,radius)) return "Outside the map";
+	if (!map.yard.Contains(p,radius)) return "Outside the map";
 	for (int x=0;x<Cells(type);++x) for (int z=0;z<Cells(type);++z)
 	{
 		const auto at = p+Vec3{float(x*cellSize+2)-radius,0,float(z*cellSize+2)-radius};
@@ -113,7 +114,7 @@ bool Mission::ApproachSite(SquadMember& worker, const Construction& job, bool pr
 	const auto pass = Access(Team(job.side));
 	Vec3 approach{};
 	float shortest = 1e6f;
-	constexpr float occupied = 1000.f; // More than the diagonal of the map.
+	constexpr float occupied = 3*Yard::maxExtent; // More than the diagonal of the map.
 	// A worker repairing the front face can soak up the next rocket.
 	// Prefer a reachable side or rear position under direct fire.
 	const auto& clue = commanders[job.side].contact;
@@ -268,7 +269,7 @@ bool Mission::Build(const Construction& job, bool preview, std::optional<std::ui
 {
 	const auto type = job.type;
 	const auto sections = job.sections, team = job.side;
-	if (!sections || sections>Construction::mapCells || (type!=Structure::Wall && sections!=1)) return false;
+	if (!sections || sections>unsigned(walls.width) || (type!=Structure::Wall && sections!=1)) return false;
 	std::optional<DoorSite> retrofit;
 	if (type==Structure::Door)
 	{

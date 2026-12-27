@@ -275,7 +275,7 @@ static unsigned Checksum(const Game& game)
 		for (const auto& site : army.sites)
 		{
 			add(site.built); add(unsigned(site.building)); add(unsigned(site.type));
-			add(unsigned(site.rally.x+200)); add(unsigned(site.rally.z+200));
+			point(site.rally);
 			add(site.upgraded); add(unsigned(site.queue.size())); add(unsigned(site.production*60));
 			for (const auto& order : site.queue) add(unsigned(order.Code()));
 		}
@@ -285,8 +285,8 @@ static unsigned Checksum(const Game& game)
 	{
 		add(unsigned(id)); add(job.side); add(unsigned(job.type)); add(job.sections); add(job.turns);
 		if (job.type==Structure::Wall)
-			for (unsigned i=0;i<job.sections;++i) add(unsigned(WallGrid::Index(job.Section(game.map,i))));
-		add(unsigned(job.point.x+200)); add(unsigned(job.point.z+200)); add(unsigned(job.progress));
+			for (unsigned i=0;i<job.sections;++i) add(unsigned(m.walls.Index(job.Section(game.map,i))));
+		point(job.point); add(unsigned(job.progress));
 		add(unsigned(job.missing)); add(unsigned(job.wear));
 	}
 	for (const auto& unit : m.roster)
@@ -306,20 +306,17 @@ static unsigned Checksum(const Game& game)
 		add(unit.clinicGoal.has_value());
 		if (unit.clinicGoal)
 		{
-			add(unsigned(unit.clinicGoal->x+200));
-			add(unsigned(unit.clinicGoal->z+200));
+			point(*unit.clinicGoal);
 		}
 		add(unit.boardGoal.has_value());
 		if (unit.boardGoal)
 		{
-			add(unsigned(unit.boardGoal->x+200));
-			add(unsigned(unit.boardGoal->z+200));
+			point(*unit.boardGoal);
 		}
 		add(unit.ammoGoal.has_value());
 		if (unit.ammoGoal)
 		{
-			add(unsigned(unit.ammoGoal->x+200));
-			add(unsigned(unit.ammoGoal->z+200));
+			point(*unit.ammoGoal);
 		}
 		if (unit.tank)
 		{
@@ -336,8 +333,8 @@ static unsigned Checksum(const Game& game)
 				add(haul.returning); add(unsigned(haul.stop)); add(unsigned(haul.progress));
 				add(unsigned(haul.escort)); add(unsigned(haul.avoid)); add(unsigned(haul.avoidUntil));
 				add(unsigned(haul.lastArmor)); add(unsigned(haul.retry));
-				add(unsigned(haul.entry.x+200)); add(unsigned(haul.entry.z+200));
-				add(unsigned(haul.exit.x+200)); add(unsigned(haul.exit.z+200));
+				point(haul.entry);
+				point(haul.exit);
 				add(unsigned(haul.salvageBase)); add(haul.outpost); add(unsigned(haul.course.size()));
 				for (auto p : haul.course) add(unsigned(m.tracks.Index(p)));
 			}
@@ -347,7 +344,7 @@ static unsigned Checksum(const Game& game)
 	{
 		add(unsigned(b.passage.slot)); add(unsigned(b.passage.tick));
 		add(unsigned(b.project)); add(unsigned(b.side)); add(unsigned(b.health)); add(b.facing); add(unsigned(b.type)); add(unsigned(b.nextShot)); add(unsigned(b.fireTarget));
-		add(unsigned(b.point.x+200)); add(unsigned(b.point.z+200));
+		point(b.point);
 		if (b.type==Structure::Depot) add(unsigned(b.delivered));
 		if (b.type==Structure::Wall && b.health)
 		{

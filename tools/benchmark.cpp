@@ -314,6 +314,7 @@ int main(int argc, char** argv)
 	const double loadStart = Milliseconds(CLOCK_MONOTONIC);
 	GameSession session({},true);
 	if (argc==9 && std::string_view(argv[8])=="hose") session.level = Battlefield::Hose;
+	if (argc==9 && std::string_view(argv[8])=="range") session.level = Battlefield::Range;
 	if (std::string_view(argv[1])=="startup")
 	{
 		Startup(session,loadStart,seed,argv[2]);

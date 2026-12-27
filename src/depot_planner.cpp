@@ -11,7 +11,8 @@ using simplegl::Vec3;
 struct Survey
 {
 	static constexpr int step = 24;
-	static constexpr int width = int(2*Yard::extent)/step+2;
+	float extent;
+	static constexpr int width = int(2*Yard::maxExtent)/step+2;
 	struct Field
 	{
 		Vec3 sum{};
@@ -23,8 +24,8 @@ struct Survey
 
 	void Add(Pickup source, float haul)
 	{
-		const unsigned x = unsigned((std::clamp(source.point.x,-Yard::extent,Yard::extent)+Yard::extent)/step);
-		const unsigned z = unsigned((std::clamp(source.point.z,-Yard::extent,Yard::extent)+Yard::extent)/step);
+		const unsigned x = unsigned((std::clamp(source.point.x,-extent,extent)+extent)/step);
+		const unsigned z = unsigned((std::clamp(source.point.z,-extent,extent)+extent)/step);
 		for (unsigned offset : {0u,1u,unsigned(width),unsigned(width+1)})
 		{
 			auto& field = fields[z*width+x+offset];
@@ -90,7 +91,7 @@ static bool BuildNear(Mission& m, unsigned side, SquadMember& crew, Vec3 center,
 	auto& roads = RecoveryRoads(m,Team(side));
 	const auto origin = roads.NearestOpen(start,pass);
 	const auto clear = [&](Vec3 point) {
-		return Yard::Contains(point) && !roads.Blocked(unsigned(roads.Index(point)),pass);
+		return m.map.yard.Contains(point) && !roads.Blocked(unsigned(roads.Index(point)),pass);
 	};
 	// Put the unloading lane on the field's near side, facing the supply.
 	// Offset the deck away from the closest hostile base. Otherwise it
@@ -156,10 +157,10 @@ bool ExpandSupply(Mission& m, unsigned side, const ArmyReport& report)
 			if (const auto lane = DepotLane(m.tracks,m.map.navigation,b,from))
 				ramps.emplace_back(b.point,lane->entry);
 
-	Survey survey;
+	Survey survey{m.map.yard.extent};
 	int served = 0;
 	ForEachPickup(m,[&](Pickup stock) {
-		float distance = 2*Yard::extent;
+		float distance = 2*m.map.yard.extent;
 		for (const auto& [depot,ramp] : ramps)
 		{
 			const auto haul = stock.Distance(depot);

@@ -217,7 +217,7 @@ struct Mine
 struct TentField
 {
 	std::optional<unsigned> version;
-	std::vector<std::uint16_t> destination;
+	std::vector<unsigned> destination;
 };
 
 struct Force
@@ -287,7 +287,6 @@ struct Construction
 	int missing{}, wear{};
 	int Value() const { return Cost(type)*int(sections)-missing; }
 	bool Advance(int& plastik, int reserve = 0);
-	static constexpr unsigned mapCells = WallGrid::width;
 	// A drag can change direction or reuse an anchor. Keep the original
 	// cells so resuming the job never re-rasterizes a shorter line.
 	std::vector<simplegl::Vec3> wallPath{};
@@ -349,6 +348,7 @@ struct Alarm
 // Each team owns a 64-bit selection mask. Only vacant slots may be reused.
 struct Mission
 {
+	Map& map;
 	static constexpr int squad = Map::teamSize;
 	enum class Phase { Live, Paused, Victory, Defeat, Draw };
 	Phase phase = Phase::Live;
@@ -367,7 +367,7 @@ struct Mission
 	unsigned Splash(Team side, simplegl::Vec3 point, float radius, int damage, int armorDamage,
 		std::span<const std::size_t> groundSource = {});
 	std::vector<unsigned char> terrainCells, vehicleCells, drivingCells;
-	DrivingGrid driving;
+	DrivingGrid driving{map.yard.extent};
 	int Place(unsigned side, Structure type, simplegl::Vec3 point, unsigned turns);
 	void Activate(int index);
 	void Construct(unsigned side, Structure type, simplegl::Vec3 point, unsigned turns = 0);
@@ -387,7 +387,7 @@ struct Mission
 	}
 	SquadMember* Builder(unsigned side, std::optional<std::uint64_t> mask = {});
 	std::map<int,Construction> projects;
-	WallGrid walls;
+	WallGrid walls{map.yard.extent};
 	std::map<unsigned,Door> doors;
 	std::optional<DoorSite> FindDoorSite(unsigned side, simplegl::Vec3 point, const Construction* paid = nullptr) const;
 	Construction PlanDoor(unsigned side, simplegl::Vec3 point) const;
@@ -422,7 +422,6 @@ struct Mission
 	void ServiceTents();
 	void SeekAmmo(SquadMember& member);
 	void SeekClinic(SquadMember& member);
-	Map& map;
 	std::vector<std::unique_ptr<Player>> pilots;
 	unsigned localSlot{}, participants = 1;
 	Player& Local() const { return *pilots[localSlot]; }

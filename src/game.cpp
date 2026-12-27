@@ -45,6 +45,7 @@ Game::Game(GameSession& host) :
 		for (auto& unit : mission.roster) unit.selected = false;
 		SelectGroup(1,false);
 	}
+	strategy.extent = map.yard.extent;
 	strategy.field = &map.yard.field;
 	// Empty voice pools make Play a no-op. Never open a device on test runs.
 	if (host.mute) return;
@@ -262,8 +263,8 @@ void Game::Draw()
 	if (flying)
 	{
 		const float lift = 1-flight.progress;
-		fog.start_distance += 850*lift*lift;
-		fog.end_distance += 850*lift*lift;
+		fog.start_distance += (5*strategy.extent-150)*lift*lift;
+		fog.end_distance += (5*strategy.extent-150)*lift*lift;
 	}
 	const auto view_projection = command && !flying ? strategy.Projection(Width()) :
 		view.Projection(flying ? flight.Lens(fov) : fov,aspect,fog.end_distance);

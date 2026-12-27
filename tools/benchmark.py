@@ -22,7 +22,7 @@ def main():
     parser.add_argument("-n", "--count", type=positive, help="ticks or frames per scene")
     parser.add_argument("--width", type=positive, default=1920)
     parser.add_argument("--height", type=positive, default=1080)
-    parser.add_argument("--map", choices=("hill","hose"), default="hill")
+    parser.add_argument("--map", choices=("hill","hose","range"), default="hill")
     parser.add_argument("--seed", type=positive, default=123)
     parser.add_argument("--orbit", action="store_true", help="one full strategic camera turn")
     args = parser.parse_args()

@@ -141,7 +141,7 @@ static bool Screen(Mission& m, const Building& gun, int spare, bool underAttack,
 
 	// Use a stable choice per flank and vary it when an entire line falls.
 	const auto& bot = m.commanders[side];
-	const auto variant = GroundDistance(gun.point,m.map.Home(side))>75 ? unsigned(WallGrid::Index(gun.point)) : 0u;
+	const auto variant = GroundDistance(gun.point,m.map.Home(side))>75 ? unsigned(m.walls.Index(gun.point)) : 0u;
 	const unsigned plan = ((bot.layout>>(right ? 8 : 0))&255)+variant+lost;
 
 	// Pillboxes fire at ground level. Keep at least six metres clear

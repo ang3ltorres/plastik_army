@@ -100,7 +100,7 @@ void Mission::InstallDoor(const DoorSite& site)
 		map.physics.remove_kinematic_box(b.body);
 		b.health = 0;
 		// A later wall extension can join the ends but never branch into the opening.
-		walls.cells[unsigned(WallGrid::Index(b.point))].permitted = WallGrid::Mask(0x11u<<site.axis);
+		walls.cells[unsigned(walls.Index(b.point))].permitted = WallGrid::Mask(0x11u<<site.axis);
 	}
 	center = Building{center.point,center.side,Structure::Door,site.axis};
 	center.health = 2*value; // Each remaining PLASTIK is worth two door HP.

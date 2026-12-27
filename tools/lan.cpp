@@ -512,7 +512,9 @@ int main(int argc,char** argv)
 	const bool hose = std::getenv("PLASTIK_TEST_HOSE")!=nullptr;
 	assert(!hose || (std::getenv("PLASTIK_TEST_AI") && !crew));
 	auto& lan = session.multiplayer;
-	const auto level = hose ? Battlefield::Hose : Battlefield::Hill;
+	const bool range = std::getenv("PLASTIK_TEST_RANGE")!=nullptr;
+	assert(!range || (!hose && !crew && !std::getenv("PLASTIK_TEST_AI")));
+	const auto level = range ? Battlefield::Range : hose ? Battlefield::Hose : Battlefield::Hill;
 	if (lan.Client())
 	{
 		assert(session.Menu());
@@ -522,7 +524,7 @@ int main(int argc,char** argv)
 	{
 		session.level = level;
 		// Fix the drill layout before deployment and before the first Welcome.
-		lan.seed = std::getenv("PLASTIK_TEST_AI") ? 731 : 6;
+		lan.seed = range ? 100 : std::getenv("PLASTIK_TEST_AI") ? 731 : 6;
 	}
 	Game game(session);
 	if (lan.Client()) game.Start(lan.seed);
@@ -579,7 +581,7 @@ int main(int argc,char** argv)
 		return 0;
 	}
 	const auto deadline = SDL_GetTicks()+60000;
-	const int finish = crew ? 4801 : 7201;
+	const int finish = range ? 3601 : crew ? 4801 : 7201;
 	while (m.ticks<finish)
 	{
 		assert(SDL_GetTicks()<deadline);
@@ -588,7 +590,16 @@ int main(int argc,char** argv)
 		const auto limit = lan.Client() ? int(lan.through) : std::min(finish,m.ticks+4);
 		while (lan.started && m.ticks<limit)
 		{
-			if (crew) CrewCommands(game); else Commands(game);
+			if (range)
+			{
+				if (m.ticks==120 && m.localSlot<4)
+				{
+					game.SelectGroup(1,false);
+					game.OrderAt(game.map.Home(m.Side())*.6f);
+				}
+			}
+			else if (crew) CrewCommands(game);
+			else Commands(game);
 			lan.Step(game);
 			game.MissionStep(1.f/60);
 		}
@@ -597,7 +608,17 @@ int main(int argc,char** argv)
 		// Give the eight local processes time to submit between checkpoints.
 		SDL_Delay(lan.Client() ? 1 : crew ? 16 : 3);
 	}
-	if (!crew)
+	if (range)
+	{
+		assert(game.map.yard.extent==400 && lan.seed==100);
+		for (unsigned i=0;i<4;++i)
+		{
+			assert(m.armies[i].delivered>=100);
+			const auto delta = m.Position(int(i)*Mission::squad+1)-game.map.Home(i);
+			assert(dot(delta,delta)>100*100);
+		}
+	}
+	else if (!crew)
 	{
 		assert(!m.Finished() && m.armies[0].eliminated && !m.armies[0].strength);
 		for (unsigned i=1;i<4;++i) assert(!m.armies[i].eliminated && m.armies[i].depotsBuilt==1);

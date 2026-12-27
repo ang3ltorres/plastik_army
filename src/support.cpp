@@ -39,7 +39,7 @@ static void VisitTentCells(const Mission& mission, int side, Structure type, con
 // the absence of a usable tent until construction or destruction changes it.
 static void RefreshTentField(const Mission& mission, int side, Structure type, NavigationGrid& grid, TentField& field)
 {
-	constexpr auto unreachable = std::numeric_limits<std::uint16_t>::max();
+	constexpr auto unreachable = std::numeric_limits<unsigned>::max();
 	field.version = grid.version;
 	auto& dest = field.destination;
 	dest.clear();
@@ -47,7 +47,7 @@ static void RefreshTentField(const Mission& mission, int side, Structure type, N
 	VisitTentCells(mission,side,type,grid,[&](unsigned cell) {
 		if (dest.empty()) dest.assign(grid.blocked.size(),unreachable);
 		if (dest[cell]!=unreachable) return;
-		dest[cell] = std::uint16_t(cell);
+		dest[cell] = cell;
 		grid.queue[tail++] = dest[cell];
 	});
 	// NavigationGrid keeps its outer border blocked and owns a reusable queue.
@@ -59,7 +59,7 @@ static void RefreshTentField(const Mission& mission, int side, Structure type, N
 		{
 			if (grid.Blocked(next,Access(Team(side))) || dest[next]!=unreachable) continue;
 			dest[next] = dest[cell];
-			grid.queue[tail++] = std::uint16_t(next);
+			grid.queue[tail++] = next;
 		}
 	}
 }
@@ -76,7 +76,7 @@ static std::optional<Vec3> GroundGoal(Mission& m, SquadMember& member, Structure
 	const auto from = grid.Index(grid.NearestOpen(member.Position(),Access(Team(side))));
 	const auto goal = field.destination[unsigned(from)];
 	if (goal>=grid.blocked.size()) return {};
-	return grid.Position(goal);
+	return grid.Position(int(goal));
 }
 
 // Aircraft can cross walls, but clinics only service units near the ground.

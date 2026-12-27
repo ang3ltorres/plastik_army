@@ -39,7 +39,9 @@ PlayerView StrategyCamera::View() const
 
 simplegl::Mat4 StrategyCamera::Projection(float width) const
 {
-	return simplegl::perspective(std::numbers::pi_v<float>/4,width/640,1,1000)
+	// Preserve depth precision for the ground markings in the overview.
+	const float nearPlane = std::max(1.f,zoom*.01f);
+	return simplegl::perspective(std::numbers::pi_v<float>/4,width/640,nearPlane,5*extent)
 		* simplegl::look_at(View().eye,center);
 }
 
@@ -75,8 +77,8 @@ Vec3 StrategyCamera::Ground(Vec2 offset) const
 
 void StrategyCamera::Clamp()
 {
-	center.x = std::clamp(center.x,-194.f,194.f);
-	center.z = std::clamp(center.z,-194.f,194.f);
+	center.x = std::clamp(center.x,6-extent,extent-6);
+	center.z = std::clamp(center.z,6-extent,extent-6);
 	center.y = field ? field->height(center.x,center.z) : 0;
 }
 
@@ -89,7 +91,10 @@ void StrategyCamera::Grab(Vec2 from, Vec2 to)
 void StrategyCamera::Wheel(float steps, Vec2 cursor)
 {
 	anchor = cursor;
-	targetZoom = std::clamp(targetZoom*std::pow(.83f,steps),16.f,420.f);
+	// Keep the existing zoom on the original yards. Fit the distant
+	// corners above the command bar when inspecting the larger field.
+	const float overview = extent>200 ? 3.05f*extent : 420.f;
+	targetZoom = std::clamp(targetZoom*std::pow(.83f,steps),16.f,overview);
 }
 
 void StrategyCamera::Stop()

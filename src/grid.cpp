@@ -56,18 +56,19 @@ void Game::DrawGrid(const Construction& plan, Color color)
 		}
 	};
 	// Limit the grid to a strip around the dragged cells. A diagonal
-	// across the yard should not draw the entire 100 by 100 grid.
-	struct Row { float left = Yard::extent, right = -Yard::extent; };
-	std::array<Row,WallGrid::width+1> rows;
+	// across the yard should not draw the entire placement grid.
+	const float extent = map.yard.extent;
+	struct Row { float left = Yard::maxExtent, right = -Yard::maxExtent; };
+	std::array<Row,WallGrid::maxWidth+1> rows;
 	const float margin = half+4*cellSize;
 	const auto include = [&](Vec3 p) {
-		const float top = std::max(-Yard::extent,p.z-margin);
-		const float bottom = std::min(Yard::extent,p.z+margin);
+		const float top = std::max(-extent,p.z-margin);
+		const float bottom = std::min(extent,p.z+margin);
 		for (float z=top;z<=bottom;z+=cellSize)
 		{
-			auto& row = rows[unsigned(z+Yard::extent)/cellSize];
-			row.left = std::min(row.left,std::max(-Yard::extent,p.x-margin));
-			row.right = std::max(row.right,std::min(Yard::extent,p.x+margin));
+			auto& row = rows[unsigned(z+extent)/cellSize];
+			row.left = std::min(row.left,std::max(-extent,p.x-margin));
+			row.right = std::max(row.right,std::min(extent,p.x+margin));
 		}
 	};
 	include(point);
@@ -77,16 +78,16 @@ void Game::DrawGrid(const Construction& plan, Color color)
 	// Each grid intersection can belong to four segments. Sample the
 	// terrain and project it once, keeping just the two adjacent rows.
 	struct Vertex { Vec3 point; Vec2 screen; bool visible; };
-	std::array<Vertex,WallGrid::width+1> strip[2];
+	std::array<Vertex,WallGrid::maxWidth+1> strip[2];
 	const auto prepare = [&](unsigned i) {
 		const auto [left,right] = rows[i];
-		const float z = float(i*cellSize)-Yard::extent;
+		const float z = float(i*cellSize)-extent;
 		auto& row = strip[i%2];
 		for (float x=left;x<=right;x+=cellSize)
 		{
 			const Vec3 p{x,0,z};
 			const bool visible = strategy.Depth(p)>=near;
-			row[unsigned(x+Yard::extent)/cellSize] = {p,visible ? project(p) : Vec2{},visible};
+			row[unsigned(x+extent)/cellSize] = {p,visible ? project(p) : Vec2{},visible};
 		}
 	};
 	const auto edge = [&](const Vertex& a,const Vertex& b) {
@@ -94,16 +95,17 @@ void Game::DrawGrid(const Construction& plan, Color color)
 		else if (a.visible!=b.visible) line(a.point,b.point,guide,1);
 	};
 	prepare(0);
-	for (unsigned i=0;i<rows.size();++i)
+	const unsigned gridWidth = unsigned(mission.walls.width);
+	for (unsigned i=0;i<=gridWidth;++i)
 	{
 		const auto [left,right] = rows[i];
-		if (i+1<rows.size()) prepare(i+1);
+		if (i<gridWidth) prepare(i+1);
 		const auto& row = strip[i%2];
 		for (float x=left;x<=right;x+=cellSize)
 		{
-			const auto j = unsigned(x+Yard::extent)/cellSize;
+			const auto j = unsigned(x+extent)/cellSize;
 			if (x<right) edge(row[j],row[j+1]);
-			if (i+1<rows.size() && x>=rows[i+1].left && x<=rows[i+1].right)
+			if (i<gridWidth && x>=rows[i+1].left && x<=rows[i+1].right)
 				edge(row[j],strip[(i+1)%2][j]);
 		}
 	}

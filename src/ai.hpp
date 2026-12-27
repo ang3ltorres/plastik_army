@@ -26,6 +26,11 @@ struct NavigationGrid
 	const std::vector<Distance>& Distances(int destination, unsigned pass = 0);
 	// Short probes use a caller-owned field and leave shared orders cached.
 	void Flood(int start, unsigned pass, std::vector<Distance>& distance, unsigned limit);
+	bool Contains(Point p) const
+	{
+		return p.x>=origin.x && p.z>=origin.z &&
+			p.x<=origin.x+float(width-1)*step && p.z<=origin.z+float(height-1)*step;
+	}
 	int Index(Point p) const;
 	Point Position(int index) const;
 
@@ -41,7 +46,7 @@ struct NavigationGrid
 	};
 	std::unordered_map<int, Field> fields;
 	std::vector<unsigned char> visited;
-	std::vector<std::uint16_t> queue;
+	std::vector<unsigned> queue;
 	std::uint64_t lookups{};
 	unsigned version{};
 };

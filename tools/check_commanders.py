@@ -138,7 +138,7 @@ def report(level, rows):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--map", choices=("hill","hose"), default="hill")
+    parser.add_argument("--map", choices=("hill","hose","range"), default="hill")
     parser.add_argument("--levels", type=int, choices=range(5), nargs="+", default=range(5))
     parser.add_argument("--seeds", type=int, nargs="+", default=[123, 333, 731])
     parser.add_argument("--jobs", type=int, default=2)

@@ -8,12 +8,12 @@ using simplegl::Vec2;
 using simplegl::Vec3;
 
 Minimap::Minimap(simplegl::Renderer& renderer, simplegl::Renderer3D& scene, const Yard& yard) :
-	terrain(renderer.create_render_texture({320,320},{simplegl::Filter::linear,true}))
+	scale(size/(2*yard.extent)), terrain(renderer.create_render_texture({320,320},{simplegl::Filter::linear,true}))
 {
 	// Bake stationary geometry once. Map +X to the right and +Z down,
 	// with closer depth for higher ground and the tops of props.
-	constexpr float zoom = 1/Yard::extent;
-	constexpr simplegl::Mat4 overhead{{zoom,0,0,0, 0,0,-.01f,0, 0,-zoom,0,0, 0,0,0,1}};
+	const float zoom = 1/yard.extent;
+	const simplegl::Mat4 overhead{{zoom,0,0,0, 0,0,-.01f,0, 0,-zoom,0,0, 0,0,0,1}};
 	constexpr simplegl::PhongLighting sun{.ambient=.46f,.diffuse=.58f,.specular=0};
 	renderer.begin(terrain,{28,47,44});
 	for (const auto* mesh : {&yard.ground,&yard.props})
@@ -29,13 +29,13 @@ bool Game::ChartVisible() const
 void Game::ChartPan(Vec2 p)
 {
 	strategy.Stop();
-	strategy.center = Minimap::World(p);
+	strategy.center = minimap.World(p);
 	strategy.Clamp();
 }
 
 void Game::ChartOrder(Vec2 cursor)
 {
-	const auto point = map.yard.Surface(Minimap::World(cursor));
+	const auto point = map.yard.Surface(minimap.World(cursor));
 	if (!factories.empty())
 	{
 		FactoryOrder(Action::Rally,int(factories.front()->type),point);
@@ -95,7 +95,7 @@ void Game::ChartOrder(Vec2 cursor)
 void Game::DrawMinimap()
 {
 	constexpr auto x = Minimap::left, y = Minimap::top, d = Minimap::size;
-	constexpr auto plot = Minimap::Plot;
+	const auto plot = [&](Vec3 point) { return minimap.Plot(point); };
 	constexpr Color base{11,25,32}, gold{255,196,61}, white{246,245,224};
 	const float s = label.scale;
 	const auto rect = [&](float a,float b,float w,float h,Color color) {

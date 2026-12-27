@@ -453,11 +453,11 @@ void Map::Spill(Vec3 point, int worth, Color tint)
 	if (!worth) return;
 	// A flying wreck may clear the terrain entirely. Keep the whole stain
 	// inside the yard and project inaccessible landings onto dry truck routes.
-	point.x = std::clamp(point.x,-Yard::extent,Yard::extent);
-	point.z = std::clamp(point.z,-Yard::extent,Yard::extent);
+	point.x = std::clamp(point.x,-yard.extent,yard.extent);
+	point.z = std::clamp(point.z,-yard.extent,yard.extent);
 	point = yard.Surface(point);
 	const auto cell = unsigned(navigation.Index(point));
-	const bool unsafe = !Yard::Contains(point,3.f) || point.y<yard.waterline;
+	const bool unsafe = !yard.Contains(point,3.f) || point.y<yard.waterline;
 	if (unsafe || salvageBlocked[cell])
 	{
 		const auto bay = navigation.NearestOpen(point,0,salvageBlocked);
@@ -549,7 +549,7 @@ void Map::StepClumps()
 		}
 		// Bounce clear of live structures before checking permanent terrain.
 		auto point = chip.position;
-		if (Yard::Contains(point) && navigation.Blocked(unsigned(navigation.Index(point))))
+		if (yard.Contains(point) && navigation.Blocked(unsigned(navigation.Index(point))))
 			point = navigation.NearestOpen(point);
 		Spill(point,chip.worth,chip.tint);
 		return true;

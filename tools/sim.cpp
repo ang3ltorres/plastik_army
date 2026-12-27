@@ -794,7 +794,7 @@ static void siege(Game& game)
 		game.MissionEvent(key);
 		assert(b.fireTarget<0);
 		hit(near);
-		game.ChartOrder(Minimap::Plot(m.buildings[far].point));
+		game.ChartOrder(game.minimap.Plot(m.buildings[far].point));
 		assert(b.fireTarget==int(far));
 		assert(m.TakeDefense(m.Local(),index));
 		game.Submit({Action::FocusDefense,int(index),int(near)});
@@ -2061,13 +2061,16 @@ int main(int argc, char** argv)
 	{
 		const std::string_view name(argv[argc-1]);
 		if (name=="hose") level = Battlefield::Hose;
+		else if (name=="range") level = Battlefield::Range;
 		else if (name!="hill") return 2;
 		argc -= 2;
 	}
 	GameSession session({},true);
 	session.level = level;
-	if (argc>1 && std::string_view(argv[1])=="hose")
+	const std::string_view scenario = argc>1 ? argv[1] : "core";
+	if (scenario=="hose" || scenario=="range")
 	{
+		session.level = Battlefield::Hill;
 		session.DrawMenu();
 		SDL_Event event{};
 		event.type = SDL_EVENT_KEY_DOWN;
@@ -2075,14 +2078,14 @@ int main(int argc, char** argv)
 		assert(session.MenuEvent(event) && session.page==GameSession::Page::Briefing);
 		event.key.scancode = SDL_SCANCODE_DOWN;
 		assert(session.MenuEvent(event) && session.level==Battlefield::Hose);
+		if (scenario=="range") assert(session.MenuEvent(event) && session.level==Battlefield::Range);
 		event.key.scancode = SDL_SCANCODE_RETURN;
 		assert(session.MenuEvent(event) && session.launch && !session.multiplayer.started);
 	}
 	// Coordinate-based fixtures use the canonical layout. Full matches
 	// exercise the same shuffled starts as the interactive game.
 	const unsigned seed = argc>=4 ? unsigned(std::strtoul(argv[3],nullptr,10)) : 100;
-	const std::string_view scenario = argc>1 ? argv[1] : "core";
-	session.multiplayer.seed = scenario=="battle" || scenario=="starts" ? seed : 6;
+	session.multiplayer.seed = scenario=="battle" || scenario=="starts" || scenario=="range" ? seed : 6;
 	Game game(session);
 	assert(!game.music && !game.battlefield.enabled && game.impacts[0].clear.empty());
 	auto& m = game.mission;

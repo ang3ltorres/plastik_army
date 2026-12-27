@@ -252,8 +252,7 @@ void GameSession::DrawMenu()
 		}
 	};
 	row(mapTop,std::size(battlefields),unsigned(level),lime,[](unsigned i){return battlefields[i].title;});
-	text(label,0,217,level==Battlefield::Hill ? "Four ramps lead to the garden gnomes" :
-		"Infantry can wade   /   Vehicles use the two fords",muted);
+	text(label,0,217,battlefields[unsigned(level)].hint,muted);
 	text(label,0,263,"Destroy every enemy HQ. Keep yours standing.",gold);
 	text(label,0,292,"Train a bulldozer at HQ to build your first barracks.",paper);
 	text(label,0,344,"AI DIFFICULTY",muted);
