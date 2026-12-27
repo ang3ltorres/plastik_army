@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <span>
 
 
 using simplegl::Color;
@@ -80,6 +81,9 @@ void Game::DrawMission(const DrawContext& context)
 	std::optional<WallGrid> planned;
 	for (const auto& [id,job] : m.projects)
 	{
+		// Queued footprints are private orders. Once work starts the site is a target.
+		const bool ownPlan = !m.Observing() && job.side==m.Side();
+		if (!ownPlan && !job.progress) continue;
 		const auto facing = map.Facing(job.side,job.turns);
 		const auto color = TeamColor(Team(job.side));
 		if (job.type==Structure::Wall && !planned) planned = m.PlannedWalls();
@@ -93,7 +97,7 @@ void Game::DrawMission(const DrawContext& context)
 			else if (ghost) DrawBuilding(context,map,job.type,at,color,facing,true);
 			else map.structures[unsigned(job.type)].Draw(context,at,color,facing,ghost,{},rise);
 		};
-		for (unsigned i=1;i<job.sections;++i)
+		for (unsigned i=1;ownPlan && i<job.sections;++i)
 			draw(map.yard.Surface(job.Section(map,i)),true);
 		const float t = job.Fraction();
 		if (!job.progress || (!job.builders && t<.35f))
@@ -237,6 +241,8 @@ void Game::DrawPanel(const DrawContext& context)
 {
 	auto& m = mission;
 	const auto& player = m.Local();
+	// Only the commanded army supplies unit overlays, even in LAN games.
+	const auto units = std::span(m.roster).subspan(unsigned(First()),m.Observing() ? 0 : Mission::teamSize);
 	const bool preview = m.Strategic() && m.phase==Phase::Live && mouse.y>=57 && mouse.y<536 &&
 		(placement!=Placement::None || (debug.Building() && !debug.Contains(mouse)));
 	const auto plan = preview ? PlacementPlan(Unproject(mouse)) : Construction{};
@@ -257,7 +263,7 @@ void Game::DrawPanel(const DrawContext& context)
 		}
 	}
 	if (m.Strategic() && !preview)
-		for (const auto& u : m.roster)
+		for (const auto& u : units)
 			if (u.selected && u.Alive() && u.tank && u.tank->Medic())
 			{
 				const float r = Tank::serviceRadius/ringRadius;
@@ -318,10 +324,8 @@ void Game::DrawPanel(const DrawContext& context)
 		if (preview) DrawGrid(plan,previewColor);
 		const float zoom = strategy.zoom;
 		// Draw under the stock amounts and construction progress bars.
-		const int first = First();
-		for (int i=first;i<first+Mission::teamSize;++i)
+		for (const auto& u : units)
 		{
-			const auto& u = m.roster[unsigned(i)];
 			if (!u.selected || !u.Alive() || u.Passenger()) continue;
 			const auto start = u.Position(), destination = OrderTarget(u);
 			if (!strategy.Scale(start) || !strategy.Scale(destination)) continue;
@@ -335,20 +339,20 @@ void Game::DrawPanel(const DrawContext& context)
 			renderer.fill_rect({p.x*s,p.y*s,length*s,1.5f*s},line,{.rotation=angle});
 			outline(goal.x-4,goal.y-4,8,8,u.clinicGoal ? medical : u.ammoGoal ? gold : attack ? amber : lime);
 		}
-		const auto worker = std::ranges::find_if(m.roster,[](const auto& u){ return u.selected && u.work; });
+		const auto worker = std::ranges::find_if(units,[](const auto& u){ return u.selected && u.work; });
 		for (const auto& [id,job] : m.projects)
 		{
-			if (!strategy.Scale(job.point)) continue;
+			if (m.Observing() || job.side!=m.Side() || !strategy.Scale(job.point)) continue;
 			const auto p = SiteMarker(job);
 			rect(p.x-24,p.y,48,7,ink);
 			rect(p.x-23,p.y+1,46*job.Fraction(),5,colors[job.side]);
 			if (selectedProject==id) outline(p.x-26,p.y-2,52,11,gold);
-			if (job.side==m.Side() && !job.builders)
+			if (!job.builders)
 				for (float x : {-4.f,1.f}) rect(p.x+x,p.y+1,3,5,gold);
 		}
 		// Several selected builders can share the same queue. Label one route
 		// once, in the same order as the active dozer shown in the command bar.
-		if (worker!=m.roster.end() && !worker->buildQueue.empty())
+		if (worker!=units.end() && !worker->buildQueue.empty())
 		{
 			const auto number = [&](int id, unsigned position) {
 				const auto& job = m.projects.at(id);
@@ -389,7 +393,7 @@ void Game::DrawPanel(const DrawContext& context)
 		const auto hoverSite = PickSite(mouse);
 		for (const auto& site : army.sites)
 		{
-			if (!site.built) continue;
+			if (m.Observing() || !site.built) continue;
 			const auto base = Project(site.point);
 			const auto box = BuildingBox(m.buildings[site.building]);
 			if (!box.width) continue;
@@ -418,7 +422,7 @@ void Game::DrawPanel(const DrawContext& context)
 				text(tag.x+tag.width*.5f,tag.y+1,site.Name(),gold);
 			}
 		}
-		const auto driver = std::ranges::find_if(m.roster,[](const auto& u) {
+		const auto driver = std::ranges::find_if(units,[](const auto& u) {
 			return u.selected && u.Alive() && u.tank && u.tank->Collector();
 		});
 		const int stock = PickStock(mouse);
@@ -426,9 +430,9 @@ void Game::DrawPanel(const DrawContext& context)
 			const auto p = Project(center);
 			if (p.x<0 || p.x>width || p.y<65 || p.y>530) return;
 			const bool hover = stock==id;
-			if (driver==m.roster.end() && !hover && (zoom>180 || id<0)) return;
+			if (driver==units.end() && !hover && (zoom>180 || id<0)) return;
 			const auto tint = id>0 ? gold : lime;
-			if (hover || (driver!=m.roster.end() && zoom<120))
+			if (hover || (driver!=units.end() && zoom<120))
 			{
 				std::snprintf(buf,sizeof buf,"%d",amount);
 				rect(p.x-23,p.y-12,46,22,ink);
@@ -444,17 +448,16 @@ void Game::DrawPanel(const DrawContext& context)
 		for (const auto& scrap : map.deposits)
 			marker(scrap.scrapId,scrap.origin,scrap.worth);
 		int selected = 0, rearming = 0, wounded = 0, fighters = 0;
-		const auto team = Team(m.Side());
-		for (auto& u : m.roster)
+		for (const auto& u : units)
 		{
 			if (!u.Alive() || u.Passenger()) continue;
-			if (u.soldier->team==team && (!u.tank || u.tank->Combat())) ++fighters;
+			if (!u.tank || u.tank->Combat()) ++fighters;
 			if (u.selected && u.clinicGoal) ++wounded;
 			else if (u.selected && u.ammoGoal) ++rearming;
 			const int current = u.tank ? u.tank->armor : u.Actor().health;
 			const int maximum = u.tank ? u.tank->spec.armor : u.Actor().MaxHealth();
-			const bool damaged = showHealth(int(u.soldier->team),current,maximum);
-			const bool refill = u.refillUntil>m.ticks && u.soldier->team==team;
+			const bool damaged = current<maximum;
+			const bool refill = u.refillUntil>m.ticks;
 			const bool collector = u.tank && u.tank->Collector();
 			if (!u.selected && !damaged && !refill && !collector && !u.pilot) continue;
 			const Color color = colors[unsigned(u.soldier->team)];
@@ -545,11 +548,11 @@ void Game::DrawPanel(const DrawContext& context)
 				std::snprintf(buf,sizeof buf,"%d selected   /   %d returning for ammo   /   Orders resume after refill",selected,rearming);
 				text(mid,539,buf,gold);
 			}
-			else if (selected==1 && !preview && std::ranges::any_of(m.roster,[](const auto& u){
+			else if (selected==1 && !preview && std::ranges::any_of(units,[](const auto& u){
 				return u.selected && u.tank && u.tank->Medic();
 			}))
 				text(mid,539,"Medic jeep   /   Unit repair within 15 m   /   Right click ally to follow   /   Tab drive",gold);
-			else if (driver!=m.roster.end() && placement==Placement::None && selected==1)
+			else if (driver!=units.end() && placement==Placement::None && selected==1)
 			{
 				auto& v = *driver->tank;
 				const char* status = driver->soldier->facility>=0 ?
@@ -561,11 +564,11 @@ void Game::DrawPanel(const DrawContext& context)
 				std::snprintf(buf,sizeof buf,"%s   %d/%d PLASTIK   /   Right click salvage   /   J auto   /   H stop   /   Tab drive",status,v.cargo,Tank::capacity);
 				text(mid,539,buf,gold);
 			}
-			else if (placement==Placement::None && selected==1 && std::ranges::any_of(m.roster,[](const auto& u){
+			else if (placement==Placement::None && selected==1 && std::ranges::any_of(units,[](const auto& u){
 				return u.selected && u.tank && u.tank->kind==VehicleKind::Jeep;
 			}))
 				text(mid,539,"Jeep   /   X drop mine   /   15 PLASTIK   /   Arms in 2s   /   Tab drive",gold);
-			else if (placement==Placement::None && selected==1 && std::ranges::any_of(m.roster,[](const auto& u){
+			else if (placement==Placement::None && selected==1 && std::ranges::any_of(units,[](const auto& u){
 				return u.selected && !u.tank && u.soldier->rank==Rank::Sweeper;
 			}))
 				text(mid,539,"Mine Sweeper   /   Detect within 21 m   /   Approach within 7 m to disarm",gold);
@@ -576,7 +579,7 @@ void Game::DrawPanel(const DrawContext& context)
 					SiteStatus(job),int(job.Fraction()*100),job.Health(),job.MaxHealth(),job.builders,job.Value());
 				text(mid,539,buf,gold);
 			}
-			else if (worker!=m.roster.end() && placement==Placement::None)
+			else if (worker!=units.end() && placement==Placement::None)
 			{
 				const auto& job = m.projects.at(worker->work);
 				std::snprintf(buf,sizeof buf,"%s   %d%%   HP %d/%d   /   %u working   /   %zu queued   /   Shift queue   /   H stop",
@@ -585,8 +588,8 @@ void Game::DrawPanel(const DrawContext& context)
 			}
 			else if (placement==Placement::None && m.Builder(m.Side()))
 			{
-				const auto fixing = std::ranges::find_if(m.roster,[](const auto& u){ return u.selected && u.order.repair>=0; });
-				if (fixing==m.roster.end())
+				const auto fixing = std::ranges::find_if(units,[](const auto& u){ return u.selected && u.order.repair>=0; });
+				if (fixing==units.end())
 					text(mid,539,"F Auto-Repair   /   Right click to build   /   Shift queue   /   H hold",gold);
 				else
 				{

@@ -897,3 +897,9 @@ Launched the rebuilt Debug executable muted under Xvfb, chose Test Range, transf
 Removed overhead unit type icons at every zoom. Only damaged members and buildings of the controlled team show health bars. The scoreboard reports Active or Out for other teams. Units with no visible indicators skip screen projection.
 
 GCC Debug and Release builds succeeded. The muted squads, teams and draw checks passed. Rendered a Test Range scene under Xvfb with two teams of infantry, tanks and barracks. Damaging only the opponent produced a byte-identical frame. Damaging the local team showed its bars and HQ percentage. Healing it restored the original frame exactly. All-AI spectator mode hid the bars for both damaged teams.
+
+### Team visibility for construction and cargo
+
+Reproduced enemy construction progress and truck load bars on Test Range. Scoped unit overlays to the controlled roster and filtered project markers by owner. Queued ghosts are private until construction begins. Started sites stay visible and targetable.
+
+Built Debug and Release with GCC. Checked 24 screen regions across Green, Tan and spectator captures using empty and half-loaded trucks, queued sites and active construction. Repeated the health capture comparison and ran the muted teams, builders, foundations, groups, squads and controls checks. All passed.

@@ -2,7 +2,7 @@
 
 ## Start here
 
-During the next large battle, check squad visibility at maximum zoom without the unit type icons. Selection brackets should remain visible at full health. Switch teams with F1–F4 in debug mode and verify that damage bars follow the controlled team.
+During the next large battle, check squad visibility at maximum zoom without the unit type icons. Selection brackets should remain visible at full health. For HUD regressions, switch teams with F1–F4 while both bases are building. Only the controlled team should show damage, cargo and construction bars. F5 should hide all three.
 
 For future spawn experiments, feed generated placements into `PlaceResource` in `src/resources.cpp` before collision registration. Preserve deterministic ordering across peers and equal value per corner. The current layouts load once at match start. Changing sources mid-match would also require updating Jolt, blocked cells and truck targeting. Repeat the Normal seed 123 Test Range battle with a longer cutoff to evaluate the doubled stock.
 
