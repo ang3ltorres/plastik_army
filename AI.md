@@ -1,6 +1,6 @@
 # Conquest commanders
 
-Each team starts with one HQ. Destroying it eliminates that team. The last surviving HQ wins. On King of the Hill the center opens immediately and its four gnomes each contain 240 PLASTIK. On A Hose Too Far commanders assemble on their bank of the creek before a crossing. Ground vehicles route through dry fords. Infantry can wade.
+Each team starts with one HQ. Destroying it eliminates that team. The last surviving HQ wins. On King of the Hill the center opens immediately and its four gnomes each contain 960 plastik. On A Hose Too Far commanders assemble on their bank of the creek before a crossing. Ground vehicles route through dry fords. Infantry can wade.
 
 Each match shuffles team colors among the four starts. Opening raids and forward supply planning follow neighboring bases. On Test Range an infantry column can take over two minutes to reach a rival. For routes longer than 400 m, commanders allow one extra second per five additional meters along the route through the rally point.
 
@@ -25,14 +25,16 @@ An empty truck hit on the road can turn back. The commander ignores the abandone
 ## Following a decision in code
 
 1. [Mission](src/mission.cpp) advances at 60 Hz. A team without a human commander gets a decision when its next planning tick arrives.
-2. [Commander](src/commander.cpp) builds an `ArmyReport`. Orders already paid for count toward the production plan. Only available fighters enter the squad mask. A soldier inside a factory or on the way to a medical tent cannot fill a place in the next attack.
+2. [Commander](src/commander.cpp) builds an `ArmyReport`. Orders already paid for count toward the production plan. Each army has 128 stable slots. The [unit mask](src/unit_mask.hpp) records any combination of these slots in four 32-bit words. A wave can take at most 64 available fighters. A soldier inside a factory or on the way to a medical tent cannot fill a place in the next attack.
 3. [Perimeter planning](src/perimeter.cpp) checks whether the base has an exit. A friendly wall can accept a door. An enemy barrier calls for a breach.
 4. [Base planning](src/base_planner.cpp) protects the budget for workers and unloading. A lost supply line can force refunds of optional orders and unfinished sites. Surviving dozers resume paid work, repair priority structures and rebuild exposed defenses.
-5. [Depot planning](src/depot_planner.cpp) checks how much stock a truck can reach nearby. It considers both intact toys and clusters of wrecks, estimates driving saved over several loads and tests the proposed building on a temporary road grid. Both ramps must remain usable and at least one truck must have a route to the site. [Truck orders](src/economy.cpp) use the same loading and unloading checks. PLASTIK reaches the bank only on delivery.
+5. [Depot planning](src/depot_planner.cpp) checks how much stock a truck can reach nearby. It considers both intact toys and clusters of wrecks, estimates driving saved over several loads and tests the proposed building on a temporary road grid. Both ramps must remain usable and at least one truck must have a route to the site. A defended base can open a second collection route while local supplies last. It needs a spare truck, enough stock for six loads and enough money left to reinforce. A third route also needs a proven first expansion. [Truck orders](src/economy.cpp) use the same loading and unloading checks. PLASTIK reaches the bank only on delivery.
 6. [Outpost planning](src/outposts.cpp) looks for working forward depots when the home garrison is secure. A tower covers the likely approach. A barracks becomes worthwhile after two full loads if it saves a substantial march to a surviving rival. Busy outposts can add ammunition tents. A passing aircraft can justify an AA gun. When the next factory would add little or cannot fit, crews can screen a tower with walls. The planner checks both loading ramps and nearby pickup routes before issuing a paid job.
 7. [Recruitment](src/recruitment.cpp) buys upgrades, fills gaps and runs extra production lines when income allows. [Squad orders](src/squads.cpp) leave guards, escort collectors and gather the attackers before advancing. A failed wave can retreat and wait for reinforcements. The next column can meet at a forward barracks or use a fallen base to approach from the side.
 
 [Garrisons](src/garrison.cpp) reserve available ground troops at up to three outposts before choosing a new attack. A truck on the way in, a delivery in the past 65 seconds or a working field barracks can justify the assignment. Nearby enemies change the direction of the watch. Guards can return to HQ, move to another site or leave for treatment.
+
+On Normal and higher, a passing assault can commit two to four units to a visible enemy depot that has received a load in the past minute. A guarded approach can dissuade them. Most of the column keeps moving. The attackers get one detour per wave and return to their main objective when the depot falls, casualties mount or the 20-second window closes. Sarge and mortars stay with the main assault.
 
 Navigation uses [shared distance fields](src/ai.cpp) on separate infantry and vehicle grids. Each grid represents a single walkable surface per horizontal cell. A new map needs reachable HQs, working factory exits and room for loaded trucks to reach and leave each depot. The [yard checks](tools/yard_checks.cpp) cover the four Hill approaches, all 56 Hose and 96 Test Range truck routes, removable pickups and door access.
 
@@ -41,9 +43,9 @@ Navigation uses [shared distance fields](src/ai.cpp) on separate infantry and ve
 After [building the game](docs/TESTING.md), run a repeatable muted match from the game directory.
 
 ```sh
-SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_mission.py battle 2 333
+SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_mission.py battle 2 123 --csv 40 --map range > build/range.csv
 ```
 
-The first number is difficulty, from 0 through 4. The second is the seed. Use [the comparison tool](tools/check_commanders.py) for a seed matrix and [controlled starts](tools/commander_checks.cpp) for a specific setback. A simulation cutoff reports an unfinished match. It cannot award victory.
+The first number is difficulty, from 0 through 4. The second is the seed. This example plays four AI teams for up to 40 simulated minutes. Look for `staffed_posts` and `armed_posts` to check nearby troops and guns, `combined_posts` for both at the same depot and `strikers` for attacks on enemy supplies. Use [the comparison tool](tools/check_commanders.py) for a seed matrix and [controlled starts](tools/commander_checks.cpp) for a specific setback. A simulation cutoff reports an unfinished match. It cannot award victory.
 
 All LAN peers replay the same decisions. The host orders input and sends mission checks every two game seconds. A player joining a computer team takes command after replaying the match. When the last player leaves a surviving team, its commander resumes. The [network checks](tools/check_lan.py) cover shared crews, orders and a mid-match handoff. See [architecture](docs/ARCHITECTURE.md) for timing, pathfinding and design references.

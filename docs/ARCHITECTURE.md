@@ -12,6 +12,12 @@ The executable owns one Conquest session at a time. It uses the sibling simplegl
 - `Game::MissionStep` updates active shots before `Mission::Tick`. Tick resolves buildings, production, commanders, pilots and order execution, then accounts for casualties and surviving headquarters. Direct driving, walking, firing, entity animation, collider poses and one Jolt step follow. Contact sounds and effects are consumed once.
 - `panel.cpp` draws the building preview, construction, transfers, markers and HUD. `minimap.cpp` bakes the terrain and scenery into an offscreen texture. Live objects, routes to targets, the camera footprint and interaction stay separate. Neither render rate nor visibility grants income or advances an order.
 
+## Population and orders
+
+The roster answers which units exist. The selection limit controls how many can share a command. A unit in slot 127 can receive the same order as one in slot 0. For example, selecting just those two sets bit 0 in the first word and bit 31 in the fourth. The order contains two recipients. `UnitMask::Count` checks the limit and `First` with `DropFirst` visits them in slot order, including on LAN peers. Keep team-wide queries over `teamSize` and bound formation scratch arrays by `squadLimit`.
+
+The [Age of Empires III formation update](https://www.ageofempires.com/news/age-of-empires-iii-definitive-edition-update-15-59076/) illustrates the gameplay cost of large selections. It describes formation behavior without specifying a wire format. [OpenRA's grouped orders](https://github.com/OpenRA/OpenRA/blob/858393b16c9510b799ed183bdbea8d15aadd420f/OpenRA.Game/Network/Order.cs#L472-L478) carry a count and individual actor IDs. That makes a short list economical and supports an open-ended actor pool. Plastik Army already has stable slots for each side. A 16-byte mask keeps record size fixed even for a full selection. It costs a few extra bytes for a single recipient. Revisiting that tradeoff would make sense if rosters become unbounded.
+
 ## Frame cost
 
 `Game::AdvanceSimulation` accumulates elapsed seconds multiplied by the solo cheat speed. Each step still advances the mission and Jolt by 1/60 second. The local camera and possession transition follow elapsed real time. Model animations follow the last two mission ticks with the same interpolation as movement. The multiplier is local menu state, defaults to 1× and has no LAN command. A host or client always gets 1× even if a local speed was set.
