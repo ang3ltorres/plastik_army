@@ -8,6 +8,8 @@
 #include <algorithm>
 #include <array>
 #include <limits>
+#include <string>
+#include <vector>
 
 namespace simplegl { struct GltfScene; }
 
@@ -16,6 +18,13 @@ struct NavigationGrid;
 struct Obstacle
 {
 	simplegl::Vec3 center, half;
+};
+
+struct ResourceModel
+{
+	std::string name;
+	simplegl::Mesh3D mesh;
+	simplegl::Vec3 half;
 };
 
 struct Resource
@@ -31,12 +40,12 @@ struct Resource
 enum class Battlefield : unsigned { Hill, Hose, Range };
 struct MapInfo { const char* title; const char* asset; const char* hint; int extent; };
 inline constexpr MapInfo battlefields[]{
-	{"King of the Hill","hill.glb","Four ramps lead to the garden gnomes",200},
-	{"A Hose Too Far","hose.glb","Infantry can wade   /   Vehicles use the two fords",200},
-	{"Test Range","range.glb","Raised bases   /   Open center   /   4x area",400}
+	{"King of the Hill","hill","Four ramps lead to the garden gnomes",200},
+	{"A Hose Too Far","hose","Infantry can wade   /   Vehicles use the two fords",200},
+	{"Test Range","range","Raised bases   /   Open center   /   4x area",400}
 };
 
-// Geometry and placement come from one local glTF scene. Rendering,
+// The map GLB contains only the static environment and starts. Rendering,
 // navigation, ground vehicles and Jolt use the same triangle elevations.
 struct Yard
 {
@@ -50,6 +59,7 @@ struct Yard
 	Yard(simplegl::Renderer3D& renderer, simplegl::GltfScene scene, Battlefield level);
 	std::array<simplegl::Vec3,4> homes{};
 	float waterline = -std::numeric_limits<float>::infinity();
+	void LoadResources(simplegl::Renderer3D& renderer, const std::string& directory, Battlefield level);
 	void AddColliders(simplegl::PhysicsWorld& physics);
 	void Draw(const DrawContext& context) const;
 	void Block(NavigationGrid& grid, float margin) const;
@@ -58,6 +68,6 @@ struct Yard
 	std::vector<Obstacle> scenery;
 	std::vector<Resource> resources;
 	simplegl::HeightField field;
-	std::array<simplegl::Mesh3D,10> salvage;
+	std::vector<ResourceModel> resourceModels;
 	simplegl::Mesh3D ground, props;
 };

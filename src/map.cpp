@@ -45,7 +45,7 @@ static simplegl::MeshData make_unit_cube()
 
 Map::Map(simplegl::Renderer3D& renderer, const std::string& assets, Battlefield level, unsigned seed) :
 	ordnance(renderer,assets),
-	yard(renderer, simplegl::load_gltf_scene((assets+battlefields[unsigned(level)].asset).c_str(),
+	yard(renderer, simplegl::load_gltf_scene((assets+battlefields[unsigned(level)].asset+".glb").c_str(),
 		{.load_normals=true,.load_textures=true}),level),
 	// Allow simultaneous ten-part ragdolls for all four armies plus buildings.
 	physics(4096u, yard.field.mesh()),
@@ -59,6 +59,7 @@ Map::Map(simplegl::Renderer3D& renderer, const std::string& assets, Battlefield 
 	// Use the shared match seed before deploying a single unit. Late LAN
 	// joiners reconstruct the same four starts without consuming gameplay RNG.
 	std::shuffle(starts.begin(),starts.end(),std::mt19937(seed));
+	yard.LoadResources(renderer,assets+"resources/",level);
 	yard.AddColliders(physics);
 	for (unsigned i=0;i<blobs.size();++i)
 	{

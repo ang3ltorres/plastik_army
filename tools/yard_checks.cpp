@@ -1840,10 +1840,10 @@ static void Foundations(Game& game)
 static void CheckPickups(const Yard& yard, int expected)
 {
 	int count = 0;
-	for (unsigned i=0;i<yard.salvage.size();++i)
+	for (unsigned i=0;i<yard.resourceModels.size();++i)
 	{
 		const bool used = std::ranges::any_of(yard.resources,[i](const Resource& r){return r.model==i;});
-		assert(bool(yard.salvage[i])==used);
+		assert(bool(yard.resourceModels[i].mesh)==used);
 		count += used;
 	}
 	assert(count==expected);
@@ -2946,8 +2946,10 @@ static void SalvageBounds(Game& game)
 	auto& m = game.mission;
 	const auto truck = m.Position(3);
 	int expected = 0;
-	for (int edge=-240;edge<=240;edge+=8)
-		for (float end : {-245.f,245.f})
+	const float limit = map.yard.extent;
+	const int span = int(limit)+40;
+	for (int edge=-span;edge<=span;edge+=8)
+		for (float end : {-limit-45,limit+45})
 			for (auto point : {Vec3{end,0,float(edge)}, Vec3{float(edge),0,end}})
 			{
 				map.Spill(point,50,{});
@@ -2958,8 +2960,8 @@ static void SalvageBounds(Game& game)
 		map.Spill({},75,{});
 		expected += 75;
 	}
-	map.Fall({196,10,60},0,Motion::Standing,Team::Green,{22,0,0},Rank::Grunt,12);
-	const Vec3 edge{199,8,-60};
+	map.Fall({limit-4,10,60},0,Motion::Standing,Team::Green,{22,0,0},Rank::Grunt,12);
+	const Vec3 edge{limit-1,8,-60};
 	map.clumps.push_back({edge,edge,{26,1,0},{},1,0,15});
 	for (int i=0;i<Remains::freeze-1;++i) map.Step(m.pilots);
 	assert(!game.map.yard.Contains(map.remains.front().bodies->center(0)));
@@ -4741,7 +4743,7 @@ static void Starts(Game& game)
 	auto slots = map.starts;
 	std::ranges::sort(slots);
 	assert((slots==std::array<unsigned,4>{0,1,2,3}));
-	assert(Plastik(m).Total()==12720);
+	assert(Plastik(m).Total()==(game.session.level==Battlefield::Range ? 22800 : 12720));
 	for (unsigned side=0;side<4;++side)
 	{
 		const auto home = map.Home(side);
@@ -4770,7 +4772,14 @@ static void TestRange(Game& game)
 	auto& m = game.mission;
 	Plastik ledger(m);
 	assert(map.yard.extent==400 && m.tracks.width==401 && m.tracks.height==401);
-	assert(map.yard.resources.size()==24 && ledger.sources==10080);
+	CheckPickups(map.yard,6);
+	assert(map.yard.resources.size()==24 && ledger.sources==20160);
+	for (unsigned i=0;i<24;++i)
+	{
+		const auto& site = map.yard.resources[i];
+		assert(site.remaining==840 && site.model==map.yard.resources[i%6].model);
+		assert(site.point.y==(i%6<2 ? 16 : 0));
+	}
 	assert(map.yard.Surface({}).y==0);
 	assert(!m.CanBuild(0,{238,0,326},Structure::Barracks));
 	assert(m.PlanWall(0,{-398,0,398},{398,0,-398}).sections==200);
@@ -4807,7 +4816,7 @@ static void TestRange(Game& game)
 			for (unsigned rival=0;rival<4;++rival)
 				assert(paths[unsigned(lane(rival))]<=anyRoute);
 		}
-		// The third brick in each quadrant is below the slope. Require a
+		// The third toy in each quadrant is below the slope. Require a
 		// full round trip to the original depot with cargo on the climb.
 		const int source = int(map.starts[side])*6+3;
 		assert(map.yard.resources[unsigned(source-1)].point.y==0);
@@ -4825,7 +4834,11 @@ static void TestRange(Game& game)
 		}
 	}
 	assert(valley==15);
-	for (const auto& army : m.armies) assert(army.delivered>=100);
+	for (unsigned side=0;side<4;++side)
+	{
+		assert(map.yard.resources[side*6+2].remaining<=740);
+		assert(m.armies[side].delivered>=100);
+	}
 
 	// Both pilots and the autopilot must lift off before advancing,
 	// even though the runway is above the normal helicopter cruise height.

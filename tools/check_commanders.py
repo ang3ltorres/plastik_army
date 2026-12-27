@@ -65,7 +65,8 @@ def play(game, level, seed, minutes=40, check_setbacks=False, battlefield="hill"
     # Each process owns a separate game and a 60 Hz conservation check.
     result = subprocess.run([game, "battle", str(level), str(seed), "--csv", str(minutes), "--map", battlefield],
                             cwd=build, capture_output=True, text=True)
-    if result.returncode or result.stderr.count("12720 PLASTIK") != 2:
+    total = 22800 if battlefield == "range" else 12720
+    if result.returncode or result.stderr.count(f"{total} PLASTIK") != 2:
         raise RuntimeError(f"Battle failed at difficulty {level}, seed {seed}\n{result.stderr}")
 
     teams = [[] for _ in range(4)]

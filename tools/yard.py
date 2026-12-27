@@ -1,6 +1,5 @@
 """Bake the locally supplied multiplayer yards. Keep all output in private assets/."""
 from functools import cache
-from math import cos, sin
 
 from rts_assets import Mesh, Model, Path, argparse, np, re
 
@@ -10,6 +9,14 @@ from rts_assets import Mesh, Model, Path, argparse, np, re
 missions = {
     'hill': ('4koth', 'King of the Hill', 1435, 124),
     'hose': ('4hose', 'A Hose Too Far', 1355, 128),
+}
+
+
+# Stock is part of each placement, so two maps can share the exact same model.
+stock = {
+    'hill': dict(watergun=600, megarobo=600, walkietalkie=400, dogbowl=800,
+                 battery=240, watch=240, watchdigital=240, gnome=240),
+    'hose': dict(watergun=900, megarobo=1000, walkietalkie=600, battery=440, lamp=600),
 }
 
 
@@ -25,6 +32,7 @@ class Yard:
         self.files = {p.name.lower():p for d in [base/'base.x',self.world]
                       for p in sorted(d.rglob('*')) if p.is_file()}
         self.mesh = Mesh()
+        self.toys = {}
         self.sites = []
         self.solid = []
 
@@ -138,8 +146,9 @@ class Yard:
             # The four garden gnomes are removable PLASTIK. Never bake
             # them into either the scenery batch or its permanent blockers.
             if kind.startswith('resource.') or name=='gnome':
-                if name not in self.mesh.parts:
-                    self.mesh.add(name,model,np.unique(model.group),lambda *p: np.array(p)*.5)
+                if name not in self.toys:
+                    self.toys[name] = Mesh()
+                    self.toys[name].add(name,model,np.unique(model.group),lambda *p: np.array(p)*.5)
                 self.sites.append((name,position[0],-position[2],np.arctan2(basis[0,2],basis[0,0])))
                 continue
             if kind not in batches:
@@ -177,7 +186,7 @@ class Yard:
                 self.solid.append((name, (hi+lo)/2, half))
 
     def height(self, x, z):
-        # Place the toys on the same two triangles used by HeightField.
+        # Project starts onto the same two triangles used by HeightField.
         u, v = (x+256)/4, (z+248)/4
         i, j = int(u), int(v)
         a, b = u-i, v-j
@@ -186,8 +195,6 @@ class Yard:
                 max(0,b-a)*h[j+1,i] + min(a,b)*h[j+1,i+1])
 
     def layout(self, doc):
-        # A glTF scene groups objects under named parents. The reusable
-        # meshes live in the mesh table, with no extra copies at the origin.
         parts = dict(zip(self.mesh.parts, doc['meshes']))
         # Keep the original cutout draw order across the four index batches.
         scenery = [p for i in reversed(range(4)) for p in parts.pop(f'Scenery{i}')['primitives']]
@@ -197,22 +204,12 @@ class Yard:
             meshes.append(dict(part, name=name))
         ids = {m['name']:i for i,m in enumerate(meshes)}
         nodes = doc['nodes'] = []
-        roots = [0,1,2,3]
+        roots = [0,1,2]
         doc['scenes'] = [dict(name=self.title, nodes=roots)]
         nodes.append(dict(name='Terrain', mesh=ids['Terrain']))
         nodes.append(dict(name='Scenery', mesh=ids['Scenery']))
-        deposits, blockers = [], []
-        nodes.append(dict(name='Deposits', children=deposits))
+        blockers = []
         nodes.append(dict(name='Collision', children=blockers))
-
-        # The numeric prefix preserves order IDs if an editor sorts objects.
-        sites = sorted(self.sites, key=lambda site:site[0]=='gnome')
-        for number,(name,x,z,yaw) in enumerate(sites,1):
-            angle = round(float(yaw),5)/2
-            deposits.append(len(nodes))
-            nodes.append(dict(name=f'{number:03} {name}', mesh=ids[name],
-                              translation=[x,self.height(x,z),z],
-                              rotation=[0,sin(angle),0,cos(angle)]))
         # Empty transforms mark solid boxes without adding visible triangles.
         for i,(name,center,half) in enumerate(self.solid,1):
             blockers.append(len(nodes))
@@ -236,6 +233,16 @@ class Yard:
         self.terrain()
         self.scenery_meshes()
         self.mesh.save(output/(self.key+'.glb'),cutouts=True,layout=self.layout)
+
+        resources = output/'resources'
+        resources.mkdir(exist_ok=True)
+        for name, toy in self.toys.items():
+            toy.save(resources/(name+'.glb'), cutouts=True)
+        # Preserve order IDs, with the four harvestable gnomes last.
+        sites = sorted(self.sites, key=lambda site: site[0]=='gnome')
+        with (resources/(self.key+'.txt')).open('w') as layout:
+            for name,x,z,yaw in sites:
+                print(name, float(x), float(z), round(float(yaw),5), stock[self.key][name], file=layout)
 
 
 if __name__=='__main__':

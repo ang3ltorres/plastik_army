@@ -28,6 +28,7 @@ add_executable(plastik_army
     src/remains.cpp
     src/deployment.cpp
     src/yard.cpp
+    src/resources.cpp
     src/mission.cpp
     src/commander.cpp
     src/response.cpp
@@ -100,6 +101,10 @@ foreach(config IN LISTS CMAKE_CONFIGURATION_TYPES CMAKE_BUILD_TYPE)
 endforeach()
 
 set(game_assets hill.glb hose.glb
+    resources/hill.txt resources/hose.txt
+    resources/watergun.glb resources/megarobo.glb resources/walkietalkie.glb
+    resources/dogbowl.glb resources/battery.glb resources/watch.glb
+    resources/watchdigital.glb resources/gnome.glb resources/lamp.glb
     attack.flac sfx_gunshot.wav sfx_019.wav army_rust.ttf comic.ttf tank.glb
     unit_grunt.glb unit_grenadier.glb unit_minesweeper.glb unit_bazooka.glb
     unit_machinegunner.glb unit_sniper.glb unit_mortar.glb unit_sarge.glb unit_scorch.glb
@@ -128,7 +133,25 @@ add_custom_command(
     COMMENT "Building Test Range"
     VERBATIM
 )
-set(staged_assets "${range_asset}")
+set(resource_dir "${game_runtime_dir}/assets/resources")
+set(toys brick robot racer die tokens handheld)
+list(TRANSFORM toys PREPEND "${resource_dir}/")
+list(TRANSFORM toys APPEND ".glb")
+add_custom_command(
+    OUTPUT ${toys}
+    COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/toys.py" "${resource_dir}"
+    DEPENDS tools/toys.py tools/range.py
+    COMMENT "Building collectible toys"
+    VERBATIM
+)
+add_custom_command(
+    OUTPUT "${resource_dir}/range.txt"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${resource_dir}"
+    COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_CURRENT_SOURCE_DIR}/data/range.txt" "${resource_dir}/range.txt"
+    DEPENDS data/range.txt
+    VERBATIM
+)
+set(staged_assets "${range_asset}" ${toys} "${resource_dir}/range.txt")
 # Prefer the editable GLB. The offline converter can also build it from
 # the local crate texture using the same tooling as the other RTS assets.
 if(EXISTS "${PLASTIK_ASSET_DIR}/door.glb")
@@ -151,9 +174,10 @@ foreach(asset IN LISTS game_assets)
         message(FATAL_ERROR "Missing private asset ${source}. See docs/TESTING.md.")
     endif()
     set(destination "${game_runtime_dir}/assets/${asset}")
+    get_filename_component(destination_dir "${destination}" DIRECTORY)
     add_custom_command(
         OUTPUT "${destination}"
-        COMMAND ${CMAKE_COMMAND} -E make_directory "${game_runtime_dir}/assets"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${destination_dir}"
         COMMAND ${CMAKE_COMMAND} -E copy "${source}" "${destination}"
         DEPENDS "${source}"
         COMMENT "Staging ${asset}"

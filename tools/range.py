@@ -43,7 +43,7 @@ class Scene:
         return len(self.nodes)-1
 
     def write(self, path, roots):
-        doc = dict(asset=dict(version='2.0'), scene=0, scenes=[dict(name='Test Range', nodes=roots)],
+        doc = dict(asset=dict(version='2.0'), scene=0, scenes=[dict(name=path.stem, nodes=roots)],
                    nodes=self.nodes, meshes=self.meshes, accessors=self.accessors,
                    bufferViews=self.views, buffers=[dict(byteLength=len(self.data))])
         header = json.dumps(doc, separators=(',', ':')).encode()
@@ -106,39 +106,16 @@ def markings():
         yield panel(-20, edge, 40, 2, .08, chalk)
 
 
-def block(x, y, z, w, h, d, color):
-    yield panel(x, z, w, d, y+h, color)
-    corners = [(x,z), (x+w,z), (x+w,z+d), (x,z+d)]
-    for i, (nx,nz) in enumerate(((0,-1), (1,0), (0,1), (-1,0))):
-        a,b = corners[i]
-        c,e = corners[(i+1)%4]
-        yield [(a,y,b), (a,y+h,b), (c,y+h,e), (c,y,e)], (nx,0,nz), color
-
-
-def brick():
-    yield from block(-4, 0, -2, 8, 2, 4, (236, 143, 29))
-    for x in (-3, -1, 1, 3):
-        for z in (-1, 1):
-            yield from block(x-.6, 2, z-.6, 1.2, .55, 1.2, (255, 194, 48))
-
-
 def build(path):
     scene = Scene()
     ground = scene.node('Terrain', mesh=scene.mesh('Terrain', terrain()))
     paint = scene.node('Scenery', mesh=scene.mesh('Scenery', markings()))
-    supply = scene.mesh('brick', brick())
-    homes, deposits = [], []
-    # Start pairs 0/1 and 2/3 are opposite. Rotate an identical economy
-    # around the center, from the nearest truck route to the contested middle.
+    homes = []
+    # Start pairs 0/1 and 2/3 are opposite.
     for slot, (fx,fz) in enumerate(((0,-1), (0,1), (1,0), (-1,0))):
-        def rotate(x, z):
-            return [-fz*x-fx*z, height(x,z), fx*x-fz*z]
-        homes.append(scene.node(f'{slot} Home', translation=rotate(-324,326)))
-        for x,z in ((-358,300), (-354,278), (-196,260), (-165,165), (-48,302), (-48,48)):
-            deposits.append(scene.node(f'{len(deposits)+1:03} brick', mesh=supply,
-                                       translation=rotate(x,z), rotation=[0,.70710678,0,.70710678] if fx else [0,0,0,1]))
-    scene.write(path, [ground, paint, scene.node('Collision'), scene.node('Spawns', children=homes),
-                       scene.node('Deposits', children=deposits)])
+        x,z = -324,326
+        homes.append(scene.node(f'{slot} Home', translation=[-fz*x-fx*z, height(x,z), fx*x-fz*z]))
+    scene.write(path, [ground, paint, scene.node('Collision'), scene.node('Spawns', children=homes)])
 
 
 if __name__ == '__main__':
