@@ -1169,6 +1169,32 @@ static void cameraControls(Game& game)
 		button(false,!middleFirst);
 		assert(!camera.rightDown && !camera.rightDragged && camera.drag==StrategyCamera::Drag::None);
 	}
+	// A low orbit must never climb into a bird's-eye view on possession.
+	// An off-center unit tests lateral travel as well as the height.
+	for (float pitch : {StrategyCamera::minPitch,1.4f})
+	{
+		StrategyCamera orbit;
+		orbit.zoom = 16;
+		orbit.Orbit(.5f,pitch-orbit.pitch);
+		const auto start = orbit.View();
+		const PlayerView unit{{5,0,12},{5,1.7f,12},{1,0,0}};
+		CameraFlight transition;
+		const auto path = unit.eye-start.eye;
+		float previous = 0;
+		for (int i=0;i<=50;++i)
+		{
+			transition.Update(i ? 1.15f/50 : 0,orbit,0,unit);
+			const auto view = transition.View(orbit);
+			const auto offset = view.eye-start.eye;
+			const float t = simplegl::dot(offset,path)/simplegl::dot(path,path);
+			const auto error = offset-path*t;
+			assert(t>=previous-.00001f && t<=1.00001f && simplegl::dot(error,error)<.00001f);
+			assert(std::abs(view.direction.y)<=std::abs(start.direction.y)+.00001f);
+			if (i==25) assert(std::abs(t-.5f)<.0001f);
+			previous = t;
+		}
+		assert(previous>.9999f);
+	}
 	game.ToggleControl(0);
 	auto& flight = game.flight;
 	const auto end = game.Camera(1);

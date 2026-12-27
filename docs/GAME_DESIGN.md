@@ -1,6 +1,6 @@
 # Conquest
 
-Four armies fight to keep the last HQ standing. Choose King of the Hill, A Hose Too Far or Test Range in the briefing. You can run production, manage supply routes and direct a combined push from the strategy view. Take a unit yourself for a difficult fight. Your other units keep their orders and an exposed base can still fall.
+Four armies fight to keep the last HQ standing. Choose King of the Hill, A Hose Too Far or Test Range in the briefing. You can run production, manage supply routes and direct a combined push from the strategy view. Take a unit yourself for a difficult fight. The camera travels directly from your current view to the unit, lifting only to clear terrain. Your other units keep their orders and an exposed base can still fall.
 
 ## The first match
 

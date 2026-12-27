@@ -154,7 +154,7 @@ void StrategyCamera::Update(float dt, Vec2 movement)
 	Clamp();
 }
 
-// Zero velocity and acceleration at both ends, even for a long dive.
+// Zero velocity and acceleration at both ends of the transition.
 static float Ease(float t)
 {
 	t = std::clamp(t,0.f,1.f);
@@ -180,21 +180,22 @@ void CameraFlight::Update(float dt, const StrategyCamera& camera, int controlled
 
 PlayerView CameraFlight::View(const StrategyCamera& camera) const
 {
-	const float t = progress;
-	const float yaw = camera.yaw+turn*Ease((t-.26f)/.54f);
-	const float steep = std::lerp(-std::asin(camera.direction.y),1.50f,Ease(t/.58f));
-	const float pitch = std::lerp(steep,-std::asin(std::clamp(destination.direction.y,-1.f,1.f)),Ease((t-.62f)/.38f));
-	const auto axis = [yaw](float angle) {
-		return Vec3{std::sin(yaw)*std::cos(angle),-std::sin(angle),-std::cos(yaw)*std::cos(angle)};
-	};
-	// Cross the battlefield at altitude, then drop vertically while looking up.
-	const auto focus = camera.center+(destination.eye-camera.center)*Ease(t/.68f);
-	const float distance = camera.zoom*camera.lens*.5f*Ease(1-t);
-	return {focus,focus-axis(steep)*distance,axis(pitch),destination.horizontalShift*Ease((t-.62f)/.38f)};
+	const auto start = camera.View();
+	const float t = Ease(progress);
+	// Travel straight from the current orbit, tracking a moving destination.
+	// Only intervening terrain can lift the eye off that line.
+	auto eye = start.eye+(destination.eye-start.eye)*t;
+	if (camera.field && Active())
+		eye.y = std::max(eye.y,camera.field->height(eye.x,eye.z)+.35f);
+
+	const float yaw = camera.yaw+turn*t;
+	const float pitch = std::lerp(std::asin(start.direction.y),
+		std::asin(std::clamp(destination.direction.y,-1.f,1.f)),t);
+	const Vec3 direction{std::sin(yaw)*std::cos(pitch),std::sin(pitch),-std::cos(yaw)*std::cos(pitch)};
+	return {start.feet+(destination.feet-start.feet)*t,eye,direction,destination.horizontalShift*t};
 }
 
 float CameraFlight::Lens(float directFov) const
 {
-	const float t = Ease(progress);
-	return std::lerp(std::numbers::pi_v<float>/4,directFov,t)+.72f*t*(1-t);
+	return std::lerp(std::numbers::pi_v<float>/4,directFov,Ease(progress));
 }

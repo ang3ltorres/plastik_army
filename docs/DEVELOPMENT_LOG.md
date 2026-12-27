@@ -907,3 +907,7 @@ Built Debug and Release with GCC. Checked 24 screen regions across Green, Tan an
 ### Low command camera
 
 Lowered the orbit limit from 31° to 6° with automatic clearance over rising ground. Sky drags pan at the pivot scale and sky zooms stay centered. Off-map clicks cannot assign a destination or rally point. Rendered four soldiers and a tank on Test Range through a muted SDL middle drag. At minimum zoom the camera dropped from 9.93 m to 2.02 m, lifted to 15.37° on a slope and returned to 6.02° on the reverse angle. Added low-angle projection, zoom, drag and slope checks. GCC Debug and Release builds and the camera, groups, lines, controls, teams, builders and range simulations passed.
+
+### Direct possession transition
+
+The camera now interpolates directly from the current orbit eye to the live unit view. Rotation and lens use the same easing curve. Terrain clearance can raise the path over a ridge. Entering and returning share the same reversible timeline. Added straight-path and pitch checks at low and overhead angles. The muted Test Range capture tracked a continuous descent from 2.024 m to 1.650 m with a midpoint of 1.837 m. Inspected approach and first-person frames. Both GCC builds and the camera, debug, controls and teams checks passed.

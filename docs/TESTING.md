@@ -101,7 +101,7 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 
 | Cases | What they cover |
 | --- | --- |
-| core, camera, controls, debug, colors | Mission loop, camera transitions, construction and queue clicks, refunds, rendering and team paint |
+| core, camera, controls, debug, colors | Mission loop, low orbit, sky drags, direct possession paths from low and overhead views, construction and queue clicks, refunds, rendering and team paint |
 | teams | Switch teams during possession, hand all four to the AI, lose an HQ, rejoin and verify host and guest restrictions |
 | boarding | Approach an empty jeep from ten cells with an AI commander active. Check distance, rank, control, occupancy, allegiance, remote vehicles and aircraft |
 | clinic | Check infantry health and vehicle armor on ticks 179, 180, 359 and 360 |

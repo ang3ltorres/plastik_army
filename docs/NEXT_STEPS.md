@@ -2,7 +2,7 @@
 
 ## Start here
 
-For camera checks, zoom all the way in on a Test Range squad, drag the middle button down, and orbit across a plateau slope. Check that the horizon stays stable on flat ground and the camera clears the slope.
+For camera checks, zoom all the way in on a Test Range squad, drag the middle button down, and orbit across a plateau slope. Check that the horizon stays stable on flat ground and the camera clears the slope. Try Tab from both low and high angles, then reverse it halfway through the approach. Check close passes through dense buildings because the transition currently clears terrain only.
 
 During the next large battle, check squad visibility at maximum zoom without the unit type icons. Selection brackets should remain visible at full health. For HUD regressions, switch teams with F1–F4 while both bases are building. Only the controlled team should show damage, cargo and construction bars. F5 should hide all three.
 
