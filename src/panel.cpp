@@ -441,10 +441,12 @@ void Game::DrawPanel(const DrawContext& context)
 		}
 		for (const auto& scrap : map.deposits)
 			marker(scrap.scrapId,scrap.origin,scrap.worth);
-		int selected = 0, rearming = 0, wounded = 0;
+		int selected = 0, rearming = 0, wounded = 0, fighters = 0;
+		const auto team = Team(m.Side());
 		for (auto& u : m.roster)
 		{
 			if (!u.Alive() || u.Passenger()) continue;
+			if (u.soldier->team==team && (!u.tank || u.tank->Combat())) ++fighters;
 			if (u.selected && u.clinicGoal) ++wounded;
 			else if (u.selected && u.ammoGoal) ++rearming;
 			const Color color = colors[unsigned(u.soldier->team)];
@@ -533,8 +535,12 @@ void Game::DrawPanel(const DrawContext& context)
 		else if (!factories.empty()) DrawProduction(ProductionMenu(factories));
 		else
 		{
-			std::snprintf(buf,sizeof buf,"%d selected   /   Q army   /   1-6 squads   /   7 build   /   8 trucks   /   C Sarge   /   Right click %s",
-				selected,patrolOrder ? "patrol" : "order");
+			if (fighters>Mission::squadLimit)
+				std::snprintf(buf,sizeof buf,"Squad %d/%d   /   Q cycle   /   1-6 groups   /   7 build   /   8 trucks   /   C Sarge   /   Right click %s",
+					selected,Mission::squadLimit,patrolOrder ? "patrol" : "order");
+			else
+				std::snprintf(buf,sizeof buf,"%d selected   /   Q army   /   1-6 squads   /   7 build   /   8 trucks   /   C Sarge   /   Right click %s",
+					selected,patrolOrder ? "patrol" : "order");
 			if (ChartVisible() && !dragging && (minimap.dragging || Minimap::Contains(mouse)))
 				text(mid,539,DebugAllowed() ? "Map   /   Drag to look   /   Right click order   /   F8 hide" : "Map   /   Drag to look   /   Right click order   /   Gold is PLASTIK   /   F4 hide",gold);
 			else if (wounded && !preview)

@@ -1250,9 +1250,21 @@ static void LargeSquads(Game& game)
 	toggle(4);
 	toggle(127);
 	assert(count()==64 && !m.roster[4].selected && m.roster[127].selected);
-	game.SelectGroup(16,true);
-	game.SelectGroup(1,false);
-	game.SelectGroup(16,false);
+	const auto key = [&](SDL_Scancode code, SDL_Keymod mods = SDL_KMOD_NONE) {
+		SDL_Event event{};
+		event.type = SDL_EVENT_KEY_DOWN;
+		event.key.scancode = code;
+		event.key.mod = mods;
+		assert(game.MissionEvent(event));
+	};
+	key(SDL_SCANCODE_5,SDL_KMOD_LCTRL);
+	key(SDL_SCANCODE_Q);
+	assert(count()==64 && m.roster[64].selected && !m.roster[65].selected && !m.roster[3].selected);
+	key(SDL_SCANCODE_Q);
+	assert(count()==63 && !m.roster[64].selected && m.roster[65].selected && m.roster[127].selected);
+	key(SDL_SCANCODE_Q);
+	assert(count()==64 && m.roster[0].selected && !m.roster[127].selected);
+	key(SDL_SCANCODE_5);
 	assert(count()==64 && m.roster[127].selected && !m.roster[4].selected);
 	game.OrderAt({50,0,10});
 	assert(m.roster[127].order.commanded && !m.roster[4].order.commanded && !m.roster[128].order.commanded);
