@@ -193,3 +193,25 @@ Measured the Release game at `349ad19` with simplegl `48c98e3`, GCC, muted Xvfb 
 Repeat with `python3 tools/benchmark.py sim combat full battle --map hill` and `--map hose` using the [muted instructions](TESTING.md#cpu-and-gpu-stress-tests).
 
 A separate local stress exercise sent 1,024 simultaneous rounds over 256 roster slots for 270 ticks. Median CPU time per projectile update fell from 3.959 ms to 1.065 ms for the whole volley after caching unit poses per tick. For 12 blocked approaches the average of median response times fell from 2.732 ms to 0.301 ms with cold route caches and from 0.513 ms to 0.301 ms with warm caches. The new bounded searches left the shared route cache intact. These synthetic workloads isolate costs that are much smaller in a normal game.
+
+## Test Range with 128 slots per team on 27 December 2026
+
+GCC 15.2 Release game `9211189` with simplegl `48c98e3`, Intel Core i5-10400F. Each row uses three independent muted `sim` runs with seeds 123, 333 and 731. The middle columns give the median of each run's respective percentile. The last column is the largest single tick across the three runs. All times are milliseconds of elapsed simulation time. Rendering and presentation were disabled.
+
+| Scene | Ticks per seed | Median | P95 | Highest tick |
+| --- | ---: | ---: | ---: | ---: |
+| Opening | 1,200 | 0.046 | 0.061 | 0.221 |
+| 512 populated slots | 1,200 | 1.838 | 2.287 | 3.641 |
+| Eight formations ordered every 180 ticks | 1,200 | 3.069 | 3.733 | 9.641 |
+| Eight formations redirected every 15 ticks | 1,200 | 3.046 | 3.752 | 8.076 |
+| Vehicle fleet | 1,200 | 0.690 | 0.942 | 5.088 |
+| Close combat | 250 | 3.572 | 5.456 | 9.046 |
+| Four armies lost simultaneously | 295 | 3.844 | 12.273 | 26.002 |
+
+The simultaneous casualty case exceeded the 16.67 ms fixed-tick budget. In three repeat runs only tick one exceeded budget, at 26.086, 24.498 and 24.289 ms. Preserve the initial ragdoll impulse, ten seconds of physics and exact salvage when investigating that spike. The earlier 256-slot timings use different workloads.
+
+To repeat the first five rows, select your Release build with `PLASTIK_BUILD_DIR` and run the following command for each seed.
+
+```sh
+SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/benchmark.py sim base full orders redirect fleet --map range --seed 123 -n 1200
+```
