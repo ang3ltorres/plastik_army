@@ -4,7 +4,7 @@ Before editing, read `docs/GAME_DESIGN.md`, `docs/ROADMAP.md`, `docs/DEVELOPMENT
 
 - Use GCC, C++20 and CMake Unix Makefiles. Keep the dependency graph under simplegl. Avoid Clang, Ninja, IDE presets and extra game test targets.
 - Gameplay rules, command authority, resource accounting and models belong here. Keep simplegl generic. Use readable names, public members without trailing underscores, and short comments explaining constraints. Measure hot path changes. Keep factory eligibility and paid order validation consistent across the HUD, AI and LAN. Test economic changes with a full 12,720-plastik recount.
-- Keep the 60 Hz mission deterministic across LAN peers. Update the network protocol when command interpretation changes. Run the appropriate simulation cases, all four LAN exercises for networking changes and a rendered check for visual changes.
+- Keep the 60 Hz mission deterministic across LAN peers. Update the network protocol when command interpretation changes. Run the appropriate simulation cases, all five LAN exercises for networking changes and a rendered check for visual changes.
 - Always run the game with `--mute` when testing. The simulation and LAN harnesses use muted games. The audio check mixes into memory.
 - All source and converted third-party media, ROMs, extracted audio, captures and binaries stay local and outside Git. Do not publish them. Keep the conversion procedures and provenance in the testing guide.
 - Use the private `main` branch of simplegl for matching source checkouts. Keep the original local fixture branches local. Use `PLASTIK_ASSET_DIR` when several game checkouts share the private media.

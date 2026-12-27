@@ -1,6 +1,6 @@
 # Conquest
 
-Four armies fight to keep the last HQ standing. Choose King of the Hill or A Hose Too Far in the briefing. You can run production, manage supply routes and direct a combined push from the strategy view. Take a unit yourself for a difficult fight. Your other units keep their orders and an exposed base can still fall.
+Four armies fight to keep the last HQ standing. Choose King of the Hill, A Hose Too Far or Test Range in the briefing. You can run production, manage supply routes and direct a combined push from the strategy view. Take a unit yourself for a difficult fight. Your other units keep their orders and an exposed base can still fall.
 
 ## The first match
 
@@ -49,7 +49,11 @@ Sarge on a human team waits for your orders. Other infantry engage visible enemi
 
 The demo starts with **12,720 plastik**. Each team owns 660, including 400 in the bank, a 75-plastik HQ, a 60-plastik depot, two 40-plastik grunts and a 45-plastik truck. Sarge drops zero plastik and respawns for free.
 
-**King of the Hill** starts Green south, Tan north, Blue west and Gray east.
+Each match randomly assigns Green, Tan, Blue and Gray to four distinct starts. The same assignment holds for the whole match, including late LAN joins. Your team color and F1–F4 debug controls stay the same.
+
+**Test Range** has one base in each corner. Its 992 × 992 m terrain contains an 800 × 800 m playable square. Both areas are four times those of the original maps. The open field has 40 m checkers, dashed axes and a center square. Each quadrant has six gold toy bricks worth 420 plastik each, for 10,080 total. Use **M** and zoom out to compare the four armies.
+
+**King of the Hill** has north, south, east and west starts.
 
 | Map object | Count | Plastik each | Total |
 | --- | ---: | ---: | ---: |
@@ -62,7 +66,7 @@ The demo starts with **12,720 plastik**. Each team owns 660, including 400 in th
 | Garden gnomes | 4 | 240 | 960 |
 | **Map stock** | **24** | | **10,080** |
 
-**A Hose Too Far** starts Green southwest, Tan northeast, Blue northwest and Gray southeast. Each corner has a water gun and walkie-talkie. The robots and lamps reward expanding along the bank, while the batteries sit at the crossings.
+**A Hose Too Far** uses the four corners. Each corner has a water gun and walkie-talkie. The robots and lamps reward expanding along the bank, while the batteries sit at the crossings.
 
 | Map object | Count | PLASTIK each | Total |
 | --- | ---: | ---: | ---: |

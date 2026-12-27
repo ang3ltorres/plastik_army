@@ -35,7 +35,19 @@ The default directory is `build`. Check that the reported GPU name matches your 
 
 ## Check deferred loading
 
-Run `strace -f -e trace=openat -o build/menu-files.log ./build/plastik_army --mute`. Select Singleplayer. Choose the other map, change difficulty, resize the window and leave the menu open. In a second terminal, `grep /assets/ build/menu-files.log` should show only fonts. Start A Hose Too Far. The first map open should be `hose.glb`, exactly once. Pause and press F5. Returning to the menu should add no map opens. Select King of the Hill and start to see one `hill.glb` open. For LAN, trace the host and client separately. Both should wait for the host to confirm.
+Run `strace -f -e trace=openat -o build/menu-files.log ./build/plastik_army --mute`. Select Singleplayer. Choose a different map, change difficulty, resize the window and leave the menu open. In a second terminal, `grep /assets/ build/menu-files.log` should show only fonts. Start A Hose Too Far. The first map open should be `hose.glb`, exactly once. Pause and select Disconnect. Returning to the menu should add no map opens. Select King of the Hill and start to see one `hill.glb` open. Repeat with Test Range and verify one `range.glb` open. For LAN, trace the host and client separately. Both should wait for the host to confirm.
+
+## Test Range and randomized starts
+
+CMake generates `build/assets/range.glb` from `tools/range.py` using Python 3 with no extra packages. To export an editable copy, run `python3 tools/range.py assets/range.glb`. The build uses the generator as its source. Start from Singleplayer or Create LAN game, select Test Range and press Enter. No debug option is required.
+
+```sh
+SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_mission.py range
+SDL_VIDEO_DRIVER=x11 xvfb-run -a build/mission_check starts 2 123 --map range
+SDL_VIDEO_DRIVER=x11 xvfb-run -a build/mission_check battle 2 123 --csv 90 --map range
+```
+
+The map keys are `hill`, `hose` and `range`. The starts check prints the physical start indices in Green, Tan, Blue, Gray order. Compare seeds for variety and repeat a seed for reproducibility. The starts, range and battle checks shuffle with the supplied seed. Coordinate-specific fixtures use the original arrangement via GCC shuffle seed 6.
 
 ## Simulation
 
@@ -125,6 +137,7 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | recall | Put the sole dozer on a paid garage project, fire seven rockets down the road and verify a temporary reassignment to HQ. The same project must resume, finish and balance the PLASTIK ledger. Repeat with `recall 2 731 --map hose`. |
 | reports, overwatch | Confirm distant reports, protect a raid, clear a casualty and hand control to a human. Check battery delay, visibility, cover, relocation and expiry. Unrelated hits must never refresh an existing alert. |
 | missiles, sights, colors | Airborne fire, moving targets, cover, projected impact and all four armies' paint masks |
+| starts, range | Check distinct starts, inward facing, HQ placement, opening camera, 96 Test Range loading routes, deliveries and the extended grid. |
 | hose | Exercise briefing selection, all 56 start-to-deposit routes, HQ positions, infantry access, dry construction, both fords, depot ramps and two minutes of deliveries with 60 Hz accounting. |
 | conquest, draw, routes, minimap, walls | Initial ramp access, HQ commands, matches beyond 20 minutes, solo defeat and simultaneous losses, reference BFS, map clicks and sandbag lines |
 | towercover | All four bases, ground fire blocked and tower sight clear, center and flank routes, one 12-PLASTIK replacement after a breach and a full material recount |
@@ -195,11 +208,14 @@ SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_lan.py
 PLASTIK_TEST_CREW=1 SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_lan.py
 PLASTIK_TEST_AI=1 SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_lan.py
 PLASTIK_TEST_HOSE=1 PLASTIK_TEST_AI=1 SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_lan.py
+PLASTIK_TEST_RANGE=1 SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_lan.py
 ```
 
-The first two checks each run eight independent muted processes on loopback using protocol `0x434e513c`. Each team queues a diagonal wall, upgrades it to a door and checks the surviving doors after the first army loses its HQ. The 7,201-tick match verifies that teammates can change Auto-Repair without dropping a build queue. It includes order ownership, cancellation, competing requests, combat, shared dozer sites, simulated fire against four unfinished barracks, enemy cancellation rejection, queued wall refunds, automatic completion of an unqueued wall after the Green barracks, a teammate training from the second barracks, a shared rally across two barracks and HQ, rapid grouped orders and cancellation, defense control and elimination of the host team. The 4,801-tick crew test covers Scorch, a pair of dueling pillboxes, a Half-track and a Dumdum. It uses two helicopters with four occupants each. It rejects a duplicate Super garage upgrade and an early Dumdum order while accepting the following Half-track. It verifies that both factions also route a wounded soldier into clinic range and restore full HP. It checks that both teams combine piles worth 12 and 88 into one load, with cargo checks at 12, 83 and 100. It also covers crew and helicopter refills, an empty infantryman running to a tent on each side, and door grunts firing rifles after requesting bazookas. Test physical machines independently. Late join cost grows with the length of command history.
+The first two checks each run eight independent muted processes on loopback using protocol `0x434e513d`. Each team queues a diagonal wall, upgrades it to a door and checks the surviving doors after the first army loses its HQ. The 7,201-tick match verifies that teammates can change Auto-Repair without dropping a build queue. It includes order ownership, cancellation, competing requests, combat, shared dozer sites, simulated fire against four unfinished barracks, enemy cancellation rejection, queued wall refunds, automatic completion of an unqueued wall after the Green barracks, a teammate training from the second barracks, a shared rally across two barracks and HQ, rapid grouped orders and cancellation, defense control and elimination of the host team. The 4,801-tick crew test covers Scorch, a pair of dueling pillboxes, a Half-track and a Dumdum. It uses two helicopters with four occupants each. It rejects a duplicate Super garage upgrade and an early Dumdum order while accepting the following Half-track. It verifies that both factions also route a wounded soldier into clinic range and restore full HP. It checks that both teams combine piles worth 12 and 88 into one load, with cargo checks at 12, 83 and 100. It also covers crew and helicopter refills, an empty infantryman running to a tent on each side, and door grunts firing rifles after requesting bazookas. Test physical machines independently. Late join cost grows with the length of command history.
 
-The last two checks start two muted peers with two Hard opponents, once on each map. The host takes Sarge and fires a sniper rifle at Blue HQ from over 100 m. Every peer must observe Blue assigning guards, acquiring the shooter and wounding him. A third player joins Blue after 7,200 ticks, catches up from the lobby seed and takes Sarge. Disconnecting at tick 9,001 must release the soldier and restart the commander. Both original peers continue to the last surviving HQ with checksum comparisons every two seconds and an independent PLASTIK recount on every tick. Winner, elapsed ticks and AI forward deliveries must match on both peers. Allow extra time on a Debug build.
+The Test Range check runs eight peers for 3,601 ticks with shuffled starts. It verifies that commands reach the right army beyond the old boundary and that every truck delivers.
+
+The two AI checks start two muted peers with two Hard opponents, once on each original map. The host takes Sarge and fires a sniper rifle at Blue HQ from over 100 m. Every peer must observe Blue assigning guards, acquiring the shooter and wounding him. A third player joins Blue after 7,200 ticks, catches up from the lobby seed and takes Sarge. Disconnecting at tick 9,001 must release the soldier and restart the commander. Both original peers continue to the last surviving HQ with checksum comparisons every two seconds and an independent PLASTIK recount on every tick. Winner, elapsed ticks and AI forward deliveries must match on both peers. Allow extra time on a Debug build.
 
 ## Render and interaction checks
 

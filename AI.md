@@ -2,6 +2,8 @@
 
 Each team starts with one HQ. Destroying it eliminates that team. The last surviving HQ wins. On King of the Hill the center opens immediately and its four gnomes each contain 240 PLASTIK. On A Hose Too Far commanders assemble on their bank of the creek before a crossing. Ground vehicles route through dry fords. Infantry can wade.
 
+Each match shuffles team colors among the four starts. Opening raids and forward supply planning follow neighboring bases. On Test Range an infantry column can take over two minutes to reach a rival. For routes longer than 400 m, commanders allow one extra second per five additional meters along the route through the rally point.
+
 ## Following an opponent
 
 Start a muted solo match on Normal. Click a rival's name in the top bar to watch its base. Look for the bulldozer leaving HQ, trucks unloading on the depot deck and the first barracks going up. Click another team to compare its opening. Orders keep running when you possess a unit.
@@ -30,7 +32,7 @@ An empty truck hit on the road can turn back. The commander ignores the abandone
 6. [Outpost planning](src/outposts.cpp) looks for working forward depots when the home garrison is secure. A tower covers the likely approach. A barracks becomes worthwhile after two full loads if it saves a substantial march to a surviving rival. Busy outposts can add ammunition tents.
 7. [Recruitment](src/recruitment.cpp) buys upgrades, fills gaps and runs extra production lines when income allows. [Squad orders](src/squads.cpp) leave guards, escort collectors and gather the attackers before advancing. A failed wave can retreat and wait for reinforcements. The next column can meet at a forward barracks or use a fallen base to approach from the side.
 
-Navigation uses [shared distance fields](src/ai.cpp) on separate infantry and vehicle grids. Each grid represents a single walkable surface per horizontal cell. A new map needs reachable HQs, working factory exits and room for loaded trucks to reach and leave each depot. The [yard checks](tools/yard_checks.cpp) cover the four Hill approaches, all 56 Hose truck routes, removable pickups and door access.
+Navigation uses [shared distance fields](src/ai.cpp) on separate infantry and vehicle grids. Each grid represents a single walkable surface per horizontal cell. A new map needs reachable HQs, working factory exits and room for loaded trucks to reach and leave each depot. The [yard checks](tools/yard_checks.cpp) cover the four Hill approaches, all 56 Hose and 96 Test Range truck routes, removable pickups and door access.
 
 ## Reproducing a battle
 

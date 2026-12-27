@@ -824,3 +824,13 @@ The new `recall` case tracks the original paid garage through completion. All 12
 A two-map sweep exposed an invalid tower test location on Hose. The Hill coordinates stood on a 15.9 m ridge on Hose, blocking the positive visibility case. The fixture now uses the clear bank and asserts sight before adding cover. All 120 combinations of stray fire, convoy, contact and battery checks passed across five difficulties, two maps and three seeds.
 
 The final 50 repeated matches reproduced all 200 team records. Every team built walls, 191 built a remote depot, 79 fortified an outpost, 33 built a forward barracks and 31 trained there. In the separate 240 attack scenarios 207 HQs survived, up from 197 before the emergency repair changes. Established bases survived 21 of 22 damaging tank attacks from 180–225 m. Fresh bases survived none of the 22 at that range. See the [performance measurements](PERFORMANCE.md#autonomous-fire-and-response-26-december-2026).
+
+## 2026-12-27 — Random starts and Test Range
+
+The match seed now assigns colors to physical starts before the first deployment. Base orientation travels with the slot. The AI resolves adjacent and opposite bases using that mapping. All 24 permutations passed on all three maps, including starting camera, facing, HQs, infantry, trucks and depot access. LAN peers check the map and permutation with protocol `0x434e513d`.
+
+Test Range uses one generated GLB. Its 992 × 992 m terrain and 800 × 800 m playable square both have four times the original area. The first placement check caught an off-grid HQ pivot. Moving the first home to (−324, 326) and rotating it for the other corners aligned every building. Routing checks use the open road eight meters forward because vehicle clearance reaches the pivot. All 96 routes from starting trucks to bricks passed.
+
+The original raid timer expired during long trips. On Normal with seed 123, three armies still stood at the 40-minute test cutoff. After adding time for travel beyond 400 m, Green won at tick 116,694 (32 minutes 25 seconds). The ledger held 12,720 plastik on every tick. More seeds are needed to evaluate balance.
+
+All 129 muted mission cases and five loopback LAN exercises passed. The eight-peer Test Range drill verified deliveries and movement outside the original bounds. The original two late-join runs completed at 17,766 and 66,071 ticks. Under Xvfb with Mesa software rendering the mouse and keyboard both selected Test Range. The overview showed all four HQs and the center markings. File tracing showed no GLB open in the menu and exactly one map open after Start. Physical LAN and GPU testing remain separate.
