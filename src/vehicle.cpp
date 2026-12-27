@@ -333,7 +333,7 @@ simplegl::Mat4 Tank::BarrelPose(const simplegl::Mat4& sweep, float interpolation
 
 void Tank::Fly(float seconds, float climb, float floor)
 {
-	patrol.position.y = std::clamp(patrol.position.y+climb*seconds*10,floor,26.f);
+	patrol.position.y = std::clamp(patrol.position.y+climb*seconds*10,floor,floor+26.f);
 	patrol.position.x = std::clamp(patrol.position.x,-flightLimit,flightLimit);
 	patrol.position.z = std::clamp(patrol.position.z,-flightLimit,flightLimit);
 }
@@ -354,7 +354,7 @@ void Tank::Approach(simplegl::Vec3 goal, float seconds, float floor, bool rearmi
 		Fly(seconds,-1,floor);
 		return;
 	}
-	if (path.position.y >= 8)
+	if (path.position.y-floor >= 8)
 	{
 		if (kind == VehicleKind::Plane && !landing)
 		{
@@ -374,7 +374,10 @@ void Tank::Approach(simplegl::Vec3 goal, float seconds, float floor, bool rearmi
 			path.Update(seconds);
 		}
 	}
-	Fly(seconds,path.position.y < spec.altitude ? 1.f : 0.f,floor);
+	// Cruise at the same clearance above a plateau and the valley floor.
+	const float climb = std::clamp(floor+spec.altitude-path.position.y,-seconds*10,seconds*10);
+	path.position.y += climb;
+	Fly(seconds,0,floor);
 }
 
 Shot Tank::Shell() const

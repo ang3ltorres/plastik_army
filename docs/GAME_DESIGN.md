@@ -51,7 +51,7 @@ The demo starts with **12,720 plastik**. Each team owns 660, including 400 in th
 
 Each match randomly assigns Green, Tan, Blue and Gray to four distinct starts. The same assignment holds for the whole match, including late LAN joins. Your team color and F1–F4 debug controls stay the same.
 
-**Test Range** has one base in each corner. Its 992 × 992 m terrain contains an 800 × 800 m playable square. Both areas are four times those of the original maps. The open field has 40 m checkers, dashed axes and a center square. Each quadrant has six gold toy bricks worth 420 plastik each, for 10,080 total. Use **M** and zoom out to compare the four armies.
+**Test Range** has one base on a level plateau in each corner. Each plateau rises 16 m above the open center. Build on the summit or expand into the valley. Two bricks per team start on high ground. The others require traveling down the slopes. Its 992 × 992 m terrain contains an 800 × 800 m playable square. Both areas are four times those of the original maps. The open field has 40 m checkers, dashed axes and a center square. Each quadrant has six gold toy bricks worth 420 plastik each, for 10,080 total. Use **M** and zoom out to compare the four armies.
 
 **King of the Hill** has north, south, east and west starts.
 
@@ -212,7 +212,7 @@ When you return to command, Sarge keeps his own uniform and uses the stance and 
 | 3, 4, 5 | M1 bazooka, frag grenade, flamethrower |
 | 6, 7, 8, 9 | Mortar, M-60, sniper rifle, Sarge pistol |
 
-**E** boards or exits a grounded friendly vehicle. **Tab** returns to command, leaving the soldier aboard. W/S drives, A/D steers and the mouse aims. Hold right mouse for the sight. Use Space to climb and left Ctrl to descend. Land before leaving an aircraft.
+**E** boards or exits a grounded friendly vehicle. **Tab** returns to command, leaving the soldier aboard. W/S drives, A/D steers and the mouse aims. Hold right mouse for the sight. Use Space to climb and left Ctrl to descend. Aircraft lift 8 m above the local ground before moving forward. Land before leaving an aircraft.
 
 The plane fires twelve small missiles per load. A missile travels at 96 m/s, splashes within 3.6 m and has a 110 m limit under direct control. Lead a moving target when firing manually. AI pilots lead at launch, and a sharp turn can dodge the missile.
 

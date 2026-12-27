@@ -111,8 +111,9 @@ void Game::DriveTank(Player& pilot, Tank& tank, float dt)
 		if (&pilot==&mission.Local()) lookYaw += turnDelta;
 		const auto p = tank.patrol.position;
 		const bool clear = !mission.tracks.blocked[unsigned(mission.tracks.Index(p))];
-		const bool climb = (keys & Climb) || ((keys & ForwardKey) && p.y < tank.spec.altitude);
-		tank.Fly(dt,(keys & Land) && clear ? -1.f : climb ? 1.f : 0.f,map.yard.Surface(p).y);
+		const float floor = map.yard.Surface(p).y;
+		const bool climb = (keys & Climb) || ((keys & ForwardKey) && p.y-floor < tank.spec.altitude);
+		tank.Fly(dt,(keys & Land) && clear ? -1.f : climb ? 1.f : 0.f,floor);
 	}
 	if (!tank.Armed()) return;
 	auto* gunner = tank.crew[1] ? tank.crew[1]->pilot : nullptr;

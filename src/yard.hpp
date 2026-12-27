@@ -33,7 +33,7 @@ struct MapInfo { const char* title; const char* asset; const char* hint; int ext
 inline constexpr MapInfo battlefields[]{
 	{"King of the Hill","hill.glb","Four ramps lead to the garden gnomes",200},
 	{"A Hose Too Far","hose.glb","Infantry can wade   /   Vehicles use the two fords",200},
-	{"Test Range","range.glb","Four corners   /   Flat ground   /   4x area",400}
+	{"Test Range","range.glb","Raised bases   /   Open center   /   4x area",400}
 };
 
 // Geometry and placement come from one local glTF scene. Rendering,

@@ -834,3 +834,9 @@ Test Range uses one generated GLB. Its 992 × 992 m terrain and 800 × 800 m pla
 The original raid timer expired during long trips. On Normal with seed 123, three armies still stood at the 40-minute test cutoff. After adding time for travel beyond 400 m, Green won at tick 116,694 (32 minutes 25 seconds). The ledger held 12,720 plastik on every tick. More seeds are needed to evaluate balance.
 
 All 129 muted mission cases and five loopback LAN exercises passed. The eight-peer Test Range drill verified deliveries and movement outside the original bounds. The original two late-join runs completed at 17,766 and 66,071 ticks. Under Xvfb with Mesa software rendering the mouse and keyboard both selected Test Range. The overview showed all four HQs and the center markings. File tracing showed no GLB open in the menu and exactly one map open after Start. Physical LAN and GPU testing remain separate.
+
+### Elevated Test Range starts
+
+Raised the four corner bases 16 m. Each has a level construction area with two supplies and 56 m slopes leading to the central field. The field stays open. Terrain paint follows the perimeter elevations. Aircraft now measure takeoff, cruise and flight ceiling from the surface below, which stops units on a high runway from moving as if already in flight. LAN protocol is `0x434e513e`.
+
+All 24 starting orders passed the Test Range exercise. It checks building sites, the 96 truck routes, four trucks collecting on the valley floor and returning to their original depots, and both aircraft lifting off. Normal seed 123 ended at tick 149,916 with Tan winning and 12,720 plastik accounted for throughout. Inspected a muted software-rendered overview and a close view of the plateau. All five loopback LAN drills passed. Of 129 mission cases, 128 passed in the shared-display run. The pause assertion in core failed there and passed in four isolated Xvfb runs. Keep focus-sensitive tests on a separate display.

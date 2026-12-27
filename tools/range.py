@@ -1,5 +1,6 @@
-"""Build the flat Test Range as a self-contained, vertex-colored glTF scene."""
+"""Build the four-plateau Test Range as a self-contained, vertex-colored glTF scene."""
 from pathlib import Path
+from math import hypot
 import json
 import struct
 import sys
@@ -56,22 +57,47 @@ def panel(x, z, width, depth, y, color):
     return [(x,y,z), (x,y,z+depth), (x+width,y,z+depth), (x+width,y,z)], (0,1,0), color
 
 
+def height(x, z):
+    # Mirror one plateau into every corner. Bevel the inside corner to
+    # give columns heading straight for the center a broad diagonal slope.
+    x, z = abs(x), abs(z)
+    edge = min(x, z, (x+z)/2-16)
+    return 16 * min(1, max(0, (edge-208)/56))
+
+
+def surface(x, z, w, d, lift, color):
+    # Use the same diagonal as the collision height field. Average the
+    # gradients of the two triangles for a low-poly, per-tile normal.
+    corners = [(u, height(u,v)+lift, v) for u,v in ((x,z), (x,z+d), (x+w,z+d), (x+w,z))]
+    a,b,c,e = (p[1] for p in corners)
+    nx, nz = (a+b-c-e)/(2*w), (a+e-b-c)/(2*d)
+    length = hypot(nx, 1, nz)
+    return corners, (nx/length, 1/length, nz/length), color
+
+
 def terrain():
     # Same 125 x 125 height samples as the two yards, twice the pitch.
     for z in range(-496, 496, 8):
         for x in range(-496, 496, 8):
             color = (77, 92, 66)
             if -400 <= x < 400 and -400 <= z < 400:
-                color = ((139, 155, 102), (146, 162, 109))[(x//40 + z//40) % 2]
-            yield panel(x, z, 8, 8, 0, color)
+                h = height(x+4, z+4)
+                # Grass on the tops and a band of exposed earth on each slope.
+                if 0 < h < 16:
+                    color = (167, 132, 85) if h < 8 else (186, 154, 100)
+                else:
+                    shades = ((153, 176, 106), (161, 182, 111)) if h else ((139, 155, 102), (146, 162, 109))
+                    color = shades[(x//40 + z//40) % 2]
+            yield surface(x, z, 8, 8, 0, color)
 
 
 def markings():
-    # Paint sits just above the floor and never changes collision or routes.
+    # Subdivide the perimeter at every terrain sample so paint follows the slopes.
     chalk = (235, 226, 171)
     for edge in (-400, 398):
-        yield panel(edge, -400, 2, 800, .08, chalk)
-        yield panel(-400, edge, 800, 2, .08, chalk)
+        for p in range(-400, 400, 8):
+            yield surface(edge, p, 2, 8, .08, chalk)
+            yield surface(p, edge, 8, 2, .08, chalk)
     for p in range(-400, 400, 20):
         yield panel(p+5, -1.5, 10, 3, .08, chalk)
         yield panel(-1.5, p+5, 3, 10, .08, chalk)
@@ -106,9 +132,9 @@ def build(path):
     # around the center, from the nearest truck route to the contested middle.
     for slot, (fx,fz) in enumerate(((0,-1), (0,1), (1,0), (-1,0))):
         def rotate(x, z):
-            return [-fz*x-fx*z, 0, fx*x-fz*z]
+            return [-fz*x-fx*z, height(x,z), fx*x-fz*z]
         homes.append(scene.node(f'{slot} Home', translation=rotate(-324,326)))
-        for x,z in ((-358,300), (-354,258), (-244,260), (-165,165), (-48,302), (-48,48)):
+        for x,z in ((-358,300), (-354,278), (-196,260), (-165,165), (-48,302), (-48,48)):
             deposits.append(scene.node(f'{len(deposits)+1:03} brick', mesh=supply,
                                        translation=rotate(x,z), rotation=[0,.70710678,0,.70710678] if fx else [0,0,0,1]))
     scene.write(path, [ground, paint, scene.node('Collision'), scene.node('Spawns', children=homes),

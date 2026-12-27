@@ -168,7 +168,8 @@ void DrivingGrid::Drive(const Mission& mission, Tank& tank, unsigned keys, float
 	path.previous_heading = path.heading;
 	const float steering = float(bool(keys & Left))-float(bool(keys & Right));
 	float throttle = float(bool(keys & ForwardKey))-float(bool(keys & Back));
-	if (tank.kind == VehicleKind::Plane && path.position.y >= 8)
+	const bool aloft = tank.Airborne() && path.position.y-map.yard.Surface(path.position).y>=8;
+	if (tank.kind == VehicleKind::Plane && aloft)
 		throttle = throttle < 0 ? .25f : throttle > 0 ? 1.f : .55f;
 	if (!steering && !throttle) return;
 	const float heading = std::remainder(path.heading+steering*path.turn_speed*seconds,2*std::numbers::pi_v<float>);
@@ -177,7 +178,7 @@ void DrivingGrid::Drive(const Mission& mission, Tank& tank, unsigned keys, float
 	if (tank.Airborne())
 	{
 		path.heading = heading;
-		if (path.position.y >= 8) path.position = next;
+		if (aloft) path.position = next;
 		return;
 	}
 

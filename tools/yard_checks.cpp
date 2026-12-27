@@ -4771,6 +4771,8 @@ static void TestRange(Game& game)
 	Plastik ledger(m);
 	assert(map.yard.extent==400 && m.tracks.width==401 && m.tracks.height==401);
 	assert(map.yard.resources.size()==24 && ledger.sources==10080);
+	assert(map.yard.Surface({}).y==0);
+	assert(!m.CanBuild(0,{238,0,326},Structure::Barracks));
 	assert(m.PlanWall(0,{-398,0,398},{398,0,-398}).sections==200);
 	assert(m.CanBuild(0,{374,0,374},Structure::Barracks));
 	assert(!m.CanBuild(0,{398,0,398},Structure::Barracks));
@@ -4782,6 +4784,10 @@ static void TestRange(Game& game)
 	{
 		const auto home = map.Home(side);
 		assert(std::abs(home.x)>300 && std::abs(home.z)>300);
+		assert(home.y==16 && map.Headquarters(Team(side)).y==home.y);
+		assert(m.buildings[side].point.y==home.y);
+		const auto front = Front(map.Facing(side,0));
+		assert(m.CanBuild(int(side),home+front*36,Structure::Barracks));
 		const auto chart = game.minimap.Plot(home);
 		assert(Minimap::Contains(chart));
 		game.ChartPan(chart);
@@ -4801,15 +4807,43 @@ static void TestRange(Game& game)
 			for (unsigned rival=0;rival<4;++rival)
 				assert(paths[unsigned(lane(rival))]<=anyRoute);
 		}
+		// The third brick in each quadrant is below the slope. Require a
+		// full round trip to the original depot with cargo on the climb.
+		const int source = int(map.starts[side])*6+3;
+		assert(map.yard.resources[unsigned(source-1)].point.y==0);
+		m.Dispatch(side,1u<<3,source,int(side));
 	}
-	for (int i=0;i<60*60;++i)
+	unsigned valley = 0;
+	for (int i=0;i<90*60;++i)
 	{
 		Step(game,1);
 		ledger.Check(m);
+		for (unsigned side=0;side<4;++side)
+		{
+			const auto& truck = m.roster[side*Mission::squad+3];
+			if (truck.Position().y<1 && truck.tank->cargo) valley |= 1u<<side;
+		}
 	}
+	assert(valley==15);
 	for (const auto& army : m.armies) assert(army.delivered>=100);
+
+	// Both pilots and the autopilot must lift off before advancing,
+	// even though the runway is above the normal helicopter cruise height.
+	const auto pad = map.Home(0);
+	for (auto kind : {VehicleKind::Huey,VehicleKind::Plane})
+	{
+		auto* pilot = m.Deploy(0,{kind},pad,pad);
+		assert(pilot && pilot->tank);
+		auto& air = *pilot->tank;
+		m.driving.Drive(m,air,Player::ForwardKey,1.f/60);
+		assert(air.patrol.position==pad);
+		const auto target = pad+Front(map.Facing(0,0))*40;
+		for (int i=0;i<120;++i) air.Approach(target,1.f/60,pad.y);
+		assert(air.patrol.position.y>=pad.y+air.spec.altitude-.01f);
+		assert(GroundDistance(air.patrol.position,pad)>5);
+	}
 	game.Draw();
-	std::puts("Test Range corners, 96 loading routes, deliveries and outer grid passed");
+	std::puts("Test Range plateaus, 96 loading routes, uphill deliveries and takeoffs passed");
 }
 
 bool YardCheck(Game& game, std::string_view name)
