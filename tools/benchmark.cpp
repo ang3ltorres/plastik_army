@@ -161,11 +161,17 @@ static void Tick(Game& game, std::string_view scene)
 	if ((scene=="orders" || scene=="redirect") && tick%interval==0)
 	{
 		const bool reverse = (tick/interval)%2!=0;
+		// Mirror Q on a full army. Slot three belongs to the starting truck.
+		UnitMask squads[2];
+		for (unsigned i=0,n=0;i<Mission::teamSize;++i)
+			if (i!=3) squads[n++/Mission::squadLimit].Add(i);
 		for (unsigned side=0;side<4;++side)
 		{
 			const auto forward = Front(game.map.Facing(side,0)), right = Front(game.map.Facing(side,1));
 			const auto at = game.map.Home(side)+forward*(reverse ? 20.f : 36.f)+right*(reverse ? -47.f : 20.f);
-			game.Formation(int(side),{Action::Move,-1,-1,~8u,at.x,at.z,~0u});
+			game.Formation(int(side),{Action::Move,-1,-1,squads[0],at.x,at.z});
+			const auto other = at+forward*23;
+			game.Formation(int(side),{Action::Move,-1,-1,squads[1],other.x,other.z});
 		}
 	}
 	game.MissionStep(1.f/simplegl::PhysicsWorld::ticks_per_second);
