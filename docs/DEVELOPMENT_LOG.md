@@ -860,3 +860,22 @@ The Debug build staged into an empty runtime directory. A clean GCC Release buil
 Decoupled a team's 128 stable roster slots from the 64 soldiers and vehicles in one selection or assault. Four 32-bit words cover any mix of slots and leave commands at 36 bytes. The host checks the count. Repeating Q or a type key cycles through the remaining units. The full-roster test exercises 512 actors and simultaneous casualties. A remote LAN order included slots 31, 32, 63, 64, 95, 96 and 127. The drag, Shift, saved group and oversize order checks passed on Test Range.
 
 Multiplied each authored toy's contents by four at load time. Recovered cargo, salvage, starting property and banks keep their exact values. Every tick must account for 42,960 plastik on Hill or Hose and 83,280 on Range. A first test on Hose revealed that the new wealth could keep the original ramp busy until victory without a single remote delivery. A secure, staffed base with a spare truck can now expand before the original deposits run dry. The additional route must prove useful before the next one opens. The corrected late-join scenarios recorded 2,000 forward plastik on Hose and 12,540 on Hill.
+
+### 2026-12-27 — Staffed depots and attacks on supply routes
+
+Compared ten Normal four-commander matches on Test Range with seeds 123, 333, 731, 2468, 1979, 117, 441, 903, 1463 and 4095. The control used the earlier garrison, expansion and construction decisions with the same 128 slots, order cap, enriched deposits and maps. Both sets finished all ten matches within the 40-minute cutoff. Mean duration changed from 25.61 to 24.21 minutes. The counts below use one sample per active remote depot per second. See [the definitions](TESTING.md) for the delivery and distance criteria.
+
+| Measure | Earlier decisions | Revised decisions |
+| --- | ---: | ---: |
+| Active depot samples | 16,855 | 49,688 |
+| Ground gun nearby | 83.9% | 92.5% |
+| At least two wall sections | 62.4% | 72.2% |
+| Mobile sentry present | 41.8% | 89.9% |
+| Sentry and gun together | 41.5% | 85.0% |
+| Armies operating at least two remote depots at once | 9/40 | 40/40 |
+| Armies training at a forward barracks | 22/40 | 39/40 |
+| Cumulative forward deliveries | 149,385 | 296,980 |
+
+The revised commanders sent 43 small groups to intercept supply lines. Of the 40 armies, 23 went over 64 units, with a peak of 111. The largest single assault remained at 64. Inspecting the muted seed 123 replay under Xvfb showed one attempted attack without any depot damage and four targeted depots falling while those detachments were active. Other troops were also fighting in the area. The isolated test checks line of sight, damage and reassignment. All five same-build LAN scenarios passed with protocol `0x434e5142`, including 7,200 ticks of late-join replay and 1,801 ticks under guest control on both original maps.
+
+A 127-candidate test of `Closest` matched the previous picker across 7,500 masks, counts and target points. Selecting 64 cost about 2.2 microseconds per call compared with 58.8 on the original repeated scan. A single pick went from 1.3 to 1.9 microseconds. These are isolated timings on this machine. All sampled fields in three 12-minute four-team runs matched before and after the change. The 512-actor benchmark now sends two legal groups per team during repeated redirects.

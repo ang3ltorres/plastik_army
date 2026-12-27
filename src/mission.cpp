@@ -732,12 +732,11 @@ static Vec3 BuildingAim(Vec3 eye, const Building& target)
 
 // A foundation has a physical body as soon as construction starts.
 // Direct fire requires that exact body to be the first hit.
-static bool BuildingSight(const Map& map, Vec3 eye, const Building& target,
-	std::span<const std::size_t> excluded, Vec3& aim)
+bool Building::VisibleFrom(const Map& map, Vec3 eye, std::span<const std::size_t> excluded, Vec3& aim) const
 {
-	const auto delta = BuildingAim(eye,target);
-	std::optional<std::size_t> body;
-	if (!map.physics.cast_ray(eye,delta,&body,excluded) || body!=target.body) return false;
+	const auto delta = BuildingAim(eye,*this);
+	std::optional<std::size_t> hit;
+	if (!map.physics.cast_ray(eye,delta,&hit,excluded) || hit!=body) return false;
 	aim = delta;
 	return true;
 }
@@ -872,7 +871,7 @@ void Mission::Act(int index, Targets& targets)
 		const float range = Range(eye,b.point);
 		if (range>best || range<.2f) return false;
 		if (bombard) aim = BuildingAim(eye,b);
-		else if (!BuildingSight(map,eye,b,excluded,aim)) return false;
+		else if (!b.VisibleFrom(map,eye,excluded,aim)) return false;
 		best = range;
 		return true;
 	};
@@ -1150,7 +1149,7 @@ void Mission::Defend(Building& b)
 		const auto delta = site.point-eye;
 		const float distance = delta.x*delta.x+delta.z*delta.z;
 		if (distance>best || (distance>scan && !(Defense(site.type) && contact.Near(site.side,site.point))) ||
-			!BuildingSight(map,eye,site,{&b.body,1},aim)) return;
+			!site.VisibleFrom(map,eye,{&b.body,1},aim)) return;
 		best = distance;
 	};
 	// A passing truck can briefly hide a designated target. Keep the
@@ -1322,6 +1321,7 @@ void Mission::Casualty(unsigned id)
 	auto& bot = commanders[id/teamSize];
 	const auto keep = ~(UnitMask::One(id%teamSize));
 	bot.raid.units &= keep;
+	bot.raid.strikers &= keep;
 	bot.contact.units &= keep;
 	for (auto& post : bot.posts) post.units &= keep;
 	auto* tank = member.tank;

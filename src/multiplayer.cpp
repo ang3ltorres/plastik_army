@@ -12,7 +12,7 @@
 #include <stdexcept>
 
 using Event = simplegl::NetworkEvent;
-static constexpr unsigned protocol = 0x434e5141;
+static constexpr unsigned protocol = 0x434e5142;
 static constexpr unsigned maxTick = std::numeric_limits<int>::max()-60*60;
 
 // Same-build Linux LAN. Fixed-width, padding-free records, never pointers,
@@ -240,6 +240,7 @@ static unsigned Checksum(const Game& game)
 	for (const auto& bot : m.commanders)
 	{
 		mask(bot.raid.units); add(unsigned(bot.raid.enemy));
+		mask(bot.raid.strikers); add(unsigned(bot.raid.depot)); add(unsigned(bot.raid.rejoin));
 		add(unsigned(bot.raid.gather)); add(unsigned(bot.raid.end)); add(unsigned(bot.raid.next));
 		add(unsigned(bot.raid.strength)); add(unsigned(bot.raid.initialHealth));
 		for (const auto& post : bot.posts)

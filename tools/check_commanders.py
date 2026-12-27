@@ -93,7 +93,7 @@ def play(game, level, seed, minutes=40, check_setbacks=False, battlefield="hill"
         for name in ("units", "busy", "barracks", "super_barracks", "garages", "super_garages",
                      "airfields", "defenses", "trucks", "halftracks", "dumdums", "scorch", "aircraft", "walls",
                      "doors", "depots", "dozers", "attackers", "outposts", "outpost_guards",
-                     "forward_lines", "forward_training", "forward_supply"):
+                     "forward_lines", "forward_training", "forward_supply", "strikers"):
             row["peak_"+name] = max(r[name] for r in army)
         for name in ("working_posts", "armed_posts", "walled_posts", "staffed_posts", "combined_posts"):
             row[name] = sum(r[name] for r in army)
@@ -132,6 +132,7 @@ def report(level, rows):
           f"used them for {remote} PLASTIK ({share} of income), median first load {debut}")
     print(f"  {fielded('outpost_guards')} teams built forward towers, {fielded('forward_lines')} forward barracks, "
           f"{fielded('forward_training')} trained there and {fielded('forward_supply')} added ammo tents")
+    print(f"  {fielded('strikers')} teams split off to attack an active enemy depot")
     working = sum(r["working_posts"] for r in rows)
     if working:
         def share_of_working(name):

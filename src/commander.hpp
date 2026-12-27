@@ -20,6 +20,9 @@ struct Commander
 		UnitMask units{};
 		int enemy = -1, gather{}, end{}, next{};
 		int strength{}, initialHealth{};
+		// A small part of this wave may peel off once to cut a supply line.
+		UnitMask strikers{};
+		int depot = -1, rejoin{};
 	} raid;
 	// Shortlist by stable depot index. A survivor can change posts without
 	// becoming part of the next assault while travelling between them.

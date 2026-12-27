@@ -28,7 +28,7 @@ Click an idle Grunt, Sarge or Scorch with their usual weapon to see them acknowl
 | F4 | Toggle minimap. Click or drag to look, wheel to zoom, right-click to order |
 | Left click or drag, Shift | Pick a unit or building. Shift-click toggles individual units or factories |
 | Ctrl + drag | Select completed friendly factories even among troops. Shift-drag adds to a factory selection |
-| Q | Select infantry and combat vehicles, leaving support vehicles at work |
+| Q | Select infantry and combat vehicles in groups of up to 64. Press again to cycle. Support vehicles keep working. |
 | 1, 2 | Starting grunts, new infantry |
 | 3, 4, 5, 6 | Tanks / jeeps, Half-tracks and Dumdums / helicopters / planes |
 | 7, 8, 9 | Bulldozers, dump trucks, medic jeeps |
@@ -89,7 +89,11 @@ A truck holds **100 plastik**. It extracts 10 plastik per second from both objec
 
 Your automatic trucks choose the safe, reachable source closest to their unloading depot, regardless of how much plastik it contains. If you have several depots, a truck uses the nearest reachable friendly one unless you chose a specific depot. With no reachable depot it searches from its own position.
 
-Computer opponents survey distant toys and clusters of wrecks when the nearby supply falls below two loads per truck. A forward depot costs 60 PLASTIK and needs enough safe stock for two or three loads. Commanders avoid overlapping a rival’s investment and prefer sites their advancing troops can cover. Cutting the route or threatening the unloading lane can delay expansion.
+Computer opponents survey distant toys and clusters of wrecks when the nearby supply falls below two loads per truck. A forward depot costs 60 PLASTIK and needs enough safe stock for two or three loads. A secure team can send a spare truck to a new route earlier if the site has at least six loads. It waits for results before opening a third route. Commanders avoid overlapping a rival’s investment and prefer sites their advancing troops can cover. Cutting the route or threatening the unloading lane can delay expansion.
+
+Busy forward depots become small bases. The first priority is a guard tower. A barracks needs to put troops closer to a surviving enemy. The commander can add walls, ammunition, a pillbox or an anti-air gun depending on available space, traffic, budget and threats. A small mobile guard holds the approaches while trucks pass. Guards can be relieved or recalled to save HQ.
+
+On Normal or above, watch exposed supply lines as a column marches past. Two to four attackers may break away to hit a working depot they can see. Cover, an escort or a gun can discourage the diversion. Most of the column continues toward the main objective.
 
 A commander with less than 200 PLASTIK can divert an empty truck to an eliminated base. Each team can send one dedicated truck per fallen base while the others keep working locally. A lone truck takes a full load within 60 m first. If local supplies run out, even a wealthy commander can send a recovery trip. Fighters can cut off the direct route, so watch the outer roads as well as the summit. The truck still needs a working depot to bank its cargo.
 

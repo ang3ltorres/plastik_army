@@ -1368,6 +1368,86 @@ static void FieldWorks(Game& game)
 	ledger.Check(m);
 }
 
+// A passing column can cut one working supply line. It must not split
+// up at an empty depot, a defended crossing or behind an obstruction.
+static void Interdict(Game& game)
+{
+	auto& m = game.mission;
+	Plastik ledger(m);
+	m.SetParticipants(0);
+	m.ticks = 180*60;
+	m.difficulty = Difficulty::Normal;
+	m.armies[2].plastik -= 200;
+	m.armies[0].plastik += 200;
+	m.Construct(1,Structure::Depot,{42,0,28});
+	m.armies[1].plastik -= Cost(Structure::Depot);
+	const auto id = unsigned(m.buildings.size()-1);
+	const auto at = m.buildings[id].point;
+	m.RefreshRoutes();
+	auto& bot = m.commanders[0];
+	auto& raid = bot.raid;
+	for (int i=0;i<12;++i)
+	{
+		const auto point = m.Ground(at+Vec3{float(2*i-12),0,46});
+		auto& u = PaidUnit(m,0,{.rank=i ? Rank::Grunt : Rank::Mortar},point);
+		raid.units.Add(unsigned(&u-m.roster.data()));
+	}
+	raid.enemy = 1;
+	raid.end = m.ticks+110*60;
+	raid.strength = raid.units.Count();
+	raid.initialHealth = 150;
+	const auto full = raid;
+	const Strategy plan{4,4,14,18,48,114,3,20,3,80,6};
+	const auto command = [&] {
+		bot.nextSquads = 0;
+		CommandSquads(m,bot,0,plan,ArmyReport(m,0),{},m.ticks/60);
+		assert(raid.units==full.units);
+	};
+	command();
+	assert(!raid.strikers);
+	m.buildings[id].delivered = Tank::capacity;
+	command();
+	assert(!raid.strikers); // A stale delivery.
+	m.buildings[id].lastDelivery = m.ticks;
+	const auto obstacle = m.map.physics.add_kinematic_box(at+Vec3{0,4,20},{22,6,2});
+	command();
+	assert(!raid.strikers); // Nobody can see through the obstruction.
+	m.map.physics.remove_kinematic_box(obstacle);
+	command();
+	assert(raid.depot==int(id) && raid.strikers.Count()==3);
+	assert(!(raid.strikers&ArmyReport(m,0).mortars));
+	for (auto bits=raid.units;bits;bits.DropFirst())
+		assert((m.roster[bits.First()].order.structure==int(id))==raid.strikers.Contains(bits.First()));
+	const auto split = raid;
+	// Let the issued orders play out. The main column should keep
+	// marching while the breakaway group gets into actual firing range.
+	for (auto& commander : m.commanders) commander.nextThink = raid.end;
+	const int health = m.buildings[id].health;
+	for (int i=0;i<12*60 && m.buildings[id].health==health;++i)
+	{
+		game.MissionStep(1.f/60);
+		ledger.Check(m);
+	}
+	assert(m.buildings[id].health<health && m.buildings[id].Ready());
+	m.ticks = raid.rejoin;
+	command();
+	assert(!raid.strikers);
+	for (auto bits=split.strikers;bits;bits.DropFirst())
+		assert(m.roster[bits.First()].order.structure!=int(id));
+	command();
+	assert(!raid.strikers); // No second detour in this wave.
+	for (int i=0;i<3;++i) PaidUnit(m,1,{},m.Ground(at+Vec3{float(i*3),0,-18}));
+	raid = full;
+	command();
+	assert(!raid.strikers);
+	raid = split;
+	raid.rejoin = m.ticks+20*60;
+	m.DamageBuilding(id,999);
+	command();
+	assert(!raid.strikers);
+	ledger.Check(m);
+}
+
 // Two working depots without factories need a watch even during a raid.
 // This fixture uses Test Range, so no unit at HQ can defend either by accident.
 static void Garrison(Game& game)
@@ -1463,6 +1543,7 @@ bool CommanderCheck(Game& game, std::string_view name)
 	else if (name=="overwatch") Overwatch(game);
 	else if (name=="squads") LargeSquads(game);
 	else if (name=="fieldworks") FieldWorks(game);
+	else if (name=="interdict") Interdict(game);
 	else if (name=="garrison") Garrison(game);
 	else if (name=="forwardbase" || name=="scrapbase") ForwardBase(game,name=="scrapbase");
 	else if (name=="outpost" || name=="salvagepost") Outpost(game,name=="salvagepost");

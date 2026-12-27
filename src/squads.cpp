@@ -273,6 +273,71 @@ static RaidOrder DirectRaid(Mission& m, Commander& bot, unsigned side, const Arm
 	return {point+approach*(10.f/std::max(1.f,GroundDistance(point,rally))),target};
 }
 
+// Only a passing column can spot a working depot. Commit at most a
+// quarter of the wave, once, and keep Sarge and the mortars on the HQ.
+static void CutSupplyLine(const Mission& m, Commander::Raid& raid, unsigned side, const ArmyReport& report)
+{
+	if (raid.enemy<0 || m.difficulty<Difficulty::Normal) return;
+	const auto enemy = unsigned(raid.enemy);
+	const auto& army = m.armies[enemy];
+	const auto& hq = m.buildings[army.Headquarters().building];
+	const int strength = raid.units.Count();
+	raid.strikers &= raid.units;
+	if (hq.health<=45 || strength<8 || report.invaders)
+	{
+		raid.strikers = {};
+		return;
+	}
+	if (raid.depot>=0)
+	{
+		const auto& target = m.buildings[unsigned(raid.depot)];
+		if (!target.AcceptsCargo(enemy) || m.ticks>=raid.rejoin || raid.strikers.Count()<2)
+			raid.strikers = {};
+		return;
+	}
+	if (m.ticks<raid.gather || raid.end-m.ticks<12*60) return;
+
+	const auto candidates = raid.units & ~report.mortars & ~UnitMask::One(0);
+	float best = 80;
+	for (unsigned id=0;id<m.buildings.size();++id)
+	{
+		const auto& b = m.buildings[id];
+		if (!b.AcceptsCargo(enemy) || !b.delivered || m.ticks-b.lastDelivery>60*60 ||
+			GroundDistance(b.point,m.map.Home(enemy))<=75) continue;
+		UnitMask near;
+		float nearest = best;
+		for (auto bits=candidates;bits;bits.DropFirst())
+		{
+			const unsigned slot = bits.First();
+			const auto& u = m.roster[side*Mission::teamSize+slot];
+			if (u.tank && (u.tank->Airborne() || u.tank->Robot())) continue;
+			const auto distance = GroundDistance(b.point,u.Position());
+			if (distance>84) continue;
+			near.Add(slot);
+			if (distance>=nearest) continue;
+			const auto except = u.tank ? std::span<const std::size_t>(u.tank->colliders) : std::span<const std::size_t>{};
+			Vec3 aim{};
+			if (b.VisibleFrom(m.map,u.Position()+Vec3{0,1.5f,0},except,aim)) nearest = distance;
+		}
+		const int count = std::min({strength/4,near.Count(),4});
+		if (nearest>=best || count<2) continue;
+
+		int guards = 0;
+		for (const auto& gun : m.buildings)
+			if (gun.Ready() && gun.side==b.side && (gun.type==Structure::Tower || gun.type==Structure::Pillbox)
+				&& GroundDistance(gun.point,b.point)<36) ++guards;
+		for (const auto& u : std::span(m.roster).subspan(enemy*Mission::teamSize,Mission::teamSize))
+			if (u.Alive() && !u.Passenger() && (!u.tank || u.tank->Combat()) &&
+				GroundDistance(u.Position(),b.point)<44 && !u.OutOfAmmo()) ++guards;
+		if (guards>=count) continue;
+
+		best = nearest;
+		raid.depot = int(id);
+		raid.rejoin = m.ticks+20*60;
+		raid.strikers = Closest(m,side,near,count,b.point);
+	}
+}
+
 // Use common approach cells for members of the same formation. The last
 // few meters split into individual positions and leave a lane for trucks.
 static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy& plan, const ArmyReport& report, int age)
@@ -302,6 +367,7 @@ static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy
 	}
 	const auto posts = GuardOutposts(m,bot,side,report,reserves,budget);
 	const auto raid = DirectRaid(m,bot,side,report,plan,age,report.ready & ~posts,homeGuard);
+	CutSupplyLine(m,bot.raid,side,report);
 	const auto convoy = ScreenTruck(m,side,report,report.ready & ~(bot.raid.units | posts));
 	const UnitMask local = report.ready & ~(bot.raid.units | convoy | posts);
 	const int available = local.Count();
@@ -345,11 +411,17 @@ static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy
 		if ((convoy | bot.contact.units | posts) & bit) continue;
 		const bool raiding = (bot.raid.units & bit)!=0;
 		const bool guard = (guards & bit)!=0;
+		const bool strike = bot.raid.strikers.Contains(slot);
 		const int count = raiding ? wing++ : guard ? base++ : line++;
 		const auto lane = r*((count%2 ? -1.f : 1.f)*(4+4*float((count/2)%4)));
 		Vec3 anchor{};
 		int building = -1, focus = -1;
-		if (raiding)
+		if (strike)
+		{
+			building = bot.raid.depot;
+			anchor = m.buildings[unsigned(building)].point;
+		}
+		else if (raiding)
 		{
 			anchor = raid.point;
 			building = raid.target;
@@ -369,7 +441,7 @@ static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy
 			anchor = home+f*((guard ? 22.f : 32.f)+float(count/8)*5);
 		// Heavy weapons keep hitting the objective while small arms screen
 		// them against defenders.
-		if (building>=0 && m.difficulty>=Difficulty::Normal)
+		if (!strike && building>=0 && m.difficulty>=Difficulty::Normal)
 		{
 			const auto rank = u.soldier->rank;
 			const bool siege = vehicle ? u.tank->Robot() || u.tank->kind==VehicleKind::Tank :
@@ -379,12 +451,12 @@ static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy
 		// Scorch must get within hose range. Keep him close to the
 		// contested structure while ranged specialists cover the approach.
 		const bool close = !vehicle && u.soldier->rank==Rank::Scorch && raiding && raid.target>=0;
-		if (close)
+		if (close && !strike)
 		{
 			anchor = raid.point;
 			building = -1;
 		}
-		auto target = anchor+(close ? lane*.35f : lane);
+		auto target = anchor+((close || strike) ? lane*.35f : lane);
 		if (vehicle && u.tank->Airborne()) target = anchor+lane*1.5f;
 		if (vehicle && u.tank->Robot())
 		{
