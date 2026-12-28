@@ -627,7 +627,9 @@ void Marksman::Update(float seconds)
 void Marksman::Draw(const DrawContext& context) const
 {
 	if (!Active()) return;
-	const auto body = simplegl::translation(character.feet(context.interpolation))
+	const auto feet = character.feet(context.interpolation);
+	if (!context.Seen(feet)) return;
+	const auto body = simplegl::translation(feet)
 		* simplegl::rotation_y(heading + std::numbers::pi_v<float>);
 	animation.Draw(context, model, body,
 		TeamColor(team), equipped_weapon, motion, rank, shotAge,

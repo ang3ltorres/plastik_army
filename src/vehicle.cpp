@@ -485,7 +485,7 @@ void Tank::Draw(const DrawContext& context) const
 	if (!armor) return;
 	const auto center = patrol.previous+(patrol.position-patrol.previous)*context.interpolation;
 	// Leave room for the entire rotor sweep, tilted chassis and recoil.
-	if (!context.bounds.Visible(center,Airborne() ? 20.f : 12.f)) return;
+	if (!context.Seen(center) || !context.bounds.Visible(center,Airborne() ? 20.f : 12.f)) return;
 	const auto matrices = PartTransforms(context.interpolation);
 	const auto tint = TeamColor(team);
 	if (parts.motion.joint_count)

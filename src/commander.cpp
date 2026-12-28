@@ -18,9 +18,7 @@ unsigned Commander::OpeningTarget(const Mission& m, unsigned side) const
 {
 	// Raid a neighbouring start, even when the opposing colors move.
 	constexpr unsigned clockwise[]{3,2,0,1};
-	const auto& starts = m.map.starts;
-	const unsigned target = clockwise[starts[side]]^((doctrine+side)&1);
-	return unsigned(std::ranges::find(starts,target)-starts.begin());
+	return clockwise[m.map.starts[side]]^((doctrine+side)&1);
 }
 
 ArmyReport::ArmyReport(const Mission& m, unsigned side)
@@ -54,7 +52,8 @@ ArmyReport::ArmyReport(const Mission& m, unsigned side)
 		const auto at = u.Position();
 		if (i/Mission::teamSize!=side)
 		{
-			if ((u.tank ? !u.tank->Combat() : u.Actor().rank==Rank::Sweeper) || u.OutOfAmmo()) continue;
+			if (!m.vision[side].Visible(at)) continue;
+			if (u.tank ? !u.tank->Combat() : u.Actor().rank==Rank::Sweeper) continue;
 			const float range = GroundDistance(at,home);
 			if (u.tank && u.tank->Airborne())
 			{

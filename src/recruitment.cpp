@@ -24,16 +24,12 @@ static bool Available(const ProductionSite& site, const Strategy& plan, int spar
 		!site.Upgrading() && site.production<=float(plan.reaction)));
 }
 
-static bool FacingTowers(const Mission& m, const Commander& bot, int age)
+static bool FacingTowers(const Mission& m, const Commander& bot, unsigned side, int age)
 {
-	const int enemy = bot.rally.enemy;
-	if (enemy<0 || bot.rally.failures<2 || m.armies[unsigned(enemy)].eliminated) return false;
+	const int enemy = bot.rally.start;
+	if (enemy<0 || bot.rally.failures<2 || m.vision[side].bases[unsigned(enemy)].Vacant()) return false;
 	if (age<(m.difficulty==Difficulty::VeryEasy ? 420 : 210)) return false;
-	const auto home = m.map.Home(unsigned(enemy));
-	return std::ranges::any_of(m.buildings,[&](const Building& b) {
-		const auto delta = b.point-home;
-		return b.side==enemy && b.type==Structure::Tower && b.Ready() && dot(delta,delta)<75*75;
-	});
+	return m.vision[side].bases[unsigned(enemy)].tower>=0;
 }
 
 void TrainForces(Mission& m, Commander& bot, unsigned side, const Strategy& plan, ArmyReport& report, int age, int reserve)
@@ -53,7 +49,7 @@ void TrainForces(Mission& m, Commander& bot, unsigned side, const Strategy& plan
 	// the slowest commander can buy the real technology after seven minutes.
 	// Release any waiting funds when the rally expires or HQ is threatened.
 	if (attacking && report.fighters>=5 && !report.roles[unsigned(Rank::Mortar)] &&
-		force.HasBarracks() && FacingTowers(m,bot,age))
+		force.HasBarracks() && FacingTowers(m,bot,side,age))
 	{
 		const Recruitment mortar{.rank=Rank::Mortar};
 		const auto counter = report.upgrades ? mortar : Recruitment{.upgrade=true};

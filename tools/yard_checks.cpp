@@ -3,6 +3,7 @@
 #include "game.hpp"
 #include "commander_plan.hpp"
 #include "plastik.hpp"
+#include "spotter.hpp"
 #include "logistics.hpp"
 
 #include <SDL3/SDL.h>
@@ -64,6 +65,7 @@ static void Conquest(Game& game, bool mutual)
 	// The creek prevents building at the center of Hose.
 	for (unsigned side=0;side<4;++side)
 	{
+		Spotter scout(m,side,game.map.yard.Surface({}));
 		if (game.session.level==Battlefield::Hill)
 		{
 			const auto front = Front(game.map.Facing(side,0));
@@ -91,11 +93,20 @@ static void Conquest(Game& game, bool mutual)
 		game.MissionEvent(e);
 	};
 	game.SelectGroup(1,false);
-	click(2,SDL_BUTTON_LEFT);
-	assert(game.strategy.center==game.map.Headquarters(Team::Blue));
-	click(2,SDL_BUTTON_RIGHT);
 	const auto enemy = m.armies[2].Headquarters().building;
-	assert(m.roster[1].order.structure==int(enemy));
+	const auto old = game.strategy.center;
+	click(2,SDL_BUTTON_LEFT);
+	click(2,SDL_BUTTON_RIGHT);
+	assert(game.strategy.center==old && m.roster[1].order.structure<0);
+	{
+		Spotter scout(m,0,game.map.Home(2));
+		click(2,SDL_BUTTON_LEFT);
+		assert(game.strategy.center==game.map.Headquarters(Team::Blue));
+		click(2,SDL_BUTTON_RIGHT);
+		assert(m.roster[1].order.structure==int(enemy));
+	}
+	click(2,SDL_BUTTON_RIGHT);
+	assert(m.roster[1].order.structure<0); // Only a ground destination now.
 	m.DamageBuilding(enemy,60);
 	game.Draw();
 	m.ticks = 20*60*60-1;
@@ -201,6 +212,9 @@ static void Chart(Game& game)
 	press({-136,0,20},SDL_BUTTON_LEFT,false);
 	assert(!game.minimap.dragging && std::abs(game.strategy.center.x+136)<.01f);
 	const auto target = m.armies[1].Site(Facility::HQ).building;
+	command(m.buildings[target].point);
+	assert(m.roster[1].order.structure<0);
+	Spotter scout(m,0,m.map.Home(1));
 	command(m.buildings[target].point);
 	assert(m.roster[1].order.structure==int(target));
 	game.SelectGroup(256,false);
@@ -1003,11 +1017,18 @@ static void OpenGrid(Game& game)
 	ClickAt(game,site,SDL_BUTTON_RIGHT);
 	assert(game.placement==Game::Placement::None);
 	// Open cells anywhere, including the center and approach roads.
-	assert(m.CanBuild(1,{-14,0,106},Structure::Depot));
-	assert(m.CanBuild(0,game.map.yard.Surface({}),Structure::Wall));
+	assert(!m.CanBuild(1,{-14,0,106},Structure::Depot));
+	{
+		Spotter scout(m,0,game.map.yard.Surface({}));
+		assert(m.CanBuild(0,game.map.yard.Surface({}),Structure::Wall));
+	}
 	assert(m.CanBuild(0,{2,0,70},Structure::Wall));
 	assert(!m.CanBuild(0,{198,0,90},Structure::Barracks));
-	for (int side=0;side<4;++side) assert(m.CanBuild(side,site,Structure::Depot));
+	for (int side=0;side<4;++side)
+	{
+		Spotter scout(m,unsigned(side),site);
+		assert(m.CanBuild(side,site,Structure::Depot));
+	}
 
 	// Only the building price is needed. One reservation excludes all teams.
 	auto& budget = m.armies[0].plastik;
@@ -1018,10 +1039,14 @@ static void OpenGrid(Game& game)
 	ClickAt(game,site);
 	const int id = m.roster[4].work;
 	assert(id && !budget && m.projects.at(id).point==m.map.yard.Surface(site));
-	assert(!m.CanBuild(1,site,Structure::Depot));
+	{
+		Spotter scout(m,1,site);
+		assert(!m.CanBuild(1,site,Structure::Depot));
+	}
 	for (int i=0;i<1000 && m.projects.contains(id);++i) Step(game,1);
 	const auto& depot = m.buildings.back();
 	assert(depot.Ready() && depot.type==Structure::Depot && depot.point==m.map.yard.Surface(site));
+	Spotter scout(m,1,site);
 	assert(!m.CanBuild(1,site,Structure::Depot));
 	m.DamageBuilding(m.buildings.size()-1,100);
 	assert(m.CanBuild(1,site,Structure::Depot));
@@ -1771,6 +1796,7 @@ static void Foundations(Game& game)
 	// finished building, even while it is only partially visible.
 	auto& enemy = m.roster[Mission::teamSize+1];
 	enemy.soldier->character.respawn(at+Vec3{12,0,0});
+	m.UpdateVision();
 	game.Formation(1,{Action::Move,-1,int(index),2,at.x,at.z});
 	m.Act(Mission::teamSize+1);
 	assert(enemy.order.structure==int(index) && !m.map.shots.empty());
@@ -2091,7 +2117,8 @@ static void Gnomes(Game& game)
 		game.strategy.zoom = game.strategy.targetZoom = 45;
 		game.strategy.Orbit(.9f,-.3f);
 		const Vec3 hat = site.point+Vec3{std::sin(site.heading),15,std::cos(site.heading)};
-		assert(game.PickStock(game.Project(hat))==id);
+		Spotter scout(m,side,site.point+Vec3{12,0,0});
+		if (!side) assert(game.PickStock(game.Project(hat))==id);
 		if (!side)
 		{
 			game.SelectGroup(256,false);
@@ -2214,6 +2241,7 @@ static void PickupPriority(Game& game)
 	const auto pile = [&](int amount, Vec3 at) {
 		const int id = m.map.nextScrap--;
 		m.map.deposits.push_back({id,amount,m.map.yard.Surface(at),{}});
+		m.UpdateVision();
 		return id;
 	};
 
@@ -2259,6 +2287,7 @@ static void TopUp(Game& game)
 	auto& piles = m.map.deposits;
 	const auto pile = [&](int amount, Vec3 at) {
 		piles.push_back({m.map.nextScrap--,amount,m.map.yard.Surface(at),{}});
+		m.UpdateVision();
 		return piles.back().scrapId;
 	};
 	// Three small piles should take one trip. Only the last one has stock left.
@@ -3107,6 +3136,14 @@ static void SalvageAI(Game& game)
 	m.DamageBuilding(m.armies[2].Site(Facility::HQ).building,10000);
 	assert(m.armies[2].eliminated);
 
+	// Scout the abandoned base and keep a lookout on the hostile road.
+	// The truck must remember the PLASTIK once its scout has moved on.
+	m.UpdateVision();
+	assert(!m.vision[3].bases[game.map.starts[2]].Vacant());
+	{ Spotter scout(m,3,m.map.Home(2)); }
+	Spotter lookout(m,3,m.Ground({45,0,0}));
+	assert(m.vision[3].bases[game.map.starts[2]].Vacant());
+	assert(!m.vision[3].Visible(m.map.Home(2)));
 	// Wealthy commanders and player-owned trucks keep depot priority.
 	m.participants = 7;
 	assert(m.FindPickup(truck,false).id==crumb);
@@ -3848,6 +3885,9 @@ static void Perimeter(Game& game)
 	bank = budget;
 	auto& bot = m.commanders[0];
 	bot.nextBuild = m.ticks+60*60;
+	m.UpdateVision();
+	assert(!ArmyReport(m,0).flanks[1].air);
+	Spotter scout(m,0,{44,0,130});
 	bot.Update(m,0);
 	assert(m.projects.size()==1 && bank==budget-Cost(Structure::Turret));
 	const auto& gun = m.projects.begin()->second;
@@ -3885,6 +3925,8 @@ static void Encircled(Game& game, unsigned side, bool diagonal, bool hostile, bo
 	const auto home = game.map.Home(side);
 	const auto f = Front(game.map.Facing(side,0)), r = Front(game.map.Facing(side,1));
 	const auto owner = hostile ? side^1 : side;
+	std::optional<Spotter> scout;
+	if (hostile) scout.emplace(m,owner,home);
 	// Start with the nearby toys exhausted. A successful trip must
 	// collect outside and return through the new door.
 	for (auto& source : game.map.yard.resources)
@@ -3911,6 +3953,7 @@ static void Encircled(Game& game, unsigned side, bool diagonal, bool hostile, bo
 			m.Construct(owner,Structure::Wall,at,run.turns);
 		}
 	}
+	scout.reset();
 	m.RefreshRoutes();
 	auto& army = m.armies[side];
 	if (broke)
@@ -4140,6 +4183,7 @@ static void WallPatterns(Game& game)
 	assert(SuitableSite(m,block) && PreservesAccess(m,block));
 	bank -= 30;
 	m.map.Spill(block.point,30,{});
+	m.UpdateVision();
 	const auto stain = m.Stock(m.map.deposits.back().scrapId);
 	const auto lane = DepotLane(m.tracks,m.map.navigation,m.buildings[0],yard);
 	assert(lane && LoadingBay(m.tracks,lane->entry,stain,Access(Team::Green)));
@@ -4322,8 +4366,8 @@ static void Raid(Game& game)
 		balance.Check(m);
 		if (arrived && attacked && (m.armies[2].eliminated || m.armies[3].eliminated)) break;
 		if (!raid.units) continue;
-		assert(raid.enemy==2 || raid.enemy==3);
-		const auto target = game.map.Home(unsigned(raid.enemy));
+		assert(raid.start==2 || raid.start==3);
+		const auto target = game.map.yard.homes[unsigned(raid.start)];
 		for (unsigned slot=0;slot<Mission::teamSize;++slot)
 		{
 			if (!raid.units.Contains(unsigned(slot))) continue;
@@ -4750,7 +4794,7 @@ static void Starts(Game& game)
 		const auto home = map.Home(side);
 		const auto front = Front(map.Facing(side,0));
 		const auto enemy = m.commanders[side].OpeningTarget(m,side);
-		assert(enemy!=side && (map.starts[side]^1u)!=map.starts[enemy]);
+		assert(enemy!=map.starts[side] && (map.starts[side]^1u)!=enemy);
 		assert(dot(home,front)<0);
 		const auto& hq = m.buildings[m.armies[side].Headquarters().building];
 		assert(hq.point==map.Headquarters(Team(side)) && hq.facing==map.Facing(side,0));
@@ -4821,6 +4865,8 @@ static void TestRange(Game& game)
 		// full round trip to the original depot with cargo on the climb.
 		const int source = int(map.starts[side])*6+3;
 		assert(map.yard.resources[unsigned(source-1)].point.y==0);
+		{ Spotter scout(m,side,m.Stock(source).point); }
+		assert(m.KnownStock(side,source).amount && !m.vision[side].Visible(m.Stock(source).point));
 		m.Dispatch(side,1u<<3,source,int(side));
 	}
 	unsigned valley = 0;

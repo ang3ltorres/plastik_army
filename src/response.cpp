@@ -53,7 +53,12 @@ void Mission::ReportFire(const Shot& shot, Vec3 point, unsigned units, unsigned 
 	if (!direct && distance>std::min(shot.targetDistance,Spec(Rank::Sniper).reach)+2*cellSize) return;
 
 	const auto cell = [](float p) { return std::round(p/cellSize)*cellSize; };
-	const Vec3 source{cell(shot.origin.x),0,cell(shot.origin.z)};
+	// From the impact alone we can infer the incoming line, not how far
+	// the round travelled. Search the same bounded stretch for all shooters
+	// along that line. Even repeated hits do not reveal a hidden unit.
+	const auto back = shot.origin-point;
+	const float search = direct ? 120.f : 72.f;
+	const auto estimate = point+back*(search/distance);
 	using Source = Commander::Contact::Source;
 	const auto platform = shot.source.count==0 ? Source::Infantry : shot.source.count==1 ? Source::Emplacement :
 		shot.origin.y-map.yard.Surface(shot.origin).y>6 ? Source::Aircraft : Source::Vehicle;
@@ -62,13 +67,18 @@ void Mission::ReportFire(const Shot& shot, Vec3 point, unsigned units, unsigned 
 	{
 		const auto bit = 1u<<side;
 		if (!((sites|units)&bit) || side==unsigned(shot.team) || Human(side) || armies[side].eliminated) continue;
+		const bool observed = shot.witnesses & bit;
+		const int enemy = observed ? int(shot.team) : Commander::Contact::unknown;
+		const auto at = observed ? shot.origin : estimate;
+		const auto source = observed ? Vec3{cell(at.x),std::round(at.y),cell(at.z)} : at;
 		auto& bot = commanders[side];
 		auto& clue = bot.contact;
 		const auto home = map.Home(side);
 		const bool local = GroundDistance(point,home)<75;
 		const bool building = sites & bit;
 		const bool recent = clue.enemy>=0 && ticks-clue.last<8*60;
-		const bool repeated = recent && clue.enemy==int(shot.team) && GroundDistance(source,clue.origin)<=16;
+		const bool repeated = recent && ((clue.enemy==enemy && GroundDistance(source,clue.origin)<=16) ||
+			(observed && clue.enemy==Commander::Contact::unknown && clue.Near(enemy,source)));
 		if (!repeated)
 		{
 			// Finish responding to a serious attack before investigating a
@@ -77,16 +87,15 @@ void Mission::ReportFire(const Shot& shot, Vec3 point, unsigned units, unsigned 
 				(clue.home==local && clue.building && !building))) continue;
 			constexpr int delay[]{150,108,72,48,30};
 			clue = {};
-			clue.enemy = int(shot.team);
-			clue.ready = clue.next = ticks+delay[unsigned(difficulty)];
+			const int reaction = delay[unsigned(difficulty)];
+			clue.ready = clue.next = ticks+(direct && heavy && local ? reaction/2 : reaction);
 		}
-		// A second direct hit narrows the launch estimate to a navigation
-		// cell. It still describes the shot, never the shooter's live pose.
-		clue.origin = repeated && direct ? map.navigation.Position(map.navigation.Index(shot.origin)) : source;
-		clue.origin.y = std::round(shot.origin.y);
+		clue.enemy = enemy;
+		clue.origin = source;
 		clue.impact = point;
 		clue.last = ticks;
-		clue.source = platform;
+		clue.source = observed ? platform : shot.shell ? Source::Vehicle :
+			shot.weapon==Weapon::Missile ? Source::Aircraft : Source::Infantry;
 		clue.directLine = direct && building && !clue.Air() && !Spec(shot.weapon).gravity;
 		clue.until = ticks+(clue.Air() ? 8 : 25)*60;
 		clue.home |= local;
@@ -193,7 +202,8 @@ void Commander::Respond(Mission& m, unsigned side)
 	auto& clue = contact;
 	// Don't keep running at an empty firing position after winning the duel.
 	const bool quiet = clue.seen && m.ticks-std::max(clue.seen,clue.last)>=4*60;
-	if (clue.enemy<0 || quiet || m.ticks>=clue.until || m.armies[unsigned(clue.enemy)].eliminated)
+	if (clue.enemy<0 || quiet || m.ticks>=clue.until ||
+		(clue.enemy!=Contact::unknown && m.armies[unsigned(clue.enemy)].eliminated))
 	{
 		clue = {};
 		nextSquads = 0;
@@ -253,23 +263,30 @@ void Commander::Respond(Mission& m, unsigned side)
 		const auto flank = across*(sent==1 ? 10.f : sent==2 ? -10.f : 0.f);
 		auto goal = grid.NearestOpen(approach+flank,pass);
 		const float sight = CounterRange(u,clue);
+		const bool searching = clue.enemy==Contact::unknown || !m.vision[side].Visible(clue.origin);
 		const bool flying = u.tank && u.tank->Airborne();
 		const auto* last = previous.Assigned(slot);
 		// Anchor to the original post, not the position at the last poll.
 		// A real sniper can draw a patrol out, never across the entire map.
 		const auto post = last ? last->post : at;
 		const float patrol = cellSize*(clue.direct ? (u.tank ? 24.f : 18.f) : 8.f);
-		if (GroundDistance(post,clue.origin)>patrol+sight) continue;
+		if (!searching && GroundDistance(post,clue.origin)>patrol+sight) continue;
 		scratch.clear();
 		const PatrolRoutes routes{grid,pass,at,1.5f*patrol,scratch};
 		bool searched = false;
 		// The flanker heads toward cover. If it takes the lead, let it
 		// choose a firing position even when its weapon hasn't changed.
 		const bool promoted = !sent && last && last!=previous.guards.data();
-		if (last && !promoted && last->sight==sight && !grid.Blocked(unsigned(grid.Index(last->goal)),pass) &&
+		if (searching && !sent && !flying && clue.directLine && clue.Armored() && count>1 && sight>=100)
+		{
+			// One guard scouts forward. Keep the long-range weapon back
+			// on the incoming line, ready to exploit the spotter's sight.
+			goal = grid.NearestOpen(clue.impact+from*.3f,pass);
+		}
+		else if (last && !promoted && (sent || clue.seen || searching) && last->sight==sight && !grid.Blocked(unsigned(grid.Index(last->goal)),pass) &&
 			GroundDistance(at,last->goal)>1 && GroundDistance(last->goal,clue.origin)<=sight)
 			goal = last->goal;
-		else if (!sent && !clue.Air() && !clue.Gun() && !flying)
+		else if (!searching && !sent && !clue.Air() && !clue.Gun() && !flying)
 		{
 			searched = true;
 			if (auto lane = Lookout(m,routes,u,clue,sight,post,patrol)) goal = *lane;
@@ -279,7 +296,7 @@ void Commander::Respond(Mission& m, unsigned side)
 			goal = grid.NearestOpen(post+(goal-post)*((patrol-grid.step)/travel),pass);
 		if (!flying && !grid.ClearSegment(at,goal,pass) && routes.Distance(grid.Index(goal))>routes.limit)
 		{
-			if (searched) continue;
+			if (searching || searched) continue;
 			const auto lane = Lookout(m,routes,u,clue,sight,post,patrol);
 			if (!lane) continue;
 			goal = *lane;

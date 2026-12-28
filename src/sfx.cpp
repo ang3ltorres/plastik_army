@@ -121,6 +121,7 @@ void Game::PlayEvents()
 	float nearest = 95.f*95.f;
 	for (const auto& event : mission.sounds)
 	{
+		if (!mission.InView(event.point)) continue;
 		if (event.type==Mission::SoundEvent::Refill)
 		{
 			const auto offset = event.point-listener.eye;
@@ -136,7 +137,7 @@ void Game::PlayEvents()
 
 void Game::PlayImpact(const Impact& impact)
 {
-	if (Replaying() || !battlefield.enabled) return;
+	if (Replaying() || !battlefield.enabled || !mission.InView(impact.position)) return;
 	const auto listener = Listener();
 	if (impact.blast)
 		battlefield.Play(Soundscape::Blast,map.Physics(),listener,impact.position,mission.ticks);
@@ -147,10 +148,14 @@ void Game::PlayImpact(const Impact& impact)
 	}
 }
 
-void Game::AddShot(const Shot& shot)
+void Game::AddShot(Shot shot)
 {
+	// A scout arriving after launch cannot identify the gun retroactively.
+	// This must run on all peers, including muted clients and late joins.
+	for (unsigned side=0;side<mission.vision.size();++side)
+		if (mission.vision[side].Visible(shot.origin)) shot.witnesses |= std::uint8_t(1u<<side);
 	shot_effects.Add(shot);
-	if (Replaying() || !battlefield.enabled || shot.weapon==Weapon::Frag) return;
+	if (Replaying() || !battlefield.enabled || shot.weapon==Weapon::Frag || !mission.InView(shot.origin)) return;
 	using Bank = Soundscape;
 	const auto cue = shot.shell ? Bank::Cannon :
 		shot.weapon==Weapon::Bazooka || shot.weapon==Weapon::Missile ? Bank::Rocket : shot.weapon==Weapon::Mortar ? Bank::Mortar :

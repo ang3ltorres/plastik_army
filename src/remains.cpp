@@ -561,7 +561,7 @@ void Map::DrawDeposits(const DrawContext& context) const
 	for (const auto& chip : clumps)
 	{
 		const auto at = chip.previous+(chip.position-chip.previous)*context.interpolation;
-		if (!context.bounds.Visible(at,4)) continue;
+		if (!context.Seen(at) || !context.bounds.Visible(at,4)) continue;
 		const float angle = chip.spin*(float(chip.age)-1+context.interpolation)/Remains::rate;
 		const float s = chip.size;
 		const auto pose = translation(at)*rotation_y(angle)*rotation_x(angle*1.4f)*
@@ -571,6 +571,7 @@ void Map::DrawDeposits(const DrawContext& context) const
 	}
 	for (const auto& pool : deposits)
 	{
+		if (!context.Seen(pool.origin)) continue;
 		const float size = pool.Width();
 		const auto point = pool.origin + Vec3{0,.04f,0};
 		if (!context.bounds.Visible(point,size*2)) continue;
@@ -642,12 +643,15 @@ void Map::Step(std::span<const std::unique_ptr<Player>> pilots)
 
 void Remains::Draw(const Map& map, const DrawContext& context) const
 {
+	// Reject the wreck before interpolating every joint and attachment.
+	const auto root = Pose(0,context.interpolation);
+	if (!context.Seen(Offset(root))) return;
 	if (!vehicle && !building)
 	{
 		const auto& uniform = map.soldier.uniforms[unsigned(rank)];
 		std::array<Mat4,10> palette;
 		// Follow the actual physics root. A body can land far from its spawn.
-		palette[0] = Pose(0,context.interpolation);
+		palette[0] = root;
 		if (!context.bounds.Visible(Offset(palette[0]),6)) return;
 		for (unsigned i=1; i<palette.size(); ++i) palette[i] = Pose(i,context.interpolation);
 		uniform.DrawPose(context,{},tint,palette,Dissolve());

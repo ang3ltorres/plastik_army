@@ -12,7 +12,7 @@
 #include <stdexcept>
 
 using Event = simplegl::NetworkEvent;
-static constexpr unsigned protocol = 0x434e5142;
+static constexpr unsigned protocol = 0x434e5143;
 static constexpr unsigned maxTick = std::numeric_limits<int>::max()-60*60;
 
 // Same-build Linux LAN. Fixed-width, padding-free records, never pointers,
@@ -225,12 +225,30 @@ static unsigned Checksum(const Game& game)
 	add(unsigned(m.difficulty));
 	add(unsigned(game.session.level));
 	for (auto start : game.map.starts) add(start);
+	// Fog is reconstructed during replay, never transmitted per frame.
+	// Check knowledge as well as the world before a stale report can
+	// change a squad order or send a truck to a different deposit.
+	for (const auto& sight : m.vision)
+	{
+		for (const auto* grid : {&sight.current,&sight.explored})
+			for (const auto bits : *grid) { add(unsigned(bits)); add(unsigned(bits>>32)); }
+		for (const auto& base : sight.bases)
+		{
+			add(unsigned(base.team)); add(unsigned(base.health)); add(unsigned(base.tower));
+		}
+		for (int amount : sight.stock) add(unsigned(amount));
+		add(unsigned(sight.salvage.size()));
+		for (const auto& pile : sight.salvage)
+		{
+			add(unsigned(pile.scrapId)); add(unsigned(pile.worth)); point(pile.origin);
+		}
+	}
 	// A stray can remain live across several checksum intervals. Catch
 	// divergent rounds before an impact changes a commander's decisions.
 	add(unsigned(game.shot_effects.projectiles.size()));
 	for (const auto& p : game.shot_effects.projectiles)
 	{
-		add(unsigned(p.control)); add(unsigned(p.weapon)); add(unsigned(p.team)); add(p.shell);
+		add(unsigned(p.control)); add(unsigned(p.weapon)); add(unsigned(p.team)); add(p.shell); add(p.witnesses);
 		point(p.origin); point(p.position); point(p.direction);
 		add(std::bit_cast<unsigned>(p.remaining));
 		add(std::bit_cast<unsigned>(p.targetDistance));
@@ -239,7 +257,7 @@ static unsigned Checksum(const Game& game)
 	}
 	for (const auto& bot : m.commanders)
 	{
-		mask(bot.raid.units); add(unsigned(bot.raid.enemy));
+		mask(bot.raid.units); add(unsigned(bot.raid.start));
 		mask(bot.raid.strikers); add(unsigned(bot.raid.depot)); add(unsigned(bot.raid.rejoin));
 		add(unsigned(bot.raid.gather)); add(unsigned(bot.raid.end)); add(unsigned(bot.raid.next));
 		add(unsigned(bot.raid.strength)); add(unsigned(bot.raid.initialHealth));
@@ -248,7 +266,7 @@ static unsigned Checksum(const Game& game)
 			add(unsigned(post.depot)); mask(post.units);
 		}
 		add(unsigned(bot.rally.minimum)); add(unsigned(bot.rally.until));
-		add(unsigned(bot.rally.failures)); add(unsigned(bot.rally.enemy)); add(unsigned(bot.rally.road));
+		add(unsigned(bot.rally.failures)); add(unsigned(bot.rally.start)); add(unsigned(bot.rally.road));
 		add(unsigned(bot.watch.holdUntil)); add(unsigned(bot.watch.coverUntil));
 		add(bot.watch.flank); add(bot.watch.air);
 		const auto& report = bot.contact;

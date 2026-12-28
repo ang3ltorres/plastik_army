@@ -14,7 +14,8 @@ static ExitPlan FindExit(Mission& m, unsigned side, bool allowDoor, bool allowSh
 	const auto home = m.map.Home(side);
 	const auto front = Front(m.map.Facing(side,0));
 	const auto nearby = [&](const Building& b) {
-		return b.health && (b.type==Structure::Wall || (b.door && unsigned(b.side)!=side)) &&
+		return b.health && (unsigned(b.side)==side || m.vision[side].Visible(b.point)) &&
+			(b.type==Structure::Wall || (b.door && unsigned(b.side)!=side)) &&
 			dot(b.point-home,b.point-home)<96*96;
 	};
 	if (std::ranges::none_of(m.buildings,nearby)) return {};

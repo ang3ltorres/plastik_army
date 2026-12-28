@@ -67,8 +67,9 @@ int Game::Pick(Vec2 p, int side) const
 	{
 		if ((unsigned(i/Mission::teamSize)!=mission.Side())!=bool(side)) continue;
 		const auto& member = mission.roster[unsigned(i)];
-		if (!member.Alive()) continue;
+		if (!member.Alive() || member.Passenger()) continue;
 		const auto point = member.Position();
+		if (side && !mission.InView(point)) continue;
 		const auto pos = Project(point);
 		const auto scale = strategy.Scale(point);
 		const float d = std::hypot(p.x-pos.x,p.y-pos.y+4)/std::max(12.f,(member.tank ? member.tank->spec.clearance : 1.2f)*scale);
@@ -96,12 +97,12 @@ int Game::PickStock(Vec2 cursor) const
 	for (unsigned i=0;i<map.yard.resources.size();++i)
 	{
 		const auto& site = map.yard.resources[i];
-		if (!site.remaining) continue;
+		if (!site.remaining || !mission.InView(site.shape.center)) continue;
 		if (body==site.body) return int(i+1);
 		test(int(i+1),site.shape.center,std::max(site.shape.half.x,site.shape.half.z));
 	}
 	for (const auto& scrap : map.deposits)
-		test(scrap.scrapId,scrap.origin,scrap.Width()*.55f);
+		if (mission.InView(scrap.origin)) test(scrap.scrapId,scrap.origin,scrap.Width()*.55f);
 	return found;
 }
 
@@ -323,6 +324,7 @@ std::optional<std::size_t> Game::PickBuilding(Vec2 cursor, bool enemy) const
 	{
 		const auto& b = mission.buildings[i];
 		if (!b.health || (enemy ? b.side==int(mission.Side()) : b.side!=int(mission.Side()) || b.project || b.Production())) continue;
+		if (enemy && !mission.InView(b.point)) continue;
 		// Reject a miss against the two camera planes through the cursor
 		// before projecting eight corners. Enclose the footprint and roof,
 		// including the two UI pixels of padding around BuildingBox.
@@ -855,6 +857,11 @@ bool Game::MissionEvent(const SDL_Event& event)
 		{
 			if (!Contains(HQBox(side,Width()),mouse)) continue;
 			const auto& hq = m.armies[side].Headquarters();
+			if (m.Viewer() && !m.Viewer()->Explored(hq.point))
+			{
+				m.Notify("Scout this HQ first");
+				return true;
+			}
 			if (event.button.button==SDL_BUTTON_LEFT)
 			{
 				strategy.Stop();
@@ -866,7 +873,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 				factories.empty() && !selectedBuilding && !selectedProject)
 			{
 				patrolOrder = false;
-				OrderAt(hq.point,-1,int(hq.building));
+				OrderAt(hq.point,-1,m.InView(hq.point) ? int(hq.building) : -1);
 			}
 			break;
 		}

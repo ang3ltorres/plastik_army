@@ -18,7 +18,9 @@ struct Commander
 	struct Raid
 	{
 		UnitMask units{};
-		int enemy = -1, gather{}, end{}, next{};
+		// The destination is an authored starting position. Its color
+		// and defenses are discovered by the advancing column.
+		int start = -1, gather{}, end{}, next{};
 		int strength{}, initialHealth{};
 		// A small part of this wave may peel off once to cut a supply line.
 		UnitMask strikers{};
@@ -35,7 +37,7 @@ struct Commander
 	std::array<Post,maxPosts> posts{};
 	struct Rally
 	{
-		int minimum{}, until{}, failures{}, enemy = -1;
+		int minimum{}, until{}, failures{}, start = -1;
 		int road = -1; // Last approach via a fallen base. Negative means direct.
 		bool Active(int ticks) const { return ticks<until; }
 	} rally;
@@ -47,10 +49,11 @@ struct Commander
 		bool Holding(int ticks) const { return ticks<holdUntil; }
 		bool Recent(int ticks) const { return ticks<coverUntil; }
 	} watch;
-	// A report describes a firing position at launch. It never follows
-	// a moving enemy or keeps a pointer into a reusable roster slot.
+	// Incoming fire from the dark gives a bearing, never a live enemy
+	// position. Only an observer can identify the firer and narrow it down.
 	struct Contact
 	{
+		static constexpr int unknown = 4;
 		simplegl::Vec3 origin{}, impact{};
 		int enemy = -1, hits{}, last{}, seen{}, ready{}, until{}, next{};
 		enum class Source { Infantry, Vehicle, Aircraft, Emplacement };
@@ -77,6 +80,14 @@ struct Commander
 		}
 		bool Near(int team, simplegl::Vec3 point) const
 		{
+			if (enemy==unknown)
+			{
+				const auto line = origin-impact, d = point-impact;
+				const auto along = line.x*d.x+line.z*d.z;
+				const auto cross = line.x*d.z-line.z*d.x;
+				const auto length2 = line.x*line.x+line.z*line.z;
+				return along>0 && along*along<180*180*length2 && cross*cross<12*12*length2;
+			}
 			const auto d = point-origin;
 			const float radius = Gun() ? 8.f : Air() ? 16.f : 10.f;
 			return team==enemy && d.x*d.x+d.z*d.z<radius*radius;

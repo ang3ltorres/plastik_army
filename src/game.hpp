@@ -81,7 +81,7 @@ public:
 	void PlayEvents();
 	void Acknowledge(const Command& command);
 	void PlayImpact(const Impact& impact);
-	void AddShot(const Shot& shot);
+	void AddShot(Shot shot);
 	[[nodiscard]] PlayerView Camera(float interpolation) const;
 
 	void MissionStep(float dt);
@@ -172,6 +172,7 @@ public:
 	Map map;
 	std::vector<MeshGroup> unitGroups, wallGroups;
 	Minimap minimap;
+	FogLayer fogLayer;
 	Mission mission;
 	HudFont& label;
 	HudFont& hud_font;

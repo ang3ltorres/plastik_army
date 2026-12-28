@@ -34,8 +34,8 @@ static void SurveyOutpost(Mission& m, unsigned index, const ArmyReport& report,
 	Vec3 target{};
 	for (unsigned enemy=0;enemy<m.armies.size();++enemy)
 	{
-		if (enemy==side || m.armies[enemy].eliminated) continue;
-		const auto rival = m.map.Home(enemy);
+		if (enemy==m.map.starts[side] || m.vision[side].bases[enemy].Vacant()) continue;
+		const auto rival = m.map.yard.homes[enemy];
 		const float range = GroundDistance(rival,at);
 		if (range<distance) { target = rival; distance = range; }
 	}
@@ -51,7 +51,7 @@ static void SurveyOutpost(Mission& m, unsigned index, const ArmyReport& report,
 		if (!b.Ready()) continue;
 		if (b.side!=depot.side)
 		{
-			if (const auto* gun = Defense(b.type); gun && GroundDistance(at,b.point)<gun->range+18) return;
+			if (const auto* gun = Defense(b.type); gun && m.vision[side].Visible(b.point) && GroundDistance(at,b.point)<gun->range+18) return;
 			continue;
 		}
 		if (GroundDistance(at,b.point)>36) continue;
@@ -73,6 +73,7 @@ static void SurveyOutpost(Mission& m, unsigned index, const ArmyReport& report,
 		const float range = GroundDistance(u.Position(),at);
 		if (i/Mission::teamSize!=side)
 		{
+			if (!m.vision[side].Visible(u.Position())) continue;
 			if (range<52 && (u.tank ? u.tank->Combat() : u.Actor().rank!=Rank::Sweeper)) return;
 			aircraft |= range<115 && u.tank && u.tank->Airborne();
 			continue;
@@ -100,7 +101,7 @@ static void SurveyOutpost(Mission& m, unsigned index, const ArmyReport& report,
 	const auto lane = DepotLane(m.tracks,m.map.navigation,depot,m.roster[worker].Position());
 	if (!lane || lane->entry==lane->exit) return;
 	int stock = 0;
-	ForEachPickup(m,[&](Pickup source) {
+	ForEachPickup(m,side,[&](Pickup source) {
 		if (stock<500 && source.Distance(at)<68 &&
 			LoadingBay(m.tracks,lane->entry,source,Access(Team(side)),int(90/m.tracks.step))) stock += source.amount;
 	});

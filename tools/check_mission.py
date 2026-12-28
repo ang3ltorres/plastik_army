@@ -18,7 +18,7 @@ def link(source):
     includes = next(line.split("=", 1)[1] for line in flags if line.startswith("CXX_INCLUDES"))
     args[args.index("CMakeFiles/plastik_army.dir/src/main.cpp.o")] = str(root / f"tools/{source}.cpp")
     if source == "sim":
-        args[1:1] = [str(root / "tools" / name) for name in ("yard_checks.cpp", "commander_checks.cpp")]
+        args[1:1] = [str(root / "tools" / name) for name in ("yard_checks.cpp", "commander_checks.cpp", "vision_checks.cpp")]
     elif source == "benchmark":
         args.append("-Wl,--wrap=SDL_CreateWindow,--wrap=SDL_GL_SwapWindow")
     args[args.index("-o") + 1] = output
@@ -29,7 +29,7 @@ def link(source):
 if __name__ == "__main__":
     binary = link("sim")
     if sys.argv[1:] == ["all"]:
-        modes = ("core starts camera controls debug teams boarding clinic speed debugbuild colors crew shop manual sights missiles crossfire defenses tower siege arsenal "
+        modes = ("fog sight intel fogcombat fogdraw core starts camera controls debug teams boarding clinic speed debugbuild colors crew shop manual sights missiles crossfire defenses tower siege arsenal "
                  "formation traffic squads limits destruction blast demolition full conquest draw hose range gnomes pursuit routes minimap walls joins doors grid builders repair autobuild tents retreat ammo clearance factories groups exits foundations conservation clumps bounds salvage lines hauling extraction priority topup machinery passages lane ramps driving contacts depots spill "
                  "salvageai outpost salvagepost sealedstock twocrews recovery rescue blackout damageddepot reserve dualloss lostroute lostconvoy lostcolumn lasttruck convoy breach rearm soldiers specialists scorch workshop dumdum mines medic care expansion perimeter flanks towercover wallpatterns encircled diamond blockade breakout shortcut raid repulse breakthrough siegeresponse bombard west east "
                  "ambush relocate ridgeline hulldown convoystray sandbags shelter recall reports overwatch fieldworks garrison interdict forwardbase scrapbase guncover motors recoil arcs effects audio")

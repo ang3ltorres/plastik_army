@@ -74,7 +74,10 @@ struct ShotTargets
 simplegl::Vec3 Shot::AimPoint(Mission& mission) const
 {
 	const auto ray = direction*Range(mission.map.yard.extent);
-	return origin+ray*ShotTargets(mission).Trace(*this,origin,ray).value_or(1.f);
+	const auto target = origin+ray*ShotTargets(mission).Trace(*this,origin,ray).value_or(1.f);
+	// Don't let a reticle or automatic ballistic solution range an unseen
+	// enemy. Physical rounds still collide along their entire flight.
+	return mission.vision[unsigned(team)].Visible(target) ? target : origin+ray;
 }
 
 // Integrate displacement exactly over the segment and update the tangent.

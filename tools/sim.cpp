@@ -1,6 +1,7 @@
 // Exercise the real fixed-step loop with no render pacing. See docs/TESTING.md.
 #include "game.hpp"
 #include "plastik.hpp"
+#include "spotter.hpp"
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <cassert>
@@ -12,6 +13,7 @@
 
 bool YardCheck(Game& game, std::string_view name);
 bool CommanderCheck(Game& game, std::string_view name);
+bool VisionCheck(Game& game, std::string_view name);
 
 static void checks(Game& game)
 {
@@ -277,13 +279,17 @@ static void demolition(Game& game)
 	select({-22,0,78});
 	assert(game.selectedBuilding);
 	game.MissionEvent(del);
-	assert(force.depotsBuilt==4 && m.CanBuild(1,{-22,0,78},Structure::Depot));
+	{
+		Spotter scout(m,1,{20,0,90});
+		assert(force.depotsBuilt==4 && m.CanBuild(1,{-22,0,78},Structure::Depot));
+	}
 	assert(!m.CanBuild(0,extra,Structure::Depot));
 	// A distant AI unit has no infantry target and attacks the depot.
 	auto& attacker = m.roster[Mission::teamSize+1];
 	m.roster[0].soldier->character.respawn({-6,0,146});
 	attacker.soldier->character.respawn({19,0,90});
 	attacker.order = {attacker.Position()};
+	m.UpdateVision();
 	auto& target = m.buildings.back();
 	const auto before = target.health;
 	for (int i=0;i<20;++i) game.MissionStep(1.f/60);
@@ -595,6 +601,7 @@ static void vehicleSights(Game& game)
 			assert(shot);
 			const auto target = shot->origin+shot->direction*distance;
 			const auto box = game.map.physics.add_kinematic_box(target,{.5f,.5f,.5f});
+			Spotter scout(m,0,target+simplegl::Vec3{0,0,15});
 			const auto predicted = game.VehicleRay().AimPoint(m);
 			game.Draw();
 			ShotEffects test;
@@ -719,6 +726,7 @@ static void tower(Game& game)
 		tank.cooldown = 0;
 		m.map.UpdateCollisions();
 		m.map.shots.clear();
+		m.UpdateVision();
 		m.Act(id);
 		assert(m.map.shots.size()==unsigned(tankFires));
 		m.map.shots.clear();
@@ -818,6 +826,7 @@ static void siege(Game& game)
 	m.Construct(1,Structure::Turret,{0,0,-92});
 	const auto gun = m.buildings.size()-1;
 	m.RefreshRoutes();
+	m.UpdateVision();
 	assert(m.Build(0,site,Structure::Barracks,false,1ULL<<4));
 	builder.tank->patrol.position = builder.order.goal;
 	for (int i=0;i<210;++i) m.Work();
@@ -1580,6 +1589,7 @@ static void crossfire(Game& game)
 	auto& distant = m.roster[2*Mission::teamSize+1].Actor();
 	grunt.character.respawn({-170,45,20});
 	bait.character.respawn({-140,45,20});
+	m.UpdateVision();
 	game.Formation(0,{Action::Move,Mission::teamSize+1,-1,2});
 	m.Act(1);
 	assert(m.map.shots.size()==1);
@@ -2150,7 +2160,7 @@ static void PrintArmy(const Mission& m, unsigned side, bool csv, std::vector<Dep
 			"%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",
 			m.ticks,side,army.eliminated,army.strength,army.trained,army.plastik,army.delivered,army.trips,army.kills,health,
 			lines[0],upgrades[0],lines[1],upgrades[1],lines[2],busy,defenses,trucks,halftracks,robots,scorch,aircraft,walls,doors,
-			army.depotsBuilt,army.builders,army.recycled,bot.raid.units.Count(),bot.raid.enemy,outposts,remote,
+			army.depotsBuilt,army.builders,army.recycled,bot.raid.units.Count(),bot.raid.start,outposts,remote,
 			bot.raid.units ? bot.rally.road : -1,int(bot.rally.Active(m.ticks)),int(bot.watch.Holding(m.ticks)),
 			fieldGuns,fieldLines,training,supplies,
 			coverage.working,coverage.armed,coverage.walled,coverage.staffed,coverage.combined,bot.raid.strikers.Count());
@@ -2177,7 +2187,7 @@ int main(int argc, char** argv)
 	GameSession session({},true);
 	session.level = level;
 	const std::string_view scenario = argc>1 ? argv[1] : "core";
-	if (scenario=="interdict" || scenario=="garrison" || scenario=="fieldworks" || scenario=="squads") session.level = Battlefield::Range;
+	if (scenario=="fogcombat" || scenario=="interdict" || scenario=="garrison" || scenario=="fieldworks" || scenario=="squads") session.level = Battlefield::Range;
 	if (scenario=="hose" || scenario=="range")
 	{
 		session.level = Battlefield::Hill;
@@ -2209,7 +2219,7 @@ int main(int argc, char** argv)
 		checks(game);
 		return 0;
 	}
-	if (YardCheck(game,argv[1]) || CommanderCheck(game,argv[1])) return 0;
+	if (VisionCheck(game,argv[1]) || YardCheck(game,argv[1]) || CommanderCheck(game,argv[1])) return 0;
 	if (std::string_view(argv[1])=="tower") { tower(game); return 0; }
 	if (std::string_view(argv[1])=="siege") { siege(game); return 0; }
 	if (std::string_view(argv[1])=="defenses") { defenses(game); return 0; }

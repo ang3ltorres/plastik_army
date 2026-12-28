@@ -136,6 +136,8 @@ Mission::Mission(Map& world, unsigned count) :
 		const auto start = Ground(map.Home(side)-Front(map.Facing(side,1))*8,true);
 		Deploy(side,{VehicleKind::Truck},start,start);
 	}
+	for (auto& sight : vision) sight.Initialize(int(map.yard.extent));
+	UpdateVision();
 	noticeTime = 0;
 }
 
@@ -781,7 +783,7 @@ struct Mission::Targets
 			for (int i=0;i<int(mission.roster.size());++i)
 			{
 				const auto& enemy = mission.roster[unsigned(i)];
-				if (i/teamSize==side || !enemy.Alive() || enemy.Passenger()) continue;
+				if (i/teamSize==side || !mission.Spotted(unsigned(side),enemy)) continue;
 				entries[count++] = {i,AimPoint(enemy)};
 			}
 		}
@@ -808,7 +810,8 @@ void Mission::Act(int index, Targets& targets)
 	auto service = member.ServiceGoal();
 	if (!service && !tank && !member.order.hold) service = member.boardGoal;
 	Order detour{service.value_or(feet)};
-	auto& contact = commanders[unsigned(index/teamSize)].contact;
+	const auto side = unsigned(index/teamSize);
+	auto& contact = commanders[side].contact;
 	const auto* assigned = contact.Assigned(index%teamSize);
 	if (!tank && unit.rank==Rank::Sarge && !Captain(index) && !assigned &&
 		!service && unit.equipped_weapon!=Weapon::Sidearm) unit.Equip(Weapon::Sidearm);
@@ -869,7 +872,7 @@ void Mission::Act(int index, Targets& targets)
 		if (!b.health || b.side==index/teamSize) return false;
 		if (std::abs(eye.x-b.point.x)>best || std::abs(eye.z-b.point.z)>best) return false;
 		const float range = Range(eye,b.point);
-		if (range>best || range<.2f) return false;
+		if (range>best || range<.2f || !vision[side].Visible(b.point)) return false;
 		if (bombard) aim = BuildingAim(eye,b);
 		else if (!b.VisibleFrom(map,eye,excluded,aim)) return false;
 		best = range;
@@ -901,7 +904,7 @@ void Mission::Act(int index, Targets& targets)
 	// A warning narrows the search to the launch area. The observer must
 	// reacquire a visible target there. Leaving that patch breaks contact.
 	bool spotted = false;
-	if (guard && Range(eye,contact.origin)<guard->sight+16)
+	if (guard && (contact.enemy==Commander::Contact::unknown || Range(eye,contact.origin)<guard->sight+16))
 	{
 		best = guard->sight;
 		if (contact.Gun())
@@ -925,15 +928,20 @@ void Mission::Act(int index, Targets& targets)
 				if (visible(i,rival.Position()+Vec3{0,height,0})) spotted = true;
 			}
 		}
-		if (spotted) contact.seen = ticks;
+		if (spotted)
+		{
+			contact.seen = ticks;
+			if (contact.enemy==Commander::Contact::unknown && movingTarget)
+			{
+				contact.origin = eye+aim;
+				contact.enemy = int(movingTarget->soldier->team);
+				using Source = Commander::Contact::Source;
+				contact.source = !movingTarget->tank ? Source::Infantry :
+					movingTarget->tank->Airborne() ? Source::Aircraft : Source::Vehicle;
+			}
+		}
 		else best = reach;
 	}
-	if (order.structure>=0)
-	{
-		const auto& structure = buildings[unsigned(order.structure)];
-		if (!structure.health || structure.side==index/teamSize) order.structure = -1;
-	}
-	if (order.focus>=0 && !roster[unsigned(order.focus)].Alive()) order.focus = -1;
 	// A designated mortar target can be behind cover. FireRifle solves
 	// the high arc and the shell still collides along its entire path.
 	const bool firing = !order.clearing && order.structure>=0 &&
@@ -1101,7 +1109,7 @@ static Vec3 TrackMobileThreat(const Mission& mission, const Building& b, const C
 	Vec3 aim{};
 	for (const auto& enemy : mission.roster)
 	{
-		if (!enemy.Alive() || enemy.Passenger() || int(enemy.soldier->team)==b.side) continue;
+		if (!mission.Spotted(unsigned(b.side),enemy)) continue;
 		const auto* vehicle = enemy.tank;
 		const auto position = enemy.Position();
 		if (antiAir != (vehicle && vehicle->Airborne() && position.y-map.yard.Surface(position).y>1.f)) continue;
@@ -1145,7 +1153,7 @@ void Mission::Defend(Building& b)
 	float best = contact.Gun() && contact.Warns(ticks,b.point) ? 4*scan : scan;
 	Vec3 aim{};
 	const auto acquire = [&](const Building& site) {
-		if (!site.health || site.side==b.side) return;
+		if (!Spotted(unsigned(b.side),site)) return;
 		const auto delta = site.point-eye;
 		const float distance = delta.x*delta.x+delta.z*delta.z;
 		if (distance>best || (distance>scan && !(Defense(site.type) && contact.Near(site.side,site.point))) ||
@@ -1157,7 +1165,7 @@ void Mission::Defend(Building& b)
 	if (b.fireTarget>=0)
 	{
 		const auto& site = buildings[unsigned(b.fireTarget)];
-		if (!site.health || site.side==b.side) b.fireTarget = -1;
+		if (!Spotted(unsigned(b.side),site)) b.fireTarget = -1;
 		else acquire(site);
 	}
 	if (aim==Vec3{}) aim = TrackMobileThreat(*this,b,contact);
@@ -1178,10 +1186,13 @@ void Mission::Tick(float dt)
 	++ticks;
 	noticeTime -= dt;
 	map.shots.clear();
+	UpdateVision();
 	UpdateDoors();
 	for (auto& building : buildings)
 	{
 		if (!building.Ready()) continue;
+		if (building.fireTarget>=0 && !Spotted(unsigned(building.side),buildings[unsigned(building.fireTarget)]))
+			building.fireTarget = -1;
 		if (building.gunner) Operate(building);
 		else if (const auto* spec = Defense(building.type); spec && ticks>=building.nextShot &&
 			(ticks+int(building.body))%spec->interval==0) Defend(building);
@@ -1241,6 +1252,11 @@ void Mission::Tick(float dt)
 		// Keep the original task through a short detour. A guard whose
 		// post became a building stays outside instead of walking back in.
 		auto& order = member.order;
+		// Lose the lock immediately, even during a reload, a supply trip or
+		// a skipped decision tick. The last known ground order still stands.
+		const auto side = unsigned(i/teamSize);
+		if (order.structure>=0 && !Spotted(side,buildings[unsigned(order.structure)])) order.structure = -1;
+		if (order.focus>=0 && !Spotted(side,roster[unsigned(order.focus)])) order.focus = -1;
 		if (order.clearing)
 		{
 			const auto it = projects.find(order.clearing);

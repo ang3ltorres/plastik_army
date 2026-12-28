@@ -136,7 +136,7 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 	EffectBatch<> embers{scene,art.ember,Blend::additive}, shocks{scene,art.shock,Blend::additive};
 	const auto billboard = [&](EffectBatch<>& batch, Vec3 point, float radius, Color tint) {
 		const auto axis = point-context.eye;
-		if (!tint.a || dot(axis,axis)<.16f) return;
+		if (!tint.a || !context.Seen(point) || dot(axis,axis)<.16f) return;
 		auto frame = vp*FacingAlong(point,axis);
 		// Scale the right and up columns of the billboard in clip space.
 		for (unsigned i=0;i<8;++i) frame.values[i] *= radius;
@@ -148,7 +148,7 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 	};
 	EffectBatch<> craters{scene,art.crater,Blend::alpha};
 	for (const auto& mark : marks)
-		if (mark.life>0 && context.bounds.Visible(mark.point,mark.radius))
+		if (mark.life>0 && context.Seen(mark.point) && context.bounds.Visible(mark.point,mark.radius))
 			ground(craters,mark.point,mark.radius,Opacity({255,255,255},mark.life/6));
 	craters.Flush();
 
@@ -158,7 +158,7 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 	std::array<Puff,512> smoke;
 	std::size_t count = 0;
 	const auto puff = [&](Vec3 p,float size,Color tint) {
-		if (count==smoke.size() || !tint.a) return;
+		if (count==smoke.size() || !tint.a || !context.Seen(p)) return;
 		smoke[count++] = {p,size,dot(p-context.eye,p-context.eye),tint};
 	};
 	const auto head = [&](const Projectile& p) {
@@ -167,6 +167,7 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 	for (const auto& p : projectiles)
 	{
 		const auto point = head(p);
+		if (!context.Seen(point)) continue;
 		const auto delta = point-context.eye;
 		const float distance = std::sqrt(dot(delta,delta));
 		if (distance<(p.source.count ? 3.5f : .85f)) continue;
@@ -209,7 +210,7 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 	for (const auto& fx : bursts)
 	{
 		const auto [point,r,kind,source] = fx.blast;
-		if (r<=0 || fx.age<.09f || !context.bounds.Visible(point,r*3)) continue;
+		if (r<=0 || fx.age<.09f || !context.Seen(point) || !context.bounds.Visible(point,r*3)) continue;
 		const float t = fx.age*(1.55f/fx.blast.Lifetime());
 		for (int i=0;i<4;++i)
 		{
@@ -230,6 +231,7 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 	for (const auto& p : projectiles)
 	{
 		const auto point = head(p);
+		if (!context.Seen(point)) continue;
 		const auto delta = point-context.eye;
 		const float d2 = dot(delta,delta);
 		if (d2<(p.source.count ? 14.f : 1.5f)) continue;
@@ -249,6 +251,7 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 				return point-p.direction*back-Vec3{0,drop,0};
 			};
 			const auto base = plume(span), end = plume(0);
+			if (!context.Seen(base)) continue;
 			const auto beam = end-base;
 			auto side = cross(beam,base-context.eye);
 			const float width = (close ? .34f : 1.f)*std::lerp(.44f,flame.radius*.75f,travel/flame.range);
@@ -271,7 +274,7 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 	{
 		const auto [point,r,kind,source] = fx.blast;
 		const float t = fx.age;
-		if (r<=0 || !context.bounds.Visible(point,r*3)) continue;
+		if (r<=0 || !context.Seen(point) || !context.bounds.Visible(point,r*3)) continue;
 		const bool impact = kind==Explosion::Impact;
 		const bool large = kind==Explosion::Building || kind==Explosion::Demolition;
 		const float duration = impact ? .83f : fx.blast.Lifetime();

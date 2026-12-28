@@ -4,6 +4,7 @@
 #include "commander.hpp"
 #include "driving.hpp"
 #include "walls.hpp"
+#include "vision.hpp"
 #include <algorithm>
 #include <cstdint>
 #include <deque>
@@ -204,6 +205,23 @@ struct Pickup
 	int id{}, amount{};
 	simplegl::Vec3 point{}, half{};
 	float Distance(simplegl::Vec3 from) const;
+};
+
+// Static starts are part of the map. Their occupants are unknown until
+// scouted. Pickups also keep their last observed amount while out of sight.
+struct TeamVision : Vision
+{
+	struct Base
+	{
+		int team = -1;
+		int health = 150;
+		int tower = -1; // Last confirmed tower near this start.
+		bool Vacant() const { return health==0; }
+	};
+	std::array<Base,4> bases{};
+	std::vector<int> stock;
+	std::vector<Deposit> salvage, scratch;
+	void Observe(const Map& map);
 };
 
 struct Mine
@@ -419,6 +437,22 @@ struct Mission
 	bool SendToRepair(SquadMember& worker, int index);
 	void Repair(SquadMember& worker);
 	std::array<Force,4> armies{};
+	std::array<TeamVision,4> vision;
+	void UpdateVision();
+	std::optional<simplegl::Vec3> ScoutGoal(unsigned side, simplegl::Vec3 from, bool vehicle);
+	// The simulation always asks on behalf of the issuing team. Viewer()
+	// is a local display choice and can be unrestricted for a spectator.
+	bool Spotted(unsigned side, const SquadMember& enemy) const
+	{
+		return enemy.Alive() && !enemy.Passenger() && unsigned(enemy.soldier->team)!=side &&
+			vision[side].Visible(enemy.Position());
+	}
+	bool Spotted(unsigned side, const Building& enemy) const
+	{
+		return enemy.health && unsigned(enemy.side)!=side && vision[side].Visible(enemy.point);
+	}
+	const TeamVision* Viewer() const { return Observing() || armies[Side()].eliminated ? nullptr : &vision[Side()]; }
+	bool InView(simplegl::Vec3 point) const { return !Viewer() || Viewer()->Visible(point); }
 	std::array<SquadMember,teamSize*4> roster{};
 	bool Build(int side, simplegl::Vec3 point, Structure type = Structure::Depot, bool preview = false,
 		std::optional<UnitMask> mask = {}, unsigned turns = 0, unsigned sections = 1, bool append = false);
@@ -456,6 +490,7 @@ struct Mission
 	explicit Mission(Map& world, unsigned count);
 	void Tick(float dt);
 	Pickup Stock(int id) const;
+	Pickup KnownStock(unsigned side, int id) const;
 	Pickup FindPickup(Tank& truck, bool manual);
 	void Haul(SquadMember& driver);
 	void Dispatch(unsigned side, UnitMask mask, int source, int building);

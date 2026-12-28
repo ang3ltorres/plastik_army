@@ -45,8 +45,8 @@ static Station Survey(const Mission& m, unsigned side, unsigned index, UnitMask 
 	Vec3 front{};
 	for (unsigned enemy=0;enemy<m.armies.size();++enemy)
 	{
-		if (enemy==side || m.armies[enemy].eliminated) continue;
-		const auto home = m.map.Home(enemy);
+		if (enemy==m.map.starts[side] || m.vision[side].bases[enemy].Vacant()) continue;
+		const auto home = m.map.yard.homes[enemy];
 		const float distance = GroundDistance(at,home);
 		if (distance<nearest) { nearest=distance; front=home; }
 	}
@@ -56,9 +56,9 @@ static Station Survey(const Mission& m, unsigned side, unsigned index, UnitMask 
 	{
 		if (i/Mission::teamSize==side) continue;
 		const auto& u = m.roster[i];
-		if (!u.Alive() || u.Passenger() || (u.tank ? !u.tank->Combat() : u.Actor().rank==Rank::Sweeper)) continue;
+		if (!m.Spotted(side,u) || (u.tank ? !u.tank->Combat() : u.Actor().rank==Rank::Sweeper)) continue;
 		const float distance = GroundDistance(at,u.Position());
-		if (distance>56 || u.OutOfAmmo()) continue;
+		if (distance>56) continue;
 		pressure += u.tank ? 2 : 1;
 		if (distance<nearest) { nearest=distance; front=u.Position(); threat=int(i); }
 	}

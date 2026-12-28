@@ -58,7 +58,7 @@ bool ShieldHeadquarters(Mission& m, unsigned side, int spare)
 		const auto crossing = report.impact+ray*(eastWest ? offset.x/ray.x : offset.z/ray.z);
 		// A high gun or steep shot can clear the whole stack.
 		const float height = crossing.y-point.y;
-		if (height<0 || height>WallLayout::height-.08f) continue;
+		if (height<0 || height>WallLayout::height-.01f) continue;
 		const float sign = dot(crossing-point,along)>0 ? 1.f : -1.f;
 		for (float wing : {sign,-sign})
 		{

@@ -4,6 +4,7 @@
 #include "commander_plan.hpp"
 #include "logistics.hpp"
 #include "plastik.hpp"
+#include "spotter.hpp"
 
 #include <algorithm>
 #include <bit>
@@ -50,6 +51,7 @@ static void SealedStock(Game& game)
 	const auto local = m.Ground(m.buildings[0].point+Front(game.map.Facing(0,0))*42,true);
 	m.armies[1].plastik -= 300;
 	m.map.Spill(local,300,{});
+	Spotter scout(m,0,m.Stock(6).point+Vec3{15,0,0});
 	const auto plan = [&] { return ExpandSupply(m,0,ArmyReport(m,0)); };
 	const auto funds = m.armies[0].plastik;
 	assert(!plan() && m.armies[0].plastik==funds && m.projects.empty());
@@ -98,6 +100,9 @@ static void Outpost(Game& game, bool wrecks)
 		assert(m.map.deposits.size()==8);
 	}
 	else assert(m.Stock(6).amount==3200);
+	m.UpdateVision();
+	assert(!plan()); // A rich field that no one has found yet.
+	Spotter scout(m,0,field+Vec3{15,0,0});
 
 	const auto funds = green.plastik;
 	green.plastik = Cost(Structure::Depot)+Recruitment{VehicleKind::Truck}.Cost()-1;
@@ -108,10 +113,14 @@ static void Outpost(Game& game, bool wrecks)
 	m.tracks.fields.clear();
 	assert(!plan() && green.plastik==funds && m.projects.empty());
 	m.RefreshRoutes();
-	// A competing foundation already paid for by another team is visible
-	// before it gets a collider. Don't spend on the other end of that field.
-	auto& rival = PaidUnit(m,1,{VehicleKind::Bulldozer},{0,0,-100});
+	// An enemy's private blueprint is not a target. A visible foundation
+	// is enough to avoid competing for the same field.
+	auto& rival = PaidUnit(m,1,{VehicleKind::Bulldozer},m.Ground(field+Vec3{0,0,34},true));
+	m.UpdateVision();
 	assert(m.Build(1,field+Vec3{0,0,20},Structure::Depot,false,~UnitMask{}));
+	rival.tank->patrol.position = rival.order.goal;
+	m.Work();
+	assert(m.projects.at(rival.work).progress);
 	assert(!plan() && green.plastik==funds && m.projects.size()==1);
 	ledger.Check(m);
 	m.EndProject(rival.work,Mission::ProjectEnd::Cancelled);
@@ -408,7 +417,7 @@ static void Reserve(Game& game, std::string_view loss)
 		auto& second = PaidUnit(m,0,{VehicleKind::Truck},{10,0,94});
 		second.tank->haul.automatic = false;
 		if (loss=="lostcolumn")
-			m.commanders[0].rally = {.minimum=8,.until=m.ticks+60*60,.failures=1,.enemy=2};
+			m.commanders[0].rally = {.minimum=8,.until=m.ticks+60*60,.failures=1,.start=2};
 		else
 		{
 			m.KillSelected(0,1ULL<<2); // Two remaining fighters defer the next tower.
@@ -668,17 +677,21 @@ static void Repulse(Game& game, bool breakthrough)
 	};
 	step();
 	const auto first = bot.raid.units;
-	assert(first.Count()==6 && bot.raid.enemy>=0);
+	assert(first.Count()==6 && bot.raid.start>=0);
 	for (int i=0;i<8*60;++i) step();
 	assert(bot.raid.units==first);
 	auto keep = first;
 	for (int i=0;i<4;++i) keep.DropFirst();
-	const auto hq = m.armies[unsigned(bot.raid.enemy)].Headquarters().building;
-	if (breakthrough) m.DamageBuilding(hq,130);
+	const auto hq = m.armies[unsigned(bot.raid.start)].Headquarters().building;
+	if (breakthrough)
+	{
+		m.DamageBuilding(hq,130);
+		Spotter scout(m,0,m.buildings[hq].point+Vec3{20,0,0});
+	}
 	m.KillSelected(0,first & ~keep);
 	const int start = m.ticks;
 	const auto income = army.delivered;
-	for (int tick=0;tick<6*60 && bot.raid.enemy>=0;++tick) step();
+	for (int tick=0;tick<6*60 && bot.raid.start>=0;++tick) step();
 	if (breakthrough)
 	{
 		assert(bot.raid.units==keep && !bot.rally.Active(m.ticks));
@@ -691,7 +704,7 @@ static void Repulse(Game& game, bool breakthrough)
 		assert(!m.buildings[hq].health);
 		return;
 	}
-	assert(bot.raid.enemy<0 && !bot.raid.units);
+	assert(bot.raid.start<0 && !bot.raid.units);
 	for (auto bits=keep;bits;bits.DropFirst())
 	{
 		const auto& u = m.roster[bits.First()];
@@ -729,15 +742,18 @@ static void Outflank(Game& game, int direction)
 	m.ticks = 360*60;
 	for (auto& body : m.map.tanks) body.actor->haul.automatic = false;
 	for (unsigned side : {2u,3u}) m.DamageBuilding(m.armies[side].Headquarters().building,999);
+	{ Spotter west(m,0,m.map.Home(2)); }
+	{ Spotter east(m,0,m.map.Home(3)); }
 	const auto post = Snap(game.map.Home(1)+Vec3{-30.f*direction,0,26},Structure::Tower);
 	assert(m.CanBuild(1,post,Structure::Tower));
 	m.Construct(1,Structure::Tower,post);
 	m.armies[1].plastik -= Cost(Structure::Tower);
 	m.RefreshRoutes();
+	Spotter scout(m,0,post+Vec3{0,0,50});
 	for (int i=0;i<9;++i) PaidUnit(m,0,{},m.Ground({float(i*4)-16,0,102}));
 	auto& bot = m.commanders[0];
 	bot.raid.next = m.ticks;
-	bot.rally = {.minimum=8,.until=m.ticks+120*60,.failures=1,.enemy=1};
+	bot.rally = {.minimum=8,.until=m.ticks+120*60,.failures=1,.start=1};
 	const int start = m.ticks;
 	int atBend = 0, reached = 0;
 	while (m.ticks<start+115*60 && !reached)
@@ -746,7 +762,7 @@ static void Outflank(Game& game, int direction)
 		ledger.Check(m);
 		if (m.ticks==start+1)
 		{
-			assert(bot.raid.enemy==1 && bot.raid.units.Count()>=8);
+			assert(bot.raid.start==1 && bot.raid.units.Count()>=8);
 			assert(bot.rally.road==(direction>0 ? 3 : 2));
 		}
 		int nearby = 0;
@@ -786,6 +802,7 @@ static void Bombard(Game& game)
 	std::optional<std::size_t> body;
 	(void)m.map.physics.cast_ray(eye,point+Vec3{0,1,0}-eye,&body);
 	assert(body==m.buildings[screen].body);
+	m.UpdateVision();
 	m.Act(5);
 	assert(m.map.shots.empty());
 	game.Formation(0,{Action::Move,-1,int(target),48,point.x,point.z});
@@ -830,11 +847,14 @@ static void SiegeTraining(Game& game)
 	m.armies[1].plastik -= budget-army.plastik;
 	army.plastik = budget;
 	auto& bot = m.commanders[0];
-	bot.rally = {.minimum=6,.until=m.ticks+120*60,.failures=2,.enemy=3};
+	bot.rally = {.minimum=6,.until=m.ticks+120*60,.failures=2,.start=3};
 	bot.raid.next = m.ticks+55*60;
 	bot.nextBuild = m.ticks+120*60;
 	auto& line = army.Site(Facility::Barracks);
-	bot.Update(m,0);
+	{
+		Spotter scout(m,0,{72,0,55});
+		bot.Update(m,0);
+	}
 	ledger.Check(m);
 	assert(line.Upgrading() && army.plastik==budget-upgrade);
 	bool paid = false, launched = false;
@@ -893,8 +913,9 @@ static void Ambush(Game& game, bool withdraw, Weapon weapon = Weapon::Bazooka)
 		if (!hit && alarm.confirmed)
 		{
 			assert(m.buildings[site].health<m.buildings[site].MaxHealth());
-			assert(alarm.hits==1 && alarm.home && alarm.building && alarm.heavy!=sniper && alarm.enemy==0);
-			assert(GroundDistance(alarm.origin,launch)<4);
+			assert(alarm.hits==1 && alarm.home && alarm.building && alarm.heavy!=sniper);
+			assert(!m.vision[1].Visible(launch) && alarm.enemy==Commander::Contact::unknown);
+			assert(std::abs(GroundDistance(alarm.origin,alarm.impact)-120)<4);
 			hit = m.ticks;
 		}
 		if (alarm.units && !sent)
@@ -947,6 +968,14 @@ static void HullDown(Game& game)
 	const auto hq = m.armies[1].Headquarters().building;
 	const auto target = m.buildings[hq].point+Vec3{0,2.3f,0};
 	assert(GroundDistance(launch,target)>130);
+	// A forward picket buys enough time for a rocket to fly back. The
+	// attacker still starts well beyond the patrol's sight on either map.
+	auto& picket = m.roster[Mission::teamSize+1];
+	const auto post = m.Ground(picket.Position()+(launch-target)*(32.f/GroundDistance(launch,target)));
+	picket.Actor().character.respawn(post);
+	picket.order = {post};
+	m.UpdateVision();
+	assert(!m.vision[1].Visible(launch));
 	const auto& contact = m.commanders[1].contact;
 	int seen = 0;
 	for (int i=0;i<20*60 && tank.armor==tank.spec.armor && !m.armies[1].eliminated;++i)
@@ -958,8 +987,11 @@ static void HullDown(Game& game)
 		if (i>12) player.buttons |= Player::Fire;
 		game.MissionStep(1.f/60);
 		ledger.Check(m);
+		if (!seen && !m.vision[1].Visible(launch))
+			for (const auto& shot : m.map.shots) assert(shot.team!=Team::Tan);
 		if (contact.seen && !seen)
 		{
+			assert(m.vision[1].Visible(launch));
 			assert(contact.Armored() && contact.direct && contact.confirmed);
 			assert(m.buildings[hq].health<m.buildings[hq].MaxHealth());
 			seen = i;
@@ -1019,7 +1051,8 @@ static void ConvoyStray(Game& game)
 	auto& driver = m.roster[3];
 	auto& truck = *driver.tank;
 	auto& job = truck.haul;
-	ForEachPickup(m,[&](Pickup site) {
+	{ Spotter scout(m,0,m.Stock(1).point); }
+	ForEachPickup(m,0,[&](Pickup site) {
 		if (site.amount && site.Distance(driver.Position())>150) job.source = site.id;
 	});
 	const int remote = job.source;
@@ -1072,7 +1105,7 @@ static void Shelter(Game& game, bool rockets)
 	for (int tick=0;tick<18*60;++tick)
 	{
 		const auto before = m.buildings[hq].health;
-		if (tick%100==0 && tick<1000) game.shot_effects.Add(round);
+		if (tick%100==0 && tick<1000) game.AddShot(round);
 		game.MissionStep(1.f/60);
 		ledger.Check(m);
 		const auto& clue = bot.contact;
@@ -1127,7 +1160,7 @@ static void Recall(Game& game)
 	bool recalled = false, resumed = false;
 	for (int t=0;t<50*60 && m.projects.contains(project);++t)
 	{
-		if (t%135==0 && t<=6*135) game.shot_effects.Add(rocket);
+		if (t%135==0 && t<=6*135) game.AddShot(rocket);
 		game.MissionStep(1.f/60);
 		ledger.Check(m);
 		assert(!m.armies[0].eliminated);
@@ -1307,9 +1340,11 @@ static void LargeSquads(Game& game)
 		const auto p = m.Ground({float(i%12)*7+48,0,float(i/12)*7-75},recruit.vehicle.has_value());
 		assert(m.Deploy(3,recruit,p,p)==&gray[i]);
 	}
+	m.UpdateVision();
 	const auto builders = UnitMask::One(63) | UnitMask::One(127);
 	assert(m.Build(3,{82,0,42},Structure::Barracks,false,builders));
 	assert(gray[127].work && gray[127].work==gray[63].work && !gray[31].work && !gray[95].work);
+	{ Spotter scout(m,3,m.Stock(1).point); }
 	m.Dispatch(3,UnitMask::One(96),1,-1);
 	assert(gray[96].tank->haul.assigned==1 && !gray[32].tank->haul.assigned);
 	const int last = int(m.roster.size())-1;
@@ -1360,7 +1395,10 @@ static void FieldWorks(Game& game)
 	assert(m.Builders(0,bit(field),home)==bit(field));
 	assert(m.Builders(0,{},point)==bit(field));
 
-	const auto expand = [&](int funds) { return DevelopOutpost(m,0,ArmyReport(m,0),funds); };
+	const auto expand = [&](int funds) {
+		m.UpdateVision();
+		return DevelopOutpost(m,0,ArmyReport(m,0),funds);
+	};
 	const auto proposal = [&](int funds, Structure type) {
 		const int balance = army.plastik;
 		assert(expand(funds) && m.projects.size()==1 && field.work && !local.work);
@@ -1394,7 +1432,10 @@ static void FieldWorks(Game& game)
 	// An idle factory is no reason to block a cheaper defense order.
 	assert(proposal(cover,Structure::Wall).sections==3);
 	auto& plane = *PaidUnit(m,1,{VehicleKind::Plane},m.Ground(point+Vec3{0,0,-90},true)).tank;
-	proposal(300,Structure::Turret);
+	{
+		Spotter scout(m,0,point+Vec3{0,0,-45});
+		proposal(300,Structure::Turret);
+	}
 	plane.patrol.position = point+Vec3{0,0,30};
 	assert(!expand(300));
 	plane.patrol.position = m.map.Home(1);
@@ -1427,13 +1468,14 @@ static void Interdict(Game& game)
 		auto& u = PaidUnit(m,0,{.rank=i ? Rank::Grunt : Rank::Mortar},point);
 		raid.units.Add(unsigned(&u-m.roster.data()));
 	}
-	raid.enemy = 1;
+	raid.start = 1;
 	raid.end = m.ticks+110*60;
 	raid.strength = raid.units.Count();
 	raid.initialHealth = 150;
 	const auto full = raid;
 	const Strategy plan{4,4,14,18,48,114,3,20,3,80,6};
 	const auto command = [&] {
+		m.UpdateVision();
 		bot.nextSquads = 0;
 		CommandSquads(m,bot,0,plan,ArmyReport(m,0),{},m.ticks/60);
 		assert(raid.units==full.units);

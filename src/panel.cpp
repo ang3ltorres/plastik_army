@@ -42,6 +42,7 @@ static void Flow(const DrawContext& context, const simplegl::Mesh3D& cube,
 	Vec3 start, Vec3 end, Color color, float time)
 {
 	using namespace simplegl;
+	if (!context.Seen(start) || !context.Seen(end)) return;
 	const auto axis = end-start;
 	const float length = std::sqrt(dot(axis,axis));
 	if (length<.05f) return;
@@ -83,7 +84,7 @@ void Game::DrawMission(const DrawContext& context)
 	{
 		// Queued footprints are private orders. Once work starts the site is a target.
 		const bool ownPlan = !m.Observing() && job.side==m.Side();
-		if (!ownPlan && !job.progress) continue;
+		if (!ownPlan && (!job.progress || !context.Seen(job.point))) continue;
 		const auto facing = map.Facing(job.side,job.turns);
 		const auto color = TeamColor(Team(job.side));
 		if (job.type==Structure::Wall && !planned) planned = m.PlannedWalls();
@@ -138,7 +139,7 @@ void Game::DrawMission(const DrawContext& context)
 	for (const auto& body : map.tanks)
 	{
 		auto& v = *body.actor;
-		if (!v.armor) continue;
+		if (!v.armor || !context.Seen(v.patrol.position)) continue;
 		if (v.fuse>0)
 		{
 			// Pulse at the fuse tip even on the last frame before detonation.
@@ -162,7 +163,7 @@ void Game::DrawMission(const DrawContext& context)
 	}
 	for (const auto& mine : m.mines)
 	{
-		if (!mine.Visible(m.Side())) continue;
+		if (context.sight && (!mine.Visible(m.Side()) || !context.Seen(mine.point))) continue;
 		const auto model = simplegl::translation(mine.point+Vec3{0,.05f,0});
 		context.DrawMesh(map.mine,model,TeamColor(Team(mine.side)),false);
 		if (m.Strategic() || mine.side!=m.Side())
@@ -177,7 +178,7 @@ void Game::DrawMission(const DrawContext& context)
 	for (std::size_t i=0;i<m.buildings.size();++i)
 	{
 		const auto& plant = m.buildings[i];
-		if (!plant.Ready() || hidden==i) continue;
+		if (!plant.Ready() || hidden==i || !context.Seen(plant.point)) continue;
 		if (plant.door)
 		{
 			const auto& door = *plant.door;
@@ -202,6 +203,7 @@ void Game::DrawMission(const DrawContext& context)
 		{
 			if (!site.built || (!site.upgraded && (site.queue.empty() || !site.queue.front().upgrade))) continue;
 			const auto& plant = m.buildings[site.building];
+			if (!context.Seen(plant.point)) continue;
 			const float progress = site.upgraded ? 1.f : 1-site.production/float(site.queue.front().Seconds());
 			map.structures[unsigned(plant.type)].DrawUpgrade(context,plant.point,TeamColor(Team(plant.side)),plant.facing,progress);
 		}
@@ -227,12 +229,12 @@ Vec3 Game::OrderTarget(const SquadMember& unit) const
 		// The explicit order is visible before the next simulation tick.
 		if (haul.source || haul.assigned)
 		{
-			const auto stock = mission.Stock(haul.source ? haul.source : haul.assigned);
+			const auto stock = mission.KnownStock(mission.Side(),haul.source ? haul.source : haul.assigned);
 			return stock.amount ? stock.point : unit.Position();
 		}
 	}
 	const auto& order = unit.order;
-	if (order.focus>=0) return mission.Position(order.focus);
+	if (order.focus>=0 && mission.InView(mission.Position(order.focus))) return mission.Position(order.focus);
 	if (order.structure>=0) return mission.buildings[unsigned(order.structure)].point;
 	return order.goal;
 }
@@ -387,7 +389,7 @@ void Game::DrawPanel(const DrawContext& context)
 			{
 				const auto& target = m.buildings[unsigned(building.fireTarget)];
 				const auto hit = BuildingBox(target);
-				if (target.health && hit.width) outline(hit.x,hit.y,hit.width,hit.height,{255,90,58});
+				if (target.health && hit.width && context.Seen(target.point)) outline(hit.x,hit.y,hit.width,hit.height,{255,90,58});
 			}
 		}
 		const auto hoverSite = PickSite(mouse);
@@ -427,6 +429,7 @@ void Game::DrawPanel(const DrawContext& context)
 		});
 		const int stock = PickStock(mouse);
 		const auto marker = [&](int id,Vec3 center,int amount) {
+			if (!context.Seen(center)) return;
 			const auto p = Project(center);
 			if (p.x<0 || p.x>width || p.y<65 || p.y>530) return;
 			const bool hover = stock==id;
@@ -705,6 +708,7 @@ void Game::DrawPanel(const DrawContext& context)
 		{
 			if (m.armies[i].eliminated || optic || (player.buttons&Player::Aim)) continue;
 			const auto point = map.Headquarters(Team(i))+Vec3{0,8,0};
+			if (context.sight && !context.sight->Explored(point)) continue;
 			const auto project = [&](unsigned row) {
 				return matrix[row]*point.x+matrix[row+4]*point.y+matrix[row+8]*point.z+matrix[row+12];
 			};
@@ -732,6 +736,7 @@ void Game::DrawPanel(const DrawContext& context)
 			for (unsigned i=0;i<m.armies.size();++i)
 			{
 				if (i==m.Side() || m.armies[i].eliminated) continue;
+				if (context.sight && !context.sight->Explored(map.Headquarters(Team(i)))) continue;
 				const auto delta = map.Headquarters(Team(i))-here;
 				const float d = std::hypot(delta.x,delta.z);
 				if (d<distance) { nearest = int(i); distance = d; }
@@ -757,11 +762,13 @@ void Game::DrawPanel(const DrawContext& context)
 				const Trajectory path(m,*arc);
 				const auto impact = path.points[path.count-1];
 				const auto offset = impact-target;
-				const bool blocked = simplegl::dot(offset,offset)>1.f;
+				const bool visible = context.Seen(impact);
+				const bool blocked = !visible || simplegl::dot(offset,offset)>1.f;
 				color = blocked ? amber : lime;
 				for (std::size_t i=0;i<path.count;++i)
 				{
 					const auto v = path.points[i];
+					if (!context.Seen(v)) break;
 					const auto clip = [&](unsigned row) {
 						return matrix[row]*v.x+matrix[row+4]*v.y+matrix[row+8]*v.z+matrix[row+12];
 					};
@@ -780,7 +787,8 @@ void Game::DrawPanel(const DrawContext& context)
 						rect(px-1,py-1,2,2,color);
 					}
 				}
-				std::snprintf(buf,sizeof buf,"%s  %.0f m   /   %.1f s",blocked ? "Cover" : "Land",
+				if (!visible) std::snprintf(buf,sizeof buf,"Beyond sight");
+				else std::snprintf(buf,sizeof buf,"%s  %.0f m   /   %.1f s",blocked ? "Cover" : "Land",
 					double(std::hypot(impact.x-eye.x,impact.z-eye.z)),double(path.seconds));
 			}
 			else std::snprintf(buf,sizeof buf,"Out of range");

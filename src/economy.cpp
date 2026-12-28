@@ -28,6 +28,27 @@ Pickup Mission::Stock(int id) const
 	return {};
 }
 
+Pickup Mission::KnownStock(unsigned side, int id) const
+{
+	const auto& sight = vision[side];
+	if (id>0 && unsigned(id)<=map.yard.resources.size())
+	{
+		const auto i = unsigned(id-1);
+		const auto& r = map.yard.resources[i];
+		const int amount = sight.Visible(r.shape.center) ? r.remaining : i<sight.stock.size() ? sight.stock[i] : 0;
+		if (amount) return {id,amount,r.shape.center,r.shape.half};
+	}
+	if (id<0)
+	{
+		const auto at = std::ranges::lower_bound(sight.salvage,id,std::greater{},&Deposit::scrapId);
+		if (at!=sight.salvage.end() && at->scrapId==id && !sight.Visible(at->origin))
+			return {id,at->worth,at->origin,{}};
+		const auto current = Stock(id);
+		if (sight.Visible(current.point)) return current;
+	}
+	return {};
+}
+
 // A model can have a blocked near face and a clear loading bay on its far
 // side. Look at all reachable cells along the perimeter. A single cached
 // distance field from the truck covers every source and depot considered.
@@ -67,14 +88,15 @@ static int Danger(const Mission& m, const Tank& truck, const Pickup& target)
 	int danger = 0, guards = 0;
 	for (const auto& u : m.roster)
 	{
-		if (!u.Alive() || u.Passenger() || (u.tank && !u.tank->Combat()) || u.OutOfAmmo()) continue;
+		if (!u.Alive() || u.Passenger() || (u.tank && !u.tank->Combat())) continue;
 		const auto point = u.Position();
 		const int power = u.tank ? 2 : 1;
 		if (truck.team==u.Actor().team)
 		{
-			if (target.Distance(point)<32) guards += power;
+			if (target.Distance(point)<32 && !u.OutOfAmmo()) guards += power;
 			continue;
 		}
+		if (!m.vision[unsigned(truck.team)].Visible(point)) continue;
 		const float range = u.tank ? 48.f : Spec(u.Actor().rank).reach;
 		if (target.Distance(point)<range+3.f) danger += power;
 		else
@@ -86,7 +108,7 @@ static int Danger(const Mission& m, const Tank& truck, const Pickup& target)
 	}
 	for (const auto& b : m.buildings)
 		if (const auto* spec = Defense(b.type); spec && b.Ready() && b.type!=Structure::Turret &&
-			target.Distance(b.point)<spec->range+4.f)
+			(Team(b.side)==truck.team || m.vision[unsigned(truck.team)].Visible(b.point)) && target.Distance(b.point)<spec->range+4.f)
 			(Team(b.side)==truck.team ? guards : danger) += 2;
 	return std::max(0,danger-guards);
 }
@@ -188,13 +210,12 @@ NavigationGrid& RecoveryRoads(Mission& m, Team team)
 	};
 	for (const auto& u : m.roster)
 	{
-		if (!u.Alive() || u.Passenger() || u.Actor().team==team ||
-			(u.tank && !u.tank->Combat()) || u.OutOfAmmo()) continue;
+		if (!m.Spotted(unsigned(team),u) || (u.tank && !u.tank->Combat())) continue;
 		const float reach = u.tank ? Shot::vehicleReach : Spec(u.Actor().rank).reach;
 		avoid(u.Position(),reach+3);
 	}
 	for (const auto& b : m.buildings)
-		if (const auto* gun = Defense(b.type); gun && b.Ready() && b.type!=Structure::Turret && Team(b.side)!=team)
+		if (const auto* gun = Defense(b.type); gun && b.Ready() && b.type!=Structure::Turret && m.Spotted(unsigned(team),b))
 			avoid(b.point,gun->range+3);
 	return roads;
 }
@@ -247,14 +268,14 @@ static Pickup RecoverSalvage(Mission& m, Tank& truck, Pickup local)
 	if (!army.depotsBuilt || (!diverted && local.id && army.plastik>=2*Tank::capacity)) return local;
 	constexpr float radius = 55;
 	const auto nearBase = [&m](const Deposit& d, unsigned base) {
-		const auto delta = d.origin-m.map.Home(base);
+		const auto delta = d.origin-m.map.yard.homes[base];
 		return delta.x*delta.x+delta.z*delta.z<=radius*radius;
 	};
 	std::array<int,4> available{};
 	for (unsigned base=0;base<m.armies.size();++base)
 	{
-		if (!m.armies[base].eliminated) continue;
-		for (const auto& d : m.map.deposits)
+		if (!m.vision[side].bases[base].Vacant()) continue;
+		for (const auto& d : m.vision[side].salvage)
 			if (nearBase(d,base)) available[base] += d.worth;
 	}
 	const int threshold = local.id && !diverted ? std::clamp(local.amount,Tank::capacity/2,Tank::capacity) : 1;
@@ -288,7 +309,7 @@ static Pickup RecoverSalvage(Mission& m, Tank& truck, Pickup local)
 		if (available[base]<threshold) continue;
 		Choice option;
 		int reachable = 0;
-		for (const auto& d : m.map.deposits)
+		for (const auto& d : m.vision[side].salvage)
 		{
 			if (!nearBase(d,base) || job.Avoids(d.scrapId,m.ticks)) continue;
 			const Pickup candidate{d.scrapId,d.worth,d.origin,{}};
@@ -324,7 +345,7 @@ static Pickup SupplyOutpost(Mission& m, Tank& truck, Vec3 origin, Pickup local)
 			if (!u.Alive() || !other || other==&truck || !other->Collector()) continue;
 			if (other->haul.source)
 			{
-				const auto task = m.Stock(other->haul.source);
+				const auto task = m.KnownStock(side,other->haul.source);
 				if (task.amount && task.Distance(point)<48) return true;
 			}
 			else if (other->cargo && Pickup{0,0,point,{}}.Distance(other->patrol.position)<48)
@@ -352,7 +373,7 @@ static Pickup SupplyOutpost(Mission& m, Tank& truck, Vec3 origin, Pickup local)
 		Vec3 goalAtDepot;
 		float range = 48*48+1;
 		int stock = 0;
-		ForEachPickup(m,[&](Pickup candidate) {
+		ForEachPickup(m,side,[&](Pickup candidate) {
 			if (haul.Avoids(candidate.id,m.ticks)) return;
 			const float d = DistanceSquared(depot.point,candidate);
 			if (d>48*48 || (d>=range && (!busy || stock>=Tank::capacity))) return;
@@ -418,7 +439,7 @@ Pickup Mission::FindPickup(Tank& truck, bool manual)
 		best = distance;
 		result = candidate;
 	};
-	ForEachPickup(*this,consider);
+	ForEachPickup(*this,unsigned(truck.team),consider);
 	if (!manual && !toppingUp && !Human(unsigned(truck.team)) && truck.haul.stop<0 && !truck.haul.assigned)
 	{
 		const auto remote = SupplyOutpost(*this,truck,origin,result);
@@ -433,7 +454,7 @@ Pickup Mission::FindPickup(Tank& truck, bool manual)
 
 void Mission::Dispatch(unsigned side, UnitMask mask, int source, int building)
 {
-	if (source && !Stock(source).amount) return;
+	if (source && !KnownStock(side,source).amount) return;
 	if (building>=0 && (unsigned(building)>=buildings.size() || !buildings[unsigned(building)].AcceptsCargo(side))) return;
 	bool assigned = false;
 	for (unsigned slot=0;slot<teamSize;++slot)
@@ -596,7 +617,7 @@ void Mission::Haul(SquadMember& driver)
 		return;
 	}
 
-	Pickup source = Stock(h.source);
+	Pickup source = KnownStock(side,h.source);
 	if (!source.amount || (manual && source.Distance(here)>loadingReach))
 	{
 		h.course.clear();
@@ -604,7 +625,7 @@ void Mission::Haul(SquadMember& driver)
 		if (manual && ticks%6) return;
 		if (!manual && h.assigned)
 		{
-			source = Stock(h.assigned);
+			source = KnownStock(side,h.assigned);
 			if (!source.amount) h.assigned = 0;
 		}
 		if (!h.assigned || manual) source = FindPickup(truck,manual);
@@ -617,7 +638,15 @@ void Mission::Haul(SquadMember& driver)
 				return;
 			}
 			h.retry = ticks+150;
-			if (!manual) driver.order = {h.escort ? Ground(map.Home(side),true) : here};
+			if (!manual)
+			{
+				// A broke team may have no infantry left to scout. Its
+				// empty automatic truck can still search beyond the gate.
+				auto goal = h.escort ? Ground(map.Home(side),true) : here;
+				if (!Human(side) && !h.escort && armies[side].depotsBuilt)
+					goal = ScoutGoal(side,here,true).value_or(here);
+				driver.order = {goal};
+			}
 			return;
 		}
 		h.source = source.id;

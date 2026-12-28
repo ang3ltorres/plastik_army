@@ -153,9 +153,13 @@ void Yard::Block(NavigationGrid& grid, float margin) const
 
 void Yard::Draw(const DrawContext& context) const
 {
-	context.DrawMesh(ground,{});
-	context.DrawMesh(props,{}, {},false);
+	const auto surface = [&](const simplegl::Mesh3D& mesh, const simplegl::Mat4& pose, bool cull) {
+		context.renderer.draw_lit(mesh,pose,context.view_projection,context.eye,context.light,{},cull,
+			context.fog,{},0,{},context.overlay);
+	};
+	surface(ground,{},true);
+	surface(props,{},false);
 	for (const auto& site : resources)
-		if (site.remaining) context.DrawMesh(resourceModels[site.model].mesh,
-			simplegl::translation(site.point)*simplegl::rotation_y(site.heading));
+		if (site.remaining && context.Seen(site.shape.center))
+			surface(resourceModels[site.model].mesh,simplegl::translation(site.point)*simplegl::rotation_y(site.heading),true);
 }

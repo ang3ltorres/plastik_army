@@ -20,18 +20,19 @@ struct InfantrySpec
 	Weapon weapon;
 	int price, seconds, health;
 	float reach;
+	int sight;
 };
 
 inline constexpr InfantrySpec infantry[]{
-	{"Grunt",          "grunt",         Weapon::Rifle,  40, 10,  4, 34},
-	{"Grenadier",      "grenadier",     Weapon::Frag,   50, 12,  4, 24},
-	{"Mine sweeper",   "minesweeper",   Weapon::None,   35,  9,  5,  0},
-	{"Bazooka man",    "bazooka",       Weapon::Bazooka,75, 16,  5, 51},
-	{"Machine gunner", "machinegunner", Weapon::M60,    70, 15,  6, 38},
-	{"Sniper",         "sniper",        Weapon::Sniper, 80, 17,  3, 76},
-	{"Mortar man",     "mortar",        Weapon::Mortar, 90, 18,  4, 68},
-	{"Scorch",         "scorch",        Weapon::Flame,  80, 16,  7, 13},
-	{"Sarge",          "sarge",         Weapon::Sidearm, 0,  0, 12, 43}
+	{"Grunt",          "grunt",         Weapon::Rifle,  40, 10,  4, 34, 65},
+	{"Grenadier",      "grenadier",     Weapon::Frag,   50, 12,  4, 24, 65},
+	{"Mine sweeper",   "minesweeper",   Weapon::None,   35,  9,  5,  0, 57},
+	{"Bazooka man",    "bazooka",       Weapon::Bazooka,75, 16,  5, 51, 65},
+	{"Machine gunner", "machinegunner", Weapon::M60,    70, 15,  6, 38, 65},
+	{"Sniper",         "sniper",        Weapon::Sniper, 80, 17,  3, 76, 89},
+	{"Mortar man",     "mortar",        Weapon::Mortar, 90, 18,  4, 68, 65},
+	{"Scorch",         "scorch",        Weapon::Flame,  80, 16,  7, 13, 65},
+	{"Sarge",          "sarge",         Weapon::Sidearm, 0,  0, 12, 43, 73}
 };
 constexpr const InfantrySpec& Spec(Rank rank) { return infantry[unsigned(rank)]; }
 static_assert(std::size(infantry)==unsigned(Rank::Sarge)+1);

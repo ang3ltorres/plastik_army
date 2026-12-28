@@ -65,8 +65,8 @@ void Game::Formation(int side, Command command)
 	auto& m = mission;
 	const int focus = command.arg, structure = command.target;
 	const bool patrol = command.action==Action::Patrol;
-	if (focus>=0 && (focus>=int(m.roster.size()) || focus/Mission::teamSize==side || !m.roster[unsigned(focus)].Alive())) return;
-	if (structure>=0 && (unsigned(structure)>=m.buildings.size() || m.buildings[unsigned(structure)].side==side)) return;
+	if (focus>=0 && (focus>=int(m.roster.size()) || !m.Spotted(unsigned(side),m.roster[unsigned(focus)]))) return;
+	if (structure>=0 && (unsigned(structure)>=m.buildings.size() || !m.Spotted(unsigned(side),m.buildings[unsigned(structure)]))) return;
 	const auto point = focus>=0 ? m.Position(focus) : simplegl::Vec3{command.x,0,command.z};
 	int n = 0;
 	const auto chosen = [&](int i) {
@@ -297,7 +297,7 @@ void Game::Execute(unsigned slot, Command command)
 		{
 			if (unsigned(command.target)>=m.buildings.size()) return;
 			const auto& target = m.buildings[unsigned(command.target)];
-			if (!target.health || target.side==gun.side) return;
+			if (!m.Spotted(side,target)) return;
 			const auto d = target.point-gun.point;
 			if (d.x*d.x+d.z*d.z>spec->range*spec->range)
 			{

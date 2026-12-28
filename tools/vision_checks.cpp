@@ -1,0 +1,354 @@
+#include "game.hpp"
+#include "commander_plan.hpp"
+#include "spotter.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cassert>
+#include <cmath>
+#include <cstdio>
+#include <random>
+#include <string_view>
+
+using simplegl::Vec3;
+
+// Independent raster and filter oracles exercise clipping, odd sizes,
+// 64-bit word boundaries, team switches and multiple ticks between draws.
+static void FogGrid(Game& game)
+{
+	auto& renderer = game.renderer;
+	auto& layer = game.fogLayer;
+	std::minstd_rand random(912);
+	std::array<Vision,2> teams;
+	const auto size = renderer.framebuffer_size();
+	std::vector<simplegl::Color> frame(std::size_t(size.width)*size.height);
+	for (int n : {32,47,200,400})
+	{
+		for (auto& team : teams) team.Initialize(n);
+		for (int tick=0;tick<20;++tick)
+		{
+			auto& sight = teams[unsigned(tick/6)%2];
+			std::vector<Vision::Source> discs;
+			if (tick%7)
+			{
+				const auto rnd = [&] { return int(random()%sight.width); };
+				discs.push_back({0,n,10});
+				discs.push_back({2*n,2*n,57});
+				for (int i=0;i<tick%6;++i) discs.push_back({rnd(),rnd(),(i+1)*23});
+			}
+			const auto refresh = [&] {
+				for (const auto [x,z,r] : discs) sight.Reveal({float(x-n),9,float(z-n)},r);
+				sight.Resolve();
+			};
+			const auto previous = sight.explored;
+			refresh();
+			const auto revision = sight.revision;
+			refresh();
+			assert(sight.revision==revision);
+			assert(!sight.Visible({-float(n)-1,0,0}) && !sight.Visible({0,0,float(n)+1}));
+			for (int z=0;z<=2*n;++z) for (int x=0;x<=2*n;++x)
+			{
+				const bool visible = std::ranges::any_of(discs,[&](Vision::Source s) {
+					const int dx=x-s.x, dz=z-s.z;
+					return dx*dx+dz*dz<=s.radius*s.radius;
+				});
+				const Vec3 point{float(x-n),0,float(z-n)};
+				assert(sight.Visible(point)==visible);
+				assert(sight.Explored(point)==(visible || sight.Test(previous,point)));
+			}
+			if (tick%4==2) continue;
+			layer.Update(renderer,sight);
+			assert(layer.mask.size().width==n);
+			std::vector<int> raw(unsigned(n*n)), temp(unsigned(n*n));
+			for (int z=0;z<n;++z) for (int x=0;x<n;++x)
+			{
+				const Vec3 point{float(2*x+1-n),0,float(2*z+1-n)};
+				raw[unsigned(z*n+x)] = sight.Visible(point) ? 0 : sight.Explored(point) ? 151 : 255;
+			}
+			const auto filter = [&](auto sample) {
+				int sum = 8;
+				constexpr int weight[]{1,4,6,4,1};
+				for (int k=-2;k<=2;++k) sum += sample(k)*weight[k+2];
+				return sum/16;
+			};
+			for (int z=0;z<n;++z) for (int x=0;x<n;++x)
+				temp[unsigned(z*n+x)] = filter([&](int k) { return raw[unsigned(z*n+std::clamp(x+k,0,n-1))]; });
+			for (int z=0;z<n;++z) for (int x=0;x<n;++x)
+				assert(layer.pixels[unsigned(z*n+x)]==filter([&](int k) {
+					return temp[unsigned(std::clamp(z+k,0,n-1)*n+x)];
+				}));
+			// Read back a partial upload through the real GLES sampler.
+			if (tick==4 || tick==13 || tick==19)
+			{
+				renderer.begin({0,0,0});
+				renderer.draw(layer.mask,{0,0,float(n),float(n)});
+				renderer.read_pixels(frame);
+				renderer.end();
+				for (int z=0;z<n && z<size.height;++z) for (int x=0;x<n && x<size.width;++x)
+					assert(std::abs(frame[unsigned(z*size.width+x)].r-layer.pixels[unsigned(z*n+x)])<=1);
+			}
+		}
+	}
+}
+
+static void SharedSight(Game& game)
+{
+	auto& m = game.mission;
+	const auto& green = m.vision[0];
+	const auto& tan = m.vision[1];
+	const auto home = m.map.Home(0);
+	const auto away = m.map.Home(1);
+	assert(green.Visible(home) && !green.Explored(away) && !tan.Explored(home));
+	assert(green.bases[m.map.starts[1]].team<0);
+	// Test an isolated set of sources, away from all four starting bases.
+	const Vec3 center{};
+	const Vec3 probe{74,0,0};
+	assert(!green.Visible(center) && !green.Visible(probe));
+	auto& rifleman = m.roster[1];
+	auto& scout = m.roster[2];
+	rifleman.Actor().character.respawn(center);
+	m.UpdateVision();
+	assert(green.Visible({65,0,0}) && !green.Visible({66,0,0}));
+	assert(!tan.Visible(center));
+	scout.Actor().rank = Rank::Sniper;
+	scout.Actor().character.respawn(center);
+	m.UpdateVision();
+	assert(green.Visible({89,0,0}) && !green.Visible({90,0,0}));
+	assert(green.Visible(probe));
+	auto* tank = m.Deploy(0,{VehicleKind::Tank},center,center);
+	assert(tank && tank->tank);
+	m.SetCrew(scout,tank->tank);
+	m.UpdateVision();
+	assert(scout.Passenger() && !green.Visible(probe) && green.Explored(probe));
+	assert(green.Visible(center) && !green.Visible({66,0,0}));
+	rifleman.Actor().health = 0;
+	tank->tank->armor = 0;
+	m.UpdateVision();
+	assert(!green.Visible(center) && green.Explored(center));
+	m.Construct(0,Structure::Tower,center);
+	const auto tower = m.buildings.back().point;
+	m.UpdateVision();
+	assert(green.Visible(tower+Vec3{81,0,0}) && !green.Visible(tower+Vec3{82,0,0}));
+	m.buildings.back().health = 0;
+	m.UpdateVision();
+	assert(!green.Visible(tower));
+	// F5 observes the whole map without granting any commander extra sight.
+	m.debugMode = true;
+	m.participants = 0;
+	assert(!m.Viewer() && m.InView(away));
+	assert(!green.Visible(away) && !tan.Visible(home));
+	m.participants = 1;
+	assert(m.Viewer()==&green && !m.InView(away));
+}
+
+static void Intelligence(Game& game)
+{
+	auto& m = game.mission;
+	auto& green = m.vision[0];
+	const auto hq = m.armies[1].Headquarters().building;
+	auto& target = m.buildings[hq];
+	auto& report = green.bases[m.map.starts[1]];
+	assert(!m.Spotted(0,target) && report.team<0);
+	const auto tan = int(Mission::teamSize+1);
+	const auto enemy = m.Position(tan);
+	auto& unit = m.roster[1];
+	const auto initialGoal = unit.order.goal;
+	const auto focus = [&] { game.Formation(0,{Action::Move,tan,-1,2,enemy.x,enemy.z}); };
+	const auto attack = [&] { game.Formation(0,{Action::Move,-1,int(hq),2,target.point.x,target.point.z}); };
+	// A LAN peer cannot bypass fog by guessing roster or building indices.
+	focus();
+	attack();
+	assert(unit.order.focus<0 && unit.order.structure<0 && unit.order.goal==initialGoal);
+	{
+		Spotter spot(m,0,enemy);
+		assert(m.Spotted(0,target) && report.team==1);
+		attack();
+		assert(unit.order.structure==int(hq));
+		focus();
+		assert(unit.order.focus==tan);
+	}
+	const auto last = unit.order.goal;
+	target.health -= 12;
+	m.roster[unsigned(tan)].Actor().character.respawn(enemy+Vec3{18,0,0});
+	m.Tick(1.f/60);
+	assert(unit.order.focus<0 && unit.order.goal==last);
+	assert(report.health==target.MaxHealth());
+	{
+		Spotter spot(m,0,enemy);
+		assert(report.health==target.health);
+		attack();
+	}
+	m.Tick(1.f/60);
+	assert(unit.order.structure<0);
+	// A remote deposit is neither known nor dispatchable at the start.
+	int id = 0;
+	for (unsigned i=0;i<m.map.yard.resources.size();++i)
+		if (!green.Explored(m.Stock(int(i+1)).point)) { id=int(i+1); break; }
+	assert(id && !m.KnownStock(0,id).amount);
+	const auto toy = m.Stock(id);
+	{ Spotter spot(m,0,toy.point); }
+	--m.map.yard.resources[unsigned(id-1)].remaining;
+	m.UpdateVision();
+	assert(!green.Visible(toy.point) && m.KnownStock(0,id).amount==toy.amount);
+	{ Spotter spot(m,0,toy.point); }
+	assert(m.KnownStock(0,id).amount==toy.amount-1);
+	// New stains in the dark must stay unknown, and salvaging a remembered
+	// one must not telegraph the new amount across the map.
+	const auto pile = m.map.Home(2);
+	m.map.Spill(pile,27,{});
+	const auto scrap = m.map.deposits.back();
+	m.UpdateVision();
+	assert(!m.KnownStock(0,scrap.scrapId).amount);
+	{ Spotter spot(m,0,scrap.origin); }
+	m.map.deposits.pop_back();
+	m.UpdateVision();
+	assert(m.KnownStock(0,scrap.scrapId).amount==27);
+	{ Spotter spot(m,0,scrap.origin); }
+	assert(!m.KnownStock(0,scrap.scrapId).amount);
+}
+
+// The mortar's last three metres require someone else to call the target.
+// A long gun must not turn into a second sensor, even for the computer.
+static void FogCombat(Game& game)
+{
+	auto& m = game.mission;
+	const auto origin = m.map.yard.Surface({0,0,0});
+	const auto target = m.map.yard.Surface({66,0,2});
+	auto* team = m.Deploy(0,{.rank=Rank::Mortar},origin,origin);
+	assert(team);
+	m.Construct(1,Structure::Barracks,target);
+	const auto index = int(m.buildings.size()-1);
+	const auto& barracks = m.buildings.back();
+	assert(GroundDistance(team->Position(),barracks.point)>Spec(Rank::Mortar).sight);
+	assert(GroundDistance(team->Position(),barracks.point)<=Spec(Rank::Mortar).reach);
+	m.UpdateVision();
+	const auto shoot = [&] {
+		for (int i=0;i<6;++i)
+		{
+			m.Tick(1.f/60);
+			for (const auto& shot : m.map.shots)
+				if (shot.team==Team::Green && shot.weapon==Weapon::Mortar) return true;
+		}
+		return false;
+	};
+	assert(!m.Spotted(0,barracks) && !shoot());
+	{
+		Spotter calls(m,0,origin+Vec3{20,0,0});
+		assert(m.Spotted(0,barracks));
+		const auto bit = UnitMask::One(unsigned(team-m.roster.data()));
+		game.Formation(0,{Action::Move,-1,index,bit,target.x,target.z});
+		assert(team->order.structure==index && shoot());
+	}
+	team->Actor().cooldown = team->soldier->brain.cooldown = 0;
+	assert(!shoot() && team->order.structure<0);
+
+	// The AI can investigate a hit, but not identify an unseen attacker,
+	// measure their distance or learn their origin when a spotter arrives late.
+	m.SetParticipants(14);
+	auto& bot = m.commanders[0];
+	const auto hq = m.armies[0].Headquarters().point;
+	const auto dir = Front(m.map.Facing(0,0));
+	const auto volley = [&](float range,bool late) {
+		bot.contact = {};
+		const auto from = hq+dir*range;
+		assert(!m.vision[0].Visible(from));
+		game.AddShot({from,dir*-1,Team::Gray,true,Weapon::Rifle});
+		const auto& shot = game.shot_effects.projectiles.back();
+		assert(!(shot.witnesses&1));
+		std::optional<Spotter> reinforcement;
+		if (late) reinforcement.emplace(m,0,from);
+		m.ReportFire(shot,hq,0,1);
+		assert(bot.contact.enemy==Commander::Contact::unknown && !bot.contact.seen);
+		return bot.contact.origin;
+	};
+	const auto near = volley(103,true);
+	const auto far = volley(169,false);
+	assert(GroundDistance(near,far)<.01f && GroundDistance(near,hq)>100);
+	{
+		Spotter scout(m,0,hq+dir*103);
+		game.AddShot({scout.unit.character.feet(),dir*-1,Team::Gray,true,Weapon::Rifle});
+		assert(game.shot_effects.projectiles.back().witnesses&1);
+	}
+	m.ReportFire(game.shot_effects.projectiles.back(),hq,0,1);
+	assert(bot.contact.enemy==int(Team::Gray));
+}
+
+static void FogDraw(Game& game)
+{
+	using namespace simplegl;
+	auto& m = game.mission;
+	const auto center = m.map.yard.Surface({});
+	const auto point = center+Vec3{0,1,0};
+	auto* member = m.Deploy(1,{VehicleKind::Jeep},center,center);
+	assert(member);
+	auto* rifle = m.Deploy(1,{},point,point);
+	assert(rifle);
+	m.Construct(1,Structure::Barracks,center+Vec3{12,0,12});
+	const auto id = m.buildings.size()-1;
+	const auto position = m.buildings[id].point;
+	auto& renderer = game.renderer;
+	const auto eye = center+Vec3{4,38,32};
+	const auto vp = perspective(1.2f,1.3f,.1f,100)*look_at(eye,center);
+	const PhongLighting flat{.ambient=1,.diffuse=0,.specular=0};
+	DrawContext context{game.scene,vp,eye,flat,1,{},0};
+	context.sight = &m.vision[0];
+	game.strategy.center = center;
+	game.strategy.zoom = game.strategy.targetZoom = 95;
+	game.strategy.Clamp();
+	auto drawn = [&](auto draw) {
+		renderer.begin({0,0,0});
+		draw();
+		renderer.end();
+		return renderer.stats().triangles>0;
+	};
+	const auto check = [&](bool visible) {
+		m.UpdateVision();
+		assert(m.Spotted(0,*member)==visible && ArmyReport(m,0).enemyJeep==visible);
+		assert((game.Pick(game.Project(center),1)>=0)==visible);
+		assert((game.PickBuilding(game.Project(position),true)==id)==visible);
+		assert(drawn([&]{ rifle->soldier->Draw(context); })==visible);
+		assert(drawn([&]{ member->tank->Draw(context); })==visible);
+		assert(drawn([&]{ game.DrawMission(context); })==visible);
+		for (Weapon weapon : {Weapon::Rifle,Weapon::Bazooka,Weapon::Missile,Weapon::Flame,Weapon::Frag,Weapon::Mortar})
+		{
+			ShotEffects effects;
+			effects.Add({point,{1,0,0},Team::Tan,false,weapon});
+			auto& round = effects.projectiles.front();
+			round.previous = round.position;
+			round.position.x += 5;
+			round.remaining -= 5;
+			round.age = .2f;
+			for (auto& flash : effects.flashes) flash.life = 0;
+			assert(drawn([&]{ effects.Draw(context,m.map.ordnance); })==visible);
+		}
+		ShotEffects blast;
+		blast.Explode({point,6,Explosion::Building});
+		blast.bursts[0].age = .26f;
+		assert(drawn([&]{ blast.Draw(context,m.map.ordnance); })==visible);
+		// Rendering must not change flight or cancel unseen shots.
+		assert(blast.bursts[0].age==.26f);
+	};
+	check(false);
+	{
+		Spotter spot(m,0,center+Vec3{0,0,30});
+		check(true);
+	}
+	check(false);
+	assert(m.vision[0].Explored(center));
+	// With hidden units beneath the cursor, the minimap issues a ground
+	// move, never a lock on an invisible building or a moving target.
+	game.ChartOrder(game.minimap.Plot(center));
+	assert(m.roster[1].order.commanded && m.roster[1].order.focus<0 && m.roster[1].order.structure<0);
+}
+
+bool VisionCheck(Game& game, std::string_view name)
+{
+	if (name=="fog") FogGrid(game);
+	else if (name=="sight") SharedSight(game);
+	else if (name=="intel") Intelligence(game);
+	else if (name=="fogcombat") FogCombat(game);
+	else if (name=="fogdraw") FogDraw(game);
+	else return false;
+	std::printf("%s passed\n",name.data());
+	return true;
+}

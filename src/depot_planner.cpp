@@ -40,14 +40,11 @@ struct Survey
 static bool NearRival(const Mission& m, unsigned side, Vec3 point)
 {
 	for (unsigned i=0;i<m.armies.size();++i)
-		if (i!=side && !m.armies[i].eliminated && GroundDistance(m.map.Home(i),point)<70) return true;
-	// A reserved site is visible while the bulldozer drives to it. Do not
-	// race to build on the opposite edge of the very same supply.
-	for (const auto& [id,site] : m.projects)
-		if (site.side!=side && site.type==Structure::Depot && GroundDistance(site.point,point)<48)
-			return true;
+		if (i!=m.map.starts[side] && !m.vision[side].bases[i].Vacant() && GroundDistance(m.map.yard.homes[i],point)<70) return true;
+	// A reservation belongs to its owner. Rivals only see foundations
+	// after a bulldozer arrives and starts pouring the depot.
 	for (const auto& b : m.buildings)
-		if (b.Ready() && unsigned(b.side)!=side && b.type==Structure::Depot && GroundDistance(b.point,point)<48)
+		if (m.Spotted(side,b) && b.type==Structure::Depot && GroundDistance(b.point,point)<48)
 			return true;
 	return false;
 }
@@ -75,7 +72,7 @@ static bool CanDeliver(const Mission& m, NavigationGrid& roads, const Building& 
 	})) return false;
 
 	int reachable = 0;
-	ForEachPickup(m,[&](Pickup stock) {
+	ForEachPickup(m,unsigned(depot.side),[&](Pickup stock) {
 		if (reachable>=minimum || stock.Distance(depot.point)>44) return;
 		if (LoadingBay(roads,lane->entry,stock,pass,int(56/roads.step))) reachable += stock.amount;
 	});
@@ -102,8 +99,8 @@ static bool BuildNear(Mission& m, unsigned side, SquadMember& crew, Vec3 center,
 	float exposure = 165;
 	for (unsigned i=0;i<m.armies.size();++i)
 	{
-		if (side==i || m.armies[i].eliminated) continue;
-		const auto rival = m.map.Home(i);
+		if (m.map.starts[side]==i || m.vision[side].bases[i].Vacant()) continue;
+		const auto rival = m.map.yard.homes[i];
 		const float distance = GroundDistance(center,rival);
 		if (distance<exposure) { exposure = distance; enemy = rival; }
 	}
@@ -159,7 +156,7 @@ bool ExpandSupply(Mission& m, unsigned side, const ArmyReport& report)
 
 	Survey survey{m.map.yard.extent};
 	int served = 0;
-	ForEachPickup(m,[&](Pickup stock) {
+	ForEachPickup(m,side,[&](Pickup stock) {
 		float distance = 2*m.map.yard.extent;
 		for (const auto& [depot,ramp] : ramps)
 		{
@@ -191,7 +188,7 @@ bool ExpandSupply(Mission& m, unsigned side, const ArmyReport& report)
 	}
 	const int minimum = (surplus ? 6 : served<Tank::capacity ? 2 : 3)*Tank::capacity;
 	const unsigned flank = bot.OpeningTarget(m,side);
-	const bool opening = !bot.raid.next && bot.raid.enemy<0 && army.depotsBuilt==1 && !m.armies[flank].eliminated;
+	const bool opening = !bot.raid.next && bot.raid.start<0 && army.depotsBuilt==1 && !m.vision[side].bases[flank].Vacant();
 	std::vector<std::pair<float,Vec3>> choices;
 	for (const auto& field : survey.fields)
 	{
@@ -205,7 +202,7 @@ bool ExpandSupply(Mission& m, unsigned side, const ArmyReport& report)
 			if (b.AcceptsCargo(side)) transfer = std::min(transfer,GroundDistance(point,b.point));
 		// When two fields are comparable, let the first assault protect
 		// the new route instead of splitting the army between two flanks.
-		const float support = opening && GroundDistance(point,m.map.Home(flank))<165 ? 245.f : 0.f;
+		const float support = opening && GroundDistance(point,m.map.yard.homes[flank])<165 ? 245.f : 0.f;
 		const float score = float(std::min(field.stock,1000))+.25f*std::min(650.f,field.savings)
 			-.6f*GroundDistance(point,crew->Position())-3.f*transfer+support;
 		choices.emplace_back(score,point);

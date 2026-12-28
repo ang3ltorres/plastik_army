@@ -129,7 +129,7 @@ static bool LeavesStockOpen(Mission& m, NavigationGrid& preview, const Building&
 	if (!proposed || (lane->entry!=lane->exit && proposed->entry==proposed->exit)) return false;
 	const auto pass = Access(Team(depot.side));
 	bool open = true;
-	ForEachPickup(m,[&](Pickup source) {
+	ForEachPickup(m,unsigned(depot.side),[&](Pickup source) {
 		if (!open || source.Distance(depot.point)>68) return;
 		if (LoadingBay(m.tracks,lane->entry,source,pass,int(90/m.tracks.step)) &&
 			!LoadingBay(preview,proposed->entry,source,pass,int(110/preview.step))) open = false;

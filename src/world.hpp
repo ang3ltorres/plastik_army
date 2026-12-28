@@ -2,6 +2,7 @@
 
 #include "weapon.hpp"
 #include "team.hpp"
+#include "vision.hpp"
 
 #include <simplegl/mesh3d.hpp>
 
@@ -49,6 +50,9 @@ struct DrawContext
 	double seconds{};
 	std::vector<MeshGroup>* groups{};
 	ViewBounds bounds{view_projection};
+	const Vision* sight{};
+	const simplegl::PlanarOverlay* overlay{};
+	bool Seen(simplegl::Vec3 p) const { return !sight || sight->Visible(p); }
 
 	void DrawMesh(const simplegl::Mesh3D& mesh, const simplegl::Mat4& transform,
 		simplegl::Color tint = {}, bool cull_back_faces = true,

@@ -73,6 +73,7 @@ struct Shot
 	bool tower{};
 	Control control = Control::Direct;
 	float targetDistance{}; // Intended ground range, used only to recognize strays.
+	std::uint8_t witnesses{}; // Teams that saw the muzzle when this shot was launched.
 
 	// Scorch sprays a short jet of burning fuel.
 	[[nodiscard]] bool CrossesYard() const { return control==Control::Autonomous && weapon!=Weapon::Flame; }

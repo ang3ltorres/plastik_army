@@ -271,8 +271,25 @@ void Game::Draw()
 	const auto view_projection = command && !flying ? strategy.Projection(Width()) :
 		view.Projection(flying ? flight.Lens(fov) : fov,aspect,fog.end_distance);
 	// Model animations share the same interpolated tick as the actors.
-	const DrawContext context{scene, view_projection, view.eye, plastic, interpolation, command && !flying ? std::nullopt : std::optional{fog},
+	DrawContext context{scene, view_projection, view.eye, plastic, interpolation, command && !flying ? std::nullopt : std::optional{fog},
 		std::max(0.,double(mission.ticks)-1+interpolation)*physics_step};
+	context.sight = mission.Viewer();
+	const float extent = map.yard.extent;
+	// At eye level, let unseen terrain blend into the sky. Fade toward
+	// the minimap's ink as the camera climbs back into command view.
+	const float overhead = std::clamp((-view.direction.y-.1f)*2.f,0.f,1.f)*
+		(flying ? 1-flight.progress : command ? 1.f : 0.f);
+	const auto channel = [overhead](int horizon, int dark) {
+		return std::uint8_t(std::lerp(float(horizon),float(dark),overhead));
+	};
+	const auto dark = FogLayer::dark;
+	const simplegl::PlanarOverlay overlay{fogLayer.mask,{-extent,-extent,2*extent,2*extent},
+		{channel(sky.r,dark.r),channel(sky.g,dark.g),channel(sky.b,dark.b)}};
+	if (context.sight)
+	{
+		fogLayer.Update(renderer,*context.sight);
+		context.overlay = &overlay;
+	}
 	map.Draw(context);
 	player.Draw(context);
 	auto units = context;
@@ -287,7 +304,9 @@ void Game::Draw()
 	for (auto& pilot : mission.pilots)
 	{
 		if ((pilot.get()==&player && (!flying || flight.progress>.86f)) || pilot->mounted || !pilot->health) continue;
-		auto body = simplegl::translation(pilot->character.feet(interpolation))*simplegl::rotation_y(-pilot->yaw);
+		const auto feet = pilot->character.feet(interpolation);
+		if (!context.Seen(feet)) continue;
+		auto body = simplegl::translation(feet)*simplegl::rotation_y(-pilot->yaw);
 		const auto pose = pilot->buttons&Player::Aim ? SoldierAnimation::View::Aiming : SoldierAnimation::View::World;
 		pilot->animation.Draw(context,map.soldier,body,TeamColor(pilot->team),pilot->equipped_weapon,pilot->motion,pilot->rank,pilot->shotAge,pose);
 	}

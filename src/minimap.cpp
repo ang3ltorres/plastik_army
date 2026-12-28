@@ -64,16 +64,16 @@ void Game::ChartOrder(Vec2 cursor)
 			for (unsigned i=0;i<map.yard.resources.size();++i)
 			{
 				const auto& r = map.yard.resources[i];
-				if (r.remaining && closer(r.shape.center)) source = int(i+1);
+				if (r.remaining && mission.InView(r.shape.center) && closer(r.shape.center)) source = int(i+1);
 			}
 			for (const auto& scrap : map.deposits)
-				if (closer(scrap.origin)) source = scrap.scrapId;
+				if (mission.InView(scrap.origin) && closer(scrap.origin)) source = scrap.scrapId;
 			if (source) { Submit({Action::Haul,source}); return; }
 		}
 		for (unsigned i=0;i<mission.buildings.size();++i)
 		{
 			const auto& b = mission.buildings[i];
-			if (b.health && b.side!=int(mission.Side()) && closer(b.point)) building = int(i);
+			if (b.health && b.side!=int(mission.Side()) && mission.InView(b.point) && closer(b.point)) building = int(i);
 		}
 		if (selectedBuilding)
 		{
@@ -83,7 +83,7 @@ void Game::ChartOrder(Vec2 cursor)
 		for (unsigned i=0;i<mission.roster.size();++i)
 		{
 			const auto& u = mission.roster[i];
-			if (i/Mission::teamSize!=mission.Side() && u.Alive() && !u.Passenger() && closer(u.Position()))
+			if (i/Mission::teamSize!=mission.Side() && u.Alive() && !u.Passenger() && mission.InView(u.Position()) && closer(u.Position()))
 				focus = int(i);
 		}
 	}
@@ -109,20 +109,22 @@ void Game::DrawMinimap()
 	rect(x-4,y-4,d+8,d+8,base);
 	rect(x-4,y-4,d+8,2,Minimap::Contains(mouse) || minimap.dragging ? gold : hudTeams[mission.Side()]);
 	renderer.draw(minimap.terrain.texture(),{x*s,y*s,d*s,d*s},{.tint={169,192,185}});
+	const auto* sight = mission.Viewer();
+	if (sight) renderer.draw(fogLayer.mask,{x*s,y*s,d*s,d*s},{.tint=FogLayer::dark});
 	renderer.set_clip(simplegl::PixelRect{int(x*s),int(y*s),int(d*s),int(d*s)});
 	for (const auto& site : map.yard.resources)
-		if (site.remaining) marker(site.shape.center,1.6f,gold);
-	for (const auto& scrap : map.deposits) marker(scrap.origin,1.2f,{248,162,40});
+		if (site.remaining && mission.InView(site.shape.center)) marker(site.shape.center,1.6f,gold);
+	for (const auto& scrap : map.deposits) if (mission.InView(scrap.origin)) marker(scrap.origin,1.2f,{248,162,40});
 	for (const auto& mine : mission.mines)
-		if (mine.Visible(mission.Side())) marker(mine.point,1.25f,{255,56,35});
+		if (!sight || (mine.Visible(mission.Side()) && sight->Visible(mine.point))) marker(mine.point,1.25f,{255,56,35});
 	for (const auto& b : mission.buildings)
 	{
-		if (!b.health) continue;
+		if (!b.health || !mission.InView(b.point)) continue;
 		marker(b.point,b.type==Structure::HQ ? 4 : b.type==Structure::Wall ? 1 : 2.4f,hudTeams[unsigned(b.side)]);
 		if (b.type==Structure::HQ) marker(b.point,1,white);
 	}
 	for (const auto& u : mission.roster)
-		if (u.Alive() && !u.Passenger())
+		if (u.Alive() && !u.Passenger() && mission.InView(u.Position()))
 			marker(u.Position(),u.tank ? 1.8f : 1.2f,u.selected ? white : hudTeams[unsigned(u.Actor().team)]);
 	if (mission.ticks<mission.alarm.until)
 	{
