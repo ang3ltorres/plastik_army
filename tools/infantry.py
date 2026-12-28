@@ -2,6 +2,7 @@
 from rts_assets import Mesh, Model, Path, argparse, np
 from rig import AnimatedModel
 from driver import driver_pose
+from melee import melee_clips
 
 ACTIONS = ('move','default','idle','idle2','idle3','idle4','fire','prefire','postfire')
 ROSTER = ('grunt','grenadier','minesweeper','bazooka','machinegunner','sniper','mortar','sarge','scorch','radio','paratroop')
@@ -25,6 +26,7 @@ def convert(source, output):
         head = np.isin(model.group,[i for i,n in enumerate(model.names) if n.endswith('_cerv')])
         scale = (2.00 if name=='sarge' else 1.80)/model.posed('default')[head,1].max()
         driver_pose(model,scale,name=='sarge')
+        melee_clips(model,scale,name)
         model.compact_palette()
         mesh = Mesh(team_paint=True)
         mesh.add('soldier',model,np.unique(model.group),lambda x,y,z:(x,y,z))

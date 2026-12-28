@@ -2,6 +2,7 @@
 // commanders idle so they can't build an extra supply route during the test.
 #include "game.hpp"
 #include "plastik.hpp"
+#include <SDL3/SDL.h>
 #include <cassert>
 #include <cmath>
 #include <cstdio>
@@ -259,9 +260,77 @@ static void Disengage(Game& game)
 	std::puts("Dry exit without a tent, alternative opening and friendly wire passed.");
 }
 
+// Validate the actual meshes, first-person view and world pose, including
+// the operator, detector, paratrooper and every one of Sarge's loadouts.
+static void MeleeRigs(Game& game)
+{
+	using namespace simplegl;
+	auto& m = game.mission;
+	Stand(m,0,{0,0,106});
+	game.Execute(0,{Action::Take,0});
+	auto& player = m.Local();
+	const auto& model = game.map.soldier;
+	auto& renderer = game.renderer;
+	const auto size = renderer.framebuffer_size();
+	const float aspect = float(size.width)/float(size.height);
+	const Vec3 eye{2.5f,1.3f,-.5f};
+	const auto vp = perspective(.95f,aspect,.05f,7)*look_at(eye,{0,1,-.25f});
+	const PhongLighting light{.ambient=.8f};
+	const auto picture = [&](bool direct, int age, Motion motion) {
+		player.swing = {.age=age};
+		player.motion = motion;
+		player.animation = {.current=motion};
+		renderer.begin({0,0,0});
+		if (direct) player.DrawFirstPerson(model,renderer,game.scene,aspect,false);
+		else player.animation.Draw({game.scene,vp,eye,light,1,{},10},model,{},TeamColor(player.team),
+			player.equipped_weapon,motion,player.rank,10,SoldierAnimation::View::World,player.swing);
+		std::vector<Color> pixels(std::size_t(size.width)*size.height);
+		renderer.read_pixels(pixels);
+		renderer.end();
+		return pixels;
+	};
+	const auto check = [&](Rank rank, Weapon weapon) {
+		player.rank = rank;
+		player.equipped_weapon = weapon;
+		const auto& kit = model.uniforms[SoldierModel::Equipment(rank,weapon)];
+		const auto& action = kit.Strike(weapon);
+		assert(action.joint_count==kit.rest.joint_count && std::abs(action.duration-.7f)<.001f);
+		for (const auto& frame : action.frames)
+			for (float value : frame.values) assert(std::isfinite(value));
+		for (const bool direct : {false,true})
+		{
+			const auto rest = picture(direct,Swing::interval,Motion::Standing);
+			const auto windup = picture(direct,10,Motion::Standing);
+			const auto impact = picture(direct,Swing::contact,Motion::Standing);
+			assert(rest!=windup && windup!=impact && impact!=rest);
+			assert(std::ranges::count_if(impact,[](Color c){return c.g>30;})>1000);
+			assert(picture(direct,Swing::duration,Motion::Standing)==rest);
+		}
+		for (const auto state : {Motion::Running,Motion::Crouch,Motion::Prone})
+			assert(picture(false,0,state)!=picture(false,Swing::contact,state));
+	};
+	for (unsigned i=0;i<std::size(infantry);++i) check(Rank(i),infantry[i].weapon);
+	for (unsigned i=0;i<std::size(arsenal);++i) check(Rank::Sarge,Weapon(i));
+	assert((Swing{Swing::contact,true}.Time(1)==Swing{Swing::contact+2,true}.Time(1)));
+	assert((Swing{Swing::contact+2,false}.Time(1)>Swing{Swing::contact,true}.Time(1)));
+	// Use the regular SDL key path, including tap and press repeat handling.
+	player.motion = Motion::Standing;
+	player.swing = {};
+	SDL_Event press{};
+	press.type = SDL_EVENT_KEY_DOWN;
+	press.key.scancode = SDL_SCANCODE_V;
+	assert(SDL_PushEvent(&press) && game.PollEvents());
+	assert(player.swing.Busy());
+	Step(game,10);
+	press.key.repeat = true;
+	assert(SDL_PushEvent(&press) && game.PollEvents() && player.swing.age==10);
+	std::puts("Melee clips, first-person hands, world poses, hit hold and SDL input passed.");
+}
+
 bool MeleeCheck(Game& game, std::string_view name)
 {
 	if (name=="melee") Contact(game);
+	else if (name=="meleerigs") MeleeRigs(game);
 	else if (name=="knifeedge") KnifeEdge(game);
 	else if (name=="cutwire") CutWire(game);
 	else if (name=="bashgate") BashGate(game);

@@ -3,8 +3,51 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <stdexcept>
 
 using namespace simplegl;
+
+static Vec3 Position(const Mat4& matrix)
+{
+	return {matrix.values[12],matrix.values[13],matrix.values[14]};
+}
+
+// Some models have physically separate gloves and sleeves. Work from the
+// original elbow and wrist pivots, independent of seam vertices or UVs.
+void Uniform::FitSleeves(const AnimatedMeshData& source)
+{
+	for (unsigned i=0;i<source.joints.size();++i)
+	{
+		const auto& name = source.joints[i];
+		auto& arm = sleeves[name.find("_l_")!=std::string::npos];
+		if (name.ends_with("_elbow")) arm.elbow = i;
+		if (name.ends_with("_wrist")) arm.wrist = i;
+	}
+	for (auto& arm : sleeves)
+	{
+		const auto elbow = Position(RelativePose(source.inverse_bind[arm.elbow],{}));
+		arm.pivot = Position(RelativePose(source.inverse_bind[arm.wrist],{}));
+		const auto d = elbow-arm.pivot;
+		arm.length = std::sqrt(dot(d,d));
+		if (arm.length<.05f) throw std::runtime_error("Missing infantry forearm");
+		arm.local = look_at(arm.pivot,elbow,{1,0,0});
+	}
+}
+
+void Uniform::PoseSleeves(std::span<Mat4> pose) const
+{
+	for (unsigned i=0;i<sleeves.size();++i)
+	{
+		const auto& arm = sleeves[i];
+		const auto wrist = Position(pose[arm.wrist]*translation(arm.pivot));
+		// Let the elbow trail the hand and stay just below the frustum.
+		// Only the forearm length changes. The hand and weapon stay rigid.
+		const Vec3 elbow{(i ? -.32f : .32f)+.17f*wrist.x,std::min(-.42f,wrist.y-.2f),.52f*wrist.z};
+		const auto d = elbow-wrist;
+		const float stretch = std::sqrt(dot(d,d))/arm.length;
+		pose[arm.elbow] = RelativePose(look_at(wrist,elbow,{1,0,0}),scaling({1,1,stretch})*arm.local);
+	}
+}
 
 // Split triangles once at load time. The local body, arms and integrated
 // weapon reuse the exact UVs, skin weights and texture slots of the world unit.
@@ -55,7 +98,6 @@ void Uniform::Split(Renderer3D& renderer, const MeshData& source, std::span<cons
 		const bool wrist = name.ends_with("_wrist");
 		Vec3 target;
 		if (wrist) target = {side*.31f,-.21f,-.55f};
-		else if (name.ends_with("_elbow")) target = {side*.29f,-.35f,-.16f};
 		else if (name.ends_with("_should") || name.ends_with("_clav")) target = {side*.34f,-.56f,.06f};
 		else continue;
 		anchors.push_back({i,center,target,wrist});
@@ -144,8 +186,35 @@ static constexpr Grip grips[]{
 };
 static_assert(std::size(grips)==std::size(infantry));
 
+// The same skeletal action is used up close. Frame it around the striking
+// hand so the shoulders stay below the lens and long stocks clear the eye.
+struct SwingGrip
+{
+	Vec3 guard, impact;
+};
+static constexpr SwingGrip meleeGrips[]{
+	{{ .32f,-.19f,-.62f},{ .08f,-.11f,-.88f}}, // Rifle
+	{{-.29f,-.19f,-.45f},{-.01f,-.04f,-.77f}}, // Free hand of the grenadier
+	{{ .39f,-.12f,-.56f},{ .06f,-.08f,-.75f}}, // Detector
+	{{ .46f,-.16f,-.84f},{ .19f,-.18f,-1.25f}}, // Shoulder tube
+	{{ .59f,-.08f,-1.07f},{ .13f,-.16f,-1.25f}}, // M60
+	{{ .39f,-.23f,-.72f},{ .09f,-.09f,-1.03f}}, // Scoped rifle
+	{{ .38f,-.07f,-.81f},{ .05f,-.08f,-1.03f}}, // Folded mortar
+	{{ .37f,-.23f,-.57f},{ .12f,-.17f,-.82f}}, // Scorch
+	{{ .37f,-.09f,-.48f},{ .01f,-.06f,-.73f}}, // Pistol or bare knuckles
+	{{ .28f,-.18f,-.48f},{ .02f,-.05f,-.75f}}, // Free hand of the operator
+	{{ .32f,-.22f,-.59f},{ .07f,-.13f,-.82f}}  // Compact M60
+};
+static_assert(std::size(meleeGrips)==std::size(infantry));
+
+static float Ease(float u)
+{
+	u = std::clamp(u,0.f,1.f);
+	return u*u*(3-2*u);
+}
+
 void Player::DrawFirstPerson(const SoldierModel& model, Renderer& renderer, Renderer3D& scene,
-	float aspect, bool aiming) const
+	float aspect, bool aiming, float interpolation) const
 {
 	if (!health) return;
 	const auto weapon = equipped_weapon;
@@ -178,14 +247,38 @@ void Player::DrawFirstPerson(const SoldierModel& model, Renderer& renderer, Rend
 		* rotation_y((aiming ? .01f : grip.yaw)+.34f*loading)
 		* rotation_x(rank==Rank::Radio ? .88f : .024f+.065f*recoil-.26f*loading)*translation(hand*-1);
 	for (auto& matrix : joints) matrix = root*matrix;
+	const float t = swing.Busy() ? swing.Time(interpolation) : 0.f;
+	const float weight = swing.Busy() ? Swing::Blend(t) : 0.f;
+	if (weight>0)
+	{
+		std::array<Mat4,max_skin_joints> strike;
+		uniform.Strike(weapon).sample_clamped(t,std::span(strike).first(joints.size()));
+		const auto& placement = meleeGrips[kit];
+		const float reach = Ease((t-.15f)/.15f)*Ease((.65f-t)/.30f);
+		const bool left = weapon==Weapon::Frag;
+		const float follow = Ease((t-.30f)/.09f)*Ease((.57f-t)/.18f);
+		const Vec3 drop{left ? .08f : -.08f,-.11f,.04f};
+		const auto goal = placement.guard+(placement.impact-placement.guard)*reach+drop*follow;
+		const auto shift = translation(goal-uniform.Wrist(strike,left));
+		const Vec3 freeHand{(left ? 1.f : -1.f)*(.33f+.06f*reach),-.25f-.09f*reach,-.48f+.03f*reach};
+		const auto guard = translation(freeHand-uniform.Wrist(strike,!left));
+		for (unsigned i=0;i<joints.size();++i)
+		{
+			const auto pose = (uniform.offhand[i] ? guard : shift)*strike[i];
+			for (unsigned j=0;j<16;++j)
+				joints[i].values[j] = std::lerp(joints[i].values[j],pose.values[j],weight);
+		}
+	}
 	for (const auto& anchor : uniform.anchors)
 	{
 		if (anchor.wrist && !empty) continue;
 		auto& matrix = joints[anchor.joint];
 		const auto current = (matrix*translation(anchor.center)).values;
-		const Vec3 correction = anchor.target-Vec3{current[12],current[13],current[14]};
+		auto correction = anchor.target-Vec3{current[12],current[13],current[14]};
+		if (anchor.wrist) correction = correction*(1-weight);
 		matrix = translation(correction+(empty ? sway : Vec3{}))*matrix;
 	}
+	uniform.PoseSleeves(joints);
 	const auto projection = perspective(aiming ? .86f : 1.07f,aspect,.04f,4.f);
 	constexpr PhongLighting light{.toward_light={-.4f,.9f,.7f},.ambient=.76f,.diffuse=.62f,.specular=.21f,.shininess=13};
 	renderer.clear_depth();

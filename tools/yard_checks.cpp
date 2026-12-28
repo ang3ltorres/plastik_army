@@ -3887,7 +3887,8 @@ static void CaptainGrips(const Uniform& captain, const Uniform& kit)
 			assert(hands==2);
 		}
 	};
-	for (const auto* clip : {&kit.rest,&kit.move,&kit.raise,&kit.fire,&kit.lower}) check(*clip);
+	for (const auto* clip : {&kit.rest,&kit.move,&kit.raise,&kit.fire,&kit.lower,&kit.melee}) check(*clip);
+	if (kit.alternate.joint_count) check(kit.alternate);
 	for (const auto& clip : kit.idles) check(clip);
 }
 

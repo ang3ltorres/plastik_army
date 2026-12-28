@@ -40,6 +40,22 @@ inline constexpr InfantrySpec infantry[]{
 constexpr const InfantrySpec& Spec(Rank rank) { return infantry[unsigned(rank)]; }
 static_assert(std::size(infantry)==unsigned(Rank::Paratrooper)+1);
 
+// Ages are simulation ticks. The weapon comes back on guard a little
+// before the next swing is allowed. A miss uses the same recovery.
+struct Swing
+{
+	static constexpr int contact = 18, duration = 42, interval = 60;
+	// Body reach includes the opposing capsule. A solid surface has no
+	// such allowance, so walk a little closer when bashing a barricade.
+	static constexpr float reach = 1.55f, surface = 1.25f;
+	int age = interval;
+	bool hit{};
+	bool Busy() const { return age<duration; }
+	bool Ready() const { return age>=interval; }
+	float Time(float interpolation) const;
+	static float Blend(float time);
+};
+
 // Each original model carries its own equipment, skeleton and action clips.
 // Drivers and fallen soldiers follow the same compact ten-body physics rig.
 struct Uniform
@@ -49,7 +65,11 @@ struct Uniform
 	const Pose& Stance(Motion motion) const { return motion==Motion::Crouch ? crouching : prone; }
 	void BuildPoses(const std::array<simplegl::Vec3,10>& centers, bool captain);
 	simplegl::Mesh3D mesh, body, hands, emptyHands, unarmed, gear, driver;
-	simplegl::AnimationClip rest, move, raise, fire, lower;
+	simplegl::AnimationClip rest, move, raise, fire, lower, melee, alternate;
+	const simplegl::AnimationClip& Strike(Weapon weapon) const
+	{
+		return alternate.joint_count && (weapon==Weapon::Auto || weapon==Weapon::None) ? alternate : melee;
+	}
 	std::vector<simplegl::AnimationClip> idles, replies;
 	struct JointFit { unsigned source; simplegl::Mat4 offset; };
 	std::vector<JointFit> captainFit;
@@ -57,9 +77,21 @@ struct Uniform
 		const simplegl::AnimatedMeshData& specialist);
 	void CaptainPose(std::span<simplegl::Mat4> result, std::span<const simplegl::Mat4> pose) const;
 	auto Bind() const { return std::span(rest.frames).first(rest.joint_count); }
-	simplegl::Vec3 Wrist(std::span<const simplegl::Mat4> pose) const;
+	simplegl::Vec3 Wrist(std::span<const simplegl::Mat4> pose, bool left = false) const;
 	struct Anchor { unsigned joint; simplegl::Vec3 center, target; bool wrist; };
 	std::vector<Anchor> anchors;
+	struct Forearm
+	{
+		unsigned elbow{}, wrist{};
+		simplegl::Vec3 pivot{};
+		simplegl::Mat4 local;
+		float length{};
+	};
+	std::array<Forearm,2> sleeves{};
+	void FitSleeves(const simplegl::AnimatedMeshData& source);
+	void PoseSleeves(std::span<simplegl::Mat4> pose) const;
+	// A separate hand may be holding a shell, handset or grenade.
+	std::array<bool,simplegl::max_skin_joints> offhand{};
 	unsigned waistJoint = simplegl::max_skin_joints;
 	simplegl::Vec3 waistCenter{};
 	void UpperBody(std::span<simplegl::Mat4> stride, const simplegl::AnimationClip& action,
@@ -84,7 +116,7 @@ struct SoldierAnimation
 {
 	enum class View { World, Aiming, FirstPerson };
 	void Draw(const DrawContext& context, const SoldierModel& model, const simplegl::Mat4& body,
-		simplegl::Color tint, Weapon equipped, Motion motion, Rank rank, float shotAge, View view = View::World);
+		simplegl::Color tint, Weapon equipped, Motion motion, Rank rank, float shotAge, View view = View::World, Swing swing = {});
 	void Sample(const Uniform& uniform, std::span<simplegl::Mat4> target, double now,
 		Motion state, float shotAge, View view, Weapon equipped) const;
 	Motion current = Motion::Standing;
@@ -93,21 +125,11 @@ struct SoldierAnimation
 	double previousChanged = -1;
 	double phase_offset{};
 	double aimChanged = -10;
+	double hitAt = -1;
+	simplegl::Vec3 hitDirection{};
 	bool aiming{};
 	double replyAt = -1;
 	unsigned reply{};
-};
-
-// Ages are simulation ticks. The weapon comes back on guard a little
-// before the next swing is allowed. A miss uses the same recovery.
-struct Swing
-{
-	static constexpr int contact = 18, duration = 42, interval = 60;
-	static constexpr float reach = 1.55f;
-	int age = interval;
-	bool hit{};
-	bool Busy() const { return age<duration; }
-	bool Ready() const { return age>=interval; }
 };
 
 class ArmyMen : public WorldEntity
@@ -189,7 +211,7 @@ public:
 	void ClearInput() noexcept;
 	[[nodiscard]] PlayerView View(float interpolation) const;
 	[[nodiscard]] simplegl::Vec3 ArcTarget(Mission& mission) const;
-	void DrawFirstPerson(const SoldierModel& model, simplegl::Renderer& renderer, simplegl::Renderer3D& scene, float aspect, bool aiming) const;
+	void DrawFirstPerson(const SoldierModel& model, simplegl::Renderer& renderer, simplegl::Renderer3D& scene, float aspect, bool aiming, float interpolation = 1) const;
 
 	void Update(float seconds) override;
 	void Draw(const DrawContext& context) const override;

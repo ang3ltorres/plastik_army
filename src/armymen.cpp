@@ -14,6 +14,8 @@ void Uniform::Load(simplegl::Renderer3D& renderer, simplegl::AnimatedMeshData& a
 	{
 		if (clip.name=="default") rest = std::move(clip);
 		else if (clip.name=="move") move = std::move(clip);
+		else if (clip.name=="melee") melee = std::move(clip);
+		else if (clip.name=="melee_auto" || clip.name=="melee_unarmed") alternate = std::move(clip);
 		else if (clip.name=="driver") seated = std::span(clip.frames).first(clip.joint_count);
 		else if (clip.name.starts_with("idle")) idles.push_back(std::move(clip));
 		else if (clip.name.starts_with("select")) replies.push_back(std::move(clip));
@@ -21,7 +23,8 @@ void Uniform::Load(simplegl::Renderer3D& renderer, simplegl::AnimatedMeshData& a
 		else if (clip.name=="fire") fire = std::move(clip);
 		else if (clip.name=="postfire") lower = std::move(clip);
 	}
-	if (!rest.joint_count || !move.joint_count || idles.empty() || seated.size()!=asset.joints.size() ||
+	if (!rest.joint_count || !move.joint_count || !melee.joint_count ||
+		((rank==Rank::Grunt || rank==Rank::Sarge) && !alternate.joint_count) || idles.empty() || seated.size()!=asset.joints.size() ||
 		(Spec(rank).weapon!=Weapon::None && (!fire.joint_count || !raise.joint_count || !lower.joint_count)))
 		throw std::runtime_error(std::string("Incomplete infantry animation for ")+Spec(rank).name);
 	std::ranges::sort(idles,{},&simplegl::AnimationClip::name);
@@ -29,6 +32,10 @@ void Uniform::Load(simplegl::Renderer3D& renderer, simplegl::AnimatedMeshData& a
 	for (unsigned i=0;i<asset.joints.size();++i)
 	{
 		const auto& name = asset.joints[i];
+		if (rank==Rank::Grenadier) offhand[i] = name.ends_with("_r_wrist") || name=="Line193";
+		else if (rank==Rank::Radio || rank==Rank::Mortar || rank==Rank::Sarge ||
+			rank==Rank::Bazooka || rank==Rank::Gunner)
+			offhand[i] = name.ends_with("_l_wrist") || name=="army_handset" || name=="army_shell02";
 		const unsigned leg = name.find("_l_")!=std::string::npos ? 7u : 4u;
 		auto& bone = bones[i];
 		if (name.ends_with("_knee")) bone = leg+1;
@@ -39,8 +46,9 @@ void Uniform::Load(simplegl::Renderer3D& renderer, simplegl::AnimatedMeshData& a
 		else if (name.ends_with("_root") || name.ends_with("_pelvis")) bone = 0;
 		else bone = 3;
 	}
+	FitSleeves(asset);
 	Split(renderer,asset.mesh,asset.joints,seated,rank==Rank::Sarge);
-	if (fire.joint_count && waistJoint>=rest.joint_count)
+	if (waistJoint>=rest.joint_count)
 		throw std::runtime_error(std::string("Missing infantry waist for ")+Spec(rank).name);
 }
 
@@ -167,10 +175,10 @@ unsigned SoldierModel::Equipment(Rank rank, Weapon weapon)
 	return unsigned(std::ranges::find(infantry,weapon,&InfantrySpec::weapon)-std::begin(infantry));
 }
 
-simplegl::Vec3 Uniform::Wrist(std::span<const simplegl::Mat4> pose) const
+simplegl::Vec3 Uniform::Wrist(std::span<const simplegl::Mat4> pose, bool left) const
 {
 	for (const auto& joint : anchors)
-		if (joint.wrist && joint.target.x>0)
+		if (joint.wrist && (joint.target.x<0)==left)
 		{
 			const auto m = pose[joint.joint]*simplegl::translation(joint.center);
 			return {m.values[12],m.values[13],m.values[14]};
@@ -283,8 +291,25 @@ void SoldierAnimation::Sample(const Uniform& uniform, std::span<simplegl::Mat4> 
 	}
 }
 
+float Swing::Time(float interpolation) const
+{
+	float frame = std::max(0.f,float(age)-1+interpolation);
+	// Let a landed blow hang for two ticks. The follow-through still
+	// ends at the same time as a miss, without stopping the simulation.
+	if (hit && frame>contact)
+		frame = contact+std::max(0.f,frame-contact-2)*(duration-contact)/(duration-contact-2);
+	return frame/simplegl::PhysicsWorld::ticks_per_second;
+}
+
+float Swing::Blend(float time)
+{
+	const float frame = time*simplegl::PhysicsWorld::ticks_per_second;
+	const float t = std::clamp(std::min(frame/7.f,(duration-frame)/9.f),0.f,1.f);
+	return t*t*(3-2*t);
+}
+
 void SoldierAnimation::Draw(const DrawContext& context, const SoldierModel& model, const simplegl::Mat4& body,
-	simplegl::Color tint, Weapon equipped, Motion motion, Rank rank, float shotAge, View view)
+	simplegl::Color tint, Weapon equipped, Motion motion, Rank rank, float shotAge, View view, Swing swing)
 {
 	using namespace simplegl;
 	const bool local = view==View::FirstPerson;
@@ -316,6 +341,45 @@ void SoldierAnimation::Draw(const DrawContext& context, const SoldierModel& mode
 		std::array<Mat4,max_skin_joints> from;
 		Sample(uniform,std::span(from).first(pose.size()),context.seconds,previous,shotAge,view,equipped);
 		BlendFrom(pose,from,blend);
+	}
+	if (swing.Busy() && !local)
+	{
+		const auto& action = uniform.Strike(equipped);
+		const float t = swing.Time(context.interpolation);
+		const float weight = Swing::Blend(t);
+		if (current==Motion::Walking || current==Motion::Running)
+			uniform.UpperBody(pose,action,t,weight);
+		else
+		{
+			std::array<Mat4,max_skin_joints> strike;
+			auto sample = std::span(strike).first(pose.size());
+			action.sample_clamped(t,sample);
+			// Crouching and crawling must keep the feet, head and chest
+			// inside the short capsule. Only the arms follow the action.
+			if (current==Motion::Prone || current==Motion::Crouch)
+			{
+				const float shoulder = rank==Rank::Sarge && (!swap || equipped==Weapon::None) ? 1.61f : 1.43f;
+				const auto shift = translation(current==Motion::Prone ? Vec3{0,.37f-shoulder,-.52f} : Vec3{0,-.42f,0});
+				for (unsigned i=0;i<pose.size();++i)
+					sample[i] = uniform.bones[i]==3 ? shift*sample[i] : pose[i];
+			}
+			BlendFrom(pose,sample,1-weight);
+		}
+	}
+	// A hit rocks the shoulders away from the contact without knocking
+	// the feet off a path, moving the capsule or disturbing local aim.
+	const float sinceHit = float(context.seconds-hitAt);
+	if (!local && sinceHit>=0 && sinceHit<.28f && current!=Motion::Prone)
+	{
+		const auto axis = hitDirection;
+		const float angle = std::atan2(root[0]*axis.x+root[2]*axis.z,root[8]*axis.x+root[10]*axis.z);
+		const auto pivot = (pose[uniform.waistJoint]*translation(uniform.waistCenter)).values;
+		const Vec3 waist{pivot[12],pivot[13],pivot[14]};
+		const float f = sinceHit/.28f;
+		const float tilt = .51f*(1-f)*(1-f)*std::sin(5*f);
+		const auto bend = translation(waist)*rotation_y(angle)*rotation_x(tilt)*rotation_y(-angle)*translation(waist*-1);
+		for (unsigned i=0;i<pose.size();++i)
+			if (uniform.bones[i]>=1 && uniform.bones[i]<=3) pose[i] = bend*pose[i];
 	}
 	if (!swap || equipped==Weapon::None)
 	{
@@ -639,5 +703,5 @@ void Marksman::Draw(const DrawContext& context) const
 		* simplegl::rotation_y(heading + std::numbers::pi_v<float>);
 	animation.Draw(context, model, body,
 		TeamColor(team), equipped_weapon, motion, rank, shotAge,
-		brain.aiming ? SoldierAnimation::View::Aiming : SoldierAnimation::View::World);
+		brain.aiming ? SoldierAnimation::View::Aiming : SoldierAnimation::View::World,swing);
 }

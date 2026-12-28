@@ -116,7 +116,7 @@ static std::optional<Blow> Contact(const Mission& m, Mission::Targets& targets, 
 
 	const auto start = member.Chest();
 	std::optional<std::size_t> body;
-	const auto step = axis*Swing::reach;
+	const auto step = axis*Swing::surface;
 	const auto hit = m.map.physics.cast_ray(start,step,&body);
 	const auto side = unsigned(index/Mission::teamSize);
 	if (!hit || !body || CrossesWire(m,side,start,step*(*hit))) return {};
@@ -179,6 +179,8 @@ void Mission::AdvanceSwings()
 		if (!victim.health) continue;
 		victim.attacker = Team(blow.source/teamSize);
 		victim.lastHit = blow.direction*4.f+Vec3{0,1.5f,0};
+		victim.animation.hitAt = double(ticks)/simplegl::PhysicsWorld::ticks_per_second;
+		victim.animation.hitDirection = blow.direction;
 		victim.Hit();
 		victim.Hit();
 	}
@@ -281,7 +283,7 @@ bool Mission::Breach(int index)
 	const auto chest = member.Chest();
 	const auto offset = target.point-chest;
 	const auto aim = dot(offset,offset)<64.f ? ToBarrier(*this,side,target,chest) : std::nullopt;
-	if (aim && dot(*aim,*aim)<=Swing::reach*Swing::reach)
+	if (aim && dot(*aim,*aim)<=Swing::surface*Swing::surface)
 	{
 		Brace(unit,*aim);
 		BeginSwing(index);

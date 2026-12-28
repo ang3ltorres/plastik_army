@@ -322,7 +322,7 @@ void Game::Draw()
 		if (!context.Seen(feet)) continue;
 		auto body = simplegl::translation(feet)*simplegl::rotation_y(-pilot->yaw);
 		const auto pose = pilot->buttons&Player::Aim ? SoldierAnimation::View::Aiming : SoldierAnimation::View::World;
-		pilot->animation.Draw(context,map.soldier,body,TeamColor(pilot->team),pilot->equipped_weapon,pilot->motion,pilot->rank,pilot->shotAge,pose);
+		pilot->animation.Draw(context,map.soldier,body,TeamColor(pilot->team),pilot->equipped_weapon,pilot->motion,pilot->rank,pilot->shotAge,pose,pilot->swing);
 	}
 	DrawMission(context);
 	shot_effects.Draw(context,map.ordnance);
@@ -332,7 +332,7 @@ void Game::Draw()
 		const auto body = simplegl::translation(view.feet-forward*.27f)*simplegl::rotation_y(-lookYaw);
 		player.animation.Draw(context,map.soldier,body,TeamColor(player.team),player.equipped_weapon,player.motion,
 			player.rank,player.shotAge,SoldierAnimation::View::FirstPerson);
-		player.DrawFirstPerson(map.soldier,renderer,scene,aspect,aiming);
+		player.DrawFirstPerson(map.soldier,renderer,scene,aspect,aiming,interpolation);
 	}
 	if (!flying) DrawPanel(context);
 	renderer.end();
