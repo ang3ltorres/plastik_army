@@ -187,7 +187,7 @@ void Mission::UpdateVision()
 			sight.Reveal(member.Position(),range);
 		}
 		for (const auto& site : armies[side].sites)
-			if (site.built) sight.Reveal(site.point,site.type==Facility::HQ || site.upgraded ? 73 : 65);
+			if (site.built) sight.Reveal(site.point,site.type==Facility::HQ ? 65+8*site.level : site.Upgraded() ? 73 : 65);
 	}
 	for (const auto& b : buildings)
 	{

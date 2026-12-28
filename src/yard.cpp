@@ -74,7 +74,7 @@ static simplegl::Mesh3D UploadStatic(simplegl::Renderer3D& renderer, simplegl::M
 }
 
 Yard::Yard(simplegl::Renderer3D& renderer, GltfScene scene, Battlefield level) :
-	extent(float(battlefields[unsigned(level)].extent)),
+	rules(battlefields[unsigned(level)]), extent(float(rules.extent)),
 	field(GroundField(Geometry(scene,"Terrain"))),
 	ground(UploadStatic(renderer,Geometry(scene,"Terrain"))),
 	props(UploadStatic(renderer,Geometry(scene,"Scenery")))
@@ -130,6 +130,8 @@ static void GnomeCollider(simplegl::PhysicsWorld& physics, const Resource& site)
 void Yard::AddColliders(simplegl::PhysicsWorld& physics)
 {
 	for (auto& site : resources)
+		site.body = physics.add_kinematic_box(site.shape.center,site.shape.half);
+	for (auto& site : decorations)
 	{
 		site.body = physics.add_kinematic_box(site.shape.center,site.shape.half);
 		if (resourceModels[site.model].name=="gnome") GnomeCollider(physics,site);
@@ -151,7 +153,8 @@ void Yard::AddColliders(simplegl::PhysicsWorld& physics)
 
 void Yard::Block(NavigationGrid& grid, float margin) const
 {
-	for (auto& site : resources)
+	for (const auto& site : decorations) grid.Block(site.shape.center,site.shape.half,margin);
+	for (const auto& site : resources)
 		if (site.remaining) grid.Block(site.shape.center,site.shape.half,margin);
 }
 
@@ -195,7 +198,10 @@ void Yard::Draw(const DrawContext& context) const
 		if (ClipTerrain(*clipped.draw_bounds,context,lowest,highest)) terrain(&clipped);
 	}
 	else terrain(context.overlay);
-	for (const auto& site : resources)
-		if (site.remaining && context.Seen(site.shape.center))
+	const auto draw = [&](const Resource& site) {
+		if (context.Seen(site.shape.center))
 			surface(resourceModels[site.model].mesh,simplegl::translation(site.point)*simplegl::rotation_y(site.heading),true,context.overlay);
+	};
+	for (const auto& site : resources) if (site.remaining) draw(site);
+	for (const auto& site : decorations) draw(site);
 }

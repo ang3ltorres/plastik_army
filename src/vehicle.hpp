@@ -1,5 +1,6 @@
 #pragma once
 
+#include "resources.hpp"
 #include "world.hpp"
 #include <simplegl/physics.hpp>
 #include <simplegl/height_field.hpp>
@@ -48,17 +49,23 @@ struct VehicleSpec
 	float speed, altitude;
 	int armor, capacity;
 	float interval;
-	int price;
+	int price, energy, seconds;
 	float clearance;
 	int sight;
 };
 inline constexpr VehicleSpec fleet[]{
-	{"Tank",12,0,20,12,1.2f,90,6,65}, {"Jeep",20,0,9,50,.13f,55,3,65},
-	{"Helicopter",24,12,12,48,.17f,85,8,65}, {"Plane",38,18,10,planeMissile.capacity,planeMissile.interval,100,6,81},
-	{"Bulldozer",14,0,14,0,0,50,3,57}, {"Dump truck",16,0,12,0,0,45,3.5f,57},
-	{"Medic jeep",18,0,11,0,0,75,3,65}, {"Half-track",16,0,15,64,.115f,80,4,65},
-	{"Dumdum",22,0,7,0,0,50,2,65}
+	// Speed, altitude, armor, magazine, cadence, PLASTIK, energy, seconds, clearance, sight.
+	{"Tank",       12, 0,20,12,1.2f, 200,250,50,6,65},
+	{"Jeep",       20, 0, 9,50,.13f, 100,100,30,3,65},
+	{"Helicopter", 24,12,12,48,.17f, 150,250,40,8,65},
+	{"Plane",      38,18,10,planeMissile.capacity,planeMissile.interval,200,300,50,6,81},
+	{"Bulldozer",  14, 0,14, 0,0,    200,  0,20,3,57},
+	{"Dump truck", 16, 0,12, 0,0,    150,  0,20,3.5f,57},
+	{"Medic jeep", 18, 0,11, 0,0,    100,150,30,3,65},
+	{"Half-track", 16, 0,15,64,.115f,100,150,40,4,65},
+	{"Dumdum",     22, 0, 7, 0,0,     50,150,15,2,65}
 };
+static_assert(std::size(fleet)==unsigned(VehicleKind::Dumdum)+1);
 
 class Tank final : public Vehicle
 {
@@ -88,7 +95,8 @@ public:
 	// rotors and propellers, including while hovering or parked with crew.
 	float phase{}, previousPhase{}, moving{}, previousMoving{};
 	int cargo{}, nextMine{}, fuse{};
-	static constexpr int capacity = 100;
+	ResourceKind cargoKind{};
+	static constexpr int capacity = 150;
 	float tipping{}, previousTipping{};
 	struct Haul
 	{
@@ -99,7 +107,7 @@ public:
 		unsigned routeVersion{};
 		bool automatic = true, returning{};
 		simplegl::Vec3 beam{};
-		static constexpr int ticksPerUnit = simplegl::PhysicsWorld::ticks_per_second/10;
+		static constexpr int ticksPerUnit = simplegl::PhysicsWorld::ticks_per_second/30;
 		simplegl::Vec3 entry{}, exit{};
 		// An AI recovery trip can take the outer road on both legs.
 		int salvageBase = -1;

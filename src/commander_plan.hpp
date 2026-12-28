@@ -55,7 +55,7 @@ struct ArmyReport
 		if (card.upgrade)
 		{
 			if (card.Site()==Facility::Garage) ++superGarages;
-			else ++upgrades;
+			else if (card.Site()==Facility::Barracks) ++upgrades;
 		}
 		else if (card.vehicle) Count(*card.vehicle);
 		else

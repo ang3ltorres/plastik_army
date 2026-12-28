@@ -157,6 +157,9 @@ bool ExpandSupply(Mission& m, unsigned side, const ArmyReport& report)
 	Survey survey{m.map.yard.extent};
 	int served = 0;
 	ForEachPickup(m,side,[&](Pickup stock) {
+		// A distant battery cannot pay for its own depot. Survey it only
+		// when we have both a shortfall and the means to open a new lane.
+		if (stock.kind==ResourceKind::Energy && (army.energy>=500 || army.plastik<2*Cost(Structure::Depot))) return;
 		float distance = 2*m.map.yard.extent;
 		for (const auto& [depot,ramp] : ramps)
 		{

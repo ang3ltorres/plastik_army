@@ -254,7 +254,10 @@ void GameSession::DrawMenu()
 	row(mapTop,std::size(battlefields),unsigned(level),lime,[](unsigned i){return battlefields[i].title;});
 	text(label,0,217,battlefields[unsigned(level)].hint,muted);
 	text(label,0,263,"Destroy every enemy HQ. Keep yours standing.",gold);
-	text(label,0,292,"Train a bulldozer at HQ to build your first barracks.",paper);
+	text(label,0,288,"Train a bulldozer, build a barracks and upgrade your HQ.",paper);
+	const auto& map = battlefields[unsigned(level)];
+	const auto bank = std::to_string(map.plastik)+" PLASTIK   /   "+std::to_string(map.energy)+" energy";
+	text(label,0,314,bank+"   /   Trucks haul both to depots",gold);
 	text(label,0,344,"AI DIFFICULTY",muted);
 	row(difficultyTop,std::size(difficulties),unsigned(difficulty),gold,[](unsigned i){return difficulties[i];});
 

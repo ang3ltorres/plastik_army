@@ -109,7 +109,8 @@ static void SurveyOutpost(Mission& m, unsigned index, const ArmyReport& report,
 	const float value = float(std::min(stock,500)+std::min(depot.delivered,300)+30*std::min(traffic,6))-trip;
 	const auto propose = [&](Structure type, int priority) {
 		const int cost = Cost(type)*(type==Structure::Wall ? 3 : 1);
-		if (spare>=cost+Spec(Rank::Grunt).price)
+		if (!m.armies[side].Requirement(type) && m.armies[side].energy>=BlueprintFor(type).energy &&
+			spare>=cost+Spec(Rank::Grunt).price)
 			choices.push_back({at,type,facing,worker,priority,value,tower});
 	};
 	if (!tower)

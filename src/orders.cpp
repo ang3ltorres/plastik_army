@@ -15,7 +15,7 @@ bool Command::Valid() const
 	case Action::FactoryMask: return target>=0 && (arg==0 || arg==1) && bool(selection);
 	case Action::TrainEach:
 	case Action::Train:
-	case Action::Cancel: return target!=-1 && arg>=Recruitment::garageCode && arg<int(std::size(fleet));
+	case Action::Cancel: return target!=-1 && arg>=Recruitment::hq3Code && arg<int(std::size(fleet));
 	case Action::Assist:
 	case Action::QueueAssist:
 	case Action::CancelSite: return arg>0;
@@ -167,8 +167,9 @@ static void StrategicOrder(Game& game, int side, Command command)
 		if (auto site=m.projects.find(arg); site!=m.projects.end() && site->second.side==unsigned(side))
 		{
 			const int refund = site->second.Value();
+			const int energy = BlueprintFor(site->second.type).energy;
 			m.EndProject(arg,Mission::ProjectEnd::Cancelled);
-			m.Notify("Site cancelled   /   "+std::to_string(refund)+" PLASTIK refunded");
+			m.Notify("Site cancelled   /   "+std::to_string(refund)+" P   "+std::to_string(energy)+" E refunded");
 		}
 		break;
 	case Action::Assist:
@@ -217,7 +218,7 @@ void Game::Execute(unsigned slot, Command command)
 				auto& member = m.roster[side*Mission::teamSize+i];
 				if (command.selection.Contains(unsigned(i)) && !member.pilot) placed |= m.Plant(member);
 			}
-		if (local) m.Notify(placed ? "Mine planted   /   Arms in 2s" : "Jeep needs clear ground, 15 PLASTIK and 8s to reload");
+		if (local) m.Notify(placed ? "Mine planted   /   Arms in 2s" : "Jeep needs clear ground, 50 PLASTIK and 8s to reload");
 		return;
 	}
 	if (command.action==Action::TakeDefense)

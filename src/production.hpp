@@ -37,7 +37,7 @@ struct ProductionMenu
 	explicit ProductionMenu(std::span<const ProductionSite* const> sites);
 	simplegl::Rect Box(int index, float width) const { return ActionBox(count,index,width); }
 	int Pick(simplegl::Vec2 cursor, float width) const { return PickAction(count,cursor,width); }
-	static constexpr int capacity = int(Rank::Sarge)+2+int(std::size(fleet));
+	static constexpr int capacity = int(Rank::Sarge)+3+int(std::size(fleet));
 	std::array<ProductionCard,capacity> cards{};
 	std::array<unsigned,4> buildings{};
 	int count{};

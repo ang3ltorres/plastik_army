@@ -12,7 +12,7 @@
 #include <stdexcept>
 
 using Event = simplegl::NetworkEvent;
-static constexpr unsigned protocol = 0x434e5145;
+static constexpr unsigned protocol = 0x434e5146;
 static constexpr unsigned maxTick = std::numeric_limits<int>::max()-60*60;
 
 // Same-build Linux LAN. Fixed-width, padding-free records, never pointers,
@@ -241,7 +241,7 @@ static unsigned Checksum(const Game& game)
 		add(unsigned(sight.salvage.size()));
 		for (const auto& pile : sight.salvage)
 		{
-			add(unsigned(pile.scrapId)); add(unsigned(pile.worth)); point(pile.origin);
+			add(unsigned(pile.scrapId)); add(unsigned(pile.worth)); add(unsigned(pile.kind)); point(pile.origin);
 		}
 	}
 	// A stray can remain live across several checksum intervals. Catch
@@ -295,13 +295,14 @@ static unsigned Checksum(const Game& game)
 	for (const auto& army : m.armies)
 	{
 		add(army.eliminated); add(unsigned(army.sargeWait*60));
+		add(unsigned(army.energy)); add(unsigned(army.spentEnergy)); add(unsigned(army.deliveredEnergy));
 		add(unsigned(army.plastik)); add(unsigned(army.strength));
 		add(army.deployments); add(unsigned(army.trained));
 		for (const auto& site : army.sites)
 		{
 			add(site.built); add(unsigned(site.building)); add(unsigned(site.type));
 			point(site.rally);
-			add(site.upgraded); add(unsigned(site.queue.size())); add(unsigned(site.production*60));
+			add(unsigned(site.level)); add(unsigned(site.queue.size())); add(unsigned(site.production*60));
 			for (const auto& order : site.queue) add(unsigned(order.Code()));
 		}
 	}
@@ -348,7 +349,7 @@ static unsigned Checksum(const Game& game)
 			add(unsigned(unit.tank->kind)); add(unsigned(unit.tank->armor));
 			add(unit.Seat());
 			add(unsigned(unit.tank->shells)); add(unsigned(unit.tank->magazines));
-			add(unsigned(unit.tank->cargo));
+			add(unsigned(unit.tank->cargo)); add(unsigned(unit.tank->cargoKind));
 			add(unsigned(unit.tank->nextMine));
 			add(unsigned(unit.tank->fuse));
 			add(unsigned(unit.tank->haul.source));
@@ -372,7 +373,7 @@ static unsigned Checksum(const Game& game)
 		point(b.point);
 		if (b.type==Structure::Depot)
 		{
-			add(unsigned(b.delivered));
+			add(unsigned(b.delivered)); add(unsigned(b.deliveredEnergy));
 			for (const auto tick : b.lastDelivery) add(unsigned(tick));
 		}
 		if (b.type==Structure::Wall && b.health)
@@ -397,7 +398,7 @@ static unsigned Checksum(const Game& game)
 		for (char c : model.name) add(unsigned(c));
 	for (const auto& resource : m.map.yard.resources)
 	{
-		add(resource.model); add(unsigned(resource.remaining));
+		add(resource.model); add(unsigned(resource.kind)); add(unsigned(resource.remaining));
 		point(resource.point); point(resource.shape.half);
 		add(std::bit_cast<unsigned>(resource.heading));
 	}
@@ -406,7 +407,11 @@ static unsigned Checksum(const Game& game)
 		add(unsigned(chip.worth)); add(unsigned(chip.age)); add(chip.bounced);
 		add(unsigned(std::lround(chip.position.x*100))); add(unsigned(std::lround(chip.position.z*100)));
 	}
-	for (const auto& remains : m.map.deposits) { add(unsigned(remains.scrapId)); add(unsigned(remains.worth)); }
+	for (const auto& remains : m.map.remains) add(unsigned(remains.energyCargo));
+	for (const auto& deposit : m.map.deposits)
+	{
+		add(unsigned(deposit.scrapId)); add(unsigned(deposit.worth)); add(unsigned(deposit.kind));
+	}
 	return sum;
 }
 

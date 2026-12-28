@@ -116,6 +116,14 @@ Map::Map(simplegl::Renderer3D& renderer, const AssetPaths& assets, Battlefield l
 	load(Structure::Depot,"generator.glb");
 	load(Structure::Barracks,"barracks.glb");
 	load(Structure::HQ,"hq.glb");
+	upgradedHQ[0].Load(renderer,assets.models+"hq2.glb",Structure::HQ);
+	upgradedHQ[1].Load(renderer,assets.models+"hq3.glb",Structure::HQ);
+	for (int tier=1;tier<=3;++tier)
+	{
+		const auto& hq = Model(Structure::HQ,tier);
+		if (hq.Joints()!=(tier==1 ? 9u : tier==2 ? 12u : 14u) || hq.islands!=(tier==3 ? 7u : 5u))
+			throw std::runtime_error("Rebuild HQ models for all three technology levels");
+	}
 	load(Structure::Garage,"garage.glb");
 	load(Structure::Airfield,"airfield.glb");
 	for (auto type : {Structure::Barracks,Structure::Garage})

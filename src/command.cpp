@@ -80,7 +80,7 @@ int Game::Pick(Vec2 p, int side) const
 
 int Game::PickStock(Vec2 cursor) const
 {
-	// Pick the actual visible height of a toy, including the gnome's hat.
+	// Pick the actual visible height of a toy, including the top of a battery.
 	// Retain a minimum screen target for small objects and flat stains.
 	std::optional<std::size_t> body;
 	const auto ray = strategy.Ray({cursor.x-Width()/2,cursor.y-320});
@@ -139,7 +139,7 @@ void Game::OrderAt(Vec3 point, int focus, int structure, bool fromMap)
 		}
 		if (headquarters && building<0 && !source)
 		{
-			mission.Notify("Unload PLASTIK at a resource depot");
+			mission.Notify("Unload at a resource depot");
 			return;
 		}
 		if (source || building>=0) { Submit({Action::Haul,source,building}); return; }
@@ -202,7 +202,7 @@ void Game::DebugSpawn(Vec3 point)
 		for (unsigned i=0;i<plan.sections;++i)
 			m.Construct(plan.side,plan.type,plan.Section(map,i),plan.turns);
 		if (debug.Card().upgraded)
-			m.armies[plan.side].FindSite(m.buildings.size()-1)->upgraded = true;
+			m.armies[plan.side].FindSite(m.buildings.size()-1)->level = 2;
 		m.RefreshRoutes();
 		if (plan.type!=Structure::HQ) m.Notify(std::string(debug.Card().name)+" placed");
 		return;
@@ -352,7 +352,7 @@ simplegl::Rect Game::SiteLabel(const ProductionSite& site) const
 	const auto box = BuildingBox(mission.buildings[site.building]);
 	if (!box.width) return {};
 	const float shift = strategy.zoom<100 ? 0.f : site.type==Facility::HQ ? -42.f : 50.f;
-	const float width = site.upgraded ? 174.f : 110.f;
+	const float width = site.Upgraded() ? 174.f : 110.f;
 	return {box.x+box.width*.5f+shift-width*.5f,box.y-29,width,24};
 }
 
@@ -447,8 +447,10 @@ void Game::DebugClick(bool pressed, bool right)
 	}
 	else if (mouse.y>=461 && mouse.y<498 && !mission.armies[debug.side].eliminated)
 	{
-		mission.armies[debug.side].plastik += 500;
-		mission.Notify("Team supplied   /   +500 PLASTIK");
+		const bool power = x>=DebugMenu::width/2;
+		auto& army = mission.armies[debug.side];
+		(power ? army.energy : army.plastik) += 500;
+		mission.Notify(power ? "Team supplied   /   +500 energy" : "Team supplied   /   +500 PLASTIK");
 	}
 	else
 	{
@@ -507,6 +509,14 @@ void Game::CommandAction(int button)
 	{
 		placement = Placement::None;
 		mission.Notify("Train a bulldozer at HQ and select it to build");
+	}
+	else if (placement!=Placement::None)
+	{
+		if (const auto* lock = mission.armies[mission.Side()].Requirement(PlacementType()))
+		{
+			placement = Placement::None;
+			mission.Notify(lock);
+		}
 	}
 }
 

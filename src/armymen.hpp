@@ -24,14 +24,14 @@ struct InfantrySpec
 };
 
 inline constexpr InfantrySpec infantry[]{
-	{"Grunt",          "grunt",         Weapon::Rifle,  40, 10,  4, 34, 65},
-	{"Grenadier",      "grenadier",     Weapon::Frag,   50, 12,  4, 24, 65},
-	{"Mine sweeper",   "minesweeper",   Weapon::None,   35,  9,  5,  0, 57},
-	{"Bazooka man",    "bazooka",       Weapon::Bazooka,75, 16,  5, 51, 65},
-	{"Machine gunner", "machinegunner", Weapon::M60,    70, 15,  6, 38, 65},
-	{"Sniper",         "sniper",        Weapon::Sniper, 80, 17,  3, 76, 89},
-	{"Mortar man",     "mortar",        Weapon::Mortar, 90, 18,  4, 68, 65},
-	{"Scorch",         "scorch",        Weapon::Flame,  80, 16,  7, 13, 65},
+	{"Grunt",          "grunt",         Weapon::Rifle,  50, 10,  4, 34, 65},
+	{"Grenadier",      "grenadier",     Weapon::Frag,   75, 15,  4, 24, 65},
+	{"Mine sweeper",   "minesweeper",   Weapon::None,   50, 10,  5,  0, 57},
+	{"Bazooka man",    "bazooka",       Weapon::Bazooka,125,30,  5, 51, 65},
+	{"Machine gunner", "machinegunner", Weapon::M60,   100, 20,  6, 38, 65},
+	{"Sniper",         "sniper",        Weapon::Sniper,250, 40,  3, 76, 89},
+	{"Mortar man",     "mortar",        Weapon::Mortar,150, 30,  4, 68, 65},
+	{"Scorch",         "scorch",        Weapon::Flame, 150, 25,  7, 13, 65},
 	{"Sarge",          "sarge",         Weapon::Sidearm, 0,  0, 12, 43, 73}
 };
 constexpr const InfantrySpec& Spec(Rank rank) { return infantry[unsigned(rank)]; }

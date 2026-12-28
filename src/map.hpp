@@ -60,6 +60,11 @@ public:
 	Yard yard;
 	simplegl::Mesh3D ring, puddle, mine;
 	std::array<BuildingModel,unsigned(Structure::HQ)+1> structures;
+	std::array<BuildingModel,2> upgradedHQ;
+	const BuildingModel& Model(Structure type, int level = 1) const
+	{
+		return type==Structure::HQ && level>1 ? upgradedHQ[unsigned(level-2)] : structures[unsigned(type)];
+	}
 	std::array<BuildingModel,2> junctions;
 	void LoadWalls(simplegl::Renderer3D& renderer, const std::string& path);
 	std::array<simplegl::AnimationClip,2> doorClips;
@@ -79,7 +84,7 @@ public:
 	void StepClumps();
 	std::array<simplegl::Mesh3D,4> blobs;
 	void Melt(const Remains& effect);
-	void Spill(simplegl::Vec3 point, int worth, simplegl::Color tint);
+	void Spill(simplegl::Vec3 point, int worth, simplegl::Color tint, ResourceKind kind = ResourceKind::Plastik);
 	void DrawDeposits(const DrawContext& context) const;
 	int nextScrap = -1;
 	std::minstd_rand debrisRandom{std::random_device{}()};

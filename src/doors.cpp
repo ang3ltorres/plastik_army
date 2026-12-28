@@ -103,7 +103,9 @@ void Mission::InstallDoor(const DoorSite& site)
 		walls.cells[unsigned(walls.Index(b.point))].permitted = WallGrid::Mask(0x11u<<site.axis);
 	}
 	center = Building{center.point,center.side,Structure::Door,site.axis};
-	center.health = 2*value; // Each remaining PLASTIK is worth two door HP.
+	// One HP per PLASTIK preserves even the last intact unit of each
+	// damaged section when all three become a single door.
+	center.health = value;
 	auto& door = doors[index];
 	center.door = &door;
 	const auto p = center.point;

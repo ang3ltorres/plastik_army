@@ -31,7 +31,7 @@ Game::Game(GameSession& host) :
 	map(scene,host.assets,host.level,multiplayer.seed),
 	minimap(renderer,scene,map.yard),
 	mission(map,multiplayer.Online() ? Multiplayer::capacity : 1),
-	label(host.label), hud_font(host.heading), window(host.window)
+	label(host.label), hud_font(host.heading), small{host.assets.fonts,15,1,{},{}}, window(host.window)
 {
 	mission.difficulty = host.difficulty;
 	mission.ConfigureTeams(host.coop);
@@ -262,6 +262,7 @@ void Game::Draw()
 	const float density = float(size.height)/640;
 	label.Resize(renderer,density);
 	hud_font.Resize(renderer,density);
+	small.Resize(renderer,density);
 	const float aspect = static_cast<float>(size.width) / static_cast<float>(size.height);
 
 	const bool optic = !flying && UsingOptic();

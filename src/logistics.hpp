@@ -33,7 +33,7 @@ void ForEachPickup(const Mission& m, unsigned side, Visit visit)
 	// Another truck may already have taken the last unit this tick.
 	const auto& sight = m.vision[side];
 	for (const auto& scrap : m.map.deposits)
-		if (sight.Visible(scrap.origin)) visit(Pickup{scrap.scrapId,scrap.worth,scrap.origin,{}});
+		if (sight.Visible(scrap.origin)) visit(Pickup{scrap.scrapId,scrap.worth,scrap.origin,{},scrap.kind});
 	for (const auto& scrap : sight.salvage)
-		if (!sight.Visible(scrap.origin)) visit(Pickup{scrap.scrapId,scrap.worth,scrap.origin,{}});
+		if (!sight.Visible(scrap.origin)) visit(Pickup{scrap.scrapId,scrap.worth,scrap.origin,{},scrap.kind});
 }

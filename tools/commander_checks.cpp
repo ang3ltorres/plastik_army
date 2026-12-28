@@ -22,6 +22,9 @@ static SquadMember& PaidUnit(Mission& m, unsigned side, Recruitment order, Vec3 
 	auto* u = m.Deploy(side,order,point,point);
 	assert(u && m.armies[side].plastik>=order.Cost());
 	m.armies[side].plastik -= order.Cost();
+	assert(m.armies[side].energy>=order.Energy());
+	m.armies[side].energy -= order.Energy();
+	m.armies[side].spentEnergy += order.Energy();
 	return *u;
 }
 
@@ -32,7 +35,7 @@ static void ClearSupplies(Mission& m, int keep = 0)
 	{
 		auto& item = m.map.yard.resources[i];
 		if (!item.remaining || int(i+1)==keep) continue;
-		m.armies[1].plastik += item.remaining;
+		(item.kind==ResourceKind::Energy ? m.armies[1].energy : m.armies[1].plastik) += item.remaining;
 		item.remaining = 0;
 		m.map.physics.remove_kinematic_box(item.body);
 	}
@@ -78,7 +81,7 @@ static void Outpost(Game& game, bool wrecks)
 	auto& m = game.mission;
 	auto& green = m.armies[0];
 	Plastik ledger(m);
-	assert(ledger.Total()==42960);
+	assert(ledger.Total()==(game.session.level==Battlefield::Hill ? 54600 : 46600));
 	m.participants = 14;
 	m.commanders[0].nextThink = 60*300;
 	for (auto& body : m.map.tanks) body.actor->haul.automatic = false;
@@ -86,7 +89,7 @@ static void Outpost(Game& game, bool wrecks)
 	const auto home = m.map.Home(0);
 	auto& worker = PaidUnit(m,0,{VehicleKind::Bulldozer},home+Vec3{10,0,-30});
 	const auto plan = [&] { return ExpandSupply(m,0,ArmyReport(m,0)); };
-	// Plenty within one truck's ordinary circuit. Save the 60 PLASTIK.
+	// Plenty within one truck's ordinary circuit. Keep the depot budget in reserve.
 	assert(!plan());
 	ClearSupplies(m,wrecks ? 0 : 6);
 	const Vec3 field = wrecks ? (hose ? Vec3{12,0,144} : Vec3{96,0,94}) : m.Stock(6).point;
@@ -101,7 +104,7 @@ static void Outpost(Game& game, bool wrecks)
 		}
 		assert(m.map.deposits.size()==8);
 	}
-	else assert(m.Stock(6).amount==(hose ? 4000 : 3200));
+	else assert(m.Stock(6).amount==5000 && m.Stock(6).kind==ResourceKind::Plastik);
 	m.UpdateVision();
 	assert(!plan()); // A rich field that no one has found yet.
 	Spotter scout(m,0,field+Vec3{-15,0,0});
@@ -175,6 +178,7 @@ static void ForwardBase(Game& game, bool wrecks)
 {
 	Outpost(game,wrecks);
 	auto& m = game.mission;
+	m.armies[0].Site(Facility::HQ).level = 2;
 	Plastik ledger(m);
 	auto& army = m.armies[0];
 	const auto depot = m.buildings.size()-1;
@@ -197,17 +201,17 @@ static void ForwardBase(Game& game, bool wrecks)
 	truck.tank->haul.automatic = false;
 	for (int i=0;i<4;++i) PaidUnit(m,0,{},m.Ground(home+Vec3{float(2*i),0,-30}));
 	const auto expand = [&](int spare) { return DevelopOutpost(m,0,ArmyReport(m,0),spare); };
-	assert(!expand(300)); // Don't send the only crew away from home.
+	assert(!expand(350)); // Don't send the only crew away from home.
 	auto& backup = PaidUnit(m,0,{VehicleKind::Bulldozer},m.Ground(home+Vec3{30,0,-10},true));
 	ledger.Check(m);
 	const auto balance = army.plastik;
 	assert(!expand(80));
 	bot.UnderAttack(m.ticks,0,false);
-	assert(!expand(300));
+	assert(!expand(350));
 	bot.watch = {};
 	const auto delivered = m.buildings[depot].delivered;
 	m.buildings[depot].delivered = 0;
-	assert(!expand(300));
+	assert(!expand(350));
 	m.buildings[depot].delivered = delivered;
 	assert(army.plastik==balance && m.projects.empty());
 
@@ -217,9 +221,9 @@ static void ForwardBase(Game& game, bool wrecks)
 	};
 	const auto construct = [&](Structure type) {
 		const int funds = army.plastik;
-		assert(expand(300));
+		assert(expand(350));
 		assert(m.projects.size()==1 && !backup.work && m.projects.begin()->second.type==type);
-		assert(army.plastik==funds-Cost(type) && !expand(300));
+		assert(army.plastik==funds-Cost(type) && !expand(350));
 		for (int t=0;t<3600 && !m.projects.empty();++t) step();
 		assert(m.projects.empty());
 		const auto& site = m.buildings.back();
@@ -237,7 +241,7 @@ static void ForwardBase(Game& game, bool wrecks)
 	const int trained = army.trained;
 	TrainForces(m,bot,0,plan,report,200,army.plastik-Spec(Rank::Grunt).price);
 	assert(site.queue.size()==1 && army.sites.front().queue.empty());
-	for (int t=0;t<1200 && (army.trained==trained || m.buildings[site.building].passage.slot>=0);++t) step();
+	for (int t=0;t<1800 && (army.trained==trained || m.buildings[site.building].passage.slot>=0);++t) step();
 	assert(army.trained==trained+1 && site.queue.empty() && m.buildings[site.building].passage.slot<0);
 	const auto& rookie = m.roster[unsigned(army.strength-1)];
 	assert(rookie.Alive() && GroundDistance(rookie.Position(),site.point)<36);
@@ -254,15 +258,15 @@ static void ForwardBase(Game& game, bool wrecks)
 	assert(!NeedsRadar(m,0,center,300));
 	const int funds = army.plastik;
 	assert(!expand(Spec(Rank::Grunt).price+2*Cost(Structure::Wall)));
-	assert(expand(300) && m.projects.size()==1 && !backup.work);
+	assert(expand(350) && m.projects.size()==1 && !backup.work);
 	const auto& wall = m.projects.begin()->second;
 	assert(wall.type==Structure::Wall && wall.sections>=3 && funds-army.plastik==wall.Value());
 	const auto path = wall.wallPath;
-	assert(!expand(300));
+	assert(!expand(350));
 	for (int t=0;t<3600 && !m.projects.empty();++t) step();
 	assert(m.projects.empty());
 	for (auto cell : path) assert(m.walls.Friendly(cell,0));
-	assert(!expand(300));
+	assert(!expand(350));
 	const auto ramp = DepotLane(m.tracks,m.map.navigation,m.buildings[depot],m.map.Home(0));
 	assert(ramp && ramp->entry!=ramp->exit);
 	m.Dispatch(0,1ULL<<3,0,-1);
@@ -271,7 +275,7 @@ static void ForwardBase(Game& game, bool wrecks)
 	game.Draw();
 }
 
-// Losing the last three links of the supply chain costs 50 + 60 + 45.
+// Losing the last three links of the supply chain costs 200 + 500 + 150.
 // Reclaim a waiting factory card and a reserved site only if the whole
 // replacement can be funded. Do not gift the losing side any PLASTIK.
 static void Blackout(Game& game)
@@ -289,8 +293,8 @@ static void Blackout(Game& game)
 	auto& crew = PaidUnit(m,0,{VehicleKind::Bulldozer},{-14,0,100});
 	assert(m.Build(0,{26,0,86},Structure::Tower));
 	const int tower = crew.work;
-	m.armies[1].plastik += army.plastik-39;
-	army.plastik = 39;
+	m.armies[1].plastik += army.plastik-599;
+	army.plastik = 599;
 	m.DamageBuilding(0,999);
 	m.KillSelected(0,UnitMask::One(3) | UnitMask::One(unsigned(&crew-m.roster.data())));
 	game.MissionStep(1.f/60);
@@ -298,16 +302,16 @@ static void Blackout(Game& game)
 	assert(!army.depotsBuilt && !army.builders && !ArmyReport(m,0).trucks);
 	auto& commander = m.commanders[0];
 	commander.Update(m,0);
-	assert(army.plastik==39 && m.projects.contains(tower) && factory.queue.size()==1);
+	assert(army.plastik==599 && m.projects.contains(tower) && factory.queue.size()==1);
 	--m.armies[1].plastik;
 	++army.plastik;
 	commander.Update(m,0);
 	ledger.Check(m);
 	assert(factory.queue.empty() && !m.projects.contains(tower));
 	const auto& queue = army.Headquarters().queue;
-	assert(army.plastik==105 && queue.size()==1 && queue.front().vehicle==VehicleKind::Bulldozer);
+	assert(army.plastik==650 && queue.size()==1 && queue.front().vehicle==VehicleKind::Bulldozer);
 	const int start = m.ticks;
-	while (!army.delivered && m.ticks<start+100*60)
+	while (!army.delivered && m.ticks<start+160*60)
 	{
 		game.MissionStep(1.f/60);
 		ledger.Check(m);
@@ -340,14 +344,14 @@ static void DamagedDepot(Game& game)
 	assert(job.Health()==18);
 	const auto depot = unsigned(job.building);
 	m.DamageBuilding(depot,9);
-	assert(job.missing==15 && job.Health()==9);
+	assert(job.missing==125 && job.Health()==9);
 	m.KillSelected(0,UnitMask::One(3) | UnitMask::One(unsigned(&crew-m.roster.data())));
 	step();
-	m.armies[1].plastik += army.plastik-110;
-	army.plastik = 110; // One crew, one truck and exactly 15 for repairs.
+	m.armies[1].plastik += army.plastik-475;
+	army.plastik = 475; // One crew, one truck and exactly 125 for repairs.
 	m.commanders[0].Update(m,0);
-	assert(army.plastik==60 && m.projects.contains(id));
-	while (!army.delivered && m.ticks<start+120*60) step();
+	assert(army.plastik==275 && m.projects.contains(id));
+	while (!army.delivered && m.ticks<start+175*60) step();
 	assert(army.delivered && army.depotsBuilt==1 && !m.projects.contains(id));
 	assert(m.buildings[depot].delivered==army.delivered && army.plastik==army.delivered);
 	assert(m.buildings[depot].health==m.buildings[depot].MaxHealth());
@@ -373,22 +377,22 @@ static void TwoCrews(Game& game)
 	army.plastik -= Cost(Structure::Depot);
 	m.RefreshRoutes();
 	const auto index = m.buildings.size()-1;
-	m.armies[1].plastik += army.plastik-148;
-	army.plastik = 148;
+	m.armies[1].plastik += army.plastik-700;
+	army.plastik = 700;
 	m.armies[1].plastik -= 300;
 	m.map.Spill(m.Ground(post+Vec3{20,0,-8},true),300,{});
 	m.Dispatch(0,1ULL<<3,0,-1);
 	m.commanders[0].Update(m,0);
-	assert(army.plastik==103 && ArmyReport(m,0).trucks==2);
+	assert(army.plastik==550 && ArmyReport(m,0).trucks==2);
 	m.commanders[0].nextThink = 400*60;
 	const auto start = m.ticks;
-	while (m.ticks<start+60*60 && (!m.buildings[index].delivered || !m.buildings[0].delivered))
+	while (m.ticks<start+100*60 && (!m.buildings[index].delivered || !m.buildings[0].delivered))
 	{
 		game.MissionStep(1.f/60);
 		ledger.Check(m);
 	}
-	assert(m.buildings[0].delivered>=100 && m.buildings[index].delivered>=100);
-	assert(army.plastik==103+army.delivered);
+	assert(m.buildings[0].delivered>=Tank::capacity && m.buildings[index].delivered>=Tank::capacity);
+	assert(army.plastik==550+army.delivered);
 	std::printf("Two depots received %d and %d PLASTIK in %.1f s\n",
 		m.buildings[0].delivered,m.buildings[index].delivered,double(m.ticks-start)/60);
 }
@@ -408,7 +412,7 @@ static void Reserve(Game& game, std::string_view loss)
 	m.DamageBuilding(factory,35);
 	const bool convoy = loss=="lostconvoy" || loss=="lostcolumn";
 	const bool twoDepots = loss=="lostroute" || convoy;
-	const int savings = twoDepots ? 105 : 110;
+	const int savings = twoDepots ? 650 : 700;
 	if (twoDepots)
 	{
 		PaidUnit(m,0,{VehicleKind::Bulldozer},{10,0,92});
@@ -433,8 +437,8 @@ static void Reserve(Game& game, std::string_view loss)
 			m.commanders[0].UnderAttack(m.ticks-15*60,0,false);
 		}
 	}
-	m.armies[1].plastik += army.plastik-112;
-	army.plastik = 112;
+	m.armies[1].plastik += army.plastik-(savings+6);
+	army.plastik = savings+6;
 	const auto step = [&] {
 		game.MissionStep(1.f/60);
 		ledger.Check(m);
@@ -448,7 +452,7 @@ static void Reserve(Game& game, std::string_view loss)
 		// truck full of PLASTIK is worthless without an unloading ramp.
 		m.KillSelected(0,1ULL<<4);
 		while (army.Headquarters().queue.empty() && m.ticks<start+10*60) step();
-		assert(army.plastik==60 && !army.Headquarters().queue.empty());
+		assert(army.plastik==500 && !army.Headquarters().queue.empty());
 		m.roster[3].tank->haul.automatic = true;
 	}
 	else
@@ -458,18 +462,18 @@ static void Reserve(Game& game, std::string_view loss)
 		{
 			m.DamageBuilding(outpost,999);
 			while (army.Headquarters().queue.empty() && m.ticks<start+10*60) step();
-			assert(army.plastik==60 && !army.Headquarters().queue.empty());
+			assert(army.plastik==500 && !army.Headquarters().queue.empty());
 		}
 	}
 	m.DamageBuilding(0,999);
-	while (!army.delivered && m.ticks<start+100*60) step();
+	while (!army.delivered && m.ticks<start+160*60) step();
 	assert(army.delivered && army.depotsBuilt && ArmyReport(m,0).trucks);
 	std::printf("Repair crew kept the last %d PLASTIK for replacement, recovery in %.1f s\n",
 		savings,double(m.ticks-start)/60);
 }
 
 // A roster full of soldiers across the yard cannot cover a truck
-// leaving HQ. Wait out the ambush when this is the very last 45.
+// leaving HQ. Wait out the ambush when this is the very last 150.
 static void LastTruck(Game& game)
 {
 	auto& m = game.mission;
@@ -486,11 +490,11 @@ static void LastTruck(Game& game)
 	auto& raider = m.roster[Mission::teamSize+1].Actor();
 	const auto spawn = raider.character.feet(1);
 	raider.character.respawn({-22,0,96});
-	m.armies[1].plastik += army.plastik-45;
-	army.plastik = 45;
+	m.armies[1].plastik += army.plastik-150;
+	army.plastik = 150;
 	bot.Update(m,0);
 	ledger.Check(m);
-	assert(army.plastik==45 && army.Headquarters().queue.empty());
+	assert(army.plastik==150 && army.Headquarters().queue.empty());
 	raider.character.respawn(spawn);
 	const int start = m.ticks;
 	while (!army.delivered && m.ticks<start+90*60)
@@ -516,10 +520,10 @@ static void Convoy(Game& game)
 	ClearSupplies(m);
 	auto& driver = m.roster[3];
 	driver.tank->haul.automatic = true;
-	m.armies[1].plastik += army.plastik-100;
+	m.armies[1].plastik += army.plastik-Tank::capacity;
 	army.plastik = 0;
 	const auto home = game.map.Home(0);
-	m.map.Spill(m.Ground(home+Front(game.map.Facing(0,0))*56,true),100,{});
+	m.map.Spill(m.Ground(home+Front(game.map.Facing(0,0))*56,true),Tank::capacity,{});
 	const auto step = [&] {
 		game.MissionStep(1.f/60);
 		ledger.Check(m);
@@ -545,10 +549,10 @@ static void Convoy(Game& game)
 				GroundDistance(guard.Position(),driver.Position())<18;
 		}
 	}
-	assert(covered && army.delivered==100);
+	assert(covered && army.delivered==Tank::capacity);
 	for (int i=0;i<15*60 && escorts();++i) step();
 	assert(!escorts());
-	std::printf("Last truck covered, 100 PLASTIK delivered and escort released in %.1f s\n",double(m.ticks-start)/60);
+	std::printf("Last truck covered, 150 PLASTIK delivered and escort released in %.1f s\n",double(m.ticks-start)/60);
 }
 
 // A strike between planning ticks knocks out the right tower. The attacker
@@ -578,22 +582,22 @@ static void Breach(Game& game)
 	}
 	m.RefreshRoutes();
 	// The first decision books a second truck before the hit.
-	m.armies[1].plastik += army.plastik-230;
-	army.plastik = 230;
+	m.armies[1].plastik += army.plastik-1050;
+	army.plastik = 1050;
 	bot.nextBuild = bot.nextRecruit = bot.nextSurvey = m.ticks+120*60;
 	const auto step = [&] {
 		game.MissionStep(1.f/60);
 		ledger.Check(m);
 	};
 	for (int t=0;t<5*60;++t) step();
-	assert(bot.raid.units.Count()>=6 && army.plastik==185);
+	assert(bot.raid.units.Count()>=6 && army.plastik==900);
 	auto& tower = m.buildings.back();
 	assert(tower.Ready() && tower.type==Structure::Tower);
 	m.Strike(Team::Tan,tower.body,tower.point+Vec3{0,2,0},tower.health,0);
 	assert(!tower.health && !ArmyReport(m,0).invaders);
 	const int start = m.ticks;
 	while (m.projects.empty() && m.ticks<start+8*60) step();
-	assert(m.projects.size()==1 && army.plastik==110 && !bot.raid.units);
+	assert(m.projects.size()==1 && army.plastik==700 && !bot.raid.units);
 	const auto& job = m.projects.begin()->second;
 	assert(job.side==0 && job.type==Structure::Tower && dot(job.point-home,right)>0);
 	const auto covering = std::ranges::count_if(std::span(m.roster).first(Mission::teamSize),[&](const auto& unit) {
@@ -631,12 +635,12 @@ static void Rearm(Game& game)
 	ClearSupplies(m);
 	const auto home = game.map.Home(0);
 	const auto front = Front(game.map.Facing(0,0)), right = Front(game.map.Facing(0,1));
-	m.map.Spill(m.Ground(home+front*56,true),100,{});
+	m.map.Spill(m.Ground(home+front*56,true),Tank::capacity,{});
 	m.Construct(0,Structure::Barracks,{22,0,118});
 	army.plastik -= Cost(Structure::Barracks);
 	PaidUnit(m,0,{VehicleKind::Bulldozer},{14,0,90});
-	m.armies[1].plastik += army.plastik-110-100;
-	army.plastik = 110;
+	m.armies[1].plastik += army.plastik-750-Tank::capacity;
+	army.plastik = 750;
 	for (int flank : {-1,1})
 	{
 		auto& scout = m.roster[Mission::teamSize+1].Actor();
@@ -647,7 +651,7 @@ static void Rearm(Game& game)
 		leader.character.respawn(m.Ground(position+front*5));
 		assert(ArmyReport(m,0).invaders==2);
 		bot.Update(m,0);
-		assert(m.projects.empty() && army.plastik==110);
+		assert(m.projects.empty() && army.plastik==750);
 		scout.character.respawn(a);
 		leader.character.respawn(b);
 	}
@@ -659,9 +663,9 @@ static void Rearm(Game& game)
 		game.MissionStep(1.f/60);
 		ledger.Check(m);
 	}
-	assert(m.ticks>=start+12*60 && army.delivered==100 && m.projects.size()==1);
+	assert(m.ticks>=start+12*60 && army.delivered==Tank::capacity && m.projects.size()==1);
 	const auto& job = m.projects.begin()->second;
-	assert(job.type==Structure::Tower && dot(job.point-home,right)>0 && army.plastik>=110);
+	assert(job.type==Structure::Tower && dot(job.point-home,right)>0 && army.plastik>=700);
 	std::printf("Spent first delivery on the last threatened approach in %.1f s\n",double(m.ticks-start)/60);
 }
 
@@ -839,6 +843,7 @@ static void SiegeTraining(Game& game)
 {
 	auto& m = game.mission;
 	auto& army = m.armies[0];
+	m.armies[0].Site(Facility::HQ).level = 2;
 	Plastik ledger(m);
 	m.participants = 14;
 	m.difficulty = Difficulty::VeryEasy;
@@ -852,7 +857,7 @@ static void SiegeTraining(Game& game)
 	for (int i=0;i<4;++i) PaidUnit(m,0,{},m.Ground({float(i*4)-10,0,104}));
 	const int upgrade = Recruitment{.upgrade=true}.Cost();
 	const int price = Spec(Rank::Mortar).price;
-	const int budget = 110+upgrade+price;
+	const int budget = 700+upgrade+price;
 	m.armies[1].plastik -= budget-army.plastik;
 	army.plastik = budget;
 	auto& bot = m.commanders[0];
@@ -867,12 +872,12 @@ static void SiegeTraining(Game& game)
 	ledger.Check(m);
 	assert(line.Upgrading() && army.plastik==budget-upgrade);
 	bool paid = false, launched = false;
-	for (int tick=0;tick<100*60 && !launched;++tick)
+	for (int tick=0;tick<150*60 && !launched;++tick)
 	{
 		game.MissionStep(1.f/60);
 		ledger.Check(m);
-		if (line.upgraded && !line.queue.empty() && line.queue.front().rank==Rank::Mortar)
-			paid = army.plastik==110;
+		if (line.Upgraded() && !line.queue.empty() && line.queue.front().rank==Rank::Mortar)
+			paid = army.plastik==700;
 		for (auto bits=bot.raid.units;bits;bits.DropFirst())
 		{
 			const auto& u = m.roster[bits.First()];
@@ -1119,6 +1124,7 @@ static void Shelter(Game& game, bool rockets)
 	const auto muzzle = m.Ground(rockets ? target+front*105 : low)+Vec3{0,1.55f,0};
 	const auto ray = target-muzzle;
 	const Shot round{muzzle,ray*(1.f/std::sqrt(dot(ray,ray))),Team::Tan,false,rockets ? Weapon::Bazooka : Weapon::Sniper};
+	int restored = 0;
 	bool together = false, hit = false, repaired = false, checkedBudget = false;
 	for (int tick=0;tick<18*60;++tick)
 	{
@@ -1129,6 +1135,7 @@ static void Shelter(Game& game, bool rockets)
 		const auto& clue = bot.contact;
 		assert(!m.armies[0].eliminated);
 		repaired |= m.buildings[hq].health>before;
+		restored += std::max(0,m.buildings[hq].health-before);
 		if (rockets)
 		{
 			assert(!clue.screened);
@@ -1148,7 +1155,18 @@ static void Shelter(Game& game, bool rockets)
 				if (b.type==Structure::Wall && b.side==0 && GroundDistance(clue.impact,b.point)<3) hit = true;
 	}
 	assert(repaired && bot.contact.hits>=5);
-	if (rockets) assert(together && m.buildings[hq].health>50);
+	if (rockets)
+	{
+		// The old 12-second replacement truck intercepted the last rocket.
+		// Both crews now have to keep HQ alive through all ten impacts.
+		assert(together && restored>=100 && m.buildings[hq].health>0);
+		for (int tick=0;tick<30*60 && m.buildings[hq].health<150;++tick)
+		{
+			game.MissionStep(1.f/60);
+			ledger.Check(m);
+		}
+		assert(m.buildings[hq].health==150);
+	}
 	else assert(checkedBudget && hit);
 }
 
@@ -1157,6 +1175,7 @@ static void Shelter(Game& game, bool rockets)
 static void Recall(Game& game)
 {
 	auto& m = game.mission;
+	m.armies[0].Site(Facility::HQ).level = 2;
 	Plastik ledger(m);
 	m.participants = 14;
 	m.ticks = 120*60;
@@ -1176,7 +1195,7 @@ static void Recall(Game& game)
 	const auto ray = target-muzzle;
 	const Shot rocket{muzzle,ray*(1.f/std::sqrt(dot(ray,ray))),Team::Tan,false,Weapon::Bazooka};
 	bool recalled = false, resumed = false;
-	for (int t=0;t<50*60 && m.projects.contains(project);++t)
+	for (int t=0;t<90*60 && m.projects.contains(project);++t)
 	{
 		if (t%135==0 && t<=6*135) game.AddShot(rocket);
 		game.MissionStep(1.f/60);
@@ -1380,6 +1399,7 @@ static void FieldWorks(Game& game)
 	auto& m = game.mission;
 	assert(game.session.level==Battlefield::Range);
 	m.SetParticipants(0);
+	m.armies[0].Site(Facility::HQ).level = 2;
 	Plastik ledger(m);
 	auto& army = m.armies[0];
 	for (unsigned side : {1u,2u,3u})
@@ -1429,13 +1449,13 @@ static void FieldWorks(Game& game)
 		assert(army.plastik==balance);
 		return job;
 	};
-	assert(!expand(300));
+	assert(!expand(350));
 	// Cargo contributes evidence of a useful route but remains on the
 	// truck until it actually unloads. The team pays out of its own bank.
 	truck.haul.stop = int(depot);
 	truck.cargo = Tank::capacity;
 	army.plastik -= truck.cargo;
-	const auto job = proposal(150,Structure::Tower);
+	const auto job = proposal(250,Structure::Tower);
 	m.Construct(0,job.type,job.point,job.turns);
 	army.plastik -= job.Value();
 	m.RefreshRoutes();
@@ -1447,7 +1467,7 @@ static void FieldWorks(Game& game)
 	assert(!expand(cover-1));
 	assert(proposal(cover,Structure::Wall).sections==3);
 	m.buildings[depot].delivered += Tank::capacity;
-	proposal(300,Structure::Barracks);
+	proposal(350,Structure::Barracks);
 	// An idle factory is no reason to block a cheaper defense order.
 	assert(proposal(cover,Structure::Wall).sections==3);
 	auto& plane = *PaidUnit(m,1,{VehicleKind::Plane},m.Ground(point+Vec3{0,0,-90},true)).tank;
@@ -1456,10 +1476,10 @@ static void FieldWorks(Game& game)
 		proposal(300,Structure::Turret);
 	}
 	plane.patrol.position = point+Vec3{0,0,30};
-	assert(!expand(300));
+	assert(!expand(350));
 	plane.patrol.position = m.map.Home(1);
 	m.ticks += 61*60;
-	assert(!expand(300));
+	assert(!expand(350));
 	ledger.Check(m);
 }
 

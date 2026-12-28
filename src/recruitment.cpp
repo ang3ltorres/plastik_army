@@ -69,20 +69,17 @@ void TrainForces(Mission& m, Commander& bot, unsigned side, const Strategy& plan
 	const bool canUpgrade = !rebuilding || std::ranges::count_if(force.sites,[](const ProductionSite& site) {
 		return site.built && site.type==Facility::Barracks && !site.Upgrading();
 	})>1;
-	if (canUpgrade && m.difficulty>=Difficulty::Easy && age>=(m.difficulty==Difficulty::Easy ? 155 : 68) &&
-		report.fighters>=4 && spare()>=(report.upgrades ? 475 : 125))
+	const int upgradeCost = Recruitment{.upgrade=true}.Cost();
+	if (force.HQLevel()>=2 && canUpgrade && report.upgrades && report.fighters>=4 && spare()>=upgradeCost+500)
 		for (auto& site : force.sites)
-			if (site.type==Facility::Barracks && site.built && !site.upgraded && site.queue.empty() &&
+			if (site.type==Facility::Barracks && site.built && !site.Upgraded() && site.queue.empty() &&
 				train(site,{.upgrade=true})) break;
 
-	// With an established supply line and a field army, release the
-	// extra buffer for the first Super Garage.
-	const bool secure = !report.invaders && report.trucks>=2 && report.upgrades &&
-		report.guns>=2 && report.fighters>=9 && age>=155;
-	const int garageBudget = report.superGarages ? 800 : secure ? 125 : 255;
-	if (!rebuilding && m.difficulty>=Difficulty::Easy && age>=100 && report.fighters>=7 && report.guns && spare()>=garageBudget)
+	// Only duplicate specialist lines with a substantial surplus. The
+	// first one has its own reservation in the base planner.
+	if (report.superGarages && !rebuilding && report.fighters>=7 && spare()>=upgradeCost+600)
 		for (auto& site : force.sites)
-			if (site.type==Facility::Garage && site.built && !site.upgraded && site.queue.empty() &&
+			if (site.type==Facility::Garage && site.built && !site.Upgraded() && site.queue.empty() &&
 				train(site,{.upgrade=true,.upgradeSite=Facility::Garage})) break;
 
 	// At low income follow the difficulty's ordinary recruitment rhythm.
@@ -107,12 +104,15 @@ void TrainForces(Mission& m, Commander& bot, unsigned side, const Strategy& plan
 				if (report.air>report.guns/2) continue;
 				kind = cycle%2 && force.SuperGarage() ? VehicleKind::Huey : VehicleKind::Plane;
 			}
+			else if (site.Upgraded() && !report.air && report.guns && force.energy>=fleet[unsigned(VehicleKind::Huey)].energy)
+				kind = VehicleKind::Huey;
 			else if (!report.halftracks && (report.flanks[0].air || report.flanks[1].air || cycle%4==2))
 				kind = VehicleKind::Halftrack;
-			else if (site.upgraded && !report.robots && (attacking || bot.raid.units || report.invaders>=3) && report.guns>=1)
+			else if (site.Upgraded() && !report.robots && (attacking || bot.raid.units || report.invaders>=3) && report.guns>=1)
 				kind = VehicleKind::Dumdum;
 			else kind = (report.guns && cycle%3==0) || spare()<fleet[unsigned(VehicleKind::Tank)].price ?
 				VehicleKind::Jeep : VehicleKind::Tank;
+			if (type==Facility::Garage && force.energy<fleet[unsigned(kind)].energy) kind = VehicleKind::Jeep;
 			if (train(site,{kind}))
 			{
 				++bot.vehicleOrders;
@@ -123,7 +123,7 @@ void TrainForces(Mission& m, Commander& bot, unsigned side, const Strategy& plan
 	const auto fill = [&](ProductionSite& site) {
 		if (!mobilize() || !force.HasSlot() || (!recruit && spare()<150)) return;
 		if (!Available(site,plan,spare())) return;
-		auto rank = ChooseRecruit(bot,report,site.upgraded,attacking);
+		auto rank = ChooseRecruit(bot,report,site.Upgraded(),attacking);
 		if (!report.roles[unsigned(Rank::Sweeper)] && report.fighters>=4 &&
 			(force.mineAlert>m.ticks || (report.enemyJeep && m.difficulty>=Difficulty::Hard)))
 			rank = Rank::Sweeper;

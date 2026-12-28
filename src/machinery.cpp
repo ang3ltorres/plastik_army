@@ -13,6 +13,7 @@ MachineTime Mission::AnimationTime(std::size_t index, float interpolation)
 	const auto& b = buildings[index];
 	const float tick = std::max(0.f,float(ticks)-1+interpolation);
 	MachineTime time{tick/60};
+	if (b.type==Structure::HQ) time.hqLevel = armies[unsigned(b.side)].HQLevel();
 	if (b.door) time.passage = float(b.door->tick);
 	else if (b.passage.slot>=0) time.passage = std::max(0.f,float(b.passage.tick)-1+interpolation);
 	else if (b.type==Structure::Barracks || b.type==Structure::Garage)

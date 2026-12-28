@@ -85,7 +85,7 @@ class Machine:
         for name in clips:
             tracks = [(i,model.clips[name][0],model.clips[name][1][:,bone])
                       for i,(model,bone) in drives.items() if name in model.clips]
-            # The HQ flag and pump repeat together after 3 s (40 and 20 FPS).
+            # Combine independent loops at the fastest track rate.
             rate = max((len(t)-1)/t[-1] for _,t,_ in tracks)
             spans = [round(t[-1]*rate) for _,t,_ in tracks]
             frames = int(np.lcm.reduce(spans))
@@ -112,17 +112,28 @@ class Machine:
 def headquarters(art, output):
     hq = AnimatedModel(art/'army_hq_1.god')
     pump = AnimatedModel(art/'army_hq_2.god')
+    dish = AnimatedModel(art/'army_hq_3.god')
+    # The three GODs share a local frame. Keep separate complete rigs so an
+    # unpurchased attachment has neither animated joints nor wreck bodies.
     flag = {i:f'Mast/Flag{i-8}' for i in range(9,13)}
-    rig = Machine('Platform Can Mast Panel Pump Mast/Flag1 Mast/Flag2 Mast/Flag3 Mast/Flag4 '
-                  'Pump/Beam Pump/Front Pump/Back')
-    rig.add(hq,{'Platform':[91], 'Can':[0,9,150,176], 'Mast':[140,158], 'Panel':[180], 'Pump':[188]},
-            shells=True,overrides=flag)
-    rig.drive(hq,Mast='Bone01',**{name:hq.names[i] for i,name in flag.items()})
-    # The pump is in the second HQ file. Only keep its pedestal, rocker and
-    # two pistons. The other three shells are perimeter fences across the exits.
-    rig.add(pump,{'Pump':[28], 'Pump/Beam':[110], 'Pump/Front':[122], 'Pump/Back':[134]},shells=True)
-    rig.drive(pump,**{'Pump/Beam':'Line03','Pump/Front':'NGon10','Pump/Back':'NGon12'})
-    rig.save(output/'hq.glb',.345,blended=[art/'army_hq_door_shadow.tga'])
+    for level, filename in enumerate(('hq.glb','hq2.glb','hq3.glb'),1):
+        parts = 'Platform Can Mast Panel Pump'
+        if level==3:
+            parts += ' Tower Dish'
+        rig = Machine(parts+' '+' '.join(flag.values())+
+                      (' Pump/Beam Pump/Front Pump/Back' if level>=2 else ''))
+        rig.add(hq,{'Platform':[91], 'Can':[0,9,150,176], 'Mast':[140,158],
+                    'Panel':[180], 'Pump':[188]},shells=True,overrides=flag)
+        rig.drive(hq,Mast='Bone01',**{name:hq.names[i] for i,name in flag.items()})
+        if level>=2:
+            # The low perimeter rails stay with the platform on breakup.
+            rig.add(pump,{'Platform':[0,43,78], 'Pump':[28], 'Pump/Beam':[110],
+                          'Pump/Front':[122], 'Pump/Back':[134]},shells=True)
+            rig.drive(pump,**{'Pump/Beam':'Line03','Pump/Front':'NGon10','Pump/Back':'NGon12'})
+        if level==3:
+            rig.add(dish,{'Tower':[0,6],'Dish':[26,42]},shells=True)
+            rig.drive(dish,Dish='RADAR_DISH')
+        rig.save(output/filename,.345,blended=[art/'army_hq_door_shadow.tga'])
 
 
 def factories(art, output):

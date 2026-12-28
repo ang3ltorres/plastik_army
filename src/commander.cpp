@@ -96,7 +96,7 @@ ArmyReport::ArmyReport(const Mission& m, unsigned side)
 	{
 		const auto& site = sites[i];
 		if (site.built && site.type==Facility::Barracks && GroundDistance(site.point,home)>75) forwardBarracks = i;
-		if (site.built && site.upgraded) Count({.upgrade=true,.upgradeSite=site.type});
+		if (site.built && site.type!=Facility::HQ && site.Upgraded()) Count({.upgrade=true,.upgradeSite=site.type});
 		for (const auto& item : site.queue) Count(item);
 	}
 }

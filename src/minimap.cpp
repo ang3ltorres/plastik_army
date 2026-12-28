@@ -132,19 +132,19 @@ void Game::DrawMinimap(bool collecting, std::optional<Vec3> radar)
 	{
 		// A hollow pin is a place to check, never a live stock report.
 		// Use the same remembered pickups as automatic haulers.
-		const auto pin = [&](Vec3 point) {
+		const auto pin = [&](Vec3 point, ResourceKind kind) {
 			if (sight->Visible(point)) return;
-			marker(point,2,{171,140,74});
+			marker(point,2,kind==ResourceKind::Energy ? Color{67,157,185} : Color{171,140,74});
 			const auto p = plot(point);
 			rect(p.x-1,p.y-1,2,2,base);
 		};
 		for (unsigned i=0;i<sight->stock.size();++i)
-			if (sight->stock[i]>0) pin(map.yard.resources[i].shape.center);
-		for (const auto& scrap : sight->salvage) pin(scrap.origin);
+			if (sight->stock[i]>0) pin(map.yard.resources[i].shape.center,map.yard.resources[i].kind);
+		for (const auto& scrap : sight->salvage) pin(scrap.origin,scrap.kind);
 	}
 	for (const auto& site : map.yard.resources)
-		if (site.remaining && mission.InView(site.shape.center)) marker(site.shape.center,1.6f,gold);
-	for (const auto& scrap : map.deposits) if (mission.InView(scrap.origin)) marker(scrap.origin,1.2f,{248,162,40});
+		if (site.remaining && mission.InView(site.shape.center)) marker(site.shape.center,1.6f,site.kind==ResourceKind::Energy ? energyColor : gold);
+	for (const auto& scrap : map.deposits) if (mission.InView(scrap.origin)) marker(scrap.origin,1.2f,scrap.kind==ResourceKind::Energy ? energyColor : Color{248,162,40});
 	for (const auto& mine : mission.mines)
 		if (!sight || (mine.Visible(mission.Side()) && sight->Visible(mine.point))) marker(mine.point,1.25f,{255,56,35});
 	for (const auto& b : mission.buildings)

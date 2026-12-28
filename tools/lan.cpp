@@ -60,7 +60,7 @@ static void Commands(Game& game)
 		assert(m.roster[unsigned(first)].Actor().rounds==Spec(Weapon::Sidearm).capacity-1);
 		game.Submit({Action::Release});
 		break;
-	case 850:
+	case 1500:
 		assert(m.Strategic() && m.armies[m.Side()].builders==1);
 		assert(m.roster[unsigned(first+4)].autoRepair);
 		if (leader)
@@ -69,7 +69,7 @@ static void Commands(Game& game)
 			game.Submit({Action::AutoRepair,0});
 		}
 		break;
-	case 940:
+	case 1590:
 		assert(!m.roster[unsigned(first+4)].autoRepair && m.roster[unsigned(first+4)].work);
 		assert(m.projects.size()==4);
 		if (leader)
@@ -79,7 +79,7 @@ static void Commands(Game& game)
 				if (job.side!=m.Side()) game.Submit({Action::CancelSite,id});
 		}
 		break;
-	case 1040:
+	case 1690:
 		assert(m.projects.size()==4 && !m.roster[unsigned(first+4)].work);
 		if (!leader)
 		{
@@ -90,7 +90,7 @@ static void Commands(Game& game)
 			game.Submit({Action::AutoRepair,1});
 		}
 		break;
-	case 1160:
+	case 1810:
 	{
 		const auto& dozer = m.roster[unsigned(first+4)];
 		assert(dozer.autoRepair && dozer.work && m.projects.at(dozer.work).type==Structure::Barracks);
@@ -100,7 +100,7 @@ static void Commands(Game& game)
 		else if (leader) game.Submit({Action::CancelSite,dozer.buildQueue.front()});
 		break;
 	}
-	case 1600:
+	case 2250:
 		// Inject the same incoming fire on every peer. The next checksum
 		// covers the lost work before the barracks finish and train troops.
 		assert(m.projects.size()==5 && m.roster[4].buildQueue.empty());
@@ -118,25 +118,33 @@ static void Commands(Game& game)
 			assert(job.Health()==before-2 && foundation.health==job.Health());
 		}
 		break;
-	case 2300:
+	case 3300:
 		assert(std::ranges::any_of(m.buildings,[](const auto& b) {
 			return b.side==0 && b.type==Structure::Wall && b.Ready();
 		}));
 		assert(m.projects.empty());
 		assert(m.armies[m.Side()].sites[0].built);
-		if (leader) game.Submit({Action::Train,-1,int(m.armies[m.Side()].Site(Facility::Barracks).building)});
+		if (leader)
+		{
+			auto& army = m.armies[m.Side()];
+			game.Submit({Action::Train,-1,int(army.Site(Facility::Barracks).building)});
+			// The second click must never skip a tier, even after a late delivery.
+			game.Submit({Action::Train,Recruitment::hq2Code,int(army.Headquarters().building)});
+			game.Submit({Action::Train,Recruitment::hq2Code,int(army.Headquarters().building)});
+		}
 		break;
-	case 2440:
+	case 3440:
 		if (leader) construct(Structure::Barracks);
 		break;
-	case 4180:
+	case 5780:
 	{
 		const auto& sites = m.armies[m.Side()].sites;
 		assert(sites.size()==5 && sites.back().built && sites.back().type==Facility::Barracks);
 		if (!leader) game.Submit({Action::Train,-1,int(sites.back().building)});
 		break;
 	}
-	case 4300:
+	case 5900:
+		assert(m.armies[m.Side()].HQLevel()==2);
 		assert(m.armies[m.Side()].sites.back().queue.size()==1);
 		assert(m.armies[m.Side()].sites.front().queue.empty());
 		if (leader)
@@ -155,14 +163,14 @@ static void Commands(Game& game)
 			game.FactoryOrder(Action::Cancel,-1);
 		}
 		break;
-	case 4460:
+	case 6060:
 	{
 		const auto& sites = m.armies[m.Side()].sites;
 		assert(sites.front().queue.size()==1 && sites.back().queue.size()==1 && sites[3].queue.empty());
 		assert(sites.front().rally==sites.back().rally && sites[3].rally==sites.front().rally);
 		break;
 	}
-	case 4540:
+	case 6140:
 		if (leader)
 		{
 			// Queue a diagonal behind the defense under construction. In
@@ -180,14 +188,14 @@ static void Commands(Game& game)
 			assert(false && "No site for the diagonal");
 		}
 		break;
-	case 4660:
+	case 6260:
 		assert(std::ranges::any_of(m.projects,[&](const auto& entry) {
 			const auto& job = entry.second;
 			return job.side==m.Side() && job.type==Structure::Wall && job.wallPath.size()==3 &&
 				Snap(job.wallPath.back(),job.type)-Snap(job.wallPath.front(),job.type)==(right+forward)*(2*cellSize);
 		}));
 		break;
-	case 6360:
+	case 9060:
 	{
 		const auto wall = std::ranges::find_if(m.buildings,[&](const auto& b) {
 			return unsigned(b.side)==m.Side() && b.Ready() && b.type==Structure::Wall &&
@@ -208,28 +216,28 @@ static void Commands(Game& game)
 		game.Submit({Action::TakeDefense,int(site-m.buildings.begin())});
 		break;
 	}
-	case 6460:
+	case 9160:
 		assert(std::ranges::any_of(m.projects,[&](const auto& pair) {
 			return pair.second.side==m.Side() && pair.second.type==Structure::Door;
 		}));
 		assert(bool(m.pilots[m.Side()]->defense)!=bool(m.pilots[m.Side()+4]->defense));
 		if (m.Local().defense) game.Submit({Action::Input,Player::Aim|Player::Fire,-1,0,0,.48f});
 		break;
-	case 6570:
+	case 9270:
 		if (const auto* gun = m.LocalDefense())
 		{
 			assert(gun->gunner==&m.Local() && gun->nextShot>=m.ticks && game.UsingOptic());
 			game.Submit({Action::Release});
 		}
 		break;
-	case 6680:
+	case 9380:
 		assert(m.Strategic() && !m.pilots[m.Side()]->defense && !m.pilots[m.Side()+4]->defense);
 		break;
-	case 6700:
+	case 9400:
 		// Losing the host's HQ must leave the shared clock running.
 		if (!m.localSlot) game.Submit({Action::Demolish,int(m.armies[0].sites[3].building)});
 		break;
-	case 7150:
+	case 9850:
 		assert(m.doors.size()==3);
 		for (const auto& [index,door] : m.doors)
 		{
@@ -237,7 +245,7 @@ static void Commands(Game& game)
 			assert(gate.side && gate.Ready() && gate.door==&door && gate.facing%2);
 		}
 		break;
-	case 3250:
+	case 4250:
 		assert(m.armies[m.Side()].strength==6 && m.armies[m.Side()].delivered>0);
 		if (leader)
 		{
@@ -273,15 +281,17 @@ static void CrewCommands(Game& game)
 		game.ToggleControl(first+(role ? int(role)-1 : 4));
 	}
 	if (role && m.ticks==100+int(role)*100) game.Submit({Action::Board});
-	if (m.ticks==75)
+	constexpr auto rate = Tank::Haul::ticksPerUnit;
+	if (m.ticks==12*rate+1 || m.ticks==83*rate || m.ticks==(Tank::capacity+10)*rate)
 	{
 		const auto& truck = *m.roster[unsigned(first+3)].tank;
-		assert(truck.cargo==12 && !truck.haul.returning && truck.haul.source<0);
+		const int loaded = std::min(Tank::capacity,m.ticks/rate);
+		assert(truck.cargo==loaded && m.armies[m.Side()].recycled==loaded);
+		assert(truck.haul.returning==(loaded==Tank::capacity));
+		if (!truck.haul.returning) assert(truck.haul.source<0);
 	}
 	if (m.ticks==500)
 	{
-		const auto& truck = *m.roster[unsigned(first+3)].tank;
-		assert(truck.cargo==83 && !truck.haul.returning && m.armies[m.Side()].recycled==83);
 		assert(me.controlled>=0 && me.mounted);
 		assert(heli.crew[role]->pilot==&me);
 		assert(heli.magazines==Tank::reserves && me.magazines==ArmyMen::reserves);
@@ -296,8 +306,6 @@ static void CrewCommands(Game& game)
 	}
 	if (m.ticks==660)
 	{
-		const auto& truck = *m.roster[unsigned(first+3)].tank;
-		assert(truck.cargo==100 && truck.haul.returning && m.armies[m.Side()].recycled==100);
 		assert(heli.shells==heli.spec.capacity-1);
 		if (role>=2) assert(me.rounds==ArmyMen::capacity-1);
 		if (!role) game.Submit({Action::Release});
@@ -328,7 +336,7 @@ static void CrewCommands(Game& game)
 		const auto& gun = m.buildings[unsigned(ours)];
 		assert(gun.fireTarget==theirs && gun.health>0 && gun.health<gun.MaxHealth());
 		if (!role) game.Submit({Action::FocusDefense,ours,-1});
-		assert(!line.upgraded && line.queue.size()==2 && line.queue[0].Code()==Recruitment::garageCode);
+		assert(!line.Upgraded() && line.queue.size()==2 && line.queue[0].Code()==Recruitment::garageCode);
 		assert(line.queue[1].vehicle==VehicleKind::Halftrack);
 		const auto& infantry = m.armies[m.Side()].Site(Facility::Barracks).queue;
 		assert(infantry.size()==1 && infantry.front().rank==Rank::Scorch);
@@ -347,41 +355,47 @@ static void CrewCommands(Game& game)
 	}
 	// The second crew member already controls the helicopter. The first
 	// takes a freshly trained specialist while both production lines run.
-	if (m.ticks==1920)
+	if (m.ticks==2450)
 	{
 		assert(!m.buildings[unsigned(ours)].health || !m.buildings[unsigned(theirs)].health);
 		const auto& scorch = m.roster[unsigned(first+7)];
 		assert(scorch.Alive() && scorch.Actor().rank==Rank::Scorch && scorch.Actor().equipped_weapon==Weapon::Flame);
 		if (!role) game.Submit({Action::Take,first+7});
 	}
-	if (!role && m.ticks==2010)
+	if (!role && m.ticks==2540)
 	{
 		assert(me.controlled==first+7);
 		game.Submit({Action::Equip,int(Weapon::Bazooka)});
 		game.Submit({Action::Shoot});
 	}
-	if (!role && m.ticks==2120)
+	if (!role && m.ticks==2650)
 	{
 		assert(me.equipped_weapon==Weapon::Flame && me.rounds<Spec(Weapon::Flame).capacity);
 		game.Submit({Action::Release});
 	}
-	if (m.ticks==2350)
+	if (m.ticks==3300)
 	{
 		const auto& line = m.armies[m.Side()].Site(Facility::Garage);
-		assert(line.upgraded && line.queue.size()==1 && line.queue.front().vehicle==VehicleKind::Halftrack);
+		assert(line.Upgraded() && line.queue.size()==1 && line.queue.front().vehicle==VehicleKind::Halftrack);
 		if (!role) game.Submit({Action::Train,int(VehicleKind::Dumdum),int(line.building)});
 	}
-	if (m.ticks==2480)
+	if (m.ticks==3430)
 	{
 		const auto& line = m.armies[m.Side()].Site(Facility::Garage);
 		assert(line.queue.size()==2 && line.queue.back().vehicle==VehicleKind::Dumdum);
 	}
-	if (m.ticks==4650)
+	if (m.ticks==7000)
 	{
-		const auto& half = m.roster[unsigned(first+8)];
-		const auto& robot = m.roster[unsigned(first+9)];
-		assert(half.tank && half.tank->kind==VehicleKind::Halftrack && half.tank->crew[0]==&half);
-		assert(robot.tank && robot.tank->Robot() && !robot.tank->crew[0] && robot.soldier->facility<0);
+		// Earlier troops can fall during the two long manufacturing runs.
+		// Deployment reuses dead slots, so verify both actual vehicles.
+		const auto squad = std::span(m.roster).subspan(unsigned(first),Mission::teamSize);
+		const auto exits = [&](VehicleKind kind) {
+			return std::ranges::count_if(squad,[&](const auto& member) {
+				return member.Alive() && member.tank && member.tank->kind==kind && member.soldier->facility<0 &&
+					(kind==VehicleKind::Dumdum ? !member.tank->crew[0] : member.tank->crew[0]==&member);
+			});
+		};
+		assert(exits(VehicleKind::Halftrack)==1 && exits(VehicleKind::Dumdum)==1);
 		assert(m.armies[m.Side()].Site(Facility::Garage).queue.empty());
 	}
 }
@@ -535,6 +549,7 @@ int main(int argc,char** argv)
 	constexpr unsigned probes[]{31,32,63,64,95,96,127};
 	if (range)
 	{
+		m.armies[2].Site(Facility::HQ).level = 2;
 		for (int i=4;i<Mission::teamSize;++i)
 		{
 			const auto at = m.Ground(game.map.Home(1)*.35f+simplegl::Vec3{float(i%12)*3,0,float(i/12)*3});
@@ -553,7 +568,7 @@ int main(int argc,char** argv)
 			const auto start = truck.patrol.position;
 			truck.haul.assigned = m.map.nextScrap;
 			m.map.deposits.push_back({m.map.nextScrap--,12,start,{}});
-			m.map.deposits.push_back({m.map.nextScrap--,88,start+simplegl::Vec3{6,0,0},{}});
+			m.map.deposits.push_back({m.map.nextScrap--,Tank::capacity-12,start+simplegl::Vec3{6,0,0},{}});
 			const simplegl::Vec3 yard{0,0,side ? -92.f : 92.f};
 			m.Deploy(side,{VehicleKind::Huey},yard,yard);
 			m.roster[side*Mission::teamSize+4].tank->magazines = 0;
@@ -567,7 +582,8 @@ int main(int argc,char** argv)
 			m.Construct(side,Structure::Clinic,{-28,0,z});
 			m.Construct(side,Structure::Garage,{44,0,z});
 			m.Construct(side,Structure::Barracks,{-50,0,z});
-			m.armies[side].Site(Facility::Barracks).upgraded = true;
+			m.armies[side].Site(Facility::Barracks).level = 2;
+			m.armies[side].Site(Facility::HQ).level = 3;
 			const simplegl::Vec3 guard{-10,0,z};
 			m.Deploy(side,{},guard,guard)->Actor().health = 1;
 			m.RefreshRoutes();
@@ -593,7 +609,7 @@ int main(int argc,char** argv)
 		return 0;
 	}
 	const auto deadline = SDL_GetTicks()+60000;
-	const int finish = range ? 3601 : crew ? 4801 : 7201;
+	const int finish = range ? 3601 : crew ? 7201 : 9901;
 	while (m.ticks<finish)
 	{
 		assert(SDL_GetTicks()<deadline);
@@ -608,7 +624,7 @@ int main(int argc,char** argv)
 				// eight peers must resolve the same structure ID and sight.
 				if (m.localSlot==2 && m.ticks==20)
 					game.Submit({Action::Train,int(VehicleKind::Bulldozer),int(m.armies[2].Headquarters().building)});
-				if (m.localSlot==2 && m.ticks==850)
+				if (m.localSlot==2 && m.ticks==1500)
 				{
 					game.SelectGroup(64,false);
 					const auto point = game.map.Home(2)+Front(game.map.Facing(2,0))*20;

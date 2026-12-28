@@ -113,7 +113,7 @@ set(models
     unit_machinegunner.glb unit_sniper.glb unit_mortar.glb unit_sarge.glb unit_scorch.glb
     tank.glb bulldozer.glb dumptruck.glb medic.glb huey.glb plane.glb jeep.glb
     halftrack.glb dumdum.glb
-    clinic.glb ammo_tent.glb wall.glb door.glb hq.glb turret.glb pillbox.glb
+    clinic.glb ammo_tent.glb wall.glb door.glb hq.glb hq2.glb hq3.glb turret.glb pillbox.glb
     guard_tower.glb radar.glb generator.glb barracks.glb garage.glb airfield.glb upgrades.glb
     ordnance.glb mine.glb salvage.glb)
 list(TRANSFORM models PREPEND "models/")

@@ -37,7 +37,13 @@ ProductionMenu::ProductionMenu(std::span<const ProductionSite* const> sites)
 	for (auto kind : {VehicleKind::Tank,VehicleKind::Jeep,VehicleKind::Medic,VehicleKind::Halftrack,
 		VehicleKind::Dumdum,VehicleKind::Huey,
 		VehicleKind::Plane,VehicleKind::Bulldozer,VehicleKind::Truck})
-		if (buildings[unsigned(Factory(kind))]) add({kind});
+		if (buildings[unsigned(Factory(kind))] || (kind==VehicleKind::Huey && buildings[unsigned(Facility::Airfield)]))
+			add({kind});
+	if (buildings[unsigned(Facility::HQ)])
+	{
+		add(Recruitment::HQ(2));
+		add(Recruitment::HQ(3));
+	}
 	if (buildings[unsigned(Facility::Garage)]) add({.upgrade=true,.upgradeSite=Facility::Garage});
 }
 
@@ -166,10 +172,10 @@ void Game::ExecuteProduction(unsigned slot, Command command)
 
 	const auto order = Recruitment::Decode(command.arg);
 	const bool cancel = command.action==Action::Cancel;
-	if (!cancel && order.vehicle==VehicleKind::Huey && !army.SuperGarage())
+	if (const auto* lock = army.Requirement(order); !cancel && lock)
 	{
 		ids.clear();
-		m.Notify("Upgrade a garage before ordering helicopters");
+		m.Notify(lock);
 		return;
 	}
 	ProductionSite* best = nullptr;
@@ -201,12 +207,13 @@ void Game::ExecuteProduction(unsigned slot, Command command)
 	if (cancel)
 	{
 		if (best && army.Cancel(*best,order))
-			m.Notify(std::string(order.Name())+" cancelled   /   "+std::to_string(order.Cost())+" PLASTIK refunded");
+			m.Notify(std::string(order.Name())+" cancelled   /   "+std::to_string(order.Cost())+" P   "+std::to_string(order.Energy())+" E refunded");
 		else m.Notify("No matching order in the queue");
 	}
 	else if (placed) m.Notify(std::to_string(placed)+" ordered   /   "+order.Name());
 	else if (!order.upgrade && !army.HasSlot()) m.Notify("Unit slots full");
 	else if (army.plastik<order.Cost()) m.Notify("Need "+std::to_string(order.Cost())+" PLASTIK");
+	else if (army.energy<order.Energy()) m.Notify("Need "+std::to_string(order.Energy())+" energy");
 	else if (!best || !m.Train(side,*best,order))
 		m.Notify(order.upgrade ? "Check upgrade queue" : "Check factory and rally point");
 }

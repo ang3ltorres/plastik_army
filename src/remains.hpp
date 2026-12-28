@@ -1,5 +1,6 @@
 #pragma once
 
+#include "resources.hpp"
 #include "armymen.hpp"
 #include <vector>
 
@@ -17,16 +18,16 @@ constexpr simplegl::Vec3 Front(unsigned facing)
 struct DefenseSpec
 {
 	const char* name;
-	int price, health, interval;
+	int health, interval;
 	float range, height, muzzleHeight, barrel;
 };
 
 inline const DefenseSpec* Defense(Structure type)
 {
 	static constexpr DefenseSpec guns[]{
-		{"AA gun",85,55,10,48,3.3f,2.83f,4.07f},
-		{"Guard tower",75,40,30,Shot::towerReach,10,7.9f,2.59f},
-		{"Pillbox",65,85,16,26,2.4f,1.82f,3.6f}
+		{"AA gun",55,10,48,3.3f,2.83f,4.07f},
+		{"Guard tower",40,30,Shot::towerReach,10,7.9f,2.59f},
+		{"Pillbox",85,16,26,2.4f,1.82f,3.6f}
 	};
 	return type>=Structure::Turret && type<=Structure::Pillbox ? &guns[unsigned(type)-unsigned(Structure::Turret)] : nullptr;
 }
@@ -42,6 +43,7 @@ struct MachineTime
 	float seconds{}, progress{};
 	float passage = -1; // Occupant's tick, including the opening frame.
 	float fire = -1;    // Normalized recoil time.
+	int hqLevel = 1;
 };
 
 // Rigid mesh islands share one GPU mesh and its original texture set.
@@ -54,7 +56,7 @@ struct BuildingModel
 	Structure structure{};
 	simplegl::Mat4 PartPose(unsigned part, GunPose gun) const;
 	static constexpr unsigned maxParts = 9;
-	static constexpr unsigned maxJoints = 12;
+	static constexpr unsigned maxJoints = 14;
 	using Palette = std::array<simplegl::Mat4,maxJoints>;
 	std::array<simplegl::Bounds3D,maxParts> bounds{};
 	unsigned islands{};
@@ -80,6 +82,7 @@ struct Deposit
 	int scrapId, worth;
 	simplegl::Vec3 origin;
 	simplegl::Color tint;
+	ResourceKind kind{};
 	float Width() const;
 	unsigned Model() const;
 };
@@ -100,7 +103,7 @@ struct Remains
 {
 	static constexpr int rate = simplegl::PhysicsWorld::ticks_per_second;
 	static constexpr int freeze = 10*rate;
-	int age{}, worth{};
+	int age{}, worth{}, energyCargo{};
 	Rank rank{};
 	const TankModel* vehicle{};
 	const BuildingModel* building{};

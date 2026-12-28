@@ -33,7 +33,12 @@ const char* Mission::FootprintError(int side, Vec3 point, Structure type,
 	const Vec3 p = map.yard.Surface(Snap(point,type));
 	const auto& force = armies[unsigned(side)];
 	if (force.eliminated) return "Team eliminated";
-	if (!paid && force.plastik < Cost(type)) return "Not enough PLASTIK";
+	if (!paid)
+	{
+		if (const auto* lock = force.Requirement(type)) return lock;
+		if (force.plastik<Cost(type)) return "Not enough PLASTIK";
+		if (force.energy<BlueprintFor(type).energy) return "Not enough energy";
+	}
 	// Validate before probing terrain or other teams' footprints. A paid
 	// project stays reserved when the original spotter moves away.
 	if (!paid && !vision[unsigned(side)].Covers(p,HalfFootprint(type)))
@@ -56,7 +61,7 @@ const char* Mission::FootprintError(int side, Vec3 point, Structure type,
 	{
 		const auto& box = resource.shape;
 		if (resource.remaining && std::abs(p.x-box.center.x)<radius+box.half.x &&
-			std::abs(p.z-box.center.z)<radius+box.half.z) return "Collect the PLASTIK on this site first";
+			std::abs(p.z-box.center.z)<radius+box.half.z) return "Collect the resource on this site first";
 	}
 	// Only real footprints reserve cells. Units clear out when a dozer
 	// starts the job and factories can use a different side for delivery.
@@ -294,7 +299,7 @@ bool Mission::Build(const Construction& job, bool preview, std::optional<UnitMas
 	const auto builders = Builders(team,mask,job.point);
 	if (!builders) return false;
 	auto& force = armies[team];
-	if (force.plastik<job.Value()) return false;
+	if (force.plastik<job.Value() || force.energy<BlueprintFor(type).energy || force.Requirement(type)) return false;
 	for (unsigned i=0;!retrofit && i<sections;++i)
 		if (!CanBuild(int(team),job.Section(map,i),type)) return false;
 	if (!ApproachSite(roster[team*teamSize+builders.First()],job,true)) return false;
@@ -312,6 +317,7 @@ bool Mission::Build(const Construction& job, bool preview, std::optional<UnitMas
 	}
 	++nextProject;
 	force.plastik -= job.Value();
+	force.energy -= BlueprintFor(type).energy;
 	return true;
 }
 
@@ -365,7 +371,12 @@ void Mission::EndProject(int id, ProjectEnd reason)
 	const auto& job = ended.mapped();
 	if (job.type==Structure::Door)
 		for (auto i : job.doorSite.sections) buildings[i].retrofit = 0;
-	if (reason==ProjectEnd::Cancelled) armies[job.side].plastik += job.Value();
+	if (reason==ProjectEnd::Cancelled)
+	{
+		armies[job.side].plastik += job.Value();
+		armies[job.side].energy += BlueprintFor(job.type).energy;
+	}
+	else armies[job.side].spentEnergy += BlueprintFor(job.type).energy;
 	if (job.building>=0) RemoveFoundation(job.building);
 	// A teammate can finish a site before another crew even starts it.
 	for (unsigned i=job.side*teamSize;i<(job.side+1)*teamSize;++i)
@@ -789,9 +800,13 @@ void Mission::DamageBuilding(std::size_t index, int damage, std::optional<Vec3> 
 	if (b.Production())
 	{
 		auto& site = *force.FindSite(index);
-		upgraded = site.upgraded;
-		if (upgraded) remaining += Recruitment{.upgrade=true}.Cost();
-		for (const auto& order : site.queue) force.plastik += order.Cost();
+		upgraded = site.Upgraded();
+		remaining += site.Investment();
+		for (const auto& order : site.queue)
+		{
+			force.plastik += order.Cost();
+			force.energy += order.Energy();
+		}
 		site = {site.type};
 	}
 	map.Shatter(b.point,Team(b.side),b.type,b.facing,remaining,b.gun,time,upgraded,b.wall);
@@ -864,6 +879,7 @@ void Mission::Eliminate(unsigned side)
 		const auto& job = item.second;
 		if (job.side!=side) return false;
 		map.Spill(job.point,job.Value(),tint);
+		force.spentEnergy += BlueprintFor(job.type).energy;
 		return true;
 	});
 	std::erase_if(mines,[&](const Mine& mine) {
@@ -899,18 +915,24 @@ void Mission::Eliminate(unsigned side)
 		if (b.door) RemoveDoor(b);
 		if (b.project) { b.project = 0; continue; }
 		const auto* site = b.Production() ? force.FindSite(std::size_t(&b-buildings.data())) : nullptr;
-		map.Shatter(b.point,Team(side),b.type,b.facing,remaining,b.gun,time,site && site->upgraded,b.wall);
+		map.Shatter(b.point,Team(side),b.type,b.facing,remaining,b.gun,time,site && site->Upgraded(),b.wall);
 	}
 	// The bank and outstanding orders become neutral salvage, never an
 	// immediate payout to the attacker. The HQ site may already be gone.
 	map.Spill(map.Headquarters(Team(side)),force.plastik,tint);
 	for (auto& site : force.sites)
 	{
-		int stock = site.upgraded ? Recruitment{.upgrade=true}.Cost() : 0;
-		for (const auto& order : site.queue) stock += order.Cost();
+		int stock = site.Investment();
+		for (const auto& order : site.queue)
+		{
+			stock += order.Cost();
+			force.energy += order.Energy();
+		}
 		map.Spill(site.point,stock,tint);
 		site = {site.type};
 	}
+	map.Spill(map.Headquarters(Team(side)),force.energy,{70,204,255},ResourceKind::Energy);
+	force.energy = 0;
 	force.sargeWait = 0;
 	force.strength = force.builders = force.purchases = force.depotsBuilt = force.plastik = 0;
 	RefreshRoutes();

@@ -11,17 +11,25 @@ struct Plastik
 {
 	int sources{}, banks{}, infantry{}, vehicles{}, cargo{}, buildings{}, projects{};
 	int orders{}, upgrades{}, mines{}, debris{}, clumps{};
+	int energySources{}, energyBanks{}, energyCargo{}, energyOrders{}, spent{}, energyDebris{};
 
 	explicit Plastik(const Mission& m)
 	{
-		for (const auto& source : m.map.yard.resources) sources += source.remaining;
+		for (const auto& source : m.map.yard.resources)
+			(source.kind==ResourceKind::Energy ? energySources : sources) += source.remaining;
 		for (const auto& army : m.armies)
 		{
 			banks += army.plastik;
+			energyBanks += army.energy;
+			spent += army.spentEnergy;
 			for (const auto& site : army.sites)
 			{
-				if (site.upgraded) upgrades += Recruitment{.upgrade=true}.Cost();
-				for (const auto& card : site.queue) orders += card.Cost();
+				upgrades += site.Investment();
+				for (const auto& card : site.queue)
+				{
+					orders += card.Cost();
+					energyOrders += card.Energy();
+				}
 			}
 		}
 		for (const auto& member : m.roster)
@@ -29,14 +37,28 @@ struct Plastik
 		for (const auto& body : m.map.tanks)
 		{
 			vehicles += body.actor->spec.price;
-			cargo += body.actor->cargo;
+			(body.actor->cargoKind==ResourceKind::Energy ? energyCargo : cargo) += body.actor->cargo;
 		}
 		for (const auto& b : m.buildings) if (b.Ready()) buildings += b.Salvage();
-		for (const auto& [id,job] : m.projects) projects += job.Value();
+		for (const auto& [id,job] : m.projects)
+		{
+			projects += job.Value();
+			energyOrders += BlueprintFor(job.type).energy;
+		}
 		mines = int(m.mines.size())*Mine::price;
-		for (const auto& effect : m.map.remains) debris += effect.worth;
+		for (const auto& effect : m.map.remains)
+		{
+			debris += effect.worth;
+			energyDebris += effect.energyCargo;
+		}
 		for (const auto& chip : m.map.clumps) clumps += chip.worth;
-		for (const auto& pool : m.map.deposits) clumps += pool.worth;
+		for (const auto& pool : m.map.deposits)
+			(pool.kind==ResourceKind::Energy ? energyDebris : clumps) += pool.worth;
+	}
+
+	int Energy() const
+	{
+		return energySources+energyBanks+energyCargo+energyOrders+spent+energyDebris;
 	}
 
 	int Total() const
@@ -49,12 +71,14 @@ struct Plastik
 		std::fprintf(stderr,"Tick %d   %d PLASTIK   sources %d  banks %d  infantry %d  vehicles %d  cargo %d"
 			"  buildings %d  projects %d  orders %d  upgrades %d  mines %d  debris %d  clumps %d\n",
 			tick,Total(),sources,banks,infantry,vehicles,cargo,buildings,projects,orders,upgrades,mines,debris,clumps);
+		std::fprintf(stderr,"  %d energy   sources %d  banks %d  cargo %d  orders %d  spent %d  debris %d\n",
+			Energy(),energySources,energyBanks,energyCargo,energyOrders,spent,energyDebris);
 	}
 
 	void Check(const Mission& m)
 	{
 		const Plastik next(m);
-		if (next.Total()!=Total())
+		if (next.Total()!=Total() || next.Energy()!=Energy())
 		{
 			Print(m.ticks-1);
 			next.Print(m.ticks);

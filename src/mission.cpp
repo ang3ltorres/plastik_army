@@ -99,6 +99,9 @@ Mission::Mission(Map& world, unsigned count) :
 		map.salvageBlocked[i] = routes[i]==std::numeric_limits<NavigationGrid::Distance>::max();
 	for (auto team : default_teams)
 	{
+		auto& army = armies[unsigned(team)];
+		army.plastik = map.yard.rules.plastik;
+		army.energy = map.yard.rules.energy;
 		const auto home = map.Home(unsigned(team));
 		Construct(unsigned(team),Structure::Depot,home-Front(map.Facing(unsigned(team),0))*4-Front(map.Facing(unsigned(team),1))*18);
 	}
@@ -482,24 +485,47 @@ bool Force::HasSlot() const
 	return FreeSlots()>0;
 }
 
+// Check the owning army as well as the selected line. Orders already
+// paid for continue when a prerequisite is lost, and can still be cancelled.
+const char* Force::Requirement(Recruitment order) const
+{
+	if (order.hqLevel)
+	{
+		if (order.hqLevel!=HQLevel()+1) return "Check HQ level";
+		if (!HasBarracks()) return "Finish a barracks first";
+		if (order.hqLevel==3 && !std::ranges::any_of(sites,[](const auto& site) {
+			return site.built && site.type==Facility::Garage;
+		})) return "Finish a garage first";
+	}
+	else if (order.upgrade)
+	{
+		if (order.upgradeSite==Facility::Garage && HQLevel()<3) return "Requires HQ level 3";
+		if (order.upgradeSite==Facility::Barracks && HQLevel()<2) return "Requires HQ level 2";
+	}
+	if (order.vehicle==VehicleKind::Huey && !SuperGarage()) return "Requires Super garage";
+	return nullptr;
+}
+
 void Force::Enqueue(ProductionSite& site, Recruitment order)
 {
 	if (site.queue.empty()) site.production = float(order.Seconds());
 	site.queue.push_back(order);
 	plastik -= order.Cost();
+	energy -= order.Energy();
 }
 
 // Remove the newest matching card so a repeated click cannot reset the
 // progress of an identical unit already being trained.
 bool Force::Cancel(ProductionSite& site, Recruitment order)
 {
-	if (!site.built || site.type!=order.Site()) return false;
+	if (!site.built) return false;
 	auto& queue = site.queue;
 	for (auto it=queue.end(); it!=queue.begin();)
 	{
 		--it;
 		if (it->Code()!=order.Code()) continue;
 		plastik += it->Cost();
+		energy += it->Energy();
 		if (it==queue.begin()) site.PopFront();
 		else queue.erase(it);
 		return true;
@@ -525,7 +551,7 @@ bool Mission::Purchase(int side, VehicleKind kind, Vec3 point, bool preview)
 	const auto& spec = fleet[unsigned(kind)];
 	const auto line = std::ranges::find_if(force.sites,[&](const auto& site) { return site.Offers({kind}); });
 	if (line==force.sites.end() || !force.HasSlot() || force.plastik < spec.price) return false;
-	if (kind==VehicleKind::Huey && !force.SuperGarage()) return false;
+	if (force.energy<spec.energy || force.Requirement({kind})) return false;
 
 	if (!map.yard.Contains(point) || tracks.blocked[unsigned(tracks.Index(point))]) return false;
 	if (preview) return true;
@@ -591,9 +617,11 @@ void Mission::Deliver(unsigned side, ProductionSite& site, float dt)
 	const auto order = site.queue.front();
 	if (order.upgrade)
 	{
-		site.upgraded = true;
+		++site.level;
 		sounds.push_back({SoundEvent::Complete,site.point});
-		if (side==Side()) Notify(site.type==Facility::Garage ?
+		if (side==Side()) Notify(order.hqLevel==2 ? "Super HQ   /   Garage, AA, pillbox, radar and Super barracks unlocked" :
+			order.hqLevel==3 ? "Super-Duper HQ   /   Super garage and airfield unlocked" :
+			site.type==Facility::Garage ?
 			"Super garage ready   /   Dumdum and helicopters unlocked" :
 			"Super barracks ready   /   Specialists unlocked");
 	}
@@ -619,6 +647,7 @@ void Mission::Deliver(unsigned side, ProductionSite& site, float dt)
 		if (side==Side()) Notify(std::string("Clear an exit or change rally   /   ")+siteNames[unsigned(site.type)]);
 		return;
 	}
+	armies[side].spentEnergy += order.Energy();
 	site.PopFront();
 	commanders[side].nextSquads = 0;
 }
@@ -627,7 +656,7 @@ bool Mission::Train(unsigned side, ProductionSite& site, Recruitment order)
 {
 	auto& force = armies[side];
 	if (!site.Offers(order) || force.plastik<order.Cost()) return false;
-	if (order.vehicle==VehicleKind::Huey && !force.SuperGarage()) return false;
+	if (force.energy<order.Energy() || force.Requirement(order)) return false;
 	if (order.upgrade)
 	{
 		if (site.Upgrading()) return false;

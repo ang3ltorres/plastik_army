@@ -20,11 +20,11 @@ Pickup Mission::Stock(int id) const
 	if (id>0 && unsigned(id)<=map.yard.resources.size())
 	{
 		const auto& site = map.yard.resources[unsigned(id-1)];
-		return {id,site.remaining,site.shape.center,site.shape.half};
+		return {id,site.remaining,site.shape.center,site.shape.half,site.kind};
 	}
 	if (id<0)
 		for (const auto& scrap : map.deposits)
-			if (scrap.scrapId==id) return {id,scrap.worth,scrap.origin,{}};
+			if (scrap.scrapId==id) return {id,scrap.worth,scrap.origin,{},scrap.kind};
 	return {};
 }
 
@@ -36,13 +36,13 @@ Pickup Mission::KnownStock(unsigned side, int id) const
 		const auto i = unsigned(id-1);
 		const auto& r = map.yard.resources[i];
 		const int amount = sight.Visible(r.shape.center) ? r.remaining : i<sight.stock.size() ? sight.stock[i] : 0;
-		if (amount) return {id,amount,r.shape.center,r.shape.half};
+		if (amount) return {id,amount,r.shape.center,r.shape.half,r.kind};
 	}
 	if (id<0)
 	{
 		const auto at = std::ranges::lower_bound(sight.salvage,id,std::greater{},&Deposit::scrapId);
 		if (at!=sight.salvage.end() && at->scrapId==id && !sight.Visible(at->origin))
-			return {id,at->worth,at->origin,{}};
+			return {id,at->worth,at->origin,{},at->kind};
 		const auto current = Stock(id);
 		if (sight.Visible(current.point)) return current;
 	}
@@ -268,6 +268,7 @@ static Pickup RecoverSalvage(Mission& m, Tank& truck, Pickup local)
 	if (!army.depotsBuilt || (!diverted && local.id && army.plastik>=2*Tank::capacity)) return local;
 	constexpr float radius = 55;
 	const auto nearBase = [&m](const Deposit& d, unsigned base) {
+		if (d.kind!=ResourceKind::Plastik) return false;
 		const auto delta = d.origin-m.map.yard.homes[base];
 		return delta.x*delta.x+delta.z*delta.z<=radius*radius;
 	};
@@ -332,7 +333,7 @@ static Pickup RecoverSalvage(Mission& m, Tank& truck, Pickup local)
 // Put an empty truck to work at a new depot. Keep one crew on a productive
 // local route, and avoid sending several trucks after the same remote load.
 // Once the first delivery lands, ordinary nearest-depot selection takes over.
-static Pickup SupplyOutpost(Mission& m, Tank& truck, Vec3 origin, Pickup local)
+static Pickup SupplyOutpost(Mission& m, Tank& truck, Vec3 origin, Pickup local, ResourceKind preferred)
 {
 	const auto side = unsigned(truck.team);
 	auto& haul = truck.haul;
@@ -374,7 +375,7 @@ static Pickup SupplyOutpost(Mission& m, Tank& truck, Vec3 origin, Pickup local)
 		float range = 48*48+1;
 		int stock = 0;
 		ForEachPickup(m,side,[&](Pickup candidate) {
-			if (haul.Avoids(candidate.id,m.ticks)) return;
+			if (candidate.kind!=preferred || haul.Avoids(candidate.id,m.ticks)) return;
 			const float d = DistanceSquared(depot.point,candidate);
 			if (d>48*48 || (d>=range && (!busy || stock>=Tank::capacity))) return;
 			const auto bay = LoadingBay(*roads,lane->entry,candidate,pass,int(56/roads->step));
@@ -391,12 +392,35 @@ static Pickup SupplyOutpost(Mission& m, Tank& truck, Vec3 origin, Pickup local)
 	return source;
 }
 
+// Decide only when starting a new load. Account for teammates already
+// en route so an entire fleet does not switch to batteries at once.
+static ResourceKind NeededMaterial(const Mission& m, const Tank& truck)
+{
+	const auto side = unsigned(truck.team);
+	int plastik = m.armies[side].plastik, energy = m.armies[side].energy;
+	const auto members = std::span(m.roster).subspan(side*Mission::teamSize,Mission::teamSize);
+	for (const auto& member : members)
+	{
+		const auto* other = member.tank;
+		if (!other || !other->Collector() || other==&truck || !member.Alive()) continue;
+		const auto next = m.KnownStock(side,other->haul.source);
+		const auto material = other->cargo ? other->cargoKind : next.kind;
+		const int incoming = std::min(Tank::capacity,other->cargo+next.amount);
+		(material==ResourceKind::Energy ? energy : plastik) += incoming;
+	}
+	// Keep a PLASTIK reserve for the next depot. Two tanks' worth of
+	// energy covers a short production run even after a costly upgrade.
+	return plastik>=500 && energy<std::clamp(plastik/3,500,1000) ?
+		ResourceKind::Energy : ResourceKind::Plastik;
+}
+
 Pickup Mission::FindPickup(Tank& truck, bool manual)
 {
 	// Partly loaded trucks make short detours only. Limit both the distance
 	// to the object's edge and the route to a reachable loading position.
 	constexpr float nearby = 6*cellSize;
 	const bool toppingUp = truck.cargo>0;
+	const auto preferred = toppingUp || manual ? truck.cargoKind : NeededMaterial(*this,truck);
 	const int maxHops = toppingUp ? int(nearby/tracks.step) : anyRoute;
 	Pickup result;
 	float contested = std::numeric_limits<float>::max();
@@ -414,10 +438,15 @@ Pickup Mission::FindPickup(Tank& truck, bool manual)
 		if (depot>=0) origin = buildings[unsigned(depot)].point;
 	}
 	const auto consider = [&](Pickup candidate) {
-		if (candidate.amount<=0) return;
+		if (candidate.amount<=0 || (toppingUp && candidate.kind!=preferred)) return;
+		if (!manual && !toppingUp && candidate.kind==ResourceKind::Energy &&
+			armies[unsigned(truck.team)].energy>=1000) return;
 		const float reach = candidate.Distance(here);
 		if ((manual && reach>=loadingReach) || (toppingUp && reach>nearby)) return;
-		const float distance = manual ? reach : DistanceSquared(origin,candidate);
+		// Prefer a safe route to the needed material. If none is known,
+		// work the other resource instead of idling at the depot.
+		const float distance = manual ? reach : DistanceSquared(origin,candidate)+
+			(candidate.kind==preferred ? 0.f : 4.f*map.yard.extent*map.yard.extent*2);
 		if (distance>=best) return;
 		if (!manual)
 		{
@@ -442,7 +471,7 @@ Pickup Mission::FindPickup(Tank& truck, bool manual)
 	ForEachPickup(*this,unsigned(truck.team),consider);
 	if (!manual && !toppingUp && !Human(unsigned(truck.team)) && truck.haul.stop<0 && !truck.haul.assigned)
 	{
-		const auto remote = SupplyOutpost(*this,truck,origin,result);
+		const auto remote = SupplyOutpost(*this,truck,origin,result,preferred);
 		if (remote.amount) result = remote;
 		else if (!result.amount || result.Distance(origin)>48 ||
 			Pickup{0,0,origin,{}}.Distance(map.Home(unsigned(truck.team)))<60)
@@ -454,7 +483,8 @@ Pickup Mission::FindPickup(Tank& truck, bool manual)
 
 void Mission::Dispatch(unsigned side, UnitMask mask, int source, int building)
 {
-	if (source && !KnownStock(side,source).amount) return;
+	const auto target = KnownStock(side,source);
+	if (source && !target.amount) return;
 	if (building>=0 && (unsigned(building)>=buildings.size() || !buildings[unsigned(building)].AcceptsCargo(side))) return;
 	bool assigned = false;
 	for (unsigned slot=0;slot<teamSize;++slot)
@@ -462,13 +492,15 @@ void Mission::Dispatch(unsigned side, UnitMask mask, int source, int building)
 		auto& member = roster[side*teamSize+slot];
 		auto* truck = member.tank;
 		if (!mask.Contains(slot) || !member.Alive() || !truck || !truck->Collector() || member.pilot || member.soldier->facility>=0) continue;
-		const bool unload = truck->cargo==Tank::capacity || (building>=0 && truck->cargo>0);
+		const bool unload = truck->cargo==Tank::capacity ||
+			(truck->cargo && (building>=0 || (source && target.kind!=truck->cargoKind)));
 		truck->haul = {.assigned=source,.stop=building,.returning=unload};
 		member.order = {member.Position()};
 		truck->patrol.target = member.Position();
 		assigned = true;
 	}
-	if (side==Side()) Notify(!assigned ? "Select a dump truck" : source ? "Collecting PLASTIK" :
+	if (side==Side()) Notify(!assigned ? "Select a dump truck" : source ?
+		(target.kind==ResourceKind::Energy ? "Collecting energy" : "Collecting PLASTIK") :
 		building>=0 ? "Resource depot selected" : "Automatic collection");
 }
 
@@ -482,7 +514,8 @@ void Mission::Collect(Tank& truck)
 	if (h.source>0)
 	{
 		auto& resource = map.yard.resources[unsigned(h.source-1)];
-		if (!resource.remaining) return;
+		if (!resource.remaining || (truck.cargo && resource.kind!=truck.cargoKind)) return;
+		truck.cargoKind = resource.kind;
 		depleted = --resource.remaining==0;
 		if (depleted)
 		{
@@ -493,10 +526,11 @@ void Mission::Collect(Tank& truck)
 	else
 	{
 		auto scrap = std::ranges::find(map.deposits,h.source,&Deposit::scrapId);
-		if (scrap==map.deposits.end()) return;
+		if (scrap==map.deposits.end() || (truck.cargo && scrap->kind!=truck.cargoKind)) return;
+		truck.cargoKind = scrap->kind;
 		depleted = --scrap->worth==0;
 		if (depleted) map.deposits.erase(scrap);
-		++armies[unsigned(truck.team)].recycled;
+		if (truck.cargoKind==ResourceKind::Plastik) ++armies[unsigned(truck.team)].recycled;
 	}
 	++truck.cargo;
 	if (!depleted && truck.cargo<Tank::capacity) return;
@@ -647,6 +681,11 @@ void Mission::Haul(SquadMember& driver)
 					goal = ScoutGoal(side,here,true).value_or(here);
 				driver.order = {goal};
 			}
+			return;
+		}
+		if (truck.cargo && source.kind!=truck.cargoKind)
+		{
+			h.returning = true;
 			return;
 		}
 		h.source = source.id;

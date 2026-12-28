@@ -18,18 +18,37 @@ inline constexpr const char* siteNames[]{"Barracks","Garage","Airfield","HQ"};
 inline constexpr Facility Factory(VehicleKind kind)
 {
 	if (kind==VehicleKind::Bulldozer || kind==VehicleKind::Truck) return Facility::HQ;
-	return kind==VehicleKind::Huey || kind==VehicleKind::Plane ? Facility::Airfield : Facility::Garage;
+	return kind==VehicleKind::Plane ? Facility::Airfield : Facility::Garage;
 }
-inline int Cost(Structure type)
+// PC skirmish prices are per order. The map sets the starting banks.
+// Additional buildings use the same gates as their nearest counterpart.
+struct Blueprint
 {
-	if (type==Structure::HQ) return 75;
-	if (type==Structure::AmmoTent) return 35;
-	if (type==Structure::Radar) return 65;
-	if (type==Structure::Wall) return 12;
-	if (type==Structure::Door) return 24; // Retrofit price, in addition to the three walls.
-	if (const auto* gun = Defense(type)) return gun->price;
-	return type==Structure::Clinic ? 45 : type==Structure::Garage ? 70 : type==Structure::Airfield ? 90 : 60;
+	int plastik, energy, seconds, hq;
+};
+
+constexpr Blueprint BlueprintFor(Structure type)
+{
+	switch (type)
+	{
+	case Structure::HQ:       return {400,  0,15,1};
+	case Structure::Depot:    return {500,  0,30,1};
+	case Structure::Barracks: return {300,  0,15,1};
+	case Structure::Tower:    return {200,  0,20,1};
+	case Structure::Garage:   return {400,  0,15,2};
+	case Structure::Turret:   return {150,  0,15,2};
+	case Structure::Pillbox:  return {300,  0,30,2};
+	case Structure::Wall:     return { 25,  0, 3,1};
+	case Structure::Door:     return { 50,  0, 5,1}; // Retrofit three paid wall sections.
+	case Structure::AmmoTent: return {100, 25,10,1};
+	case Structure::Clinic:   return {150, 50,15,1};
+	case Structure::Radar:    return {200,150,20,2};
+	case Structure::Airfield: return {350,150,25,3};
+	}
+	return {};
 }
+
+constexpr int Cost(Structure type) { return BlueprintFor(type).plastik; }
 inline constexpr Facility SiteType(Structure type)
 {
 	if (type==Structure::HQ) return Facility::HQ;
@@ -88,7 +107,7 @@ struct Building
 	WallGrid::Mask wall{};
 	int retrofit{}; // Door order reserved on a completed wall.
 	Door* door{}; // Owned by Mission::doors, keyed by stable building index.
-	int delivered{}; // Cumulative PLASTIK unloaded here, including partial loads.
+	int delivered{}, deliveredEnergy{}; // Unloaded here, including partial loads.
 	// A raider must have witnessed a truck unloading. Returning to view
 	// never reveals whether a depot was busy while it was unobserved.
 	std::array<int,4> lastDelivery{};
@@ -111,7 +130,7 @@ struct Building
 	{
 		if (type==Structure::Radar) return 50;
 		if (type==Structure::Wall) return 32;
-		if (type==Structure::Door) return 120;
+		if (type==Structure::Door) return Cost(type)+3*Cost(Structure::Wall);
 		if (const auto* spec = Defense(type)) return spec->health;
 		return type==Structure::HQ ? 150 : type==Structure::Barracks ? 100 : Production() ? 75 : 36;
 	}
@@ -145,34 +164,42 @@ struct Recruitment
 	Rank rank{};
 	bool upgrade{};
 	Facility upgradeSite = Facility::Barracks;
+	int hqLevel{}; // Absolute destination, so a delayed click cannot buy the next tier.
+	static Recruitment HQ(int level) { return {.upgrade=true,.upgradeSite=Facility::HQ,.hqLevel=level}; }
 	Facility Site() const { return upgrade ? upgradeSite : vehicle ? Factory(*vehicle) : Facility::Barracks; }
 	// Stable across the training and cancellation commands. Sarge has no
 	// production card, leaving the next negative code for the upgrade.
 	static constexpr int upgradeCode = -1-int(Rank::Sarge);
 	static constexpr int garageCode = upgradeCode-1;
+	static constexpr int hq2Code = garageCode-1, hq3Code = hq2Code-1;
 	int Code() const
 	{
+		if (hqLevel) return hqLevel==2 ? hq2Code : hq3Code;
 		if (upgrade) return upgradeSite==Facility::Garage ? garageCode : upgradeCode;
 		return vehicle ? int(*vehicle) : -1-int(rank);
 	}
 	static Recruitment Decode(int code)
 	{
+		if (code==hq2Code || code==hq3Code) return HQ(code==hq2Code ? 2 : 3);
 		if (code==garageCode) return {.upgrade=true,.upgradeSite=Facility::Garage};
 		if (code==upgradeCode) return {.upgrade=true};
 		if (code<0) return {.rank=Rank(-1-code)};
 		return {VehicleKind(code)};
 	}
-	int Cost() const { return upgrade ? 125 : vehicle ? fleet[unsigned(*vehicle)].price : Spec(rank).price; }
+	int Cost() const
+	{
+		if (upgrade) return hqLevel==3 ? 600 : 400;
+		return vehicle ? fleet[unsigned(*vehicle)].price : Spec(rank).price;
+	}
+	int Energy() const { return vehicle ? fleet[unsigned(*vehicle)].energy : 0; }
 	int Seconds() const
 	{
-		if (upgrade) return 25;
-		if (!vehicle) return Spec(rank).seconds;
-		if (*vehicle==VehicleKind::Dumdum) return 15;
-		if (*vehicle==VehicleKind::Halftrack) return 21;
-		return Factory(*vehicle)==Facility::HQ ? 12 : *vehicle==VehicleKind::Jeep ? 16 : 24;
+		if (upgrade) return 40;
+		return vehicle ? fleet[unsigned(*vehicle)].seconds : Spec(rank).seconds;
 	}
 	const char* Name() const
 	{
+		if (hqLevel) return hqLevel==2 ? "Super HQ" : "Super-Duper HQ";
 		if (upgrade) return upgradeSite==Facility::Garage ? "Super garage" : "Super barracks";
 		return vehicle ? fleet[unsigned(*vehicle)].name : Spec(rank).name;
 	}
@@ -182,19 +209,33 @@ struct ProductionSite
 {
 	ProductionSite(Facility kind) : type(kind) {}
 	Facility type;
-	bool built{}, upgraded{};
-	// The upgrade belongs to this production line. Selecting an upgraded
-	// building alongside a basic one never grants its neighbor better units.
+	bool built{};
+	int level = 1;
+	bool Upgraded() const { return level>1; }
+	int Investment() const
+	{
+		if (!Upgraded()) return 0;
+		return Recruitment{.upgrade=true}.Cost()+(level==3 ? Recruitment::HQ(3).Cost() : 0);
+	}
+	// Only this factory's completed upgrade unlocks its specialist line.
+	// An airfield can also launch choppers if a Super garage is operational.
 	bool Offers(Recruitment order) const
 	{
-		if (!built || type!=order.Site()) return false;
-		if (order.upgrade) return !upgraded && (type==Facility::Barracks || type==Facility::Garage);
-		if (order.vehicle) return *order.vehicle!=VehicleKind::Dumdum || upgraded;
-		return type==Facility::Barracks && order.rank<Rank::Sarge && (order.rank<Rank::Bazooka || upgraded);
+		if (!built) return false;
+		if (type==Facility::Airfield && order.vehicle==VehicleKind::Huey) return true;
+		if (type!=order.Site()) return false;
+		if (order.upgrade)
+		{
+			if (type==Facility::HQ) return level<3 && order.hqLevel==level+1;
+			return !Upgraded() && (type==Facility::Barracks || type==Facility::Garage);
+		}
+		if (order.vehicle) return Upgraded() || (*order.vehicle!=VehicleKind::Dumdum && *order.vehicle!=VehicleKind::Huey);
+		return type==Facility::Barracks && order.rank<Rank::Sarge && (order.rank<Rank::Bazooka || Upgraded());
 	}
 	const char* Name() const
 	{
-		return upgraded ? Recruitment{.upgrade=true,.upgradeSite=type}.Name() : siteNames[unsigned(type)];
+		if (!Upgraded()) return siteNames[unsigned(type)];
+		return type==Facility::HQ ? Recruitment::HQ(level).Name() : Recruitment{.upgrade=true,.upgradeSite=type}.Name();
 	}
 	bool Upgrading() const { return std::ranges::any_of(queue,&Recruitment::upgrade); }
 	std::size_t building{};
@@ -212,6 +253,7 @@ struct Pickup
 {
 	int id{}, amount{};
 	simplegl::Vec3 point{}, half{};
+	ResourceKind kind{};
 	float Distance(simplegl::Vec3 from) const;
 };
 
@@ -237,7 +279,7 @@ struct TeamVision : Vision
 
 struct Mine
 {
-	static constexpr int price = 15;
+	static constexpr int price = 50;
 	static constexpr int armTicks = 120;
 	static constexpr int sight = 24;
 	static constexpr float detection = 21.f, sweep = 7.f;
@@ -257,7 +299,7 @@ struct TentField
 struct Force
 {
 	TentField footAmmo, groundAmmo, footClinic, groundClinic;
-	int plastik = 400, kills{}, delivered{}, recycled{}, trips{};
+	int plastik{}, energy{}, spentEnergy{}, kills{}, delivered{}, deliveredEnergy{}, recycled{}, trips{};
 	bool eliminated{};
 	int trained{}, mineAlert{};
 	unsigned deployments{}; // Varies the exit lane, including free and debug units.
@@ -268,10 +310,18 @@ struct Force
 	std::deque<ProductionSite> sites{{Facility::Barracks},{Facility::Garage},{Facility::Airfield},{Facility::HQ}};
 	// The one HQ always occupies its original slot, even after elimination.
 	const ProductionSite& Headquarters() const { return sites[unsigned(Facility::HQ)]; }
+	int HQLevel() const { return Headquarters().level; }
+	const char* Requirement(Structure type) const
+	{
+		const int needed = BlueprintFor(type).hq;
+		if (HQLevel()>=needed) return nullptr;
+		return needed==3 ? "Requires HQ level 3" : "Requires HQ level 2";
+	}
+	const char* Requirement(Recruitment order) const;
 	bool SuperGarage() const
 	{
 		return std::ranges::any_of(sites,[](const auto& site) {
-			return site.built && site.type==Facility::Garage && site.upgraded;
+			return site.built && site.type==Facility::Garage && site.Upgraded();
 		});
 	}
 	ProductionSite& Site(Facility type);
@@ -327,7 +377,7 @@ struct Construction
 	DoorSite doorSite{};
 	// Fixed point keeps both a worker tick and one hit point exact, even
 	// when construction time is not divisible by the building's HP.
-	int Duration() const { return type==Structure::Wall ? 144 : type==Structure::Door ? 240 : type>=Structure::Garage ? 840 : 480; }
+	int Duration() const { return BlueprintFor(type).seconds*int(simplegl::PhysicsWorld::ticks_per_second); }
 	int MaxHealth() const { return Building{point,int(side),type}.MaxHealth(); }
 	int Required() const { return Duration()*MaxHealth(); }
 	int Health() const { return (progress+Duration()-1)/Duration(); }

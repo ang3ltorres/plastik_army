@@ -108,12 +108,21 @@ void Mission::AdvancePassage(SquadMember& member)
 			if (cycle==Passage::unload)
 			{
 				auto& force = armies[unsigned(b.side)];
-				b.delivered += truck.cargo;
+				if (truck.cargoKind==ResourceKind::Energy)
+				{
+					b.deliveredEnergy += truck.cargo;
+					force.energy += truck.cargo;
+					force.deliveredEnergy += truck.cargo;
+				}
+				else
+				{
+					b.delivered += truck.cargo;
+					force.plastik += truck.cargo;
+					force.delivered += truck.cargo;
+				}
 				for (unsigned side=0;side<vision.size();++side)
 					if (side==unsigned(b.side) || (vision[side].Visible(b.point) && vision[side].Visible(at)))
 						b.lastDelivery[side] = ticks;
-				force.plastik += truck.cargo;
-				force.delivered += truck.cargo;
 				++force.trips;
 				sounds.push_back({SoundEvent::Deposit,at});
 				truck.cargo = haul.progress = 0;

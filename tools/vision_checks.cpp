@@ -160,6 +160,7 @@ static void SharedSight(Game& game)
 	assert(green.Covers(offset(56),8) && !green.Covers(offset(60),8));
 	// Use a snapped garage center on either side of the origin. The
 	// center is in sight, but the outside corners are beyond 65 m.
+	m.armies[0].Site(Facility::HQ).level = 2;
 	const auto site = Snap(offset(62),Structure::Garage);
 	assert(green.Visible(site) && !green.Covers(site,HalfFootprint(Structure::Garage)));
 	const auto* error = m.FootprintError(0,site,Structure::Garage);

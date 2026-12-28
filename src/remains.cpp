@@ -84,7 +84,9 @@ void Map::Wreck(const Tank& vehicle)
 		vehicle.fuse<0 ? Explosion::Demolition : Explosion::Vehicle,remains.size()});
 	Remains effect;
 	effect.vehicle = &vehicle.parts;
-	effect.worth = vehicle.spec.price + vehicle.cargo;
+	effect.worth = vehicle.spec.price;
+	if (vehicle.cargoKind==ResourceKind::Energy) effect.energyCargo = vehicle.cargo;
+	else effect.worth += vehicle.cargo;
 	effect.partCount = 3;
 	effect.origin = vehicle.patrol.position;
 	effect.tint = TeamColor(vehicle.team);
@@ -118,7 +120,7 @@ void Map::Wreck(const Tank& vehicle)
 	remains.push_back(std::move(effect));
 }
 
-enum class HQPart : unsigned { Platform, Can, Mast, SmallPanel, LargePanel, Count };
+enum class HQPart : unsigned { Platform, Can, Mast, SmallPanel, Pump, Tower, Dish };
 
 enum class BarracksPart : unsigned { Platform, Press, Hopper, LeftMold, Hose, TallStack, ShortStack, RightMold, Reservoir, Count };
 // Join triangles by shared positions across UV seams before assigning
@@ -196,8 +198,7 @@ void BuildingModel::Load(Renderer3D& renderer, const std::string& path, Structur
 		type==Structure::Depot || type==Structure::Airfield || type==Structure::Radar || type==Structure::Turret)
 	{
 		LoadMachine(renderer,path);
-		if ((type==Structure::HQ && islands!=unsigned(HQPart::Count)) ||
-			(type==Structure::Barracks && islands!=unsigned(BarracksPart::Count)))
+		if (type==Structure::Barracks && islands!=unsigned(BarracksPart::Count))
 			throw std::runtime_error("Missing breakaway component in "+path);
 		return;
 	}
@@ -298,6 +299,11 @@ static void LaunchHQPart(DebrisPart& part, HQPart id, std::minstd_rand& random)
 		// the platform without spinning the label out of sight.
 		part.spin = {facing*Roll(random,.7f,1.f),Roll(random,-.5f,.5f),0};
 		break;
+	case HQPart::Dish:
+		part.velocity = {facing*2.f,14.f,-facing*3.f};
+		part.spin = Scatter(random,8.f);
+		break;
+	case HQPart::Tower:
 	case HQPart::Mast:
 		part.velocity = {-facing*4.f,9.f,facing*3.f};
 		part.spin = {0,0,facing*Roll(random,4.f,6.f)};
@@ -333,7 +339,7 @@ void Map::Shatter(Vec3 point, Team team, Structure type, unsigned facing, int wo
 	bool upgraded, WallGrid::Mask wall)
 {
 	const auto layout = wall ? std::optional<WallLayout>{std::in_place,yard,point,wall} : std::nullopt;
-	const auto& model = layout ? WallModel(layout->count) : structures[unsigned(type)];
+	const auto& model = layout ? WallModel(layout->count) : Model(type,time.hqLevel);
 	Remains effect;
 	explosions.push_back({point,type==Structure::Wall ? 2.f : type>=Structure::Garage ? 7.f : 4.f,
 		type==Structure::Wall ? Explosion::Impact : Explosion::Building,remains.size()});
@@ -446,9 +452,10 @@ void Map::Melt(const Remains& effect)
 	Vec3 point = effect.origin;
 	if (!effect.building) point = effect.bodies->center(0);
 	Spill(point,effect.worth,effect.tint);
+	Spill(point,effect.energyCargo,{70,204,255},ResourceKind::Energy);
 }
 
-void Map::Spill(Vec3 point, int worth, Color tint)
+void Map::Spill(Vec3 point, int worth, Color tint, ResourceKind kind)
 {
 	if (!worth) return;
 	// A flying wreck may clear the terrain entirely. Keep the whole stain
@@ -469,6 +476,7 @@ void Map::Spill(Vec3 point, int worth, Color tint)
 	float best = 5.5f*5.5f;
 	for (auto& other : deposits)
 	{
+		if (other.kind!=kind) continue;
 		const auto delta = other.origin-point;
 		const auto distance = dot(delta,delta);
 		if (distance>best || std::abs(delta.y)>1.6f) continue;
@@ -478,7 +486,25 @@ void Map::Spill(Vec3 point, int worth, Color tint)
 	}
 	if (!pool)
 	{
-		deposits.push_back({nextScrap--,worth,point,tint});
+		// A loaded truck or HQ can drop both currencies. Spread their
+		// markers so a player can pick either with the mouse. Keep the
+		// original landing spot if there is no safe alternative.
+		if (kind==ResourceKind::Energy && std::ranges::any_of(deposits,[&](const Deposit& other) {
+			const auto d = point-other.origin;
+			return other.kind!=kind && dot(d,d)<25;
+		}))
+		{
+			for (unsigned i=0;i<8;++i)
+			{
+				const auto nearby = yard.Surface(point+WallGrid::Direction(i)*6);
+				if (!yard.Contains(nearby,3) || nearby.y<yard.waterline ||
+					salvageBlocked[unsigned(navigation.Index(nearby))] ||
+					physics.cast_ray(point+Vec3{0,1,0},nearby-point)) continue;
+				point = nearby;
+				break;
+			}
+		}
+		deposits.push_back({nextScrap--,worth,point,tint,kind});
 		return;
 	}
 	// Keep the older location as well as its ID. A truck that already

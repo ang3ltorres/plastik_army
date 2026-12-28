@@ -176,6 +176,7 @@ public:
 	Mission mission;
 	HudFont& label;
 	HudFont& hud_font;
+	HudFont small;
 	SDL_Window* window;
 	simplegl::Sound music;
 	Soundscape battlefield;

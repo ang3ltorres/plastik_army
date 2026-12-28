@@ -12,12 +12,19 @@ missions = {
 }
 
 
-# Stock is part of each placement, so two maps can share the exact same model.
-stock = {
-    'hill': dict(watergun=600, megarobo=600, walkietalkie=400, dogbowl=800,
-                 battery=240, watch=240, watchdigital=240, gnome=240),
-    'hose': dict(watergun=900, megarobo=1000, walkietalkie=600, battery=440, lamp=600),
-}
+def resource_types(base):
+    # Source files, rather than model names, determine stock and currency.
+    result = {}
+    for path in (base/'base.x/objects/resource/configs').glob('*/*.cfg'):
+        text = path.read_text(encoding='latin1')
+        name = re.search(r'CreateObjectType\("resource\.([^"]+)",\s*"Source"',text)
+        if not name:
+            continue
+        kind = re.search(r'Resource\("(Plastic|Electricity)"',text)
+        amount = re.search(r'Capacity\((\d+)\)',text)
+        if kind and amount:
+            result[name[1]] = ('energy' if kind[1]=='Electricity' else 'plastik',int(amount[1]))
+    return result
 
 
 class Yard:
@@ -143,8 +150,8 @@ class Yard:
         for index,(kind,position,basis) in enumerate(self.objects()):
             model = self.model(kind)
             name = kind.split('.')[-1]
-            # The four garden gnomes are removable PLASTIK. Never bake
-            # them into either the scenery batch or its permanent blockers.
+            # Gnomes are static props with a fitted multi-box collider.
+            # Preserve their transforms without registering a supply.
             if kind.startswith('resource.') or name=='gnome':
                 if name not in self.toys:
                     self.toys[name] = Mesh()
@@ -238,11 +245,16 @@ class Yard:
         resources.mkdir(exist_ok=True)
         for name, toy in self.toys.items():
             toy.save(resources/(name+'.glb'), cutouts=True)
-        # Preserve order IDs, with the four harvestable gnomes last.
+        self.save_layout(resources)
+
+    def save_layout(self, resources):
+        types = resource_types(self.base)
+        types['gnome'] = ('prop', 0)
         sites = sorted(self.sites, key=lambda site: site[0]=='gnome')
         with (resources/(self.key+'.txt')).open('w') as layout:
+            print('# Model X Z yaw kind amount',file=layout)
             for name,x,z,yaw in sites:
-                print(name, float(x), float(z), round(float(yaw),5), stock[self.key][name], file=layout)
+                print(name,float(x),float(z),round(float(yaw),5),*types[name],file=layout)
 
 
 if __name__=='__main__':
