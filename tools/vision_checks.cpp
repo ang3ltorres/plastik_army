@@ -425,9 +425,55 @@ static void FogCombat(Game& game)
 	assert(m.Spotted(0,barracks) && robot->tank->fuse);
 }
 
+// Compare the fast path against shading every in-frustum terrain range.
+// In particular, a dark ridge between the eye and a scout still needs depth.
+static void FogTerrain(Game& game)
+{
+	using namespace simplegl;
+	auto& renderer = game.renderer;
+	const auto screen = renderer.framebuffer_size();
+	std::vector<Color> reference(unsigned(screen.width*screen.height)), actual(reference.size());
+	const auto& m = game.mission;
+	const auto& yard = m.map.yard;
+	const auto& sight = m.vision[0];
+	game.fogLayer.Update(renderer,sight);
+	const float r = yard.extent+2*FogLayer::border;
+	const PhongLighting sun{};
+	const auto compare = [&](Vec3 at, float yaw, float pitch, float zoom, bool blank = false) {
+		auto cam = game.strategy;
+		cam.center = at;
+		cam.zoom = zoom;
+		cam.Orbit(yaw-cam.yaw,pitch-cam.pitch);
+		const auto vp = cam.Projection(game.Width());
+		const auto eye = cam.View().eye;
+		const auto clear = FogLayer::dark;
+		PlanarOverlay overlay{game.fogLayer.mask,{-r,-r,2*r,2*r},clear};
+		DrawContext context{game.scene,vp,eye,sun,1,{},0};
+		context.sight = &sight;
+		context.overlay = &overlay;
+		const auto render = [&](auto& pixels) {
+			renderer.begin(clear);
+			yard.Draw(context);
+			renderer.read_pixels(pixels);
+			renderer.end();
+			return renderer.stats().triangles;
+		};
+		const auto before = render(reference);
+		overlay.draw_bounds = sight.DrawBounds();
+		const auto after = render(actual);
+		assert(before && after<=before && reference==actual);
+		if (blank) assert(!after);
+	};
+	compare(m.map.Home(1),0,1.46f,18,true);
+	compare({},0,1.3f,2*yard.extent);
+	compare(m.map.Home(0),1.8f,.12f,32);
+	compare(m.map.Home(0)*.5f,3,.5f,105);
+}
+
 static void FogDraw(Game& game)
 {
 	using namespace simplegl;
+	FogTerrain(game);
 	auto& m = game.mission;
 	const auto center = m.map.yard.Surface({});
 	const auto point = center+Vec3{0,1,0};

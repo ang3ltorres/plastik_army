@@ -79,6 +79,10 @@ Yard::Yard(simplegl::Renderer3D& renderer, GltfScene scene, Battlefield level) :
 	ground(UploadStatic(renderer,Geometry(scene,"Terrain"))),
 	props(UploadStatic(renderer,Geometry(scene,"Scenery")))
 {
+	const auto& terrain = Geometry(scene,"Terrain").bounds;
+	const auto& sceneryBounds = Geometry(scene,"Scenery").bounds;
+	lowest = std::min(terrain.min.y,sceneryBounds.min.y);
+	highest = std::max(terrain.max.y,sceneryBounds.max.y);
 	if (level==Battlefield::Hose) waterline = Layer(scene,"Waterline").transform.values[13];
 	if (level!=Battlefield::Hill)
 	{
@@ -151,15 +155,47 @@ void Yard::Block(NavigationGrid& grid, float margin) const
 		if (site.remaining) grid.Block(site.shape.center,site.shape.half,margin);
 }
 
+static bool ClipTerrain(simplegl::Rect& area, const DrawContext& context, float lowest, float highest)
+{
+	// Far into uncharted territory even very broad material batches may
+	// overlap the view. Reject the whole explored area if even an aircraft
+	// or a high projectile over it would be off screen.
+	if (!area.width) return false;
+	const float right = area.x+area.width, bottom = area.y+area.height;
+	for (const auto& [n,offset] : context.bounds.planes)
+	{
+		if (n.y>0) continue;
+		if (dot(n,{n.x>0 ? right : area.x,lowest,n.z>0 ? bottom : area.y})+offset < -1) return false;
+	}
+	// Keep hills between the eye and every explored surface for depth.
+	// Above the tallest prop only the lower part of a ray can hit the map.
+	const auto eye = context.eye;
+	const float t = eye.y>highest ? (highest-lowest)/(eye.y-lowest) : 1.f;
+	area.x = std::lerp(area.x,std::min(area.x,eye.x),t);
+	area.y = std::lerp(area.y,std::min(area.y,eye.z),t);
+	area.width = std::lerp(right,std::max(right,eye.x),t)-area.x;
+	area.height = std::lerp(bottom,std::max(bottom,eye.z),t)-area.y;
+	return true;
+}
+
 void Yard::Draw(const DrawContext& context) const
 {
-	const auto surface = [&](const simplegl::Mesh3D& mesh, const simplegl::Mat4& pose, bool cull) {
+	const auto surface = [&](const simplegl::Mesh3D& mesh, const simplegl::Mat4& pose, bool cull,
+		const simplegl::PlanarOverlay* overlay) {
 		context.renderer.draw_lit(mesh,pose,context.view_projection,context.eye,context.light,{},cull,
-			context.fog,{},0,{},context.overlay);
+			context.fog,{},0,{},overlay);
 	};
-	surface(ground,{},true);
-	surface(props,{},false);
+	const auto terrain = [&](const simplegl::PlanarOverlay* overlay) {
+		surface(ground,{},true,overlay);
+		surface(props,{},false,overlay);
+	};
+	if (context.overlay && context.overlay->draw_bounds)
+	{
+		auto clipped = *context.overlay;
+		if (ClipTerrain(*clipped.draw_bounds,context,lowest,highest)) terrain(&clipped);
+	}
+	else terrain(context.overlay);
 	for (const auto& site : resources)
 		if (site.remaining && context.Seen(site.shape.center))
-			surface(resourceModels[site.model].mesh,simplegl::translation(site.point)*simplegl::rotation_y(site.heading),true);
+			surface(resourceModels[site.model].mesh,simplegl::translation(site.point)*simplegl::rotation_y(site.heading),true,context.overlay);
 }

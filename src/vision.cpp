@@ -11,6 +11,8 @@ using simplegl::Vec3;
 void Vision::Initialize(int halfWidth)
 {
 	extent = halfWidth;
+	minX = minZ = extent;
+	maxX = maxZ = -extent;
 	width = unsigned(2*extent+1);
 	stride = (width+63)/64;
 	sources.clear();
@@ -18,6 +20,14 @@ void Vision::Initialize(int halfWidth)
 	current.assign(stride*width,0);
 	explored.assign(stride*width,0);
 	++revision;
+}
+
+simplegl::Rect Vision::DrawBounds() const
+{
+	// Include the feather and models extending beyond a visible origin.
+	constexpr int pad = 20;
+	if (minX>maxX) return {};
+	return {float(minX-pad),float(minZ-pad),float(maxX-minX+2*pad),float(maxZ-minZ+2*pad)};
 }
 
 void Vision::Reveal(Vec3 point, int radius)
@@ -68,6 +78,11 @@ void Vision::Resolve()
 	std::ranges::fill(current,0);
 	for (const auto [x,z,r] : previous)
 	{
+		// Exploration is permanent until the next mission.
+		minX = std::min(minX,x-extent-r);
+		maxX = std::max(maxX,x-extent+r);
+		minZ = std::min(minZ,z-extent-r);
+		maxZ = std::max(maxZ,z-extent+r);
 		// A diameter of 179 m fits in four consecutive words even with
 		// the worst possible alignment. GCC can combine the four ORs.
 		static_assert(2*(halfWidths.size()-1)+1+63<=256);

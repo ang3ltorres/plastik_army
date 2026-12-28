@@ -289,10 +289,11 @@ void Game::Draw()
 		std::max(0.,double(mission.ticks)-1+interpolation)*physics_step};
 	context.sight = sight;
 	const float extent = map.yard.extent+2*FogLayer::border;
-	const simplegl::PlanarOverlay overlay{fogLayer.mask,{-extent,-extent,2*extent,2*extent},background};
+	simplegl::PlanarOverlay overlay{fogLayer.mask,{-extent,-extent,2*extent,2*extent},background};
 	if (context.sight)
 	{
 		fogLayer.Update(renderer,*context.sight);
+		overlay.draw_bounds = context.sight->DrawBounds();
 		context.overlay = &overlay;
 	}
 	map.Draw(context);

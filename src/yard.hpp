@@ -71,4 +71,5 @@ struct Yard
 	simplegl::HeightField field;
 	std::vector<ResourceModel> resourceModels;
 	simplegl::Mesh3D ground, props;
+	float lowest{}, highest{};
 };

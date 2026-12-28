@@ -20,6 +20,7 @@ struct Vision
 	void Initialize(int halfWidth);
 	void Reveal(simplegl::Vec3 point, int radius);
 	void Resolve();
+	simplegl::Rect DrawBounds() const;
 	bool Visible(simplegl::Vec3 point) const { return Test(current,point); }
 	bool Explored(simplegl::Vec3 point) const { return Test(explored,point); }
 	bool Covers(simplegl::Vec3 center, float half) const
@@ -42,6 +43,7 @@ struct Vision
 	}
 
 	int extent{};
+	int minX{}, maxX{}, minZ{}, maxZ{};
 	unsigned width{}, stride{}, revision{};
 	std::vector<Source> sources, previous;
 	std::vector<std::uint64_t> current, explored;
