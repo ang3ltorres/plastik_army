@@ -83,6 +83,7 @@ void Mission::Fuses()
 		if (driver==roster.end() || driver->soldier->facility>=0) continue;
 		const auto* pilot = driver->pilot;
 		if (!explode && (pilot ? !pilot->trigger : ticks%6!=0)) continue;
+		const auto side = unsigned(bot.team);
 
 		// Measure from the closest visible wall. Vehicle routing deliberately
 		// leaves room outside the footprint for the turn onto the final tile.
@@ -98,6 +99,9 @@ void Mission::Fuses()
 				delta.z-std::clamp(delta.z,-r,r)};
 			const auto d2 = dot(edge,edge);
 			if (d2>nearest) continue;
+			// Automatic acquisition needs sight. A lit fuse and its blast
+			// still resolve physically if the target leaves view.
+			if (!explode && !pilot && !vision[side].Visible(b.point)) continue;
 			std::optional<std::size_t> hit;
 			if (map.physics.cast_ray(at,edge,&hit,bot.colliders) && hit!=b.body) continue;
 			nearest = d2;
@@ -108,8 +112,7 @@ void Mission::Fuses()
 			if (!pilot && !direct)
 			{
 				const auto close = [&](const SquadMember& enemy) {
-					if (!enemy.Alive() || enemy.soldier->team==bot.team || enemy.Passenger() ||
-						(enemy.tank && enemy.tank->Airborne())) return false;
+					if (!Spotted(side,enemy) || (enemy.tank && enemy.tank->Airborne())) return false;
 					const auto delta = enemy.Position()+Vec3{0,1,0}-at;
 					if (dot(delta,delta)>36) return false;
 					std::optional<std::size_t> hit;

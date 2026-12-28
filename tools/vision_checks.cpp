@@ -253,6 +253,73 @@ static void Intelligence(Game& game)
 	assert(depot->lastDelivery[0]==m.ticks-1);
 }
 
+// Re-run the same strategic decision with different hidden opponents.
+// Knowing the map's starts must not reveal their teams, troops or health.
+static void BlindRaid(Game& game)
+{
+	auto& m = game.mission;
+	m.SetParticipants(14);
+	m.ticks = 180*60;
+	const auto home = m.map.Home(0);
+	const auto forward = Front(m.map.Facing(0,0));
+	for (int i=0;i<10;++i)
+	{
+		const auto p = m.Ground(home+forward*float(14+i*2));
+		assert(m.Deploy(0,{},p,p));
+	}
+	struct Decision
+	{
+		int start;
+		UnitMask column;
+		std::array<Vec3,Mission::teamSize> goals{};
+		bool operator==(const Decision&) const = default;
+	};
+	auto& green = m.vision[0];
+	const auto choose = [&] {
+		m.UpdateVision();
+		Commander bot;
+		bot.raid.next = 1; // A follow-up wave evaluates risks at every start.
+		const Strategy plan{4,4,14,18,48,114,3,20,3,80,6};
+		CommandSquads(m,bot,0,plan,ArmyReport(m,0),{},m.ticks/60);
+		assert(bot.raid.start>=0 && bot.raid.units);
+		Decision result{bot.raid.start,bot.raid.units};
+		for (auto bits=bot.raid.units;bits;bits.DropFirst())
+		{
+			const auto& order = m.roster[bits.First()].order;
+			assert(order.focus<0 && order.structure<0);
+			result.goals[bits.First()] = order.goal;
+		}
+		return result;
+	};
+	const auto original = choose();
+	unsigned weak = 0, strong = 0;
+	for (unsigned side=1;side<4;++side)
+	{
+		if (int(m.map.starts[side])==original.start) strong = side;
+		else if (!weak || GroundDistance(m.map.Home(side),home)<GroundDistance(m.map.Home(weak),home))
+			weak = side;
+	}
+	assert(weak && strong);
+	auto& hq = m.buildings[m.armies[weak].Headquarters().building];
+	hq.health = 1;
+	const auto at = m.map.Home(strong);
+	assert(m.Deploy(strong,{VehicleKind::Jeep},at,at));
+	assert(choose()==original);
+	assert(!ArmyReport(m,0).enemyJeep && !green.Explored(hq.point));
+	{
+		Spotter scout(m,0,at);
+		assert(ArmyReport(m,0).enemyJeep);
+	}
+	assert(!ArmyReport(m,0).enemyJeep);
+	{ Spotter scout(m,0,hq.point); }
+	const auto discovered = choose();
+	assert(discovered.start==int(m.map.starts[weak]));
+	hq.health = hq.MaxHealth();
+	assert(choose()==discovered); // Repair in the dark cannot change a decision.
+	{ Spotter scout(m,0,hq.point); }
+	assert(choose()==original);
+}
+
 // The mortar's last three metres require someone else to call the target.
 // A long gun must not turn into a second sensor, even for the computer.
 static void FogCombat(Game& game)
@@ -317,6 +384,18 @@ static void FogCombat(Game& game)
 	}
 	m.ReportFire(game.shot_effects.projectiles.back(),hq,0,1);
 	assert(bot.contact.enemy==int(Team::Gray));
+
+	// A newly deployed robot cannot arm against an unobserved building
+	// until it contributes its own sight on the next sensor update.
+	const auto approach = barracks.point+Vec3{0,0,10};
+	auto* robot = m.Deploy(0,{VehicleKind::Dumdum},approach,approach);
+	assert(robot && !m.Spotted(0,barracks));
+	m.ticks += 6-m.ticks%6;
+	m.Fuses();
+	assert(!robot->tank->fuse);
+	m.UpdateVision();
+	m.Fuses();
+	assert(m.Spotted(0,barracks) && robot->tank->fuse);
 }
 
 static void FogDraw(Game& game)
@@ -420,6 +499,7 @@ bool VisionCheck(Game& game, std::string_view name)
 	if (name=="fog") FogGrid(game);
 	else if (name=="sight") SharedSight(game);
 	else if (name=="intel") Intelligence(game);
+	else if (name=="blindraid") BlindRaid(game);
 	else if (name=="fogcombat") FogCombat(game);
 	else if (name=="fogdraw") FogDraw(game);
 	else return false;
