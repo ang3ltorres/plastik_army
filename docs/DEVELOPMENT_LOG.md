@@ -911,3 +911,34 @@ Lowered the orbit limit from 31° to 6° with automatic clearance over rising gr
 ### Direct possession transition
 
 The camera now interpolates directly from the current orbit eye to the live unit view. Rotation and lens use the same easing curve. Terrain clearance can raise the path over a ridge. Entering and returning share the same reversible timeline. Added straight-path and pitch checks at low and overhead angles. The muted Test Range capture tracked a continuous descent from 2.024 m to 1.650 m with a midpoint of 1.837 m. Inspected approach and first-person frames. Both GCC builds and the camera, debug, controls and teams checks passed.
+
+## 2026-12-27 — Team fog of war
+
+Started from game `2f5880e` and simplegl `48c98e3`. Used the [Empire Earth manual](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/254760/manuals/EE_Manual.pdf?t=1779813922#page=71) as a reference for the distinction between unexplored terrain, explored land and current sight. Checked the user-supplied Army Men RTS `base.x` object configurations for `SeeingRange`. The [sight table](GAME_DESIGN.md#fog-of-war) uses those values where applicable. Chose comparable values for the plane, airfield, tents and door. Checked OpenRA's local shroud implementation for how it separates exploration history from visibility. Kept the implementation and data structures specific to this project. No third-party code or media entered Git.
+
+Game `7eed8d8` and simplegl `43ab428` added independent team maps, shared observation for allies, a local filtered mask and a generic optional planar overlay. The current map governs all control modes, combat decisions, HUD and minimap, muzzle flashes, rounds, explosions, debris, spatial sounds and construction. Unknown territory remains a valid move destination. Opponents scout, can send empty trucks to seek deposits and can plan against public starts before anyone has seen the HQ there. Remembered PLASTIK can be gone when a truck returns.
+
+### What testing changed
+
+- A sniper firing from beyond team sight must still provoke a defense. The anonymous bearing in `6ac81aa` sends a patrol without disclosing the shooter's location or identity. Capture the witness mask at launch. Discovering an attacker while a shell is in flight cannot rewrite the initial report. `d265954` restricts depot delivery observations to witnesses.
+- `e6b529d` fixed bright edges outside the playable square, construction previews over uncharted ground and pieces thrown across the boundary. `44c2aa8` uses a packed four-word span for a mirrored pair of rows. `4d0f9af` compares decisions in worlds with different hidden opponents. `5c29671` gives selected haulers hollow minimap pins for remembered sources.
+- Shading the entire yard left avoidable submissions. Game `029693e` and simplegl `711f76e` let the renderer skip whole ranges. A first pass kept the area below the camera even over uncharted land. Testing the explored area first removed those draws while retaining hills in front of visible terrain. All 45 saved frames across three maps matched the uncropped rendering pixel for pixel. A close overhead view of an unseen HQ submits zero yard triangles. See the [performance measurements](PERFORMANCE.md#team-vision-and-hidden-geometry-on-27-december-2026).
+- `c649919` follows a stray for 188 m through a third team's view. The reticle cannot use the unseen victim to find the range. The tracer appears and disappears at the two boundaries and the hidden impact still kills the intended fixture. `1a544ea` gives an armed mine the observed 24 m radius until it is swept or detonated. Its owner sees the road. Other teams still need a sweeper to see the mine.
+
+### Verification
+
+Both the default Debug executable and the Release game were rebuilt with GCC. The muted game passed all 139 checks in Release and all 139 with GCC AddressSanitizer and UndefinedBehaviorSanitizer on the game and harness. Leak detection was disabled for the renderer exercise. The seven sibling library tests passed. Repeated the 14 documented focused cases on the default Debug build. Checked the actual Debug menu, all four team views, an unscouted center, F5 observation, Sarge possession, return, pause and menu exit with X11 input under Xvfb. No audio device was opened.
+
+Across all 24 shuffled assignments on each of the three maps, `sight`, `intel`, `blindraid` and `fogdraw` passed 288 cases. Repeated `sight` across the 72 assignments after adding armed mines. The additional moving-shot test passed across 24 Test Range seeds. Ambush, ridgeline and hull-down responses passed 60 exercises over Hill and Hose, five difficulty levels and two seeds.
+
+All five loopback exercises passed under protocol `0x434e5143`. The eight-player runs reached 7,201, 4,801 and 3,601 ticks. Host and guest agreed on Hill at 60,257 ticks and Hose at 38,586 ticks, including a third player taking and releasing Blue after replay. These use trusted clients that simulate every army. Visibility limits gameplay and rendering. It does not hide the world state from modified clients.
+
+Four-AI Conquest results with the final mine rules follow. Each original map retained 42,960 PLASTIK and Test Range retained 83,280. Each table entry gives the winner and final simulation tick at 60 Hz.
+
+| Difficulty and seed | King of the Hill | A Hose Too Far | Test Range |
+| --- | --- | --- | --- |
+| Normal 123 | Gray 56,177 | Blue 46,691 | Gray 132,411 |
+| Hard 333 | Green 41,733 | Tan 56,197 | Green 125,782 |
+| Very Hard 355 | Gray 69,611 | Green 47,903 | Blue 128,871 |
+
+The nine games ended naturally. On Test Range, the Normal match extended from 100,998 ticks to 132,411 after mines gained sight. The two higher-difficulty samples finished at their previous ticks. Use more seeds to evaluate balance.

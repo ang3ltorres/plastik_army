@@ -215,3 +215,26 @@ To repeat the first five rows, select your Release build with `PLASTIK_BUILD_DIR
 ```sh
 SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/benchmark.py sim base full orders redirect fleet --map range --seed 123 -n 1200
 ```
+
+## Team vision and hidden geometry on 27 December 2026
+
+Paired the pre-fog game `2f5880e` and simplegl `48c98e3` with game `029693e` and simplegl `711f76e`. GCC Release, i5-10400F, Radeon RX 5500 XT, Mesa, OpenGL ES, 1920 × 1080, muted. Each row uses seeds 123, 333 and 731, alternating which build ran first. The draw workload fills four teams to 128 slots and settles the mission for ten ticks. It warms the renderer for 24 frames and draws 360 frozen frames. The table shows the median of the three runs' median timings in milliseconds, and the median of their average frame counts.
+
+| Workload | Build | Draw CPU | GPU elapsed | Draw calls | Triangles |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Hill overview | Before | 0.559 | 0.432 | 241 | 387,943 |
+| Hill overview | Team sight | 0.262 | 0.215 | 155 | 125,009 |
+| Hose orbit | Before | 0.562 | 0.442 | 217.9 | 387,293 |
+| Hose orbit | Team sight | 0.229 | 0.192 | 122.5 | 113,966 |
+
+The Hill case submitted 68% fewer triangles. These cameras include large unseen areas. Crowded skirmishes inside friendly sight save less, and the terrain cutoff loses effectiveness as teams explore. In observer mode no mask or vision cutoff is used. Rejecting a chunk can split a run of the same material, so reducing triangles can increase draw calls compared with masking alone. In a separate 180-frame Hill run the extra terrain test reduced 205,159 triangles to 125,009 while changing 127 draws to 155. GPU median fell from 0.272 to 0.230 ms. Use GPU timers for frozen draws. During active play, timestamps can include CPU gaps between frames.
+
+The 1,000-tick Hill formation-order workload, measured separately without drawing, went from 2.295 to 2.328 ms per median tick across the same seeds. In an isolated CPU exercise, rebuilding four teams of 128 moving sight circles took 104 µs on Hill and 135 µs on Test Range. Repeating unchanged sources cost about 4 µs. The moving case including one local mask update took 108 and 220 µs respectively under Xvfb. Those figures isolate the vision work and exclude rendering, target selection and physics.
+
+Set `PLASTIK_BUILD_DIR` to the Release build. Repeat for the other two seeds on a hardware display.
+
+```sh
+python3 tools/benchmark.py draw full --map hill --seed 123 -n 360
+python3 tools/benchmark.py draw full --map hose --orbit --seed 123 -n 360
+python3 tools/benchmark.py sim orders --map hill --seed 123 -n 1000
+```

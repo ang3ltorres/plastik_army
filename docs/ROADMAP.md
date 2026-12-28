@@ -2,6 +2,8 @@
 
 ## Playable now
 
+Team fog of war covers all three maps, direct control and the minimap. The four commanders scout, work from remembered resources and investigate unseen fire. The renderer skips hidden actors, effects and uncharted terrain where depth permits.
+
 Conquest on King of the Hill, A Hose Too Far or Test Range. Team starts shuffle every match. Test Range has four times the playable area for long-distance AI trials. Choose the battlefield at the solo or LAN host briefing. The last surviving HQ wins. Each army can field 128 units in squads of up to 64. Commanders can build and staff forward supply bases. Four armies share finite supplies and can build on any clear, accessible ground. The player can command a squad, operate a building, ride or drive a vehicle, and take direct control of infantry. The backyard, units, effects and audio use privately converted prototype content. The demo supports solo play with five AI settings and eight players over LAN. See [game design](GAME_DESIGN.md) for the actual rules and controls.
 
 Super barracks and Super garages gate specialist orders. Scorch, Half-tracks and Dumdums are playable. The AI can build in parallel, cover both flanks, send an early raid and regroup to assault a rival HQ.

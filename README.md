@@ -6,7 +6,7 @@ See [how commanders plan a match](AI.md) for the economy, attacks and recovery r
 
 ## Launch
 
-Use this checkout with the matching sibling [`../simplegl`](https://github.com/ang3ltorres/simplegl) and your local prototype media in `assets/`. The Git repositories contain the code and conversion tools. The media stays private. CMake stages five folders beside the executable. It generates Test Range and its six toys with Python 3.
+Use this checkout with the matching sibling [`../simplegl`](https://github.com/ang3ltorres/simplegl) at `711f76e` or newer and your local prototype media in `assets/`. The Git repositories contain the code and conversion tools. The media stays private. CMake stages five folders beside the executable. It generates Test Range and its six toys with Python 3.
 
 | Folder | Contents |
 | --- | --- |
@@ -38,7 +38,7 @@ Each army has 128 slots. Select up to 64 units at once. **Q** selects combat tro
 
 Press **Esc** during play to resume, adjust SFX and music, disconnect to map selection or exit. LAN matches keep running while this menu is open. Volume settings last until you quit.
 
-Click a map or press **↑ / ↓** to choose one. Use **← / →** for difficulty and **Enter** to start. The menu loads only the fonts. Starting a mission loads the selected map and gameplay assets. The LAN host chooses for everyone. Team colors shuffle across the four starts each match. Test Range is a 992 × 992 m field with four times the playable space. Each corner base sits 16 m above the valley. Press **M** and zoom out to inspect every corner. Select HQ and order a bulldozer. Your dump truck is already collecting PLASTIK. Select the dozer with **7**, then press **N** to build barracks. Train a squad, right-click to send it toward the enemy and press **Tab** to take control. Tab again returns to command.
+Click a map or press **↑ / ↓** to choose one. Use **← / →** for difficulty and **Enter** to start. The menu loads only the fonts. Starting a mission loads the selected map and gameplay assets. The LAN host chooses for everyone. Team colors shuffle across the four starts each match. Test Range is a 992 × 992 m field with four times the playable space. Each corner base sits 16 m above the valley. Press **M** to center the camera. Move a scout out of camp to reveal the map. Select HQ and order a bulldozer. Your dump truck is already collecting PLASTIK. Select the dozer with **7**, then press **N** to build barracks. Train a squad, right-click to send it toward the enemy and press **Tab** to take control. Tab again returns to command.
 
 Select multiple bulldozers to build faster. Hold **Shift** while placing buildings to queue them, then right-click to leave placement. Redirecting a dozer preserves the site. Right-click the site with dozers selected to resume or assist. Damage knocks collectible PLASTIK off a site. Working dozers spend from the bank to replace it. Select the site and press **Delete** to refund the material still reserved.
 
@@ -46,6 +46,8 @@ Watch both approaches while you build. Select a barracks and buy **Super barrack
 
 To give your troops a way through a wall, select a dozer and use **L** to drag a line. Once it is built, press **B** and click the middle of three aligned sections. The door costs 24 PLASTIK and opens automatically for your team, including vehicles.
 
-The last team with a standing HQ wins. Click a team at the top to visit its base, or right-click a rival to attack its HQ with your selection. **M** centers the view on the Hill patio, Hose creek or Test Range crosshair. Infantry can wade through the creek. Ground vehicles use the two dry crossings. Build depots near rich PLASTIK sources to shorten return trips. You can also reclaim destroyed armies, including their spilled bank balances.
+Dark ground is unexplored. Dim ground shows where your team has been. Both you and the AI need current sight to see enemies and their shots. A Sniper can spot an enemy from 89 m away. Leave a scout in place while your squad approaches, or send a plane ahead. Selecting a dump truck marks previously spotted PLASTIK on the minimap with hollow squares. [Sight and scouting](docs/GAME_DESIGN.md#fog-of-war) explains the ranges.
+
+The last team with a standing HQ wins. After discovering a base, click its team at the top to visit it. Right-click to attack a visible HQ or to send your squad to its last known location. **M** centers the view on the Hill patio, Hose creek or Test Range crosshair. Infantry can wade through the creek. Ground vehicles use the two dry crossings. Build depots near rich PLASTIK sources to shorten return trips. You can also reclaim destroyed armies, including their spilled bank balances.
 
 [Controls and rules](docs/GAME_DESIGN.md) · [Build, local media and LAN tests](docs/TESTING.md) · [Architecture](docs/ARCHITECTURE.md) · [Development log](docs/DEVELOPMENT_LOG.md) · [Roadmap](docs/ROADMAP.md) · [Next steps](docs/NEXT_STEPS.md)

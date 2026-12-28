@@ -7,10 +7,30 @@ Four armies fight to keep the last HQ standing. Choose King of the Hill, A Hose 
 1. Select Singleplayer or host from Multiplayer. Click a map and difficulty or use Up/Down for the map and Left/Right for difficulty. Enter starts the match. The LAN host chooses both. The minimap keeps north at the top.
 2. You start with 400 plastik, a home HQ, a resource depot, Sarge, two grunts and a crewed dump truck. The truck immediately looks for a reachable load. Buy a bulldozer at HQ for 50. A second truck costs 45.
 3. Select your bulldozer with **7**. Press **N**, check the ghost and build barracks on clear ground. Click the finished building to train troops. A garage adds tanks, jeeps and mobile repair. Leave a clear factory exit and a lane for trucks.
-4. Clear a supply route. Press **M** to see the center. On Hill the four ramps lead to collectible watches and gnomes. On Hose watch the two creek crossings. Infantry can wade through the water. Ground vehicles need a dry route and buildings need dry foundations.
-5. Select troops and right-click a rival on the top bar. That sends the group after its HQ. Cover your heavy weapons, destroy defensive guns and interrupt deliveries. In direct control the compass points to the nearest enemy HQ.
-6. The top bar shows elapsed time and which teams remain. Health bars appear only for damaged units, vehicles and buildings on your team. Your HQ percentage appears on the top bar while it needs repairs. Only your team sees its construction plans, progress bars and truck loads. Enemy construction becomes visible as soon as work begins. Each team has one 150 HP headquarters. Losing it eliminates that army and spills its PLASTIK. Keep yours standing and destroy all three enemy HQs to win. Simultaneous destruction of the last HQs is a draw.
+4. Clear a supply route. Press **M** to center the camera. Send a unit ahead to scout. On Hill the four ramps lead to collectible watches and gnomes. On Hose watch the two creek crossings. Infantry can wade through the water. Ground vehicles need a dry route and buildings need dry foundations.
+5. After spotting a rival HQ, select troops and right-click its team on the top bar. Keep a scout nearby to maintain the attack. Cover your heavy weapons, destroy defensive guns and interrupt deliveries. In direct control the compass points to the nearest enemy HQ your army has discovered.
+6. The top bar shows elapsed time and which teams remain. Health bars appear only for damaged units, vehicles and buildings on your team. Your HQ percentage appears on the top bar while it needs repairs. Only your team sees its construction plans, progress bars and truck loads. Scouts can spot enemy construction once work begins. Each team has one 150 HP headquarters. Losing it eliminates that army and spills its PLASTIK. Keep yours standing and destroy all three enemy HQs to win. Simultaneous destruction of the last HQs is a draw.
 7. A solo match ends when you win or lose. Press Enter on the result screen to play again. Eliminated LAN players can watch surviving teams, including when the host is eliminated.
+
+## Fog of war
+
+Every team has its own map. Unexplored terrain is dark. Once you have visited a place the terrain stays on your map, dimmed until a friendly unit or building can see it again. The minimap follows the same rules. Panning, zooming, switching seats and taking direct control do not reveal ground.
+
+| Sight radius | Sources |
+| ---: | --- |
+| 10 m | Wall, door |
+| 24 m | Armed jeep mine |
+| 57 m | Mine sweeper, bulldozer, dump truck, clinic, ammo tent |
+| 65 m | Grunt, grenadier, bazooka man, machine gunner, mortar man, Scorch, tank, jeep, helicopter, medic jeep, Half-track, Dumdum, barracks, garage, airfield |
+| 73 m | Sarge, HQ, depot, pillbox, Super barracks and Super garage |
+| 81 m | Plane, AA gun, guard tower |
+| 89 m | Sniper |
+
+The radius is measured horizontally. Vehicle crews share the vehicle's sight. Only finished buildings contribute. Terrain and walls still block direct shots. A spotter can guide a mortar over cover. You can also shoot manually into the fog. Unseen fire still travels and can hit you, but you only see the part of the flight inside your team's vision.
+
+Order a squad onto dark ground to scout it. Once you lose sight of a moving target your troops continue to the last destination. They need fresh contact to track it again. A new building needs sight of its center and corners. A paid project stays yours when the scout leaves.
+
+When a truck is selected, a hollow gold pin on the minimap marks PLASTIK last seen outside current vision. Right-click to investigate. A rival may have collected it in the meantime. Enemy HQs become shortcuts after discovery. Elimination is public. Defeated spectators and **F5** in solo debug mode can see the battlefield.
 
 ## Strategy controls
 
@@ -23,7 +43,7 @@ Click an idle Grunt, Sarge or Scorch with their usual weapon to see them acknowl
 | Right drag or Shift + middle drag | Pan along the ground |
 | Middle + right drag | Turn and travel at the same time |
 | Home, Space, M | Reset view, frame the selection, view map center |
-| Top team panels | Click to visit a base or its ruins. Right-click an enemy to attack its HQ with selected units |
+| Top team panels | Click to visit a known base or its ruins. Right-click to attack a visible HQ or move to its known position |
 | F2 | Locate the last attack on your base, bulldozer or collector. A flashing square lasts eight seconds. Use Tab first when in direct control |
 | F4 | Toggle minimap. Click or drag to look, wheel to zoom, right-click to order |
 | Left click or drag, Shift | Pick a unit or building. Shift-click toggles individual units or factories |
@@ -51,7 +71,7 @@ Hill and Hose each start with **42,960 plastik**. Test Range starts with **83,28
 
 Each match randomly assigns Green, Tan, Blue and Gray to four distinct starts. The same assignment holds for the whole match, including late LAN joins. Your team color and F1–F4 debug controls stay the same.
 
-**Test Range** has one base on a level plateau in each corner. Each plateau rises 16 m above the open center. Build on the summit or expand into the valley. A toy robot and a studded brick start on each plateau. The others require traveling down the slopes. Its 992 × 992 m terrain contains an 800 × 800 m playable square. Both areas are four times those of the original maps. The open field has 40 m checkers, dashed axes and a center square. Each quadrant has the same six toys. Find a race car, a die, a token stack and a handheld game in the valley. Each object holds 3,360 plastik, giving 20,160 per quadrant and 80,640 across the field. Use **M** and zoom out to compare the four armies.
+**Test Range** has one base on a level plateau in each corner. Each plateau rises 16 m above the open center. Build on the summit or expand into the valley. A toy robot and a studded brick start on each plateau. The others require traveling down the slopes. Its 992 × 992 m terrain contains an 800 × 800 m playable square. Both areas are four times those of the original maps. The open field has 40 m checkers, dashed axes and a center square. Each quadrant has the same six toys. Find a race car, a die, a token stack and a handheld game in the valley. Each object holds 3,360 plastik, giving 20,160 per quadrant and 80,640 across the field. Use **M** and zoom out to follow your scouts down from the plateau.
 
 **King of the Hill** has north, south, east and west starts.
 
@@ -87,7 +107,7 @@ Leave room at both ends of the striped platform. A loaded truck compares the rou
 
 A truck holds **100 plastik**. It extracts 10 plastik per second from both objects and stains. A 12-plastik stain takes 1.2 seconds. A truck already carrying 85 needs only 1.5 seconds to fill from a larger source. The stock counter drops as the bed fills, and an interrupted truck keeps every unit it has collected.
 
-Your automatic trucks choose the safe, reachable source closest to their unloading depot, regardless of how much plastik it contains. If you have several depots, a truck uses the nearest reachable friendly one unless you chose a specific depot. With no reachable depot it searches from its own position.
+Your automatic trucks choose the safe, reachable known source closest to their unloading depot, regardless of how much plastik it contains. If you have several depots, a truck uses the nearest reachable friendly one unless you chose a specific depot. With no reachable depot it searches from its own position.
 
 Computer opponents survey distant toys and clusters of wrecks when the nearby supply falls below two loads per truck. A forward depot costs 60 PLASTIK and needs enough safe stock for two or three loads. A secure team can send a spare truck to a new route earlier if the site has at least six loads. It waits for results before opening a third route. Commanders avoid overlapping a rival’s investment and prefer sites their advancing troops can cover. Cutting the route or threatening the unloading lane can delay expansion.
 
@@ -95,7 +115,7 @@ Busy forward depots become small bases. The first priority is a guard tower. A b
 
 On Normal or above, watch exposed supply lines as a column marches past. Two to four attackers may break away to hit a working depot they can see. Cover, an escort or a gun can discourage the diversion. Most of the column continues toward the main objective.
 
-A commander with less than 200 PLASTIK can divert an empty truck to an eliminated base. Each team can send one dedicated truck per fallen base while the others keep working locally. A lone truck takes a full load within 60 m first. If local supplies run out, even a wealthy commander can send a recovery trip. Fighters can cut off the direct route, so watch the outer roads as well as the summit. The truck still needs a working depot to bank its cargo.
+A commander with less than 200 PLASTIK can divert an empty truck to a scouted, eliminated base with known salvage. Each team can send one dedicated truck per fallen base while the others keep working locally. A lone truck takes a full load within 60 m first. If local supplies run out, even a wealthy commander can send a recovery trip. Fighters can cut off the direct route, so watch the outer roads as well as the summit. The truck still needs a working depot to bank its cargo.
 
 After a partial pickup, an automatic truck checks for another safe object or salvage pile within six cells (24 m). It repeats this after each pickup until full, out of nearby sources or under fire. Long detours around obstacles do not qualify. If destroyed, a truck leaves 45 plastik from its chassis plus every unit still in its bed. A full truck leaves 145, enough for two trips.
 
@@ -103,7 +123,7 @@ Select trucks with **8**. The order line connects each truck to the object or pi
 
 ## Construction
 
-All four teams can build on any accessible, clear ground, even beside a rival base. Placing a site reserves its listed price. Protect the build to avoid paying for replacements. The guide around the preview shows four-metre cells. The entire footprint must fit on suitable terrain inside the map, clear of resources, other buildings and reserved construction sites.
+All four teams can build on any accessible, clear ground within current team sight, even beside a rival base. Placing a site reserves its listed price. Protect the build to avoid paying for replacements. The guide around the preview shows four-metre cells. The entire footprint must fit on suitable terrain inside the map, clear of resources, other buildings and reserved construction sites.
 
 Select one or more bulldozers, choose a building and left-click to place it. **R** rotates the preview clockwise and **Shift + R** turns it back.
 
@@ -197,7 +217,7 @@ A Super barracks or Super garage keeps its original production choices. Its neig
 
 **Half-track** has 15 armor, a two-person crew capacity and 64 rounds. It gives aircraft priority when it has no explicit target. Use one to cover tanks and trucks. **Dumdum** is a small remote demolition robot with 7 armor. Send it near an enemy on the ground or a building to light its fuse. Take direct control and press left mouse to time the blast yourself. The fuse burns for 0.3 seconds, so the enemy can intercept it. The blast can reach 13 m and a direct hit on a building deals 55 damage. Its chassis still leaves salvage.
 
-Select or drive an armed jeep and press **X** to drop a mine behind it. It costs 15 plastik, arms after two seconds and needs eight seconds to reload. Mine sweepers reveal enemy mines within 21 units and disarm them within seven. Medic jeeps heal friendly infantry and repair friendly vehicles within 15 m, one target at a time. They require line of sight and cannot service buildings or themselves. Right-click your lead tank with a medic selected to keep it nearby.
+Select or drive an armed jeep and press **X** to drop a mine behind it. It costs 15 plastik, arms after two seconds and needs eight seconds to reload. Once armed, each mine watches a 24 m radius for its owner. A mine sweeper detects enemy mines within 21 m and disarms them within 7 m. The mine stops providing sight when disarmed or detonated. Medic jeeps heal friendly infantry and repair friendly vehicles within 15 m, one target at a time. They require line of sight and cannot service buildings or themselves. Right-click your lead tank with a medic selected to keep it nearby.
 
 ## Direct control
 
@@ -226,7 +246,7 @@ Autonomous Grunts look for empty friendly vehicles within ten building cells (40
 
 ## Opponents and sandbox
 
-An enemy commander can trace long-range damage back to the area you fired from. A guard checks for a clear firing angle while reinforcements approach from the sides. At most three units investigate. Under repeated fire Sarge can switch to a sniper rifle or a bazooka, spending his own ammunition. Nearby defenses briefly check the reported patch at up to twice their usual scanning range. A wall still blocks their shots. Move after firing to leave the guards searching your old position.
+If a scout saw you fire, its commander can investigate your launch position. An unseen hit gives away the direction of incoming fire. Guards have to find you before they can shoot back. A guard checks for a clear firing angle while reinforcements approach from the sides. At most three units investigate. Under repeated fire Sarge can switch to a sniper rifle or a bazooka, spending his own ammunition. Nearby defenses can check the reported patch at extended range while their team has sight. A wall still blocks their shots. Move after firing to leave the guards searching your old position.
 
 A missed round from a distant firefight can damage a truck without sending a squad off to hunt the gunner. Under repeated aimed fire, bulldozers try to repair from the side of HQ and a spare crew can build sandbags across a low firing lane. Shoot from a different direction to get around new cover.
 

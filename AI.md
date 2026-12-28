@@ -6,17 +6,23 @@ Each match shuffles team colors among the four starts. Opening raids and forward
 
 ## Following an opponent
 
-Start a muted solo match on Normal. Click a rival's name in the top bar to watch its base. Look for the bulldozer leaving HQ, trucks unloading on the depot deck and the first barracks going up. Click another team to compare its opening. Orders keep running when you possess a unit.
+Run `./build/plastik_army --debug --mute` and start a solo match on Normal. Press F5 for an unrestricted view of the four commanders. Click a rival's name in the top bar to watch its base. Look for the bulldozer leaving HQ, trucks unloading on the depot deck and the first barracks going up. Click another team to compare its opening. Orders keep running when you possess a unit.
 
 The [difficulty table](docs/GAME_DESIGN.md#opponents-and-sandbox) describes the earliest assault times and planning intervals. The AI pays the same prices, uses the same crews and factory queues, and can run out of PLASTIK. The numbers in the table guide its decisions. A commander may wait longer to replace a truck, repel an attack or assemble a larger wave.
 
+## What commanders know
+
+The four commanders use the same [sight radii](docs/GAME_DESIGN.md#fog-of-war) on every difficulty. Switching to F5 changes only what the spectator can see. Use F1 through F4 to take over an army and inspect its own map. At the start of a match a commander knows the possible starting locations. The shuffle that assigns colors stays hidden until a scout finds a base.
+
+A spare Grunt can scout an unexplored patch. An automatic truck without a known source can look for one. Commanders remember scouted HQs, towers and last-known PLASTIK. A new delivery counts as enemy traffic only if someone saw it. Guards need a current sighting to aim. Losing the target leaves a ground destination, so withdrawing a scout can make a whole assault lose its focus.
+
 ## Drawing fire
 
-Fire a bazooka from the ridge above an enemy base and move after firing. [The response planner](src/response.cpp) remembers the launch cell when the round hits. A guard can move sideways to see past the ridge, while a second soldier approaches from another angle. Breaking sight and leaving the patch lets you evade them. Camping there risks a duel with Sarge or a nearby tower.
+Fire a bazooka from the ridge above an enemy base and move after firing. [The response planner](src/response.cpp) remembers the launch cell only if the defending team saw the shot leave the weapon. Otherwise it searches along the incoming direction, with no shooter ID or exact distance. A guard can move sideways to see past the ridge, while a second soldier approaches from another angle. Breaking sight and leaving the patch lets you evade them. Camping there risks a duel with Sarge or a nearby tower.
 
-Direct hits beyond a Grunt's usual sight range can start an investigation. For autonomous fire the commander ignores hits more than two cells past the intended range or farther than 84 m. Even a stream of cross-map strays can only deal damage. Two qualifying hits from one area within eight seconds confirm a volley. A guard responding to these hits gets a destination within eight cells of its original post. For a direct attacker the limit is 18 cells for infantry and 24 for vehicles. A commander keeps one report at a time and prioritizes damage around home. Repeated attacks on remote buildings can draw a mobile relief force.
+Direct hits beyond a Grunt's usual firing range can start an investigation. For autonomous fire the commander ignores hits more than two cells past the intended range or farther than 84 m. Even a stream of cross-map strays can only deal damage. Two qualifying hits from one area within eight seconds confirm a volley. A guard responding to these hits gets a destination within eight cells of its original post. For a direct attacker the limit is 18 cells for infantry and 24 for vehicles. A commander keeps one report at a time and prioritizes damage around home. Repeated attacks on remote buildings can draw a mobile relief force.
 
-A second hit from a directly controlled weapon narrows the estimate to a navigation cell. Guards check short sidesteps along the incoming line and look for a visible shoulder or turret above cover. A guard taking the lead chooses a new firing position. A wall or hill that covers the whole target still blocks the shot.
+Repeated hits justify another search. They cannot reveal a hidden attacker by themselves. Guards check short sidesteps along the incoming line and look for a visible shoulder or turret above cover. A guard taking the lead chooses a new firing position. A wall or hill that covers the whole target still blocks the shot.
 
 Watch the bulldozers as you fire along a base road. Repair crews prefer the sides of the building or a position behind it. A spare dozer can try to block repeated low shots with a short wall. Changing your angle can expose the HQ again. Rocket barrages keep the repair crews busy because a single blast can flatten a new section. When HQ falls below 75% health under repeated heavy fire, a worker can pause nearby construction, repair HQ and finish the original project afterward.
 
@@ -34,7 +40,7 @@ An empty truck hit on the road can turn back. The commander ignores the abandone
 
 [Garrisons](src/garrison.cpp) reserve available ground troops at up to three outposts before choosing a new attack. A truck on the way in, a delivery in the past 65 seconds or a working field barracks can justify the assignment. Nearby enemies change the direction of the watch. Guards can return to HQ, move to another site or leave for treatment.
 
-On Normal and higher, a passing assault can commit two to four units to a visible enemy depot that has received a load in the past minute. A guarded approach can dissuade them. Most of the column keeps moving. The attackers get one detour per wave and return to their main objective when the depot falls, casualties mount or the 20-second window closes. Sarge and mortars stay with the main assault.
+On Normal and higher, a passing assault can commit two to four units to a visible enemy depot where their own team observed a delivery in the past minute. A guarded approach can dissuade them. Most of the column keeps moving. The attackers get one detour per wave and return to their main objective when the depot falls, casualties mount or the 20-second window closes. Sarge and mortars stay with the main assault.
 
 Navigation uses [shared distance fields](src/ai.cpp) on separate infantry and vehicle grids. Each grid represents a single walkable surface per horizontal cell. A new map needs reachable HQs, working factory exits and room for loaded trucks to reach and leave each depot. The [yard checks](tools/yard_checks.cpp) cover the four Hill approaches, all 56 Hose and 96 Test Range truck routes, removable pickups and door access.
 
