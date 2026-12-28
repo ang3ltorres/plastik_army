@@ -1231,3 +1231,32 @@ A scripted opening exposed a weakness in the original Boot camp advice. Calling 
 The tower orders targeted the road toward the center about 19 m in front of HQ, moving to a nearby legal cell as needed. The three maps and four colors share a seed, so these are paired openings, not a win rate. Boot camp now suggests the starting squad and offers the first tower during the HQ upgrade. No structure is free and there is no extra completion requirement.
 
 All 12 map and color openings reached the end of the revised guide through the live HUD. The exercise checks the selection fallback when squad 1 has a custom binding. Green also ordered the tower. The other colors skipped the suggestion. Reviewed the rendered highlight, placement tip and completed defenses on Hose.
+
+## 2026-12-28 · Three rejected Test Range tactics
+
+Kept the siege commander from `b6c49a3`. Compared variants on the same twelve Test Range seeds used in the siege trial. The counters measure attack waves reaching within 65 m and waves during which the targeted HQ lost health. Simultaneous actions can also contribute to that damage.
+
+| Tactic | Matches finished by 25 minutes | HQs lost | Waves near HQ | Waves with HQ damage |
+| --- | ---: | ---: | ---: | ---: |
+| Current column | 3 | 24 | 151 | 110 |
+| Stage a wider flank after failure | 0 | 23 | 155 | 122 |
+| Send reserves to catch up | 1 | 19 | 164 | 127 |
+| Buy a second mortar on a long failed route | 3 | 25 | 162 | 124 |
+
+More attacks got close in all three experiments. None finished more matches, and the extra mortar increased mean time observed from 1,417 to 1,438 seconds. Keep those changes out of the shipping simulation. A useful next comparison would distinguish losses in transit from losses while already in weapons range.
+
+## 2026-12-28 · Defended opening and save checks
+
+Repeated the six-minute opening with four fresh Normal seeds on all three maps. Green used 471, Tan 731, Blue 145 and Gray 109. In the twelve paired trials, nine HQs survived when the player kept recruits at home and built the suggested tower. Two survived when everyone left the base. The comparison changes both the squad choice and the tower. It cannot isolate the effect of either one alone.
+
+Played the same scripted solo sortie as all four colors on all three maps with seed 6. It included production, rally flags, a queued attack, Sarge, squad signals and 2,400 ticks of direct input. All 12 runs matched after both restores. The second slot write held more than 2,500 recorded commands. Reapplying later orders from the last live save reproduced defeat on the original tick in every case. An eliminated team could not overwrite the live save.
+
+Saved a worker on the exact tick it switched from a paid barracks to a queued tower. Used seeds 41, 58, 75 and 92 respectively for the four colors on all three maps. All twelve restores matched the uninterrupted completion tick, resource checks and checksum. The permanent `savequeue` test uses a smaller site search on Hill. It switched on tick 2,250 and completed on tick 3,508 in both Release and the instrumented build.
+
+## 2026-12-28 · Field command verification
+
+All 189 distinct mission cases passed in GCC Release and again with GCC AddressSanitizer and UndefinedBehaviorSanitizer. Both sets match the complete list in `tools/check_mission.py`. The sanitizer run resumed after its first process group stopped. No test or sanitizer diagnostics were present in the combined results. The game sources and exercise code were instrumented with `-O1 -g1 -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined`. The linked dependencies kept their normal build and leak detection was off.
+
+On the final simulation, repeated the four-AI 12-minute save on Hard with seed 109. All three worlds matched at tick 43,200 and again at tick 50,400. Reconstructing Hill, Hose and Range took 16.85, 19.01 and 21.31 seconds respectively, plus 1.20 to 1.54 seconds of setup. The three restores ran concurrently with other tests on a single PC. These are loading examples, not a comparison against the earlier timings.
+
+All five ENet exercises passed on protocol `0x434e5155`. The eight-peer runs reached ticks 9,901, 7,201 and 3,601. Two late joins replayed 7,200 ticks and took Blue for another 1,801. Those games ended at ticks 77,309 and 135,425. These checks used loopback. The economy comparison covered 35 price and time entries, 756 production states, both cargo limits, all starting banks and the three map layouts. All runs were muted and used disposable save directories.

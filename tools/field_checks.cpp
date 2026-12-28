@@ -1513,16 +1513,88 @@ bool FieldCheck(Game& game, std::string_view name)
 	return true;
 }
 
+// Save on the exact tick that work transfers between two paid projects.
+// A restored worker must finish the next job without paying a second time.
+static void QueuedConstructionSave()
+{
+	GameSession lobby({},true);
+	lobby.multiplayer.seed = 41;
+	auto game = std::make_unique<Game>(lobby);
+	assert(game->Start(41));
+	Plastik budget(game->mission);
+	const auto until = [&](auto ready) {
+		for (int i=0;i<90*60 && !ready();++i)
+		{
+			game->MissionStep(1.f/60);
+			budget.Check(game->mission);
+		}
+		assert(ready());
+	};
+
+	game->SelectProducers(Facility::HQ,false);
+	game->Train({VehicleKind::Bulldozer});
+	until([&]{return game->mission.armies[0].builders>0;});
+	game->SelectGroup(7);
+	until([&]{return game->mission.Builder(0)->soldier->facility<0;});
+	const auto order = [&](Structure type, Action action) {
+		auto& m = game->mission;
+		const auto home = m.armies[0].Headquarters().point;
+		for (int x=-5;x<=5;++x)
+		for (int z=-5;z<=5;++z)
+		{
+			const auto p = home+Vec3{float(x*cellSize),0,float(z*cellSize)};
+			if (!m.Build(0,p,type,true)) continue;
+			const int id = m.nextProject;
+			game->Submit({action,int(type),0,{},p.x,p.z});
+			assert(m.projects.contains(id));
+			return id;
+		}
+		return 0;
+	};
+	const auto first = order(Structure::Barracks,Action::Build);
+	const auto second = order(Structure::Tower,Action::QueueBuild);
+	assert(first && second && game->mission.Builder(0)->work==first);
+	until([&]{return game->mission.Builder(0)->work==second;});
+	assert(game->mission.armies[0].HasBarracks() && game->Save());
+	const auto change = game->mission.ticks;
+	const auto finished = [&] {
+		return !game->mission.projects.contains(second) && std::ranges::any_of(game->mission.buildings,[](const auto& b) {
+			return b.side==0 && b.type==Structure::Tower && b.Ready();
+		});
+	};
+	until(finished);
+	const auto completion = game->mission.ticks;
+	const auto expected = Multiplayer::Checksum(*game);
+
+	assert(game->Load());
+	game.reset();
+	lobby.ResetLobby();
+	assert(lobby.Menu());
+	game = std::make_unique<Game>(lobby);
+	assert(game->Start(lobby.multiplayer.seed) && game->Restore());
+	assert(game->mission.ticks==change && game->mission.Builder(0)->work==second);
+	Press(*game,SDL_SCANCODE_ESCAPE);
+	until(finished);
+	assert(game->mission.ticks==completion && Multiplayer::Checksum(*game)==expected);
+	std::printf("Switched at %d and finished construction at %d on both runs.\n",change,completion);
+}
+
 // Exercise both slots in a disposable directory, including a load from a
 // newly constructed lobby. Never write the actual player's files.
 bool SaveCheck(std::string_view name)
 {
-	if (name!="savegame" && name!="colorsave" && name!="sandboxsave") return false;
+	if (name!="savegame" && name!="colorsave" && name!="sandboxsave" && name!="savequeue") return false;
 	const bool sandbox = name=="sandboxsave";
 	const Team start = sandbox ? Team::Gray : name=="colorsave" ? Team::Blue : Team::Green;
 	char folder[] = "/tmp/plastik-checkpoint-XXXXXX";
 	assert(mkdtemp(folder));
 	assert(SDL_setenv_unsafe("XDG_DATA_HOME",folder,1)==0);
+	if (name=="savequeue")
+	{
+		QueuedConstructionSave();
+		std::filesystem::remove_all(folder);
+		return true;
+	}
 	unsigned state{}, later{}, tick{};
 	std::vector<Debrief::Sample> history;
 	std::size_t count{};

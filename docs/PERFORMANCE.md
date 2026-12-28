@@ -297,3 +297,22 @@ With these changes, three paired GCC Release runs of 900 ticks against the start
 | Range every 15 ticks | 2.040 / 1.856 | 2.351 / 3.053 |
 
 The most frequent redirects made the slow end more expensive. The median worst tick on Range rose from 5.2 to 6.3 ms. Both remain under a 16.67 ms simulation tick on this machine.
+
+## Field command stress tests on 28 December 2026
+
+Compared the pre-shift executable with the game at `ffa0ee4`. The later Boot camp suggestions only draw when the player opts in. Both builds used the same local media and simplegl, GCC Release, the same 60 Hz step and seed 100. Each pair ran three times on the i5-10400F with the RX 5500 XT. The older build ran first in each pair. Each reported value is the median of the corresponding run statistic, in milliseconds.
+
+| Four full rosters, 900 ticks per run | Tick median before / after | Tick p99 before / after | Worst tick before / after |
+| --- | ---: | ---: | ---: |
+| Hill, orders every 180 ticks | 2.345 / 2.058 | 2.661 / 2.352 | 3.199 / 2.608 |
+| Hose, orders every 180 ticks | 2.153 / 1.975 | 3.569 / 2.455 | 3.773 / 2.715 |
+| Range, redirects every 15 ticks | 2.043 / 1.867 | 2.621 / 2.799 | 5.426 / 6.384 |
+
+Typical simulation time improved on all three maps. Repeatedly reversing formations on Range still has a higher p99. The new build recorded zero simulation ticks above 16.67 ms across these 8,100 samples. A display frame also needs rendering, input and presentation.
+
+| Active play, 300 frames per run | Mean wall before / after | Median draw CPU before / after | Triangles per frame after |
+| --- | ---: | ---: | ---: |
+| Hill, firefight | 3.226 / 3.260 | 0.505 / 0.519 | 221,481 |
+| Range, 248 melee pairs | 1.919 / 1.921 | 0.682 / 0.699 | 300,856 |
+
+The muted hardware runs used a hidden 1280 × 720 GLES window with a fixed camera. The wall column includes simulation, draw submission and a final GPU drain. Presentation and pacing are bypassed. The few hundredths of a millisecond here are too small to establish a rendering trend. An additional order test looked at the blacked-out center of Range and submitted zero world triangles. Use that case for simulation and HUD checks only.
