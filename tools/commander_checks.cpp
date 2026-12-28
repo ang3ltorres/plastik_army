@@ -76,7 +76,7 @@ static void SealedStock(Game& game)
 	ledger.Check(m);
 }
 
-static void Outpost(Game& game, bool wrecks)
+static void Outpost(Game& game, bool wrecks, bool power = false)
 {
 	auto& m = game.mission;
 	auto& green = m.armies[0];
@@ -105,6 +105,17 @@ static void Outpost(Game& game, bool wrecks)
 		assert(m.map.deposits.size()==8);
 	}
 	else assert(m.Stock(6).amount==5000 && m.Stock(6).kind==ResourceKind::Plastik);
+	if (power)
+	{
+		// Keep the exact same route and switch only the material. The
+		// bank exchanges the field stock with energy from removed toys.
+		auto& fixed = m.map.yard.resources[5];
+		fixed.kind = ResourceKind::Energy;
+		m.armies[1].plastik += fixed.remaining;
+		m.armies[1].energy += green.energy-fixed.remaining;
+		green.energy = 0;
+		ledger.Check(m);
+	}
 	m.UpdateVision();
 	assert(!plan()); // A rich field that no one has found yet.
 	Spotter scout(m,0,field+Vec3{-15,0,0});
@@ -158,25 +169,26 @@ static void Outpost(Game& game, bool wrecks)
 	auto& truck = *m.roster[3].tank;
 	m.Dispatch(0,1ULL<<3,0,-1);
 	bool dispatched = false;
-	for (int tick=0;tick<120*60 && depot.delivered<200;++tick)
+	for (int tick=0;tick<120*60 && depot.Unloaded()<200;++tick)
 	{
 		step();
 		dispatched |= truck.haul.outpost;
 	}
-	assert(dispatched && depot.delivered>=200 && !m.buildings[0].delivered);
+	assert(dispatched && depot.Unloaded()>=200 && !m.buildings[0].Unloaded());
+	if (power) assert(green.energy==depot.deliveredEnergy && green.energy>=200 && !depot.delivered);
 	assert(green.delivered==depot.delivered && green.plastik==funds-Cost(Structure::Depot)+green.delivered);
 	assert(green.recycled>=int(wrecks)*200);
 	game.selectedBuilding = index;
 	game.Draw();
-	std::printf("Forward depot at %.0f,%.0f accepted %d PLASTIK after %.1f s\n",
-		double(at.x),double(at.z),depot.delivered,double(m.ticks)/60);
+	std::printf("Forward depot at %.0f,%.0f accepted %d PLASTIK and %d energy after %.1f s\n",
+		double(at.x),double(at.z),depot.delivered,depot.deliveredEnergy,double(m.ticks)/60);
 }
 
 // Start with a working, paid unloading lane. Check both a large toy and
 // a cluster of small wrecks, then follow the new line through its first exit.
-static void ForwardBase(Game& game, bool wrecks)
+static void ForwardBase(Game& game, bool wrecks, bool power)
 {
-	Outpost(game,wrecks);
+	Outpost(game,wrecks,power);
 	auto& m = game.mission;
 	m.armies[0].Site(Facility::HQ).level = 2;
 	Plastik ledger(m);
@@ -186,8 +198,9 @@ static void ForwardBase(Game& game, bool wrecks)
 	auto& bot = m.commanders[0];
 	bot.nextThink = 600*60;
 	m.roster[3].tank->haul.automatic = false;
-	m.armies[1].plastik -= 900;
-	army.plastik += 900;
+	const int funding = 900+(power ? army.deliveredEnergy : 0);
+	m.armies[1].plastik -= funding;
+	army.plastik += funding;
 	const auto home = m.map.Home(0);
 	const auto station = [&](Structure type, Vec3 point) {
 		m.Construct(0,type,home+point);
@@ -209,10 +222,11 @@ static void ForwardBase(Game& game, bool wrecks)
 	bot.UnderAttack(m.ticks,0,false);
 	assert(!expand(350));
 	bot.watch = {};
-	const auto delivered = m.buildings[depot].delivered;
-	m.buildings[depot].delivered = 0;
+	const int delivered = m.buildings[depot].Unloaded();
+	auto& counter = power ? m.buildings[depot].deliveredEnergy : m.buildings[depot].delivered;
+	counter = 0;
 	assert(!expand(350));
-	m.buildings[depot].delivered = delivered;
+	counter = delivered;
 	assert(army.plastik==balance && m.projects.empty());
 
 	const auto step = [&] {
@@ -253,6 +267,15 @@ static void ForwardBase(Game& game, bool wrecks)
 	construct(Structure::AmmoTent);
 	// Two loads justify a lookout. Its sight must not disrupt the next
 	// wall, another delivery, or trigger a duplicate radar order.
+	// A scout truck can temporarily cover one of the two unseen sectors.
+	// Return it to this lane and measure radar demand when it unloads.
+	if (power)
+	{
+		const int before = m.buildings[depot].deliveredEnergy;
+		m.Dispatch(0,8,6,-1);
+		for (int t=0;t<7200 && m.buildings[depot].deliveredEnergy==before;++t) step();
+		assert(m.buildings[depot].deliveredEnergy>before);
+	}
 	assert(NeedsRadar(m,0,center,300));
 	construct(Structure::Radar);
 	assert(!NeedsRadar(m,0,center,300));
@@ -280,9 +303,19 @@ static void ForwardBase(Game& game, bool wrecks)
 	assert(posts && m.wires.size()==posts);
 	const auto ramp = DepotLane(m.tracks,m.map.navigation,m.buildings[depot],m.map.Home(0));
 	assert(ramp && ramp->entry!=ramp->exit);
+	// The initial eight scrap piles can be empty by now. Recycle one
+	// more load at the surveyed location to exercise the finished lanes.
+	if (wrecks)
+	{
+		m.armies[1].plastik -= Tank::capacity;
+		m.map.Spill(game.session.level==Battlefield::Hose ? Vec3{12,0,144} : Vec3{96,0,94},Tank::capacity,{});
+		m.UpdateVision();
+	}
+	const int target = m.buildings[depot].Unloaded()+100;
 	m.Dispatch(0,1ULL<<3,0,-1);
-	for (int t=0;t<7200 && m.buildings[depot].delivered<delivered+100;++t) step();
-	assert(m.buildings[depot].delivered>=delivered+100);
+	for (int t=0;t<7200 && m.buildings[depot].Unloaded()<target;++t) step();
+	assert(m.buildings[depot].Unloaded()>=target);
+	if (power) assert(m.buildings[depot].deliveredEnergy>=target);
 	game.Draw();
 }
 
@@ -1725,7 +1758,7 @@ bool CommanderCheck(Game& game, std::string_view name)
 	else if (name=="fieldworks") FieldWorks(game);
 	else if (name=="interdict") Interdict(game);
 	else if (name=="garrison") Garrison(game);
-	else if (name=="forwardbase" || name=="scrapbase") ForwardBase(game,name=="scrapbase");
+	else if (name=="forwardbase" || name=="scrapbase" || name=="energybase") ForwardBase(game,name=="scrapbase",name=="energybase");
 	else if (name=="outpost" || name=="salvagepost") Outpost(game,name=="salvagepost");
 	else if (name=="sealedstock") SealedStock(game);
 	else if (name=="twocrews") TwoCrews(game);

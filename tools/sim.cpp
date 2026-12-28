@@ -2057,8 +2057,8 @@ struct FieldCoverage
 
 	void Observe(const Mission& m, const Building& depot, DepotSample& sample)
 	{
-		if (depot.delivered!=sample.delivered) sample = {depot.delivered,m.ticks};
-		if (depot.delivered<Tank::capacity || m.ticks-sample.last>=60*60) return;
+		if (depot.Unloaded()!=sample.delivered) sample = {depot.Unloaded(),m.ticks};
+		if (depot.Unloaded()<Tank::capacity || m.ticks-sample.last>=60*60) return;
 		++working;
 		const auto near = [&](simplegl::Vec3 point, float radius) {
 			const auto d = depot.point-point;
@@ -2097,7 +2097,7 @@ static void PrintArmy(const Mission& m, unsigned side, bool csv, std::vector<Dep
 	const auto& army = m.armies[side];
 	assert(army.plastik>=0 && army.energy>=0 && army.strength<=Mission::teamSize);
 	unsigned lines[4]{}, upgrades[4]{};
-	int delivered = 0, outposts = 0, remote = 0;
+	int delivered = 0, energyDelivered = 0, outposts = 0, remote = 0, remoteEnergy = 0;
 	int radars = 0, forwardRadars = 0;
 	int fieldGuns = 0, fieldLines = 0, training = 0, supplies = 0;
 	FieldCoverage coverage;
@@ -2127,11 +2127,13 @@ static void PrintArmy(const Mission& m, unsigned side, bool csv, std::vector<Dep
 		if (b.type==Structure::Depot)
 		{
 			delivered += b.delivered;
+			energyDelivered += b.deliveredEnergy;
 			const auto delta = b.point-m.map.Home(side);
 			if (dot(delta,delta)>50*50)
 			{
 				outposts += b.Ready();
 				remote += b.delivered;
+				remoteEnergy += b.deliveredEnergy;
 			}
 		}
 		if (!b.Ready()) continue;
@@ -2164,14 +2166,14 @@ static void PrintArmy(const Mission& m, unsigned side, bool csv, std::vector<Dep
 		robots += u.tank->Robot();
 		aircraft += u.tank->Airborne();
 	}
-	assert(delivered==army.delivered);
+	assert(delivered==army.delivered && energyDelivered==army.deliveredEnergy);
 	const auto& hq = army.Headquarters();
 	const int health = hq.built ? m.buildings[hq.building].health : 0;
 	if (csv)
 	{
 		const auto& bot = m.commanders[side];
 		std::printf("%d,%u,%d,%d,%d,%d,%d,%d,%d,%d,%u,%u,%u,%u,%u,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,"
-			"%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%zu,%d,%zu\n",
+			"%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%zu,%d,%zu,%d\n",
 			m.ticks,side,army.eliminated,army.strength,army.trained,army.plastik,army.delivered,army.trips,army.kills,health,
 			lines[0],upgrades[0],lines[1],upgrades[1],lines[2],busy,defenses,trucks,halftracks,robots,scorch,aircraft,walls,doors,
 			army.depotsBuilt,army.builders,army.recycled,bot.raid.units.Count(),bot.raid.start,outposts,remote,
@@ -2179,7 +2181,7 @@ static void PrintArmy(const Mission& m, unsigned side, bool csv, std::vector<Dep
 			fieldGuns,fieldLines,training,supplies,
 			coverage.working,coverage.armed,coverage.walled,coverage.staffed,coverage.combined,bot.raid.strikers.Count(),
 			radars,forwardRadars,hq.built ? hq.level : 0,army.energy,army.deliveredEnergy,army.spentEnergy,operators,troopers,army.calls.size(),posts,
-			std::size_t(std::ranges::count(m.wires,side,&WireLink::side)));
+			std::size_t(std::ranges::count(m.wires,side,&WireLink::side)),remoteEnergy);
 		return;
 	}
 	std::printf("  team %u%s  units %d  trained %d  PLASTIK %d  trips %d  KO %d  HQ %d  "
@@ -2338,7 +2340,7 @@ int main(int argc, char** argv)
 		"garages,super_garages,airfields,busy,defenses,trucks,halftracks,dumdums,scorch,aircraft,walls,doors,"
 		"depots,dozers,recycled,attackers,enemy,outposts,remote,road,regroup,guard,"
 		"outpost_guards,forward_lines,forward_training,forward_supply,"
-		"working_posts,armed_posts,walled_posts,staffed_posts,combined_posts,strikers,radars,forward_radars,hq_level,energy,energy_delivered,energy_spent,operators,paratroopers,calls,wire_posts,wire_links");
+		"working_posts,armed_posts,walled_posts,staffed_posts,combined_posts,strikers,radars,forward_radars,hq_level,energy,energy_delivered,energy_spent,operators,paratroopers,calls,wire_posts,wire_links,remote_energy");
 	else std::printf("Simulating %s\n",difficulties[difficulty]);
 	// A laboratory cutoff exposes stalemates without ever declaring a winner.
 	const int minutes = argc>5 ? std::clamp(std::atoi(argv[5]),1,240) : 40;

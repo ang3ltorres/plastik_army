@@ -92,8 +92,9 @@ static void SurveyOutpost(Mission& m, unsigned index, const ArmyReport& report,
 	}
 	// Keep the local worker on site for the first loaded truck, even if
 	// the unloading animation has not yet added that load to the balance.
-	if (trip>260 || depot.delivered+inbound<Tank::capacity) return;
-	const bool active = inbound || (depot.delivered && m.ticks-depot.lastDelivery[side]<60*60);
+	const int delivered = depot.Unloaded();
+	if (trip>260 || delivered+inbound<Tank::capacity) return;
+	const bool active = inbound || (delivered && m.ticks-depot.lastDelivery[side]<60*60);
 	if (!active && !line) return;
 
 	// Inspect reachable loads only. A pile on the far bank may be close
@@ -105,8 +106,8 @@ static void SurveyOutpost(Mission& m, unsigned index, const ArmyReport& report,
 		if (stock<500 && source.Distance(at)<68 &&
 			LoadingBay(m.tracks,lane->entry,source,Access(Team(side)),int(90/m.tracks.step))) stock += source.amount;
 	});
-	if (stock<Tank::capacity && !line && !(tower && traffic>=3 && depot.delivered>=300)) return;
-	const float value = float(std::min(stock,500)+std::min(depot.delivered,300)+30*std::min(traffic,6))-trip;
+	if (stock<Tank::capacity && !line && !(tower && traffic>=3 && delivered>=300)) return;
+	const float value = float(std::min(stock,500)+std::min(delivered,300)+30*std::min(traffic,6))-trip;
 	const auto propose = [&](Structure type, int priority) {
 		const int cost = Cost(type)*(type==Structure::Wall ? 3 : 1);
 		if (!m.armies[side].Requirement(type) && m.armies[side].energy>=BlueprintFor(type).energy &&
@@ -121,12 +122,12 @@ static void SurveyOutpost(Mission& m, unsigned index, const ArmyReport& report,
 	// A front line replaces a long walk. Where it would only duplicate a
 	// home factory, spend the same delivery on cover. Keep the ramps open.
 	if (aircraft && !aa) propose(Structure::Turret,5);
-	if (!line && depot.delivered>=2*Tank::capacity && GroundDistance(home,target)>distance+32 &&
+	if (!line && delivered>=2*Tank::capacity && GroundDistance(home,target)>distance+32 &&
 		!report.remote[unsigned(Structure::Barracks)] && m.armies[side].HasSlot())
 		propose(Structure::Barracks,4);
 	if (!supply && report.AtHome(Structure::AmmoTent) && traffic>=3) propose(Structure::AmmoTent,3);
 	// A working forward ramp can watch the haul road beyond home sight.
-	if (active && depot.delivered>=2*Tank::capacity && NeedsRadar(m,side,at,spare))
+	if (active && delivered>=2*Tank::capacity && NeedsRadar(m,side,at,spare))
 		propose(Structure::Radar,3);
 	if (active || traffic>=2) propose(Structure::Wall,2);
 	if (!pillbox && (depot.health<depot.MaxHealth() || tower->health<tower->MaxHealth()))

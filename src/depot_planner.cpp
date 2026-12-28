@@ -186,7 +186,7 @@ bool ExpandSupply(Mission& m, unsigned side, const ArmyReport& report)
 			army.plastik<bot.supplyReserve+Cost(Structure::Depot)+Spec(Rank::Grunt).price) return false;
 		if (army.depotsBuilt>1 && std::ranges::none_of(m.buildings,[&](const Building& b) {
 			return b.AcceptsCargo(side) && GroundDistance(b.point,m.map.Home(side))>75 &&
-				b.delivered>=3*Tank::capacity && m.ticks-b.lastDelivery[side]<60*60;
+				b.Unloaded()>=3*Tank::capacity && m.ticks-b.lastDelivery[side]<60*60;
 		})) return false;
 	}
 	const int minimum = (surplus ? 6 : served<Tank::capacity ? 2 : 3)*Tank::capacity;

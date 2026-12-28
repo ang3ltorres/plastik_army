@@ -133,6 +133,8 @@ struct Building
 	}
 	int Salvage() const { return ValueAt(health); }
 	int RepairCost() const { return health<MaxHealth() ? ValueAt(health+1)-Salvage() : 0; }
+	// Traffic and defense planning count physical loads of both kinds.
+	int Unloaded() const { return delivered+deliveredEnergy; }
 	bool AcceptsCargo(unsigned team) const { return type==Structure::Depot && unsigned(side)==team && Ready(); }
 	bool VisibleFrom(const Map& map, simplegl::Vec3 eye, std::span<const std::size_t> excluded,
 		simplegl::Vec3& aim) const;

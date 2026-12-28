@@ -24,7 +24,7 @@ static Station Survey(const Mission& m, unsigned side, unsigned index, UnitMask 
 		if (u.Alive() && u.tank && u.tank->Collector() && u.tank->haul.stop==int(index) && u.tank->cargo)
 			inbound = true;
 	const int age = (m.ticks-depot.lastDelivery[side])/60;
-	const bool working = (depot.delivered && age<65) || inbound;
+	const bool working = (depot.Unloaded() && age<65) || inbound;
 	bool gun = false, factory = false;
 	Vec3 center = at;
 	for (const auto& b : m.buildings)

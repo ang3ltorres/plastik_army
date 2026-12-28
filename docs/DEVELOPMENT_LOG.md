@@ -1018,3 +1018,9 @@ The model converter now accepts an optional staging directory. Rebuilt 57 output
 A prepared paratrooper drop reserves five roster slots and 500 P, enough for a new depot. The commander can now refund pending support in an emergency and melt spare lines as a last resort. It protects the best working line of each type, checks the whole replacement budget before dismantling anything and holds back the emergency reserve before ordering new support. A launched strike remains independent.
 
 The selloff exercise offered a 650 P recovery against a 651 P need. The team kept both the upgrade and its pending request. It then recovered the 500 P reservation when that alone sufficed. With its only truck destroyed and both banks set up for a shortage, a spare barracks funded a new truck and a real delivery while the Super barracks stayed operational. All 13 selected recovery and support exercises passed.
+
+### Energy routes and commander comparison
+
+A depot on an energy-only route was invisible to parts of the outpost and guard planners. They now count unloaded cargo of both kinds when measuring traffic. The two banks and delivery statistics stay separate. The commander comparison now checks both starting totals for each map and includes energy deliveries, HQ timing, support and wire activity.
+
+The energy-only drill collected 300 E and 0 P in 74.1 simulated seconds, opened an armed outpost, trained a guard and checked another delivery after adding the wall and wire. A scouting truck briefly covered a blind sector, so the drill now waits for a return to the lane before checking radar demand. Added fresh salvage to the scrap fixture to test driving through the completed defenses even if the original piles are already empty. All three outpost drills passed. The comparison tool completed a seven-minute sample on each map and all 35 scripted supply setbacks across five difficulties.

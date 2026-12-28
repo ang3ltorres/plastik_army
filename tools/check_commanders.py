@@ -38,7 +38,7 @@ def recovery(army):
             lost = row
         if lost is not None:
             longest = max(longest, row["tick"] - lost["tick"])
-            if row["delivered"] > lost["delivered"]:
+            if row["trips"] > lost["trips"]:
                 resumed += 1
                 lost = None
         previous = row
@@ -49,11 +49,11 @@ def recovery(army):
                 waves=waves, flanking=flank, regroups=rallies, alerts=alerts)
 
 
-setbacks = ("blackout", "reserve", "dualloss", "lostroute", "lostconvoy", "lostcolumn")
+setbacks = ("blackout", "selloff", "reserve", "dualloss", "lostroute", "lostconvoy", "lostcolumn")
 
 
 def play(game, level, seed, minutes=40, check_setbacks=False, battlefield="hill"):
-    # Apply the same six losses to each difficulty before letting the AI
+    # Apply the same losses to each difficulty before letting the AI
     # fight normally. Each controlled start has its own treasury assertions.
     if check_setbacks:
         for name in setbacks:
@@ -65,8 +65,9 @@ def play(game, level, seed, minutes=40, check_setbacks=False, battlefield="hill"
     # Each process owns a separate game and a 60 Hz conservation check.
     result = subprocess.run([game, "battle", str(level), str(seed), "--csv", str(minutes), "--map", battlefield],
                             cwd=build, capture_output=True, text=True)
-    total = 83280 if battlefield == "range" else 42960
-    if result.returncode or result.stderr.count(f"{total} PLASTIK") != 2:
+    plastik, energy = {"hill": (54600, 19200), "hose": (46600, 37200), "range": (96600, 36000)}[battlefield]
+    if (result.returncode or result.stderr.count(f"   {plastik} PLASTIK   sources ") != 2 or
+            result.stderr.count(f"  {energy} energy   sources ") != 2):
         raise RuntimeError(f"Battle failed at difficulty {level}, seed {seed}\n{result.stderr}")
 
     teams = [[] for _ in range(4)]
@@ -84,16 +85,21 @@ def play(game, level, seed, minutes=40, check_setbacks=False, battlefield="hill"
                    first_loss=next((r["tick"]//60 for r in army if r["out"]), None),
                    first_attack=next((r["tick"]//60 for r in army if r["attackers"]), None),
                    opening_trained=opening["trained"], opening_bank=opening["bank"],
+                   opening_energy=opening["energy"], opening_energy_delivered=opening["energy_delivered"],
+                   first_hq2=next((r["tick"]//60 for r in army if r["hq_level"]>=2), None),
+                   first_hq3=next((r["tick"]//60 for r in army if r["hq_level"]>=3), None),
                    opening_walls=opening["walls"], opening_delivered=opening["delivered"],
                    first_wall=next((r["tick"]//60 for r in army if r["walls"]), None),
                    first_outpost=next((r["tick"]//60 for r in army if r["outposts"]), None),
-                   first_remote=next((r["tick"]//60 for r in army if r["remote"]), None))
-        for name in ("trained", "bank", "delivered", "trips", "kills", "recycled", "remote"):
+                   first_remote=next((r["tick"]//60 for r in army if r["remote"] or r["remote_energy"]), None))
+        for name in ("trained", "bank", "delivered", "trips", "kills", "recycled", "remote",
+                     "energy", "energy_delivered", "energy_spent", "remote_energy"):
             row[name] = last[name]
         for name in ("units", "busy", "barracks", "super_barracks", "garages", "super_garages",
                      "airfields", "defenses", "trucks", "halftracks", "dumdums", "scorch", "aircraft", "walls",
                      "doors", "depots", "dozers", "attackers", "outposts", "outpost_guards",
-                     "forward_lines", "forward_training", "forward_supply", "strikers"):
+                     "forward_lines", "forward_training", "forward_supply", "strikers", "radars", "forward_radars",
+                     "hq_level", "operators", "paratroopers", "calls", "wire_posts", "wire_links"):
             row["peak_"+name] = max(r[name] for r in army)
         for name in ("working_posts", "armed_posts", "walled_posts", "staffed_posts", "combined_posts"):
             row[name] = sum(r[name] for r in army)
@@ -113,6 +119,7 @@ def report(level, rows):
     # than averaging the fractions of rich and nearly bankrupt teams.
     delivered = sum(r["delivered"] for r in rows)
     remote = sum(r["remote"] for r in rows)
+    remote_energy = sum(r["remote_energy"] for r in rows)
     share = f"{remote/delivered:.1%}" if delivered else "no deliveries"
     first_load = [r["first_remote"] for r in rows if r["first_remote"] is not None]
     debut = f"{median(first_load):.0f}s" if first_load else "none"
@@ -125,11 +132,15 @@ def report(level, rows):
     print(f"  Of {len(rows)} teams  {fielded('barracks', 2)} multiple barracks  "
           f"{fielded('super_garages')} Super garage  {fielded('scorch')} Scorch  "
           f"{fielded('halftracks')} Half-track  {fielded('dumdums')} Dumdum")
+    print(f"  {fielded('hq_level', 2)} HQ 2  {fielded('hq_level', 3)} HQ 3  {fielded('operators')} radio  "
+          f"{fielded('calls')} requested support  {fielded('paratroopers')} airborne  {fielded('wire_links')} wire")
+    print(f"  {sum(r['energy_delivered'] for r in rows)} energy delivered  "
+          f"{sum(r['energy_spent'] for r in rows)} energy spent")
     print(f"  {fielded('walls')} teams built walls  {mean(r['peak_walls'] for r in rows):.1f} peak sections  "
           f"{fielded('depots', 2)} multiple depots  "
           f"{mean(r['opening_delivered'] for r in rows):.0f} PLASTIK delivered at 5 min")
-    print(f"  {fielded('outposts')} teams built forward depots, {sum(r['remote']>0 for r in rows)} "
-          f"used them for {remote} PLASTIK ({share} of income), median first load {debut}")
+    print(f"  {fielded('outposts')} teams built forward depots, {sum(r['remote']+r['remote_energy']>0 for r in rows)} "
+          f"used them for {remote} PLASTIK ({share} of PLASTIK income) and {remote_energy} energy, median first load {debut}")
     print(f"  {fielded('outpost_guards')} teams built forward towers, {fielded('forward_lines')} forward barracks, "
           f"{fielded('forward_training')} trained there and {fielded('forward_supply')} added ammo tents")
     print(f"  {fielded('strikers')} teams split off to attack an active enemy depot")
@@ -156,13 +167,13 @@ if __name__ == "__main__":
     parser.add_argument("--jobs", type=int, default=2)
     parser.add_argument("--minutes", type=int, default=40, help="Simulation cutoff, from 1 to 240 minutes")
     parser.add_argument("--setbacks", action="store_true",
-                        help="Check six supply losses before each match")
+                        help="Check supply losses before each match")
     parser.add_argument("--out", type=Path, help="Save one CSV row per team per battle")
     args = parser.parse_args()
     if not 1 <= args.minutes <= 240:
         parser.error("--minutes must be in [1, 240]")
     if args.setbacks and args.map!="hill":
-        parser.error("The six scripted setbacks use fixed King of the Hill positions")
+        parser.error("The scripted setbacks use fixed King of the Hill positions")
     game = link("sim")
     results = []
     with ThreadPoolExecutor(args.jobs) as pool:
