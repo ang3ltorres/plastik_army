@@ -3,6 +3,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
+#include <random>
 
 void SpatialEffect::Load(simplegl::AudioEngine& audio, const char* path, unsigned voices)
 {
@@ -58,6 +60,26 @@ void Game::ApplyVolume()
 	for (auto& clip : impacts) clip.SetVolume(gain);
 	for (auto& clip : hurts) clip.SetVolume(gain);
 	for (auto& voice : battlefield.voices) if (voice) voice.set_volume(.56f*gain);
+	if (battlefield.openCase) battlefield.openCase.set_volume(.6f*gain);
+}
+
+// Two latch clicks and a rising electronic chirp. Generate one short
+// mono voice when loading the sound bank. No file or live synth needed.
+static simplegl::Sound Opening(simplegl::AudioEngine& mixer)
+{
+	constexpr unsigned rate = 24000;
+	std::vector<float> pcm(rate/3);
+	std::minstd_rand noise(1001);
+	for (unsigned i=0;i<pcm.size();++i)
+	{
+		const float t = float(i)/rate;
+		const float click = std::exp(-125*t)+(t>=.042f ? std::exp(-110*(t-.042f)) : 0);
+		const float x = std::max(t-.06f,0.f);
+		const float chirp = std::sin(2*std::numbers::pi_v<float>*x*(680+2450*x));
+		pcm[i] = .55f*click*(2*float(noise())/float(noise.max())-1)
+			+.32f*chirp*std::min(1.f,x*120)*std::exp(-20*x);
+	}
+	return mixer.create_sound(pcm,1,rate);
 }
 
 void Soundscape::Load(simplegl::AudioEngine& mixer, const std::string& directory)
@@ -83,6 +105,7 @@ void Soundscape::Load(simplegl::AudioEngine& mixer, const std::string& directory
 		voices[i] = mixer.load_sound((directory+"rts_"+orders[i]+".wav").c_str());
 		voices[i].set_volume(.56f);
 	}
+	openCase = Opening(mixer);
 	enabled = true;
 }
 
@@ -109,6 +132,13 @@ void Game::PlayEvents()
 	const bool call = alarm.call;
 	alarm.call = false;
 	if (!battlefield.enabled || Replaying()) return;
+	// A pickup is a team notification, independent of the camera. Never
+	// announce a rival's collection or replay sounds for a late joiner.
+	if (!mission.Observing() && mission.armies[mission.Side()].supplies.lastClaim==mission.ticks)
+	{
+		battlefield.openCase.stop();
+		battlefield.openCase.play();
+	}
 	if (call)
 	{
 		battlefield.voices[alarm.kind==Alarm::Truck ? Soundscape::TruckHit :

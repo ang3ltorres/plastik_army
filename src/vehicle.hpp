@@ -96,6 +96,7 @@ public:
 	// rotors and propellers, including while hovering or parked with crew.
 	float phase{}, previousPhase{}, moving{}, previousMoving{};
 	Glue glue;
+	UnitRates rates;
 	int cargo{}, nextMine{}, fuse{};
 	ResourceKind cargoKind{};
 	static constexpr int capacity = 150;

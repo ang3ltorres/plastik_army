@@ -176,6 +176,7 @@ void Mission::SetParticipants(unsigned mask)
 		commanders[side].rally = {};
 		commanders[side].watch = {};
 		commanders[side].contact = {};
+		armies[side].supplies.runner = -1;
 		// A captain inherited from the AI may still be running an assault.
 		auto& captain = roster[side*teamSize];
 		captain.order = {captain.Position()};
@@ -234,6 +235,7 @@ static void Transfer(ArmyMen& from, ArmyMen& to, Vec3 point)
 	to.animation = from.animation;
 	to.animation.replyAt = -1;
 	to.pace = from.pace;
+	to.rates = from.rates;
 	to.glue = from.glue;
 	to.health = from.health;
 	to.attacker = from.attacker;
@@ -847,7 +849,9 @@ void Mission::Act(int index, Targets& targets)
 		!service && unit.equipped_weapon!=Weapon::Sidearm) unit.Equip(Weapon::Sidearm);
 	const auto* guard = !service && !member.order.Yielding() && !member.order.clearing ? assigned : nullptr;
 	if (guard) detour.goal = guard->goal;
-	auto& order = (guard || service) && !member.order.Yielding() ? detour : member.order;
+	const auto kit = guard || service || member.order.Yielding() ? std::nullopt : Detour(index);
+	if (kit) detour.goal = *kit;
+	auto& order = (guard || service || kit) && !member.order.Yielding() ? detour : member.order;
 	auto eye = feet + Vec3{0,tank ? 3.4f : ArmyMen::StanceFor(unit.motion).eye_height,0};
 	if (tank && tank->kind==VehicleKind::Plane) eye.y = feet.y+tank->parts.turret_center.y;
 	if (tank && tank->kind==VehicleKind::Huey)
@@ -1259,6 +1263,7 @@ void Mission::Tick(float dt)
 		Produce(side,dt);
 	}
 	if (ticks%30==0) ServiceTents();
+	UpdateDrops();
 	if (!mines.empty() && ticks%4==0) Sweep();
 	for (unsigned side=0;side<armies.size();++side)
 	{
@@ -1270,7 +1275,13 @@ void Mission::Tick(float dt)
 	if (!projects.empty()) Work();
 	Fuses();
 	if (ticks%12==0) RecruitDrivers();
-	for (auto& pilot : pilots) if (pilot->controlled>=0) pilot->Tick(dt);
+	std::array<UnitRates,4> rates;
+	for (unsigned side=0;side<armies.size();++side) rates[side] = armies[side].supplies.Rates(ticks);
+	for (auto& pilot : pilots) if (pilot->controlled>=0)
+	{
+		pilot->rates = rates[unsigned(pilot->team)];
+		pilot->Tick(dt);
+	}
 	Targets targets;
 	for (int i = 0; i < int(roster.size()); ++i)
 	{
@@ -1289,6 +1300,8 @@ void Mission::Tick(float dt)
 		// Lose the lock immediately, even during a reload, a supply trip or
 		// a skipped decision tick. The last known ground order still stands.
 		const auto side = unsigned(i/teamSize);
+		unit.rates = rates[side];
+		if (tank) tank->rates = rates[side];
 		if (order.structure>=0 && !Spotted(side,buildings[unsigned(order.structure)])) order.structure = -1;
 		if (order.focus>=0 && !Spotted(side,roster[unsigned(order.focus)])) order.focus = -1;
 		if (order.clearing)
@@ -1328,7 +1341,7 @@ void Mission::Tick(float dt)
 		if (member.pilot || member.Passenger()) continue;
 		// The human captain keeps the player's stance and loadout while idle.
 		if (Captain(i) && !member.clinicGoal && !member.order.commanded && !member.order.Yielding() && !(tank && tank->Collector())) continue;
-		unit.brain.cooldown -= dt;
+		unit.brain.cooldown -= dt*unit.rates.fire;
 		if (decide) Act(i,targets);
 		if (tank)
 		{
@@ -1339,7 +1352,7 @@ void Mission::Tick(float dt)
 			}
 			else
 			{
-				tank->patrol.Update(dt*tank->glue.Speed());
+				tank->patrol.Update(dt*tank->glue.Speed()*tank->rates.move);
 				tank->patrol.position = map.yard.Surface(tank->patrol.position);
 			}
 		}

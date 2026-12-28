@@ -76,6 +76,7 @@ Map::Map(simplegl::Renderer3D& renderer, const AssetPaths& assets, Battlefield l
 		mineModels[i] = CreateTeamMesh(renderer,trap);
 	}
 	LoadSupport(renderer,assets.models);
+	LoadKits(renderer);
 	auto& jeep = models[0].emplace(renderer,(assets.models+"jeep.glb").c_str(),VehicleKind::Jeep);
 	const auto helicopter = assets.models+"huey.glb";
 	auto& huey = models[1].emplace(renderer,helicopter.c_str(),VehicleKind::Huey);

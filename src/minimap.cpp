@@ -156,6 +156,9 @@ void Game::DrawMinimap(bool collecting, std::optional<Vec3> radar)
 	for (const auto& u : mission.roster)
 		if (u.Alive() && !u.Passenger() && mission.InView(u.Position()))
 			marker(u.Position(),u.tank ? 1.8f : 1.2f,u.selected ? white : hudTeams[unsigned(u.Actor().team)]);
+	for (const auto& drop : mission.drops)
+		if (drop.Present(mission.ticks) && mission.InView(drop.point))
+			KitBadge(drop.kind,plot(drop.point),10);
 	if (mission.ticks<mission.alarm.until)
 	{
 		const auto at = plot(mission.alarm.point);

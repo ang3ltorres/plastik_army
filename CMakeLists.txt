@@ -31,6 +31,8 @@ add_executable(plastik_army
     src/yard.cpp
     src/resources.cpp
     src/mission.cpp
+    src/field_kits.cpp
+    src/kit_view.cpp
     src/melee.cpp
     src/commander.cpp
     src/response.cpp

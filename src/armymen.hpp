@@ -164,6 +164,7 @@ public:
 	Swing swing;
 	mutable SoldierAnimation animation;
 	Glue glue;
+	UnitRates rates;
 	float pace = 1;
 	int MaxHealth() const { return Spec(rank).health; }
 	struct Ammo { int rounds = -1, magazines = 4; };

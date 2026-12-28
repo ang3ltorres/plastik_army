@@ -92,6 +92,9 @@ public:
 	void ToggleControl(int index = -1);
 	void DrawMission(const DrawContext& context);
 	void DrawCalls(const DrawContext& context);
+	const FieldDrop* PickKit(simplegl::Vec2 cursor) const;
+	void KitBadge(Kit kind, simplegl::Vec2 at, float size);
+	void DrawSupplies();
 	int SelectedOperator() const;
 	int targetingCall = -1; // Local aiming mode only. The order travels at the click.
 	void DrawPanel(const DrawContext& context);

@@ -501,7 +501,7 @@ void ArmyMen::Tick(float seconds)
 		rounds = Spec(equipped_weapon).capacity;
 	}
 	shotAge += seconds;
-	cooldown = std::max(0.f,cooldown-seconds);
+	cooldown = std::max(0.f,cooldown-seconds*rates.fire);
 	recoil *= std::exp(-10.f*seconds);
 	if (recoil < 0.001f) recoil = 0;
 }
@@ -629,9 +629,9 @@ void Player::Update(float seconds)
 	constexpr float cycle = 2.f*std::numbers::pi_v<float>;
 	breath = std::fmod(breath + seconds*1.96f,cycle);
 	if (simplegl::dot(walk_velocity,walk_velocity) > 0)
-		stride = std::fmod(stride + seconds*(motion == Motion::Running ? 10.f : 6.7f),cycle);
+		stride = std::fmod(stride + seconds*rates.move*(motion == Motion::Running ? 10.f : 6.7f),cycle);
 	// Consume the queued jump once, even when a frame needs several physics ticks.
-	character.move(walk_velocity*glue.Speed(),jump_requested && !glue.Stuck());
+	character.move(walk_velocity*(glue.Speed()*rates.move),jump_requested && !glue.Stuck());
 	jump_requested = false;
 }
 
@@ -708,7 +708,7 @@ void Marksman::Update(float seconds)
 		heading += std::clamp(angle,-12.f*seconds,12.f*seconds);
 		if (std::abs(angle)<.01f) { heading = brain.facing; brain.turning = false; }
 	}
-	character.move(brain.moving*glue.Speed(),jump_requested && !glue.Stuck());
+	character.move(brain.moving*(glue.Speed()*rates.move),jump_requested && !glue.Stuck());
 	jump_requested = false;
 	brain.jump = false;
 }

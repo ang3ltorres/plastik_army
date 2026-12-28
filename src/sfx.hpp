@@ -38,6 +38,7 @@ struct Soundscape
 	std::array<SpatialEffect,Count> clips;
 	std::array<int,Count> next{};
 	std::array<simplegl::Sound,Channels> voices;
+	simplegl::Sound openCase;
 	int nextResponse{};
 	bool alternate{};
 	bool enabled{};

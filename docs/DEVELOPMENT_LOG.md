@@ -1058,3 +1058,11 @@ Verified GCC Debug and Release builds. All 162 mission cases passed in Release a
 The Scorch test initially allowed two mine sweepers to fight before Scorch fired. The observed fuel count was still 60. The three test bystanders now hold position and the test rejects melee contacts while measuring the stream. The production audit still passes all 35 prices and times, 756 unlock states, cargo limits and map checks.
 
 All five muted ENet loopback exercises passed with protocol `0x434e514b`. The three eight-player cases ran for 9,901, 7,201 and 3,601 ticks. On Test Range, a remote Tan captain used both melee input paths and every peer checked the same four HP lost by Green. The two late-join AI matches finished after 61,077 and 105,027 ticks. Two physical computers and listening on an audio device remain manual checks.
+
+## 2026-12-28 · Contested field kits
+
+Added paired supply drops inspired by the three bonus types described in the supplied PC manual. Cases use original procedural art and sound. The first Hose test missed a pair because the midpoint sat deep in the creek. Snapping to the permanently connected road mask before looking for a free site gave two valid arrivals in each of 12 waves on every map. Ground squads can target a case from either view of the map. One nearby AI fighter can divert without losing its assigned task.
+
+GCC Release passed 167 mission cases. All five muted loopback tests passed on protocol `0x434e514c`. The two late-join matches finished at ticks 53,697 and 71,181. The offline mixer verified that the local SFX gain scales the opening cue and that replay and rival pickups are silent. Inspected close, distant, contested, descending and first-person views using a hidden GLES window.
+
+Twelve paired four-AI runs used Normal 731 and 471, Hard 109 and Very hard 100 on each map. The original build completed four before the 25-minute cutoff. With cases, five finished. Both versions retained the full economy at every tick. Test Range still had survivors in every match at the cutoff. This small sample motivates looking at assault behavior separately.

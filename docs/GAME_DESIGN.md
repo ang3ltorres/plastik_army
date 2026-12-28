@@ -68,6 +68,20 @@ Click an idle Grunt, Sarge or Scorch with their usual weapon to see them acknowl
 
 Sarge on a human team waits for your orders. Other infantry engage visible enemies on their own. Sarge returns 30 seconds after death if the home HQ is standing. If his usual spot is blocked, he uses a clear HQ exit or waits until one opens. A team can field **128 units** including queued units and a reserved slot for Sarge. An order or a control group can select up to **64 units**. When Q or a unit type key matches more, press the same key again for the rest. Shift-click preserves the other selected units when the squad is full.
 
+## Field kits
+
+Watch the routes between neighboring bases. At 1:30, two supply cases descend on opposite sides of the battlefield. Another pair lands along the other two approaches every 75 seconds. Each takes three seconds to land and remains for two minutes. Scout a case to see it in the field and on the minimap. Hover to check its contents and time left.
+
+Right-click a visible case with a squad selected or take direct control and approach it. One soldier or crewed ground vehicle within 3.5 m is enough. Aircraft cannot claim a case by flying over it. Enemies in the circle contest it until only one side remains. You can also build over a case to deny it.
+
+| Mark | Team effect |
+| --- | --- |
+| Yellow chevrons | **Double time** increases travel speed by 30% for 30 seconds |
+| Orange rounds | **Rapid fire** makes weapons ready for the next shot 35% faster for 30 seconds. Magazine sizes and reload times stay the same |
+| Mint cross | **First aid** immediately restores health and armor for living units on the roster |
+
+The bonus travels with your team when you switch between command and direct control. Taking a second matching kit refreshes its timer. Buildings still need a bulldozer and PLASTIK for repairs. Empty vehicles, fallen soldiers and ammunition get no benefit from first aid.
+
 ## How PLASTIK and energy move
 
 Gold **P** pays for material. Cyan **E** powers advanced equipment. Each team has a bank for each resource. Orders reserve their whole cost immediately. A completed vehicle, building or strike spends its energy. Its material remains recoverable. Cancel an unfinished order to recover both reservations, less any PLASTIK lost to damage. The [economy guide](ECONOMY.md) gives the exact cost and time of each purchase.

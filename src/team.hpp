@@ -3,6 +3,13 @@
 #include <simplegl/simplegl.hpp>
 #include <array>
 
+// Applied only to locomotion and the cooldown between rounds. Reloading,
+// construction, melee and medical timers always use the simulation clock.
+struct UnitRates
+{
+	float move = 1, fire = 1;
+};
+
 enum class Team { Green, Tan, Blue, Gray };
 // Bit zero is reserved for solid terrain on the navigation grid.
 constexpr unsigned Access(Team team) { return 2u<<unsigned(team); }

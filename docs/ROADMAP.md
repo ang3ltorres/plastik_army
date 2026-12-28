@@ -20,6 +20,8 @@ Autonomous shots cross the yard. Long-range hits from a controlled unit can draw
 
 The HQ flag, pump and final dish, factory machinery, depot, radar and guns animate on the mission clock. Vehicle parts follow travel and recoil. Soldiers have individual idle cycles, weapon actions and fitted driving poses. Grunt, Scorch and Sarge also acknowledge individual selection.
 
+[Field kits](GAME_DESIGN.md#field-kits) reward scouting. Infantry and ground vehicles can contest a team-wide speed boost, faster weapon cycling or a one-time heal.
+
 ## Next milestones
 
 Track [simulation and rendering cost](PERFORMANCE.md) alongside these milestones, especially at the team cap and during large firefights. The muted benchmark can replay both stresses on the current Linux build.

@@ -48,6 +48,8 @@ Finish a barracks and upgrade HQ to level 2. This opens garages, AA guns, pillbo
 
 Press **C** to take Sarge or double-click another soldier. Tap **V** on foot for a close strike, hold it for follow-ups and press **Tab** to return to command. Left click also strikes when unarmed or completely out of ammo, except when using the radio. Infantry under orders defend themselves at close quarters. [Melee and escape](docs/GAME_DESIGN.md#melee-and-escape) covers reach, fighting through a reload and breaking barriers.
 
+Scout the routes between bases for [field kits](docs/GAME_DESIGN.md#field-kits) from 1:30 onward. Right-click a case with troops selected or take it in person. The whole team gets the benefit.
+
 Press **Z** to select a trained Radio Operator. Choose a support card, wait for it to become ready, click it again and designate visible ground. In first person use **1** for Paratroopers, **2** for a magnifying glass or **3** for a bombing run. Left-click to launch. Press **0** to refund a request before launch.
 
 Select or drive a Jeep to deploy mines with **X**, glue bombs with **Shift+X**, or anti-vehicle thumbtacks with **Ctrl+X**. A mine sweeper clears all three.

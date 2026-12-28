@@ -12,7 +12,7 @@
 #include <stdexcept>
 
 using Event = simplegl::NetworkEvent;
-static constexpr unsigned protocol = 0x434e514b;
+static constexpr unsigned protocol = 0x434e514c;
 static constexpr unsigned maxTick = std::numeric_limits<int>::max()-60*60;
 
 // Same-build Linux LAN. Fixed-width, padding-free records, never pointers,
@@ -292,8 +292,15 @@ static unsigned Checksum(const Game& game)
 		add(unsigned(bot.nextSurvey)); add(unsigned(bot.nextOutpost)); add(unsigned(bot.supplyReserve));
 		add(bot.infantryOrders); add(bot.vehicleOrders); add(bot.doctrine); add(bot.layout);
 	}
+	for (const auto& drop : m.drops)
+	{
+		point(drop.point); add(unsigned(drop.kind)); add(unsigned(drop.arrival)); add(unsigned(drop.taken));
+	}
 	for (const auto& army : m.armies)
 	{
+		const auto& kits = army.supplies;
+		add(unsigned(kits.speedUntil)); add(unsigned(kits.rapidUntil)); add(unsigned(kits.lastClaim));
+		add(unsigned(kits.collected)); add(unsigned(kits.runner)); add(unsigned(kits.destination)); add(unsigned(kits.deadline));
 		add(army.eliminated); add(unsigned(army.sargeWait*60));
 		add(unsigned(army.energy)); add(unsigned(army.spentEnergy)); add(unsigned(army.deliveredEnergy));
 		add(unsigned(army.plastik)); add(unsigned(army.lastPlastikDelivery)); add(unsigned(army.strength));

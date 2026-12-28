@@ -166,7 +166,7 @@ void DrivingGrid::Drive(const Mission& mission, Tank& tank, unsigned keys, float
 	auto& path = tank.patrol;
 	path.previous = path.position;
 	path.previous_heading = path.heading;
-	seconds *= tank.glue.Speed();
+	seconds *= tank.glue.Speed()*tank.rates.move;
 	if (seconds<=0) return;
 	const float steering = float(bool(keys & Left))-float(bool(keys & Right));
 	float throttle = float(bool(keys & ForwardKey))-float(bool(keys & Back));

@@ -313,6 +313,7 @@ struct TentField
 
 struct Force
 {
+	FieldSupplies supplies;
 	TentField footAmmo, groundAmmo, footClinic, groundClinic;
 	int plastik{}, energy{}, spentEnergy{}, kills{}, delivered{}, deliveredEnergy{}, recycled{}, trips{};
 	int lastPlastikDelivery{};
@@ -466,6 +467,13 @@ struct Mission
 	void KillSelected(unsigned side, UnitMask mask);
 	std::vector<Building> buildings;
 	std::vector<Mine> mines;
+	std::array<FieldDrop,4> drops{};
+	void UpdateDrops();
+	const FieldDrop* DropAt(unsigned side, simplegl::Vec3 point, float radius = FieldDrop::reach) const;
+	void Claim(FieldDrop& drop, unsigned side);
+	void FindRunner(unsigned side);
+	void DropPair(unsigned wave);
+	std::optional<simplegl::Vec3> Detour(int index) const;
 	bool Operator(int id) const;
 	const char* PrepareCall(int id, RadioPower power);
 	const char* LaunchCall(int id, RadioPower power, simplegl::Vec3 point);

@@ -75,7 +75,9 @@ void Game::Formation(int side, Command command)
 	const bool patrol = command.action==Action::Patrol;
 	if (focus>=0 && (focus>=int(m.roster.size()) || !m.Spotted(unsigned(side),m.roster[unsigned(focus)]))) return;
 	if (structure>=0 && (unsigned(structure)>=m.buildings.size() || !m.Spotted(unsigned(side),m.buildings[unsigned(structure)]))) return;
-	const auto point = focus>=0 ? m.Position(focus) : simplegl::Vec3{command.x,0,command.z};
+	auto point = focus>=0 ? m.Position(focus) : simplegl::Vec3{command.x,0,command.z};
+	const auto* drop = !patrol && focus<0 && structure<0 ? m.DropAt(unsigned(side),point) : nullptr;
+	if (drop) point = drop->point;
 	int n = 0;
 	const auto chosen = [&](int i) {
 		const auto& u = m.roster[unsigned(i)];
@@ -86,6 +88,7 @@ void Game::Formation(int side, Command command)
 	if (!n) { m.Notify("Select troops first"); return; }
 	if (n>Mission::squadLimit) return;
 	int slot = 0, vehicleSlot = 0;
+	bool needRunner = drop;
 	FormationRoutes outbound[2], inbound[2];
 	const auto pass = Access(Team(side));
 	for (int i=side*Mission::teamSize; i<(side+1)*Mission::teamSize; ++i)
@@ -112,6 +115,13 @@ void Game::Formation(int side, Command command)
 		if (u.tank && u.tank->Collector()) u.tank->haul = {.automatic=false};
 		const bool tank = u.tank != nullptr;
 		const bool contact = tank && u.tank->Robot() && (structure>=0 || focus>=0);
+		// A vehicle formation leaves the center empty. Put one eligible
+		// member on the case itself, leaving space for the rest to cover it.
+		if (needRunner && (!tank || !u.tank->Airborne()))
+		{
+			offset = {};
+			needRunner = false;
+		}
 		if (contact) offset = {};
 		const auto target = contact && structure>=0 ? m.buildings[unsigned(structure)].point : point+offset;
 		u.order = {m.Ground(target,tank,pass),patrol ? m.Ground(u.Position(),tank,pass) : u.Position(),focus,patrol,true};
@@ -127,7 +137,8 @@ void Game::Formation(int side, Command command)
 		u.order.structure = structure;
 		if (tank) u.tank->patrol.target = u.Position();
 	}
-	m.Notify(patrol ? "Patrolling route" : structure>=0 ? "Attack building" : focus >= 0 ? "Focus fire" : "Moving to guard");
+	if (drop && !needRunner) m.Notify(std::string("Collect   /   ")+Spec(drop->kind).name);
+	else m.Notify(patrol ? "Patrolling route" : structure>=0 ? "Attack building" : focus >= 0 ? "Focus fire" : "Moving to guard");
 }
 
 static void StrategicOrder(Game& game, int side, Command command)

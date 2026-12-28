@@ -1,6 +1,7 @@
 #pragma once
 
 #include "unit_mask.hpp"
+#include "field_kits.hpp"
 
 #include "armymen.hpp"
 #include "remains.hpp"
@@ -63,6 +64,10 @@ public:
 	std::array<simplegl::Mesh3D,std::size(traps)> mineModels;
 	void LoadSupport(simplegl::Renderer3D& renderer, const std::string& path);
 	simplegl::Mesh3D parachute, lens, bomb;
+	std::array<simplegl::Mesh3D,std::size(fieldKits)> kits;
+	simplegl::Mesh3D canopy;
+	void LoadKits(simplegl::Renderer3D& renderer);
+	void DrawKits(const DrawContext& context, std::span<const FieldDrop> drops, int ticks) const;
 	simplegl::AnimationClip descent;
 	std::array<BuildingModel,unsigned(Structure::HQ)+1> structures;
 	std::array<BuildingModel,2> upgradedHQ;

@@ -122,6 +122,15 @@ int Game::PickProject(Vec3 point) const
 
 void Game::OrderAt(Vec3 point, int focus, int structure, bool fromMap)
 {
+	if (!patrolOrder && focus<0 && structure<0)
+	{
+		const auto radius = fromMap ? 4/minimap.scale : FieldDrop::reach;
+		if (const auto* drop = mission.DropAt(mission.Side(),point,radius))
+		{
+			Submit({Action::Move,-1,-1,0,drop->point.x,drop->point.z});
+			return;
+		}
+	}
 	if (!patrolOrder && focus<0 && structure<0 && std::ranges::any_of(mission.roster,[](const auto& u){
 		return u.selected && u.Alive() && u.tank && u.tank->Collector();
 	}))
@@ -1110,6 +1119,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 			Submit({Action::Escort,ally});
 		else if (const int enemy = Pick(mouse,1); enemy>=0)
 			OrderAt(m.roster[unsigned(enemy)].Position(),enemy);
+		else if (const auto* drop = PickKit(mouse); drop && !patrolOrder) OrderAt(drop->point,-1);
 		else if (onMap) OrderAt(point,-1);
 		return true;
 	}

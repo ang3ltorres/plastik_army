@@ -219,7 +219,7 @@ void Tank::Update(float seconds)
 	}
 	if (reload > 0 && (reload -= seconds) <= 0) { shells = spec.capacity; reload = 0; }
 	previousCooldown = cooldown;
-	cooldown = std::max(0.f, cooldown-seconds);
+	cooldown = std::max(0.f, cooldown-seconds*rates.fire);
 	if (!armor) return;
 	previousPhase = phase;
 	if (Airborne())
@@ -364,15 +364,15 @@ void Tank::Approach(simplegl::Vec3 goal, float seconds, float floor, bool rearmi
 			const float orbit = rearming ? 8.5f : 14.f;
 			const float desired = bearing + std::clamp(2-distance/orbit,0.f,1.f)*full_turn*.25f;
 			const float turn = std::remainder(desired-path.heading,full_turn);
-			const float step = 2.6f*seconds;
+			const float step = 2.6f*seconds*rates.move;
 			path.heading = std::remainder(path.heading+std::clamp(turn,-step,step),full_turn);
 			const simplegl::Vec3 axis{std::sin(path.heading),0,std::cos(path.heading)};
-			path.position = path.position+axis*(path.speed*seconds);
+			path.position = path.position+axis*(path.speed*seconds*rates.move);
 		}
 		else
 		{
 			path.target = goal;
-			path.Update(seconds);
+			path.Update(seconds*rates.move);
 		}
 	}
 	// Cruise at the same clearance above a plateau and the valley floor.

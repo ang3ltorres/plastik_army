@@ -92,6 +92,7 @@ void Game::DrawMission(const DrawContext& context)
 {
 	auto& m = mission;
 	DrawCalls(context);
+	map.DrawKits(context,m.drops,m.ticks);
 	std::optional<WallGrid> planned;
 	for (const auto& [id,job] : m.projects)
 	{
@@ -1157,6 +1158,7 @@ void Game::DrawPanel(const DrawContext& context)
 	else if (DebugAllowed()) std::snprintf(buf,sizeof buf,"%d/%d   /   %s",army.strength,Mission::teamSize,DebugMenu::rates[debug.speed].label);
 	else std::snprintf(buf,sizeof buf,"%d/%d   /   %d %s",army.strength,Mission::teamSize,army.kills,knockout);
 	text(width-79,29,buf);
+	DrawSupplies();
 	if (!m.Observing() && army.sargeWait>0 && m.noticeTime<=0 && m.phase==Phase::Live)
 	{
 		std::snprintf(buf,sizeof buf,"Sarge returns in %ds",int(std::ceil(army.sargeWait)));
