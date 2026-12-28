@@ -1142,3 +1142,9 @@ All 179 Release cases passed. The independent moving-target check with a hold or
 The local PC manual's pregame color choice fits solo Conquest. The briefing now assigns a command team while the match seed assigns the four starts. Checkpoint format 3 remembers the initial choice, so switching to a different team in debug still replays from the same opening.
 
 Verified all four hotkeys, mouse selection, visible HQ ownership, Sarge possession, AI participation, loaded orders and five more simulated seconds for Green, Blue and a Gray sandbox that changed to Tan. A muted X11 game selected Gray on Hose, saved in first person, restored from the pause panel and continued from the briefing after a disconnect. Rechecked randomized starts, shared seats, both larger maps and debug switching.
+
+## 2026-12-28 · Battle debrief
+
+Replaced the click-anywhere restart overlay with a team comparison, three inspectable graphs and explicit buttons. Enter starts a fresh solo game with the same map, difficulty and color. The host can return to Multiplayer. Clients can disconnect. The report captures its own small sample series, including during replay.
+
+Watched the end of a four-AI Very Hard Hill game at tick 53,493 with 180 samples. Blue won after Tan, Gray and Green lost their HQs. Checked a second renderer run with the pointer over all three curves. An early Tan defeat showed an artificial slope from the start to the last tick. The graph now drops vertically at elimination. Two separate X11 games went through defeat, graph inspection, a live rematch, another defeat and back to the briefing. Verified `core`, `conquest`, `draw`, `debrief` and identical graph samples after restoring all three checkpoint cases.

@@ -1357,31 +1357,6 @@ void Game::DrawPanel(const DrawContext& context)
 		title(mid,300,buf,gold);
 	}
 	else if (pauseOpen) DrawPause();
-	else if (m.Finished())
-	{
-		rect(0,0,width,640,{9,15,24,147});
-		rect(mid-310,143,620,354,ink);
-		rect(mid-310,143,620,5,gold);
-		title(mid,164,m.Observing() ? "MATCH OVER" : m.phase==Phase::Victory ? "VICTORY" : m.phase==Phase::Defeat ? "DEFEAT" : "DRAW",gold);
-		const int survivors = int(std::ranges::count(m.armies,false,&Force::eliminated));
-		if (survivors==1)
-			for (unsigned i=0;i<m.armies.size();++i)
-				if (!m.armies[i].eliminated)
-				{
-					std::snprintf(buf,sizeof buf,"%s controls the yard",teams[i]);
-					title(mid,218,buf,colors[i]);
-				}
-		if (survivors!=1) title(mid,218,survivors ? "Your HQ was destroyed" : "All HQs destroyed",paper);
-		std::snprintf(buf,sizeof buf,"Time %d:%02d   /   %d %s trained",elapsed/60,elapsed%60,
-			army.trained,army.trained==1 ? "unit" : "units");
-		text(mid,268,buf,paper);
-		std::snprintf(buf,sizeof buf,"%d %s   /   %d PLASTIK   %d energy delivered   /   %d recycled",
-			army.kills,knockout,army.delivered,army.deliveredEnergy,army.recycled);
-		text(mid,314,buf,lime);
-		rect(mid-195,429,390,44,lime);
-		text(mid,439,multiplayer.Client() ? "Esc   /   Disconnect" : multiplayer.Online() ? "Enter   /   Multiplayer" :
-			"Enter   /   Play again",ink);
-	}
 	renderer.reset_view();
 }
 

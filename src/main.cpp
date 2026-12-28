@@ -39,9 +39,7 @@ int main(int argc, char** argv)
 			}
 			game.Run();
 			if (!game.restart && !game.disconnect) break;
-			const bool network = game.restart && session.multiplayer.Online();
-			session.ResetLobby();
-			if (network) session.Show(GameSession::Page::Network);
+			session.ResetLobby(game.restart);
 		}
 	}
 	catch (const std::exception& error)

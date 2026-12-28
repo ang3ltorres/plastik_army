@@ -69,7 +69,7 @@ Use the gameplay checks below for queue cancellation, damage, interrupted constr
 
 ## Simulation
 
-The `all` run covers 180 cases. The harness links a replacement main against the actual game objects in a Unix Makefiles build. It requires a working OpenGL ES display. On a headless Debian desktop the following commands use Mesa and Xvfb. Assertions stay enabled in the harness for Release runs too.
+The `all` run covers 181 cases. The harness links a replacement main against the actual game objects in a Unix Makefiles build. It requires a working OpenGL ES display. On a headless Debian desktop the following commands use Mesa and Xvfb. Assertions stay enabled in the harness for Release runs too.
 
 ```sh
 export SDL_VIDEO_DRIVER=x11 LP_NUM_THREADS=2
@@ -139,6 +139,7 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | clinic | Check infantry health and vehicle armor on ticks 179, 180, 359 and 360 |
 | speed | All seven F6 speeds over 60 input frames each, pausing between ticks, shortcut limits, possession, HUD rendering, normal mode and the host and join restrictions |
 | crew, shop, manual, sights, defenses, arsenal | Deployment, boarding, sight alignment, automatic and manual defenses, weapons and flight |
+| debrief | Eight hours of graph samples, an early defeat, tab clicks, inspection, rematch, return to briefing, disconnect and exit |
 | closein | A short-range attacker closes the last gap at a barracks, a double line of tanks keeps firing and the rear infantry pass it to engage a moving target |
 | muster | Ctrl-click an on-screen role, extend across vehicles, preserve an overflow selection, double-tap a squad to frame it and cycle a larger group |
 | ranks, armoredcolumn | Verify unique open footprints on 480 mixed-squad orders per map, bring a 32-tank and 32-jeep column to rest on Test Range and redirect a helicopter from the rim |
@@ -314,7 +315,7 @@ Run `waypoints` and `flightplan`. Try Shift-right-clicks on the minimap and in t
 
 ## Solo saves
 
-Run `savegame`, `colorsave` and `sandboxsave` via the [simulation harness](#simulation). They start as Green, Blue and Gray, visit every briefing color key and redirect SDL preferences to temporary directories. They exercise a live shot at the save tick, possession, groups, a second save after continuing, factory selection, truncated and damaged data, a changed protocol and cross-mode rejection. The sandbox also switches teams, grants resources and deploys troops, a Jeep, a Super Barracks, a wall, a door and a wire run. An idle blocker holds its lane while selected and yields after deselection, including on replay.
+Run `savegame`, `colorsave` and `sandboxsave` via the [simulation harness](#simulation). They start as Green, Blue and Gray, visit every briefing color key and redirect SDL preferences to temporary directories. They compare the report samples after restoration and exercise a live shot at the save tick, possession, groups, a second save after continuing, factory selection, truncated and damaged data, a changed protocol and cross-mode rejection. The sandbox also switches teams, grants resources and deploys troops, a Jeep, a Super Barracks, a wall, a door and a wire run. An idle blocker holds its lane while selected and yields after deselection, including on replay.
 
 Use `XDG_DATA_HOME="$(mktemp -d)" ./build/plastik_army --mute` for a disposable profile. Press C, move, save with F9 and return with Tab. Open Esc and click Load. Resume with Esc and verify the first-person view. Save from the pause panel, disconnect and click Continue. For a long match, cancel during the load bar and retry. The normal path is `$XDG_DATA_HOME/PlastikArmy/Conquest/quick.sav` with a fallback under `~/.local/share`. The debug profile uses `debug.sav`. Never use a player's real slot for automated testing.
 

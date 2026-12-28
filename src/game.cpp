@@ -43,6 +43,7 @@ Game::Game(GameSession& host) :
 		for (auto& unit : mission.roster) unit.selected = false;
 		SelectGroup(1,false);
 	}
+	debrief.Record(mission);
 	strategy.extent = map.yard.extent;
 	strategy.field = &map.yard.field;
 	// Empty voice pools make Play a no-op. Never open a device on test runs.
@@ -290,9 +291,13 @@ void Game::Draw()
 	renderer.begin(background);
 	const auto size = renderer.framebuffer_size();
 	const float density = float(size.height)/640;
-	label.Resize(renderer,density);
-	hud_font.Resize(renderer,density);
-	small.Resize(renderer,density);
+	const bool results = mission.Finished() && !Replaying();
+	if (!results)
+	{
+		label.Resize(renderer,density);
+		hud_font.Resize(renderer,density);
+		small.Resize(renderer,density);
+	}
 	const float aspect = static_cast<float>(size.width) / static_cast<float>(size.height);
 
 	const bool optic = !flying && UsingOptic();
@@ -347,6 +352,7 @@ void Game::Draw()
 			player.rank,player.shotAge,SoldierAnimation::View::FirstPerson);
 		player.DrawFirstPerson(map.soldier,renderer,scene,aspect,aiming,interpolation);
 	}
-	if (!flying) DrawPanel(context);
+	if (results) debrief.Draw(*this);
+	else if (!flying) DrawPanel(context);
 	renderer.end();
 }

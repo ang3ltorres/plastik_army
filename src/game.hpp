@@ -5,6 +5,7 @@
 #include "camera.hpp"
 #include "checkpoint.hpp"
 #include "debug_menu.hpp"
+#include "debrief.hpp"
 #include "map.hpp"
 #include "minimap.hpp"
 #include "mission.hpp"
@@ -36,7 +37,7 @@ struct GameSession
 	int port = MultiplayerOptions{}.port;
 	std::string address, error;
 	Uint64 joinDeadline{};
-	void ResetLobby();
+	void ResetLobby(bool rematch = false);
 	void Show(Page next);
 	bool Choose();
 	bool Menu();
@@ -66,6 +67,7 @@ public:
 	void OpenPause();
 	void PauseEvent(const SDL_Event& event);
 	void DrawPause();
+	Debrief debrief;
 	void LoadAudio(simplegl::AudioEngine& audio);
 	void ApplyVolume();
 	bool pauseOpen{}, blockFire{}, disconnect{}, exitRequested{};

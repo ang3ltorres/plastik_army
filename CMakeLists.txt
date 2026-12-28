@@ -61,6 +61,7 @@ add_executable(plastik_army
     src/radio.cpp
     src/radio_view.cpp
     src/panel.cpp
+    src/debrief.cpp
     src/minimap.cpp
     src/armymen.cpp
     src/first_person.cpp

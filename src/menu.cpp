@@ -50,14 +50,21 @@ void GameSession::Show(Page next)
 	if (page==Page::Join) SDL_StartTextInput(window);
 }
 
-void GameSession::ResetLobby()
+void GameSession::ResetLobby(bool rematch)
 {
+	const bool network = multiplayer.Online();
 	SDL_SetWindowRelativeMouseMode(window,false);
 	multiplayer = Multiplayer({});
 	coop = launch = false;
 	slot = 0;
 	joinDeadline = 0;
-	Show(Page::Briefing);
+	Show(rematch && network ? Page::Network : Page::Briefing);
+	if (rematch && !network)
+	{
+		// Keep the solo settings, with a new seed and four shuffled starts.
+		launch = true;
+		DrawMenu();
+	}
 }
 
 bool GameSession::Choose()

@@ -751,6 +751,84 @@ static void Muster(Game& game)
 	game.Draw();
 }
 
+static void Results(Game& game)
+{
+	auto& report = game.debrief;
+	auto& m = game.mission;
+	assert(report.samples.size()==1 && report.samples.front().tick==0);
+	// Long matches thin their graph without touching the simulation.
+	Debrief longGame;
+	for (int i=0;i<=5760;++i)
+	{
+		m.ticks = i*300;
+		longGame.Record(m);
+		assert(longGame.samples.size()<=512 && longGame.samples.front().tick==0);
+	}
+	assert(longGame.interval>300);
+	m.ticks = 0;
+	m.participants = 1;
+	Advance(game,615);
+	assert(report.samples.size()==3 && report.samples.back().tick==600);
+	m.DamageBuilding(m.armies[0].Headquarters().building,999);
+	game.MissionStep(1.f/60);
+	assert(m.phase==Mission::Phase::Defeat && report.lostAt[0]==616 && report.samples.back().tick==616);
+	assert(report.samples.back().values[Debrief::Strength][0]==0);
+	const auto endState = Multiplayer::Checksum(game);
+	const auto mouse = [&](int x,int y, bool hover = false) {
+		int w,h;
+		SDL_GetWindowSize(game.window,&w,&h);
+		const float scale = std::min(float(w)/776,float(h)/640);
+		SDL_Event event{};
+		if (hover)
+		{
+			event.type = SDL_EVENT_MOUSE_MOTION;
+			event.motion.x = float(w)/2+float(x)*scale;
+			event.motion.y = float(h)/2+float(y-320)*scale;
+		}
+		else
+		{
+			event.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+			event.button.button = SDL_BUTTON_LEFT;
+			event.button.x = float(w)/2+float(x)*scale;
+			event.button.y = float(h)/2+float(y-320)*scale;
+		}
+		assert(game.MissionEvent(event));
+	};
+	game.Draw();
+	mouse(0,187);
+	assert(!game.restart && !game.disconnect && !game.exitRequested);
+	mouse(0,322);
+	assert(report.metric==Debrief::Plastik);
+	mouse(25,397,true);
+	assert(report.inspected==1);
+	game.Draw();
+	mouse(234,322);
+	assert(report.metric==Debrief::Energy && report.inspected==-1);
+	game.Draw();
+	assert(Multiplayer::Checksum(game)==endState);
+	mouse(235,550);
+	assert(game.exitRequested);
+	game.exitRequested = false;
+	mouse(0,550);
+	assert(game.disconnect);
+	game.disconnect = false;
+	// A client leaves the session without becoming a host.
+	game.multiplayer.mode = Multiplayer::Mode::Join;
+	mouse(-236,550);
+	assert(!game.restart && game.disconnect);
+	game.multiplayer.mode = Multiplayer::Mode::Offline;
+	game.disconnect = false;
+	mouse(-236,550);
+	assert(game.restart && !game.disconnect);
+	auto& session = game.session;
+	const auto map = session.level;
+	const auto setting = session.difficulty;
+	const auto team = session.startingTeam;
+	session.ResetLobby(game.restart);
+	assert(session.launch && session.Menu() && session.level==map && session.difficulty==setting &&
+		session.startingTeam==team && !session.multiplayer.started);
+}
+
 bool FieldCheck(Game& game, std::string_view name)
 {
 	if (name=="drops") DropSites(game);
@@ -761,6 +839,7 @@ bool FieldCheck(Game& game, std::string_view name)
 	else if (name=="ranks") Ranks(game);
 	else if (name=="muster") Muster(game);
 	else if (name=="closein") CloseIn(game);
+	else if (name=="debrief") Results(game);
 	else if (name=="armoredcolumn") ArmoredColumn(game);
 	else if (name=="waypoints") Waypoints(game);
 	else if (name=="flightplan") FlightPlan(game);
@@ -790,6 +869,7 @@ bool SaveCheck(std::string_view name)
 	assert(mkdtemp(folder));
 	assert(SDL_setenv_unsafe("XDG_DATA_HOME",folder,1)==0);
 	unsigned state{}, later{}, tick{};
+	std::vector<Debrief::Sample> history;
 	std::size_t count{};
 	{
 		GameSession lobby({},true,sandbox);
@@ -903,6 +983,7 @@ bool SaveCheck(std::string_view name)
 		tick = unsigned(m.ticks);
 		count = game.journal.size();
 		state = Multiplayer::Checksum(game);
+		history = game.debrief.samples;
 		Press(game,SDL_SCANCODE_F9);
 		assert(game.saveNotice=="Mission saved" && !slot.description.empty());
 		assert(slot.Read() && slot.pending->events.size()==count);
@@ -962,6 +1043,7 @@ bool SaveCheck(std::string_view name)
 		assert(m.Local().team==(sandbox ? Team::Tan : start));
 		assert(!lobby.save.pending && game.pauseOpen && unsigned(m.ticks)==tick);
 		assert(Multiplayer::Checksum(game)==state && game.journal.size()==count);
+		assert(game.debrief.samples==history);
 		assert(m.Local().controlled==game.First() && m.Local().trigger);
 		assert(!game.minimap.enabled && std::abs(game.strategy.center.x-25)<.001f);
 		assert(m.roster[unsigned(game.First())].groups&16);

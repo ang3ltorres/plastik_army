@@ -775,9 +775,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 	}
 	if (m.Finished())
 	{
-		if (code==SDL_SCANCODE_ESCAPE) { disconnect = true; return true; }
-		if (!multiplayer.Client() && (code==SDL_SCANCODE_RETURN || (click && event.button.button==SDL_BUTTON_LEFT)))
-			restart = true;
+		debrief.Handle(*this,event);
 		return true;
 	}
 	if (key && DebugAllowed())
@@ -1336,6 +1334,8 @@ void Game::MissionStep(float dt)
 		PlayImpact(impact);
 	}
 	m.Tick(dt);
+	debrief.Record(m);
+	if (m.Finished()) pauseOpen = false;
 	for (const auto& blow : m.blows)
 	{
 		const int side = blow.victim>=0 ? blow.victim/Mission::teamSize : m.buildings[unsigned(blow.barrier)].side;

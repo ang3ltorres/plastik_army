@@ -290,6 +290,10 @@ The RTS converter reads the team-paint flag from each source material. Mixed mes
 - `world.cpp` handles team tint. `sfx.cpp` applies distance, direction and cover filtering and handles order acknowledgments.
 - `--mute` skips the audio device. Effects and sound choices must never change the gameplay random sequence. Attack warnings are local. HQ reports take priority over ordinary buildings and supply units. F2 (F7 in debug mode) can revisit the last position after the warning fades.
 
+## Match report
+
+`Debrief::Record` samples all four army sizes and bank balances at the opening, every 300 ticks and the end. Each elimination also records its exact tick. The interval doubles when the series reaches 512 samples, preserving the initial point. The full series uses about 26 KiB. The report is visible only after gameplay ends. It is rebuilt by ordinary replay during a load or late join. Neither the journal nor the LAN packets carry graph data. Solo rematches create a new world and seed with the current settings. LAN hosts return to the network menu.
+
 ## Solo checkpoints
 
 `Game::Submit` journals validated offline orders immediately before executing them. The debug palette also records team changes, grants, snapped positions and drag endpoints. Replaying those edits reuses the ordinary deployment and construction checks. LAN continues to own its independent host-ordered history. Solo files contain no pointers or copied Jolt objects.
