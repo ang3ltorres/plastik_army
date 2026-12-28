@@ -12,7 +12,6 @@
 #include <stdexcept>
 
 using Event = simplegl::NetworkEvent;
-static constexpr unsigned protocol = 0x434e514f;
 static constexpr unsigned maxTick = std::numeric_limits<int>::max()-60*60;
 
 // Same-build Linux LAN. Fixed-width, padding-free records, never pointers,
@@ -213,7 +212,7 @@ void Multiplayer::Publish(const GameSession& session, unsigned cursorTick)
 
 // Check simulation state periodically so incompatible physics builds fail
 // visibly instead of silently playing two different matches.
-static unsigned Checksum(const Game& game)
+unsigned Multiplayer::Checksum(const Game& game)
 {
 	const auto& m = game.mission;
 	unsigned sum = 2166136261u;

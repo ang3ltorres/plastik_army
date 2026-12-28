@@ -551,6 +551,7 @@ int main(int argc,char** argv)
 		lan.seed = range ? 100 : std::getenv("PLASTIK_TEST_AI") ? 731 : 6;
 	}
 	Game game(session);
+	assert(!game.Save() && !game.Load() && !session.save.pending);
 	if (lan.Client()) game.Start(lan.seed);
 	auto& m = game.mission;
 	// Fill a remote player's roster on every peer. A real LAN order must
@@ -756,5 +757,6 @@ int main(int argc,char** argv)
 			lan.Poll(game.session,&m);
 			SDL_Delay(3);
 		}
+	assert(game.journal.empty());
 	std::printf("slot %u passed %d ticks\n",m.localSlot+1,m.ticks);
 }

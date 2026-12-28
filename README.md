@@ -28,6 +28,8 @@ A clean checkout without `assets/` builds the executable and supports `--help`.
 To play, configure again with `-DPLASTIK_ASSET_DIR=/path/to/private/assets`
 and rebuild. See [local media setup](docs/TESTING.md#local-prototype-media).
 
+In single player, **F9** saves and **F10** returns to that save. You can also click **Continue** on the home screen. A restored match opens paused. Long battles take time to replay. [Save details](docs/GAME_DESIGN.md#saving-a-mission)
+
 For single-player debugging, launch `./build/plastik_army --debug`. Press **F1** for Green, **F2** for Tan, **F3** for Blue, **F4** for Gray or **F5** to let the AI play all four teams. Switch back at any time while the chosen HQ is standing. In debug mode, **F7** locates the last attack and **F8** toggles the minimap. Debug controls are disabled in Multiplayer.
 
 Press **F6** in command view and click a speed along the bottom of the panel. **−** and **+** (or **=**) step through 0.2×, 0.5×, 1×, 1.5×, 2×, 3× and 5×, including while possessing a unit. The HUD shows the active speed beside KOs. Each new game starts at 1×. LAN games always run at 1×.

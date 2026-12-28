@@ -25,12 +25,18 @@ int main(int argc, char** argv)
 
 	try
 	{
-		GameSession session({},mute);
+		GameSession session({},mute,debugMode);
 		while (session.Menu())
 		{
 			Game game(session);
-			game.mission.debugMode = debugMode && !session.multiplayer.Online();
 			if (!game.Start(session.multiplayer.seed)) break;
+			if (session.save.pending && !game.Restore())
+			{
+				if (game.exitRequested) break;
+				session.ResetLobby();
+				session.error = game.saveNotice;
+				continue;
+			}
 			game.Run();
 			if (!game.restart && !game.disconnect) break;
 			const bool network = game.restart && session.multiplayer.Online();

@@ -16,6 +16,7 @@ endfunction()
 add_executable(plastik_army
     src/main.cpp
     src/game.cpp
+    src/checkpoint.cpp
     src/menu.cpp
     src/hud_font.cpp
     src/sfx.cpp

@@ -1,7 +1,10 @@
 #include "game.hpp"
 #include "plastik.hpp"
 
+#include <SDL3/SDL.h>
 #include <cassert>
+#include <filesystem>
+#include <fstream>
 #include <cmath>
 #include <cstdio>
 #include <string_view>
@@ -409,5 +412,179 @@ bool FieldCheck(Game& game, std::string_view name)
 	else if (name=="runners") Runners(game);
 	else return false;
 	std::printf("Field exercise %s passed.\n",name.data());
+	return true;
+}
+
+static void Press(Game& game, SDL_Scancode key)
+{
+	SDL_Event event{};
+	event.type = SDL_EVENT_KEY_DOWN;
+	event.key.scancode = key;
+	assert(game.MissionEvent(event));
+}
+
+// Exercise both slots in a disposable directory, including a load from a
+// newly constructed lobby. Never write the actual player's files.
+bool SaveCheck(std::string_view name)
+{
+	if (name!="savegame" && name!="sandboxsave") return false;
+	const bool sandbox = name=="sandboxsave";
+	char folder[] = "/tmp/plastik-checkpoint-XXXXXX";
+	assert(mkdtemp(folder));
+	assert(SDL_setenv_unsafe("XDG_DATA_HOME",folder,1)==0);
+	unsigned state{}, later{}, tick{};
+	std::size_t count{};
+	{
+		GameSession lobby({},true,sandbox);
+		lobby.level = sandbox ? Battlefield::Range : Battlefield::Hose;
+		lobby.difficulty = Difficulty::Hard;
+		lobby.multiplayer.seed = 100;
+		Game game(lobby);
+		assert(game.Start(100));
+		auto& m = game.mission;
+		auto& slot = lobby.save;
+		assert(slot.path.starts_with(folder) && slot.description.empty());
+		assert(!game.Load() && !game.disconnect);
+		if (sandbox)
+		{
+			Press(game,SDL_SCANCODE_F5);
+			assert(m.Observing());
+			Advance(game,120);
+			Press(game,SDL_SCANCODE_F2);
+			assert(!m.Observing() && m.Side()==1);
+			game.Grant(1,false);
+			game.Grant(1,true);
+			game.debug.open = true;
+			game.debug.speed = 6;
+			game.debug.tab = DebugMenu::Tab::Buildings;
+			game.debug.index = 1;
+			game.DebugSpawn({0,0,120});
+			game.debug.index = 11;
+			game.wallStart = Snap({-12,0,160},Structure::Wall);
+			game.DebugSpawn({12,0,160});
+			game.wallStart.reset();
+			game.debug.index = 12;
+			game.DebugSpawn({0,0,160});
+			game.debug.index = 14;
+			game.wallStart = Snap({-45,0,135},Structure::WirePost);
+			game.DebugSpawn({-28,0,152});
+			game.wallStart.reset();
+			game.debug.tab = DebugMenu::Tab::Fleet;
+			game.debug.index = unsigned(VehicleKind::Jeep);
+			game.DebugSpawn({20,0,120});
+			game.debug.tab = DebugMenu::Tab::Troops;
+			game.debug.index = 0;
+			game.DebugSpawn({-20,0,120});
+			assert(game.journal.size()==10);
+			game.debug.open = false;
+		}
+		const int first = game.First();
+		game.SelectGroup(0,false);
+		game.SelectGroup(16,true);
+		assert(m.roster[unsigned(first)].groups&16);
+		game.Submit({Action::Train,int(VehicleKind::Bulldozer),int(m.armies[m.Side()].Headquarters().building)});
+		const auto p = m.map.Home(m.Side())*.72f;
+		game.Submit({Action::AttackMove,-1,-1,{},p.x,p.z});
+		Advance(game,1200);
+		game.Submit({Action::Take,first});
+		assert(m.Local().controlled==first);
+		game.Submit({Action::Input,Player::ForwardKey,-1,{},.35f,.05f});
+		Advance(game,30);
+		game.Submit({Action::Shoot});
+		game.minimap.enabled = false;
+		game.strategy.center = {25,0,-26};
+		game.strategy.Orbit(.25f,.05f);
+		tick = unsigned(m.ticks);
+		count = game.journal.size();
+		state = Multiplayer::Checksum(game);
+		Press(game,SDL_SCANCODE_F9);
+		assert(game.saveNotice=="Mission saved" && !slot.description.empty());
+		assert(slot.Read() && slot.pending->events.size()==count);
+		const auto size = std::filesystem::file_size(slot.path);
+		assert(size==sizeof(Checkpoint::Header)+sizeof(SoloEvent)*count);
+		slot.pending.reset();
+		Advance(game,300);
+		later = Multiplayer::Checksum(game);
+		assert(state!=later);
+
+		// Physical truncation, a changed protocol, a bad payload and
+		// the other debug setting must all leave the live match alone.
+		std::ifstream input(slot.path,std::ios::binary);
+		std::string bytes(size,' ');
+		assert(input.read(bytes.data(),std::streamsize(size)));
+		input.close();
+		const auto replace = [&](const std::string& contents) {
+			std::ofstream out(slot.path,std::ios::binary);
+			out.write(contents.data(),std::streamsize(contents.size()));
+			assert(out);
+		};
+		auto damaged = bytes;
+		damaged.back() ^= 1;
+		auto old = bytes;
+		old[offsetof(Checkpoint::Header,rules)] ^= 1;
+		for (const auto& bad : {old,damaged,bytes.substr(0,size-1),bytes.substr(0,12)})
+		{
+			replace(bad);
+			Press(game,SDL_SCANCODE_F10);
+			assert(!game.disconnect && !slot.pending && Multiplayer::Checksum(game)==later);
+		}
+		replace(bytes);
+		SaveSlot wrong(!sandbox);
+		assert(wrong.path!=slot.path);
+		wrong.path = slot.path;
+		assert(!wrong.Read());
+		Press(game,SDL_SCANCODE_F10);
+		assert(game.disconnect && slot.pending);
+		lobby.ResetLobby();
+		assert(lobby.Menu() && lobby.multiplayer.seed==100 && lobby.difficulty==Difficulty::Hard);
+	}
+
+	{
+		GameSession lobby({},true,sandbox);
+		assert(!lobby.save.description.empty() && !lobby.save.pending);
+		SDL_Event key{};
+		key.type = SDL_EVENT_KEY_DOWN;
+		key.key.scancode = SDL_SCANCODE_F10;
+		assert(lobby.MenuEvent(key) && lobby.save.pending);
+		assert(lobby.Menu() && lobby.multiplayer.seed==100 && lobby.difficulty==Difficulty::Hard);
+		Game game(lobby);
+		auto& m = game.mission;
+		assert(game.Start(100) && game.Restore());
+		assert(!lobby.save.pending && game.pauseOpen && unsigned(m.ticks)==tick);
+		assert(Multiplayer::Checksum(game)==state && game.journal.size()==count);
+		assert(m.Local().controlled==game.First() && m.Local().trigger);
+		assert(!game.minimap.enabled && std::abs(game.strategy.center.x-25)<.001f);
+		assert(m.roster[unsigned(game.First())].groups&16);
+		assert(game.GameSpeed()==(sandbox ? 5. : 1.));
+		Press(game,SDL_SCANCODE_ESCAPE);
+		Advance(game,300);
+		assert(Multiplayer::Checksum(game)==later);
+		game.Submit({Action::Release});
+		game.factories.push_back(&m.armies[m.Side()].Headquarters());
+		Press(game,SDL_SCANCODE_ESCAPE);
+		assert(game.pauseOpen && game.Save());
+		assert(lobby.save.Read() && lobby.save.pending->factories.size()==1);
+		lobby.ResetLobby();
+		assert(lobby.Menu());
+		{
+			auto next = std::make_unique<Game>(lobby);
+			assert(next->Start(100) && next->Restore() && next->factories.size()==1);
+			assert(next->factories.front()==&next->mission.armies[m.Side()].Headquarters());
+			assert(Multiplayer::Checksum(*next)==Multiplayer::Checksum(game));
+		}
+		// Back out of the loading screen. The file is still available
+		// and the next trip through the lobby must wait for input.
+		assert(lobby.LoadCheckpoint());
+		auto abort = std::make_unique<Game>(lobby);
+		assert(abort->Start(100));
+		key.key.scancode = SDL_SCANCODE_ESCAPE;
+		assert(SDL_PushEvent(&key));
+		assert(!abort->Restore() && !abort->restoring && !abort->exitRequested);
+		assert(abort->saveNotice.empty() && !lobby.save.pending);
+		lobby.ResetLobby();
+		assert(!lobby.launch && lobby.save.Read());
+	}
+	std::filesystem::remove_all(folder);
+	std::printf("Restored %zu orders at tick %u and matched the following 300 ticks.\n",count,tick);
 	return true;
 }

@@ -229,6 +229,9 @@ void Game::DebugSpawn(Vec3 point)
 	{
 		const auto plan = PlacementPlan(point);
 		if (const auto* reason = m.InstantBuildError(plan)) { m.Notify(reason); return; }
+		const auto end = wallStart ? Snap(point,plan.type) : plan.point;
+		const auto start = wallStart.value_or(end);
+		RecordEdit({SandboxEdit::Building,plan.side,debug.index,rotation,unsigned(bool(wallStart)),end.x,end.z,start.x,start.z});
 		for (unsigned i=0;i<plan.sections;++i)
 			m.Construct(plan.side,plan.type,plan.Section(map,i),plan.turns);
 		if (debug.Card().upgraded)
@@ -249,6 +252,7 @@ void Game::DebugSpawn(Vec3 point)
 		m.Notify("Choose clear ground");
 		return;
 	}
+	RecordEdit({order.vehicle ? SandboxEdit::Vehicle : SandboxEdit::Soldier,debug.side,debug.index,0,0,at.x,at.z});
 	m.Deploy(debug.side,order,at,at);
 }
 
@@ -526,9 +530,7 @@ void Game::DebugClick(bool pressed, bool right)
 	else if (mouse.y>=461 && mouse.y<498 && !mission.armies[debug.side].eliminated)
 	{
 		const bool power = x>=DebugMenu::width/2;
-		auto& army = mission.armies[debug.side];
-		(power ? army.energy : army.plastik) += 500;
-		mission.Notify(power ? "Team supplied   /   +500 energy" : "Team supplied   /   +500 PLASTIK");
+		Grant(debug.side,power);
 	}
 	else
 	{
@@ -696,8 +698,15 @@ bool Game::MissionEvent(const SDL_Event& event)
 		return false;
 	if (DebugAllowed() && !m.Finished() && code>=SDL_SCANCODE_F1 && code<=SDL_SCANCODE_F5)
 	{
-		SwitchTeam(unsigned(code-SDL_SCANCODE_F1));
+		const unsigned side = unsigned(code-SDL_SCANCODE_F1);
+		RecordEdit({SandboxEdit::Team,side});
+		SwitchTeam(side);
 		return true;
+	}
+	if (!multiplayer.Online())
+	{
+		if (code==SDL_SCANCODE_F9 && !m.Finished()) { Save(); return true; }
+		if (code==SDL_SCANCODE_F10) { Load(); return true; }
 	}
 	if (pauseOpen)
 	{

@@ -14,6 +14,7 @@
 void ClickBlueprint(Game& game, Structure type);
 bool YardCheck(Game& game, std::string_view name);
 bool FieldCheck(Game& game, std::string_view name);
+bool SaveCheck(std::string_view name);
 bool MeleeCheck(Game& game, std::string_view name);
 bool CommanderCheck(Game& game, std::string_view name);
 bool VisionCheck(Game& game, std::string_view name);
@@ -2204,6 +2205,7 @@ int main(int argc, char** argv)
 		else if (name!="hill") return 2;
 		argc -= 2;
 	}
+	if (argc>1 && SaveCheck(argv[1])) return 0;
 	GameSession session({},true);
 	session.level = level;
 	const std::string_view scenario = argc>1 ? argv[1] : "core";

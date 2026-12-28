@@ -69,7 +69,7 @@ Use the gameplay checks below for queue cancellation, damage, interrupted constr
 
 ## Simulation
 
-The `all` run covers 171 cases. The harness links a replacement main against the actual game objects in a Unix Makefiles build. It requires a working OpenGL ES display. On a headless Debian desktop the following commands use Mesa and Xvfb. Assertions stay enabled in the harness for Release runs too.
+The `all` run covers 173 cases. The harness links a replacement main against the actual game objects in a Unix Makefiles build. It requires a working OpenGL ES display. On a headless Debian desktop the following commands use Mesa and Xvfb. Assertions stay enabled in the harness for Release runs too.
 
 ```sh
 export SDL_VIDEO_DRIVER=x11 LP_NUM_THREADS=2
@@ -304,6 +304,12 @@ The `breachhead` test covers a depleted wave that still has an advantage near a 
 The `advance` check sends a grunt through hidden, visible and lost contacts on Test Range. It exercises the command bar, keys and minimap, preserves the direct movement order, compares an impossible and a reachable grenade throw for Sarge, and checks the bulldozer binding. The eight-peer Range exercise also sends this order to slots 31, 32, 63, 64, 95, 96 and 127 from Tan.
 
 The `march` check runs on Test Range. A jeep and a plane advance with five riflemen. Another rifleman starts 108 m late. After 20 seconds the main group must have moved at least 80 m, with the jeep within 34 m of the middle soldier. A manual order must clear any speed restriction. Follow with `interdict`, `garrison`, `repulse` and `breakthrough` to cover detachments and recalls.
+
+## Solo saves
+
+Run `savegame` and `sandboxsave` via the [simulation harness](#simulation). Both redirect SDL preferences to temporary directories. They exercise a live shot at the save tick, possession, groups, a second save after continuing, factory selection, truncated and damaged data, a changed protocol and cross-mode rejection. The sandbox also switches teams, grants resources and deploys troops, a Jeep, a Super Barracks, a wall, a door and a wire run.
+
+Use `XDG_DATA_HOME="$(mktemp -d)" ./build/plastik_army --mute` for a disposable profile. Press C, move, save with F9 and return with Tab. Open Esc and click Load. Resume with Esc and verify the first-person view. Save from the pause panel, disconnect and click Continue. For a long match, cancel during the load bar and retry. The normal path is `$XDG_DATA_HOME/PlastikArmy/Conquest/quick.sav` with a fallback under `~/.local/share`. The debug profile uses `debug.sav`. Never use a player's real slot for automated testing.
 
 ## Field kits
 

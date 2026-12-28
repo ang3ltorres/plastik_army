@@ -1,6 +1,7 @@
 #include "game.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 
 bool Command::Valid() const
@@ -51,7 +52,11 @@ void Game::Submit(Command command)
 	if (!command.Valid()) return;
 	Acknowledge(command);
 	if (multiplayer.Online()) multiplayer.Submit(command);
-	else Execute(0,command);
+	else
+	{
+		Record({unsigned(mission.ticks),0,std::bit_cast<std::array<unsigned,9>>(command)});
+		Execute(0,command);
+	}
 }
 
 // Share a route only when a unit can walk from its endpoint to its own

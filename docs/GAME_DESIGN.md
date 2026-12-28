@@ -64,12 +64,19 @@ Click an idle Grunt, Sarge or Scorch with their usual weapon to see them acknowl
 | Double click, Tab, C | Possess clicked unit or defense, toggle direct control, take Sarge |
 | Shift + Delete or double-click Melt | Recycle one clear building for half its remaining value. The other half of its PLASTIK stays on the ground. HQ stays protected. |
 | Delete / Supr | Destroy selected units or a single building. Select one building before demolition. Demolishing home HQ eliminates your team |
+| F9, F10 | Save and load a solo match from either camera or the pause menu |
 | F11 | Toggle fullscreen |
 | Esc, F5 | Esc opens or closes the menu. F5 resets from solo pause. LAN keeps running. Choose Disconnect to leave |
 
 Sarge on a human team waits for your orders. Other infantry engage visible enemies on their own. Sarge returns 30 seconds after death if the home HQ is standing. If his usual spot is blocked, he uses a clear HQ exit or waits until one opens. A team can field **128 units** including queued units and a reserved slot for Sarge. An order or a control group can select up to **64 units**. When Q or a unit type key matches more, press the same key again for the rest. Shift-click preserves the other selected units when the squad is full.
 
 An advance across hostile wire can break a post before the squad moves through. Shooting is limited to visible targets. If the wire runs alongside the route, troops can continue past. Select a specific wall with a normal right-click to concentrate fire there.
+
+## Saving a mission
+
+Press **F9** to replace your one quick save. **F10** leaves the current run and loads that slot. The **Continue** card on the home screen and solo map selector shows the saved battlefield, difficulty and match time. You can press **Esc** during reconstruction to go back to the map selector. The save remains intact. The restored mission opens paused, including when you were driving or fighting in first person.
+
+Normal and `--debug` sessions have separate slots. LAN games run continuously and have no save controls. Use the same game build and assets for loading. A save replays your inputs from the start, so a long battle takes longer to load. The progress bar tracks simulated time.
 
 ## Field kits
 

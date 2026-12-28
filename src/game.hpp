@@ -3,6 +3,7 @@
 #include "armymen.hpp"
 #include "assets.hpp"
 #include "camera.hpp"
+#include "checkpoint.hpp"
 #include "debug_menu.hpp"
 #include "map.hpp"
 #include "minimap.hpp"
@@ -26,7 +27,9 @@ struct VolumeSettings
 
 struct GameSession
 {
-	GameSession(const MultiplayerOptions& options, bool muted);
+	GameSession(const MultiplayerOptions& options, bool muted, bool sandbox = false);
+	bool LoadCheckpoint();
+	unsigned loadingTicks{};
 	enum class Page { Main, Network, Join, Briefing };
 	Page page = Page::Main;
 	int choice{};
@@ -38,7 +41,7 @@ struct GameSession
 	bool Choose();
 	bool Menu();
 	bool MenuEvent(const SDL_Event& event);
-	void DrawMenu();
+	void DrawMenu(std::optional<unsigned> loaded = {});
 
 	Multiplayer multiplayer;
 	bool coop, mute;
@@ -51,6 +54,7 @@ struct GameSession
 	SDL_Window* window;
 	const AssetPaths assets;
 	HudFont label, heading;
+	SaveSlot save;
 };
 
 class Game
@@ -77,7 +81,17 @@ public:
 	void ReadInput(bool focused);
 	void Formation(int side, Command command);
 	bool Start(unsigned seed);
-	bool Replaying() const { return unsigned(mission.ticks)<multiplayer.joinTick; }
+	bool Replaying() const { return restoring || unsigned(mission.ticks)<multiplayer.joinTick; }
+	bool restoring{};
+	std::vector<SoloEvent> journal;
+	void Record(SoloEvent event);
+	void RecordEdit(SandboxEdit edit);
+	void ApplyEdit(const SandboxEdit& edit);
+	void Grant(unsigned side, bool energy);
+	bool Save();
+	bool Load();
+	bool Restore();
+	std::string saveNotice;
 	void PlayEvents();
 	void Acknowledge(const Command& command);
 	void PlayImpact(const Impact& impact);

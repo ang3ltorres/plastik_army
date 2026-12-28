@@ -14,13 +14,13 @@
 
 static constexpr double physics_step = 1.0 / simplegl::PhysicsWorld::ticks_per_second;
 
-GameSession::GameSession(const MultiplayerOptions& options, bool muted) :
+GameSession::GameSession(const MultiplayerOptions& options, bool muted, bool sandbox) :
 	multiplayer(options), coop(options.coop), mute(muted),
 	renderer({.title = "Plastik Army", .size = {960, 640}, .batch_capacity = 1024, .depth_buffer = true}),
 	window(SDL_GetWindowFromID(renderer.window_id())),
 	assets(std::string(SDL_GetBasePath())+"assets/"),
 	label{assets.fonts,19,1,{},{}},
-	heading{assets.fonts,28,1,{},{}}
+	heading{assets.fonts,28,1,{},{}}, save(sandbox)
 {
 	if (multiplayer.Online()) page = Page::Briefing;
 	SDL_SetWindowRelativeMouseMode(window,false);
@@ -34,6 +34,7 @@ Game::Game(GameSession& host) :
 	label(host.label), hud_font(host.heading), small{host.assets.fonts,15,1,{},{}}, window(host.window)
 {
 	mission.difficulty = host.difficulty;
+	mission.debugMode = host.save.debug && !multiplayer.Online();
 	mission.ConfigureTeams(host.coop);
 	mission.localSlot = host.slot;
 	if (host.slot)
@@ -89,7 +90,11 @@ bool Game::PollEvents()
 	{
 		if (Replaying() && event.type!=SDL_EVENT_QUIT && event.type!=SDL_EVENT_WINDOW_CLOSE_REQUESTED &&
 			!(event.type==SDL_EVENT_KEY_DOWN && event.key.scancode==SDL_SCANCODE_ESCAPE)) continue;
-		if (MissionEvent(event)) continue;
+		if (MissionEvent(event))
+		{
+			if (disconnect || exitRequested || restart) break;
+			continue;
+		}
 		switch (event.type)
 		{
 		case SDL_EVENT_QUIT:

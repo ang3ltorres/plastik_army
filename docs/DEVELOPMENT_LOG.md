@@ -1092,3 +1092,13 @@ Normal and stronger commanders can press on with less than half a wave left when
 Tried three other ways to reduce late stalemates. Ignoring all posts as strategic targets reduced successful attacks. Reserving the next delivery for more hardware after every failure cost too much at the creek. Dispatching reserves in pairs helped some shorter battles but six of 21 four-AI matches finished in 25 minutes with it, compared with ten without. Kept the existing reserve policy. The comparisons include the original nine scenarios plus Normal 211 and 145, Hard 862 and Very hard 672 on all maps. Only one of the eight Test Range matches finished within the cutoff with the retained approach. It remains the long-distance stress map.
 
 GCC Release passed all 171 checks. The five loopback tests passed with protocol `0x434e514f`, including late joins ending at ticks 32,738 and 47,598.
+
+## 2026-12-28 · Return to a solo match
+
+The supplied PC manual lists F9 and F10 on page 9. Added local quick save and load with those controls, a Continue card on the home and map screens, separate debug and ordinary slots, atomic file replacement and a cancellable restore. Resume opens paused. The harness creates disposable profiles.
+
+Saved at two minutes with 4,683 orders, including mouse aim and movement, on all three maps. Each file used 207,176 bytes. In three separate four-AI runs the 12-minute save restored tick 43,200 and matched the original through tick 50,400. Reconstructing the three long games concurrently under Xvfb took 14.5 s on Hill, 15.5 s on Hose and 19.1 s on Range, plus about 1.1 s each for world setup. Save size tracks input count. Restore time tracks the cost of simulating the battle.
+
+Inspected the pause buttons, progress bar and Continue cards in hidden GLES captures. A separate muted X11 run saved Sarge from first person, returned to command, restored from the pause button, saved from command view and continued after disconnecting. The sandbox test also rebuilds a drag of wall segments, a door and diagonal wire. All 173 GCC Release cases passed.
+
+Both restore tests also passed an SDL cancellation and retry. The five LAN exercises passed with local saves disabled and empty solo journals on all peers.
