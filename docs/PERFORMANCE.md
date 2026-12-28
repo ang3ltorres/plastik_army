@@ -268,3 +268,9 @@ Run a muted Release game at 1280 × 720 on Test Range. Pause after 60 ticks. In 
 | Waiting for an SDL event | 0.036% | 0.029% | 0.029% |
 
 These values cover the idle game process on the local RX 5500 XT. Moving the pointer or adjusting a slider still requests a frame. For a second check under Xvfb and three llvmpipe threads, the five-second pause dropped from 233.8% to less than one measured process clock tick. LAN keeps pumping network traffic and simulation during its menu.
+
+## Formation spacing on 28 December 2026
+
+On open Test Range, an order from a group of 32 tanks and 32 jeeps put the farthest member 221 m from the click. The group's destination averaged 115 m off target. The new ranks brought these figures to 71 m and 0.3 m. Within 40 seconds 64 vehicles had arrived, up from 56. For 64 infantry, the maximum distance fell from 44 to 17 m. The `armoredcolumn` check exercises the full march.
+
+A separate local probe generated 1,000 orders across each map at each of 0, 16, 32 and 64 tanks, filling the rest of the 64 slots with infantry. A small bounded search left overlapping destinations on 338 out of 1,000 full-tank clicks on Hose. A wider search fixed that but took 147 µs at the median and 758 µs at p99. Reserving footprints in temporary grid memory avoided all overlaps in 12,000 clicks. With GCC -O2 for the formation file, the all-tank Hose case took 72 µs at the median and 406 µs at p99. These are order planning times, excluding the following simulation ticks. A blocked ford can still spread a large formation further than open ground.

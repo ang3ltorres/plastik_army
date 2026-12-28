@@ -882,12 +882,14 @@ void Mission::Act(int index, Targets& targets)
 		const float radius = !tank ? 1.6f : tank->kind==VehicleKind::Plane ? 17.f : 3.f;
 		const unsigned pass = Access(unit.team);
 		const auto& grid = tank ? tracks : map.navigation;
-		if (grid.Blocked(unsigned(grid.Index(order.goal)),pass)) order.goal = Ground(order.goal,tank!=nullptr,pass);
+		const bool flying = tank && tank->Airborne();
+		if (!flying && grid.Blocked(unsigned(grid.Index(order.goal)),pass))
+			order.goal = Ground(order.goal,tank!=nullptr,pass);
 		if (Range(feet,order.goal)<=radius)
 		{
 			const auto next = order.waypoints.front();
 			order.waypoints.erase(order.waypoints.begin());
-			order.goal = Ground(next.goal,tank!=nullptr,pass);
+			order.goal = flying ? next.goal : Ground(next.goal,tank!=nullptr,pass);
 			order.approach = next.approach;
 			order.attackMove = next.attackMove;
 			member.breach = {};

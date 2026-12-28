@@ -512,6 +512,100 @@ static void FlightPlan(Game& game)
 	}
 }
 
+// Sample the actual masks around terrain, on the banks and at all map
+// boundaries. A valid position for one member may be taken by the next.
+static void Ranks(Game& game)
+{
+	auto& m = game.mission;
+	const float extent = m.map.yard.extent;
+	std::minstd_rand random(731);
+	std::uniform_real_distribution<float> coordinate(-extent,extent);
+	for (int i=0;i<124;++i)
+	{
+		const auto p = m.Ground({coordinate(random),0,coordinate(random)},true);
+		const auto order = i<64 ? Recruitment{VehicleKind::Tank} : Recruitment{};
+		assert(m.Deploy(0,order,p,p));
+	}
+	const auto radius = [](const SquadMember& unit) { return unit.tank ? unit.tank->spec.clearance : 1.f; };
+	for (int vehicles : {4,16,32,64})
+	{
+		UnitMask selection;
+		for (unsigned i=0;i<64;++i) selection.Add(i<unsigned(vehicles) ? 4+i : 68+i-unsigned(vehicles));
+		assert(selection.Count()==64);
+		for (int j=0;j<120;++j)
+		{
+			Vec3 target{coordinate(random),0,coordinate(random)};
+			if (j%5==0) target.x = extent;
+			if (j%6==0) target.z = -extent;
+			if (j%7==0) target.x = -extent;
+			if (j%11==0) target.z = extent;
+			if (j<4) target = m.map.Home(unsigned(j));
+			if (j==4) target = {-39.1f,0,-55.3f};
+			game.Formation(0,{Action::Move,-1,-1,selection,target.x,target.z});
+			for (auto bits=selection;bits;bits.DropFirst())
+			{
+				const auto& u = m.roster[bits.First()];
+				const auto& grid = u.tank ? m.tracks : m.map.navigation;
+				const auto goal = u.order.goal;
+				assert(u.order.commanded && grid.Contains(goal));
+				assert(!grid.Blocked(unsigned(grid.Index(goal)),Access(Team::Green)));
+				assert(u.order.approach>=0 && grid.ClearSegment(grid.Position(u.order.approach),goal,Access(Team::Green)));
+				auto rest = bits;
+				rest.DropFirst();
+				for (;rest;rest.DropFirst())
+				{
+					const auto& v = m.roster[rest.First()];
+					const auto d = v.order.goal-goal;
+					assert(std::hypot(d.x,d.z)>=radius(u)+radius(v));
+				}
+			}
+		}
+	}
+	std::puts("480 formations across slopes, cover, map edges and busy bases have clear slots");
+}
+
+static void ArmoredColumn(Game& game)
+{
+	auto& m = game.mission;
+	for (auto& u : m.roster) u.selected = false;
+	const Vec3 destination{0,0,70};
+	Vec3 sum{};
+	for (int i=0;i<64;++i)
+	{
+		const auto from = m.map.yard.Surface({-45.f+float(i%8)*13,0,160.f+float(i/8)*13});
+		auto* member = m.Deploy(0,{i%2 ? VehicleKind::Tank : VehicleKind::Jeep},from,from);
+		assert(member);
+		member->selected = true;
+	}
+	game.OrderAt(destination);
+	const auto column = std::span(m.roster).subspan(4,64);
+	for (const auto& unit : column)
+	{
+		const auto delta = unit.order.goal-destination;
+		assert(std::hypot(delta.x,delta.z)<74);
+		sum = sum+delta;
+	}
+	assert(std::hypot(sum.x,sum.z)<64);
+	Advance(game,2400);
+	for (const auto& unit : column)
+	{
+		const auto gap = unit.Position()-unit.order.goal;
+		assert(std::hypot(gap.x,gap.z)<1.2f);
+	}
+	// An aircraft's normal flight boundary is inside the ground grid.
+	// A route to the corner must advance to the next stop.
+	for (auto& u : m.roster) u.selected = false;
+	const auto start = m.Ground({365,0,365},true);
+	auto* helo = m.Deploy(0,{VehicleKind::Huey},start,start);
+	assert(helo);
+	helo->selected = true;
+	game.OrderAt({400,0,400});
+	assert(helo->order.goal.x<=392 && helo->order.goal.z<=392);
+	game.Submit({Action::QueueMove,-1,-1,{},335,315});
+	Advance(game,1050);
+	assert(helo->order.waypoints.empty() && helo->Position().x<338);
+}
+
 bool FieldCheck(Game& game, std::string_view name)
 {
 	if (name=="drops") DropSites(game);
@@ -519,6 +613,8 @@ bool FieldCheck(Game& game, std::string_view name)
 	else if (name=="kitsignals") Signals(game);
 	else if (name=="kitconvoy") Convoy(game);
 	else if (name=="advance") AttackMove(game);
+	else if (name=="ranks") Ranks(game);
+	else if (name=="armoredcolumn") ArmoredColumn(game);
 	else if (name=="waypoints") Waypoints(game);
 	else if (name=="flightplan") FlightPlan(game);
 	else if (name=="firelane") FireLane(game);

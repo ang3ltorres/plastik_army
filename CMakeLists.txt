@@ -56,6 +56,7 @@ add_executable(plastik_army
     src/grid.cpp
     src/command.cpp
     src/orders.cpp
+    src/formation.cpp
     src/production.cpp
     src/radio.cpp
     src/radio_view.cpp
@@ -77,7 +78,7 @@ plastik_army_configure(plastik_army)
 set_property(SOURCE
     src/ai.cpp src/mission.cpp src/weapon.cpp
     src/armymen.cpp src/vehicle.cpp src/world.cpp src/walls.cpp
-    src/camera.cpp src/command.cpp src/panel.cpp
+    src/camera.cpp src/command.cpp src/formation.cpp src/panel.cpp
     APPEND PROPERTY COMPILE_OPTIONS $<$<CONFIG:Release>:-O2> $<$<CONFIG:Debug>:-Og>)
 # Vectorize the two short image filters used to soften fog boundaries.
 set_property(SOURCE src/vision.cpp APPEND PROPERTY COMPILE_OPTIONS

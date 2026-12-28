@@ -1911,7 +1911,9 @@ static void formation(Game& game)
 {
 	auto& m = game.mission;
 	auto& grid = game.map.navigation;
-	m.Construct(0,Structure::Wall,{-26,0,98},1);
+	// The ranks sort by approach direction. Cover both the direct
+	// path to the near slots and the shared approach point.
+	for (float z : {94.f,98.f,102.f,106.f}) m.Construct(0,Structure::Wall,{-34,0,z},1);
 	m.RefreshRoutes();
 	for (int i=0;i<42;++i)
 	{
@@ -2212,7 +2214,7 @@ int main(int argc, char** argv)
 	if (scenario.starts_with("kit") || scenario=="runners" || scenario=="melee" || scenario=="stepin" || scenario=="layers" || scenario=="knifeedge" ||
 		scenario=="pockets" || scenario=="cutwire" || scenario=="bashgate" ||
 		scenario=="closecontrols" || scenario=="meleesfx" || scenario=="disengage" || scenario=="brawl" || scenario=="meleerigs" ||
-		scenario=="fogcombat" || scenario=="interdict" || scenario=="firelane" || scenario=="waypoints" || scenario=="flightplan" || scenario=="advance" || scenario=="breachhead" || scenario=="march" || scenario=="garrison" || scenario=="fieldworks" || scenario=="squads") session.level = Battlefield::Range;
+		scenario=="fogcombat" || scenario=="interdict" || scenario=="firelane" || scenario=="armoredcolumn" || scenario=="waypoints" || scenario=="flightplan" || scenario=="advance" || scenario=="breachhead" || scenario=="march" || scenario=="garrison" || scenario=="fieldworks" || scenario=="squads") session.level = Battlefield::Range;
 	if (scenario=="hose" || scenario=="range")
 	{
 		session.level = Battlefield::Hill;

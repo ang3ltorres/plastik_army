@@ -75,6 +75,8 @@ An advance across hostile wire can break a post before the squad moves through. 
 
 ### Planning a route
 
+Mixed formations face the approach, with vehicles in front and foot soldiers behind. A click near the edge moves the ranks inward together. The middle of a group gets the first open spots, including a ground unit at a field kit.
+
 Send a squad to the near bank, Shift-right-click the crossing and use F then Shift-right-click on the far bank. Each unit runs its own stops. A soldier who visits a clinic or ammo tent rejoins the route afterward. The command view numbers the longest remaining route in the selection, starting at 1. Green means move and orange means attack-move. The minimap carries the same colors. H or a new ordinary move cancels the queue.
 
 Shift on a construction site still adds work. Active builders and automatic haulers keep working when a group queues ground stops. Give those units a normal move first to take them off duty. Patrol, escort and direct focus are separate orders.

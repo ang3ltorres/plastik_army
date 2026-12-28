@@ -1118,3 +1118,9 @@ Inspection of the traffic rule exposed a local input that can change movement ev
 Shift-right-click appends up to eight more destinations in the world or on the minimap. F before the click makes that leg a fighting advance. Numbered green and orange waypoints display the longest selected route. Reviewed six rendered stages and moved the pin drawing after the lines so the numbers stay readable.
 
 All 175 Release checks and all five LAN exercises passed on protocol `0x434e5150`. A Grunt turned twice, paused to fire and continued. A friendly clinic blocked Sarge's next point, so he found an open cell and moved on. Ground vehicles and the helicopter finished within a meter. The fighter settled into a 14.1 m orbit. The eight-peer Test Range checked both queued actions on remote slots up to 127.
+
+## 2026-12-28 · Centered ranks
+
+Large mixed formations used to stretch beyond the click, particularly with vehicles in the squad. Ordered ranks now follow the approach, reserve distinct positions and fit inside the edge. The previous stop sets the orientation of each queued leg. Tested a helicopter turnaround at the flight limit and a full armored column. The existing shared-field test uses a longer obstacle so the centered approach still requires pathfinding.
+
+All 177 Release cases and five LAN exercises passed on protocol `0x434e5151`. Repeated the new `ranks` case on Hose and Test Range. Reviewed squad movement in six GLES captures. See [measurements](PERFORMANCE.md#formation-spacing-on-28-december-2026) for the 12,000-click stress test.
