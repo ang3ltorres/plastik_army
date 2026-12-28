@@ -60,7 +60,7 @@ Click an idle Grunt, Sarge or Scorch with their usual weapon to see them acknowl
 | F with bulldozers | Toggle Auto-Repair for selected bulldozers |
 | Ctrl + 1 through 9 | Save the current squad. Tap the number once to recall it, twice within 400 ms to center and fit it. Larger automatic groups still cycle |
 | Right click ground | Move in formation, then guard. Set one rally point for all selected factories on the field or minimap |
-| Right click enemy | Attack. Pursue moving targets and stop with a clear shot. Amber lines mark attacks |
+| Right click enemy | Attack. Pursue moving targets and stop with a clear shot. Amber lines mark attacks. If the assigned spot is too far away to fire, the attacker closes on the visible target |
 | Right click unselected friend | Escort the moving ally with a squad or medic |
 | P then right click, H | Patrol a route, hold position |
 | Double click, Tab, C | Possess clicked unit or defense, toggle direct control, take Sarge |

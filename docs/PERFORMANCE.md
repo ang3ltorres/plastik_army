@@ -274,3 +274,26 @@ These values cover the idle game process on the local RX 5500 XT. Moving the poi
 On open Test Range, an order from a group of 32 tanks and 32 jeeps put the farthest member 221 m from the click. The group's destination averaged 115 m off target. The new ranks brought these figures to 71 m and 0.3 m. Within 40 seconds 64 vehicles had arrived, up from 56. For 64 infantry, the maximum distance fell from 44 to 17 m. The `armoredcolumn` check exercises the full march.
 
 A separate local probe generated 1,000 orders across each map at each of 0, 16, 32 and 64 tanks, filling the rest of the 64 slots with infantry. A small bounded search left overlapping destinations on 338 out of 1,000 full-tank clicks on Hose. A wider search fixed that but took 147 µs at the median and 758 µs at p99. Reserving footprints in temporary grid memory avoided all overlaps in 12,000 clicks. With GCC -O2 for the formation file, the all-tank Hose case took 72 µs at the median and 406 µs at p99. These are order planning times, excluding the following simulation ticks. A blocked ford can still spread a large formation further than open ground.
+
+## Fire team movement on 28 December 2026
+
+A double rank of eight firing tanks can block the following 56 infantry. In a local Test Range stress scene, a barracks and a moving target each had extra HP to keep them alive for a 23 s measurement. Count each soldier once on firing. Results depend on the layout.
+
+| Change | Barracks | Moving target |
+| --- | ---: | ---: |
+| Centered ranks alone | 21 | 35 |
+| Close in from a short slot | 33 | 38 |
+| Also skirt stationary vehicles | 47 | 53 |
+| Also step past allied infantry | 51 | 53 |
+
+Compressing ranks to fit inside an assumed weapon radius hurt the approach against a stationary soldier, dropping from 39 to 34. Dropped that change. The sidestep uses a collision query only after a stall.
+
+With these changes, three paired GCC Release runs of 900 ticks against the start of the shift, seed 100, gave these medians across runs in milliseconds. Each side fields two full or nearly full squads. This comparison includes all new simulation features since the start of the shift. It does not isolate steering cost.
+
+| Command load | Median before / after | p99 before / after |
+| --- | ---: | ---: |
+| Hill every 180 ticks | 2.344 / 2.050 | 2.735 / 2.515 |
+| Hose every 180 ticks | 2.155 / 1.964 | 2.749 / 2.268 |
+| Range every 15 ticks | 2.040 / 1.856 | 2.351 / 3.053 |
+
+The most frequent redirects made the slow end more expensive. The median worst tick on Range rose from 5.2 to 6.3 ms. Both remain under a 16.67 ms simulation tick on this machine.

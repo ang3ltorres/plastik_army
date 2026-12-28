@@ -606,6 +606,65 @@ static void ArmoredColumn(Game& game)
 	assert(helo->order.waypoints.empty() && helo->Position().x<338);
 }
 
+static void CloseIn(Game& game)
+{
+	auto& m = game.mission;
+	// Simulate an outer slot arriving behind a gun line. An explicit
+	// assault should continue until the short weapon can reach its mark.
+	const Vec3 site{80,0,82};
+	m.Construct(1,Structure::Barracks,site);
+	m.RefreshRoutes();
+	const int barracks = int(m.buildings.size())-1;
+	const auto shortStop = site+Vec3{0,0,22};
+	auto* flanker = m.Deploy(0,{.rank=Rank::Scorch},shortStop,shortStop);
+	assert(flanker);
+	m.UpdateVision();
+	auto& order = flanker->order;
+	order.commanded = true;
+	order.structure = barracks;
+	order.approach = game.map.navigation.Index(shortStop);
+	m.Act(int(flanker-m.roster.data()));
+	assert(order.approach==-1 && order.structure==barracks && order.goal.z<shortStop.z-4);
+	order = {shortStop};
+	order.hold = true;
+
+	// Keep a moving target alive long enough for the entire rear rank
+	// to cross a double row of tanks. Its radio cannot shoot back.
+	const Vec3 target{0,0,85};
+	auto* enemy = m.Deploy(1,{.rank=Rank::Radio},target,target);
+	assert(enemy);
+	enemy->soldier->health = 20000;
+	enemy->order = {target+Vec3{22,0,-12},target,-1,true,true};
+	UnitMask attack;
+	std::array<SquadMember*,56> rear;
+	for (int i=0;i<64;++i)
+	{
+		const Vec3 offset = i<8 ? Vec3{float(i%4)*14-21,0,26+float(i/4)*14} :
+			Vec3{float(i%8)*5-17.5f,0,60+float(i/8)*4};
+		const auto point = game.map.yard.Surface(target+offset);
+		auto* unit = m.Deploy(0,i<8 ? Recruitment{VehicleKind::Tank} : Recruitment{.rank=Rank::Scorch},point,point);
+		assert(unit);
+		attack.Add(unsigned(unit-m.roster.data()));
+		if (i>=8) rear[unsigned(i-8)] = unit;
+	}
+	m.UpdateVision();
+	game.Formation(0,{Action::Move,int(enemy-m.roster.data()),-1,attack,target.x,target.z});
+	assert(rear.back()->order.commanded);
+	Plastik ledger(m);
+	std::array<bool,56> fired{};
+	for (int i=0;i<23*60;++i)
+	{
+		game.MissionStep(1.f/60);
+		for (unsigned j=0;j<rear.size();++j)
+			if (rear[j]->soldier->shotAge<.2f) fired[j] = true;
+	}
+	const auto count = std::ranges::count(fired,true);
+	std::printf("%d of 56 short-range soldiers fired past eight tanks.\n",int(count));
+	assert(count>=45 && enemy->Alive() && enemy->soldier->health<20000);
+	assert(order.hold && std::abs(flanker->Position().z-shortStop.z)<1);
+	ledger.Check(m);
+}
+
 static void Muster(Game& game)
 {
 	auto& m = game.mission;
@@ -701,6 +760,7 @@ bool FieldCheck(Game& game, std::string_view name)
 	else if (name=="advance") AttackMove(game);
 	else if (name=="ranks") Ranks(game);
 	else if (name=="muster") Muster(game);
+	else if (name=="closein") CloseIn(game);
 	else if (name=="armoredcolumn") ArmoredColumn(game);
 	else if (name=="waypoints") Waypoints(game);
 	else if (name=="flightplan") FlightPlan(game);

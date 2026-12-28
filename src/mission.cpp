@@ -843,6 +843,62 @@ static bool CutsRoute(const Mission& m, const Building& b, Vec3 feet, Vec3 goal)
 	return gap.x*gap.x+gap.z*gap.z<radius*radius;
 }
 
+// A firing line is temporary. Only on a stalled step, try a short
+// sidestep around a friendly body instead of jumping against it. Keep
+// the destination and route field so the original march resumes.
+static void PassAlly(Mission& mission, Marksman& unit, Vec3 feet, unsigned pass)
+{
+	auto& map = mission.map;
+	auto& brain = unit.brain;
+	const float speed = std::hypot(brain.velocity.x,brain.velocity.z);
+	if (speed<.1f) return;
+	const auto travel = brain.velocity*(1.f/speed);
+	const Vec3 side{travel.z,0,-travel.x};
+	const auto skirt = [&](Vec3 center,float width) {
+		const float lateral = dot(center-feet,side);
+		const float near = lateral<0 ? width : -width;
+		for (const float edge : {near,-near})
+		{
+			const auto corner = feet+side*(lateral+edge);
+			if (!map.yard.Contains(corner) || !map.navigation.ClearSegment(feet,corner,pass)) continue;
+			brain.waypoint = corner;
+			brain.velocity = side*std::copysign(speed,edge);
+			brain.jump = false;
+			return;
+		}
+	};
+	std::optional<std::size_t> hit;
+	(void)map.physics.cast_ray(feet+Vec3{0,.84f,0},travel*2.f,&hit);
+	if (hit)
+	{
+		for (const auto& body : map.tanks)
+		{
+			if (body.hull!=*hit && body.turret!=*hit) continue;
+			const auto& tank = *body.actor;
+			if (!tank.armor || tank.team!=unit.team) return;
+			const float heading = tank.patrol.heading;
+			const Vec3 front{std::sin(heading),0,std::cos(heading)}, right{front.z,0,-front.x};
+			const auto& model = tank.parts;
+			const auto center = tank.patrol.position+front*model.hull_center.z+right*model.hull_center.x;
+			const float width = std::abs(dot(front,side))*model.half_extent.z+
+				std::abs(dot(right,side))*model.half_extent.x+1.6f;
+			skirt(center,width);
+			return;
+		}
+		return;
+	}
+	// Characters are separate from the kinematic boxes returned by the ray.
+	const auto first = unsigned(unit.team)*Mission::teamSize;
+	for (const auto& ally : std::span(mission.roster).subspan(first,Mission::teamSize))
+	{
+		if (ally.tank || ally.soldier==&unit || !ally.Alive()) continue;
+		const auto offset = ally.Position()-feet;
+		if (dot(offset,offset)>1.4f || dot(offset,travel)<.25f) continue;
+		skirt(feet+offset,2.5f);
+		return;
+	}
+}
+
 void Mission::Act(int index)
 {
 	Targets targets;
@@ -1049,6 +1105,19 @@ void Mission::Act(int index, Targets& targets)
 			order.approach = (tank ? tracks : map.navigation).Index(Ground(enemy,tank!=nullptr));
 		}
 	}
+	// A wide rank can leave short-range weapons guarding an empty spot
+	// outside range. Close in only while the explicit target is visible.
+	if (order.approach>=0 && order.commanded && !order.Yielding() && reach>0 &&
+		(chase || order.structure>=0) && !firing && !focused && Range(feet,goal)<3)
+	{
+		const auto enemy = chase ? Position(order.focus) : buildings[unsigned(order.structure)].point;
+		if (Range(enemy,goal)>3)
+		{
+			order.anchor = {};
+			order.goal = Ground(enemy,tank!=nullptr,Access(unit.team));
+			order.approach = -1;
+		}
+	}
 	const bool canEngage = !service && reach && (advance || !Captain(index) || order.focus>=0 || firing);
 	if (canEngage && !firing && !focused && !spotted && (advance || !Captain(index)))
 	{
@@ -1112,6 +1181,8 @@ void Mission::Act(int index, Targets& targets)
 		{
 			const float speed = ArmyMen::StanceFor(motion).move_speed;
 			unit.brain.Navigate(map.navigation,feet,goal,motion==Motion::Running ? speed*unit.pace : speed,approach,pass);
+			if (unit.brain.jump && distance>3 && !order.Yielding())
+				PassAlly(*this,unit,feet,pass);
 			const auto v = unit.brain.velocity;
 			if (!order.Yielding()) ClearLane(index,v);
 			if (simplegl::dot(v,v)>.0001f)

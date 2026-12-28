@@ -1130,3 +1130,9 @@ All 177 Release cases and five LAN exercises passed on protocol `0x434e5151`. Re
 Ctrl-click selects the same infantry role or vehicle type on screen. Ctrl-Shift-click keeps the rest of the current squad. Double-tapping its number or pressing Space fits the selected points into the usable camera area, up to the overview limit. Oversized groups keep the original paging action. The controls test includes a high-index pick, a full squad, other teams, off-screen units, vehicles and two pages of grenadiers.
 
 Reviewed six matched GLES captures of a 64-unit column before and after grouping movement lines by shared path cell. Zoomed-out selections now leave tiny soldiers visible, while large vehicle silhouettes keep four corners. The medic jeep hint now lists only its actual patients. Passed the input, camera, combat, traffic, restoration, selection, minimap and fog checks. All changes use existing orders.
+
+## 2026-12-28 · Fire past stalled armor
+
+Direct assault orders now let an outer rank close on a visible enemy when it reaches its formation slot without a shot. An infantryman about to hop after three stalled decisions first tests a local step around an allied chassis or another soldier. The original route, target and ability to jump at terrain edges remain. Tested the alternative of compressing attack ranks and kept the reactive approach. In the [measured stress scene](PERFORMANCE.md#fire-team-movement-on-28-december-2026) more than twice as many Scorch troops found a shot at the barracks.
+
+All 179 Release cases passed. The independent moving-target check with a hold order on another flank saw 56 of 56 attackers fire. Five LAN matches passed on protocol `0x434e5152`, including late joins on Hill and Hose. Both AI matches ended with a single standing HQ.
