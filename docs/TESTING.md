@@ -69,7 +69,7 @@ Use the gameplay checks below for queue cancellation, damage, interrupted constr
 
 ## Simulation
 
-The `all` run covers 186 cases. The harness links a replacement main against the actual game objects in a Unix Makefiles build. It requires a working OpenGL ES display. On a headless Debian desktop the following commands use Mesa and Xvfb. Assertions stay enabled in the harness for Release runs too.
+The `all` run covers 187 cases. The harness links a replacement main against the actual game objects in a Unix Makefiles build. It requires a working OpenGL ES display. On a headless Debian desktop the following commands use Mesa and Xvfb. Assertions stay enabled in the harness for Release runs too.
 
 ```sh
 export SDL_VIDEO_DRIVER=x11 LP_NUM_THREADS=2
@@ -139,6 +139,7 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | clinic | Check infantry health and vehicle armor on ticks 179, 180, 359 and 360 |
 | speed | All seven F6 speeds over 60 input frames each, pausing between ticks, shortcut limits, possession, HUD rendering, normal mode and the host and join restrictions |
 | crew, shop, manual, sights, defenses, arsenal | Deployment, boarding, sight alignment, automatic and manual defenses, weapons and flight |
+| bootcamp | Follow real HUD targets with SDL events, interrupt and resume a build, find the barracks on the minimap, train, upgrade, advance and lead on foot. Repeat with `--map hose` and `--map range`. |
 | debrief | Eight hours of graph samples, an early defeat, tab clicks, inspection, rematch, return to briefing, disconnect and exit |
 | closein | A short-range attacker closes the last gap at a barracks, a double line of tanks keeps firing and the rear infantry pass it to engage a moving target |
 | signals | From a possessed Sarge, follow, hold, advance, recall a group and lead with a former escort. Protect workers and ignore an expired possession. Compare a tank's march marker with its gun sight while facing away |

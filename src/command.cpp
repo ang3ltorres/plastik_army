@@ -770,6 +770,11 @@ bool Game::MissionEvent(const SDL_Event& event)
 		debrief.Handle(*this,event);
 		return true;
 	}
+	if (code==SDL_SCANCODE_F12 && !multiplayer.Online())
+	{
+		session.training = !session.training;
+		return true;
+	}
 	if (key && DebugAllowed())
 	{
 		const bool slower = code==SDL_SCANCODE_MINUS || code==SDL_SCANCODE_KP_MINUS;

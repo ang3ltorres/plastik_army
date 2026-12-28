@@ -1269,6 +1269,110 @@ static void Results(Game& game)
 		session.startingTeam==team && !session.multiplayer.started);
 }
 
+static void Press(Game& game, SDL_Scancode key)
+{
+	SDL_Event event{};
+	event.type = SDL_EVENT_KEY_DOWN;
+	event.key.scancode = key;
+	assert(game.MissionEvent(event));
+}
+
+static void GuidedOpening(Game& game)
+{
+	auto& m = game.mission;
+	auto& camp = game.lessons[m.Side()];
+	auto& army = m.armies[m.Side()];
+	Plastik ledger(m);
+	const auto before = Multiplayer::Checksum(game);
+	assert(!game.session.training);
+	Press(game,SDL_SCANCODE_F12);
+	assert(game.session.training);
+	game.Draw();
+	assert(before==Multiplayer::Checksum(game));
+
+	const auto click = [&](simplegl::Vec2 point, bool right = false) {
+		SDL_Event event{};
+		int w,h;
+		assert(SDL_GetWindowSize(game.window,&w,&h));
+		event.button.button = right ? SDL_BUTTON_RIGHT : SDL_BUTTON_LEFT;
+		event.button.x = point.x*float(h)/640;
+		event.button.y = point.y*float(h)/640;
+		for (auto type : {SDL_EVENT_MOUSE_BUTTON_DOWN,SDL_EVENT_MOUSE_BUTTON_UP})
+		{
+			event.type = type;
+			assert(game.MissionEvent(event));
+		}
+	};
+	const auto marked = [&](BootCamp::Step step) {
+		const auto tip = camp.Next(game);
+		assert(tip.step==step && tip.highlight.width>0);
+		const auto [x,y,w,h] = tip.highlight;
+		click({x+w*.5f,y+h*.5f});
+	};
+	const auto until = [&](auto ready) {
+		for (int i=0;i<60*60 && !ready();++i) Advance(game,1);
+		assert(ready());
+		ledger.Check(m);
+	};
+
+	// Use the indicated targets like a new player, including the HQ card.
+	marked(BootCamp::Dozer);
+	assert(game.Selected(army.Headquarters()));
+	marked(BootCamp::Dozer);
+	assert(army.Headquarters().queue.front().vehicle==VehicleKind::Bulldozer);
+	until([&]{ return army.builders!=0; });
+	Press(game,SDL_SCANCODE_7);
+	until([&]{ return m.Builder(m.Side())->soldier->facility<0; });
+	marked(BootCamp::Barracks);
+	assert(game.placement==Game::Placement::Barracks);
+	for (int y=185;y<=420 && m.projects.empty();y+=25)
+		for (int x=300;x<650 && m.projects.empty();x+=35)
+		{
+			const simplegl::Vec2 point{float(x),float(y)};
+			if (m.Build(int(m.Side()),game.Unproject(point),Structure::Barracks,true)) click(point);
+		}
+	assert(!m.projects.empty());
+	Advance(game,90);
+	Press(game,SDL_SCANCODE_H);
+	Advance(game,5);
+	const auto interrupted = camp.Next(game);
+	assert(interrupted.step==BootCamp::Barracks && interrupted.highlight.width);
+	click(game.Project(m.projects.begin()->second.point),true);
+	until([&]{ return army.HasBarracks(); });
+	// Pan away from the finished barracks. The pointer moves to its
+	// minimap position and the same click recenters the camera.
+	game.strategy.center = {};
+	marked(BootCamp::Recruit);
+	assert(!game.Selected(army.Site(Facility::Barracks)));
+	marked(BootCamp::Recruit);
+	assert(game.Selected(army.Site(Facility::Barracks)));
+	Press(game,SDL_SCANCODE_R);
+	until([&]{ return camp.Next(game).step==BootCamp::Upgrade; });
+	// A forward barracks may put HQ off screen. Follow the team button
+	// first in that case, then click HQ and its upgrade card.
+	for (int i=0;i<3 && !army.Headquarters().Upgrading();++i) marked(BootCamp::Upgrade);
+	assert(army.Headquarters().Upgrading());
+
+	Press(game,SDL_SCANCODE_Q);
+	assert(camp.Next(game).step==BootCamp::Advance);
+	Press(game,SDL_SCANCODE_F);
+	click({game.Width()/2,186},true);
+	assert(camp.advanced && camp.Next(game).step==BootCamp::Lead);
+	Press(game,SDL_SCANCODE_C);
+	game.flight = {};
+	assert(!m.Strategic() && game.FieldSquad());
+	Press(game,SDL_SCANCODE_Q);
+	assert(camp.led);
+	Press(game,SDL_SCANCODE_TAB);
+	game.flight = {};
+	until([&]{ return army.HQLevel()==2; });
+	assert(camp.Next(game).step==BootCamp::Complete);
+	game.Draw();
+	assert(camp.finished==m.ticks);
+	Press(game,SDL_SCANCODE_F12);
+	assert(!game.session.training);
+}
+
 bool FieldCheck(Game& game, std::string_view name)
 {
 	if (name=="drops") DropSites(game);
@@ -1283,6 +1387,7 @@ bool FieldCheck(Game& game, std::string_view name)
 	else if (name=="reinforce") Reinforcements(game);
 	else if (name=="alerts") ContactReports(game);
 	else if (name=="signals") DirectOrders(game);
+	else if (name=="bootcamp") GuidedOpening(game);
 	else if (name=="debrief") Results(game);
 	else if (name=="armoredcolumn") ArmoredColumn(game);
 	else if (name=="waypoints") Waypoints(game);
@@ -1292,14 +1397,6 @@ bool FieldCheck(Game& game, std::string_view name)
 	else return false;
 	std::printf("Field exercise %s passed.\n",name.data());
 	return true;
-}
-
-static void Press(Game& game, SDL_Scancode key)
-{
-	SDL_Event event{};
-	event.type = SDL_EVENT_KEY_DOWN;
-	event.key.scancode = key;
-	assert(game.MissionEvent(event));
 }
 
 // Exercise both slots in a disposable directory, including a load from a
@@ -1492,6 +1589,7 @@ bool SaveCheck(std::string_view name)
 		assert(game.debrief.samples==history);
 		assert(m.Local().controlled==game.First() && m.Local().trigger);
 		assert(m.roster[unsigned(game.First()+1)].order.escort==game.First());
+		assert(game.lessons[m.Side()].led);
 		assert(!game.minimap.enabled && std::abs(game.strategy.center.x-25)<.001f);
 		assert(m.roster[unsigned(game.First())].groups&GroupBit(5));
 		assert(m.savedGroups[m.Side()] & GroupBit(5));

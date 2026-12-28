@@ -1,0 +1,188 @@
+#include "boot_camp.hpp"
+#include "game.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <span>
+
+using simplegl::Color;
+using simplegl::Rect;
+
+// Use the actual card geometry, even for mixed factory selections. If the
+// camera has wandered away, the team shortcut gets us back to the base.
+static Rect FactoryTarget(const Game& game, const ProductionSite& site, Recruitment order)
+{
+	if (game.Selected(site))
+	{
+		const ProductionMenu menu(game.factories);
+		for (int i=0;i<menu.count;++i)
+			if (menu.cards[unsigned(i)].order.Code()==order.Code()) return menu.Box(i,game.Width());
+		return {};
+	}
+	return game.BuildingBox(game.mission.buildings[site.building],&site);
+}
+
+static BootCamp::Tip FactoryTip(const Game& game, BootCamp::Step step, const ProductionSite& site,
+	Recruitment order, const char* action, const char* detail)
+{
+	const auto side = game.mission.Side();
+	if (game.mission.armies[side].plastik<order.Cost())
+		return {step,"Gather more PLASTIK","8 selects trucks. J starts hauling."};
+	const auto box = FactoryTarget(game,site,order);
+	if (game.Selected(site)) return {step,action,detail,box};
+	const simplegl::Vec2 center{box.x+box.width/2,box.y+box.height/2};
+	if (!box.width || center.x<0 || center.x>game.Width() || center.y<57 || center.y>536 ||
+		(game.ChartVisible() && Minimap::Contains(center)) || game.GroupAt(center))
+	{
+		if (site.type==Facility::HQ)
+			return {step,"Return to base","Click your team on the top bar.",Game::HQBox(side,game.Width())};
+		if (!game.ChartVisible()) return {step,"Find your barracks","Right drag to pan. Wheel to zoom."};
+		const auto p = game.minimap.Plot(site.point);
+		return {step,"Find your barracks","Click the mark on the minimap.",{p.x-11,p.y-11,22,22}};
+	}
+	return {step,site.type==Facility::HQ ? "Select your HQ" : "Select your barracks",action,box};
+}
+
+BootCamp::Tip BootCamp::Next(const Game& game) const
+{
+	const auto& m = game.mission;
+	const auto side = m.Side();
+	const auto& army = m.armies[side];
+	const auto& hq = army.Headquarters();
+	if (finished>=0) return {Complete,"Boot camp complete","Scout and destroy all rival HQs."};
+	if (!m.Strategic())
+	{
+		if (led) return {Lead,"Tab   /   Back to command","Your escort keeps its orders."};
+		if (!game.FieldSquad()) return {Lead,"Tab   /   Pick your squad","Q selects troops. C takes Sarge."};
+		return {Lead,"Q   /   Call your squad","WASD to move. Left click to fire."};
+	}
+	if (game.placement!=Game::Placement::None)
+	{
+		if (game.placement==Game::Placement::Barracks)
+			return {Barracks,"Place the barracks","R turns the exit. Click green cells."};
+		return {Barracks,"Placing a building","Right click to leave placement."};
+	}
+
+	const auto units = std::span(m.roster).subspan(side*Mission::teamSize,Mission::teamSize);
+	if (!army.HasBarracks())
+	{
+		if (!army.builders)
+		{
+			if (std::ranges::any_of(hq.queue,[](auto order){return order.vehicle==VehicleKind::Bulldozer;}))
+				return {Dozer,"Bulldozer on order","Right drag to pan. Wheel to zoom."};
+			return FactoryTip(game,Dozer,hq,{VehicleKind::Bulldozer},"Order a bulldozer","Your truck already gathers supplies.");
+		}
+		for (const auto& [id,site] : m.projects)
+		{
+			if (site.side!=side || site.type!=Structure::Barracks) continue;
+			if (!site.assigned)
+			{
+				const auto p = game.SiteMarker(site);
+				return {Barracks,"Resume construction","Select a dozer. Right click the site.",{p.x-25,p.y-2,50,11}};
+			}
+			if (site.blocker==Construction::Blocker::Funds)
+				return {Barracks,"Replace lost PLASTIK","8 selects trucks. J starts hauling."};
+			if (site.blocker==Construction::Blocker::Enemy)
+				return {Barracks,"Enemies on site","Send troops to defend the dozer."};
+			if (site.blocker!=Construction::Blocker::None)
+				return {Barracks,"Clear the building site","Move units off the footprint."};
+			return {Barracks,"Building barracks","More dozers speed up the job."};
+		}
+		if (!m.Builders(side,{}))
+		{
+			for (const auto& u : units)
+			{
+				if (!u.Alive() || !u.tank || !u.tank->Builder() || u.soldier->facility>=0) continue;
+				const auto p = game.Project(u.Position());
+				const bool custom = m.savedGroups[side]&GroupBit(7);
+				return {Barracks,custom ? "Select your dozer" : "7   /   Select the dozer",
+					"N opens the barracks blueprint.",{p.x-15,p.y-17,30,30}};
+			}
+			return {Barracks,"Dozer leaving HQ","Keep the factory exit clear."};
+		}
+		if (army.plastik<Cost(Structure::Barracks))
+			return {Barracks,"Need more PLASTIK","8 selects trucks. J starts hauling."};
+		const auto index = std::ranges::find(buildMenu,Structure::Barracks,&BuildCard::type)-std::begin(buildMenu);
+		return {Barracks,"N   /   Build a barracks","Leave room for soldiers to exit.",
+			ActionBox(int(std::size(buildMenu)),int(index),game.Width())};
+	}
+
+	// Check the original assignment. Rebinding group 2 must not count a
+	// starting Grunt as a fresh recruit, or hide one who joined another squad.
+	const bool trained = std::ranges::any_of(units,[](const auto& u) {
+		return u.Alive() && u.automaticGroup==GroupBit(2) && u.Actor().rank!=Rank::Paratrooper && u.soldier->facility<0;
+	});
+	if (!trained)
+	{
+		const ProductionSite* producer = nullptr;
+		for (const auto& site : army.sites)
+		{
+			if (!site.built || site.type!=Facility::Barracks) continue;
+			if (std::ranges::any_of(site.queue,[](auto order){return !order.upgrade;}) ||
+				m.buildings[site.building].passage.slot>=0)
+				return {Recruit,"Training infantry","Right click ground to set a rally."};
+			if (!producer || game.Selected(site)) producer = &site;
+		}
+		return FactoryTip(game,Recruit,*producer,{},"R   /   Train a Grunt","The exit leads to the rally flag.");
+	}
+	// Let the player lead the new troops while the HQ is upgrading.
+	if (hq.level==1 && !hq.Upgrading())
+		return FactoryTip(game,Upgrade,hq,Recruitment::HQ(2),"Order Super HQ","This unlocks garages and radar.");
+	const bool squad = std::ranges::any_of(units,[](const auto& u) {
+		return u.Alive() && u.selected && !u.Passenger() && u.soldier->facility<0 &&
+			(u.tank ? u.tank->Combat() : u.Actor().rank!=Rank::Radio && u.Actor().rank!=Rank::Sarge);
+	});
+	if ((!advanced || !led) && (!squad || m.Builders(side,{})))
+		return {advanced ? Lead : Advance,"Q   /   Select combat troops","Workers stay on their jobs."};
+	if (!advanced)
+	{
+		if (game.groundOrder==Action::AttackMove)
+			return {Advance,"Right click ahead","Troops stop to fight on the way."};
+		return {Advance,"F   /   Attack move","Send the squad beyond your sight."};
+	}
+	if (!led)
+	{
+		if (!m.roster[side*Mission::teamSize].Alive())
+			return {Lead,"Tab   /   Lead a soldier","Sarge is recovering at HQ."};
+		return {Lead,"C   /   Take Sarge","Call your troops from the field."};
+	}
+	if (hq.level==1) return {Lead,"Scout for supplies","Blue pickup labels mean energy."};
+	return {Complete,"Boot camp complete","Scout and destroy all rival HQs."};
+}
+
+void BootCamp::Draw(Game& game)
+{
+	const int now = game.mission.ticks;
+	if (finished>=0 && now-finished>=8*60) return;
+	const auto tip = Next(game);
+	if (tip.step==Complete && finished<0) finished = now;
+	const float scale = game.label.scale;
+	const auto rect = [&](float x,float y,float w,float h,Color color) {
+		game.renderer.fill_rect({x*scale,y*scale,w*scale,h*scale},color);
+	};
+	constexpr Color gold{255,197,80}, paper{248,242,211}, lime{143,240,126}, dim{142,169,170};
+	const auto [left,top,width,height] = tip.highlight;
+	if (width>0 && left<game.Width() && left+width>0 && top+height>0 && top<640)
+	{
+		const float arm = std::min({width/3,height/3,11.f});
+		for (float x : {left,left+width}) for (float y : {top,top+height})
+		{
+			rect(x==left ? x : x-arm,y==top ? y : y-3,arm,3,gold);
+			rect(x==left ? x : x-3,y==top ? y : y-arm,3,arm,gold);
+		}
+	}
+	const float w = std::max({252.f,game.label.Width(tip.action)+22,game.small.Width(tip.detail)+22});
+	// Keep the card clear of the highlighted target and the cursor.
+	const float x = game.Width()-w-9;
+	const float y = left+width>x && top<208 && top+height>=126 ? 218.f : 126.f;
+	if (game.mission.Strategic() && game.mouse.x>=x-5 && game.mouse.y>=y-5 && game.mouse.y<y+85) return;
+	rect(x,y,w,79,{17,30,38,238});
+	const float cell = w/float(Complete);
+	for (int i=0;i<Complete;++i)
+		rect(x+float(i)*cell,y,cell-1,3,i<tip.step ? lime : i==tip.step ? gold : dim);
+	constexpr auto hide = "F12   Hide";
+	game.small.draw(game.renderer,"Boot camp",{x+9,y+6},gold);
+	game.small.draw(game.renderer,hide,{x+w-9-game.small.Width(hide),y+6},dim);
+	game.label.draw(game.renderer,tip.action,{x+9,y+25},tip.step==Complete ? lime : paper);
+	game.small.draw(game.renderer,tip.detail,{x+9,y+51},paper);
+}

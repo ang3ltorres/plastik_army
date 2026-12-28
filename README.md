@@ -28,6 +28,8 @@ A clean checkout without `assets/` builds the executable and supports `--help`.
 To play, configure again with `-DPLASTIK_ASSET_DIR=/path/to/private/assets`
 and rebuild. See [local media setup](docs/TESTING.md#local-prototype-media).
 
+For a guided opening, turn on **Boot camp tips** in the solo briefing or press **F12** during play. Gold corners point out the next building, production card or map location. You keep control of your army throughout.
+
 After a match, press **1–3** and hover over the graph to compare army size and both resource banks. In solo play **Enter** starts a rematch with shuffled starts and **Esc** returns to the briefing.
 
 In single player, **F9** saves and **F10** returns to that save. You can also click **Continue** on the home screen. A restored match opens paused. Long battles take time to replay. [Save details](docs/GAME_DESIGN.md#saving-a-mission)

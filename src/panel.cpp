@@ -1287,6 +1287,9 @@ void Game::DrawPanel(const DrawContext& context)
 		text(mid,64,m.notice,gold);
 	}
 	DrawAlerts();
+	if (session.training && !multiplayer.Online() && !m.Observing() && !army.eliminated &&
+		!debug.open && !pauseOpen && m.phase==Phase::Live && !IsAiming())
+		lessons[m.Side()].Draw(*this);
 	if ((m.Observing() || army.eliminated) && !debug.open && m.phase==Phase::Live)
 	{
 		rect(0,536,width,104,ink);

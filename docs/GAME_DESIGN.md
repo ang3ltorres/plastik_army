@@ -12,6 +12,12 @@ Four armies fight to keep the last HQ standing. Choose King of the Hill, A Hose 
 6. The top bar shows elapsed time and which teams remain. Health bars appear only for damaged units, vehicles and buildings on your team. Your HQ percentage appears on the top bar while it needs repairs. Only your team sees its construction plans, progress bars and truck loads. Scouts can spot enemy construction once work begins. Each team has one 150 HP headquarters. Losing it eliminates that army and spills both bank balances. Keep yours standing and destroy all three enemy HQs to win. Simultaneous destruction of the last HQs is a draw.
 7. A solo match ends when you win or lose. After the battle, compare the four armies. HQ shows the time each base fell. PLASTIK and energy totals count deliveries and the recycling column counts PLASTIK recovered from wrecks. Press 1, 2 or 3 for army size, PLASTIK bank or energy bank. Move the pointer across the graph to inspect each sample. Enter starts a fresh match with the same settings and shuffled starts. Esc returns to the map selector. Eliminated LAN players can watch surviving teams, including when the host is eliminated.
 
+### Boot camp
+
+Click **Boot camp tips** in a solo briefing or use **F12** there or during a mission. The six steps cover ordering a bulldozer, building a barracks, fielding a new soldier, upgrading HQ, sending a fighting advance and leading the squad yourself. Gold corners point out real actions. If the barracks is out of view, click the marked spot on the minimap. The prompt gets out of the way of the pointer and hides while aiming.
+
+This coaching works in any solo Conquest match. It starts off and remembers your choice until you quit. F12 hides the prompts without cancelling any order. An interrupted construction can be resumed and a lost recruit can be replaced. Once the HQ upgrade finishes and the field orders succeed, the guide congratulates you and steps aside. Rivals continue playing throughout.
+
 ## Fog of war
 
 Every team has its own map. In command view, the sky and all ground outside current sight are black, even on the minimap. Possessing a unit fades the sky and fog to light blue. Ground outside sight looks the same whether or not anyone has visited it. HQ locations and last reported PLASTIK remain available for orders. Panning, zooming, switching seats and taking direct control do not reveal ground.

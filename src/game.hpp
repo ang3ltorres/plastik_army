@@ -2,6 +2,7 @@
 
 #include "armymen.hpp"
 #include "assets.hpp"
+#include "boot_camp.hpp"
 #include "camera.hpp"
 #include "checkpoint.hpp"
 #include "debug_menu.hpp"
@@ -46,7 +47,7 @@ struct GameSession
 	Multiplayer multiplayer;
 	bool coop, mute;
 	unsigned slot{};
-	bool launch{};
+	bool launch{}, training{};
 	VolumeSettings volume;
 	Team startingTeam = Team::Green; // Solo choice. LAN assigns colors by slot.
 	Battlefield level = Battlefield::Hill;
@@ -68,6 +69,7 @@ public:
 	void PauseEvent(const SDL_Event& event);
 	void DrawPause();
 	Debrief debrief;
+	std::array<BootCamp,4> lessons;
 	void LoadAudio(simplegl::AudioEngine& audio);
 	void ApplyVolume();
 	bool pauseOpen{}, blockFire{}, disconnect{}, exitRequested{};

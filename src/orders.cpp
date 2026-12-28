@@ -112,6 +112,7 @@ static void StrategicOrder(Game& game, int side, Command command)
 	case Action::Escort:
 	{
 		const bool sent = m.Escort(unsigned(side),command.selection,arg);
+		if (sent && !game.multiplayer.Online() && !m.Strategic()) game.lessons[m.Side()].led = true;
 		if (unsigned(side)==m.Side()) m.Notify(sent ? "Escorting friendly unit" : "Select an escort first");
 		break;
 	}

@@ -18,6 +18,7 @@ add_executable(plastik_army
     src/game.cpp
     src/checkpoint.cpp
     src/menu.cpp
+    src/boot_camp.cpp
     src/hud_font.cpp
     src/sfx.cpp
     src/crew.cpp

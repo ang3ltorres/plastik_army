@@ -2238,6 +2238,11 @@ int main(int argc, char** argv)
 			click.button.y = float(h)/2-(i==1 ? 122 : 215)*scale;
 			assert(session.MenuEvent(click) && unsigned(session.level)==i && !session.launch);
 		}
+		click.button.x = float(w)/2;
+		click.button.y = float(h)/2+170*scale;
+		assert(session.MenuEvent(click) && session.training && !session.launch);
+		event.key.scancode = SDL_SCANCODE_F12;
+		assert(session.MenuEvent(event) && !session.training);
 		event.key.scancode = SDL_SCANCODE_ESCAPE;
 		assert(session.MenuEvent(event) && session.page==GameSession::Page::Main);
 		for (const auto& card : session.previews) assert(!card);

@@ -12,6 +12,10 @@ The executable owns one Conquest session at a time. It uses the sibling simplegl
 - `Game::MissionStep` updates active shots before `Mission::Tick`. Tick updates vision and resolves melee contacts, buildings, production, commanders, pilots and order execution, then accounts for casualties and surviving headquarters. Direct driving, walking, firing, entity animation, collider poses and one Jolt step follow. Contact sounds and effects are consumed once.
 - `panel.cpp` draws the building preview, construction, transfers, markers and HUD. `minimap.cpp` bakes the terrain and scenery into an offscreen texture. Live objects, routes to targets, the camera footprint and interaction stay separate. Neither render rate nor visibility grants income or advances an order.
 
+## Solo coaching
+
+`BootCamp::Next` derives prompts from the player's own sites, queue, unfinished projects, assignments and control state. It uses the same picking rectangles as the production menu, construction cards and the minimap. The prompt receives no clicks. Successful attack-move and escort orders set two local flags per team, including during solo replay. LAN peers ignore the training toggle. The guide cannot submit commands or change the simulation.
+
 ## Population and orders
 
 The roster answers which units exist. The selection limit controls how many can share a command. A unit in slot 127 can receive the same order as one in slot 0. For example, selecting just those two sets bit 0 in the first word and bit 31 in the fourth. The order contains two recipients. `UnitMask::Count` checks the limit and `First` with `DropFirst` visits them in slot order, including on LAN peers. Keep team-wide queries over `teamSize` and bound formation scratch arrays by `squadLimit`.

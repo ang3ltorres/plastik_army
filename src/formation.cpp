@@ -267,6 +267,7 @@ void Game::Formation(int side, Command command)
 		if (tank) u.tank->patrol.target = u.Position();
 	}
 	if (!local) return;
+	if (advance && !multiplayer.Online()) lessons[m.Side()].advanced = true;
 	if (full) m.Notify("Some routes full   /   8 stops queued");
 	else if (queued) m.Notify(std::string(advance ? "Attack move" : "Move")+" queued   /   "+std::to_string(queued)+" of 8");
 	else if (collecting) m.Notify(std::string("Collect   /   ")+Spec(drop->kind).name);

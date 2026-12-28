@@ -549,6 +549,10 @@ int main(int argc,char** argv)
 	const bool crew = std::getenv("PLASTIK_TEST_CREW")!=nullptr;
 	options.coop = crew && argc==1;
 	GameSession session(options,true);
+	SDL_Event coach{};
+	coach.type = SDL_EVENT_KEY_DOWN;
+	coach.key.scancode = SDL_SCANCODE_F12;
+	assert(session.MenuEvent(coach) && !session.training);
 	const bool hose = std::getenv("PLASTIK_TEST_HOSE")!=nullptr;
 	assert(!hose || (std::getenv("PLASTIK_TEST_AI") && !crew));
 	auto& lan = session.multiplayer;
@@ -567,6 +571,8 @@ int main(int argc,char** argv)
 		lan.seed = range ? 100 : std::getenv("PLASTIK_TEST_AI") ? 731 : 6;
 	}
 	Game game(session);
+	game.MissionEvent(coach);
+	assert(!session.training);
 	assert(!game.Save() && !game.Load() && !session.save.pending);
 	if (lan.Client()) game.Start(lan.seed);
 	auto& m = game.mission;

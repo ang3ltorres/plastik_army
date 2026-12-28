@@ -23,6 +23,7 @@ static float MenuScale(float width, float height)
 static constexpr float mapTop = 44, mapSize = 138, mapBottom = 213;
 static constexpr float teamTop = 291, difficultyTop = 379, startTop = 429;
 static constexpr float rowWidth = 580, rowHeight = 39, startWidth = 390;
+static constexpr float trainingRow = 477;
 static constexpr float saveRow = 473, saveHeight = 40;
 
 static float ContinueRow(GameSession::Page page)
@@ -160,6 +161,7 @@ bool GameSession::MenuEvent(const SDL_Event& event)
 			return true;
 		}
 		if (multiplayer.Client() || launch) return true;
+		if (solo && code==SDL_SCANCODE_F12) training = !training;
 		if (solo && code>=SDL_SCANCODE_1 && code<=SDL_SCANCODE_4)
 			startingTeam = Team(code-SDL_SCANCODE_1);
 		if (code==SDL_SCANCODE_UP || code==SDL_SCANCODE_DOWN)
@@ -205,7 +207,11 @@ bool GameSession::MenuEvent(const SDL_Event& event)
 				startingTeam = Team(unsigned(fraction*teamNames.size()));
 			if (y>=difficultyTop && y<difficultyTop+rowHeight) difficulty = Difficulty(unsigned(fraction*std::size(difficulties)));
 		}
-		if (y>=startTop && y<startTop+44 && std::abs(x)<startWidth/2) launch = true;
+		if (std::abs(x)<startWidth/2)
+		{
+			if (y>=startTop && y<startTop+44) launch = true;
+			if (solo && y>=trainingRow && y<trainingRow+25) training = !training;
+		}
 	}
 	return true;
 }
@@ -348,6 +354,12 @@ void GameSession::DrawMenu(std::optional<unsigned> loaded)
 	const std::string action = launch ? std::string("Loading   /   ")+battlefields[unsigned(level)].title :
 		waiting ? (multiplayer.welcomed ? "Waiting for host" : "Connecting to host") : "Enter   /   Start mission";
 	text(label,0,startTop+10,action,waiting ? paper : ink);
+	if (!multiplayer.Online() && !launch)
+	{
+		box(-startWidth/2,trainingRow,startWidth,25,tile);
+		text(label,0,trainingRow+1,training ? "F12   /   Boot camp tips   ON" :
+			"F12   /   Boot camp tips   OFF",training ? lime : muted);
+	}
 	if (multiplayer.Online() && (!multiplayer.Client() || multiplayer.welcomed))
 	{
 		const auto info = std::string(teamNames[coop ? slot/4 : slot%4])+"   /   "+

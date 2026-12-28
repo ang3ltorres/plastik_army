@@ -10,6 +10,8 @@ Use Plastik Army branch `feat/field-command` and the sibling simplegl `main` at 
 4. Re-run the [full mission checks](TESTING.md#simulation) and the [five LAN exercises](TESTING.md#lan) on matching builds with protocol `0x434e5155`. The current tests use software rendering and ENet loopback. Check on two real machines, including a late join with a pending drop, simultaneous refunds on an upgraded factory, one disconnect and a replayed takeover of an AI team.
 5. Compare commanders with `tools/check_commanders.py`. Use `--map hose` for creek crossings. Use Hill with `--setbacks` for seven recovery scenarios per difficulty. Record both cargo totals, tech levels and support use as well as the outcome. The nine final trial matches give a small sample. On Test Range try more seeds and track whether supporting a drop delays reinforcements on long supply routes.
 
+Try [Boot camp](GAME_DESIGN.md#boot-camp) with a first-time player. Check how quickly they locate HQ, rotate the barracks entrance and understand Q switching from selection to follow in first person. Try letting them find the minimap hint without prompting.
+
 Try [field orders](GAME_DESIGN.md#leading-from-the-field) from a helicopter door on two PCs. Compare a driver's observation dot with the gunner's sight. Use Alt+1 to recall the starting pair and Q to call them over, then verify F rejects a mark in fog and H preserves a truck's assignment.
 
 Test [rally flags](GAME_DESIGN.md#rally-flags) with a friend on LAN. Have one player drive a jeep and the other set both factories to reinforce that jeep. Try it across the creek with mixed air and ground production. Check leader loss and keep an eye on crowding at the bridges.
