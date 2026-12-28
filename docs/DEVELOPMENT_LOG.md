@@ -996,3 +996,7 @@ The crossing drill drives allied and enemy vehicles, moves two Jolt soldiers, sh
 Nine four-team runs across all maps and five difficulties reached HQ 3 on 34 of 36 teams. Thirty-five armies built a working fence and 30 fielded a Super garage. Five matches finished within 35 simulated minutes. All runs retained both resources in the ledger, including consumed energy.
 
 Replayed the four long matches through to a win. The longest took 259,526 ticks on Test Range. Updated the click tests to locate blueprint cards by type after the palette grew, and the two forward depot drills to verify the extra flank posts before driving a loaded truck back. The two click cases and both outpost cases passed on rerun.
+
+### Repeatable PC comparison
+
+Added an offline audit of the compiled game against the supplied PC data. All 35 prices match, including the 60 P that belongs to each Paratrooper. Twenty-eight independent gates matched across 27 combinations of factory levels. Both original maps matched all four starting banks and 38 placement records, including the four Hill gnomes. Test Range passed its rotation and total checks. Deliberately changing only a temporary copy of Hill's first battery to PLASTIK caused the audit to reject row 13.

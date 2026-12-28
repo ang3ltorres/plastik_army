@@ -55,6 +55,17 @@ Edit `maps/hill.txt`, `maps/hose.txt` or `maps/range.txt` under the private asse
 
 CMake generates six reusable toy GLBs with `tools/toys.py`. To export local copies run `python3 tools/toys.py assets/models`. Each map GLB should have only two meshes, Terrain and Scenery. Trace a Test Range launch to check that only the six referenced resource files load, once each. The four trucks should reach all 24 objects, including the two per corner on the plateau.
 
+## PC economy comparison
+
+After building the game, run `python3 tools/check_economy.py`. The script links `tools/price_list.cpp` against the same GCC objects as the game. It reads the supplied PC installation's extracted skirmish data without modifying it. No window or audio device is needed.
+
+- `--source` selects the directory containing `base.x` and `missions`. The default is `assets/ripp/army_men_rts/extracted`.
+- `--maps` selects the directory containing the three deployed text layouts. The default is `$PLASTIK_BUILD_DIR/assets/maps`, or `build/assets/maps` if the variable is unset.
+- Check all 35 shared prices including the Paratrooper's salvage value, the construction times, 28 production gates at 27 combinations of HQ, barracks and garage levels, and both truck capacities.
+- Check starting banks, every source transform, resource type, amount and the four scenery gnomes in the original yards. Test Range has no PC counterpart. Check its quarter-turn symmetry and its resource totals separately.
+
+Use the gameplay checks below for queue cancellation, damage, interrupted construction, blocked exits, energy expenditure and transport. The price comparison does not run the simulation.
+
 ## Simulation
 
 The harness links a replacement main against the actual game objects in a Unix Makefiles build. It requires a working OpenGL ES display. On a headless Debian desktop the following commands use Mesa and Xvfb. Assertions stay enabled in the harness for Release runs too.
