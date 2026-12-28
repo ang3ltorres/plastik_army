@@ -27,6 +27,34 @@ static void Advance(Game& game, int ticks)
 	for (int i=0;i<ticks;++i) game.MissionStep(1.f/60);
 }
 
+static void WorkerTraffic(Game& game)
+{
+	auto& m = game.mission;
+	const Vec3 start{0,0,-8}, goal{0,0,48}, post{};
+	auto& dozer = *m.Deploy(0,{VehicleKind::Bulldozer},start,start);
+	auto& guard = *m.Deploy(0,{VehicleKind::Tank},post,post);
+	Stand(m,1,{0,0,24});
+	game.map.UpdateCollisions();
+	game.SelectGroup(7);
+	game.OrderAt(goal);
+	assert(dozer.order.goal==goal);
+	float gap = 100, swing = 0;
+	bool yielding = false;
+	for (int tick=0;tick<780;++tick)
+	{
+		Advance(game,1);
+		const auto at = dozer.Position(), delta = guard.Position()-at;
+		// No sideways detour, even when the tank has to turn on the spot.
+		assert(std::abs(at.x)<.01f);
+		gap = std::min(gap,std::hypot(delta.x,delta.z));
+		swing = std::max(swing,std::abs(guard.Position().x));
+		yielding |= m.roster[1].order.Yielding();
+	}
+	assert(dozer.Position().z>47 && gap>=7.5f && swing>8 && yielding);
+	assert(!guard.order.Yielding() && guard.order.goal==post);
+	assert(std::hypot(guard.Position().x,guard.Position().z)<1);
+}
+
 static void DropSites(Game& game)
 {
 	auto& m = game.mission;
@@ -1489,6 +1517,7 @@ static void GuidedOpening(Game& game)
 bool FieldCheck(Game& game, std::string_view name)
 {
 	if (name=="drops") DropSites(game);
+	else if (name=="workertraffic") WorkerTraffic(game);
 	else if (name=="kits") Pickups(game);
 	else if (name=="kitsignals") Signals(game);
 	else if (name=="kitconvoy") Convoy(game);

@@ -681,7 +681,7 @@ struct Mission
 	void AdvanceSwings();
 	bool CloseCombat(int index, Targets& targets);
 	bool Breach(int index);
-	void ClearLane(int index, simplegl::Vec3 travel);
+	bool ClearLane(int index, simplegl::Vec3 travel);
 	void Notify(std::string message);
 	bool Train(unsigned side, ProductionSite& site, Recruitment order);
 	bool Recruit(int side, Rank rank = Rank::Grunt);

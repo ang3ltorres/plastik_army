@@ -719,11 +719,13 @@ void Mission::Plan()
 
 // Look down the next stretch of a route, not toward the final destination.
 // A stationary ally can vacate the lane without replacing its guard order.
-void Mission::ClearLane(int index, Vec3 travel)
+bool Mission::ClearLane(int index, Vec3 travel)
 {
 	const float length = std::hypot(travel.x,travel.z);
-	if (length < 0.01f) return;
+	if (length < 0.01f) return true;
 	const auto& mover = roster[unsigned(index)];
+	const bool worker = mover.tank && mover.tank->Worker();
+	bool clearAhead = true;
 	const auto from = mover.Position();
 	const float remaining = Range(from,mover.ServiceGoal().value_or(mover.order.goal));
 	const Vec3 forward{travel.x/length,0,travel.z/length};
@@ -737,13 +739,26 @@ void Mission::ClearLane(int index, Vec3 travel)
 		// passenger walking up to board can make it take off to yield.
 		if (ally.tank && ally.tank->Airborne()) continue;
 		if (ally.Passenger() || ally.work || ally.order.repair>=0 || (Captain(i) && !mover.tank) || i == index || ally.pilot || !ally.Alive() || (pilots.size()==1 && ally.selected) ||
-			order.patrol || order.Yielding()) continue;
+			order.patrol || order.clearing || ally.soldier->facility>=0) continue;
+		const bool passing = worker && ally.tank;
+		if (order.yieldUntil && !passing) continue;
 		const auto at = ally.Position();
 		const auto delta = at-from;
 		const float ahead = simplegl::dot(delta,forward);
 		const float across = simplegl::dot(delta,side);
 		const bool large = ally.tank || mover.tank;
-		if (ahead <= 0 || ahead > (large ? 10.f : 2.f) || ahead > remaining + (large ? 5.5f : 0.6f) ||
+		// A parked tank needs time to turn before it can pull clear. Look
+		// only along the current leg, and wait if it is already very close.
+		if (order.yieldUntil)
+		{
+			// The last half-second is also used for return-to-post retries.
+			// A blocked return must never hold the passing worker forever.
+			if (order.yieldUntil>ticks+30 && ahead>0 && ahead<=length+3 && ahead<9 && std::abs(across)<7.5f)
+				clearAhead = false;
+			continue;
+		}
+		const float lookAhead = passing ? std::min(22.f,length+3.f) : large ? 10.f : 2.f;
+		if (ahead <= 0 || ahead > lookAhead || ahead > remaining + (large ? 5.5f : 0.6f) ||
 			std::abs(across) > (ally.tank ? 6.f : mover.tank ? 3.f : 0.85f) || Range(at,order.goal) > 1.f) continue;
 
 		// Test the oriented hull, so troops walking alongside it leave it alone.
@@ -751,10 +766,13 @@ void Mission::ClearLane(int index, Vec3 travel)
 		{
 			const auto& [hull,turret] = ally.tank->colliders;
 			std::optional<std::size_t> hit;
-			(void)map.physics.cast_ray(from+Vec3{0,0.85f,0},forward*4.f,&hit);
+			// The ray starts inside the moving vehicle.
+			const std::span<const std::size_t> own = mover.tank ? mover.tank->colliders : std::span<const std::size_t>{};
+			(void)map.physics.cast_ray(from+Vec3{0,0.85f,0},forward*(passing ? ahead : 4.f),&hit,own);
 			if (hit != hull && hit != turret) continue;
 		}
 		const auto& grid = ally.tank ? tracks : map.navigation;
+		const auto pass = ally.tank ? ally.tank->RoutePass() : Access(ally.soldier->team);
 		const float step = large ? 10.f : 2.f;
 		const float preferred = across >= 0 ? step : -step;
 		for (float offset : {preferred,-preferred})
@@ -762,15 +780,14 @@ void Mission::ClearLane(int index, Vec3 travel)
 			const auto point = at+side*offset;
 			const auto goal = grid.Position(grid.Index(point));
 			if (Range(point,goal) > 1.5f) continue;
-			bool clear = true;
-			for (float d = 1; d <= step; d += 1)
-				if (grid.blocked[unsigned(grid.Index(at+(goal-at)*(d/step)))]) clear = false;
-			if (!clear) continue;
+			if (!grid.ClearSegment(at,goal,pass)) continue;
 			order.yieldPoint = goal;
 			order.yieldUntil = ticks + (large ? 240 : 90);
+			if (passing && ahead<9) clearAhead = false;
 			break;
 		}
 	}
+	return clearAhead;
 }
 
 static Vec3 BuildingAim(Vec3 eye, const Building& target)
@@ -1195,7 +1212,8 @@ void Mission::Act(int index, Targets& targets)
 				tracks.NearestOpen(feet,pass) : tracks.Waypoint(feet,goal,approach,pass);
 			path.routeGoal = goal;
 		}
-		if (!tank->Airborne() && !order.Yielding() && distance>=1) ClearLane(index,path.target-feet);
+		if (!tank->Airborne() && !order.Yielding() && distance>=1 && !ClearLane(index,path.target-feet))
+			path.target = feet;
 	}
 	else
 	{
