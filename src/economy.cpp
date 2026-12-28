@@ -128,7 +128,7 @@ std::optional<DepotRoute> DepotLane(NavigationGrid& grid, const NavigationGrid& 
 {
 	const auto center = depot.point+Front(depot.facing)*4;
 	const auto right = Front(depot.facing+1);
-	const auto pass = Access(Team(depot.side));
+	const auto pass = WorkerAccess(Team(depot.side));
 	const auto& routes = grid.Distances(grid.Index(grid.NearestOpen(from,pass)),pass);
 	const auto gate = [&](float sign) -> std::optional<Vec3> {
 		// The truck grid includes the depot's own turning clearance.
@@ -140,7 +140,7 @@ std::optional<DepotRoute> DepotLane(NavigationGrid& grid, const NavigationGrid& 
 			{
 				const auto point = center+right*(side*sign)+Front(depot.facing)*offset;
 				const int cell = grid.Index(point);
-				if (grid.Contains(point) && routes[unsigned(cell)]<=anyRoute && !grid.blocked[unsigned(cell)] &&
+				if (grid.Contains(point) && routes[unsigned(cell)]<=anyRoute && !grid.Blocked(unsigned(cell),pass) &&
 					ground.ClearSegment(ramp,point))
 					return grid.Position(cell);
 			}
@@ -226,7 +226,7 @@ static bool PlotCourse(Tank& truck, NavigationGrid& roads, Vec3 goal)
 {
 	auto& path = truck.haul.course;
 	path.clear();
-	const auto pass = Access(truck.team);
+	const auto pass = truck.RoutePass();
 	auto from = truck.patrol.position;
 	if (roads.Blocked(unsigned(roads.Index(from)),pass)) return false;
 	while (!roads.ClearSegment(from,goal,pass))
@@ -295,7 +295,7 @@ static Pickup RecoverSalvage(Mission& m, Tank& truck, Pickup local)
 	if (!diverted && trucks==1 && local.amount>=Tank::capacity && local.Distance(here)<60) return local;
 	if (std::ranges::max(available)<threshold) return local;
 	auto& roads = RecoveryRoads(m,truck.team);
-	const auto pass = Access(truck.team);
+	const auto pass = truck.RoutePass();
 	const auto origin = roads.Index(here);
 	if (roads.Blocked(unsigned(origin),pass)) return local;
 	const auto& distances = roads.Distances(origin,pass);
@@ -357,7 +357,7 @@ static Pickup SupplyOutpost(Mission& m, Tank& truck, Vec3 origin, Pickup local, 
 	const bool busy = local.amount && local.Distance(origin)<48;
 	if (busy && !staffed(origin)) return {};
 	const auto here = truck.patrol.position;
-	const auto pass = Access(truck.team);
+	const auto pass = truck.RoutePass();
 	NavigationGrid* roads = nullptr;
 	float best = 1e6f;
 	Pickup source;
@@ -456,14 +456,14 @@ Pickup Mission::FindPickup(Tank& truck, bool manual)
 			{
 				if (toppingUp) return;
 				const float cost = std::sqrt(distance)+float(risk)*55;
-				if (cost<contested && LoadingBay(tracks,here,candidate,Access(truck.team)))
+				if (cost<contested && LoadingBay(tracks,here,candidate,truck.RoutePass()))
 				{
 					contested = cost;
 					truck.haul.escort = candidate.id;
 				}
 				return;
 			}
-			if (!LoadingBay(tracks,here,candidate,Access(truck.team),maxHops)) return;
+			if (!LoadingBay(tracks,here,candidate,truck.RoutePass(),maxHops)) return;
 		}
 		best = distance;
 		result = candidate;
@@ -609,7 +609,7 @@ void Mission::Haul(SquadMember& driver)
 			if (!manual) driver.order = {};
 		}
 		const auto& b = buildings[unsigned(h.stop)];
-		if (lane || !driver.order.commanded || tracks.Blocked(unsigned(tracks.Index(driver.order.goal)),Access(truck.team)))
+		if (lane || !driver.order.commanded || tracks.Blocked(unsigned(tracks.Index(driver.order.goal)),truck.RoutePass()))
 		{
 			if (!lane) lane = DepotLane(tracks,map.navigation,b,here);
 			if (!lane) { h.stop = -1; h.retry = ticks+30; return; }
@@ -632,7 +632,7 @@ void Mission::Haul(SquadMember& driver)
 			if (driver.order.goal==h.entry)
 			{
 				const auto wait = h.entry+Front(b.facing)*8;
-				if (map.yard.Contains(wait) && tracks.ClearSegment(h.entry,wait))
+				if (map.yard.Contains(wait) && tracks.ClearSegment(h.entry,wait,truck.RoutePass()))
 					driver.order.goal = wait;
 			}
 			return;
@@ -700,7 +700,7 @@ void Mission::Haul(SquadMember& driver)
 		else
 		{
 			auto& roads = h.AvoidThreats() ? RecoveryRoads(*this,truck.team) : tracks;
-			bay = LoadingBay(roads,here,source,Access(truck.team));
+			bay = LoadingBay(roads,here,source,truck.RoutePass());
 			if (bay && h.AvoidThreats() && !PlotCourse(truck,roads,*bay)) bay.reset();
 		}
 		if (!bay)
@@ -722,7 +722,7 @@ void Mission::Haul(SquadMember& driver)
 	if (source.Distance(here)>(manual ? loadingReach : 8.6f))
 	{
 		if (!manual) FollowCourse(driver);
-		if (!manual && tracks.Blocked(unsigned(tracks.Index(driver.order.goal)),Access(truck.team))) h.source = 0;
+		if (!manual && tracks.Blocked(unsigned(tracks.Index(driver.order.goal)),truck.RoutePass())) h.source = 0;
 		h.progress = 0;
 		return;
 	}

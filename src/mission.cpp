@@ -953,7 +953,7 @@ void Mission::Act(int index, Targets& targets)
 	if (!order.waypoints.empty() && !order.Yielding())
 	{
 		const float radius = !tank ? 1.6f : tank->kind==VehicleKind::Plane ? 17.f : 3.f;
-		const unsigned pass = Access(unit.team);
+		const unsigned pass = tank ? tank->RoutePass() : Access(unit.team);
 		const auto& grid = tank ? tracks : map.navigation;
 		const bool flying = tank && tank->Airborne();
 		if (!flying && grid.Blocked(unsigned(grid.Index(order.goal)),pass))
@@ -1181,7 +1181,7 @@ void Mission::Act(int index, Targets& targets)
 	const int approach = order.Yielding() ? -1 : order.approach;
 	if (Captain(index) && !engaged && !order.patrol && order.escort<0 && order.focus<0 && order.structure<0 && distance<.9f && !(tank && tank->Airborne()))
 		order.commanded = false;
-	const auto pass = Access(unit.team);
+	const auto pass = tank ? tank->RoutePass() : Access(unit.team);
 	if (tank)
 	{
 		auto& path = tank->patrol;
@@ -1476,7 +1476,8 @@ void Mission::Tick(float dt)
 				order.clearing = 0;
 				if (Captain(i)) order.commanded = true;
 				const auto& grid = tank ? tracks : map.navigation;
-				if (!member.work && grid.blocked[unsigned(grid.Index(order.goal))])
+				const auto pass = tank ? tank->RoutePass() : Access(unit.team);
+				if (!member.work && grid.Blocked(unsigned(grid.Index(order.goal)),pass))
 					order.goal = order.yieldPoint;
 			}
 		}

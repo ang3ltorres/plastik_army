@@ -34,6 +34,79 @@ static SquadMember& TrainBuilder(Game& game)
 	return *worker;
 }
 
+// West base on Hill. Tank clearance closes both the lane through the
+// towers and the gap beside the barracks. A worker fits through both.
+static void WorkerLanes(Game& game)
+{
+	auto& m = game.mission;
+	constexpr unsigned side = unsigned(Team::Blue);
+	m.ConfigureTeams(false,Team::Blue);
+	m.participants = 15;
+	for (auto& u : m.roster)
+		if (u.tank) u.tank->haul.automatic = false;
+	auto& yard = m.map.yard;
+	m.Construct(side,Structure::Tower,{-124,0,-32});
+	m.Construct(side,Structure::Tower,{-104,0,-36});
+	m.Construct(side,Structure::Tower,{-100,0,-28});
+	m.Construct(side,Structure::Pillbox,{-120,0,-40});
+	m.Construct(side,Structure::Pillbox,{-100,0,-44});
+	m.Construct(side,Structure::Barracks,{-118,0,-10});
+	m.Construct(side,Structure::AmmoTent,{-98,0,-22});
+	m.Construct(side,Structure::Clinic,{-100,0,-8});
+	m.RefreshRoutes();
+	const auto gap = unsigned(m.tracks.Index({-108,0,-10}));
+	assert(m.tracks.Blocked(gap,Access(Team::Blue)));
+	assert(!m.tracks.Blocked(gap,WorkerAccess(Team::Blue)));
+	const auto at = yard.Surface({-104,0,-62});
+	auto& worker = *m.Deploy(side,{VehicleKind::Bulldozer},at,at);
+	const auto field = yard.Surface({-80,0,-30});
+	auto& driver = *m.Deploy(side,{VehicleKind::Truck},field,field);
+	auto& truck = *driver.tank;
+	truck.haul.automatic = false;
+	truck.cargo = Tank::capacity;
+	Plastik ledger(m);
+	auto distance = [&](SquadMember& member, auto arrived) {
+		float length = 0;
+		for (int tick=0;tick<900 && !arrived();++tick)
+		{
+			const auto before = member.Position();
+			Step(game,1);
+			ledger.Check(m);
+			const auto p = member.Position(), d = p-before;
+			length += std::hypot(d.x,d.z);
+			assert(!m.tracks.Blocked(unsigned(m.tracks.Index(p)),member.tank->RoutePass()));
+			// Check the model platforms independently of the route mask.
+			for (const auto& b : m.buildings)
+			{
+				const auto& box = m.map.structures[unsigned(b.type)].platform;
+				const auto local = p-b.point;
+				const float x = dot(local,Front(b.facing+1)), z = -dot(local,Front(b.facing));
+				const float dx = x-std::clamp(x,box.min.x,box.max.x);
+				const float dz = z-std::clamp(z,box.min.z,box.max.z);
+				assert(std::hypot(dx,dz) >= (member.tank->Builder() ? 3.02f : 3.33f));
+			}
+		}
+		assert(arrived());
+		return length;
+	};
+	game.SelectGroup(7);
+	const auto goal = yard.Surface({-106,0,10});
+	game.OrderAt(goal);
+	const auto move = distance(worker,[&] {
+		const auto d = worker.Position()-goal;
+		return d.x*d.x+d.z*d.z<1.21f;
+	});
+	assert(move<76);
+	const auto slot = unsigned(&driver-m.roster.data())%Mission::teamSize;
+	m.Dispatch(side,UnitMask::One(slot),0,side);
+	const auto haul = distance(driver,[&] { return driver.soldier->facility>=0; });
+	assert(haul<83 && driver.soldier->facility==int(side));
+	Step(game,Passage::approach+Passage::unload+Passage::departure);
+	ledger.Check(m);
+	assert(driver.soldier->facility<0 && !truck.cargo && m.buildings[side].delivered==Tank::capacity);
+	std::printf("Hill worker lanes passed, dozer %.1f m, truck %.1f m to the ramp\n",move,haul);
+}
+
 static void Pursuit(Game& game)
 {
 	auto& m = game.mission;
@@ -5658,6 +5731,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="gnomes") Gnomes(game);
 	else if (name=="pursuit") Pursuit(game);
 	else if (name=="routes") Routes(game);
+	else if (name=="workerlanes") WorkerLanes(game);
 	else if (name=="minimap") Chart(game);
 	else if (name=="wires") Wires(game);
 	else if (name=="walls") Walls(game);

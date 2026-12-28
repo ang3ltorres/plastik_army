@@ -104,7 +104,7 @@ static void SurveyOutpost(Mission& m, unsigned index, const ArmyReport& report,
 	int stock = 0;
 	ForEachPickup(m,side,[&](Pickup source) {
 		if (stock<500 && source.Distance(at)<68 &&
-			LoadingBay(m.tracks,lane->entry,source,Access(Team(side)),int(90/m.tracks.step))) stock += source.amount;
+			LoadingBay(m.tracks,lane->entry,source,WorkerAccess(Team(side)),int(90/m.tracks.step))) stock += source.amount;
 	});
 	if (stock<Tank::capacity && !line && !(tower && traffic>=3 && delivered>=300)) return;
 	const float value = float(std::min(stock,500)+std::min(delivered,300)+30*std::min(traffic,6))-trip;

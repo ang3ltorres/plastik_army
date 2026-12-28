@@ -20,6 +20,11 @@ public:
 
 enum class VehicleKind { Tank, Jeep, Huey, Plane, Bulldozer, Truck, Medic, Halftrack, Dumdum };
 
+// The grid's low bits encode solids and team gates. This extra bit marks
+// turning space needed by armor that a smaller work vehicle can use.
+inline constexpr unsigned workerPass = 1u<<5;
+constexpr unsigned WorkerAccess(Team team) { return Access(team) | workerPass; }
+
 struct TankModel
 {
 	TankModel(simplegl::Renderer3D& renderer, const char* path, VehicleKind kind);
@@ -130,6 +135,8 @@ public:
 	bool Remote() const { return Builder() || Robot(); }
 	bool Combat() const { return Armed() || Robot(); }
 	bool Collector() const { return kind==VehicleKind::Truck; }
+	bool Worker() const { return Builder() || Collector(); }
+	unsigned RoutePass() const { return Worker() ? WorkerAccess(team) : Access(team); }
 	bool Medic() const { return kind==VehicleKind::Medic; }
 	static constexpr float serviceRadius = 15;
 	simplegl::Vec3 aidPoint{};

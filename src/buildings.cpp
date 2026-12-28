@@ -131,7 +131,7 @@ bool Mission::ApproachSite(SquadMember& worker, const Construction& job, bool pr
 	const auto face = map.Facing(job.side,job.turns);
 	const bool door = job.type==Structure::Door;
 	const float reach = door ? 11.f : HalfFootprint(job.type)+6;
-	const auto pass = Access(Team(job.side));
+	const auto pass = WorkerAccess(Team(job.side));
 	Vec3 approach{};
 	float shortest = 1e6f;
 	constexpr float occupied = 3*Yard::maxExtent; // More than the diagonal of the map.
@@ -153,7 +153,7 @@ bool Mission::ApproachSite(SquadMember& worker, const Construction& job, bool pr
 			const auto outward = door ? WallGrid::Direction((job.turns+2+turn*2)%8) : Front(face+turn);
 			const auto cell = tracks.Index(job.point+outward*reach+Vec3{-outward.z,0,outward.x}*offset);
 			const auto at = tracks.Position(cell);
-			if (tracks.blocked[unsigned(cell)] || Range(at,job.point)<reach-1.5f) continue;
+			if (tracks.Blocked(unsigned(cell),pass) || Range(at,job.point)<reach-1.5f) continue;
 			if (preview) return true;
 			float distance = Range(start,at);
 			if (exposed && clue.InFiringLane(at)) distance += 60;
@@ -216,7 +216,7 @@ void Mission::Repair(SquadMember& worker)
 	{
 		auto& b = buildings[unsigned(order.repair)];
 		if (!damaged(b)) { worker.StopRepair(); return; }
-		if (tracks.blocked[unsigned(tracks.Index(order.goal))])
+		if (tracks.Blocked(unsigned(tracks.Index(order.goal)),worker.tank->RoutePass()))
 		{
 			if (!SendToRepair(worker,order.repair)) worker.StopRepair();
 			return;
@@ -407,6 +407,7 @@ void Mission::NextSection(int id)
 static std::optional<Vec3> StepAside(Mission& mission, const SquadMember& unit, const Construction& job)
 {
 	auto& grid = unit.tank ? mission.tracks : mission.map.navigation;
+	const auto pass = unit.tank ? unit.tank->RoutePass() : Access(unit.soldier->team);
 	const auto from = unit.Position();
 	const float size = unit.tank ? unit.tank->spec.clearance : .4f;
 	const float edge = HalfFootprint(job.type)+size+1.5f;
@@ -421,7 +422,7 @@ static std::optional<Vec3> StepAside(Mission& mission, const SquadMember& unit, 
 				for (float offset=-r;offset<r;offset+=grid.step)
 				{
 					const auto cell = grid.Index(job.point+Front(side)*r+Front(side+1)*offset);
-					if (grid.blocked[unsigned(cell)]) continue;
+					if (grid.Blocked(unsigned(cell),pass)) continue;
 					const auto point = grid.Position(cell);
 					if (Overlap(point,size+1.f,job.point,HalfFootprint(job.type))) continue;
 					const auto delta = point-from;
@@ -429,7 +430,7 @@ static std::optional<Vec3> StepAside(Mission& mission, const SquadMember& unit, 
 					if (cost>=score) continue;
 					if (routes.empty())
 					{
-						if (!grid.ClearSegment(from,point)) continue;
+						if (!grid.ClearSegment(from,point,pass)) continue;
 					}
 					else
 					{
@@ -452,7 +453,7 @@ static std::optional<Vec3> StepAside(Mission& mission, const SquadMember& unit, 
 		return best;
 	};
 	if (auto direct = findExit({})) return direct;
-	return findExit(grid.Distances(grid.Index(grid.NearestOpen(from))));
+	return findExit(grid.Distances(grid.Index(grid.NearestOpen(from,pass)),pass));
 }
 
 static bool Occupies(Vec3 at, const Tank* vehicle, Vec3 point, float half)
@@ -504,7 +505,8 @@ void Mission::ClearFootprint(int id, Construction& job)
 		if (unit.order.clearing)
 		{
 			const auto& grid = vehicle ? tracks : map.navigation;
-			if (!grid.blocked[unsigned(grid.Index(unit.order.yieldPoint))]) continue;
+			const auto pass = vehicle ? vehicle->RoutePass() : Access(unit.soldier->team);
+			if (!grid.Blocked(unsigned(grid.Index(unit.order.yieldPoint)),pass)) continue;
 		}
 		if (const auto exit = StepAside(*this,unit,job))
 		{
@@ -561,7 +563,7 @@ void Mission::Work()
 		auto& job = projects.at(u.work);
 		job.assigned = true;
 		if (u.order.clearing || u.clinicGoal) continue;
-		if (tracks.blocked[unsigned(tracks.Index(u.order.goal))])
+		if (tracks.Blocked(unsigned(tracks.Index(u.order.goal)),u.tank->RoutePass()))
 		{
 			if (!ApproachSite(u,job,false,u.work)) AdvanceQueue(u);
 		}
@@ -704,7 +706,8 @@ void Mission::RefreshRoutes()
 	// Driver probes use terrain and resources only. Building contacts
 	// are resolved against the actual model footprint in DrivingGrid.
 	drivingCells = map.navigation.blocked;
-	map.navigation.passes = tracks.passes = 0;
+	map.navigation.passes = 0;
+	tracks.passes = workerPass;
 	driving.Clear();
 	for (auto& building : buildings)
 	{
@@ -732,6 +735,11 @@ void Mission::RefreshRoutes()
 			continue;
 		}
 		const float radius = building.Radius()+.9f, trackRadius = building.TrackRadius();
+		// Use the rendered platform for work vehicles. Even at full lock,
+		// the truck bed and dozer blade fit within the truck's 3.5 m radius.
+		const auto& box = map.structures[unsigned(building.type)].platform;
+		const float workerRadius = (wall ? building.Radius() :
+			std::max({box.max.x,-box.min.x,box.max.z,-box.min.z})) + fleet[unsigned(VehicleKind::Truck)].clearance;
 		const int center = tracks.Index(building.point);
 		const int span = int(std::ceil(trackRadius/tracks.step));
 		for (int z=-span; z<=span; ++z)
@@ -742,7 +750,8 @@ void Mission::RefreshRoutes()
 				const auto offset = tracks.Position(int(cell))-building.point;
 				const float d = std::max(std::abs(offset.x),std::abs(offset.z));
 				if (!wall && d<radius) map.navigation.blocked[cell]=1;
-				if (d<trackRadius) tracks.blocked[cell]=1;
+				if (d<workerRadius) tracks.blocked[cell]=1;
+				else if (d<trackRadius) tracks.blocked[cell] |= workerPass;
 			}
 	}
 	RefreshWire();

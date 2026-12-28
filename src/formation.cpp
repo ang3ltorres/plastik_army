@@ -34,7 +34,7 @@ struct FormationSlot
 struct FreeSlots
 {
 	NavigationGrid& grid;
-	unsigned pass;
+	unsigned pass{};
 	float radius{}, flightLimit{};
 	std::size_t reserved{};
 
@@ -52,16 +52,16 @@ struct FreeSlots
 		}
 	}
 
-	Vec3 Find(Vec3 ideal, float size, float limit, std::span<const FormationSlot> used)
+	Vec3 Find(Vec3 ideal, float size, float limit, unsigned access, std::span<const FormationSlot> used)
 	{
 		if (limit)
 		{
 			ideal.x = std::clamp(ideal.x,-limit,limit);
 			ideal.z = std::clamp(ideal.z,-limit,limit);
 		}
-		if (radius!=size || flightLimit!=limit)
+		if (radius!=size || flightLimit!=limit || pass!=access)
 		{
-			const auto near = limit ? grid.Position(grid.Index(ideal)) : grid.NearestOpen(ideal,pass);
+			const auto near = limit ? grid.Position(grid.Index(ideal)) : grid.NearestOpen(ideal,access);
 			if (std::ranges::none_of(used,[&](const FormationSlot& other) {
 				const float x = near.x-other.goal.x, z = near.z-other.goal.z;
 				const float apart = size+other.radius;
@@ -70,6 +70,7 @@ struct FreeSlots
 
 			radius = size;
 			flightLimit = limit;
+			pass = access;
 			reserved = 0;
 			if (!limit) grid.visited = grid.blocked;
 			else
@@ -233,19 +234,21 @@ void Game::Formation(int side, Command command)
 	unsigned queued = 0;
 	FormationRoutes outbound[2], inbound[2];
 	const auto pass = Access(Team(side));
-	FreeSlots spaces[]{{map.navigation,pass},{m.tracks,pass}};
+	FreeSlots spaces[]{{map.navigation},{m.tracks}};
 	for (unsigned i=0;i<n;++i)
 	{
 		auto& slot = slots[i];
 		auto& u = *slot.unit;
 		const bool tank = u.tank!=nullptr;
+		const bool worker = tank && u.tank->Worker();
+		const unsigned access = worker ? WorkerAccess(Team(side)) : pass;
 		const bool contact = tank && u.tank->Robot() && (structure>=0 || focus>=0);
 		const auto& grid = tank ? m.tracks : map.navigation;
 		const float flightLimit = tank && u.tank->Airborne() ? u.tank->flightLimit : 0;
 		const auto goal = contact ? m.Ground(structure>=0 ? m.buildings[unsigned(structure)].point : point,true,pass) :
-			spaces[tank].Find(point+slot.offset,slot.radius,flightLimit,group.first(i));
+			spaces[tank].Find(point+slot.offset,slot.radius,flightLimit,access,group.first(i));
 		slot.goal = goal;
-		const bool shared = n>1 && (!tank || !u.tank->Airborne());
+		const bool shared = n>1 && !worker && (!tank || !u.tank->Airborne());
 		const int approach = shared ? outbound[tank].Add(grid,goal,pass) : -1;
 		if (append && u.order.Marching())
 		{
@@ -256,7 +259,7 @@ void Game::Formation(int side, Command command)
 		}
 		u.LeaveWork();
 		if (u.tank && u.tank->Collector()) u.tank->haul = {.automatic=false};
-		u.order = {goal,patrol ? m.Ground(u.Position(),tank,pass) : u.Position(),focus,patrol,true};
+		u.order = {goal,patrol ? m.Ground(u.Position(),tank,access) : u.Position(),focus,patrol,true};
 		// Preserve the formation while chasing a moving focus target.
 		if (focus>=0 && !patrol && !contact) u.order.anchor = slot.offset;
 		u.order.approach = approach;
