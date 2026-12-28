@@ -22,6 +22,12 @@ At HQ 2 or higher, a commander with 150 E and at least 250 P above its reserve s
 
 At home the AI aims behind a completed guard tower once it has a working economy, five fighters and a defender. A forward depot needs a gun, active traffic and at least 300 units of cargo delivered across both resources. A frontline barracks and an ammo tent can take priority. Raiding squads can target visible radar to cut off the defender's view.
 
+## Marching together
+
+On Normal and above, a long assault with at least four attackers and three ground units uses the middle of the ground column as its reference. Fast vehicles ease off if they outrun the line. The aircraft cover a point about 32 m ahead and keep their normal flight behavior. Inside 112 m the vehicles can break formation. A fighter sent to cut a supply line or help defend the base can also use its full speed.
+
+The center is measured by remaining distance to the objective. A single scout out in front or a replacement still crossing the yard has little influence. The local OpenRA ground squad implementation was a useful reference for the idea of keeping a group together around a representative member.
+
 ## Field kits
 
 A commander can send one nearby fighter to a visible supply case. It checks for a clear route within 36 m and yields to local threats, treatment and explicit guard work. The detour borrows the fighter for up to 18 seconds at a time without overwriting the original order. Taking human control ends the detour. A unit that simply happens to pass through a case can claim it too.

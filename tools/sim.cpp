@@ -2210,7 +2210,7 @@ int main(int argc, char** argv)
 	if (scenario.starts_with("kit") || scenario=="runners" || scenario=="melee" || scenario=="stepin" || scenario=="layers" || scenario=="knifeedge" ||
 		scenario=="pockets" || scenario=="cutwire" || scenario=="bashgate" ||
 		scenario=="closecontrols" || scenario=="meleesfx" || scenario=="disengage" || scenario=="brawl" || scenario=="meleerigs" ||
-		scenario=="fogcombat" || scenario=="interdict" || scenario=="garrison" || scenario=="fieldworks" || scenario=="squads") session.level = Battlefield::Range;
+		scenario=="fogcombat" || scenario=="interdict" || scenario=="march" || scenario=="garrison" || scenario=="fieldworks" || scenario=="squads") session.level = Battlefield::Range;
 	if (scenario=="hose" || scenario=="range")
 	{
 		session.level = Battlefield::Hill;

@@ -99,7 +99,7 @@ Patrol::Patrol(simplegl::Vec3 origin, float move_speed, float radians_per_second
 {
 }
 
-void Patrol::Update(float seconds)
+void Patrol::Update(float seconds, float cruise)
 {
 	previous = position;
 	previous_heading = heading;
@@ -124,7 +124,7 @@ void Patrol::Update(float seconds)
 		heading = previous_heading = target_heading;
 	}
 
-	const float step = speed * seconds * throttle;
+	const float step = speed * seconds * throttle * cruise;
 	// Snap to the waypoint if the next step reaches it, so short paths never overshoot.
 	position = distance <= step ? target : position + offset * (step / distance);
 }

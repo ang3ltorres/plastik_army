@@ -1352,7 +1352,9 @@ void Mission::Tick(float dt)
 			}
 			else
 			{
-				tank->patrol.Update(dt*tank->glue.Speed()*tank->rates.move);
+				const bool detouring = order.Yielding() || member.ServiceGoal() || armies[side].supplies.runner==i ||
+					commanders[side].contact.units.Contains(unsigned(i%teamSize));
+				tank->patrol.Update(dt*tank->glue.Speed()*tank->rates.move,detouring ? 1.f : order.throttle);
 				tank->patrol.position = map.yard.Surface(tank->patrol.position);
 			}
 		}

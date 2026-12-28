@@ -1817,6 +1817,64 @@ static void Garrison(Game& game)
 	ledger.Check(m);
 }
 
+// Mix a latecomer, several infantry, a faster jeep and an aircraft. The
+// convoy should hold together without waiting for the latecomer at HQ.
+static void March(Game& game)
+{
+	auto& m = game.mission;
+	Plastik ledger(m);
+	m.ticks = 180*60;
+	m.difficulty = Difficulty::Normal;
+	m.SetParticipants(14);
+	auto& bot = m.commanders[0];
+	auto& raid = bot.raid;
+	bot.nextThink = m.ticks+100*60;
+	raid.start = 1;
+	raid.initialHealth = 150;
+	raid.end = m.ticks+180*60;
+	const auto end = m.map.yard.homes[unsigned(raid.start)];
+	const Vec3 start{0,0,100};
+	const auto forward = (end-start)*(1/GroundDistance(start,end));
+	const Vec3 right{-forward.z,0,forward.x};
+	const auto deploy = [&](Recruitment role, float lead, float lane) {
+		const auto point = m.Ground(start+right*lane+forward*lead,bool(role.vehicle));
+		auto& member = PaidUnit(m,0,role,point);
+		const auto slot = unsigned(&member-m.roster.data());
+		raid.units.Add(slot);
+		return slot;
+	};
+	const int flank = int(deploy({},-108,6));
+	for (int i=-2;i<=2;++i) deploy({},0,float(i*4));
+	const auto jeep = deploy({VehicleKind::Jeep},9,-12);
+	const auto wing = deploy({VehicleKind::Plane},4,18);
+	raid.strength = raid.units.Count();
+	const Strategy plan{4,4,14,18,48,114,3,20,3,80,6};
+	const auto command = [&] {
+		m.UpdateVision();
+		bot.nextSquads = 0;
+		CommandSquads(m,bot,0,plan,ArmyReport(m,0),{},m.ticks/60);
+	};
+	command();
+	const auto& vehicle = m.roster[jeep];
+	assert(vehicle.order.throttle>.35f && vehicle.order.throttle<.85f);
+	assert(GroundDistance(m.roster[wing].order.goal,start)<65);
+	assert(GroundDistance(m.Position(flank),start)>90);
+	const auto startDistance = GroundDistance(start,end);
+	for (int i=0;i<20*60;++i)
+	{
+		if (i%(4*60)==0) command();
+		game.MissionStep(1.f/60);
+		ledger.Check(m);
+	}
+	const auto advance = startDistance-GroundDistance(vehicle.Position(),end);
+	const auto troops = startDistance-GroundDistance(m.roster[jeep-2].Position(),end);
+	std::printf("Jeep %.1f m, column center %.1f m\n",double(advance),double(troops));
+	assert(troops>80 && advance>80 && std::abs(advance-troops)<34);
+	// A direct command must return the full throttle immediately.
+	game.Formation(0,{Action::Move,-1,-1,UnitMask::One(jeep),0,0});
+	assert(vehicle.order.throttle==1);
+}
+
 bool CommanderCheck(Game& game, std::string_view name)
 {
 	if (name=="ambush" || name=="relocate") Ambush(game,name=="relocate");
@@ -1827,6 +1885,7 @@ bool CommanderCheck(Game& game, std::string_view name)
 	else if (name=="recall") Recall(game);
 	else if (name=="reports") ContactRules(game);
 	else if (name=="overwatch") Overwatch(game);
+	else if (name=="march") March(game);
 	else if (name=="squads") LargeSquads(game);
 	else if (name=="fieldworks") FieldWorks(game);
 	else if (name=="interdict") Interdict(game);

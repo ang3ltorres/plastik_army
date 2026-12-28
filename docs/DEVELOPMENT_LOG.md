@@ -1066,3 +1066,11 @@ Added paired supply drops inspired by the three bonus types described in the sup
 GCC Release passed 167 mission cases. All five muted loopback tests passed on protocol `0x434e514c`. The two late-join matches finished at ticks 53,697 and 71,181. The offline mixer verified that the local SFX gain scales the opening cue and that replay and rival pickups are silent. Inspected close, distant, contested, descending and first-person views using a hidden GLES window.
 
 Twelve paired four-AI runs used Normal 731 and 471, Hard 109 and Very hard 100 on each map. The original build completed four before the 25-minute cutoff. With cases, five finished. Both versions retained the full economy at every tick. Test Range still had survivors in every match at the cutoff. This small sample motivates looking at assault behavior separately.
+
+## 2026-12-28 · Marching columns
+
+Long raids now pace faster vehicles against the median ground unit. One stuck soldier cannot hold up the column. Guards, urgent counterfire, air strikes and medical detours keep their own movement rules. The march fixture measured 118.4 metres moved by the jeep and 98.1 by the middle soldier in 20 seconds, with the slowest member over 108 metres behind the leader.
+
+Nine paired four-AI simulations sampled every second until victory or 25 minutes. On Test Range, 64 of 143 waves got within 60 metres of the objective compared with 53 of 144 before. At that point the mean lead over the middle member fell from 119.6 to 26.5 metres. Hose went from 40.1 to 18.1 and Hill from 28.9 to 18.3. The number of Range waves coinciding with at least 50 HQ damage stayed at four. Keeping the column together helps arrival but the next problem is fighting effectively on contact.
+
+GCC Release passed all 168 mission checks and the five muted LAN exercises with protocol `0x434e514d`. Both late-join matches concluded, at 31,249 and 63,331 ticks.

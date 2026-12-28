@@ -337,6 +337,50 @@ static void CutSupplyLine(const Mission& m, Commander::Raid& raid, unsigned side
 	}
 }
 
+// Measure the middle of the advancing ground column once per squad order.
+// A lone scout near the objective and a late reinforcement at HQ should
+// not pull the other vehicles away from their infantry cover.
+struct Column
+{
+	Vec3 goal{}, airCover{};
+	float middle{}, speed{};
+
+	Column(const Mission& m, const Commander::Raid& raid, unsigned side, Vec3 destination)
+	{
+		if (m.difficulty<Difficulty::Normal || raid.units.Count()<4) return;
+		std::array<std::pair<float,unsigned>,Mission::teamSize> ground;
+		auto end = ground.begin();
+		speed = std::numeric_limits<float>::max();
+		for (auto bits=raid.units & ~raid.strikers;bits;bits.DropFirst())
+		{
+			const auto id = side*Mission::teamSize+bits.First();
+			const auto& u = m.roster[id];
+			if (u.tank && u.tank->Airborne()) continue;
+			*end++ = {GroundDistance(u.Position(),destination),id};
+			const float pace = u.tank ? u.tank->patrol.speed : ArmyMen::StanceFor(Motion::Running).move_speed*u.Actor().pace;
+			speed = std::min(speed,pace);
+		}
+		if (end-ground.begin()<3) return;
+		auto center = ground.begin()+(end-ground.begin())/2;
+		std::nth_element(ground.begin(),center,end);
+		if (center->first<112) return;
+		goal = destination;
+		middle = center->first;
+		const auto lead = m.roster[center->second].Position();
+		airCover = lead+(goal-lead)*(32/middle);
+	}
+
+	float Throttle(const SquadMember& member) const
+	{
+		if (!middle || !member.tank || member.tank->Airborne()) return 1;
+		// A small lead lets armor screen the march. Ease off as the gap
+		// grows, preserving steering, gunnery and the ability to catch up.
+		const float lead = middle-GroundDistance(member.Position(),goal);
+		const auto desired = speed+.18f*(12-lead);
+		return std::clamp(desired/member.tank->patrol.speed,.08f,1.f);
+	}
+};
+
 // Use common approach cells for members of the same formation. The last
 // few meters split into individual positions and leave a lane for trucks.
 static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy& plan, const ArmyReport& report, int age)
@@ -367,6 +411,7 @@ static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy
 	const auto posts = GuardOutposts(m,bot,side,report,reserves,budget);
 	const auto raid = DirectRaid(m,bot,side,report,plan,age,report.ready & ~posts,homeGuard);
 	CutSupplyLine(m,bot.raid,side,report);
+	const Column column(m,bot.raid,side,raid.point);
 	const auto convoy = ScreenTruck(m,side,report,report.ready & ~(bot.raid.units | posts));
 	const UnitMask local = report.ready & ~(bot.raid.units | convoy | posts);
 	const int available = local.Count();
@@ -477,7 +522,14 @@ static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy
 			building = -1;
 		}
 		auto target = anchor+((close || strike) ? lane*.35f : lane);
-		if (vehicle && u.tank->Airborne()) target = anchor+lane*1.5f;
+		if (vehicle && u.tank->Airborne())
+		{
+			// Race ahead only when the column is about to engage. Planes
+			// orbit and helicopters hover over the moving vanguard.
+			const bool cover = raiding && !strike && column.middle>0;
+			target = (cover ? column.airCover : anchor)+lane*1.5f;
+			if (cover) building = -1;
+		}
 		if (vehicle && u.tank->Robot())
 		{
 			if (building>=0) target = m.buildings[unsigned(building)].point;
@@ -492,6 +544,7 @@ static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy
 			u.order.structure = building;
 			u.order.approach = grid.Index(m.Ground(anchor,vehicle,pass));
 		}
+		u.order.throttle = raiding && !strike ? column.Throttle(u) : 1.f;
 	}
 	bot.nextSquads = m.ticks+60*(threatened || convoy || bot.raid.units ? plan.reaction : plan.reaction*2);
 }
