@@ -110,6 +110,7 @@ public:
 	SoldierModel soldier;
 	TankModel tank;
 	std::array<std::optional<TankModel>,std::size(fleet)-1> models;
+	float workerTurnRadius{};
 	std::vector<std::unique_ptr<WorldEntity>> entities;
 
 	// Non-owning views into entities, grouped once when the map is populated.

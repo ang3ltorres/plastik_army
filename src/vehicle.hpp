@@ -47,6 +47,9 @@ struct TankModel
 	simplegl::Vec3 turret_pivot;
 	simplegl::Vec3 cannon_pivot, muzzle;
 	std::array<simplegl::Bounds3D,3> bounds;
+	// The same footprint drives manual contacts and worker route clearance.
+	simplegl::Bounds3D chassis;
+	[[nodiscard]] float TurnRadius() const;
 };
 
 struct VehicleSpec

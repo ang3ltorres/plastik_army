@@ -102,6 +102,17 @@ TankModel::TankModel(simplegl::Renderer3D& renderer, const char* path, VehicleKi
 		a = {std::min(p.x,a.x),std::min(p.y,a.y),std::min(p.z,a.z)};
 		b = {std::max(q.x,b.x),std::max(q.y,b.y),std::max(q.z,b.z)};
 	}
+	// A rotating gun may overhang a wall. Include fixed equipment such as
+	// the bulldozer blade and the truck bed in the driving footprint.
+	chassis = bounds[0];
+	if (kind==VehicleKind::Bulldozer || kind==VehicleKind::Truck || kind==VehicleKind::Medic)
+		for (const auto& part : bounds)
+		{
+			chassis.min.x = std::min(chassis.min.x,part.min.x);
+			chassis.max.x = std::max(chassis.max.x,part.max.x);
+			chassis.min.z = std::min(chassis.min.z,part.min.z);
+			chassis.max.z = std::max(chassis.max.z,part.max.z);
+		}
 	half_extent = (bounds[0].max - bounds[0].min) * (scale * 0.5f);
 	hull_center = (bounds[0].min + bounds[0].max) * (scale * 0.5f);
 	// The rendered hull turns 180 degrees to face patrol forward.
@@ -117,6 +128,12 @@ TankModel::TankModel(simplegl::Renderer3D& renderer, const char* path, VehicleKi
 	cannon_pivot = {std::midpoint(barrel.min.x, barrel.max.x), std::midpoint(barrel.min.y, barrel.max.y),
 		barrel.max.z};
 	muzzle = {cannon_pivot.x, cannon_pivot.y, barrel.min.z};
+}
+
+float TankModel::TurnRadius() const
+{
+	// The pivot can be off-center. Use the farthest corner at any heading.
+	return std::hypot(std::max(-chassis.min.x,chassis.max.x),std::max(-chassis.min.z,chassis.max.z));
 }
 
 Tank::Tank(simplegl::PhysicsWorld& world, const simplegl::HeightField& field, const TankModel& model, simplegl::Vec3 position, VehicleKind type) :

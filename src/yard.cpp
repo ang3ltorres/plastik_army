@@ -151,11 +151,11 @@ void Yard::AddColliders(simplegl::PhysicsWorld& physics)
 	}
 }
 
-void Yard::Block(NavigationGrid& grid, float margin) const
+void Yard::Block(NavigationGrid& grid, float margin, unsigned char mask) const
 {
-	for (const auto& site : decorations) grid.Block(site.shape.center,site.shape.half,margin);
+	for (const auto& site : decorations) grid.Block(site.shape.center,site.shape.half,margin,mask);
 	for (const auto& site : resources)
-		if (site.remaining) grid.Block(site.shape.center,site.shape.half,margin);
+		if (site.remaining) grid.Block(site.shape.center,site.shape.half,margin,mask);
 }
 
 static bool ClipTerrain(simplegl::Rect& area, const DrawContext& context, float lowest, float highest)

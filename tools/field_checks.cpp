@@ -104,10 +104,15 @@ static void WorkSites(Game& game)
 	assert(!m.tracks.ClearSegment(start,approach,pass));
 	Plastik ledger(m);
 	Advance(game,6);
-	assert(u.work==project && u.order.goal.x<-6 && u.order.goal.z>=0);
+	// The near end of the west face fits alongside the sandbags. A worker
+	// can use that direct approach while a tank still needs a wider turn.
+	const auto goal = u.order.goal;
+	assert(u.work==project && goal.x==-10 && goal.z==-6);
+	assert(m.tracks.ClearSegment(start,goal,pass));
+	assert(m.tracks.Blocked(unsigned(m.tracks.Index(goal)),Access(Team::Green)));
 	for (int i=0;i<260 && !m.projects.at(project).progress;++i)
 	{
-		assert(u.Position().x<-6);
+		assert(u.Position().x+dozer.parts.TurnRadius()<-6-WallLayout::halfWidth);
 		Advance(game,1);
 	}
 	const auto& job = m.projects.at(project);

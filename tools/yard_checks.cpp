@@ -120,6 +120,121 @@ static void WorkerLanes(Game& game)
 	std::printf("Hill worker lanes passed, dozer %.1f m, truck %.1f m to the ramp\n",move,haul);
 }
 
+// South base on Hill. The red robot and the inner sandbags leave a
+// narrow route that used to disappear on the automatic driving grid.
+static void WorkerGap(Game& game)
+{
+	auto& m = game.mission;
+	for (auto& u : m.roster)
+		if (u.tank) u.tank->haul.automatic = false;
+
+	Plastik balance(m);
+	auto& green = m.armies[0];
+	const auto wall = [&](int x, int z) {
+		m.Construct(0,Structure::Wall,{float(x),0,float(z)});
+		green.plastik -= Cost(Structure::Wall);
+	};
+	green.plastik -= Cost(Structure::AmmoTent);
+	green.energy -= BlueprintFor(Structure::AmmoTent).energy;
+	green.spentEnergy += BlueprintFor(Structure::AmmoTent).energy;
+	m.Construct(0,Structure::AmmoTent,{-2,0,134});
+
+	for (int x=-26;x<=-14;x+=4) wall(x,146);
+	wall(-26,142);
+	wall(-26,138);
+	wall(-30,134);
+	wall(-34,130);
+	for (int z=130;z<=178;z+=4) wall(-38,z);
+	for (int x=-34;x<=6;x+=4) wall(x,178);
+	wall(6,174);
+	wall(6,170);
+	wall(6,166);
+	for (int z=162;z>=154;z-=4) wall(2,z);
+	m.RefreshRoutes();
+	m.UpdateVision();
+
+	const auto& toy = m.map.yard.resources.at(11);
+	assert(toy.point.x==-14 && toy.point.z==160);
+	const auto gap = unsigned(m.tracks.Index({-18,0,152}));
+	assert(m.tracks.Blocked(gap,Access(Team::Green)));
+	assert(!m.tracks.Blocked(gap,WorkerAccess(Team::Green)));
+	assert(m.tracks.Blocked(unsigned(m.tracks.Index({-18,0,154})),WorkerAccess(Team::Green)));
+	const auto start = m.map.yard.Surface({-2,0,156});
+	const auto goal = m.map.yard.Surface({-30,0,152});
+	auto& driver = m.roster[3];
+	auto& truck = *driver.tank;
+	assert(m.tracks.ClearSegment({-2,0,160},start,truck.RoutePass()));
+	auto& path = truck.patrol;
+	path.position = path.previous = path.target = start;
+	path.heading = path.previous_heading = 2.4f;
+	driver.order = {start};
+	balance.Check(m);
+
+	const auto march = [&](SquadMember& unit) {
+		game.OrderAt(goal);
+		assert(unit.order.goal==goal);
+		float length = 0;
+		for (int i=0;i<360;++i)
+		{
+			const auto before = unit.Position();
+			Step(game,1);
+			balance.Check(m);
+			const auto p = unit.Position();
+			length += std::hypot(p.x-before.x,p.z-before.z);
+			if (p.x<=-12 && p.x>=-24) assert(p.z>150 && p.z<153);
+			if (std::hypot(p.x-goal.x,p.z-goal.z)<1) return length;
+		}
+		return std::numeric_limits<float>::infinity();
+	};
+	game.SelectGroup(8);
+	const auto outbound = march(driver);
+	assert(outbound<32);
+	const auto before = toy.remaining;
+	game.OrderAt(toy.point);
+	assert(truck.haul.assigned==12);
+	for (int i=0;i<480 && truck.cargo<Tank::capacity;++i)
+	{
+		Step(game,1);
+		balance.Check(m);
+	}
+	assert(truck.cargo==Tank::capacity);
+
+	// Hand control back partway through the same lane with a full truck.
+	// Order one unload and let the next trip run automatically.
+	game.ToggleControl(3);
+	assert(game.vehicle==&truck);
+	path.heading = path.previous_heading = std::numbers::pi_v<float>*.5f;
+	for (int tick=0;tick<60;++tick) m.driving.Drive(m,truck,Player::ForwardKey,1.f/60);
+	assert(path.position.x>-22 && path.position.x<-19);
+	game.ToggleControl();
+	game.SelectGroup(8);
+	game.OrderAt(m.buildings[0].point);
+	assert(truck.haul.stop==0 && truck.haul.returning);
+	for (int i=0;i<2400 && (green.trips<2 || driver.soldier->facility>=0);++i)
+	{
+		Step(game,1);
+		balance.Check(m);
+	}
+	assert(green.trips==2 && !truck.cargo && driver.soldier->facility<0);
+	assert(m.buildings[0].delivered==2*Tank::capacity && before-toy.remaining==2*Tank::capacity);
+
+	truck.haul.automatic = false;
+	auto& dozer = *m.Deploy(0,{VehicleKind::Bulldozer},start,start);
+	green.plastik -= dozer.tank->spec.price;
+	game.SelectGroup(7);
+	const auto drive = march(dozer);
+	assert(drive<32);
+
+	// Seal the end against the toy. An actual obstruction must still stop
+	// the worker, even when all the sandbags are friendly.
+	wall(-18,150);
+	wall(-18,154);
+	m.RefreshRoutes();
+	balance.Check(m);
+	assert(!DepotLane(m.tracks,m.map.navigation,m.buildings[0],goal));
+	std::printf("Resource gap, truck %.2f m, dozer %.2f m, delivered %d PLASTIK\n",outbound,drive,m.buildings[0].delivered);
+}
+
 static void Pursuit(Game& game)
 {
 	auto& m = game.mission;
@@ -5830,6 +5945,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="pursuit") Pursuit(game);
 	else if (name=="routes") Routes(game);
 	else if (name=="workerlanes") WorkerLanes(game);
+	else if (name=="workergap") WorkerGap(game);
 	else if (name=="minimap") Chart(game);
 	else if (name=="wires") Wires(game);
 	else if (name=="walls") Walls(game);

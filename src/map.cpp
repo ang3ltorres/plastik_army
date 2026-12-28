@@ -93,8 +93,9 @@ Map::Map(simplegl::Renderer3D& renderer, const AssetPaths& assets, Battlefield l
 	// bounding box around the three blades would be offset from the hub.
 	plane.turret_center.x = 0;
 	plane.turret_half_extent.x = plane.turret_half_extent.y = plane.bounds[1].max.x;
-	models[3].emplace(renderer,(assets.models+"bulldozer.glb").c_str(),VehicleKind::Bulldozer);
-	models[4].emplace(renderer,(assets.models+"dumptruck.glb").c_str(),VehicleKind::Truck);
+	const auto& dozer = models[3].emplace(renderer,(assets.models+"bulldozer.glb").c_str(),VehicleKind::Bulldozer);
+	const auto& truck = models[4].emplace(renderer,(assets.models+"dumptruck.glb").c_str(),VehicleKind::Truck);
+	workerTurnRadius = std::max(dozer.TurnRadius(),truck.TurnRadius());
 	models[5].emplace(renderer,(assets.models+"medic.glb").c_str(),VehicleKind::Medic);
 	models[6].emplace(renderer,(assets.models+"halftrack.glb").c_str(),VehicleKind::Halftrack);
 	auto& robot = models[7].emplace(renderer,(assets.models+"dumdum.glb").c_str(),VehicleKind::Dumdum);

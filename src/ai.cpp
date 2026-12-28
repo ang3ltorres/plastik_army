@@ -34,7 +34,7 @@ NavigationGrid::NavigationGrid(const simplegl::HeightField& field, Point corner,
 	}
 }
 
-void NavigationGrid::Block(Point center, Point half, float margin)
+void NavigationGrid::Block(Point center, Point half, float margin, unsigned char mask)
 {
 	const auto radius = half+Point{margin,0,margin};
 	const int first = Index(center-radius), last = Index(center+radius);
@@ -43,7 +43,7 @@ void NavigationGrid::Block(Point center, Point half, float margin)
 		{
 			const int cell = row*width+x;
 			const auto d = Position(cell)-center;
-			if (std::abs(d.x)<radius.x && std::abs(d.z)<radius.z) blocked[unsigned(cell)] = 1;
+			if (std::abs(d.x)<radius.x && std::abs(d.z)<radius.z) blocked[unsigned(cell)] |= mask;
 		}
 }
 

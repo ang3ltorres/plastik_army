@@ -25,4 +25,5 @@ struct DrivingGrid
 	void Add(unsigned index, const Building& building);
 	[[nodiscard]] std::span<const unsigned> Nearby(simplegl::Vec3 point) const;
 	void Drive(const Mission& mission, Tank& tank, unsigned keys, float seconds) const;
+	void MoveWorker(const Mission& mission, Tank& tank, float seconds, float cruise) const;
 };

@@ -1620,7 +1620,10 @@ void Mission::Tick(float dt)
 			{
 				const bool detouring = order.Yielding() || member.ServiceGoal() || armies[side].supplies.runner==i ||
 					commanders[side].contact.units.Contains(unsigned(i%teamSize));
-				tank->patrol.Update(dt*tank->glue.Speed()*tank->rates.move,detouring ? 1.f : order.throttle);
+				const float seconds = dt*tank->glue.Speed()*tank->rates.move;
+				const float cruise = detouring ? 1.f : order.throttle;
+				if (tank->Worker()) driving.MoveWorker(*this,*tank,seconds,cruise);
+				else tank->patrol.Update(seconds,cruise);
 				tank->patrol.position = map.yard.Surface(tank->patrol.position);
 			}
 		}

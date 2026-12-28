@@ -15,7 +15,7 @@ struct NavigationGrid
 	NavigationGrid(const simplegl::HeightField& field, Point corner, int columns, int rows, float spacing);
 	using Distance = std::uint16_t;
 
-	void Block(Point center, Point half, float margin);
+	void Block(Point center, Point half, float margin, unsigned char mask = 1);
 	// Solid cells use bit zero. A door adds its owner's bit, so a route
 	// through it belongs only to agents carrying the corresponding pass.
 	unsigned passes{};

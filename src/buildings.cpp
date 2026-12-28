@@ -756,7 +756,11 @@ void Mission::RefreshRoutes()
 	map.navigation.blocked = terrainCells;
 	tracks.blocked = vehicleCells;
 	map.yard.Block(map.navigation,1.1f);
-	map.yard.Block(tracks,5.1f);
+	// A short turn beside a toy can use the outer part of a tank's margin.
+	// Keep half a cell beyond the turning circle because a smoothed leg
+	// can graze the edge of any cell it crosses.
+	map.yard.Block(tracks,5.1f,workerPass);
+	map.yard.Block(tracks,map.workerTurnRadius+tracks.step*.5f);
 	// Driver probes use terrain and resources only. Building contacts
 	// are resolved against the actual model footprint in DrivingGrid.
 	drivingCells = map.navigation.blocked;
@@ -767,6 +771,7 @@ void Mission::RefreshRoutes()
 	{
 		if (!building.health) continue;
 		const bool wall = building.type==Structure::Wall;
+		Vec3 low{}, high{};
 		if (wall)
 		{
 			UpdateWall(building);
@@ -778,8 +783,12 @@ void Mission::RefreshRoutes()
 			for (unsigned d=0;d<WallGrid::step.size();++d)
 				if (building.wall & (1u<<d))
 				{
-					const auto p = building.point+WallGrid::step[d]*(cellSize*.5f);
-					foot.blocked[unsigned(foot.Index(p))] = 1;
+					const auto arm = WallGrid::step[d]*(cellSize*.5f);
+					foot.blocked[unsigned(foot.Index(building.point+arm))] = 1;
+					low.x = std::min(low.x,arm.x);
+					low.z = std::min(low.z,arm.z);
+					high.x = std::max(high.x,arm.x);
+					high.z = std::max(high.z,arm.z);
 				}
 		}
 		driving.Add(unsigned(&building-buildings.data()),building);
@@ -789,11 +798,13 @@ void Mission::RefreshRoutes()
 			continue;
 		}
 		const float radius = building.Radius()+.9f, trackRadius = building.TrackRadius();
-		// Use the rendered platform for work vehicles. Even at full lock,
-		// the truck bed and dozer blade fit within the truck's 3.5 m radius.
+		// A straight wall is much thinner than its construction cell.
+		// Expand its actual arms so a worker can drive along either face.
 		const auto& box = map.structures[unsigned(building.type)].platform;
-		const float workerRadius = (wall ? building.Radius() :
-			std::max({box.max.x,-box.min.x,box.max.z,-box.min.z})) + fleet[unsigned(VehicleKind::Truck)].clearance;
+		const float margin = wall ? WallLayout::halfWidth+map.workerTurnRadius :
+			std::max({box.max.x,-box.min.x,box.max.z,-box.min.z})+fleet[unsigned(VehicleKind::Truck)].clearance;
+		low = low-Vec3{margin,0,margin};
+		high = high+Vec3{margin,0,margin};
 		const int center = tracks.Index(building.point);
 		const int span = int(std::ceil(trackRadius/tracks.step));
 		for (int z=-span; z<=span; ++z)
@@ -804,7 +815,7 @@ void Mission::RefreshRoutes()
 				const auto offset = tracks.Position(int(cell))-building.point;
 				const float d = std::max(std::abs(offset.x),std::abs(offset.z));
 				if (!wall && d<radius) map.navigation.blocked[cell]=1;
-				if (d<workerRadius) tracks.blocked[cell]=1;
+				if (offset.x>low.x && offset.x<high.x && offset.z>low.z && offset.z<high.z) tracks.blocked[cell]=1;
 				else if (d<trackRadius) tracks.blocked[cell] |= workerPass;
 			}
 	}

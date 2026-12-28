@@ -45,17 +45,7 @@ struct Chassis
 
 	Chassis(const Tank& tank, Vec3 forward) : front(forward), right{forward.z,0,-forward.x}
 	{
-		auto box = tank.parts.bounds[0];
-		// Include the dozer's blade and the truck bed. A tank's rotating
-		// gun can overhang a platform without stopping the tracks.
-		if (tank.Builder() || tank.Collector() || tank.Medic())
-			for (const auto& part : tank.parts.bounds)
-			{
-				box.min.x = std::min(box.min.x,part.min.x);
-				box.max.x = std::max(box.max.x,part.max.x);
-				box.min.z = std::min(box.min.z,part.min.z);
-				box.max.z = std::max(box.max.z,part.max.z);
-			}
+		const auto& box = tank.parts.chassis;
 		const auto center = (box.min+box.max)*.5f;
 		half = (box.max-box.min)*.5f;
 		offset = right*(-center.x)+front*(-center.z);
@@ -151,6 +141,66 @@ static void CheckBuilding(Contact& hit, const Chassis& hull, Vec3 next, const Bu
 	hull.Check(hit,next,b.point+right*mid.x-front*mid.z,right,half.x,half.z);
 }
 
+static bool FitChassis(const Mission& mission, Team team, const Chassis& hull,
+	std::span<const unsigned> nearby, Vec3& next, bool resources)
+{
+	// Bounded retries handle corners. If the vehicle cannot fit while
+	// steering between two obstacles, retain the last valid pose.
+	for (int pass=0;;++pass)
+	{
+		// Resolve the deepest contact first. A shallow hit on the end of
+		// an adjacent section must not push the bumper back along a seam.
+		Contact hit;
+		for (auto index : nearby)
+			CheckBuilding(hit,hull,next,mission.buildings[index],mission,team);
+		for (const auto& link : mission.wires)
+		{
+			if (link.side==unsigned(team)) continue;
+			const auto d = next-link.center;
+			if (std::abs(d.x)>link.half+6 || std::abs(d.z)>link.half+6) continue;
+			hull.Check(hit,next,link.center,link.axis,link.half,.18f);
+		}
+		// A player can hand a worker back while parked against a toy.
+		// Let the corner slide away as the chassis turns onto its road.
+		if (resources)
+		{
+			const auto check = [&](const Obstacle& box) {
+				const auto d = next-box.center;
+				if (std::abs(d.x)<box.half.x+4 && std::abs(d.z)<box.half.z+4)
+					hull.Check(hit,next,box.center,{1,0,0},box.half.x,box.half.z);
+			};
+			for (const auto& site : mission.map.yard.resources)
+				if (site.remaining) check(site.shape);
+			for (const auto& site : mission.map.yard.decorations) check(site.shape);
+		}
+		if (!hit.depth) break;
+		if (pass==3) return false;
+		next = next+hit.normal*(hit.depth+.001f);
+		if (!resources && mission.wires.empty() && nearby.size()==1 && mission.buildings[nearby[0]].type!=Structure::Wall &&
+			mission.buildings[nearby[0]].type!=Structure::Depot && !mission.buildings[nearby[0]].door) break;
+	}
+	return true;
+}
+
+void DrivingGrid::MoveWorker(const Mission& mission, Tank& tank, float seconds, float cruise) const
+{
+	auto& path = tank.patrol;
+	path.Update(seconds,cruise);
+	if (path.position==path.previous && path.heading==path.previous_heading) return;
+
+	// Open road already has room for a tank. Check the actual chassis
+	// only inside a margin, where a short turn can brush a wall end.
+	const auto& roads = mission.tracks;
+	const auto mask = roads.blocked[unsigned(roads.Index(path.position))];
+	if (!mask) return;
+	const Chassis hull(tank,{std::sin(path.heading),0,std::cos(path.heading)});
+	if (!FitChassis(mission,tank.team,hull,Nearby(path.position),path.position,mask&1))
+	{
+		path.position = path.previous;
+		path.heading = path.previous_heading;
+	}
+}
+
 static void RideDeck(const Building& depot, Vec3& next)
 {
 	const auto offset = next-depot.point;
@@ -186,28 +236,7 @@ void DrivingGrid::Drive(const Mission& mission, Tank& tank, unsigned keys, float
 
 	const Chassis hull(tank,axis);
 	const auto nearby = Nearby(next);
-	// Bounded retries handle corners. If the vehicle cannot fit while
-	// steering between two obstacles, retain the last valid pose.
-	for (int pass=0;;++pass)
-	{
-		// Resolve the deepest contact first. A shallow hit on the end of
-		// an adjacent section must not push the bumper back along a seam.
-		Contact hit;
-		for (auto index : nearby)
-			CheckBuilding(hit,hull,next,mission.buildings[index],mission,tank.team);
-		for (const auto& link : mission.wires)
-		{
-			if (link.side==unsigned(tank.team)) continue;
-			const auto d = next-link.center;
-			if (std::abs(d.x)>link.half+6 || std::abs(d.z)>link.half+6) continue;
-			hull.Check(hit,next,link.center,link.axis,link.half,.18f);
-		}
-		if (!hit.depth) break;
-		if (pass==3) return;
-		next = next+hit.normal*(hit.depth+.001f);
-		if (mission.wires.empty() && nearby.size()==1 && mission.buildings[nearby[0]].type!=Structure::Wall &&
-			mission.buildings[nearby[0]].type!=Structure::Depot && !mission.buildings[nearby[0]].door) break;
-	}
+	if (!FitChassis(mission,tank.team,hull,nearby,next,false)) return;
 	if (!steering && std::abs(next.x-path.position.x)+std::abs(next.z-path.position.z)<.00002f) return;
 	next = map.yard.Surface(next);
 	for (auto index : nearby)
