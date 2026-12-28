@@ -8,6 +8,12 @@ When the barracks finishes, select HQ and pay for **Super HQ**. The pump appears
 
 Gold **P** means PLASTIK. Cyan **E** means energy. Both are stockpiled at depots and paid when you place an order. Right-click a production card to cancel the newest matching order. Cancelling unfinished work returns the reservation, less any PLASTIK already knocked loose. Finished equipment consumes energy. Reclaim its PLASTIK from the wreck.
 
+## Melting buildings
+
+Select a finished structure to preview its refund. Double-click **Melt** or press **Shift+Delete**. This returns half the remaining PLASTIK, including completed upgrades. A building with an energy cost also returns half the share of its energy corresponding to its remaining health. The game rounds down to whole units. A radar at 25 of 50 HP returns 50 P and 37 E. Trucks can collect the remaining 50 P from its stain.
+
+The footprint clears immediately while the model sinks into the puddle. A factory also refunds all unshipped orders in full. HQ, occupied structures and walls reserved for a door cannot be melted. Ordinary **Delete** still blows up a finished building and leaves all its material on the ground. On an unfinished site **Delete** cancels the order.
+
 ## Sources
 
 The PC skirmish maps use the starting banks in each mission's `game.cfg`, placements in `objects.cfg` and the currency and capacity in each source configuration. The extra Test Range has four symmetric resource clusters. No multiplier is applied at load time.

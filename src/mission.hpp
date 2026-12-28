@@ -92,8 +92,15 @@ struct Passage
 	float heading{};
 };
 
+struct MeltOffer
+{
+	std::size_t building;
+	int plastik, energy;
+};
+
 struct Building
 {
+	static constexpr int meltDuration = 54;
 	static constexpr int radarSight = 125;
 	simplegl::Vec3 point;
 	int side;
@@ -105,6 +112,9 @@ struct Building
 	Player* gunner{};
 	int nextShot{};
 	int fireTarget = -1; // Stable building index. -1 lets the gun choose.
+	int installedEnergy{}; // Only a paid, completed project can return energy.
+	int meltUntil{};
+	bool meltUpgrade{};
 	int project{}; // Active foundations are targets but provide no services.
 	Passage passage{};
 	WallGrid::Mask wall{};
@@ -468,6 +478,9 @@ struct Mission
 	void Construct(unsigned side, Structure type, simplegl::Vec3 point, unsigned turns = 0);
 	void RefreshRoutes();
 	void DamageBuilding(std::size_t index, int damage, std::optional<simplegl::Vec3> hit = {});
+	[[nodiscard]] std::optional<MeltOffer> MeltValue(unsigned side, std::size_t index);
+	bool MeltBuilding(unsigned side, std::size_t index);
+	void RemoveBuilding(std::size_t index, int remaining, std::optional<MeltOffer> refund = {});
 	void ScatterPlastik(const Building& building, std::optional<simplegl::Vec3> hit, int worth);
 	unsigned Strike(Team attacker, std::optional<std::size_t> body, simplegl::Vec3 hit, int damage, float blast,
 		std::span<const std::size_t> excluded = {});

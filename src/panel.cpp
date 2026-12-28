@@ -76,6 +76,18 @@ static void Flow(const DrawContext& context, const simplegl::Mesh3D& cube,
 	}
 }
 
+// Pour the same puddle in reverse on a sale. The short visual tail has
+// no collision or resource value. The refund and spill happen on one tick.
+static float Pour(const DrawContext& context, const Map& map, Vec3 at, Structure type, Color tint, float t)
+{
+	const float edge = std::min({1.f,t*5,(1-t)*6});
+	const float radius = 1.35f*HalfFootprint(type)*(.15f+.85f*edge);
+	context.DrawMesh(map.puddle,simplegl::translation(at+Vec3{0,.07f,0})*
+		simplegl::scaling({radius,1,radius}),tint,false);
+	const float u = std::clamp((t-.12f)/.88f,0.f,1.f);
+	return u*u*(3-2*u);
+}
+
 void Game::DrawMission(const DrawContext& context)
 {
 	auto& m = mission;
@@ -106,12 +118,7 @@ void Game::DrawMission(const DrawContext& context)
 			draw(job.point,true);
 		else
 		{
-			const float edge = std::min({1.f,t*5,(1-t)*6});
-			const float radius = (1.35f*HalfFootprint(job.type))*(.15f+.85f*edge);
-			context.DrawMesh(map.puddle,simplegl::translation(job.point+Vec3{0,.07f,0})*
-				simplegl::scaling({radius,1,radius}),color,false);
-			const float u = std::clamp((t-.12f)/.88f,0.f,1.f);
-			const float rise = u*u*(3-2*u);
+			const float rise = Pour(context,map,job.point,job.type,color,t);
 			if (rise>.001f) draw(job.point,false,rise);
 		}
 	}
@@ -190,6 +197,24 @@ void Game::DrawMission(const DrawContext& context)
 	for (std::size_t i=0;i<m.buildings.size();++i)
 	{
 		const auto& plant = m.buildings[i];
+		if (plant.meltUntil>m.ticks && context.Seen(plant.point))
+		{
+			const auto tint = TeamColor(Team(plant.side));
+			const float t = (float(plant.meltUntil-m.ticks)-context.interpolation)/Building::meltDuration;
+			const float rise = Pour(context,map,plant.point,plant.type,tint,t);
+			if (rise<=.001f) continue;
+			if (plant.type==Structure::Wall)
+				map.DrawWall(repeated,plant.point,tint,plant.wall,false,rise);
+			else if (plant.type==Structure::Door)
+				map.DrawDoor(context,plant.point,tint,plant.facing,0,false,false,rise);
+			else
+			{
+				const auto& model = map.structures[unsigned(plant.type)];
+				model.Draw(context,plant.point,tint,plant.facing,false,plant.gun,rise);
+				if (plant.meltUpgrade) model.DrawUpgrade(context,plant.point,tint,plant.facing,rise);
+			}
+			continue;
+		}
 		if (!plant.Ready() || hidden==i || !context.Seen(plant.point)) continue;
 		if (plant.door)
 		{
@@ -557,6 +582,18 @@ void Game::DrawPanel(const DrawContext& context)
 			outline(x,y,w,h,lime);
 		}
 		if (ChartVisible() && !dragging) DrawMinimap(driver!=units.end(),radar);
+		if (const auto refund = SelectedMelt())
+		{
+			const auto [x,y,w,h] = MeltButton();
+			const bool over = mouse.x>=x && mouse.x<=x+w && mouse.y>=y && mouse.y<=y+h;
+			rect(x,y,w,h,over ? Color{63,89,99} : ink);
+			rect(x,y,w,2,gold);
+			if (refund->energy) std::snprintf(buf,sizeof buf,"Melt   +%d P   +%d E",refund->plastik,refund->energy);
+			else std::snprintf(buf,sizeof buf,"Melt   +%d PLASTIK",refund->plastik);
+			text(x+w*.5f,y+4,buf,gold);
+			constexpr auto hint = "Double click   /   Shift Del";
+			small.draw(renderer,hint,{x+(w-small.Width(hint))*.5f,y+28},paper);
+		}
 		rect(0,536,width,104,ink);
 		if (debug.open)
 		{

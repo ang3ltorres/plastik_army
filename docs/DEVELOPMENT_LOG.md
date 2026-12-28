@@ -1004,3 +1004,11 @@ Added an offline audit of the compiled game against the supplied PC data. All 35
 ### Upgrade and cargo readability
 
 A close camera put the old HQ label across the level-three dish. Factory selection now uses the current GLB height and completed attachments while damage and construction retain their own volumes. Labels can move below tall factories. The shared picker works before the first font bake. The truck's existing load mesh takes the same cyan tint as the energy beam. Verified all three HQ levels, both factory upgrades, a mixed selection and side-by-side truck loads in muted GLES. Twelve focused cases passed, including the added low-angle click checks.
+
+### Building recovery
+
+The PC manual describes returning half the resources when a player melts an obsolete building. Added a single-building Melt action and Shift+Delete. Paid upgrades add to the quote. Damage reduces it. Outstanding orders are refunded separately. The remaining PLASTIK becomes one collectible stain. Ordinary Delete retains its demolition behavior.
+
+On a half-damaged 200 P / 150 E radar the owner received 50 P and 37 E and a truck could recover the other 50 P left in the structure. A Super garage returned 400 P plus the 200 P and 250 E from an unshipped tank. Checked the reverse pour in rendered frames. All eight peers finished 9,901 ticks with an enemy sale attempt and competing requests for the same Tan factory. Protocol now uses `0x434e514a`.
+
+The model converter now accepts an optional staging directory. Rebuilt 57 outputs under the ignored build tree while keeping the supplied archives and extraction tree untouched. The three previous factory and AA exports differ only by an unused constant rest clip. They still load the named operating clips.

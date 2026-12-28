@@ -237,7 +237,17 @@ static void Commands(Game& game)
 		// Losing the host's HQ must leave the shared clock running.
 		if (!m.localSlot) game.Submit({Action::Demolish,int(m.armies[0].sites[3].building)});
 		break;
+	case 9590:
+		// A remote opponent attempts to sell Tan's working line.
+		if (m.Side()==2) game.Submit({Action::Melt,int(m.armies[1].sites[0].building)});
+		break;
+	case 9700:
+		// Both owners request the same refund. Only one can succeed.
+		assert(m.armies[1].sites[0].built);
+		if (m.Side()==1) game.Submit({Action::Melt,int(m.armies[1].sites[0].building)});
+		break;
 	case 9850:
+		assert(!m.armies[1].sites[0].built);
 		assert(m.doors.size()==3);
 		for (const auto& [index,door] : m.doors)
 		{

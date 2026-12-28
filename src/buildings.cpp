@@ -610,6 +610,7 @@ void Mission::Work()
 		buildings[unsigned(job.building)].health = job.Health();
 		if (job.progress<job.Required()) continue;
 		// Keep the same body and target index across completion.
+		buildings[unsigned(job.building)].installedEnergy = BlueprintFor(job.type).energy;
 		Activate(job.building);
 		job.building = -1;
 		if (job.sections>1)
@@ -785,13 +786,44 @@ void Mission::DamageBuilding(std::size_t index, int damage, std::optional<Vec3> 
 		}
 		return;
 	}
-	int remaining = b.Salvage();
+	const int remaining = b.Salvage();
 	b.health = std::max(0,b.health-damage);
 	if (b.health)
 	{
 		ScatterPlastik(b,impact,remaining-b.Salvage());
 		return;
 	}
+	RemoveBuilding(index,remaining);
+}
+
+std::optional<MeltOffer> Mission::MeltValue(unsigned side, std::size_t index)
+{
+	if (index>=buildings.size()) return {};
+	const auto& b = buildings[index];
+	// A crew, a crossing truck or a door retrofit owns the building until
+	// it finishes. Never sell the team's only HQ.
+	if (side!=unsigned(b.side) || !b.Ready() || b.type==Structure::HQ ||
+		b.gunner || b.passage.slot>=0 || b.retrofit) return {};
+	const int upgrade = b.Production() ? armies[side].FindSite(index)->Investment() : 0;
+	return MeltOffer{index,(b.Salvage()+upgrade)/2,b.installedEnergy*b.health/(2*b.MaxHealth())};
+}
+
+bool Mission::MeltBuilding(unsigned side, std::size_t index)
+{
+	// Recheck on the assigned tick. A hit or a new arrival can change the
+	// quote between clicking the button and execution on the LAN host.
+	const auto refund = MeltValue(side,index);
+	if (!refund) return false;
+	auto& b = buildings[index];
+	const int remaining = b.Salvage();
+	b.health = 0;
+	RemoveBuilding(index,remaining,refund);
+	return true;
+}
+
+void Mission::RemoveBuilding(std::size_t index, int remaining, std::optional<MeltOffer> refund)
+{
+	auto& b = buildings[index];
 	const auto time = AnimationTime(index,1);
 	DestroyPassage(b);
 	if (b.gunner) Release(*b.gunner);
@@ -812,6 +844,25 @@ void Mission::DamageBuilding(std::size_t index, int damage, std::optional<Vec3> 
 			force.energy += order.Energy();
 		}
 		site = {site.type};
+	}
+	if (refund)
+	{
+		force.plastik += refund->plastik;
+		force.energy += refund->energy;
+		force.spentEnergy -= refund->energy;
+		b.meltUntil = ticks+Building::meltDuration;
+		b.meltUpgrade = upgraded;
+		// Free the footprint first so the residual stain is accessible.
+		RefreshRoutes();
+		map.Spill(b.point,remaining-refund->plastik,TeamColor(Team(b.side)));
+		sounds.push_back({SoundEvent::Deposit,b.point});
+		if (unsigned(b.side)==Side())
+		{
+			auto message = "Melted   +"+std::to_string(refund->plastik)+" PLASTIK";
+			if (refund->energy) message += "   +"+std::to_string(refund->energy)+" energy";
+			Notify(message);
+		}
+		return;
 	}
 	map.Shatter(b.point,Team(b.side),b.type,b.facing,remaining,b.gun,time,upgraded,b.wall);
 	if (b.type==Structure::HQ)

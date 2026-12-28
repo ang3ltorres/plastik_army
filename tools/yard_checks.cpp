@@ -2353,6 +2353,93 @@ static void OrderLines(Game& game)
 
 // Start from the unmodified home roster. All purchases, including those
 // ultimately destroyed or cancelled, must balance both resources.
+static void Melt(Game& game)
+{
+	auto& m = game.mission;
+	auto& army = m.armies[0];
+	army.Site(Facility::HQ).level = 2;
+	for (auto& body : m.map.tanks) body.actor->haul.automatic = false;
+	Plastik ledger(m);
+	assert(!m.MeltBuilding(0,army.Headquarters().building));
+	assert(!m.MeltBuilding(1,0) && !m.MeltBuilding(0,m.buildings.size()));
+	m.buildings[0].passage.slot = 3;
+	assert(!m.MeltBuilding(0,0));
+	m.buildings[0].passage = {};
+	game.factories = {&army.Headquarters()};
+	assert(!game.SelectedMelt());
+	auto& builder = TrainBuilder(game);
+	builder.autoRepair = false;
+	const Vec3 point{-14,0,106};
+	assert(m.Build(0,point,Structure::Radar));
+	for (int i=0;i<2500 && !m.projects.empty();++i)
+	{
+		Step(game,1);
+		if (!m.projects.empty() && m.projects.begin()->second.building>=0)
+			assert(!m.MeltBuilding(0,unsigned(m.projects.begin()->second.building)));
+		ledger.Check(m);
+	}
+	const auto radar = m.buildings.size()-1;
+	const auto& b = m.buildings[radar];
+	assert(b.Ready() && b.installedEnergy==150 && army.spentEnergy==150);
+	m.DamageBuilding(radar,b.MaxHealth()/2);
+	const auto budget = army.plastik;
+	assert(!m.MeltBuilding(2,radar));
+	game.selectedBuilding = radar;
+	const auto offer = game.SelectedMelt();
+	assert(offer && offer->plastik==50 && offer->energy==37);
+	game.Draw();
+	int w,h;
+	SDL_GetWindowSize(game.window,&w,&h);
+	const auto box = game.MeltButton();
+	SDL_Event request{};
+	request.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+	request.button.button = SDL_BUTTON_LEFT;
+	request.button.x = (box.x+box.width/2)*float(w)/game.Width();
+	request.button.y = (box.y+box.height/2)*float(h)/640;
+	request.button.clicks = 1;
+	game.MissionEvent(request);
+	assert(b.Ready());
+	request.button.clicks = 2;
+	game.MissionEvent(request);
+	assert(!b.Ready() && !game.selectedBuilding && !m.MeltBuilding(0,radar));
+	assert(army.plastik==budget+50 && army.energy==887 && army.spentEnergy==113);
+	assert(m.map.remains.empty() && m.map.explosions.empty());
+	ledger.Check(m);
+	Step(game,Building::meltDuration/2);
+	assert(m.ticks<b.meltUntil);
+	game.Draw();
+	Step(game,Building::meltDuration);
+	ledger.Check(m);
+
+	// The factory pays half the intact shell and finished upgrade. The
+	// unshipped tank is still an order and gets a full two-currency refund.
+	m.Construct(0,Structure::Garage,{38,0,90});
+	army.plastik -= Cost(Structure::Garage);
+	auto& site = army.Site(Facility::Garage);
+	army.Site(Facility::HQ).level = 3;
+	army.plastik -= Recruitment::HQ(3).Cost();
+	assert(m.Train(0,site,{.upgrade=true,.upgradeSite=Facility::Garage}));
+	m.Deliver(0,site,40);
+	assert(m.Train(0,site,{VehicleKind::Tank}));
+	game.factories = {&site,&army.Headquarters()};
+	assert(!game.SelectedMelt());
+	game.factories = {&site};
+	const int before = army.plastik;
+	const auto id = site.building;
+	assert(game.SelectedMelt()->plastik==400);
+	ledger.Check(m);
+	SDL_Event key{};
+	key.type = SDL_EVENT_KEY_DOWN;
+	key.key.scancode = SDL_SCANCODE_DELETE;
+	key.key.mod = SDL_KMOD_SHIFT;
+	game.MissionEvent(key);
+	assert(!site.built && !army.SuperGarage() && army.plastik==before+600 && army.energy==887);
+	assert(!m.MeltBuilding(0,id));
+	Step(game,10);
+	game.Draw();
+	ledger.Check(m);
+}
+
 static void Progression(Game& game)
 {
 	auto& m = game.mission;
@@ -5551,6 +5638,7 @@ bool YardCheck(Game& game, std::string_view name)
 {
 	if (name=="starts") Starts(game);
 	else if (name=="progression") Progression(game);
+	else if (name=="melt") Melt(game);
 	else if (name=="energy") Energy(game);
 	else if (name=="radio") Radio(game);
 	else if (name=="radioai") RadioAI(game);

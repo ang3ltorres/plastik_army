@@ -123,6 +123,9 @@ public:
 	bool SelectFactories(bool box, SDL_Keymod mods);
 	bool Selected(const ProductionSite& site) const;
 	void ClearBuildingSelection();
+	[[nodiscard]] std::optional<MeltOffer> SelectedMelt();
+	[[nodiscard]] simplegl::Rect MeltButton() const { return {Width()-212,482,206,50}; }
+	void RequestMelt();
 	std::optional<std::size_t> PickBuilding(simplegl::Vec2 cursor, bool enemy = false) const;
 	const ProductionSite* PickSite(simplegl::Vec2 cursor) const;
 	[[nodiscard]] simplegl::Vec3 OrderTarget(const SquadMember& unit) const;

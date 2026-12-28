@@ -13,6 +13,7 @@ bool Command::Valid() const
 	case Action::LaunchCall:
 	case Action::CancelCall:
 		return unsigned(arg)<std::size(radioPowers) && unsigned(target)<4*Mission::teamSize;
+	case Action::Melt: return arg>=0;
 	case Action::FocusDefense: return arg>=0 && target>=-1;
 	case Action::Plant: return unsigned(arg)<std::size(traps);
 	case Action::AutoRepair: return arg==0 || arg==1;
@@ -152,6 +153,10 @@ static void StrategicOrder(Game& game, int side, Command command)
 		m.Notify("Hold position");
 		break;
 	case Action::Delete: m.KillSelected(unsigned(side),command.selection); break;
+	case Action::Melt:
+		if (!m.MeltBuilding(unsigned(side),unsigned(arg)) && unsigned(side)==m.Side())
+			m.Notify("Melt unavailable   /   Check building and occupants");
+		break;
 	case Action::Demolish:
 		if (unsigned(arg)<m.buildings.size() && m.buildings[unsigned(arg)].side==side && m.buildings[unsigned(arg)].Ready())
 			m.DamageBuilding(unsigned(arg),m.buildings[unsigned(arg)].health);

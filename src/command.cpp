@@ -269,6 +269,24 @@ void Game::SyncControl()
 	strategy.Stop();
 }
 
+std::optional<MeltOffer> Game::SelectedMelt()
+{
+	if (dragging || debug.open || placement!=Placement::None || mission.Observing()) return {};
+	if (factories.size()==1) return mission.MeltValue(mission.Side(),factories.front()->building);
+	if (selectedBuilding) return mission.MeltValue(mission.Side(),*selectedBuilding);
+	return {};
+}
+
+void Game::RequestMelt()
+{
+	if (const auto offer = SelectedMelt())
+	{
+		Submit({Action::Melt,int(offer->building)});
+		ClearBuildingSelection();
+	}
+	else mission.Notify("Melt needs one unoccupied building other than HQ");
+}
+
 void Game::ClearBuildingSelection()
 {
 	targetingCall = -1;
@@ -715,6 +733,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 	{
 	case SDL_SCANCODE_DELETE:
 		if (placement!=Placement::None || dragging) break;
+		if (mods & SDL_KMOD_SHIFT) { RequestMelt(); break; }
 		if (selectedProject)
 		{
 			Submit({Action::CancelSite,selectedProject});
@@ -968,6 +987,12 @@ bool Game::MissionEvent(const SDL_Event& event)
 			}
 			break;
 		}
+		return true;
+	}
+	if (click && event.button.button==SDL_BUTTON_LEFT && Contains(MeltButton(),mouse) && SelectedMelt())
+	{
+		if (event.button.clicks>=2) RequestMelt();
+		else m.Notify("Double click to melt   /   Shift + Delete");
 		return true;
 	}
 	if (activate && mouse.y>=536 && mouse.y<565) return true;
