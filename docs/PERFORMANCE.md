@@ -15,6 +15,8 @@ taskset -c 8 xvfb-run -a python3 tools/benchmark.py sim workers --map range -n 1
 
 On this machine the average tick took 0.349 ms and the 99th percentile was 1.590 ms. Both figures are medians of five GCC Release runs with seed 123. The single slowest tick took 1.956 ms. All 9,000 ticks stayed under 16.67 ms. The same fixture on Hill and Hose uses the map's own obstacles. CPU 8 is a local choice. Select a free logical CPU when repeating the comparison.
 
+The follow-up for the toy robot and wall used five alternating pairs on CPU 8. The median of the five mean tick times was 0.351 ms before and 0.347 ms after the worker fix. The corresponding 99th percentiles were 1.563 and 1.564 ms. These differences are too small to claim a speedup. No tick exceeded the frame budget.
+
 A separate stress run extended the barrier across all 800 m, sealing the destination. The slowest of 1,800 ticks took 3.183 ms. Once a search fails, a worker waits for a change to the road grid or its order. Only the 408 m case is part of the Test Range benchmark. These are simulation timings under Xvfb. They exclude drawing, audio and presentation.
 
 ## Infantry melee · 28 December 2026

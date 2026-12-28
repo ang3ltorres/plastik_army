@@ -115,7 +115,7 @@ Mixed formations face the approach, with vehicles in front and foot soldiers beh
 
 Send a squad to the near bank, Shift-right-click the crossing and use F then Shift-right-click on the far bank. Each unit runs its own stops. A soldier who visits a clinic or ammo tent rejoins the route afterward. The command view numbers the longest remaining route in the selection, starting at 1. Green means move and orange means attack-move. The minimap carries the same colors. H or a new ordinary move cancels the queue.
 
-Bulldozers and dump trucks can fit between platforms that leave too little room for a tank to turn. An idle friendly guard can pull aside and return to its post after the worker passes. The line on the ground marks the order destination. The vehicle steers around obstacles along the way.
+Bulldozers and dump trucks can use narrow gaps between platforms, sandbags and resource toys. A tank needs more room to turn. When you return to command view, the worker stays where you parked it until a new order or an automatic job takes over. An idle friendly guard can pull aside and return to its post after the worker passes. The line on the ground marks the order destination. The vehicle steers around obstacles along the way.
 
 Shift on a construction site still adds work. Active builders and automatic haulers keep working when a group queues ground stops. Give those units a normal move first to take them off duty. Patrol, escort and direct focus are separate orders.
 

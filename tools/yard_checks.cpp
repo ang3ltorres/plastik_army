@@ -234,11 +234,23 @@ static void WorkerGap(Game& game)
 
 	// Seal the end against the toy. An actual obstruction must still stop
 	// the worker, even when all the sandbags are friendly.
+	const auto barrier = m.buildings.size();
 	wall(-18,150);
 	wall(-18,154);
 	m.RefreshRoutes();
 	balance.Check(m);
 	assert(!DepotLane(m.tracks,m.map.navigation,m.buildings[0],goal));
+	const auto waiting = dozer.Position();
+	game.OrderAt(parked);
+	Step(game,120);
+	assert(dozer.order.goal==parked && dozer.Position()==waiting);
+
+	// Reopen the lane. The pending move should resume without a second click.
+	assert(m.MeltBuilding(0,barrier+1));
+	assert(m.MeltBuilding(0,barrier));
+	Step(game,360);
+	balance.Check(m);
+	assert(std::hypot(dozer.Position().x-parked.x,dozer.Position().z-parked.z)<1);
 	std::printf("Resource gap, truck %.2f m, dozer %.2f m, delivered %d PLASTIK\n",outbound,drive,m.buildings[0].delivered);
 }
 
