@@ -354,7 +354,11 @@ bool GameSession::Menu()
 			DrawMenu();
 			redraw = false;
 		}
-		if (!launch) SDL_Delay(12);
+		if (!launch)
+		{
+			// LAN keeps servicing peers while a host chooses a map.
+			if (multiplayer.Online() || !SDL_WaitEvent(nullptr)) SDL_Delay(12);
+		}
 	}
 	if (save.pending)
 	{

@@ -71,6 +71,13 @@ void Game::Run()
 	while (Update())
 	{
 		Draw();
+		if (!multiplayer.Online() && mission.phase!=Mission::Phase::Live)
+		{
+			// SDL leaves the event queued for PollEvents. Time spent
+			// waiting must never become a burst of ticks on resume.
+			if (!SDL_WaitEvent(nullptr)) SDL_Delay(16);
+			frame_start = 0;
+		}
 	}
 }
 

@@ -1102,3 +1102,9 @@ Saved at two minutes with 4,683 orders, including mouse aim and movement, on all
 Inspected the pause buttons, progress bar and Continue cards in hidden GLES captures. A separate muted X11 run saved Sarge from first person, returned to command, restored from the pause button, saved from command view and continued after disconnecting. The sandbox test also rebuilds a drag of wall segments, a door and diagonal wire. All 173 GCC Release cases passed.
 
 Both restore tests also passed an SDL cancellation and retry. The five LAN exercises passed with local saves disabled and empty solo journals on all peers.
+
+## 2026-12-28 · Idle solo pause
+
+The old loop froze time but still submitted the battlefield on every paused frame. A solo pause or finished match now waits for an SDL event after presenting the frame. Local menus wait the same way. Resetting the frame clock after the wait prevents elapsed pause time from entering the simulation. LAN continues polling.
+
+The [paired idle measurements](PERFORMANCE.md#idle-solo-menus-on-28-december-2026) showed process CPU of about 0.03% in the hidden GLES window. Muted regression checks covered both saves, the two large maps, core input, controls and a visible X11 run with slider drag, keyboard adjustment, window resizing, fullscreen and resume.

@@ -257,3 +257,14 @@ python3 tools/benchmark.py draw full --map hill --seed 123 -n 360
 python3 tools/benchmark.py draw full --map hose --orbit --seed 123 -n 360
 python3 tools/benchmark.py sim orders --map hill --seed 123 -n 1000
 ```
+
+## Idle solo menus on 28 December 2026
+
+Run a muted Release game at 1280 × 720 on Test Range. Pause after 60 ticks. In a hidden SDL window, queue a keyboard event followed by Quit after 2.8 seconds. Measure process CPU time over elapsed time for three successive waits. The paused mission must remain on tick 60. One fully occupied CPU core is 100%.
+
+| Solo pause | Run 1 | Run 2 | Run 3 |
+| --- | ---: | ---: | ---: |
+| Drawing every frame | 3.116% | 3.131% | 2.875% |
+| Waiting for an SDL event | 0.036% | 0.029% | 0.029% |
+
+These values cover the idle game process on the local RX 5500 XT. Moving the pointer or adjusting a slider still requests a frame. For a second check under Xvfb and three llvmpipe threads, the five-second pause dropped from 233.8% to less than one measured process clock tick. LAN keeps pumping network traffic and simulation during its menu.
