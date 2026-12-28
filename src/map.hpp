@@ -110,7 +110,7 @@ public:
 	SoldierModel soldier;
 	TankModel tank;
 	std::array<std::optional<TankModel>,std::size(fleet)-1> models;
-	std::array<float,std::size(fleet)> turningRadius{};
+	std::array<float,std::size(fleet)> turningRadius{}, halfWidth{};
 	[[nodiscard]] NavigationGrid::Mask RoadMask(float clearance) const;
 	std::vector<std::unique_ptr<WorldEntity>> entities;
 

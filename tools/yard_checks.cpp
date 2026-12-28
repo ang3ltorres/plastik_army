@@ -283,6 +283,25 @@ static void WorkerGap(Game& game)
 	std::printf("Resource gap, truck %.2f m, dozer %.2f m, delivered %d PLASTIK\n",outbound,drive,m.buildings[0].delivered);
 }
 
+static void CheckWalls(const Mission& m, const Tank& vehicle)
+{
+	for (const auto& b : m.buildings)
+	{
+		if (b.type!=Structure::Wall || !b.health) continue;
+		const auto delta = vehicle.patrol.position-b.point;
+		if (std::abs(delta.x)>10 || std::abs(delta.z)>10) continue;
+		const WallLayout shape(m.map.yard,b.point,b.wall);
+		for (unsigned i=0;i<shape.count;++i)
+		{
+			const auto& [transform,half] = shape.parts[i];
+			const auto& v = transform.values;
+			const float scale = std::hypot(v[0],v[2]);
+			const auto center = b.point+Vec3{v[12],0,v[14]};
+			CheckClear(vehicle,{center,{scale*half.x,0,half.z}},{v[0]/scale,0,v[2]/scale});
+		}
+	}
+}
+
 static void UnitGaps(Game& game)
 {
 	auto& m = game.mission;
@@ -307,19 +326,7 @@ static void UnitGaps(Game& game)
 			if (u.tank)
 			{
 				CheckClear(*u.tank,toy);
-				for (const auto& b : m.buildings)
-					if (b.type==Structure::Wall && b.health)
-					{
-						const WallLayout shape(m.map.yard,b.point,b.wall);
-						for (unsigned j=0;j<shape.count;++j)
-						{
-							const auto& [transform,half] = shape.parts[j];
-							const auto& v = transform.values;
-							const float scale = std::hypot(v[0],v[2]);
-							const auto center = b.point+Vec3{v[12],0,v[14]};
-							CheckClear(*u.tank,{center,{scale*half.x,0,half.z}},{v[0]/scale,0,v[2]/scale});
-						}
-					}
+				CheckWalls(m,*u.tank);
 			}
 			if (std::hypot(p.x-goal.x,p.z-goal.z)<1)
 			{
@@ -345,6 +352,50 @@ static void UnitGaps(Game& game)
 		march(u);
 		const auto park = m.Ground({float(unsigned(kind))*12-50,0,86},true);
 		path.position = path.previous = path.target = park;
+		u.order = {park};
+		Step(game,2);
+	}
+}
+
+// One missing section leaves about 3.93 m. The dozer has 7 cm on each
+// side when square to the wall. A loaded truck or tank needs a detour.
+static void WallSlots(Game& game)
+{
+	auto& m = game.mission;
+	for (int x=-54;x<=50;x+=4)
+		if (x!=-2) Sandbag(m,x,2);
+	m.RefreshRoutes();
+	const auto gap = unsigned(m.tracks.Index({-2,0,2}));
+	assert(!m.map.navigation.Blocked(gap,Access(Team::Green)));
+	const auto start = m.map.yard.Surface({-24,0,-22});
+	const auto goal = m.map.yard.Surface({18,0,14});
+	for (auto kind : groundVehicles)
+	{
+		auto& u = *m.Deploy(0,{kind},start,start);
+		auto& v = *u.tank;
+		const bool fits = v.parts.chassis.max.x-v.parts.chassis.min.x<cellSize-2*WallLayout::overlap;
+		assert(m.tracks.Blocked(gap,u.RoutePass())!=fits);
+		v.patrol.heading = v.patrol.previous_heading = -2.8f;
+		const auto slot = unsigned(&u-m.roster.data());
+		game.Formation(0,{Action::Move,-1,-1,UnitMask::One(slot),goal.x,goal.z});
+		bool crossed = false, arrived = false;
+		for (int tick=0;tick<2100 && !arrived;++tick)
+		{
+			const auto before = u.Position();
+			Step(game,1);
+			const auto p = u.Position();
+			CheckWalls(m,v);
+			if (before.z<2 && p.z>=2)
+			{
+				crossed = true;
+				if (fits) assert(std::abs(p.x+2)<1);
+				else assert(p.x<-54 || p.x>50);
+			}
+			arrived = std::hypot(p.x-goal.x,p.z-goal.z)<1;
+		}
+		assert(crossed && arrived);
+		const auto park = m.Ground({float(unsigned(kind))*12-50,0,86},true);
+		v.patrol.position = v.patrol.previous = v.patrol.target = park;
 		u.order = {park};
 		Step(game,2);
 	}
@@ -6063,6 +6114,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="workerlanes") WorkerLanes(game);
 	else if (name=="workergap") WorkerGap(game);
 	else if (name=="unitgaps") UnitGaps(game);
+	else if (name=="wallslots") WallSlots(game);
 	else if (name=="minimap") Chart(game);
 	else if (name=="wires") Wires(game);
 	else if (name=="walls") Walls(game);

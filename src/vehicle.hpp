@@ -30,10 +30,13 @@ inline constexpr unsigned chassisBits = [] {
 	for (auto kind : groundVehicles) bits |= ChassisBit(kind);
 	return bits;
 }();
+// A road that needs alignment is for through traffic. Reserve open
+// ground for deployment, aircraft landings and shared formation slots.
+inline constexpr unsigned narrowRoad = 1u<<14;
 constexpr unsigned VehicleAccess(Team team, VehicleKind kind)
 {
 	const auto bit = ChassisBit(kind);
-	return Access(team) | ((bit & chassisBits) ? (chassisBits ^ bit) : 0u);
+	return Access(team) | ((bit & chassisBits) ? ((chassisBits ^ bit) | narrowRoad) : 0u);
 }
 constexpr unsigned TruckAccess(Team team) { return VehicleAccess(team,VehicleKind::Truck); }
 

@@ -70,7 +70,7 @@ Use the gameplay checks below for queue cancellation, damage, interrupted constr
 
 ## Simulation
 
-The `all` run covers 194 cases. The harness links a replacement main against the actual game objects in a Unix Makefiles build. It requires a working OpenGL ES display. On a headless Debian desktop the following commands use Mesa and Xvfb. Assertions stay enabled in the harness for Release runs too.
+The `all` run covers 195 cases. The harness links a replacement main against the actual game objects in a Unix Makefiles build. It requires a working OpenGL ES display. On a headless Debian desktop the following commands use Mesa and Xvfb. Assertions stay enabled in the harness for Release runs too.
 
 ```sh
 export SDL_VIDEO_DRIVER=x11 LP_NUM_THREADS=2
@@ -154,6 +154,7 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | workerlanes | Recreate the west Hill base after collecting the water pistol. Move the bulldozer through the guard towers, drive a loaded truck to the depot and verify that all 150 PLASTIK arrive. Check both model clearance and the resource ledger every tick on approach |
 | workergap | On Hill, send both workers past the toy robot and an inner wall. Hand back a loaded truck partway through, order one delivery and let the second run automatically. Check parking, conservation and a sealed lane |
 | unitgaps | March a Grunt and all seven ground chassis through the robot lane one at a time. Check the full oriented vehicle against each wall arm and the toy every tick. Include a tank facing away from the exit |
+| wallslots | Approach one missing wall section at an angle. The dozer, both jeeps, Dumdum and half-track must fit. Both the tank and dump truck must reach the destination by going around the wall |
 | workertraffic | A parked tank and infantryman move aside. Repeat with a tank partly in the truck lane between towers, with only 8 m available to pull over. Check that the guard resumes its post |
 | worksites | Close a route without covering the destination. Switch work faces, finish a tower, repair it, open a shortcut, choose an AI crew by driving cost and respect an explicit crew selection |
 | formation, pursuit, traffic, limits, full | Shared routing, moving focus, blocked lanes, roster reservations and simultaneous losses across 512 slots |
@@ -337,7 +338,7 @@ export SDL_VIDEO_DRIVER=x11 LP_NUM_THREADS=1
 xvfb-run -a -s '-screen 0 1280x800x24 -noreset' sh -ec '
   python3 tools/check_mission.py workerlanes
   cd "${PLASTIK_BUILD_DIR:-build}"
-  for test in workergap unitgaps workertraffic worksites routes ramps lane contacts driving doors autobuild fieldworks savequeue
+  for test in workergap unitgaps wallslots workertraffic worksites routes ramps lane contacts driving doors autobuild fieldworks savequeue
   do
     ./mission_check "$test"
   done

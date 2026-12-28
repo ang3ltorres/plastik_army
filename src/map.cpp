@@ -101,6 +101,7 @@ Map::Map(simplegl::Renderer3D& renderer, const AssetPaths& assets, Battlefield l
 	{
 		const auto& model = kind==VehicleKind::Tank ? tank : *models[unsigned(kind)-1];
 		turningRadius[unsigned(kind)] = model.TurnRadius();
+		halfWidth[unsigned(kind)] = std::max(-model.chassis.min.x,model.chassis.max.x);
 	}
 	// Its hull begins at the hips. Include the boots in the collision volume.
 	const float leg = robot.bounds[0].min.y*.5f;

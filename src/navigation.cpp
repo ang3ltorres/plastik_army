@@ -38,7 +38,13 @@ static void Stamp(Mission& m, Vec3 center, Vec3 across, float halfX, float halfZ
 			const float dz = std::max(0.f,std::abs(across.x*d.z-across.z*d.x)-halfZ);
 			const float distance = std::sqrt(dx*dx+dz*dz);
 			if (distance<walk) foot.blocked[cell] = 1;
-			roads.blocked[cell] |= m.map.RoadMask(distance+roads.step*.25f);
+			const auto turn = m.map.RoadMask(distance+roads.step*.25f);
+			roads.blocked[cell] |= turn;
+			if (!turn) continue;
+			unsigned narrow = 0;
+			for (const auto kind : groundVehicles)
+				if (distance<m.map.halfWidth[unsigned(kind)]+.01f) narrow |= ChassisBit(kind);
+			roads.visited[cell] |= NavigationGrid::Mask(narrow);
 		}
 }
 
@@ -52,7 +58,7 @@ void Mission::PrepareRoads()
 	// Infantry can wade. On each dry bank reserve turning space for the
 	// vehicles that actually need it, including the inside edge of the map.
 	const auto& foot = map.navigation;
-	tracks.passes = chassisBits;
+	tracks.passes = chassisBits | narrowRoad;
 	const int radius = int(std::ceil(std::ranges::max(map.turningRadius)/tracks.step));
 	for (int i=0;i<tracks.width*tracks.height;++i)
 	{
@@ -66,6 +72,7 @@ void Mission::PrepareRoads()
 				tracks.blocked[unsigned(row*tracks.width+col)] |= map.RoadMask(tracks.step*std::sqrt(dx*dx+dz*dz));
 			}
 	}
+	tracks.visited = tracks.blocked;
 	for (const auto& obstacle : map.yard.scenery) Stamp(*this,obstacle);
 	terrainCells = map.navigation.blocked;
 	vehicleCells = tracks.blocked;
@@ -80,13 +87,38 @@ void Mission::PrepareRoads()
 		map.salvageBlocked[i] = routes[i]==std::numeric_limits<NavigationGrid::Distance>::max();
 }
 
+// Where the two shoulders close a lane, test width instead of turning
+// radius. Only open a straight crossing with a free cell on either end.
+static void OpenLanes(Mission& m)
+{
+	auto& grid = m.tracks;
+	const auto solid = [&](unsigned cell) {
+		return grid.blocked[cell]&1 ? chassisBits : unsigned(grid.visited[cell]);
+	};
+	const auto row = unsigned(grid.width);
+	for (unsigned i=row+1;i+row+1<grid.blocked.size();++i)
+	{
+		const unsigned candidates = grid.blocked[i] & chassisBits & ~solid(i);
+		if (!candidates) continue;
+		const auto left = solid(i-1), right = solid(i+1), top = solid(i-row), bottom = solid(i+row);
+		const auto x = candidates & top & bottom & ~(left | right);
+		const auto z = candidates & left & right & ~(top | bottom);
+		if (!(x | z)) continue;
+		grid.blocked[i] = NavigationGrid::Mask((grid.blocked[i] & ~(x | z)) | narrowRoad);
+		m.driving.Add(DrivingGrid::Opening{grid.Position(int(i)),x,z});
+	}
+}
+
 // Start with terrain only. Removing one obstacle must preserve all the others.
 void Mission::RefreshRoutes()
 {
 	map.navigation.blocked = terrainCells;
 	tracks.blocked = vehicleCells;
+	// Reuse the flood scratch mask until the next route search. It holds
+	// the chassis that are too wide even when travelling straight.
+	tracks.visited = vehicleCells;
 	map.navigation.passes = 0;
-	tracks.passes = chassisBits;
+	tracks.passes = chassisBits | narrowRoad;
 	driving.Clear();
 	for (const auto& obstacle : map.yard.scenery) driving.Add(obstacle);
 	const auto prop = [&](const Obstacle& box) {
@@ -122,6 +154,7 @@ void Mission::RefreshRoutes()
 		}
 		else Stamp(*this,building.footprint);
 	}
+	OpenLanes(*this);
 	RefreshWire();
 	++map.navigation.version;
 	++tracks.version;

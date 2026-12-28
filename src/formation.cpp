@@ -244,7 +244,7 @@ void Game::Formation(int side, Command command)
 		const auto& grid = tank ? m.tracks : map.navigation;
 		const float flightLimit = tank && u.tank->Airborne() ? u.tank->flightLimit : 0;
 		const auto goal = contact ? m.Ground(structure>=0 ? m.buildings[unsigned(structure)].point : point,true,access) :
-			spaces[tank].Find(point+slot.offset,slot.radius,flightLimit,access,group.first(i));
+			spaces[tank].Find(point+slot.offset,slot.radius,flightLimit,n>1 ? access & ~narrowRoad : access,group.first(i));
 		slot.goal = goal;
 		const bool shared = n>1 && !(tank && (u.tank->Worker() || u.tank->Airborne()));
 		const int approach = shared ? outbound[tank].Add(grid,goal,access) : -1;

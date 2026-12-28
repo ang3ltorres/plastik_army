@@ -16,6 +16,7 @@ void DrivingGrid::Clear()
 {
 	for (auto& cell : cells) cell.clear();
 	for (auto& cell : props) cell.clear();
+	for (auto& cell : openings) cell.clear();
 }
 
 void DrivingGrid::Add(unsigned index, const Building& building)
@@ -36,6 +37,54 @@ void DrivingGrid::Add(const Obstacle& box)
 	for (auto z=Tile(lo.z);z<=Tile(hi.z);++z)
 		for (auto x=Tile(lo.x);x<=Tile(hi.x);++x)
 			props[z*width+x].push_back(box);
+}
+
+void DrivingGrid::Add(Opening opening)
+{
+	const auto p = opening.center;
+	for (auto z=Tile(p.z-12);z<=Tile(p.z+12);++z)
+		for (auto x=Tile(p.x-12);x<=Tile(p.x+12);++x)
+			openings[z*width+x].push_back(opening);
+}
+
+// Line up before the front bumper enters a tight opening. Keep the hull
+// parallel to the lane until its rear has passed the end of the wall.
+void DrivingGrid::Align(const Mission& m, Tank& tank) const
+{
+	auto& path = tank.patrol;
+	const auto p = path.position;
+	const auto& nearby = openings[Tile(p.z)*width+Tile(p.x)];
+	if (nearby.empty()) return;
+	const auto travel = path.target-p;
+	const auto bit = ChassisBit(tank.kind);
+	// Integrating the patrol's cosine throttle over a quarter turn
+	// gives an approach distance of speed / turn_speed.
+	const auto& box = tank.parts.chassis;
+	const float lead = std::max(-box.min.z,box.max.z)+path.speed/path.turn_speed+m.tracks.step;
+	float nearest = 11.f;
+	for (const auto& opening : nearby)
+	{
+		if (!((opening.alongX | opening.alongZ) & bit)) continue;
+		const bool alongX = opening.alongX & bit;
+		const Vec3 axis = alongX ? Vec3{std::copysign(1.f,travel.x),0,0} : Vec3{0,0,std::copysign(1.f,travel.z)};
+		const Vec3 right{axis.z,0,-axis.x};
+		const auto delta = opening.center-p;
+		const float distance = dot(travel,axis);
+		const float ahead = dot(delta,axis), across = dot(delta,right);
+		if (distance<.01f || ahead<=-lead || ahead>nearest || ahead>distance+lead) continue;
+		const float along = std::clamp(ahead/distance,0.f,1.f);
+		if (std::abs(across-dot(travel,right)*along)>m.tracks.step*.5f) continue;
+		// On a diagonal approach the driver may already be beside the
+		// opening. Pull back to the center line before committing to it.
+		const bool entering = ahead>lead+.01f || (ahead>=0 && std::abs(across)>.015f);
+		const float stop = entering ? ahead-lead : std::min(std::max(distance,ahead),ahead+lead);
+		const auto target = m.map.yard.Surface(p+axis*stop+right*across);
+		if (m.tracks.ClearSegment(p,target,tank.RoutePass()))
+		{
+			nearest = ahead;
+			path.target = target;
+		}
+	}
 }
 
 std::span<const unsigned> DrivingGrid::Nearby(Vec3 p) const

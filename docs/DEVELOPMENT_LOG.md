@@ -1305,3 +1305,9 @@ Extended the Hill reproduction to a Grunt and all seven ground chassis. A tank b
 The ramp, blender and posts share geometry across route planning, drivers and Jolt. Separate chassis masks also apply to medical and ammo trips, escorting, factory exits and attack orders. Adjusted pickup safety around a hostile approach and kept garrisons and yielding builders near the factory. An energy test counted a PLASTIK load towards an energy goal. It now requests the battery explicitly above the automatic energy reserve and verifies the change in delivered energy alone.
 
 All 194 muted mission cases passed in Release. All five LAN exercises passed on 0x434e5159, including the two late joins. Four Normal teams on three maps and seeds 123, 333 and 731 finished 1,243 construction and repair legs in nine seven-minute trials. No recorded leg went five seconds without progress. Both resources balanced at every tick. Separate wall-opening trials found that some vehicles still demanded turning space when they could drive straight through.
+
+## 2026-12-28 · Straight wall crossings
+
+One missing sandbag section leaves 3.93 m. The 3.78 m blade fits with little room for yaw. Requiring a full turn at the opening sent even a medic jeep around the end. Using width alone left the dozer stuck on 203 of 325 approaches. Align the hull in advance, allowing for actual turning speed and the full length of the nose.
+
+A local Test Range sweep covered 17,162 initial positions and angles at three openings. It checked the 15,568 direct trips against the actual wall pieces and identified 1,594 required detours for the tank and dump truck. The permanent `wallslots` test follows both detours all the way to the final order. The 195-case Release suite passed.

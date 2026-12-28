@@ -1269,7 +1269,11 @@ void Mission::Act(int index, Targets& targets)
 		if (tank->kind==VehicleKind::Plane) path.target = goal;
 		else if (distance < (order.yieldUntil ? .2f : 1.f)) path.target = feet;
 		else if (tank->Airborne()) path.target = goal;
-		else DriveGround(*tank,tracks,goal);
+		else
+		{
+			DriveGround(*tank,tracks,goal);
+			driving.Align(*this,*tank);
+		}
 		if (!tank->Airborne() && !order.Yielding() && distance>=1 && !ClearLane(index,path.target-feet))
 			path.target = feet;
 	}
