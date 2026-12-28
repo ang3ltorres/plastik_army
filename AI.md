@@ -63,6 +63,8 @@ An empty soldier seeks a reachable ammo tent first. When cut off, it looks for a
 
 [Garrisons](src/garrison.cpp) reserve available ground troops at up to three outposts before choosing a new attack. A truck on the way in, a delivery in the past 65 seconds or a working field barracks can justify the assignment. Nearby enemies change the direction of the watch. Guards can return to HQ, move to another site or leave for treatment.
 
+A wave down to less than half its starting strength can stay at a scouted enemy HQ if at least three attackers are already close and they outweigh the visible defenders. Tanks and heavy weapons count for more than a Grunt. A tower can tip the decision toward retreat. A home invasion cancels this exception.
+
 On Normal and higher, the escorting troops use attack-move. They can stop for an enemy in sight without following it into the fog. A grenadier closes the gap if the target is beyond a possible throw. Missile and mortar troops assigned a specific building keep their original fire mission.
 
 On Normal and higher, a passing assault can commit two to four units to a visible enemy depot where their own team observed a delivery in the past minute. A guarded approach can dissuade them. Most of the column keeps moving. The attackers get one detour per wave and return to their main objective when the depot falls, casualties mount or the 20-second window closes. Sarge and mortars stay with the main assault.

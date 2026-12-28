@@ -820,6 +820,29 @@ std::span<const Mission::Targets::Candidate> Mission::Targets::For(const Mission
 	return std::span(entries).first(count);
 }
 
+// Engage a barrier only when the intended march cuts through it.
+// A parallel fence or an isolated post should not hold up the column.
+// Use the near part of the order so a distant barrier costs no raycast.
+static bool CutsRoute(const Mission& m, const Building& b, Vec3 feet, Vec3 goal)
+{
+	const auto d = b.point-feet;
+	constexpr float nearby = 24;
+	if (std::abs(d.x)>nearby || std::abs(d.z)>nearby) return false;
+	auto step = goal-feet;
+	step.y = 0;
+	const float length2 = dot(step,step);
+	if (length2<1 || dot(step,d)<=0) return false;
+	if (b.type==Structure::WirePost)
+	{
+		for (const auto& wire : m.wires)
+			if ((wire.from==b.point || wire.to==b.point) && wire.Crosses(feet,step,true)) return true;
+	}
+	const float along = std::min(1.f,dot(step,d)/length2);
+	const auto gap = d-step*along;
+	const auto radius = b.Radius();
+	return gap.x*gap.x+gap.z*gap.z<radius*radius;
+}
+
 void Mission::Act(int index)
 {
 	Targets targets;
@@ -1020,8 +1043,11 @@ void Mission::Act(int index, Targets& targets)
 		if (aim==Vec3{})
 			for (const auto& building : buildings)
 			{
-				// A distant sandbag should not pin a column in place.
-				if (advance && (building.type==Structure::Wall || building.door || building.type==Structure::WirePost)) continue;
+				if (advance && (building.type==Structure::Wall || building.door || building.type==Structure::WirePost))
+				{
+					if ((tank && tank->Airborne()) || !building.health || unsigned(building.side)==side ||
+						!CutsRoute(*this,building,feet,goal)) continue;
+				}
 				sight(building);
 			}
 	}

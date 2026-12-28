@@ -1875,6 +1875,54 @@ static void March(Game& game)
 	assert(vehicle.order.throttle==1);
 }
 
+// Three survivors have opened a path to a full-health enemy HQ. Hold
+// the ground only while the approach remains scouted and lightly guarded.
+static void Breachhead(Game& game)
+{
+	auto& m = game.mission;
+	Plastik ledger(m);
+	m.ticks = 300*60;
+	m.SetParticipants(14);
+	m.difficulty = Difficulty::Normal;
+	const Strategy plan{4,4,14,18,48,114,3,20,3,80,6};
+	auto& bot = m.commanders[0];
+	auto& raid = bot.raid;
+	raid.start = int(m.map.starts[1]);
+	raid.strength = 8;
+	raid.initialHealth = 150;
+	raid.end = m.ticks+60*60;
+	const auto home = game.map.Home(1);
+	const auto front = Front(game.map.Facing(1,0)), right = Front(game.map.Facing(1,1));
+	for (int i=-1;i<=1;++i)
+	{
+		auto& u = PaidUnit(m,0,{.rank=i ? Rank::Grunt : Rank::Bazooka},
+			m.Ground(home+front*34+right*(float(i)*5)));
+		raid.units.Add(unsigned(&u-m.roster.data()));
+	}
+	const auto decide = [&] {
+		m.UpdateVision();
+		bot.nextSquads = 0;
+		CommandSquads(m,bot,0,plan,ArmyReport(m,0),{},m.ticks/60);
+		ledger.Check(m);
+	};
+	const auto survivors = raid.units;
+	decide();
+	assert(m.vision[0].Visible(home) && raid.units==survivors);
+	assert(!bot.rally.Active(m.ticks));
+	m.Construct(1,Structure::Tower,home+front*21+right*12);
+	m.armies[1].plastik -= Cost(Structure::Tower);
+	decide();
+	assert(m.Spotted(0,m.buildings.back()) && !raid.units && bot.rally.Active(m.ticks));
+	// A local scout has gone. Even removing the tower cannot reveal an
+	// empty base to the next detachment across the map.
+	m.DamageBuilding(m.buildings.size()-1,m.buildings.back().health);
+	for (auto bits=survivors;bits;bits.DropFirst())
+		m.roster[bits.First()].Actor().character.respawn(m.map.Home(0));
+	raid = {.units=survivors,.start=int(m.map.starts[1]),.end=m.ticks+60*60,.strength=8,.initialHealth=150};
+	decide();
+	assert(!m.vision[0].Visible(home) && !raid.units);
+}
+
 bool CommanderCheck(Game& game, std::string_view name)
 {
 	if (name=="ambush" || name=="relocate") Ambush(game,name=="relocate");
@@ -1886,6 +1934,7 @@ bool CommanderCheck(Game& game, std::string_view name)
 	else if (name=="reports") ContactRules(game);
 	else if (name=="overwatch") Overwatch(game);
 	else if (name=="march") March(game);
+	else if (name=="breachhead") Breachhead(game);
 	else if (name=="squads") LargeSquads(game);
 	else if (name=="fieldworks") FieldWorks(game);
 	else if (name=="interdict") Interdict(game);

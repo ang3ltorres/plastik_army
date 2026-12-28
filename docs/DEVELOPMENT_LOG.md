@@ -1082,3 +1082,13 @@ Press F and right-click a destination to advance under fire. This goes to a fixe
 The new exercise hid an enemy, established contact and broke it again. The Grunt fired once and resumed to 107.9 metres from an initial 100 on the Z axis. Sarge moved at 38 metres and braced for a grenade at 22. Inspected six muted GLES views showing the toolbar, command lines and a live engagement. All 169 Release cases passed. Five ENet loopback checks passed with protocol `0x434e514e`, including an advance across all four words of Tan's selection mask. The two AI matches with a late join finished at ticks 47,633 and 53,644.
 
 In nine paired AI trials through 25 minutes the two Hill matches and two of three Hose matches finished. On Test Range the four runs went from 13 surviving teams to ten. There were fewer arrivals within 60 metres of the target, 42 of 125 waves versus 64 of 143. Waves coinciding with at least 50 damage to the target HQ rose from four to nine. A wave and damage can coincide even when another army fired the decisive shot.
+
+## 2026-12-28 · Clearing a route and holding a breach
+
+An attack-move can shoot an enemy post or sandbag across its march. Checking the finite wire span also lets a Grunt leave a parallel fence alone. The test soldier shot out one post, moved past Z 121, left the other post at 20 HP and preserved both economy totals. Dry troops retain their physical melee fallback.
+
+Normal and stronger commanders can press on with less than half a wave left when at least three survivors near a visible HQ outweigh the visible defenders. An invasion at home cancels this exception. A tower on the approach tipped the fixture back to withdrawal.
+
+Tried three other ways to reduce late stalemates. Ignoring all posts as strategic targets reduced successful attacks. Reserving the next delivery for more hardware after every failure cost too much at the creek. Dispatching reserves in pairs helped some shorter battles but six of 21 four-AI matches finished in 25 minutes with it, compared with ten without. Kept the existing reserve policy. The comparisons include the original nine scenarios plus Normal 211 and 145, Hard 862 and Very hard 672 on all maps. Only one of the eight Test Range matches finished within the cutoff with the retained approach. It remains the long-distance stress map.
+
+GCC Release passed all 171 checks. The five loopback tests passed with protocol `0x434e514f`, including late joins ending at ticks 32,738 and 47,598.

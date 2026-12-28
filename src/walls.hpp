@@ -17,6 +17,9 @@ struct WireLink
 	float half;
 	unsigned side;
 	std::size_t body;
+	// Check the finite strand. Melee tests height too, while a ground
+	// march intersects the wire in the horizontal plane.
+	[[nodiscard]] bool Crosses(simplegl::Vec3 start, simplegl::Vec3 step, bool ground) const;
 };
 
 // Clockwise from east. Each bit is a connection to the centre of a

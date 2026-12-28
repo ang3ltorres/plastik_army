@@ -65,6 +65,19 @@ static UnitMask ScreenTruck(Mission& m, unsigned side, const ArmyReport& report,
 	return 0;
 }
 
+// Count only defenders the team can actually see on this approach.
+static int Resistance(const Mission& m, unsigned side, Vec3 at)
+{
+	int risk = 0;
+	for (const auto& b : m.buildings)
+		if (Defense(b.type) && b.Ready() && m.Spotted(side,b) && GroundDistance(at,b.point)<65)
+			risk += b.type==Structure::Tower ? 4 : 2;
+	for (const auto& u : m.roster)
+		if (m.Spotted(side,u) && GroundDistance(u.Position(),at)<65)
+			risk += u.tank ? (u.tank->Combat() ? 2 : 0) : 1;
+	return risk;
+}
+
 // Start in a different direction for each army. Later waves can cross
 // the yard to finish an exposed HQ even if both neighbors are gone.
 static unsigned RaidStart(const Mission& m, unsigned side, const Commander& bot)
@@ -80,12 +93,7 @@ static unsigned RaidStart(const Mission& m, unsigned side, const Commander& bot)
 		const auto at = m.map.yard.homes[i];
 		int risk = bases[i].health/15+int(GroundDistance(m.map.Home(side),at)/30);
 		if (bot.rally.start==int(i) && bases[i].health>45) risk += 3*bot.rally.failures;
-		for (const auto& b : m.buildings)
-			if (Defense(b.type) && b.Ready() && m.Spotted(side,b) && GroundDistance(at,b.point)<65)
-				risk += b.type==Structure::Tower ? 4 : 2;
-		for (const auto& u : m.roster)
-			if (m.Spotted(side,u) && GroundDistance(u.Position(),at)<65)
-				risk += u.tank ? (u.tank->Combat() ? 2 : 0) : 1;
+		risk += Resistance(m,side,at);
 		if (risk<best || (risk==best && i==neighbor)) { best = risk; target = i; }
 	}
 	return target;
@@ -116,6 +124,26 @@ struct RaidOrder
 	int target = -1;
 };
 
+// A wave can lose half its strength opening an otherwise empty base.
+// Protect the survivors on the road, but exploit a clear breach when
+// enough of the remaining force is already in position to do damage.
+static bool CanPress(const Mission& m, const Commander::Raid& raid, unsigned side)
+{
+	if (m.difficulty<Difficulty::Normal || raid.units.Count()<3) return false;
+	const auto target = m.map.yard.homes[unsigned(raid.start)];
+	if (!m.vision[side].Visible(target)) return false;
+	int power = 0, nearby = 0;
+	for (auto bits=raid.units & ~raid.strikers;bits;bits.DropFirst())
+	{
+		const auto& u = m.roster[side*Mission::teamSize+bits.First()];
+		if (GroundDistance(u.Position(),target)>76) continue;
+		++nearby;
+		const auto rank = u.Actor().rank;
+		power += u.tank || rank==Rank::Mortar || rank==Rank::Bazooka ? 2 : 1;
+	}
+	return nearby>=3 && power>Resistance(m,side,target);
+}
+
 static void ReviewRaid(const Mission& m, Commander& bot, unsigned side, const ArmyReport& report,
 	const Strategy& plan)
 {
@@ -128,11 +156,12 @@ static void ReviewRaid(const Mission& m, Commander& bot, unsigned side, const Ar
 	const int reserves = report.ready.Count()-left;
 	const bool overrun = report.invaders>=std::max(3,reserves) ||
 		(cutOff && 2*report.invaders>report.defenders);
-	// An assault can still finish a damaged HQ. Otherwise, preserve the
-	// survivors once the formation has lost more than half its strength.
+	// A badly damaged HQ justifies a last push. At half strength,
+	// otherwise only a local advantage can justify staying.
 	const int health = base.health;
 	const bool breakthrough = health<=30 || (health+45<=raid.initialHealth && left>=2);
-	const bool broken = 2*left<raid.strength && !breakthrough;
+	const bool broken = 2*left<raid.strength && !breakthrough &&
+		(report.invaders || !CanPress(m,raid,side));
 	const bool recall = bot.watch.Holding(m.ticks) && reserves<2 && !breakthrough;
 	if (!base.Vacant() && !overrun && !recall && !broken && left && m.ticks<raid.end) return;
 

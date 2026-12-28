@@ -33,17 +33,7 @@ bool Mission::BeginSwing(int index)
 static bool CrossesWire(const Mission& m, unsigned side, Vec3 start, Vec3 delta)
 {
 	for (const auto& wire : m.wires)
-	{
-		if (wire.side==side) continue;
-		const auto normal = Vec3{wire.axis.z,0,-wire.axis.x};
-		const auto offset = start-wire.center;
-		const float step = dot(delta,normal);
-		if (std::abs(step)<.0001f) continue;
-		const float t = -dot(offset,normal)/step;
-		if (t<=0 || t>=1) continue;
-		const auto p = offset+delta*t;
-		if (std::abs(dot(p,wire.axis))<=wire.half && p.y<2.8f) return true;
-	}
+		if (wire.side!=side && wire.Crosses(start,delta,false)) return true;
 	return false;
 }
 

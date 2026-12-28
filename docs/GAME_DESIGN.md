@@ -69,6 +69,8 @@ Click an idle Grunt, Sarge or Scorch with their usual weapon to see them acknowl
 
 Sarge on a human team waits for your orders. Other infantry engage visible enemies on their own. Sarge returns 30 seconds after death if the home HQ is standing. If his usual spot is blocked, he uses a clear HQ exit or waits until one opens. A team can field **128 units** including queued units and a reserved slot for Sarge. An order or a control group can select up to **64 units**. When Q or a unit type key matches more, press the same key again for the rest. Shift-click preserves the other selected units when the squad is full.
 
+An advance across hostile wire can break a post before the squad moves through. Shooting is limited to visible targets. If the wire runs alongside the route, troops can continue past. Select a specific wall with a normal right-click to concentrate fire there.
+
 ## Field kits
 
 Watch the routes between neighboring bases. At 1:30, two supply cases descend on opposite sides of the battlefield. Another pair lands along the other two approaches every 75 seconds. Each takes three seconds to land and remains for two minutes. Scout a case to see it in the field and on the minimap. Hover to check its contents and time left.

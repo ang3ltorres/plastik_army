@@ -6,6 +6,18 @@
 
 using simplegl::Vec3;
 
+bool WireLink::Crosses(Vec3 start, Vec3 step, bool ground) const
+{
+	const auto normal = Vec3{axis.z,0,-axis.x};
+	const float speed = dot(step,normal);
+	if (std::abs(speed)<.0001f) return false;
+	const auto offset = start-center;
+	const float t = -dot(offset,normal)/speed;
+	if (t<=0 || t>=1) return false;
+	const auto p = offset+step*t;
+	return std::abs(dot(p,axis))<=half && (ground || p.y<2.8f);
+}
+
 static float SpanSquared(Vec3 a, Vec3 b)
 {
 	const auto d = a-b;

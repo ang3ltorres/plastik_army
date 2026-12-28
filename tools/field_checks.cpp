@@ -353,6 +353,51 @@ static void AttackMove(Game& game)
 	assert(game.groundOrder==Action::Move && builder->autoRepair!=original);
 }
 
+static void FireLane(Game& game)
+{
+	auto& m = game.mission;
+	for (auto& u : m.roster) u.selected = false;
+	auto& member = m.roster[1];
+	member.selected = true;
+	auto& unit = *member.soldier;
+	const auto advance = [&](Vec3 goal) {
+		m.UpdateVision();
+		game.ChooseTactic(Game::Tactic::Advance);
+		game.OrderAt(goal);
+		m.Act(1);
+	};
+	// One friendly strand and a pair of enemy posts. Only the hostile
+	// wire crosses a northbound advance. No unit has a target ID.
+	Stand(m,1,{2,0,94});
+	for (float x : {-6.f,10.f}) m.Construct(0,Structure::WirePost,{x,0,102});
+	advance({2,0,140});
+	assert(!unit.brain.aiming && unit.brain.velocity.z>0);
+	const auto first = m.buildings.size();
+	for (float x : {-6.f,10.f}) m.Construct(1,Structure::WirePost,{x,0,114});
+	assert(m.wires.size()==2);
+	advance({62,0,94});
+	assert(!unit.brain.aiming && unit.brain.velocity.x>0);
+	advance({2,0,106});
+	assert(!unit.brain.aiming && unit.brain.velocity.z>0);
+	advance({2,0,140});
+	assert(unit.brain.aiming && unit.brain.velocity==Vec3{} && member.order.structure<0);
+
+	Plastik ledger(m);
+	for (int tick=0;tick<1200 && member.Position().z<121;++tick) game.MissionStep(1.f/60);
+	const auto hp = m.buildings[first].health+m.buildings[first+1].health;
+	std::printf("Wire passage, remaining HP %d, Z %.1f\n",hp,member.Position().z);
+	assert(hp==20 && m.wires.size()==1 && member.Position().z>=121);
+	ledger.Check(m);
+
+	// A solid wall across the order is a valid target. Turning to a
+	// parallel route immediately releases it.
+	m.Construct(1,Structure::Wall,{2,0,134});
+	advance({2,0,164});
+	assert(unit.brain.aiming && unit.brain.velocity==Vec3{});
+	advance({40,0,122});
+	assert(!unit.brain.aiming && unit.brain.velocity.x>0);
+}
+
 bool FieldCheck(Game& game, std::string_view name)
 {
 	if (name=="drops") DropSites(game);
@@ -360,6 +405,7 @@ bool FieldCheck(Game& game, std::string_view name)
 	else if (name=="kitsignals") Signals(game);
 	else if (name=="kitconvoy") Convoy(game);
 	else if (name=="advance") AttackMove(game);
+	else if (name=="firelane") FireLane(game);
 	else if (name=="runners") Runners(game);
 	else return false;
 	std::printf("Field exercise %s passed.\n",name.data());
