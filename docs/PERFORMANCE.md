@@ -4,6 +4,19 @@ Earlier measurements use the same backyard map with the previous objective. Comp
 
 Measured on 23 December 2026, local time. The largest simulation spike was the Jolt solve after simultaneous casualties. On the rendering side a vehicle-heavy army cost the most in the fixed 1080p views. Repeated meshes, HUD state changes and overlapping explosion effects all contributed. Close cameras spent time on distant terrain and on preparing actors that were outside the view.
 
+## Worker routing · 28 December 2026
+
+`workers` sends 64 bulldozers to a changing formation on the opposite side of the map. The destination changes every 30 ticks. On Test Range the fixture also builds a 408 m sandbag barrier with both ends open. The worker decisions are staggered over six ticks. Each of the 60 orders in a 1,800-tick run forces the formation to reconsider the route.
+
+```sh
+export PLASTIK_BUILD_DIR="$PWD/build/release" SDL_VIDEO_DRIVER=x11 LP_NUM_THREADS=1
+taskset -c 8 xvfb-run -a python3 tools/benchmark.py sim workers --map range -n 1800 --width 1280 --height 800
+```
+
+On this machine the average tick took 0.349 ms and the 99th percentile was 1.590 ms. Both figures are medians of five GCC Release runs with seed 123. The single slowest tick took 1.956 ms. All 9,000 ticks stayed under 16.67 ms. The same fixture on Hill and Hose uses the map's own obstacles. CPU 8 is a local choice. Select a free logical CPU when repeating the comparison.
+
+A separate stress run extended the barrier across all 800 m, sealing the destination. The slowest of 1,800 ticks took 3.183 ms. Once a search fails, a worker waits for a change to the road grid or its order. Only the 408 m case is part of the Test Range benchmark. These are simulation timings under Xvfb. They exclude drawing, audio and presentation.
+
 ## Infantry melee · 28 December 2026
 
 Use a Release build with the local animated infantry. The `melee` workload places 496 soldiers in 248 pairs on Test Range. The other 16 slots are the starting units. The benchmark alone restores health after contact so a long run keeps measuring strikes. The camera sees the active poses. The 1,800-tick simulation made 14,880 contacts and the 240-frame run made 1,984.

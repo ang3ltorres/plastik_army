@@ -4,7 +4,7 @@ import subprocess
 from check_mission import build, link
 
 scenes = ("base", "close", "fp", "full", "zoom", "orders", "redirect", "combat", "melee", "loss", "fleet",
-          "walls", "fort", "blueprint", "bursts", "battle")
+          "workers", "walls", "fort", "blueprint", "bursts", "battle")
 
 
 def positive(value):

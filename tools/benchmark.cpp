@@ -69,6 +69,27 @@ static void Populate(Game& game, std::string_view scene)
 	for (auto& tank : game.map.tanks) tank.actor->haul.automatic = false;
 	game.strategy.center = {};
 	game.strategy.targetZoom = game.strategy.zoom = 300;
+	if (scene=="workers")
+	{
+		// Test Range has room for a 408 m barrier with both ends open.
+		// The smaller maps already have obstacles across the middle.
+		if (game.session.level==Battlefield::Range)
+		{
+			for (int z=-202;z<=202;z+=cellSize)
+				mission.Construct(0,Structure::Wall,{-2,0,float(z)});
+			mission.RefreshRoutes();
+		}
+		for (int i=0;i<Mission::squadLimit;++i)
+		{
+			const auto point = mission.Ground({-150.f+float(i/8)*8,0,float(i%8)*8-28},true,WorkerAccess(Team::Green));
+			if (!mission.Deploy(0,{VehicleKind::Bulldozer},point,point))
+				throw std::runtime_error("benchmark worker deployment failed");
+		}
+		game.SelectGroup(7);
+		if (game.Selection().Count()!=Mission::squadLimit) throw std::runtime_error("incomplete worker selection");
+		mission.UpdateVision();
+		return;
+	}
 	if (scene=="melee")
 	{
 		// Test Range has an open center. Put the four full rosters in
@@ -176,6 +197,11 @@ static void Populate(Game& game, std::string_view scene)
 static void Tick(Game& game, std::string_view scene)
 {
 	const int tick = game.mission.ticks;
+	if (scene=="workers" && tick%30==0)
+	{
+		const float z = float((tick/30)%9-4)*10;
+		game.Formation(0,{Action::Move,-1,-1,game.Selection(),154,z});
+	}
 	// Rapidly reverse the same formations before they reach their goal.
 	// This includes replanning, avoidance and visible order feedback.
 	const int interval = scene=="redirect" ? 15 : 180;
