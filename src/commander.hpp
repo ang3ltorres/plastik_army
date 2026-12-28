@@ -103,6 +103,7 @@ struct Commander
 			int slot = -1;
 			simplegl::Vec3 goal{}, post{};
 			float sight{};
+			bool vantage{}; // Keep a reachable firing lane while walking around a ridge.
 		};
 		std::array<Guard,3> guards{};
 		UnitMask units{};

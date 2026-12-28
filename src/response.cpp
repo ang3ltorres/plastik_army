@@ -56,9 +56,10 @@ void Mission::ReportFire(const Shot& shot, Vec3 point, unsigned units, unsigned 
 	// From the impact alone we can infer the incoming line, not how far
 	// the round travelled. Search the same bounded stretch for all shooters
 	// along that line. Even repeated hits do not reveal a hidden unit.
-	const auto back = shot.origin-point;
+	const float horizontal = std::hypot(shot.direction.x,shot.direction.z);
+	const auto back = shot.direction*(-1.f/std::max(horizontal,.001f));
 	const float search = direct ? 120.f : 72.f;
-	const auto estimate = point+back*(search/distance);
+	const auto estimate = point+back*search;
 	using Source = Commander::Contact::Source;
 	const auto platform = shot.source.count==0 ? Source::Infantry : shot.source.count==1 ? Source::Emplacement :
 		shot.origin.y-map.yard.Surface(shot.origin).y>6 ? Source::Aircraft : Source::Vehicle;
@@ -68,6 +69,7 @@ void Mission::ReportFire(const Shot& shot, Vec3 point, unsigned units, unsigned 
 		const auto bit = 1u<<side;
 		if (!((sites|units)&bit) || side==unsigned(shot.team) || Human(side) || armies[side].eliminated) continue;
 		const bool observed = shot.witnesses & bit;
+		if (!observed && horizontal<.001f) continue; // A vertical hit has no bearing.
 		const int enemy = observed ? int(shot.team) : Commander::Contact::unknown;
 		const auto at = observed ? shot.origin : estimate;
 		const auto source = observed ? Vec3{cell(at.x),std::round(at.y),cell(at.z)} : at;
@@ -77,7 +79,11 @@ void Mission::ReportFire(const Shot& shot, Vec3 point, unsigned units, unsigned 
 		const bool local = GroundDistance(point,home)<75;
 		const bool building = sites & bit;
 		const bool recent = clue.enemy>=0 && ticks-clue.last<8*60;
-		const bool repeated = recent && ((clue.enemy==enemy && GroundDistance(source,clue.origin)<=16) ||
+		// A round already in flight when the scout finds its shooter is
+		// still part of the same volley. Do not recall the patrol on impact.
+		const bool sameLane = recent && !observed && clue.enemy!=Commander::Contact::unknown &&
+			clue.InFiringLane(source) && clue.InFiringLane(point+back*40.f);
+		const bool repeated = recent && (sameLane || (clue.enemy==enemy && GroundDistance(source,clue.origin)<=16) ||
 			(observed && clue.enemy==Commander::Contact::unknown && clue.Near(enemy,source)));
 		if (!repeated)
 		{
@@ -90,8 +96,11 @@ void Mission::ReportFire(const Shot& shot, Vec3 point, unsigned units, unsigned 
 			const int reaction = delay[unsigned(difficulty)];
 			clue.ready = clue.next = ticks+(direct && heavy && local ? reaction/2 : reaction);
 		}
-		clue.enemy = enemy;
-		clue.origin = source;
+		if (!sameLane)
+		{
+			clue.enemy = enemy;
+			clue.origin = source;
+		}
 		clue.impact = point;
 		clue.last = ticks;
 		clue.source = observed ? platform : shot.shell ? Source::Vehicle :
@@ -153,7 +162,9 @@ static std::optional<Vec3> Lookout(const Mission& m, const PatrolRoutes& routes,
 	const Vec3 height{0,unit.tank ? 3.f : 1.5f,0};
 	const auto exclude = unit.tank ? std::span<const std::size_t>(unit.tank->colliders) : std::span<const std::size_t>{};
 	std::optional<Vec3> result;
-	float best = std::min(distance,routes.limit);
+	// The firing position can be farther away than the shooter when the
+	// direct path ends at a cliff. The patrol budget still limits the trip.
+	float best = volley ? routes.limit : std::min(distance,routes.limit);
 	const auto consider = [&](Vec3 candidate) {
 		const auto cell = grid.Index(candidate);
 		const auto point = grid.Position(cell);
@@ -273,23 +284,31 @@ void Commander::Respond(Mission& m, unsigned side)
 		if (!searching && GroundDistance(post,clue.origin)>patrol+sight) continue;
 		scratch.clear();
 		const PatrolRoutes routes{grid,pass,at,1.5f*patrol,scratch};
-		bool searched = false;
+		bool searched = false, vantage = false;
 		// The flanker heads toward cover. If it takes the lead, let it
 		// choose a firing position even when its weapon hasn't changed.
 		const bool promoted = !sent && last && last!=previous.guards.data();
-		if (searching && !sent && !flying && clue.directLine && clue.Armored() && count>1 && sight>=100)
+		if (searching && !sent && !flying && clue.directLine && count>1 && sight>=100)
 		{
 			// One guard scouts forward. Keep the long-range weapon back
 			// on the incoming line, ready to exploit the spotter's sight.
 			goal = grid.NearestOpen(clue.impact+from*.3f,pass);
 		}
-		else if (last && !promoted && (sent || clue.seen || searching) && last->sight==sight && !grid.Blocked(unsigned(grid.Index(last->goal)),pass) &&
+		else if (last && !promoted && (sent || clue.seen || searching || last->vantage) &&
+			last->sight==sight && !grid.Blocked(unsigned(grid.Index(last->goal)),pass) &&
 			GroundDistance(at,last->goal)>1 && GroundDistance(last->goal,clue.origin)<=sight)
+		{
 			goal = last->goal;
+			vantage = last->vantage;
+		}
 		else if (!searching && !sent && !clue.Air() && !clue.Gun() && !flying)
 		{
 			searched = true;
-			if (auto lane = Lookout(m,routes,u,clue,sight,post,patrol)) goal = *lane;
+			if (auto lane = Lookout(m,routes,u,clue,sight,post,patrol))
+			{
+				goal = *lane;
+				vantage = true;
+			}
 		}
 		const float travel = GroundDistance(post,goal);
 		if (travel>patrol)
@@ -300,10 +319,11 @@ void Commander::Respond(Mission& m, unsigned side)
 			const auto lane = Lookout(m,routes,u,clue,sight,post,patrol);
 			if (!lane) continue;
 			goal = *lane;
+			vantage = true;
 		}
 		if (GroundDistance(goal,post)>patrol) continue;
 		if (!u.tank && u.Actor().rank==Rank::Sarge) u.Actor().Equip(ResponseWeapon(u,clue));
-		clue.guards[unsigned(sent++)] = {slot,goal,post,sight};
+		clue.guards[unsigned(sent++)] = {slot,goal,post,sight,vantage};
 		clue.units |= bit;
 		local -= near;
 	}

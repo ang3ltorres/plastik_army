@@ -250,7 +250,7 @@ static void FogCombat(Game& game)
 	const auto dir = Front(m.map.Facing(0,0));
 	const auto volley = [&](float range,bool late) {
 		bot.contact = {};
-		const auto from = hq+dir*range;
+		const auto from = hq+dir*range+Vec3{0,late ? 14.f : 2.f,0};
 		assert(!m.vision[0].Visible(from));
 		game.AddShot({from,dir*-1,Team::Gray,true,Weapon::Rifle});
 		const auto& shot = game.shot_effects.projectiles.back();
@@ -263,7 +263,7 @@ static void FogCombat(Game& game)
 	};
 	const auto near = volley(103,true);
 	const auto far = volley(169,false);
-	assert(GroundDistance(near,far)<.01f && GroundDistance(near,hq)>100);
+	assert(near==far && GroundDistance(near,hq)>100);
 	{
 		Spotter scout(m,0,hq+dir*103);
 		game.AddShot({scout.unit.character.feet(),dir*-1,Team::Gray,true,Weapon::Rifle});

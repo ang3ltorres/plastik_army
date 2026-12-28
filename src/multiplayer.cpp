@@ -283,7 +283,7 @@ static unsigned Checksum(const Game& game)
 			for (const auto& guard : report.guards)
 			{
 				add(unsigned(guard.slot)); point(guard.goal); point(guard.post);
-				add(std::bit_cast<unsigned>(guard.sight));
+				add(std::bit_cast<unsigned>(guard.sight)); add(guard.vantage);
 			}
 		}
 		add(unsigned(bot.nextThink)); add(unsigned(bot.nextSquads)); add(unsigned(bot.nextBuild));

@@ -82,12 +82,14 @@ static void Outpost(Game& game, bool wrecks)
 	m.participants = 14;
 	m.commanders[0].nextThink = 60*300;
 	for (auto& body : m.map.tanks) body.actor->haul.automatic = false;
-	auto& worker = PaidUnit(m,0,{VehicleKind::Bulldozer},{10,0,100});
+	const bool hose = game.session.level==Battlefield::Hose;
+	const auto home = m.map.Home(0);
+	auto& worker = PaidUnit(m,0,{VehicleKind::Bulldozer},home+Vec3{10,0,-30});
 	const auto plan = [&] { return ExpandSupply(m,0,ArmyReport(m,0)); };
 	// Plenty within one truck's ordinary circuit. Save the 60 PLASTIK.
 	assert(!plan());
 	ClearSupplies(m,wrecks ? 0 : 6);
-	const Vec3 field = wrecks ? Vec3{96,0,94} : m.Stock(6).point;
+	const Vec3 field = wrecks ? (hose ? Vec3{12,0,144} : Vec3{96,0,94}) : m.Stock(6).point;
 	if (wrecks)
 	{
 		// Several individually small stains split across survey cells.
@@ -99,17 +101,17 @@ static void Outpost(Game& game, bool wrecks)
 		}
 		assert(m.map.deposits.size()==8);
 	}
-	else assert(m.Stock(6).amount==3200);
+	else assert(m.Stock(6).amount==(hose ? 4000 : 3200));
 	m.UpdateVision();
 	assert(!plan()); // A rich field that no one has found yet.
-	Spotter scout(m,0,field+Vec3{15,0,0});
+	Spotter scout(m,0,field+Vec3{-15,0,0});
 
 	const auto funds = green.plastik;
 	green.plastik = Cost(Structure::Depot)+Recruitment{VehicleKind::Truck}.Cost()-1;
 	assert(!plan());
 	green.plastik = funds;
 	// The only rich patch is on the other side of a sealed road.
-	m.tracks.Block({field.x*.5f,0,0},{4,0,220},0);
+	m.tracks.Block({(home.x+field.x)*.5f,0,0},{4,0,220},0);
 	m.tracks.fields.clear();
 	assert(!plan() && green.plastik==funds && m.projects.empty());
 	m.RefreshRoutes();
@@ -117,7 +119,8 @@ static void Outpost(Game& game, bool wrecks)
 	// is enough to avoid competing for the same field.
 	auto& rival = PaidUnit(m,1,{VehicleKind::Bulldozer},m.Ground(field+Vec3{0,0,34},true));
 	m.UpdateVision();
-	assert(m.Build(1,field+Vec3{0,0,20},Structure::Depot,false,~UnitMask{}));
+	const auto site = field+(hose ? Vec3{20,0,0} : Vec3{0,0,20});
+	assert(m.Build(1,site,Structure::Depot,false,~UnitMask{}));
 	rival.tank->patrol.position = rival.order.goal;
 	m.Work();
 	assert(m.projects.at(rival.work).progress);
@@ -181,20 +184,21 @@ static void ForwardBase(Game& game, bool wrecks)
 	m.roster[3].tank->haul.automatic = false;
 	m.armies[1].plastik -= 900;
 	army.plastik += 900;
+	const auto home = m.map.Home(0);
 	const auto station = [&](Structure type, Vec3 point) {
-		m.Construct(0,type,point);
+		m.Construct(0,type,home+point);
 		army.plastik -= Cost(type);
 	};
-	station(Structure::Barracks,{-22,0,110});
-	station(Structure::Tower,{26,0,104});
-	station(Structure::AmmoTent,{18,0,120});
+	station(Structure::Barracks,{-22,0,-20});
+	station(Structure::Tower,{26,0,-26});
+	station(Structure::AmmoTent,{18,0,-10});
 	m.RefreshRoutes();
 	auto& truck = PaidUnit(m,0,{VehicleKind::Truck},m.Ground(center+Vec3{0,0,-30},true));
 	truck.tank->haul.automatic = false;
-	for (int i=0;i<4;++i) PaidUnit(m,0,{},m.Ground({float(2*i),0,100}));
+	for (int i=0;i<4;++i) PaidUnit(m,0,{},m.Ground(home+Vec3{float(2*i),0,-30}));
 	const auto expand = [&](int spare) { return DevelopOutpost(m,0,ArmyReport(m,0),spare); };
 	assert(!expand(300)); // Don't send the only crew away from home.
-	auto& backup = PaidUnit(m,0,{VehicleKind::Bulldozer},m.Ground({30,0,120},true));
+	auto& backup = PaidUnit(m,0,{VehicleKind::Bulldozer},m.Ground(home+Vec3{30,0,-10},true));
 	ledger.Check(m);
 	const auto balance = army.plastik;
 	assert(!expand(80));
@@ -971,7 +975,7 @@ static void HullDown(Game& game)
 	// A forward picket buys enough time for a rocket to fly back. The
 	// attacker still starts well beyond the patrol's sight on either map.
 	auto& picket = m.roster[Mission::teamSize+1];
-	const auto post = m.Ground(picket.Position()+(launch-target)*(32.f/GroundDistance(launch,target)));
+	const auto post = m.Ground(launch+(target-launch)*(95.f/GroundDistance(launch,target)));
 	picket.Actor().character.respawn(post);
 	picket.order = {post};
 	m.UpdateVision();
@@ -1013,6 +1017,7 @@ static void Overwatch(Game& game)
 	const auto ledge = m.Ground(tower.point+Vec3{90,0,0});
 	auto& shooter = m.roster[1].Actor();
 	shooter.character.respawn(ledge);
+	m.UpdateVision();
 	const auto eye = tower.SightOrigin();
 	assert(GroundDistance(tower.point,ledge)>Shot::towerReach);
 	assert(!m.map.physics.cast_ray(eye,ledge+Vec3{0,1,0}-eye,nullptr,{&tower.body,1}));
@@ -1022,13 +1027,15 @@ static void Overwatch(Game& game)
 		assert(m.map.shots.size()==unsigned(visible));
 		if (visible) assert(m.map.shots.front().CrossesYard());
 	};
-	const Shot shot{ledge+Vec3{0,1,0},{},Team::Green,false,Weapon::Sniper};
+	const Shot shot{ledge+Vec3{0,1,0},tower.point-ledge,Team::Green,false,Weapon::Sniper};
 	check(false);
 	m.ReportFire(shot,tower.point,0,2);
 	check(false);
 	m.ReportFire(shot,tower.point,0,2);
 	check(false);
 	m.ticks = m.commanders[1].contact.ready;
+	check(m.vision[1].Visible(ledge));
+	Spotter scout(m,1,tower.point+Vec3{44,0,10});
 	check(true);
 	const auto wall = m.map.physics.add_kinematic_box((tower.point+ledge)*.5f+Vec3{0,6,0},{3,7,7});
 	check(false);
@@ -1051,7 +1058,13 @@ static void ConvoyStray(Game& game)
 	auto& driver = m.roster[3];
 	auto& truck = *driver.tank;
 	auto& job = truck.haul;
-	{ Spotter scout(m,0,m.Stock(1).point); }
+	for (unsigned i=1;i<=m.map.yard.resources.size();++i)
+	{
+		const auto stock = m.Stock(int(i));
+		if (stock.Distance(driver.Position())<=150) continue;
+		Spotter scout(m,0,stock.point);
+		break;
+	}
 	ForEachPickup(m,0,[&](Pickup site) {
 		if (site.amount && site.Distance(driver.Position())>150) job.source = site.id;
 	});
@@ -1201,6 +1214,7 @@ static void ContactRules(Game& game)
 	}
 	auto& bot = m.commanders[1];
 	Shot shot{m.Ground(home+Front(game.map.Facing(1,0))*72),{},Team::Green};
+	shot.direction = home-shot.origin;
 	m.ReportFire(shot,home,2,2);
 	assert(bot.contact.enemy<0); // No AI orders for a human faction.
 	m.SetParticipants(13);
