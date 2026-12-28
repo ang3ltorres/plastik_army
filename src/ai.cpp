@@ -119,12 +119,12 @@ const std::vector<NavigationGrid::Distance>& NavigationGrid::Distances(int desti
 	return distance;
 }
 
-void NavigationGrid::Flood(int destination, unsigned pass, std::vector<Distance>& distance, unsigned limit)
+bool NavigationGrid::Flood(int destination, unsigned pass, std::vector<Distance>& distance, unsigned limit)
 {
 	constexpr auto unreachable = std::numeric_limits<Distance>::max();
 	distance.assign(blocked.size(),unreachable);
 	distance[unsigned(destination)] = 0;
-	if (!limit) return;
+	if (!limit) return false;
 	// Cell IDs can exceed 65535. Keep the many cached hop fields compact
 	// and stop before the reserved unreachable value (over 131 km).
 	limit = std::min(limit,unsigned(unreachable)-1);
@@ -153,13 +153,14 @@ void NavigationGrid::Flood(int destination, unsigned pass, std::vector<Distance>
 	for (unsigned head=0;head<tail;++head)
 	{
 		const unsigned cell = queue[head];
-		if (distance[cell]>=limit) break; // The queue visits cells in order of distance.
+		if (distance[cell]>=limit) return false; // The queue visits cells in order of distance.
 		const auto cost = Distance(distance[cell]+1);
 		visit(cell-1,cost);
 		visit(cell+1,cost);
 		visit(cell-stride,cost);
 		visit(cell+stride,cost);
 	}
+	return true;
 }
 
 // Walk the cells crossed by the segment. At an exact corner both flanks

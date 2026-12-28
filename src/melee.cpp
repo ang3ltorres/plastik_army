@@ -262,7 +262,12 @@ static SquadMember::BreachPlan FindOpening(Mission& m, const SquadMember& member
 	// search. Check a pair of cells straddling each visible section. One
 	// side must be reachable here and the other must lead out of the trap.
 	std::vector<NavigationGrid::Distance> local;
-	std::tuple best{std::numeric_limits<int>::max(),false,0};
+	bool enclosed = false;
+	const float radius = float(Spec(member.Actor().rank).sight);
+	const unsigned limit = requested<0 ? unsigned(radius/grid.step)+8 : unreachable;
+	const float heading = member.soldier->heading;
+	const Vec3 forward{std::sin(heading),0,std::cos(heading)};
+	std::tuple best{true,std::numeric_limits<int>::max(),false,0};
 	for (const auto& b : m.buildings)
 	{
 		const int id = int(&b-m.buildings.data());
@@ -270,9 +275,8 @@ static SquadMember::BreachPlan FindOpening(Mission& m, const SquadMember& member
 		const int damage = BashDamage(b.type);
 		if (!damage || !m.Spotted(side,b)) continue;
 		const auto offset = b.point-feet;
-		const float radius = float(Spec(member.Actor().rank).sight);
 		if (requested<0 && dot(offset,offset)>radius*radius) continue;
-		if (local.empty()) grid.Flood(start,pass,local,requested<0 ? unsigned(radius/grid.step)+8 : unreachable);
+		if (local.empty()) enclosed = grid.Flood(start,pass,local,limit);
 		const int hits = (b.health+damage-1)/damage;
 		// A missing corner can leave the two neighboring arms touching
 		// diagonally on the walk grid. At equal health prefer a straight gap.
@@ -285,8 +289,22 @@ static SquadMember::BreachPlan FindOpening(Mission& m, const SquadMember& member
 			const int walk = local[unsigned(near)];
 			if (walk==unreachable) continue;
 			const auto far = unsigned(grid.Index(b.point-span));
-			if (requested<0 && (supply ? ammo[far]>=ammo.size() : (*home)[far]==unreachable)) continue;
-			const std::tuple cost{hits,corner,walk};
+			const bool exit = requested>=0 || (supply ? ammo[far]<ammo.size() : (*home)[far]!=unreachable);
+			// A second fence may still separate us from supplies. Only open
+			// an intermediate gap if this whole pocket fits in our probe
+			// and the far cell adds ground we cannot already walk to.
+			if (!exit)
+			{
+				if (!enclosed || local[far]!=unreachable) continue;
+				// Two neighboring rows share an arm over the far cell.
+				// Breaking this section also clears that half of the arm.
+				if (grid.Blocked(far,pass) && !(b.wall && gap==grid.step &&
+					m.walls.Friendly(b.point-direction*cellSize,unsigned(b.side)))) continue;
+			}
+			// Favor the next row straight ahead over a slightly shorter
+			// walk to an adjacent section of the row we just breached.
+			const bool turn = !exit && dot(offset,forward)<.7f*std::sqrt(dot(offset,offset));
+			const std::tuple cost{!exit,hits,corner,walk+(turn ? 2 : 0)};
 			if (cost>=best) continue;
 			const auto stand = grid.Position(near)+Vec3{0,1,0};
 			if (!ToBarrier(m,side,b,stand)) continue;

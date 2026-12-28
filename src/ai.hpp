@@ -24,8 +24,9 @@ struct NavigationGrid
 	Point NearestOpen(Point point, unsigned pass = 0) const;
 	Point NearestOpen(Point point, unsigned pass, const std::vector<unsigned char>& mask) const;
 	const std::vector<Distance>& Distances(int destination, unsigned pass = 0);
-	// Short probes use a caller-owned field and leave shared orders cached.
-	void Flood(int start, unsigned pass, std::vector<Distance>& distance, unsigned limit);
+	// Short probes leave shared orders cached. True means the entire
+	// connected area was visited before reaching the search limit.
+	bool Flood(int start, unsigned pass, std::vector<Distance>& distance, unsigned limit);
 	bool Contains(Point p) const
 	{
 		return p.x>=origin.x && p.z>=origin.z &&

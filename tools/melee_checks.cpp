@@ -379,6 +379,49 @@ static void Pockets(Game& game)
 	std::puts("Narrow, straight and diagonal squad escapes passed.");
 }
 
+static void Layers(Game& game)
+{
+	auto& m = game.mission;
+	// A solid three-row wall and a wire fence inside a separate wall.
+	// None of the sections facing the soldiers leads directly to supplies.
+	const Vec3 yard{2,0,98}, cage{-78,0,98};
+	for (float x=-12;x<=12;x+=4)
+	for (float z=-12;z<=12;z+=4)
+	{
+		const auto offset = Vec3{x,0,z};
+		if (x || z) m.Place(1,Structure::Wall,yard+offset,0);
+		if (std::max(std::abs(x),std::abs(z))==12) m.Place(1,Structure::Wall,cage+offset,0);
+		if (std::abs(x)==4 && std::abs(z)==4) m.Place(1,Structure::WirePost,cage+offset,0);
+	}
+	m.Construct(0,Structure::AmmoTent,{-38,0,102});
+	Stand(m,1,yard);
+	Stand(m,2,cage);
+	for (unsigned i : {1u,2u})
+	{
+		auto& unit = *m.roster[i].soldier;
+		unit.rounds = unit.magazines = 0;
+		unit.heading = 0;
+	}
+	m.RefreshRoutes();
+	m.UpdateVision();
+	Plastik balance(m);
+	int hits[3]{};
+	for (int i=0;i<5000;++i)
+	{
+		Step(game,1);
+		for (auto hit : m.blows)
+		{
+			assert(hit.source==1 || hit.source==2);
+			++hits[hit.source];
+		}
+		if (m.roster[1].Actor().rounds && m.roster[2].Actor().rounds) break;
+	}
+	assert(hits[1]==3*16 && hits[2]==10+16);
+	assert(m.roster[1].Actor().rounds && m.roster[2].Actor().rounds);
+	balance.Check(m);
+	std::puts("Trapped soldiers cut one opening per layer and rearmed.");
+}
+
 static void BashGate(Game& game)
 {
 	auto& m = game.mission;
@@ -573,6 +616,7 @@ bool MeleeCheck(Game& game, std::string_view name)
 	else if (name=="knifeedge") KnifeEdge(game);
 	else if (name=="stepin") StepIn(game);
 	else if (name=="pockets") Pockets(game);
+	else if (name=="layers") Layers(game);
 	else if (name=="cutwire") CutWire(game);
 	else if (name=="bashgate") BashGate(game);
 	else if (name=="disengage") Disengage(game);
