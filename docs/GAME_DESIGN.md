@@ -285,6 +285,19 @@ The driver also controls the gun when alone in a tank, jeep, Half-track, plane o
 
 Autonomous Grunts look for empty friendly vehicles within ten building cells (40 m). They walk to the vehicle and take the driver seat. A held position, a supply trip or direct control takes priority. A Grunt following your explicit movement order can board when already within reach. Specialists and Sarge keep their roles.
 
+### Leading from the field
+
+Press **1** in command view to choose the starting pair, **C** to take Sarge and **Q** to call them over. Point down a road and press **F** to send them in first. Use **H** to cover a crossing or **Q** again to bring them back. Your squad keeps these orders when you return to command.
+
+| In direct control | What happens |
+| --- | --- |
+| Alt + 1 through 9 | Recall that control group. Ordinary numbers keep their weapon or radio functions |
+| Q | Follow this soldier or vehicle. A passenger's squad follows the vehicle driver |
+| F | Attack-move to the first visible hit under the sight, within 140 m. The gold pointer shows the fixed position for three seconds. Sky or a point in fog leaves the previous order in place |
+| H | Hold and fire from the current positions |
+
+The squad includes the eligible members of the current selection. Incoming escorts join when you give an order and space remains. The 64-unit selection limit still applies. Other pilots, passengers, troops inside a factory, bulldozers, radio operators and dump trucks keep their own jobs. A gunner aims with the gun's actual line of fire. A driver with a separate gunner can use the small observation dot. Aim mode hides the squad legend. Stationary defenses keep their normal gun controls.
+
 ### Melee and escape
 
 Tap **V** while on foot to strike with your current kit. Hold it to repeat once per second. **Left click** fires a loaded gun. With empty hands, a mine detector or no rounds or magazines left, a fresh click also strikes. Keeping the trigger down after your last automatic round will not start a swing. The Radio Operator keeps left click for support and uses V for melee.

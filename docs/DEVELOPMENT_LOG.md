@@ -1186,3 +1186,9 @@ All 184 muted exercises passed. The new case trains from two barracks, follows a
 The map controls on page 14 of the supplied PC manual suggested making under-fire markers interactive. Up to four local hotspots are clickable. Press F2 or debug F7 repeatedly to revisit them. Outside the eight-second flashing interval the notification gives the age of each recalled contact. After 45 seconds a report expires. Ordinary troop alerts leave the radio clear. A single explosion affecting several friends does not fill the history.
 
 All 185 muted checks passed, including the in-memory voice test. Fired across 94 m of fog and verified that only the victim was marked. Selection and mission checksum survived clicking and cycling. Inspected six rendered states on Test Range including an urgent HQ warning, four simultaneous locations, active kit timers, first person and a squad fighting under the camera. Replayed the 33 AI trials after the formation changes to escorts. All four-team telemetry CSVs matched their earlier runs byte for byte.
+
+## 2026-12-28 · Lead from the field
+
+A possessed soldier or gunner can direct a squad without leaving the fight. Q calls them over, F sends them toward a visible point under the sights and H stops them. Alt with a squad key recalls that group without changing weapon. The ray follows the actual sight and skips targets beyond shared vision. Infantry, drivers, passengers and uncrewed vehicles retain their own controls. A unit trained to follow the leader joins their next signal.
+
+Inspected six rendered states, including first person and tank orders. All 186 muted exercises passed. The three save cases restored the following squad and reproduced the next 300 ticks. All five LAN checks passed on protocol 0x434e5155, including eight peers issuing follow and hold signals. The two AI takeovers finished at 77,309 and 135,425 ticks.

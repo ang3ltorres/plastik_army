@@ -1086,6 +1086,111 @@ static void ContactReports(Game& game)
 	assert(m.Observing() && alarm.Best(m.ticks)<0);
 }
 
+static void DirectOrders(Game& game)
+{
+	auto& m = game.mission;
+	m.SetParticipants(15);
+	auto key = [&](SDL_Scancode code, SDL_Keymod mod = SDL_KMOD_NONE) {
+		SDL_Event event{};
+		event.type = SDL_EVENT_KEY_DOWN;
+		event.key.scancode = code;
+		event.key.mod = mod;
+		assert(game.MissionEvent(event));
+	};
+	const auto nearby = [](Vec3 p, Vec3 q) { return std::hypot(p.x-q.x,p.z-q.z)<8; };
+	Stand(m,0,{0,0,96});
+	Stand(m,1,{-22,0,102});
+	Stand(m,2,{24,0,104});
+	auto* builder = m.Deploy(0,{VehicleKind::Bulldozer},{68,0,110},{70,0,110});
+	auto* radio = m.Deploy(0,{.rank=Rank::Radio},{50,0,118},{50,0,118});
+	auto* extra = m.Deploy(0,{}, {0,0,120},{0,0,120});
+	assert(builder && radio && extra);
+	const auto extraId = unsigned(extra-m.roster.data());
+	auto& truck = m.roster[3];
+	game.SelectGroup(1);
+	assert(m.Escort(0,UnitMask::One(extraId),0));
+	truck.selected = builder->selected = radio->selected = true;
+	m.UpdateVision();
+	game.ToggleControl(0);
+	assert(!m.Strategic() && !game.vehicle);
+	const auto selected = UnitMask(6) | UnitMask::One(extraId);
+	assert(game.FieldSquad()==selected);
+	key(SDL_SCANCODE_Q);
+	assert(extra->selected && m.roster[1].order.escort==0 && m.roster[2].order.escort==0);
+	assert(truck.tank->haul.automatic && truck.order.escort<0 && builder->order.escort<0 && radio->order.escort<0);
+	Advance(game,60*10);
+	for (auto bits=selected;bits;bits.DropFirst()) assert(nearby(m.Position(int(bits.First())),m.Position(0)));
+	key(SDL_SCANCODE_H);
+	assert(extra->order.hold && m.roster[1].order.hold && !truck.order.hold && !builder->order.hold);
+	assert(!radio->order.hold && !m.roster[0].order.hold);
+
+	// The sky, a blind order from a peer and an obsolete controller
+	// cannot redirect the squad. All three cases must preserve Hold.
+	game.lookPitch = .6f;
+	key(SDL_SCANCODE_F);
+	assert(!game.advanceUntil && extra->order.hold);
+	game.Execute(0,{Action::Signal,int(FieldOrder::Advance),0,selected,415,400});
+	game.Execute(0,{Action::Signal,int(FieldOrder::Follow),1,selected});
+	assert(extra->order.hold && m.roster[2].order.hold);
+	assert((!Command{Action::Signal,3,0,selected}.Valid()));
+	assert((!Command{Action::Signal,0,-1,selected}.Valid()));
+	assert((!Command{Action::Signal,0,0,~UnitMask{}}.Valid()));
+	const auto rounds = m.Local().rounds;
+	game.lookYaw = 0;
+	game.lookPitch = -.05f;
+	const auto camera = game.Camera(1);
+	const auto expected = camera.eye+camera.direction*(-camera.eye.y/camera.direction.y);
+	key(SDL_SCANCODE_F);
+	assert(game.advanceUntil>m.ticks && nearby(game.advancePoint,expected));
+	for (auto bits=selected;bits;bits.DropFirst())
+	{
+		const auto& order = m.roster[bits.First()].order;
+		assert(order.attackMove && order.escort<0 && nearby(order.goal,game.advancePoint));
+	}
+	assert(m.Local().rounds==rounds && !m.Local().trigger);
+	game.Draw();
+	Advance(game,60*12);
+	assert(nearby(extra->Position(),expected));
+	key(SDL_SCANCODE_Q);
+	assert(extra->order.escort==0 && !game.advanceUntil);
+	key(SDL_SCANCODE_H);
+	const auto weapon = m.Local().equipped_weapon;
+	key(SDL_SCANCODE_1,SDL_KMOD_ALT);
+	assert(m.Local().equipped_weapon==weapon && game.FieldSquad()==UnitMask(6));
+	key(SDL_SCANCODE_Q);
+	assert(extra->order.hold && m.roster[2].order.escort==0);
+	game.ToggleControl();
+	assert(m.Strategic() && game.Selection()==UnitMask(6));
+
+	// Taking control of an escort makes it a valid leader. Use the
+	// turret's actual ray even if the chase camera is pointed elsewhere.
+	game.ToggleControl(1);
+	key(SDL_SCANCODE_Q);
+	assert(m.roster[2].order.escort==1 && m.roster[1].order.escort<0);
+	game.ToggleControl();
+	auto* tank = m.Deploy(0,{VehicleKind::Tank},{-46,0,102},{-46,0,102});
+	assert(tank && tank->tank);
+	const auto id = int(tank-m.roster.data());
+	game.ToggleControl(id);
+	auto& body = *tank->tank;
+	body.patrol.heading = body.turret_yaw = 0;
+	body.pitch = -.17f;
+	body.RememberPose();
+	game.lookYaw = 1;
+	game.lookPitch = .55f;
+	m.UpdateVision();
+	const auto aim = game.VehicleRay().AimPoint(m);
+	key(SDL_SCANCODE_F);
+	assert(game.advanceUntil>m.ticks && nearby(game.advancePoint,aim));
+	assert(m.roster[1].order.attackMove && m.roster[2].order.attackMove);
+	key(SDL_SCANCODE_Q);
+	assert(m.roster[1].order.escort==id);
+	game.Draw();
+	game.ToggleControl();
+	game.Execute(0,{Action::Signal,int(FieldOrder::Hold),id,UnitMask(6)});
+	assert(m.roster[1].order.escort==id);
+}
+
 static void Results(Game& game)
 {
 	auto& report = game.debrief;
@@ -1177,6 +1282,7 @@ bool FieldCheck(Game& game, std::string_view name)
 	else if (name=="closein") CloseIn(game);
 	else if (name=="reinforce") Reinforcements(game);
 	else if (name=="alerts") ContactReports(game);
+	else if (name=="signals") DirectOrders(game);
 	else if (name=="debrief") Results(game);
 	else if (name=="armoredcolumn") ArmoredColumn(game);
 	else if (name=="waypoints") Waypoints(game);
@@ -1312,6 +1418,8 @@ bool SaveCheck(std::string_view name)
 		Advance(game,1200);
 		game.Submit({Action::Take,first});
 		assert(m.Local().controlled==first);
+		game.Signal(FieldOrder::Follow);
+		assert(m.roster[unsigned(first+1)].order.escort==first);
 		game.Submit({Action::Input,Player::ForwardKey,-1,{},.35f,.05f});
 		Advance(game,30);
 		game.Submit({Action::Shoot});
@@ -1383,6 +1491,7 @@ bool SaveCheck(std::string_view name)
 		assert(Multiplayer::Checksum(game)==state && game.journal.size()==count);
 		assert(game.debrief.samples==history);
 		assert(m.Local().controlled==game.First() && m.Local().trigger);
+		assert(m.roster[unsigned(game.First()+1)].order.escort==game.First());
 		assert(!game.minimap.enabled && std::abs(game.strategy.center.x-25)<.001f);
 		assert(m.roster[unsigned(game.First())].groups&GroupBit(5));
 		assert(m.savedGroups[m.Side()] & GroupBit(5));

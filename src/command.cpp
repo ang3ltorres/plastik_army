@@ -302,6 +302,7 @@ void Game::SyncControl()
 	lookYaw = player.yaw;
 	lookPitch = player.pitch;
 	lastInput = {Action::Input,-1};
+	advanceUntil = 0;
 	placement = Placement::None;
 	ClearBuildingSelection();
 	minimap.dragging = dragging = shotRequested = false;
@@ -819,6 +820,19 @@ bool Game::MissionEvent(const SDL_Event& event)
 	if (code == SDL_SCANCODE_TAB) { debug.open=false; wallStart.reset(); ToggleControl(); return true; }
 	if (!m.Strategic())
 	{
+		if (!m.Local().defense && key && !flight.Active())
+		{
+			if ((event.key.mod & SDL_KMOD_ALT) && code>=SDL_SCANCODE_1 && code<=SDL_SCANCODE_9)
+			{
+				const auto keyNumber = 1+unsigned(code-SDL_SCANCODE_1);
+				SelectGroup(keyNumber);
+				m.Notify("Squad "+std::to_string(keyNumber)+"   /   "+std::to_string(FieldSquad().Count())+" ready");
+				return true;
+			}
+			if (code==SDL_SCANCODE_Q) { Signal(FieldOrder::Follow); return true; }
+			if (code==SDL_SCANCODE_F) { Signal(FieldOrder::Advance); return true; }
+			if (code==SDL_SCANCODE_H) { Signal(FieldOrder::Hold); return true; }
+		}
 		if (code == SDL_SCANCODE_0 || (code >= SDL_SCANCODE_1 && code <= SDL_SCANCODE_9))
 		{
 			if (!vehicle && m.Operator(m.Local().controlled))

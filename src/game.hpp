@@ -83,6 +83,12 @@ public:
 	void SyncControl();
 	void ReadInput(bool focused);
 	void Formation(int side, Command command);
+	[[nodiscard]] UnitMask FieldSquad() const;
+	void Signal(FieldOrder order);
+	std::optional<Command> SignalOrder(unsigned slot, const Command& signal);
+	void DrawFieldOrders(const DrawContext& context);
+	simplegl::Vec3 advancePoint{};
+	int advanceUntil{};
 	bool Start(unsigned seed);
 	bool Replaying() const { return restoring || unsigned(mission.ticks)<multiplayer.joinTick; }
 	bool restoring{};

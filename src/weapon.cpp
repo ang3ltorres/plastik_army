@@ -71,13 +71,22 @@ struct ShotTargets
 	}
 };
 
+// A squad order needs a real, visible surface. Shots can still fly
+// through fog, but neither the reticle nor orders reveal a hidden enemy.
+std::optional<simplegl::Vec3> Shot::SightHit(Mission& mission, float distance) const
+{
+	const auto ray = direction*distance;
+	const auto hit = ShotTargets(mission).Trace(*this,origin,ray);
+	if (!hit) return {};
+	const auto point = origin+ray*(*hit);
+	if (mission.vision[unsigned(team)].Visible(point)) return point;
+	return {};
+}
+
 simplegl::Vec3 Shot::AimPoint(Mission& mission) const
 {
-	const auto ray = direction*Range(mission.map.yard.extent);
-	const auto target = origin+ray*ShotTargets(mission).Trace(*this,origin,ray).value_or(1.f);
-	// Don't let a reticle or automatic ballistic solution range an unseen
-	// enemy. Physical rounds still collide along their entire flight.
-	return mission.vision[unsigned(team)].Visible(target) ? target : origin+ray;
+	const float distance = Range(mission.map.yard.extent);
+	return SightHit(mission,distance).value_or(origin+direction*distance);
 }
 
 // Integrate displacement exactly over the segment and update the tangent.

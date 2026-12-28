@@ -273,6 +273,8 @@ void Mission::Take(Player& player, int index)
 	member.clinicGoal.reset();
 	controlled = index;
 	member.breach = {};
+	// A former guard can lead their own squad during possession.
+	member.order.escort = -1;
 	member.pilot = &player;
 	if (member.tank)
 	{

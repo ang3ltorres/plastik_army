@@ -41,6 +41,9 @@ bool Command::Valid() const
 	case Action::Reinforce: return target!=-1 && unsigned(arg)<4*Mission::teamSize;
 	case Action::AttackRally:
 	case Action::Rally: return target!=-1 && arg>=0 && arg<=int(Facility::HQ);
+	case Action::Signal:
+		return arg>=0 && arg<=int(FieldOrder::Hold) && unsigned(target)<4*Mission::teamSize &&
+			selection && selection.Count()<=Mission::squadLimit;
 	case Action::Input: return arg>=0 && arg<1024 && std::abs(z)<=1.5f;
 	default: return action<=Action::Shoot;
 	}
@@ -95,7 +98,7 @@ static void StrategicOrder(Game& game, int side, Command command)
 			u.soldier->brain.velocity = {};
 			if (u.tank) u.tank->patrol.target = u.Position();
 		}
-		m.Notify("Hold position");
+		if (unsigned(side)==m.Side()) m.Notify("Hold position");
 		break;
 	case Action::Delete: m.KillSelected(unsigned(side),command.selection); break;
 	case Action::Melt:
@@ -107,8 +110,11 @@ static void StrategicOrder(Game& game, int side, Command command)
 			m.DamageBuilding(unsigned(arg),m.buildings[unsigned(arg)].health);
 		break;
 	case Action::Escort:
-		m.Notify(m.Escort(unsigned(side),command.selection,arg) ? "Escorting friendly unit" : "Select an escort first");
+	{
+		const bool sent = m.Escort(unsigned(side),command.selection,arg);
+		if (unsigned(side)==m.Side()) m.Notify(sent ? "Escorting friendly unit" : "Select an escort first");
 		break;
+	}
 	case Action::AutoRepair:
 		for (int i=0;i<Mission::teamSize;++i)
 		{
@@ -186,6 +192,11 @@ void Game::Execute(unsigned slot, Command command)
 		}
 		if (local) m.Notify(error ? error : command.action==Action::CancelCall ? "Support refunded" :
 			command.action==Action::PrepareCall ? "Support requested" : "Support inbound");
+		return;
+	}
+	if (command.action==Action::Signal)
+	{
+		if (auto order = SignalOrder(slot,command)) StrategicOrder(*this,int(side),*order);
 		return;
 	}
 	if (command.action==Action::Plant)

@@ -1154,6 +1154,7 @@ void Game::DrawPanel(const DrawContext& context)
 			rect(x-4,y-2,9,5,ink); rect(x-2,y-4,5,9,ink);
 			rect(x-3,y-1,7,2,paper); rect(x,y-3,2,7,paper);
 		}
+		if (!defense) DrawFieldOrders(context);
 		rect(0,570,width,70,ink);
 		if (defense)
 			std::snprintf(buf,sizeof buf,"%s   /   HP %d/%d   /   %s",Defense(defense->type)->name,

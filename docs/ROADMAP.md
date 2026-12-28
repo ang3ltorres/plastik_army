@@ -2,7 +2,7 @@
 
 ## Playable now
 
-The solo briefing accepts a team choice and shuffles base locations. [Squad buttons](GAME_DESIGN.md#squad-buttons), [reinforcements](GAME_DESIGN.md#rally-flags), [attack reports](GAME_DESIGN.md#attack-reports), staggered formations, attack-move, queued stops and [field kits](GAME_DESIGN.md#field-kits) support multi-front play. The end report compares troop counts and both banks over time, with a solo rematch on a new seed.
+The solo briefing accepts a team choice and shuffles base locations. [Squad buttons](GAME_DESIGN.md#squad-buttons), [reinforcements](GAME_DESIGN.md#rally-flags), [attack reports](GAME_DESIGN.md#attack-reports), staggered formations, attack-move, queued stops and [field kits](GAME_DESIGN.md#field-kits) support multi-front play. [Field orders](GAME_DESIGN.md#leading-from-the-field) link the same squads to direct control. The end report compares troop counts and both banks over time, with a solo rematch on a new seed.
 
 [Quick saves](GAME_DESIGN.md#saving-a-mission) resume a solo mission in either camera. The ordinary and debug slots are independent.
 

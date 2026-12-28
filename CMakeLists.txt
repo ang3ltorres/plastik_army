@@ -56,6 +56,7 @@ add_executable(plastik_army
     src/grid.cpp
     src/command.cpp
     src/control_groups.cpp
+    src/field_orders.cpp
     src/orders.cpp
     src/formation.cpp
     src/production.cpp

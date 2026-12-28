@@ -52,16 +52,21 @@ static void Commands(Game& game)
 		assert(m.roster[unsigned(first)].pilot);
 		if (m.Local().InControl())
 		{
+			game.Submit({Action::Signal,int(FieldOrder::Follow),first,UnitMask::One(1)});
 			game.Submit({Action::Input,Player::ForwardKey,-1,0,m.Local().yaw,0});
 			game.Submit({Action::Shoot});
 		}
 		break;
 	case 420:
 		assert(m.roster[unsigned(first)].Actor().rounds==Spec(Weapon::Sidearm).capacity-1);
+		assert(m.roster[unsigned(first+1)].order.escort==first);
+		if (m.Local().InControl())
+			game.Submit({Action::Signal,int(FieldOrder::Hold),first,UnitMask::One(1)});
 		game.Submit({Action::Release});
 		break;
 	case 1500:
 		assert(m.Strategic() && m.armies[m.Side()].builders==1);
+		assert(m.roster[unsigned(first+1)].order.hold);
 		assert(m.roster[unsigned(first+4)].autoRepair);
 		if (leader)
 		{
