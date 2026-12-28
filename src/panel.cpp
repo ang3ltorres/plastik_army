@@ -406,7 +406,7 @@ void Game::DrawPanel(const DrawContext& context)
 			const auto p = strategy.Project(start,width), goal = strategy.Project(destination,width);
 			const float length = std::hypot(goal.x-p.x,goal.y-p.y);
 			if (length<=12) continue;
-			const bool attack = u.order.focus>=0 || u.order.structure>=0 || u.breach.barrier>=0;
+			const bool attack = u.order.attackMove || u.order.focus>=0 || u.order.structure>=0 || u.breach.barrier>=0;
 			const float angle = std::atan2(goal.y-p.y,goal.x-p.x);
 			constexpr Color medical{118,250,255};
 			const Color line = u.clinicGoal ? medical : u.ammoGoal ? gold : attack ? Color{255,109,56,145} : Color{205,255,203,140};
@@ -653,11 +653,11 @@ void Game::DrawPanel(const DrawContext& context)
 		else
 		{
 			if (fighters>Mission::squadLimit)
-				std::snprintf(buf,sizeof buf,"Squad %d/%d   /   Q cycle   /   1-6 groups   /   7 build   /   8 trucks   /   C Sarge   /   Right click %s",
-					selected,Mission::squadLimit,patrolOrder ? "patrol" : "order");
+				std::snprintf(buf,sizeof buf,"Squad %d/%d   /   Q cycle   /   1-6 groups   /   7 build   /   8 trucks   /   C Sarge   /   Right click order",
+					selected,Mission::squadLimit);
 			else
-				std::snprintf(buf,sizeof buf,"%d selected   /   Q army   /   1-6 squads   /   7 build   /   8 trucks   /   C Sarge   /   Right click %s",
-					selected,patrolOrder ? "patrol" : "order");
+				std::snprintf(buf,sizeof buf,"%d selected   /   Q army   /   1-6 squads   /   7 build   /   8 trucks   /   C Sarge   /   Right click order",
+					selected);
 			const int hovered = m.Builder(m.Side()) ? PickAction(int(std::size(buildMenu)),mouse,width) : -1;
 			if (hovered>=0 && buildMenu[hovered].type)
 			{
@@ -817,24 +817,16 @@ void Game::DrawPanel(const DrawContext& context)
 					text(mid,539,buf,gold);
 				}
 			}
-			else text(mid,539,buf,patrolOrder ? gold : paper);
-			const bool gun = selectedBuilding && Defense(m.buildings[*selectedBuilding].type);
-			const char* commands[]{gun ? "H   Auto fire" : "P   Patrol","Tab   Possess","7   Builders"};
-			const char* hints[]{gun ? "Clear focus" : "Right click","Double click","Train at HQ"};
-			if (selectedBuilding && !gun)
-			{
-				commands[0] = "Q   Army";
-				commands[1] = "8   Trucks";
-				hints[0] = "Select units";
-				hints[1] = "Select haulers";
-			}
+			else if (groundOrder==Action::AttackMove) text(mid,539,"Attack move   /   Right click destination   /   Esc cancel",gold);
+			else if (groundOrder==Action::Patrol) text(mid,539,"Patrol   /   Right click destination   /   Esc cancel",gold);
+			else text(mid,539,buf,paper);
+			const auto cards = Tactics();
 			const bool building = m.Builder(m.Side())!=nullptr;
 			const int count = ActionCount();
 			for (int i = 0; i < count; ++i)
 			{
 				const float w = width/float(count), x = w*float(i);
 				const bool hover = mouse.y >= 565 && mouse.x>=x && mouse.x<x+w;
-				const Color color = i==2 ? lime : gold;
 				if (building)
 				{
 					const auto [left,top,cell,height] = ActionBox(count,i,width);
@@ -866,10 +858,14 @@ void Game::DrawPanel(const DrawContext& context)
 					}
 					continue;
 				}
-				rect(x+3,566,w-6,69,hover ? Color{63,89,99} : Color{34,54,63});
+				const auto& card = cards[unsigned(i)];
+				const bool armed = (card.tactic==Tactic::Advance && groundOrder==Action::AttackMove) ||
+					(card.tactic==Tactic::Patrol && groundOrder==Action::Patrol);
+				const Color color = armed || card.tactic==Tactic::Possess ? lime : gold;
+				rect(x+3,566,w-6,69,armed ? Color{37,85,69} : hover ? Color{63,89,99} : Color{34,54,63});
 				rect(x+3,566,w-6,3,color);
-				text(x+w/2,576,commands[i]);
-				text(x+w/2,603,hints[i],color);
+				text(x+w/2,576,card.title);
+				text(x+w/2,603,armed ? "Pick target" : card.hint,color);
 			}
 		}
 	}

@@ -94,7 +94,7 @@ bool Mission::CloseCombat(int index, Targets& targets)
 	auto& unit = *member.soldier;
 	if (unit.swing.Busy()) return true;
 	const auto& order = member.order;
-	if (order.Yielding() || unit.glue.Stuck() || (Captain(index) && order.focus<0)) return false;
+	if (order.Yielding() || unit.glue.Stuck() || (Captain(index) && order.focus<0 && !order.attackMove)) return false;
 	// A mobile soldier can take one step during the wind-up. Commit to
 	// that direction once. A retreating opponent can still dodge the hit.
 	const bool step = !order.hold && !member.ServiceGoal() && ArmyMen::StanceFor(unit.motion).upright;

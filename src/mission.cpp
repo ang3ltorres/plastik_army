@@ -898,8 +898,15 @@ void Mission::Act(int index, Targets& targets)
 	// structures opportunistically while carrying out their original order.
 	const auto excluded = tank ? std::span<const std::size_t>(tank->colliders) : std::span<const std::size_t>{};
 	const bool flame = !tank && unit.equipped_weapon==Weapon::Flame;
-	const float reach = tank ? (tank->Armed() ? Shot::vehicleReach : 0.f) :
-		member.OutOfAmmo() ? 0.f : flame ? Spec(Rank::Scorch).reach : Spec(unit.rank).reach;
+	const bool advance = order.attackMove && !order.Yielding() && !guard && !service;
+	const float reach = member.OutOfAmmo() ? 0.f : tank ? (tank->Armed() ? Shot::vehicleReach : 0.f) :
+		flame ? Spec(Rank::Scorch).reach : Spec(unit.rank).reach;
+	// A grenade can be within the unit's nominal sight range but beyond
+	// its uphill throw. Do not stop the squad until the actual arc fits.
+	const bool ballistic = !tank && Spec(unit.equipped_weapon).gravity>0;
+	const auto canReach = [&](Vec3 delta) {
+		return !ballistic || unit.Launch(eye,delta,true,0,0,true).has_value();
+	};
 	Vec3 aim{};
 	float best = reach;
 	const SquadMember* movingTarget = nullptr;
@@ -908,8 +915,11 @@ void Mission::Act(int index, Targets& targets)
 		if (std::abs(eye.x-b.point.x)>best || std::abs(eye.z-b.point.z)>best) return false;
 		const float range = Range(eye,b.point);
 		if (range>best || range<.2f || !vision[side].Visible(b.point)) return false;
-		if (bombard) aim = BuildingAim(eye,b);
-		else if (!b.VisibleFrom(map,eye,excluded,aim)) return false;
+		Vec3 delta{};
+		if (bombard) delta = BuildingAim(eye,b);
+		else if (!b.VisibleFrom(map,eye,excluded,delta)) return false;
+		if (!canReach(delta)) return false;
+		aim = delta;
 		best = range;
 		return true;
 	};
@@ -924,13 +934,14 @@ void Mission::Act(int index, Targets& targets)
 		std::optional<std::size_t> body;
 		// Don't stop on the first sliver of a ridge visible at eye level.
 		// Aimed rifles launch below the eye and can keep striking that lip.
-		const auto sightline = guard && !tank ? eye-Vec3{0,.14f,0} : eye;
+		const auto sightline = (guard || advance) && !tank ? eye-Vec3{0,.14f,0} : eye;
 		if (map.physics.cast_ray(sightline,chest-sightline,&body,excluded))
 		{
 			if (!enemy.tank) return false;
 			const auto& [hull,turret] = enemy.tank->colliders;
 			if (body!=hull && body!=turret) return false;
 		}
+		if (!canReach(delta)) return false;
 		best = range;
 		aim = delta;
 		movingTarget = &enemy;
@@ -995,16 +1006,36 @@ void Mission::Act(int index, Targets& targets)
 			order.approach = (tank ? tracks : map.navigation).Index(Ground(enemy,tank!=nullptr));
 		}
 	}
+	const bool canEngage = !service && reach && (advance || !Captain(index) || order.focus>=0 || firing);
+	if (canEngage && !firing && !focused && !spotted && (advance || !Captain(index)))
+	{
+		// A Half-track screens the column against aircraft before ground
+		// troops. Check contacts here once so the same shot drives movement.
+		if (tank && tank->kind==VehicleKind::Halftrack)
+			for (const auto& [i,chest] : targets.For(*this,index/teamSize))
+				if (const auto* aircraft=roster[unsigned(i)].tank; aircraft && aircraft->Airborne()) visible(i,chest);
+		if (aim==Vec3{})
+			for (const auto& [i,chest] : targets.For(*this,index/teamSize))
+				if (i!=order.focus) visible(i,chest);
+		if (aim==Vec3{})
+			for (const auto& building : buildings)
+			{
+				// A distant sandbag should not pin a column in place.
+				if (advance && (building.type==Structure::Wall || building.door || building.type==Structure::WirePost)) continue;
+				sight(building);
+			}
+	}
+	const bool engaged = advance && aim!=Vec3{};
 	// Keep the lead guard in cover while the others close on a flank.
 	const bool covering = spotted && (guard==contact.guards.data() || best<=reach);
-	const auto distance = firing || (focused && chase) || covering ? 0.f : Range(feet,goal);
+	const auto distance = firing || (focused && chase) || covering || engaged ? 0.f : Range(feet,goal);
 	if (order.patrol && !order.Yielding() && distance < 2)
 	{
 		std::swap(order.anchor,order.goal);
 		std::swap(order.approach,order.returnApproach);
 	}
 	const int approach = order.Yielding() ? -1 : order.approach;
-	if (Captain(index) && !order.patrol && order.escort<0 && order.focus<0 && order.structure<0 && distance<.9f && !(tank && tank->Airborne()))
+	if (Captain(index) && !engaged && !order.patrol && order.escort<0 && order.focus<0 && order.structure<0 && distance<.9f && !(tank && tank->Airborne()))
 		order.commanded = false;
 	const auto pass = Access(unit.team);
 	if (tank)
@@ -1045,20 +1076,7 @@ void Mission::Act(int index, Targets& targets)
 		}
 	}
 
-	if (service) return;
-	// A human captain only fires at an explicit focus target or under direct control.
-	if ((!tank && !reach) || (tank && !tank->Armed()) || (Captain(index) && order.focus<0 && !firing)) return;
-	// Explicit targets win. Otherwise a Half-track screens its column
-	// against aircraft first and turns on ground targets between flyovers.
-	if (!firing && !focused && !spotted && tank && tank->kind==VehicleKind::Halftrack)
-		for (const auto& [i,chest] : targets.For(*this,index/teamSize))
-			if (const auto* aircraft=roster[unsigned(i)].tank; aircraft && aircraft->Airborne()) visible(i,chest);
-	if (aim==Vec3{} && !Captain(index))
-		for (const auto& [i,chest] : targets.For(*this,index/teamSize))
-			if (i!=order.focus) visible(i,chest);
-	if (!Captain(index) && aim==Vec3{})
-		for (const auto& building : buildings) sight(building);
-	if (aim == Vec3{}) return;
+	if (!canEngage || aim==Vec3{}) return;
 	if (movingTarget && tank && tank->kind==VehicleKind::Plane)
 	{
 		aim = Intercept(*movingTarget,aim);

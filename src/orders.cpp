@@ -9,6 +9,7 @@ bool Command::Valid() const
 	if (!std::isfinite(x) || !std::isfinite(z) || std::abs(x)>512 || std::abs(z)>512) return false;
 	switch (action)
 	{
+	case Action::AttackMove: return arg==-1 && target==-1;
 	case Action::PrepareCall:
 	case Action::LaunchCall:
 	case Action::CancelCall:
@@ -76,7 +77,7 @@ void Game::Formation(int side, Command command)
 	if (focus>=0 && (focus>=int(m.roster.size()) || !m.Spotted(unsigned(side),m.roster[unsigned(focus)]))) return;
 	if (structure>=0 && (unsigned(structure)>=m.buildings.size() || !m.Spotted(unsigned(side),m.buildings[unsigned(structure)]))) return;
 	auto point = focus>=0 ? m.Position(focus) : simplegl::Vec3{command.x,0,command.z};
-	const auto* drop = !patrol && focus<0 && structure<0 ? m.DropAt(unsigned(side),point) : nullptr;
+	const auto* drop = command.action==Action::Move && focus<0 && structure<0 ? m.DropAt(unsigned(side),point) : nullptr;
 	if (drop) point = drop->point;
 	int n = 0;
 	const auto chosen = [&](int i) {
@@ -135,9 +136,11 @@ void Game::Formation(int side, Command command)
 		}
 		u.breach = {};
 		u.order.structure = structure;
+		u.order.attackMove = command.action==Action::AttackMove;
 		if (tank) u.tank->patrol.target = u.Position();
 	}
 	if (drop && !needRunner) m.Notify(std::string("Collect   /   ")+Spec(drop->kind).name);
+	else if (command.action==Action::AttackMove) m.Notify("Advancing   /   Engage on sight");
 	else m.Notify(patrol ? "Patrolling route" : structure>=0 ? "Attack building" : focus >= 0 ? "Focus fire" : "Moving to guard");
 }
 
@@ -149,6 +152,7 @@ static void StrategicOrder(Game& game, int side, Command command)
 	switch (command.action)
 	{
 	case Action::Move:
+	case Action::AttackMove:
 	case Action::Patrol: game.Formation(side,command); break;
 	case Action::Hold:
 		for (int i=0;i<Mission::teamSize;++i)

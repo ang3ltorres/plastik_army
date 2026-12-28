@@ -1144,7 +1144,7 @@ static void AmmoRuns(Game& game)
 	key.type = SDL_EVENT_KEY_DOWN;
 	key.key.scancode = SDL_SCANCODE_F;
 	game.MissionEvent(key);
-	assert(game.ActionCount()==3 && !grunt.magazines && grunt.health==2 && budget==m.armies[0].plastik);
+	assert(game.ActionCount()==5 && !grunt.magazines && grunt.health==2 && budget==m.armies[0].plastik);
 
 	// A commander can replace a lost tent even on a tight budget.
 	m.participants &= ~1u;

@@ -368,7 +368,7 @@ struct Order
 	int approach = -1, returnApproach = -1;
 	int escort = -1;
 	int repair = -1; // Finished building index. A new order supersedes it.
-	bool hold{};
+	bool hold{}, attackMove{};
 	float throttle = 1; // Pace ground vehicles on a long march.
 	int clearing{}; // Temporary detour for this active construction project.
 	bool Yielding() const { return yieldUntil || clearing; }

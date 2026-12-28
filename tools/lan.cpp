@@ -655,6 +655,13 @@ int main(int argc,char** argv)
 					if (m.ticks==800) game.Submit({Action::Input,Player::Melee});
 					if (m.ticks==830) game.Submit({Action::Input,0});
 					if (m.ticks==990) game.Submit({Action::Release});
+					if (m.ticks==2350)
+					{
+						UnitMask squad;
+						for (auto i : probes) squad.Add(i);
+						const auto to = game.map.Home(1)*.55f;
+						game.Submit({Action::AttackMove,-1,-1,squad,to.x,to.z});
+					}
 				}
 				// A remote player orders a real radar through the host. All
 				// eight peers must resolve the same structure ID and sight.
@@ -725,7 +732,11 @@ int main(int argc,char** argv)
 			return b.side==2 && b.type==Structure::Radar && b.Ready();
 		}));
 		assert(std::ranges::count(m.vision[2].previous,Building::radarSight,&Vision::Source::radius)==1);
-		for (auto i : probes) assert(m.roster[Mission::teamSize+i].order.commanded);
+		for (auto i : probes)
+		{
+			const auto& order = m.roster[Mission::teamSize+i].order;
+			assert(order.commanded && order.attackMove && order.focus<0);
+		}
 		assert(!m.roster[Mission::teamSize+126].order.commanded && !m.roster[2*Mission::teamSize].order.commanded);
 		for (unsigned i=0;i<4;++i)
 		{

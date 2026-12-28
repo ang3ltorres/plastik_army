@@ -122,7 +122,15 @@ int Game::PickProject(Vec3 point) const
 
 void Game::OrderAt(Vec3 point, int focus, int structure, bool fromMap)
 {
-	if (!patrolOrder && focus<0 && structure<0)
+	// A tactical click fixes a destination, even on a moving enemy. Never
+	// turn an attack-move into a pursuit or a patrol into an escort.
+	if (groundOrder!=Action::Move)
+	{
+		Submit({groundOrder,-1,-1,0,point.x,point.z});
+		groundOrder = Action::Move;
+		return;
+	}
+	if (focus<0 && structure<0)
 	{
 		const auto radius = fromMap ? 4/minimap.scale : FieldDrop::reach;
 		if (const auto* drop = mission.DropAt(mission.Side(),point,radius))
@@ -131,7 +139,7 @@ void Game::OrderAt(Vec3 point, int focus, int structure, bool fromMap)
 			return;
 		}
 	}
-	if (!patrolOrder && focus<0 && structure<0 && std::ranges::any_of(mission.roster,[](const auto& u){
+	if (focus<0 && structure<0 && std::ranges::any_of(mission.roster,[](const auto& u){
 		return u.selected && u.Alive() && u.tank && u.tank->Collector();
 	}))
 	{
@@ -153,7 +161,7 @@ void Game::OrderAt(Vec3 point, int focus, int structure, bool fromMap)
 		}
 		if (source || building>=0) { Submit({Action::Haul,source,building}); return; }
 	}
-	if (focus<0 && structure<0 && !patrolOrder && mission.Builder(mission.Side()))
+	if (focus<0 && structure<0 && mission.Builder(mission.Side()))
 	{
 		const bool append = SDL_GetModState() & SDL_KMOD_SHIFT;
 		if (const int id = PickProject(point))
@@ -162,8 +170,7 @@ void Game::OrderAt(Vec3 point, int focus, int structure, bool fromMap)
 			return;
 		}
 	}
-	Submit({patrolOrder ? Action::Patrol : Action::Move,focus,structure,0,point.x,point.z});
-	patrolOrder = false;
+	Submit({Action::Move,focus,structure,0,point.x,point.z});
 }
 
 int Game::SelectedOperator() const
@@ -274,7 +281,7 @@ void Game::SyncControl()
 	lastInput = {Action::Input,-1};
 	placement = Placement::None;
 	ClearBuildingSelection();
-	minimap.dragging = dragging = patrolOrder = shotRequested = false;
+	minimap.dragging = dragging = shotRequested = false;
 	strategy.Stop();
 }
 
@@ -298,6 +305,7 @@ void Game::RequestMelt()
 
 void Game::ClearBuildingSelection()
 {
+	groundOrder = Action::Move;
 	targetingCall = -1;
 	selectedProject = 0;
 	factories.clear();
@@ -541,6 +549,58 @@ Game::RepairMode Game::SelectedRepairMode() const
 	return on && off ? RepairMode::Mixed : on ? RepairMode::On : RepairMode::Off;
 }
 
+std::span<const Game::TacticalCard> Game::Tactics() const
+{
+	// Drawing and picking share the cards. Static defenses and support
+	// buildings have different orders from mobile squads.
+	static constexpr TacticalCard squad[]{
+		{Tactic::Advance,"F   Attack move","Right click"},
+		{Tactic::Patrol,"P   Patrol","Right click"},
+		{Tactic::Hold,"H   Hold","Stand ground"},
+		{Tactic::Possess,"Tab   Possess","Double click"},
+		{Tactic::Builders,"7   Builders","Train at HQ"}
+	};
+	static constexpr TacticalCard gun[]{
+		{Tactic::Hold,"H   Auto fire","Clear focus"}, squad[3], squad[4]
+	};
+	static constexpr TacticalCard support[]{
+		{Tactic::Army,"Q   Army","Select units"},
+		{Tactic::Trucks,"8   Trucks","Select haulers"}, squad[4]
+	};
+	if (!selectedBuilding) return squad;
+	if (Defense(mission.buildings[*selectedBuilding].type)) return gun;
+	return support;
+}
+
+void Game::ChooseTactic(Tactic tactic)
+{
+	const auto previous = groundOrder;
+	groundOrder = Action::Move;
+	switch (tactic)
+	{
+	case Tactic::Advance:
+	case Tactic::Patrol:
+	{
+		if (selectedBuilding || selectedProject || !factories.empty()) return;
+		const auto next = tactic==Tactic::Advance ? Action::AttackMove : Action::Patrol;
+		placement = Placement::None;
+		wallStart.reset();
+		targetingCall = -1;
+		if (previous!=next) groundOrder = next;
+		break;
+	}
+	case Tactic::Hold:
+		if (selectedBuilding && Defense(mission.buildings[*selectedBuilding].type))
+			Submit({Action::FocusDefense,int(*selectedBuilding)});
+		else Submit({Action::Hold});
+		break;
+	case Tactic::Possess: ToggleControl(); break;
+	case Tactic::Builders: CommandAction(10); break;
+	case Tactic::Army: SelectGroup(0,false); break;
+	case Tactic::Trucks: SelectGroup(256,false); break;
+	}
+}
+
 void Game::CommandAction(int button)
 {
 	// Possession needs the current building selection, including on LAN.
@@ -560,7 +620,6 @@ void Game::CommandAction(int button)
 	case 0: placement = Placement::Depot; break;
 	case 1: placement = Placement::Clinic; break;
 	case 15: placement = Placement::AmmoTent; break;
-	case 4: patrolOrder = !patrolOrder; break;
 	case 6: placement = Placement::Garage; break;
 	case 7: placement = Placement::Airfield; break;
 	case 8: placement = Placement::Barracks; break;
@@ -684,6 +743,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 		return true;
 	}
 	if (debug.open && code==SDL_SCANCODE_ESCAPE) { debug.open=false; wallStart.reset(); return true; }
+	if (code==SDL_SCANCODE_ESCAPE && groundOrder!=Action::Move) { groundOrder = Action::Move; return true; }
 	if (code==SDL_SCANCODE_ESCAPE && targetingCall>=0) { targetingCall = -1; return true; }
 	if (code == SDL_SCANCODE_ESCAPE)
 	{
@@ -786,7 +846,10 @@ bool Game::MissionEvent(const SDL_Event& event)
 		break;
 	case SDL_SCANCODE_8: SelectGroup(256,mods & SDL_KMOD_CTRL); break;
 	case SDL_SCANCODE_9: SelectGroup(512,mods & SDL_KMOD_CTRL); break;
-	case SDL_SCANCODE_F: CommandAction(repairButton); break;
+	case SDL_SCANCODE_F:
+		if (m.Builder(m.Side())) CommandAction(repairButton);
+		else ChooseTactic(Tactic::Advance);
+		break;
 	case SDL_SCANCODE_J: Submit({Action::Haul,0}); break;
 	case SDL_SCANCODE_Z:
 	{
@@ -818,12 +881,8 @@ bool Game::MissionEvent(const SDL_Event& event)
 	case SDL_SCANCODE_K: CommandAction(18); break;
 	case SDL_SCANCODE_O: CommandAction(12); break;
 	case SDL_SCANCODE_G: CommandAction(0); break;
-	case SDL_SCANCODE_P: CommandAction(4); break;
-	case SDL_SCANCODE_H:
-		if (selectedBuilding && Defense(m.buildings[*selectedBuilding].type))
-			Submit({Action::FocusDefense,int(*selectedBuilding)});
-		else Submit({Action::Hold});
-		break;
+	case SDL_SCANCODE_P: ChooseTactic(Tactic::Patrol); break;
+	case SDL_SCANCODE_H: ChooseTactic(Tactic::Hold); break;
 	default: break;
 	}
 	int w,h;
@@ -991,7 +1050,6 @@ bool Game::MissionEvent(const SDL_Event& event)
 			else if (right && side!=m.Side() && hq.built && placement==Placement::None &&
 				factories.empty() && !selectedBuilding && !selectedProject)
 			{
-				patrolOrder = false;
 				OrderAt(hq.point,-1,m.InView(hq.point) ? int(hq.building) : -1);
 			}
 			break;
@@ -1043,15 +1101,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 		{
 			CommandAction(buildMenu[button].action);
 		}
-		else
-		{
-			constexpr int actions[]{4,5,10};
-			if (button<2 && selectedBuilding && !Defense(m.buildings[*selectedBuilding].type))
-				SelectGroup(button ? 256 : 0,false);
-			else if (!button && selectedBuilding && Defense(m.buildings[*selectedBuilding].type))
-				Submit({Action::FocusDefense,int(*selectedBuilding)});
-			else CommandAction(actions[button]);
-		}
+		else ChooseTactic(Tactics()[unsigned(button)].tactic);
 		return true;
 	}
 	if (activate && targetingCall>=0)
@@ -1111,15 +1161,15 @@ bool Game::MissionEvent(const SDL_Event& event)
 			else ClearBuildingSelection();
 		}
 		else if (selectedBuilding || selectedProject) ClearBuildingSelection();
-		else if (const int id=PickProject(mouse); id && !patrolOrder && m.Builder(m.Side()))
+		else if (const int id=PickProject(mouse); id && groundOrder==Action::Move && m.Builder(m.Side()))
 			Submit({mods & SDL_KMOD_SHIFT ? Action::QueueAssist : Action::Assist,id});
 		else if (const auto target = PickBuilding(mouse,true))
 			OrderAt(m.buildings[*target].point,-1,int(*target));
-		else if (const int ally = Pick(mouse,0); !patrolOrder && ally>=0 && !m.roster[unsigned(ally)].selected)
+		else if (const int ally = Pick(mouse,0); groundOrder==Action::Move && ally>=0 && !m.roster[unsigned(ally)].selected)
 			Submit({Action::Escort,ally});
 		else if (const int enemy = Pick(mouse,1); enemy>=0)
 			OrderAt(m.roster[unsigned(enemy)].Position(),enemy);
-		else if (const auto* drop = PickKit(mouse); drop && !patrolOrder) OrderAt(drop->point,-1);
+		else if (const auto* drop = PickKit(mouse); drop && groundOrder==Action::Move) OrderAt(drop->point,-1);
 		else if (onMap) OrderAt(point,-1);
 		return true;
 	}
@@ -1153,10 +1203,10 @@ bool Game::MissionEvent(const SDL_Event& event)
 		if (selectedProject || troops) factories.clear();
 		else pickedFactory = SelectFactories(box,mods);
 		selectedBuilding = box || pickedFactory || selectedProject ? std::nullopt : PickBuilding(mouse);
+		groundOrder = Action::Move;
 		if (selectedProject || pickedFactory || selectedBuilding || forceFactories)
 		{
 			for (auto& u : m.roster) u.selected = false;
-			patrolOrder = false;
 			m.noticeTime = 0;
 			return true;
 		}
@@ -1220,7 +1270,8 @@ void Game::MissionStep(float dt)
 	if (m.armies[m.Side()].eliminated && !m.Observing())
 	{
 		placement = Placement::None;
-		debug.open = dragging = patrolOrder = false;
+		debug.open = dragging = false;
+		groundOrder = Action::Move;
 	}
 	if ((direct || vehicle) && m.Strategic())
 	{

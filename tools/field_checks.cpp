@@ -241,12 +241,125 @@ static void Convoy(Game& game)
 	ledger.Check(m);
 }
 
+static void AttackMove(Game& game)
+{
+	auto& m = game.mission;
+	Plastik ledger(m);
+	auto& u = m.roster[1];
+	for (auto& unit : m.roster) unit.selected = false;
+	u.selected = true;
+	const auto key = [&](SDL_Scancode scancode) {
+		SDL_Event event{};
+		event.type = SDL_EVENT_KEY_DOWN;
+		event.key.scancode = scancode;
+		assert(game.MissionEvent(event));
+	};
+	const auto press = [&](int button) {
+		int w,h;
+		SDL_GetWindowSize(game.window,&w,&h);
+		const auto box = ActionBox(game.ActionCount(),button,game.Width());
+		SDL_Event e{};
+		e.button.button = SDL_BUTTON_LEFT;
+		e.button.x = (box.x+box.width/2)*float(w)/game.Width();
+		e.button.y = (box.y+box.height/2)*float(h)/640;
+		e.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+		game.MissionEvent(e);
+		e.type = SDL_EVENT_MOUSE_BUTTON_UP;
+		game.MissionEvent(e);
+	};
+
+	assert(!(Command{Action::AttackMove,tanStart}.Valid()));
+	assert(!(Command{Action::AttackMove,-1,0}.Valid()));
+	assert(game.ActionCount()==5);
+	press(0);
+	assert(game.groundOrder==Action::AttackMove);
+	key(SDL_SCANCODE_ESCAPE);
+	assert(!game.pauseOpen && game.groundOrder==Action::Move);
+	key(SDL_SCANCODE_F);
+	key(SDL_SCANCODE_P);
+	assert(game.groundOrder==Action::Patrol);
+	key(SDL_SCANCODE_P);
+	assert(game.groundOrder==Action::Move);
+
+	const Vec3 from{0,0,100}, target{0,0,122}, destination{0,0,168};
+	Stand(m,1,from);
+	Stand(m,tanStart,target);
+	auto& grunt = *u.soldier;
+	const int loaded = grunt.rounds;
+	key(SDL_SCANCODE_F);
+	game.OrderAt(destination);
+	assert(u.order.attackMove && u.order.commanded && game.groundOrder==Action::Move);
+	// The enemy is within weapon range but has not been seen yet.
+	assert(!m.Spotted(0,m.roster[tanStart]));
+	m.Act(1);
+	assert(!grunt.brain.aiming && grunt.brain.velocity.z>0);
+	m.UpdateVision();
+	assert(m.Spotted(0,m.roster[tanStart]));
+	Advance(game,12);
+	assert(grunt.rounds<loaded && grunt.brain.aiming && grunt.brain.velocity==Vec3{});
+	assert(u.Position().z<101 && u.order.focus<0);
+	Stand(m,tanStart,m.map.Home(1));
+	m.UpdateVision();
+	Advance(game,90);
+	assert(u.Position().z>105 && u.order.attackMove && !grunt.brain.aiming);
+	std::printf("Advance resumed at %.1f after %d rounds\n",u.Position().z,loaded-grunt.rounds);
+
+	// Move can still cross a fight. An advance through a minimap contact
+	// must not lock onto the enemy or track it into the fog.
+	Stand(m,1,from);
+	Stand(m,tanStart,target);
+	m.UpdateVision();
+	game.OrderAt(destination);
+	m.Act(1);
+	assert(!u.order.attackMove && grunt.brain.aiming && grunt.brain.velocity.z>0);
+	press(0);
+	game.ChartOrder(game.minimap.Plot(target));
+	assert(u.order.attackMove && u.order.focus<0 && u.order.structure<0);
+	m.Act(1);
+	assert(grunt.brain.velocity==Vec3{});
+	press(2);
+	assert(!u.order.attackMove && u.order.hold);
+	// Sarge needs explicit permission to fight on the way.
+	u.selected = false;
+	auto& captain = m.roster[0];
+	Stand(m,0,{5,0,100});
+	m.UpdateVision();
+	captain.selected = true;
+	game.OrderAt(destination);
+	m.Act(0);
+	assert(!captain.soldier->brain.aiming);
+	key(SDL_SCANCODE_F);
+	game.OrderAt(target,tanStart);
+	m.Act(0);
+	assert(captain.order.attackMove && captain.order.focus<0 && captain.soldier->brain.aiming);
+	// Sarge can carry a grenade whose arc is shorter than his sight.
+	captain.Actor().Equip(Weapon::Frag);
+	Stand(m,tanStart,{5,0,138});
+	m.UpdateVision();
+	m.Act(0);
+	assert(!captain.soldier->brain.aiming && captain.soldier->brain.velocity.z>0);
+	Stand(m,tanStart,{5,0,122});
+	m.UpdateVision();
+	m.Act(0);
+	assert(captain.soldier->brain.aiming && captain.soldier->brain.velocity==Vec3{});
+	captain.selected = false;
+	ledger.Check(m);
+	const auto at = m.Ground({40,0,100},true);
+	auto* builder = m.Deploy(0,{VehicleKind::Bulldozer},at,at);
+	assert(builder && builder->tank && builder->tank->Builder());
+	builder->selected = true;
+	const bool original = builder->autoRepair;
+	key(SDL_SCANCODE_F);
+	assert(game.groundOrder==Action::Move && builder->autoRepair!=original);
+}
+
 bool FieldCheck(Game& game, std::string_view name)
 {
 	if (name=="drops") DropSites(game);
 	else if (name=="kits") Pickups(game);
 	else if (name=="kitsignals") Signals(game);
 	else if (name=="kitconvoy") Convoy(game);
+	else if (name=="advance") AttackMove(game);
 	else if (name=="runners") Runners(game);
 	else return false;
 	std::printf("Field exercise %s passed.\n",name.data());

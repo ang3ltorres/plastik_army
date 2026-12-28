@@ -545,6 +545,7 @@ static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy
 			u.order.approach = grid.Index(m.Ground(anchor,vehicle,pass));
 		}
 		u.order.throttle = raiding && !strike ? column.Throttle(u) : 1.f;
+		u.order.attackMove = raiding && !strike && building<0 && m.difficulty>=Difficulty::Normal;
 	}
 	bot.nextSquads = m.ticks+60*(threatened || convoy || bot.raid.units ? plan.reaction : plan.reaction*2);
 }

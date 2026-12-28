@@ -56,7 +56,7 @@ void Game::ChartOrder(Vec2 cursor)
 		nearest = d;
 		return true;
 	};
-	if (!patrolOrder || selectedBuilding)
+	if (groundOrder==Action::Move || selectedBuilding)
 	{
 		const bool truck = !selectedBuilding && std::ranges::any_of(mission.roster,[](const auto& u) {
 			return u.selected && u.Alive() && u.tank && u.tank->Collector();

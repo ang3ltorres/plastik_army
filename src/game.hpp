@@ -141,7 +141,17 @@ public:
 	[[nodiscard]] simplegl::Rect BuildingBox(const Building& building, const ProductionSite* site = nullptr) const;
 	[[nodiscard]] bool ShowSiteLabel(const ProductionSite& site) const;
 	[[nodiscard]] simplegl::Rect SiteLabel(const ProductionSite& site, simplegl::Rect box) const;
-	bool restart{}, dragging{}, patrolOrder{};
+	bool restart{}, dragging{};
+	Action groundOrder = Action::Move;
+	enum class Tactic { Advance, Patrol, Hold, Possess, Builders, Army, Trucks };
+	struct TacticalCard
+	{
+		Tactic tactic;
+		const char* title;
+		const char* hint;
+	};
+	[[nodiscard]] std::span<const TacticalCard> Tactics() const;
+	void ChooseTactic(Tactic tactic);
 	void SwitchTeam(unsigned side);
 	DebugMenu debug;
 	void DebugClick(bool pressed, bool right);
@@ -160,7 +170,7 @@ public:
 	Structure PlacementType() const { return Structure(unsigned(placement)-unsigned(Placement::Depot)); }
 	int ActionCount()
 	{
-		if (factories.empty()) return mission.Builder(mission.Side()) ? int(std::size(buildMenu)) : 3;
+		if (factories.empty()) return mission.Builder(mission.Side()) ? int(std::size(buildMenu)) : int(Tactics().size());
 		return ProductionMenu(factories).count;
 	}
 	Recruitment TrainingOption(int button) const { return ProductionMenu(factories).cards[unsigned(button)].order; }

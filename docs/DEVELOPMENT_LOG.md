@@ -1074,3 +1074,11 @@ Long raids now pace faster vehicles against the median ground unit. One stuck so
 Nine paired four-AI simulations sampled every second until victory or 25 minutes. On Test Range, 64 of 143 waves got within 60 metres of the objective compared with 53 of 144 before. At that point the mean lead over the middle member fell from 119.6 to 26.5 metres. Hose went from 40.1 to 18.1 and Hill from 28.9 to 18.3. The number of Range waves coinciding with at least 50 HQ damage stayed at four. Keeping the column together helps arrival but the next problem is fighting effectively on contact.
 
 GCC Release passed all 168 mission checks and the five muted LAN exercises with protocol `0x434e514d`. Both late-join matches concluded, at 31,249 and 63,331 ticks.
+
+## 2026-12-28 · Attack-move
+
+Press F and right-click a destination to advance under fire. This goes to a fixed point even when the click lands on an enemy. The squad stops for an open shot and carries on once the contact is lost. New cards expose attack-move, patrol and hold. Sarge can participate under an explicit order. F still toggles repairs for builders. A dry vehicle keeps rolling and a grenadier closes until a throw is possible.
+
+The new exercise hid an enemy, established contact and broke it again. The Grunt fired once and resumed to 107.9 metres from an initial 100 on the Z axis. Sarge moved at 38 metres and braced for a grenade at 22. Inspected six muted GLES views showing the toolbar, command lines and a live engagement. All 169 Release cases passed. Five ENet loopback checks passed with protocol `0x434e514e`, including an advance across all four words of Tan's selection mask. The two AI matches with a late join finished at ticks 47,633 and 53,644.
+
+In nine paired AI trials through 25 minutes the two Hill matches and two of three Hose matches finished. On Test Range the four runs went from 13 surviving teams to ten. There were fewer arrivals within 60 metres of the target, 42 of 125 waves versus 64 of 143. Waves coinciding with at least 50 damage to the target HQ rose from four to nine. A wave and damage can coincide even when another army fired the decisive shot.

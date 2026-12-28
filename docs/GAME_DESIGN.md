@@ -54,7 +54,8 @@ Click an idle Grunt, Sarge or Scorch with their usual weapon to see them acknowl
 | 1, 2 | Starting grunts, new infantry |
 | 3, 4, 5, 6 | Tanks / jeeps, Half-tracks and Dumdums / helicopters / planes |
 | 7, 8, 9 | Bulldozers, dump trucks, medic jeeps |
-| F | Toggle Auto-Repair for selected bulldozers |
+| F then right click | Attack-move to a point on the field or minimap. Stop to fight visible threats and carry on when the way clears. F again or Esc cancels targeting |
+| F with bulldozers | Toggle Auto-Repair for selected bulldozers |
 | Ctrl + 1 through 9 | Replace the corresponding selection group |
 | Right click ground | Move in formation, then guard. Set one rally point for all selected factories on the field or minimap |
 | Right click enemy | Attack. Pursue moving targets and stop with a clear shot. Amber lines mark attacks |
