@@ -443,8 +443,8 @@ static void MeleeRigs(Game& game)
 	const Vec3 eye{2.5f,1.3f,-.5f};
 	const auto vp = perspective(.95f,aspect,.05f,7)*look_at(eye,{0,1,-.25f});
 	const PhongLighting light{.ambient=.8f};
-	const auto picture = [&](bool direct, int age, Motion motion) {
-		player.swing = {.age=age};
+	const auto picture = [&](bool direct, int age, Motion motion, bool second=false) {
+		player.swing = {.age=age,.second=second};
 		player.motion = motion;
 		player.animation = {.current=motion};
 		renderer.begin({0,0,0});
@@ -460,16 +460,21 @@ static void MeleeRigs(Game& game)
 		player.rank = rank;
 		player.equipped_weapon = weapon;
 		const auto& kit = model.uniforms[SoldierModel::Equipment(rank,weapon)];
-		const auto& action = kit.Strike(weapon);
-		assert(action.joint_count==kit.rest.joint_count && std::abs(action.duration-.7f)<.001f);
-		for (const auto& frame : action.frames)
-			for (float value : frame.values) assert(std::isfinite(value));
+		for (bool second : {false,true})
+		{
+			const auto& action = kit.Strike(weapon,second);
+			assert(action.joint_count==kit.rest.joint_count && std::abs(action.duration-.7f)<.001f);
+			for (const auto& frame : action.frames)
+				for (float value : frame.values) assert(std::isfinite(value));
+		}
 		for (const bool direct : {false,true})
 		{
 			const auto rest = picture(direct,Swing::interval,Motion::Standing);
 			const auto windup = picture(direct,10,Motion::Standing);
 			const auto impact = picture(direct,Swing::contact,Motion::Standing);
-			assert(rest!=windup && windup!=impact && impact!=rest);
+			const auto second = picture(direct,Swing::contact,Motion::Standing,true);
+			assert(rest!=windup && windup!=impact && impact!=rest && impact!=second && second!=rest);
+			assert(std::ranges::count_if(second,[](Color c){return c.g>30;})>1000);
 			assert(std::ranges::count_if(impact,[](Color c){return c.g>30;})>1000);
 			assert(picture(direct,Swing::duration,Motion::Standing)==rest);
 		}

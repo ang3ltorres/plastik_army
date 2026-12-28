@@ -14,8 +14,12 @@ void Uniform::Load(simplegl::Renderer3D& renderer, simplegl::AnimatedMeshData& a
 	{
 		if (clip.name=="default") rest = std::move(clip);
 		else if (clip.name=="move") move = std::move(clip);
-		else if (clip.name=="melee") melee = std::move(clip);
-		else if (clip.name=="melee_auto" || clip.name=="melee_unarmed") alternate = std::move(clip);
+		else if (clip.name.starts_with("melee"))
+		{
+			const bool special = clip.name.starts_with("melee_auto") || clip.name.starts_with("melee_unarmed");
+			auto& pair = special ? alternate : melee;
+			pair[clip.name.ends_with("_return")] = std::move(clip);
+		}
 		else if (clip.name=="driver") seated = std::span(clip.frames).first(clip.joint_count);
 		else if (clip.name.starts_with("idle")) idles.push_back(std::move(clip));
 		else if (clip.name.starts_with("select")) replies.push_back(std::move(clip));
@@ -23,8 +27,11 @@ void Uniform::Load(simplegl::Renderer3D& renderer, simplegl::AnimatedMeshData& a
 		else if (clip.name=="fire") fire = std::move(clip);
 		else if (clip.name=="postfire") lower = std::move(clip);
 	}
-	if (!rest.joint_count || !move.joint_count || !melee.joint_count ||
-		((rank==Rank::Grunt || rank==Rank::Sarge) && !alternate.joint_count) || idles.empty() || seated.size()!=asset.joints.size() ||
+	const auto complete = [&](const auto& clips) {
+		return std::ranges::all_of(clips,[&](const auto& clip){ return clip.joint_count==rest.joint_count; });
+	};
+	if (!rest.joint_count || !move.joint_count || idles.empty() || seated.size()!=asset.joints.size() ||
+		!complete(melee) || ((rank==Rank::Grunt || rank==Rank::Sarge) && !complete(alternate)) ||
 		(Spec(rank).weapon!=Weapon::None && (!fire.joint_count || !raise.joint_count || !lower.joint_count)))
 		throw std::runtime_error(std::string("Incomplete infantry animation for ")+Spec(rank).name);
 	std::ranges::sort(idles,{},&simplegl::AnimationClip::name);
@@ -344,7 +351,7 @@ void SoldierAnimation::Draw(const DrawContext& context, const SoldierModel& mode
 	}
 	if (swing.Busy() && !local)
 	{
-		const auto& action = uniform.Strike(equipped);
+		const auto& action = uniform.Strike(equipped,swing.second);
 		const float t = swing.Time(context.interpolation);
 		const float weight = Swing::Blend(t);
 		if (current==Motion::Walking || current==Motion::Running)

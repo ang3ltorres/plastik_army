@@ -252,19 +252,23 @@ void Player::DrawFirstPerson(const SoldierModel& model, Renderer& renderer, Rend
 	if (weight>0)
 	{
 		std::array<Mat4,max_skin_joints> strike;
-		uniform.Strike(weapon).sample_clamped(t,std::span(strike).first(joints.size()));
-		const auto& placement = meleeGrips[kit];
-		const float reach = Ease((t-.15f)/.15f)*Ease((.65f-t)/.30f);
-		const bool left = weapon==Weapon::Frag;
+		uniform.Strike(weapon,swing.second).sample_clamped(t,std::span(strike).first(joints.size()));
+		auto placement = meleeGrips[kit];
+		const bool cross = empty && swing.second;
+		if (cross) placement.guard.x *= -1;
+		if (swing.second) placement.guard.y -= .07f;
+		const float start = swing.second ? .12f : .15f;
+		const float reach = Ease((t-start)/(.30f-start))*Ease((.65f-t)/.30f);
+		const bool left = weapon==Weapon::Frag || cross;
 		const float follow = Ease((t-.30f)/.09f)*Ease((.57f-t)/.18f);
-		const Vec3 drop{left ? .08f : -.08f,-.11f,.04f};
+		const Vec3 drop{left!=swing.second ? .08f : -.08f,swing.second ? .035f : -.11f,.04f};
 		const auto goal = placement.guard+(placement.impact-placement.guard)*reach+drop*follow;
 		const auto shift = translation(goal-uniform.Wrist(strike,left));
 		const Vec3 freeHand{(left ? 1.f : -1.f)*(.33f+.06f*reach),-.25f-.09f*reach,-.48f+.03f*reach};
 		const auto guard = translation(freeHand-uniform.Wrist(strike,!left));
 		for (unsigned i=0;i<joints.size();++i)
 		{
-			const auto pose = (uniform.offhand[i] ? guard : shift)*strike[i];
+			const auto pose = (uniform.offhand[i]!=cross ? guard : shift)*strike[i];
 			for (unsigned j=0;j<16;++j)
 				joints[i].values[j] = std::lerp(joints[i].values[j],pose.values[j],weight);
 		}

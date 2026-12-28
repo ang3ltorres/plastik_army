@@ -40,6 +40,26 @@ SWINGS = {
 }
 
 
+# A second path through the guard for repeated blows. Keep two-handed
+# grips rigid and explosives in the carrying hand. The empty-handed
+# captain can change hands and step into the jab.
+RETURNS = {
+    'grunt': Strike((.28,.93,.04,24,-17,-20), (.09,1.18,.90,-8,-31,-8),True,advance=.05),
+    'auto': Strike((.45,1.43,.11,-24,-40,15), (.03,1.32,1.14,6,-99,16),True,advance=.09),
+    'grenadier': Strike((-.48,1.57,.07,-62,-6,24), (-.09,1.20,1.12,-98,39,-8),left=True,weight=.86),
+    'minesweeper': Strike((.32,.91,.07,4,7,-18), (.10,1.22,.57,-29,-28,12),True,advance=.01),
+    'bazooka': Strike((.41,1.14,.03,13,14,6), (.15,1.27,.59,-1,-29,-10),weight=1.32,advance=.04),
+    'machinegunner': Strike((.41,1.02,.15,24,15,-12), (.10,1.21,1.07,-7,-42,24),weight=1.33),
+    'sniper': Strike((.37,.86,.09,20,-2,-8), (.14,1.22,.85,9,-30,-14),True,weight=1.12,advance=.045),
+    'mortar': Strike((.44,1.07,.06,23,22,-25), (.09,1.29,.97,76,-31,-32),weight=1.22,advance=.11),
+    'scorch': Strike((.47,1.38,.10,-16,-15,14), (.18,1.18,.88,14,-76,-16),True,weight=1.23,advance=.17,twist=7.),
+    'sarge': Strike((.43,1.13,.12,18,8,-12), (.09,1.38,1.11,-22,-39,28),weight=.86),
+    'unarmed': Strike((-.35,1.37,.24,-68,15,19), (-.02,1.46,1.22,-74,29,45),left=True,weight=.76),
+    'radio': Strike((.47,1.46,.19,-47,12,30), (.03,1.28,1.18,-92,-56,14),weight=.92),
+    'paratroop': Strike((.31,1.25,.14,-20,-29,10), (.09,1.21,1.04,-19,-45,-12),True,advance=.13)
+}
+
+
 def rotation(pitch=0., yaw=0., roll=0.):
     x,y,z = np.radians([pitch,yaw,roll])
     a,b,c = np.cos([x,y,z])
@@ -112,29 +132,30 @@ class Rig:
         self.turn(b,align(self.p[c]-self.p[b],axis*length-hinge))
         self.turn(c,orientation @ self.r[c].T)
 
-    def pose(self, t, swing):
+    def pose(self, t, swing, returning=False):
         self.p = self.start.copy()
         self.r = self.rest[:,:3,:3].copy()
         side = -1 if swing.left else 1
         mass = swing.weight
         # The back foot loads first, then the hip drives the shoulder and
         # the weapon catches up on tick 18. A heavy kit takes longer to settle.
-        load = pulse(t,0,8,16)
+        load = pulse(t,0,6 if returning else 8,16)
         drive = pulse(t,8,17,36)
-        wind = pulse(t,0,10,18)
-        hit = pulse(t,10,18,30+7*mass)
+        draw = 8 if returning else 10
+        wind = pulse(t,0,draw,18)
+        hit = pulse(t,draw,18,30+7*mass)
         follow = pulse(t,18,22,31+4*mass)
         settle = pulse(t,27,34,42)
         lift = pulse(t,6,12,17)+.7*pulse(t,25,31,39)
-        step = pulse(t,5,17,41)
+        step = pulse(t,3 if returning else 5,17,41)
         weight = min(1.,wind+hit)
         root = self.joint('root')
         self.p[self.branches[root]] += [side*(.064*load-.054*drive),
                                          -.085*load-(.134+.35*swing.advance)*drive-.025*settle,
                                          -.08*load+(.31+swing.advance)*drive+.041*follow]
-        twist = side*(12*load-21*drive-4*follow)
+        twist = side*((6 if returning else 12)*load-21*drive-4*follow)
         self.turn(root,rotation(yaw=twist))
-        turn = ((54*side-self.yaw)*wind+(swing.twist*side-self.yaw)*hit-14*side*follow)
+        turn = (((39 if returning else 54)*side-self.yaw)*wind+(swing.twist*side-self.yaw)*hit-14*side*follow)
         self.turn(self.joint('chest'),rotation(15*drive-8*load,turn-twist,side*(7*load-6*drive)))
         neck = self.joint('neck')
         self.turn(neck,rotation(6*drive,-side*8*wind) @ self.rest[neck,:3,:3] @ self.r[neck].T)
@@ -151,8 +172,9 @@ class Rig:
         wrist = self.arms[main][2]
         guard,contact = np.array(swing.guard),np.array(swing.contact)
         goal = self.start[wrist]*(1-weight)+guard[:3]*wind+contact[:3]*hit
-        goal += np.array([-.18*side,-.085*mass,.05])*follow
-        angles = guard[3:]*wind+contact[3:]*hit+[12*follow,-16*side*follow,0]
+        trail = 1 if returning else -1
+        goal += np.array([.18*trail*side,.085*trail*mass,.05])*follow
+        angles = guard[3:]*wind+contact[3:]*hit+[-12*trail*follow,16*trail*side*follow,0]
         grip = rotation(*angles)
         # A two-handed kit is one rigid object. Project the grip into both
         # arms' reach, so the support hand never slides along the barrel.
@@ -195,9 +217,13 @@ def melee_clips(model, scale, name):
     # 30 Hz source clips are interpolated by the renderer. Contact lands
     # exactly on a sample at 0.30 s for every weapon and both M16 modes.
     ticks = np.arange(0,43,2)
-    for clip,style in clips.items():
-        keys = np.array([rig.pose(t,SWINGS[style]) for t in ticks])
+    def bake(clip, swing, returning):
+        keys = np.array([rig.pose(t,swing,returning) for t in ticks])
         for prev,frame in zip(keys,keys[1:]):
             flip = (prev[:,2:6]*frame[:,2:6]).sum(1)<0
             frame[flip,2:6] *= -1
         model.clips[clip] = ticks/60.,keys
+
+    for clip,style in clips.items():
+        bake(clip,SWINGS[style],False)
+        bake(clip+'_return',RETURNS[style],True)

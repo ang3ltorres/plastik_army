@@ -49,7 +49,7 @@ struct Swing
 	// such allowance, so walk a little closer when bashing a barricade.
 	static constexpr float reach = 1.55f, surface = 1.25f;
 	int age = interval;
-	bool hit{};
+	bool hit{}, second{};
 	bool Busy() const { return age<duration; }
 	bool Ready() const { return age>=interval; }
 	float Time(float interpolation) const;
@@ -65,10 +65,12 @@ struct Uniform
 	const Pose& Stance(Motion motion) const { return motion==Motion::Crouch ? crouching : prone; }
 	void BuildPoses(const std::array<simplegl::Vec3,10>& centers, bool captain);
 	simplegl::Mesh3D mesh, body, hands, emptyHands, unarmed, gear, driver;
-	simplegl::AnimationClip rest, move, raise, fire, lower, melee, alternate;
-	const simplegl::AnimationClip& Strike(Weapon weapon) const
+	simplegl::AnimationClip rest, move, raise, fire, lower;
+	std::array<simplegl::AnimationClip,2> melee, alternate;
+	const simplegl::AnimationClip& Strike(Weapon weapon, bool second) const
 	{
-		return alternate.joint_count && (weapon==Weapon::Auto || weapon==Weapon::None) ? alternate : melee;
+		const bool special = alternate[0].joint_count && (weapon==Weapon::Auto || weapon==Weapon::None);
+		return (special ? alternate : melee)[second];
 	}
 	std::vector<simplegl::AnimationClip> idles, replies;
 	struct JointFit { unsigned source; simplegl::Mat4 offset; };

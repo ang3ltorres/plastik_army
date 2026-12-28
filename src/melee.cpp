@@ -20,7 +20,9 @@ bool Mission::BeginSwing(int index)
 	if (!OnFoot(member)) return false;
 	auto& actor = member.Actor();
 	if (actor.glue.Stuck() || !actor.swing.Ready()) return false;
-	actor.swing = {.age=0};
+	// Alternate on repeated blows and stagger nearby attackers without
+	// advancing any gameplay random stream or changing the contact tick.
+	actor.swing = {.age=0,.second=(ticks/Swing::interval+index)%2!=0};
 	actor.animation.replyAt = -1;
 	swinging[unsigned(index/teamSize)].Add(unsigned(index%teamSize));
 	return true;
@@ -182,7 +184,7 @@ void Mission::AdvanceSwings()
 		if (blow.victim<0)
 		{
 			const auto i = unsigned(blow.barrier);
-			const bool alternate = (ticks/Swing::interval+blow.source)%2;
+			const bool alternate = roster[unsigned(blow.source)].Actor().swing.second;
 			sounds.push_back({alternate ? SoundEvent::Clack : SoundEvent::Knock,blow.point});
 			Warn(unsigned(buildings[i].side),Alarm::Base,blow.point);
 			DamageBuilding(i,BashDamage(buildings[i].type),blow.point);
