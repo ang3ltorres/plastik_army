@@ -235,8 +235,12 @@ void Mission::ClearTraffic(int index)
 	}
 	else
 	{
-		if (driver.pilot || path.target==path.position ||
-			Range(path.previous,path.position)>.065f) return;
+		// Two hulls can rock against each other without making progress.
+		// Compare both the last step and the last half-second of travel.
+		const float progress = Range(driver.tank->trafficSample,from);
+		driver.tank->trafficSample = from;
+		if (driver.pilot || path.target==from ||
+			(Range(path.previous,from)>.065f && progress>.25f)) return;
 		if (driver.order.Yielding() && (path.heading!=path.previous_heading ||
 			path.routeGoal!=driver.order.yieldPoint)) return;
 		// A vehicle may have to reverse to line up with a gap. In that

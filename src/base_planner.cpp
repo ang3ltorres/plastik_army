@@ -63,6 +63,9 @@ static bool LeavesRoadsOpen(const Mission& m, const Building& candidate)
 static bool EnclosesRoad(const Mission& m, const Construction& site)
 {
 	const auto& grid = m.tracks;
+	// A lane that needs the dozer to line up is still a way out.
+	// Checking for parking space here can flag a gap that is already open.
+	const auto pass = VehicleAccess(Team(site.side),VehicleKind::Bulldozer);
 	constexpr int radius = 14, width = radius*2+1;
 	const int center = grid.Index(site.Section(m.map,site.sections/2));
 	const int column = center%grid.width, row = center/grid.width;
@@ -82,7 +85,7 @@ static bool EnclosesRoad(const Mission& m, const Construction& site)
 		{
 			const int gx = column+x-radius, gz = row+z-radius;
 			if (gx>=0 && gx<grid.width && gz>=0 && gz<grid.height &&
-				!grid.Blocked(unsigned(gz*grid.width+gx),Access(Team(site.side))))
+				!grid.Blocked(unsigned(gz*grid.width+gx),pass))
 				tiles[unsigned(z*width+x)] = Open;
 		}
 	const auto block = [&](const Construction& job, Tile mark) {

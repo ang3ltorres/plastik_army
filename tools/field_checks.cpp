@@ -27,6 +27,41 @@ static void Advance(Game& game, int ticks)
 	for (int i=0;i<ticks;++i) game.MissionStep(1.f/60);
 }
 
+static void Pedestrians(Game& game)
+{
+	auto& m = game.mission;
+	auto& unit = m.roster[1];
+	for (auto& other : m.roster)
+		if (other.tank) other.tank->haul.automatic = false;
+
+	// Bring each vehicle to the same crossing. The walker must pass it
+	// without borrowing it or changing its orders.
+	const Vec3 post{};
+	const auto pass = [&](VehicleKind kind, float lane, float heading) {
+		auto& vehicle = game.map.SpawnVehicle(Team::Tan,kind,post);
+		vehicle.haul.automatic = false;
+		vehicle.patrol.heading = vehicle.patrol.previous_heading = heading;
+		game.map.UpdateCollisions();
+		const Vec3 goal{lane,0,13};
+		Stand(m,1,{lane,0,-13});
+		unit.selected = unit.order.commanded = true;
+		unit.order.goal = goal;
+		for (int i=0;i<1100;++i)
+		{
+			Advance(game,1);
+			if (std::hypot(unit.Position().x-lane,unit.Position().z-goal.z)<1.25f) break;
+		}
+		assert(unit.Alive() && unit.order.goal==goal);
+		assert(std::hypot(unit.Position().x-lane,unit.Position().z-goal.z)<1.25f);
+		assert(vehicle.patrol.position==post && !vehicle.crew[0]);
+		vehicle.patrol.previous = vehicle.patrol.position = vehicle.patrol.target = {48,0,12.f*int(kind)};
+	};
+	for (auto kind : groundVehicles) pass(kind,0,.4f);
+	pass(VehicleKind::Huey,0,0);
+	// Approach between the tail and wing of a parked plane.
+	pass(VehicleKind::Plane,-2.5f,4.1887902f);
+}
+
 static void WorkerTraffic(Game& game)
 {
 	auto& m = game.mission;
@@ -1639,6 +1674,7 @@ bool FieldCheck(Game& game, std::string_view name)
 {
 	if (name=="drops") DropSites(game);
 	else if (name=="workertraffic") WorkerTraffic(game);
+	else if (name=="pedestrians") Pedestrians(game);
 	else if (name=="worksites") WorkSites(game);
 	else if (name=="kits") Pickups(game);
 	else if (name=="kitsignals") Signals(game);

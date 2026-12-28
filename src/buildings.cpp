@@ -1,4 +1,4 @@
-#include "mission.hpp"
+#include "logistics.hpp"
 
 #include <algorithm>
 #include <bit>
@@ -154,6 +154,15 @@ static WorkSpots SiteStops(const Mission& m, const Construction& job, bool previ
 				}
 			}
 			result.spots[result.count++] = {at,extra};
+		}
+	// A dozer can spend half a minute on the same work face. Prefer
+	// another side over repeatedly backing out for arriving trucks.
+	if (result.count>1 && m.armies[job.side].depotsBuilt)
+		for (const auto& depot : m.buildings)
+		{
+			if (!depot.AcceptsCargo(job.side)) continue;
+			for (auto& spot : std::span(result.spots).first(result.count))
+				if (InDepotLane(depot,spot.point)) spot.extra += 32;
 		}
 	return result;
 }

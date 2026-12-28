@@ -463,6 +463,61 @@ static void WallSlots(Game& game)
 	}
 }
 
+// The Blue truck was facing east here. The outside wall cuts diagonally
+// across the turn to the south. Going back north and around the inner
+// end cap makes the same vehicle negotiate two consecutive turns.
+static void Hairpin(Game& game)
+{
+	auto& m = game.mission;
+	m.participants = 15;
+	constexpr unsigned blue = unsigned(Team::Blue);
+	const auto wall = [&](int x, int z) {
+		m.Construct(blue,Structure::Wall,{2.f+cellSize*x,0,2.f+cellSize*z});
+		m.armies[blue].plastik -= Cost(Structure::Wall);
+	};
+	for (int x=-5;x<=0;++x) wall(x,0);
+	wall(0,1);
+	for (int x=0;x>=-8;--x) wall(x,2);
+	wall(-8,1);
+	wall(-8,0);
+	for (int z=-1;z>=-3;--z) wall(-7,z);
+	for (int x=-6;x<=-4;++x) wall(x,-3);
+	for (int x=-3;x<=1;++x) wall(x,-2);
+	for (int z=-1;z<=1;++z) wall(2,z);
+	for (int z=2;z<=4;++z) wall(3,z);
+	for (int x=-9;x<=-3;++x) wall(x,4);
+	wall(-2,5);
+	m.RefreshRoutes();
+	const auto start = m.map.yard.Surface({2.6f,0,-2});
+	for (auto kind : groundVehicles)
+	{
+		auto& u = *m.Deploy(blue,{kind},start,start);
+		auto& path = u.tank->patrol;
+		path.heading = path.previous_heading = std::numbers::pi_v<float>*.5f;
+		const auto slot = unsigned(&u-m.roster.data())%Mission::teamSize;
+		const auto drive = [&](float x, float z, int limit) {
+			game.Formation(blue,{Action::Move,-1,-1,UnitMask::One(slot),x,z});
+			assert(u.order.goal.x==x && u.order.goal.z==z);
+			for (int tick=0;tick<limit;++tick)
+			{
+				Step(game,1);
+				CheckWalls(m,*u.tank);
+				if (std::hypot(u.Position().x-x,u.Position().z-z)<1) return;
+			}
+			std::fprintf(stderr,"%s stopped at %.2f, %.2f going to %.0f, %.0f\n",
+				u.tank->spec.name,u.Position().x,u.Position().z,x,z);
+			assert(false && "wall corner stalled");
+		};
+		drive(6,18,420);
+		drive(-18,6,1200);
+		drive(6,18,1200);
+		const auto park = m.Ground({float(unsigned(kind))*12-50,0,86},true);
+		path.position = path.previous = path.target = park;
+		u.order = {park};
+		Step(game,2);
+	}
+}
+
 // The gaps on either side of this Test Range base meet at a blind
 // corner. The dozer and half-track can enter but cannot turn there.
 static void Junction(Game& game)
@@ -6324,6 +6379,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="unitgaps") UnitGaps(game);
 	else if (name=="truckqueue") TruckQueue(game);
 	else if (name=="wallslots") WallSlots(game);
+	else if (name=="hairpin") Hairpin(game);
 	else if (name=="junction") Junction(game);
 	else if (name=="passing") Passing(game);
 	else if (name=="narrowcolumn") NarrowColumn(game);

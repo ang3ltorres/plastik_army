@@ -810,10 +810,9 @@ static bool CutsRoute(const Mission& m, const Building& b, Vec3 feet, Vec3 goal)
 	return gap.x*gap.x+gap.z*gap.z<radius*radius;
 }
 
-// A firing line is temporary. Only on a stalled step, try a short
-// sidestep around a friendly body instead of jumping against it. Keep
-// the destination and route field so the original march resumes.
-static void PassAlly(Mission& mission, Marksman& unit, Vec3 feet, unsigned pass)
+// Only divert a stalled walker. Jolt knows which part actually stopped
+// the capsule, including high wings and low tracks that a waist ray misses.
+static void PassObstacle(Mission& mission, Marksman& unit, Vec3 feet, unsigned pass)
 {
 	auto& map = mission.map;
 	auto& brain = unit.brain;
@@ -821,40 +820,60 @@ static void PassAlly(Mission& mission, Marksman& unit, Vec3 feet, unsigned pass)
 	if (speed<.1f) return;
 	const auto travel = brain.velocity*(1.f/speed);
 	const Vec3 side{travel.z,0,-travel.x};
-	const auto skirt = [&](Vec3 center,float width) {
+	const auto steer = [&](Vec3 point) {
+		brain.waypoint = point;
+		const auto delta = point-feet;
+		brain.velocity = delta*(speed/std::max(.1f,std::hypot(delta.x,delta.z)));
+		brain.jump = false;
+	};
+	// If the tail stops the retreat, take the sideways leg early.
+	// Planning a fresh retreat here would send us back into the wing.
+	if (brain.sidestep)
+	{
+		const auto edge = *brain.sidestep;
+		brain.sidestep.reset();
+		if (map.navigation.ClearSegment(feet,edge,pass))
+		{
+			steer(edge);
+			return;
+		}
+	}
+	const auto skirt = [&](Vec3 center,float width,float back = 0) {
 		const float lateral = dot(center-feet,side);
 		const float near = lateral<0 ? width : -width;
+		// Back out from between a wing and the tail before moving sideways.
+		const auto start = back>1 ? feet-travel*back : feet;
+		if (back>1 && (!map.yard.Contains(start) || !map.navigation.ClearSegment(feet,start,pass))) return;
 		for (const float edge : {near,-near})
 		{
-			const auto corner = feet+side*(lateral+edge);
-			if (!map.yard.Contains(corner) || !map.navigation.ClearSegment(feet,corner,pass)) continue;
-			brain.waypoint = corner;
-			brain.velocity = side*std::copysign(speed,edge);
-			brain.jump = false;
+			const auto corner = feet+side*(lateral+edge)-travel*back;
+			if (!map.yard.Contains(corner) || !map.navigation.ClearSegment(start,corner,pass)) continue;
+			if (back>1) brain.sidestep = corner;
+			steer(back>1 ? start : corner);
 			return;
 		}
 	};
-	std::optional<std::size_t> hit;
-	(void)map.physics.cast_ray(feet+Vec3{0,.84f,0},travel*2.f,&hit);
-	if (hit)
+	if (const auto hit = unit.character.blocking_box(travel))
 	{
 		for (const auto& body : map.tanks)
 		{
 			if (body.hull!=*hit && body.turret!=*hit) continue;
 			const auto& tank = *body.actor;
-			if (!tank.armor || tank.team!=unit.team) return;
+			if (!tank.armor) return;
 			const float heading = tank.patrol.heading;
 			const Vec3 front{std::sin(heading),0,std::cos(heading)}, right{front.z,0,-front.x};
 			const auto& model = tank.parts;
 			const auto center = tank.patrol.position+front*model.hull_center.z+right*model.hull_center.x;
 			const float width = std::abs(dot(front,side))*model.half_extent.z+
 				std::abs(dot(right,side))*model.half_extent.x+1.6f;
-			skirt(center,width);
+			const float depth = std::abs(dot(front,travel))*model.half_extent.z+
+				std::abs(dot(right,travel))*model.half_extent.x;
+			skirt(center,width,std::max(0.f,depth+.5f-dot(center-feet,travel)));
 			return;
 		}
 		return;
 	}
-	// Characters are separate from the kinematic boxes returned by the ray.
+	// Other walkers are characters, separate from the vehicle colliders.
 	const auto first = unsigned(unit.team)*Mission::teamSize;
 	for (const auto& ally : std::span(mission.roster).subspan(first,Mission::teamSize))
 	{
@@ -871,18 +890,14 @@ static void DriveGround(Tank& tank, NavigationGrid& roads, Vec3 goal)
 	auto& path = tank.patrol;
 	const auto from = path.position;
 	const auto pass = tank.RoutePass();
-	if (roads.Blocked(unsigned(roads.Index(from)),pass))
-	{
-		// Direct control can park inside the AI's turning allowance.
-		path.routeGoal = goal;
-		path.target = roads.ClearSegment(from,goal,pass) ? goal : roads.NearestOpen(from,pass);
-		tank.roadVersion = 0;
-		tank.bends.clear();
-		return;
-	}
 	auto& bends = tank.bends;
-	if (path.routeGoal!=goal || tank.roadVersion!=roads.version ||
-		(!bends.empty() && !roads.ClearSegment(from,bends.back(),pass)))
+	const bool changed = path.routeGoal!=goal || tank.roadVersion!=roads.version;
+	// A player can park inside the turning margin. PlanRoad already
+	// starts from the closest lane. Aim down its first leg instead of
+	// trying to turn sideways on the spot to reach the sample centre.
+	const bool blocked = !changed && !bends.empty() && !roads.Blocked(unsigned(roads.Index(from)),pass) &&
+		!roads.ClearSegment(from,bends.back(),pass);
+	if (changed || blocked)
 	{
 		path.routeGoal = goal;
 		tank.roadVersion = roads.version;
@@ -1212,7 +1227,7 @@ void Mission::Act(int index, Targets& targets)
 			const float speed = ArmyMen::StanceFor(motion).move_speed;
 			unit.brain.Navigate(map.navigation,feet,goal,motion==Motion::Running ? speed*unit.pace : speed,approach,pass);
 			if (unit.brain.jump && distance>3 && !order.Yielding())
-				PassAlly(*this,unit,feet,pass);
+				PassObstacle(*this,unit,feet,pass);
 			const auto v = unit.brain.velocity;
 			if (!order.Yielding()) ClearLane(index,v);
 			if (simplegl::dot(v,v)>.0001f)

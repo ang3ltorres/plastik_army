@@ -2,12 +2,23 @@
 
 #include "mission.hpp"
 
+#include <cmath>
 #include <limits>
 
 // Both the planner and live trucks must agree on the last few meters of
 // each trip. Distances on the vehicle grid count steps, lane length is in m.
 inline constexpr float loadingReach = 7.5f;
 inline constexpr int anyRoute = std::numeric_limits<NavigationGrid::Distance>::max()-1;
+
+// Reserve both approaches and enough space for a truck to line up.
+// This is a parking preference. The ramps remain open to traffic.
+inline bool InDepotLane(const Building& depot, simplegl::Vec3 point)
+{
+	const auto offset = point-depot.point;
+	return std::abs(dot(offset,Front(depot.facing))-Passage::lane)<7 &&
+		std::abs(dot(offset,Front(depot.facing+1)))<19;
+}
+
 struct DepotRoute
 {
 	simplegl::Vec3 entry, exit;

@@ -109,6 +109,9 @@ static bool Align(const Mission& m, Tank& tank, Vec3 previousTarget, std::span<c
 		const auto delta = opening.center-p;
 		const float distance = dot(travel,axis);
 		const float ahead = dot(delta,axis), across = dot(delta,right);
+		// The rear of the vehicle may still be in the previous lane
+		// while the driver is already aiming down a perpendicular one.
+		if (ahead<0 && std::abs(dot(travel,right))>distance) continue;
 		if (distance<.01f || ahead<=-rear || ahead>nearest || ahead>distance+m.tracks.step*.5f) continue;
 		const float along = std::clamp(ahead/distance,0.f,1.f);
 		if (std::abs(across-dot(travel,right)*along)>m.tracks.step*.5f) continue;
@@ -123,9 +126,14 @@ static bool Align(const Mission& m, Tank& tank, Vec3 previousTarget, std::span<c
 		const auto moved = p-path.previous;
 		const bool stopped = dot(moved,moved)<.00001f && std::abs(path.heading-path.previous_heading)<.001f &&
 			std::abs(dot(approach,axis))<.015f && std::abs(dot(approach,right))<.015f &&
-			std::abs(across)<.25f && std::abs(ahead-lead)<.25f;
+			std::abs(across)<.25f && std::abs(ahead-lead)<m.tracks.step*.5f;
 		const bool crossing = dot(prior,axis)>=0 && std::abs(dot(prior,right))<.015f;
-		const bool entering = !stopped && (ahead>lead+.01f || (ahead>=0 && !crossing && std::abs(across)>.015f));
+		const bool nearEntry = (m.tracks.blocked[unsigned(m.tracks.Index(p))]&narrowRoad) ||
+			std::abs(ahead-lead)<m.tracks.step;
+		const bool parallel = nearEntry && std::abs(across)<.7f &&
+			std::abs(dot(axis,{std::sin(path.heading),0,std::cos(path.heading)}))>.92f;
+		const bool entering = !stopped && (ahead>lead+.01f ||
+			(ahead>=0 && !crossing && !parallel && std::abs(across)>.015f));
 		const float stop = entering ? ahead-lead : std::min(std::max(distance,ahead),ahead+lead);
 		auto target = m.map.yard.Surface(p+axis*stop+right*across);
 		// A driver already nose-to-nose on the deck cannot pull back
@@ -271,6 +279,29 @@ bool DrivingGrid::Occupied(const Map& map, const Tank& driver, Vec3 point, float
 	return hit.depth>0;
 }
 
+// Start turning as the bumper reaches the next lane. Waiting for the
+// pivot to arrive first can pin a long vehicle against a diagonal wall.
+static bool RoundBend(const NavigationGrid& roads, Tank& tank)
+{
+	const auto& box = tank.parts.chassis;
+	const float lead = std::max(-box.min.z,box.max.z);
+	if (tank.bends.size()<2 || lead<=roads.step) return false;
+	const auto bend = tank.bends.back();
+	if (!(roads.blocked[unsigned(roads.Index(bend))]&narrowRoad)) return false;
+	const auto exit = tank.bends[tank.bends.size()-2]-bend;
+	const float length = std::hypot(exit.x,exit.z);
+	if (length<.1f) return false;
+	const auto axis = exit*(1.f/length);
+	const auto to = bend-tank.patrol.position;
+	const float along = dot(to,axis);
+	const auto gap = to-axis*along;
+	const float across = std::hypot(gap.x,gap.z);
+	if (along>=roads.step || across>=lead) return false;
+	// Advance the steering point along the exit as the hull turns.
+	tank.patrol.target = bend+axis*std::min(length,(lead-across)*2);
+	return true;
+}
+
 void DrivingGrid::Steer(const Mission& m, Tank& tank, Vec3 previousTarget) const
 {
 	auto& path = tank.patrol;
@@ -302,6 +333,7 @@ void DrivingGrid::Steer(const Mission& m, Tank& tank, Vec3 previousTarget) const
 		});
 		if (wait) { path.target = from; return; }
 	}
+	if (RoundBend(m.tracks,tank)) return;
 	const auto& nearby = openings[Tile(from.z)*width+Tile(from.x)];
 	if (!nearby.empty() && Align(m,tank,previousTarget,nearby)) return;
 	const auto leg = path.target-from;
@@ -352,6 +384,7 @@ static bool FitChassis(const Mission& mission, const Tank& tank, const Chassis& 
 	const auto team = tank.team;
 	// Bounded retries handle corners. If the vehicle cannot fit while
 	// steering between two obstacles, retain the last valid pose.
+	Vec3 last{};
 	for (int pass=0;;++pass)
 	{
 		// Resolve the deepest contact first. A shallow hit on the end of
@@ -370,7 +403,17 @@ static bool FitChassis(const Mission& mission, const Tank& tank, const Chassis& 
 		EachVehicle(mission.driving,mission.map,tank,next,[&](const Tank& other){ CheckVehicle(hit,hull,next,other); });
 		if (!hit.depth) break;
 		if (pass==3) return false;
-		next = next+hit.normal*(hit.depth+.001f);
+		// In a wedge, resolving the second contact straight along its
+		// normal can undo the first. Slide along the first face, limiting
+		// the correction to 25 cm when the faces are nearly parallel.
+		const float depth = hit.depth+.001f;
+		const float cosine = dot(last,hit.normal);
+		const float sine2 = 1.f-cosine*cosine;
+		constexpr float maxSlide = .25f;
+		if (cosine<-.01f && sine2*maxSlide*maxSlide>depth*depth)
+			next = next+(hit.normal-last*cosine)*(depth/sine2);
+		else next = next+hit.normal*depth;
+		last = hit.normal;
 	}
 	return true;
 }

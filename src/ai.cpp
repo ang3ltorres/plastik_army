@@ -372,13 +372,18 @@ void Agent::Navigate(NavigationGrid& grid, Vec3 start, Vec3 destination, float s
 	// Walk straight chords across the field rather than turning every cell.
 	// Invalidate the next corner on construction or a changed formation order.
 	const auto offset = waypoint-start;
-	if (goal!=destination || version!=grid.version || simplegl::dot(offset,offset)<.56f ||
-		!grid.ClearSegment(start,waypoint,pass))
+	const bool changed = goal!=destination || version!=grid.version;
+	const bool reached = simplegl::dot(offset,offset)<.56f;
+	if (changed || reached || !grid.ClearSegment(start,waypoint,pass))
 	{
 		version = grid.version;
 		goal = destination;
-		waypoint = grid.Blocked(unsigned(grid.Index(start)),pass) ? grid.NearestOpen(start,pass) :
-			grid.Waypoint(start,goal,approach,pass);
+		if (!changed && reached && sidestep && grid.ClearSegment(start,*sidestep,pass))
+			waypoint = *sidestep;
+		else
+			waypoint = grid.Blocked(unsigned(grid.Index(start)),pass) ? grid.NearestOpen(start,pass) :
+				grid.Waypoint(start,goal,approach,pass);
+		sidestep.reset();
 	}
 	auto delta = waypoint-start;
 	delta.y = 0;

@@ -73,6 +73,7 @@ struct Agent
 	simplegl::Vec3 velocity{};
 	float cooldown = -1.f;
 	simplegl::Vec3 last_position{}, waypoint{}, goal{}, moving{};
+	std::optional<simplegl::Vec3> sidestep;
 	unsigned version{};
 	float facing{};
 	bool turning{};

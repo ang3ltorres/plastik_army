@@ -17,9 +17,73 @@ NavigationGrid::Mask Map::RoadMask(float clearance) const
 	return NavigationGrid::Mask(mask==chassisBits ? 1 : mask);
 }
 
+static NavigationGrid::Mask WidthMask(const Map& map, float clearance)
+{
+	unsigned mask = 0;
+	for (auto kind : groundVehicles)
+		if (clearance<map.halfWidth[unsigned(kind)]+.01f) mask |= ChassisBit(kind);
+	return NavigationGrid::Mask(mask);
+}
+
+// A diagonal wall can put the centre of a driveable turn between road
+// samples. Measure four small offsets only near bends. Each offset must
+// clear every piece of wall, including the opposite end of a narrow gap.
+struct CornerSpace
+{
+	unsigned cell;
+	float center = cellSize;
+	std::array<float,4> room{cellSize,cellSize,cellSize,cellSize};
+
+	void Measure(Vec3 outward, float distance, float shift)
+	{
+		center = std::min(center,distance);
+		// Project onto the nearest face or corner normal. This gives a
+		// conservative clearance even when a different face becomes closer.
+		const float scale = shift/std::max(distance,.001f);
+		const std::array delta{outward.x,-outward.x,outward.z,-outward.z};
+		for (unsigned i=0;i<room.size();++i)
+			room[i] = std::min(room[i],distance+scale*delta[i]);
+	}
+
+	float Clearance() const { return std::max(center,std::ranges::max(room)); }
+};
+
+// Temporary flag in the flood scratch mask. The flood queue maps cells
+// to probes until OpenLanes takes it back for the original turning masks.
+static constexpr unsigned bendCell = 1u<<15;
+static std::vector<CornerSpace> MarkBends(Mission& mission)
+{
+	auto& grid = mission.tracks;
+	std::vector<CornerSpace> bends;
+	// One full turning circle covers the entry, bend and exit.
+	const float span = 2*std::ranges::max(mission.map.turningRadius);
+	const Vec3 radius{span,0,span};
+	for (const auto& b : mission.buildings)
+	{
+		if (!b.health || b.type!=Structure::Wall || b.door) continue;
+		const auto links = mission.walls.Links(b.point);
+		const bool diagonal = links & 0xaa;
+		const bool corner = (links & 0x11) && (links & 0x44);
+		if (!diagonal && !corner) continue;
+		const int first = grid.Index(b.point-radius), last = grid.Index(b.point+radius);
+		for (int z=first/grid.width;z<=last/grid.width;++z)
+			for (int x=first%grid.width;x<=last%grid.width;++x)
+			{
+				const auto i = unsigned(z*grid.width+x);
+				// Never clear a terrain, prop, building or door restriction.
+				if (grid.visited[i] || grid.blocked[i]) continue;
+				grid.visited[i] = bendCell;
+				grid.queue[i] = unsigned(bends.size());
+				bends.push_back({i});
+			}
+	}
+	return bends;
+}
+
 // The navigation grid and the colliders use the same planar rectangle.
 // Round its corners by measuring distance to the nearest point on it.
-static void Stamp(Mission& m, Vec3 center, Vec3 across, float halfX, float halfZ)
+static void Stamp(Mission& m, Vec3 center, Vec3 across, float halfX, float halfZ,
+	std::span<CornerSpace> bends = {}, bool arm = false)
 {
 	auto& roads = m.tracks;
 	auto& foot = m.map.navigation;
@@ -38,13 +102,22 @@ static void Stamp(Mission& m, Vec3 center, Vec3 across, float halfX, float halfZ
 			const float dz = std::max(0.f,std::abs(across.x*d.z-across.z*d.x)-halfZ);
 			const float distance = std::sqrt(dx*dx+dz*dz);
 			if (distance<walk) foot.blocked[cell] = 1;
-			const auto turn = m.map.RoadMask(distance+roads.step*.25f);
+			// A sample past a corner or sandbag arm can be rounded in
+			// both axes. Keep the tighter margin along flat building faces.
+			const float margin = arm || (dx>0 && dz>0) ? roads.step/3 : roads.step/4;
+			const auto turn = m.map.RoadMask(distance+margin);
 			roads.blocked[cell] |= turn;
 			if (!turn) continue;
-			unsigned narrow = 0;
-			for (const auto kind : groundVehicles)
-				if (distance<m.map.halfWidth[unsigned(kind)]+.01f) narrow |= ChassisBit(kind);
-			roads.visited[cell] |= NavigationGrid::Mask(narrow);
+			if (roads.visited[cell]&bendCell)
+			{
+				const Vec3 along{-across.z,0,across.x};
+				const auto outward = across*std::copysign(dx,dot(d,across))+along*std::copysign(dz,dot(d,along));
+				bends[roads.queue[cell]].Measure(outward,distance,roads.step*.2f);
+				// Only a cap or diagonal can use an offset. Keep long parallel
+				// walls aligned with the straight lane controller.
+				if (arm && (dx>0 || (c>0 && s>0))) continue;
+			}
+			roads.visited[cell] |= WidthMask(m.map,distance);
 		}
 }
 
@@ -87,9 +160,9 @@ void Mission::PrepareRoads()
 		map.salvageBlocked[i] = routes[i]==std::numeric_limits<NavigationGrid::Distance>::max();
 }
 
-// Where the two shoulders close a lane, test width instead of turning
-// radius. Only open a straight crossing with a free cell on either end.
-static void OpenLanes(Mission& m)
+// A straight lane needs two open ends. Around a wall bend an incoming
+// lane can also meet a perpendicular exit that has space for this hull.
+static void OpenLanes(Mission& m, std::span<const CornerSpace> bends)
 {
 	auto& grid = m.tracks;
 	// Keep the original turning masks in flood scratch for the few
@@ -112,6 +185,16 @@ static void OpenLanes(Mission& m)
 		const auto left = solid(i-1), right = solid(i+1), top = solid(i-row), bottom = solid(i+row);
 		const auto x = candidates & top & bottom & ~(left | right);
 		const auto z = candidates & left & right & ~(top | bottom);
+		if ((grid.visited[i]&bendCell) && !(grid.blocked[i]&narrowRoad))
+		{
+			// At an exposed end take the extra step around the tip.
+			// Allow a sub-cell offset only inside a confined turn where
+			// every neighbouring sample is already short of turning room.
+			const auto confined = turns(i-1) & turns(i+1) & turns(i-row) & turns(i+row) & chassisBits;
+			auto corner = candidates & ~(left & right) & ~(top & bottom);
+			if (!confined) corner &= ~unsigned(WidthMask(m.map,bends[grid.queue[i]].center));
+			if (corner) open(i,corner);
+		}
 		if (!(x | z)) continue;
 		open(i,x | z);
 		m.driving.Add(DrivingGrid::Opening{grid.Position(int(i)),x,z});
@@ -160,27 +243,30 @@ void Mission::RefreshRoutes()
 		if (!building.health) continue;
 		driving.Add(unsigned(&building-buildings.data()),building);
 		if (building.door) RouteDoor(building);
-		else if (building.type==Structure::Wall)
-		{
-			UpdateWall(building);
-			// Stamp the actual sandbag arms, including diagonal bends.
-			const WallLayout shape(map.yard,building.point,building.wall);
-			for (unsigned i=0;i<shape.count;++i)
-			{
-				const auto& [pose,half] = shape.parts[i];
-				const auto& p = pose.values;
-				const auto center = building.point+Vec3{p[12],0,p[14]};
-				const auto length = std::sqrt(p[0]*p[0]+p[2]*p[2]);
-				Stamp(*this,center,{p[0]/length,0,p[2]/length},half.x*length,half.z);
-			}
-		}
+		else if (building.type==Structure::Wall) UpdateWall(building);
 		else if (building.type==Structure::Depot)
 		{
 			for (const auto& part : building.DepotParts()) Stamp(*this,part);
 		}
 		else Stamp(*this,building.footprint);
 	}
-	OpenLanes(*this);
+	auto bends = MarkBends(*this);
+	for (const auto& b : buildings)
+	{
+		if (!b.health || b.type!=Structure::Wall || b.door) continue;
+		const WallLayout shape(map.yard,b.point,b.wall);
+		for (unsigned i=0;i<shape.count;++i)
+		{
+			const auto& [pose,half] = shape.parts[i];
+			const auto& p = pose.values;
+			const auto center = b.point+Vec3{p[12],0,p[14]};
+			const auto length = std::sqrt(p[0]*p[0]+p[2]*p[2]);
+			Stamp(*this,center,{p[0]/length,0,p[2]/length},half.x*length,half.z,bends,i>0);
+		}
+	}
+	for (const auto& bend : bends)
+		tracks.visited[bend.cell] |= WidthMask(map,bend.Clearance());
+	OpenLanes(*this,bends);
 	RefreshWire();
 	++map.navigation.version;
 	++tracks.version;

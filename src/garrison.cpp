@@ -1,4 +1,5 @@
 #include "commander_plan.hpp"
+#include "logistics.hpp"
 
 #include <algorithm>
 #include <bit>
@@ -92,14 +93,13 @@ static UnitMask Assign(Mission& m, unsigned side, const Station& post, UnitMask 
 	const Vec3 right{-post.facing.z,0,post.facing.x};
 	const auto& depot = m.buildings[unsigned(post.depot)];
 	const auto ramp = depot.point+Front(depot.facing)*Passage::lane;
-	const auto along = Front(depot.facing+1);
 	// Take a step out of the truck lane on either side of the blender.
 	// Cover the factory flank first so the new guard does not cross
 	// the entire haul route to take the far post.
 	const bool factoryOnRight = dot(post.center-depot.point,right)>=0;
 	auto point = post.center+post.facing*12+right*(factoryOnRight!=second ? 9.f : -9.f);
 	const auto offset = dot(point-ramp,Front(depot.facing));
-	if (std::abs(offset)<7 && std::abs(dot(point-ramp,along))<19)
+	if (InDepotLane(depot,point))
 		point = point+Front(depot.facing)*((offset>=0 ? 8.f : -8.f)-offset);
 	const auto goal = m.Ground(point,u.tank!=nullptr,u.RoutePass());
 	if (u.order.goal!=goal || u.order.focus!=post.threat || u.order.structure>=0 || u.order.escort>=0)

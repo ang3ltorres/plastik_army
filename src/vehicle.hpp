@@ -156,6 +156,7 @@ public:
 	bool Worker() const { return Builder() || Collector(); }
 	unsigned RoutePass() const { return Airborne() ? Access(team) : VehicleAccess(team,kind); }
 	unsigned roadVersion{};
+	simplegl::Vec3 trafficSample{};
 	std::vector<simplegl::Vec3> bends;
 	bool Medic() const { return kind==VehicleKind::Medic; }
 	static constexpr float serviceRadius = 15;
