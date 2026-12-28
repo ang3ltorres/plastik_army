@@ -478,6 +478,15 @@ def fieldworks(art, output):
         scale = np.array(size)/(high-low)
         mesh.add('base',model,np.unique(model.group),lambda *p:(np.array(p)-origin)*scale)
         mesh.save(output/(name+'.glb'))
+    # Stretch two ribbons of the original wire texture between posts.
+    # Tilt the upper one to keep the silhouette from the overhead camera.
+    mesh = Mesh()
+    strip = mesh.parts['wire'][art.parents[2]/'effects/art/fx_barbwire.tga']
+    for y,tilt in ((.80,.08),(1.97,-.37)):
+        for i in range(4):
+            for u,v in ((0,0),(1,0),(1,1),(0,0),(1,1),(0,1)):
+                strip.append(((i+u)/4-.5,y+.64-v*1.28,tilt*(v-.5),0,-tilt,1,u,v))
+    mesh.save(output/'wire.glb',cutouts=True)
 
 
 def tents(art, output):

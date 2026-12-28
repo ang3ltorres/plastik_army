@@ -42,6 +42,7 @@ Prices, production times and original prerequisites come from the supplied PC ed
 | HQ | Resource depot | 500 | 0 | 30 |
 | HQ | Barracks | 300 | 0 | 15 |
 | HQ | Guard tower | 200 | 0 | 20 |
+| HQ | Barbed wire post | 50 | 0 | 5 |
 | Barracks | Upgrade HQ to level 2 | 400 | 0 | 40 |
 | HQ 2 | Garage | 400 | 0 | 15 |
 | HQ 2 | Anti-aircraft gun | 150 | 0 | 15 |
@@ -70,6 +71,12 @@ Prices, production times and original prerequisites come from the supplied PC ed
 | Super garage | Helicopter | 150 | 250 | 40 |
 
 Super factories keep their basic production lines. Helicopters can also launch from an airfield with an operational Super garage.
+
+## Barbed wire
+
+Select a bulldozer, press **Ctrl+L** and drag in any direction. Hold **Shift** to queue another stretch. Posts reuse corners, including paid posts still under construction. A finished post connects automatically to friendly posts and guard towers within four cells (16 m) along clear, reasonably level ground. Posts are solid. The strands stop enemy ground units while allowing the owner through. Shots and aircraft can cross. Take out a post to open a gap.
+
+The AI builds wire at guard towers after screening the approach with sandbags. It checks the truck route before ordering the post and keeps a reserve for another Grunt.
 
 ## Minelayer
 

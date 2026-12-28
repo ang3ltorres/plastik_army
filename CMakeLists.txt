@@ -44,6 +44,7 @@ add_executable(plastik_army
     src/economy.cpp
     src/buildings.cpp
     src/walls.cpp
+    src/wire.cpp
     src/doors.cpp
     src/door_model.cpp
     src/passage.cpp
@@ -118,6 +119,7 @@ set(models
     halftrack.glb dumdum.glb
     clinic.glb ammo_tent.glb wall.glb door.glb hq.glb hq2.glb hq3.glb turret.glb pillbox.glb
     guard_tower.glb radar.glb generator.glb barracks.glb garage.glb airfield.glb upgrades.glb
+    wirepost.glb wire.glb
     ordnance.glb mine.glb gluemine.glb tackmine.glb salvage.glb)
 list(TRANSFORM models PREPEND "models/")
 set(game_assets ${models}

@@ -207,6 +207,8 @@ void Game::DrawMission(const DrawContext& context)
 			DrawBuilding(context,map,plant.type,plant.point,TeamColor(Team(plant.side)),plant.facing,false,plant.gun,
 				m.AnimationTime(i,context.interpolation));
 	}
+	for (const auto& link : m.wires)
+		map.DrawWire(repeated,link.from,link.to,{228,232,218});
 	repeated.Flush();
 	// Show the addition growing only while its paid order is at the
 	// front. The base mold and its active passenger retain their own pose.
@@ -312,6 +314,24 @@ void Game::DrawPanel(const DrawContext& context)
 				if (!b.Ready() || b.type!=type || b.side!=int(plan.side)) continue;
 				const auto shape = previewWalls.Shape(b.point,b.facing);
 				if (shape!=b.wall) map.DrawWall(context,b.point,previewColor,shape,true);
+			}
+		}
+		else if (type==Structure::WirePost)
+		{
+			for (unsigned i=0;i<plan.sections;++i)
+			{
+				const auto p = plan.Section(map,i);
+				DrawBuilding(context,map,type,p,previewColor,facing,true);
+				if (i)
+				{
+					const auto from = plan.Section(map,i-1);
+					if (m.CanLink(from,p)) map.DrawWire(context,from,p,previewColor);
+				}
+				// Visualize how the proposed endpoints can extend the base.
+				if (i && i+1<plan.sections) continue;
+				for (const auto& b : m.buildings)
+					if (b.Ready() && unsigned(b.side)==plan.side && (b.type==type || b.type==Structure::Tower) &&
+						m.CanLink(p,b.point)) map.DrawWire(context,p,b.point,previewColor);
 			}
 		}
 		else if (type==Structure::Door) map.DrawDoor(context,plan.point,previewColor,plan.turns,0,false,true);
@@ -547,6 +567,7 @@ void Game::DrawPanel(const DrawContext& context)
 			if (reason) text(mid,579,reason,amber);
 			else if (debug.Building())
 				text(mid,579,debug.Card().type==Structure::Wall ? "Drag in any direction   /   Start on a wall to extend" :
+					debug.Card().type==Structure::WirePost ? "Drag a fence   /   Links to friendly posts and guard towers" :
 					debug.Card().type==Structure::Door ? "Fit a door on three straight friendly walls" :
 					"Left click to place   /   R rotate   /   Shift R reverse",gold);
 			else text(mid,579,"Left click on clear ground to spawn",gold);
@@ -674,6 +695,12 @@ void Game::DrawPanel(const DrawContext& context)
 					text(mid,539,buf,gold);
 				}
 			}
+			else if (placement==Placement::WirePost)
+			{
+				std::snprintf(buf,sizeof buf,"Drag wire   /   %u posts   /   %d PLASTIK   /   Links up to 16 m   /   Shift queue",
+					plan.sections,plan.Value());
+				text(mid,539,buf,valid ? lime : gold);
+			}
 			else if (placement==Placement::Wall)
 			{
 				if (anchor) text(mid,539,"Drag from this wall to extend   /   Shared cells are free",gold);
@@ -711,6 +738,8 @@ void Game::DrawPanel(const DrawContext& context)
 						b.gunner ? "Occupied" : order);
 					text(mid,539,buf,gold);
 				}
+				else if (b.type==Structure::WirePost)
+					text(mid,539,"Wire post   /   Links to posts and guard towers within 16 m   /   Allies pass",gold);
 				else if (b.type==Structure::Wall)
 					text(mid,539,"Wall   /   Select a bulldozer and press B to fit a door   /   Delete to breach",gold);
 				else if (b.door)

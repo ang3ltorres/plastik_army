@@ -8,6 +8,17 @@
 
 inline constexpr int cellSize = 4;
 
+// A wire run is derived from two standing structures. Only posts have
+// a price and health. The strands are rebuilt with the navigation masks.
+struct WireLink
+{
+	static constexpr float range = 4*cellSize;
+	simplegl::Vec3 from, to, center, axis;
+	float half;
+	unsigned side;
+	std::size_t body;
+};
+
 // Clockwise from east. Each bit is a connection to the centre of a
 // neighbouring cell. Opposite directions are always four bits apart.
 struct WallGrid

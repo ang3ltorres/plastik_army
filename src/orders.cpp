@@ -24,6 +24,8 @@ bool Command::Valid() const
 	case Action::Assist:
 	case Action::QueueAssist:
 	case Action::CancelSite: return arg>0;
+	case Action::QueueWire:
+	case Action::Wire:
 	case Action::QueueWall:
 	case Action::Wall:
 		return (arg || target) && arg>-WallGrid::maxWidth && arg<WallGrid::maxWidth &&
@@ -182,14 +184,18 @@ static void StrategicOrder(Game& game, int side, Command command)
 		m.Notify(m.Assign(unsigned(side),arg,command.selection,command.action==Action::QueueAssist) ?
 			"Construction assigned" : "Select a bulldozer with a route to this site");
 		break;
+	case Action::QueueWire:
+	case Action::Wire:
 	case Action::QueueWall:
 	case Action::Wall:
 	{
 		const auto end = point+simplegl::Vec3{float(arg*cellSize),0,float(command.target*cellSize)};
-		const auto job = m.PlanWall(unsigned(side),point,end);
-		if (m.Build(job,false,command.selection,command.action==Action::QueueWall))
-			m.Notify(std::to_string(job.sections)+" sandbag sections ordered");
-		else m.Notify("Wall needs clear cells, a bulldozer and PLASTIK");
+		const bool wire = command.action==Action::Wire || command.action==Action::QueueWire;
+		const auto job = wire ? m.PlanWire(unsigned(side),point,end) : m.PlanWall(unsigned(side),point,end);
+		const bool append = command.action==Action::QueueWall || command.action==Action::QueueWire;
+		if (m.Build(job,false,command.selection,append))
+			m.Notify(std::to_string(job.sections)+(wire ? " wire posts ordered" : " sandbag sections ordered"));
+		else m.Notify("Fence needs clear cells, a bulldozer and PLASTIK");
 		break;
 	}
 	case Action::QueueBuild:

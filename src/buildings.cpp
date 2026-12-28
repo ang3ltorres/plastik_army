@@ -289,7 +289,7 @@ bool Mission::Build(const Construction& job, bool preview, std::optional<UnitMas
 {
 	const auto type = job.type;
 	const auto sections = job.sections, team = job.side;
-	if (!sections || sections>unsigned(walls.width) || (type!=Structure::Wall && sections!=1)) return false;
+	if (!sections || sections>unsigned(walls.width) || (type!=Structure::Wall && type!=Structure::WirePost && sections!=1)) return false;
 	std::optional<DoorSite> retrofit;
 	if (type==Structure::Door)
 	{
@@ -664,6 +664,9 @@ void Mission::Activate(int index)
 	auto& building = buildings[unsigned(index)];
 	building.project = 0;
 	const auto type = building.type;
+	if (type==Structure::WirePost || (type==Structure::Tower && std::ranges::any_of(buildings,[&](const Building& b) {
+		return b.Ready() && b.side==building.side && b.type==Structure::WirePost;
+	}))) RefreshRoutes();
 	const auto side = unsigned(building.side);
 	const auto p = building.point;
 	auto& force = armies[side];
@@ -726,6 +729,7 @@ void Mission::RefreshRoutes()
 				if (d<trackRadius) tracks.blocked[cell]=1;
 			}
 	}
+	RefreshWire();
 	++map.navigation.version;
 	++tracks.version;
 	map.navigation.fields.clear();

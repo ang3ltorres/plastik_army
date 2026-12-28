@@ -11,6 +11,7 @@
 #include <string_view>
 #include <cstdlib>
 
+void ClickBlueprint(Game& game, Structure type);
 bool YardCheck(Game& game, std::string_view name);
 bool CommanderCheck(Game& game, std::string_view name);
 bool VisionCheck(Game& game, std::string_view name);
@@ -373,19 +374,11 @@ static void defenses(Game& game)
 	game.strategy.zoom = 75;
 	m.Deploy(0,{VehicleKind::Bulldozer},yard,yard);
 	auto& worker = m.roster[4];
-	int i=0;
 	for (auto type : {Structure::Turret,Structure::Tower,Structure::Pillbox})
 	{
 		game.SelectGroup(64,false);
 		assert(worker.selected && game.ActionCount()==int(std::size(buildMenu)));
-		int w,h;
-		SDL_GetWindowSize(game.window,&w,&h);
-		SDL_Event e{};
-		e.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
-		e.button.button = SDL_BUTTON_LEFT;
-		e.button.x = float(w)*((.5f+float(i++))/6);
-		e.button.y = float(h)*.96f;
-		game.MissionEvent(e);
+		ClickBlueprint(game,type);
 		assert(game.PlacementType()==type && Cells(type)==2);
 		game.mouse = game.Project(site);
 		assert(m.Build(0,site,type,true));
@@ -2114,7 +2107,7 @@ static void PrintArmy(const Mission& m, unsigned side, bool csv, std::vector<Dep
 		return d.x*d.x+d.z*d.z>75*75;
 	};
 	int defenses = 0, walls = 0, doors = 0, busy = 0, trucks = 0, halftracks = 0, robots = 0, scorch = 0, aircraft = 0;
-	int operators = 0, troopers = 0;
+	int operators = 0, troopers = 0, posts = 0;
 	for (const auto& site : army.sites)
 	{
 		if (!site.built) continue;
@@ -2153,6 +2146,7 @@ static void PrintArmy(const Mission& m, unsigned side, bool csv, std::vector<Dep
 		defenses += Defense(b.type)!=nullptr;
 		walls += b.type==Structure::Wall;
 		doors += b.type==Structure::Door;
+		posts += b.type==Structure::WirePost;
 	}
 	for (const auto& u : std::span(m.roster).subspan(side*Mission::teamSize,Mission::teamSize))
 	{
@@ -2177,14 +2171,15 @@ static void PrintArmy(const Mission& m, unsigned side, bool csv, std::vector<Dep
 	{
 		const auto& bot = m.commanders[side];
 		std::printf("%d,%u,%d,%d,%d,%d,%d,%d,%d,%d,%u,%u,%u,%u,%u,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,"
-			"%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%zu\n",
+			"%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%zu,%d,%zu\n",
 			m.ticks,side,army.eliminated,army.strength,army.trained,army.plastik,army.delivered,army.trips,army.kills,health,
 			lines[0],upgrades[0],lines[1],upgrades[1],lines[2],busy,defenses,trucks,halftracks,robots,scorch,aircraft,walls,doors,
 			army.depotsBuilt,army.builders,army.recycled,bot.raid.units.Count(),bot.raid.start,outposts,remote,
 			bot.raid.units ? bot.rally.road : -1,int(bot.rally.Active(m.ticks)),int(bot.watch.Holding(m.ticks)),
 			fieldGuns,fieldLines,training,supplies,
 			coverage.working,coverage.armed,coverage.walled,coverage.staffed,coverage.combined,bot.raid.strikers.Count(),
-			radars,forwardRadars,hq.built ? hq.level : 0,army.energy,army.deliveredEnergy,army.spentEnergy,operators,troopers,army.calls.size());
+			radars,forwardRadars,hq.built ? hq.level : 0,army.energy,army.deliveredEnergy,army.spentEnergy,operators,troopers,army.calls.size(),posts,
+			std::size_t(std::ranges::count(m.wires,side,&WireLink::side)));
 		return;
 	}
 	std::printf("  team %u%s  units %d  trained %d  PLASTIK %d  trips %d  KO %d  HQ %d  "
@@ -2343,7 +2338,7 @@ int main(int argc, char** argv)
 		"garages,super_garages,airfields,busy,defenses,trucks,halftracks,dumdums,scorch,aircraft,walls,doors,"
 		"depots,dozers,recycled,attackers,enemy,outposts,remote,road,regroup,guard,"
 		"outpost_guards,forward_lines,forward_training,forward_supply,"
-		"working_posts,armed_posts,walled_posts,staffed_posts,combined_posts,strikers,radars,forward_radars,hq_level,energy,energy_delivered,energy_spent,operators,paratroopers,calls");
+		"working_posts,armed_posts,walled_posts,staffed_posts,combined_posts,strikers,radars,forward_radars,hq_level,energy,energy_delivered,energy_spent,operators,paratroopers,calls,wire_posts,wire_links");
 	else std::printf("Simulating %s\n",difficulties[difficulty]);
 	// A laboratory cutoff exposes stalemates without ever declaring a winner.
 	const int minutes = argc>5 ? std::clamp(std::atoi(argv[5]),1,240) : 40;

@@ -52,6 +52,8 @@ Select trucks with **8** and right-click a source. A battery gives energy, a wat
 
 To give your troops a way through a wall, select a dozer and use **L** to drag a line. Once it is built, press **B** and click the middle of three aligned sections. The door costs 50 PLASTIK and opens automatically for your team, including vehicles.
 
+With a dozer selected, press **Ctrl+L** and drag to lay barbed wire. A post costs 50 PLASTIK and links to friendly posts or guard towers within 16 m. Your team can pass through the wire. To break an enemy fence, shoot a post.
+
 Select a bulldozer and press **K** for a radar tower. Its cyan circle on the minimap previews the 125 m sight radius. It requires HQ level 2, costs 200 PLASTIK and 150 energy and has 50 HP. Protect it with a guard tower or troops.
 
 In command view, ground outside your team’s sight turns black on the battlefield and minimap. Direct control keeps the light blue sky and fog. Ground disappears from both views as soon as the last friendly spotter leaves. Both you and the AI need current sight to see enemies and their shots. A Sniper can spot an enemy from 89 m away. Leave a scout in place while your squad approaches, or send a plane ahead. Selecting a dump truck marks previously spotted resources on the minimap with hollow squares. [Sight and scouting](docs/GAME_DESIGN.md#fog-of-war) explains the ranges.

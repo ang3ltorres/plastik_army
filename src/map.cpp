@@ -115,6 +115,9 @@ Map::Map(simplegl::Renderer3D& renderer, const AssetPaths& assets, Battlefield l
 	LoadDoor(renderer,assets.models+"door.glb");
 	load(Structure::Tower,"guard_tower.glb");
 	load(Structure::Radar,"radar.glb");
+	load(Structure::WirePost,"wirepost.glb");
+	wire = renderer.create_mesh(simplegl::load_gltf((assets.models+"wire.glb").c_str(),
+		{.load_normals=true,.load_textures=true}));
 	load(Structure::Pillbox,"pillbox.glb");
 	load(Structure::Turret,"turret.glb");
 	load(Structure::Depot,"generator.glb");

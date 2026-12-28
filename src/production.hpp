@@ -21,7 +21,7 @@ inline constexpr BuildCard buildMenu[]{
 	{"N Barracks",8,Structure::Barracks}, {"F Repair",repairButton},
 	{"U AA gun",9,Structure::Turret}, {"I Tower",11,Structure::Tower},
 	{"O Pillbox",12,Structure::Pillbox}, {"L Wall",13,Structure::Wall}, {"B Door",17,Structure::Door},
-	{"K Radar",18,Structure::Radar}, {"Tab Drive",5}
+	{"K Radar",18,Structure::Radar}, {"Ctrl L Wire",19,Structure::WirePost}, {"Tab Drive",5}
 };
 
 struct ProductionCard

@@ -986,3 +986,13 @@ Nine seeded four-AI runs across the three maps, with a limit of 25 simulated min
 ### Minelayer production
 
 Added the two remaining traps in the supplied skirmish configuration, with the local glue bottle and thumbtack art. Both use the existing placement cooldown, detection and disarm process. Ground units shed glue over 15 seconds. A sweeper can prevent activation on the same tick. The special trap test checks the two resource balances, fire restrictions, possession, slowing, target filters and sweeper clearance. Checked all three models and the glue effect in a muted GLES session. Thirty-three price and timer entries match the original data.
+
+### Barbed wire defenses
+
+Added drag placement and queued corners for the 50 P, five-second wire posts. Strands use a pair of textured strips, Jolt pass groups and team-specific infantry and vehicle routing. Unchanged links keep their collider when another building changes. The tower planner can fence an exposed flank after protecting its front and checking the hauler routes. Fitted the expanded troop and structure lists above the debug bank buttons.
+
+The crossing drill drives allied and enemy vehicles, moves two Jolt soldiers, shoots through a span and destroys the middle post. Checked the placement ghost, close-up wire, tower joins and debug cards in GLES. Eight peers completed 3,601 Test Range ticks with a remote queued fence, thumbtacks, radar and radio drop. Protocol 0x434e5149.
+
+Nine four-team runs across all maps and five difficulties reached HQ 3 on 34 of 36 teams. Thirty-five armies built a working fence and 30 fielded a Super garage. Five matches finished within 35 simulated minutes. All runs retained both resources in the ledger, including consumed energy.
+
+Replayed the four long matches through to a win. The longest took 259,526 ticks on Test Range. Updated the click tests to locate blueprint cards by type after the palette grew, and the two forward depot drills to verify the extra flank posts before driving a loaded truck back. The two click cases and both outpost cases passed on rerun.

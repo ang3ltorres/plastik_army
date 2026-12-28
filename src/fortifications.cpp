@@ -198,10 +198,51 @@ static bool Screen(Mission& m, const Building& gun, int spare, bool underAttack,
 	return length>3 && build(3,2,10);
 }
 
+// A sandbag screen stops incoming rounds but leaves the tower's sides
+// exposed. Wire slows a rush around that corner without masking the gun.
+static bool WireFlank(Mission& m, const Building& tower, int spare, std::optional<UnitMask> crew)
+{
+	const auto side = unsigned(tower.side);
+	if (spare<Cost(Structure::WirePost)+Spec(Rank::Grunt).price) return false;
+	const auto facing = Approach(m,tower);
+	const auto front = Front(facing), right = Front(facing+1);
+	const bool outer = dot(tower.point-m.map.Home(side),right)>0;
+	bool screen = false;
+	unsigned covered = 0;
+	for (const auto& b : m.buildings)
+	{
+		if (!b.Ready() || b.side!=tower.side) continue;
+		const auto d = b.point-tower.point;
+		if (b.type==Structure::Wall && dot(d,front)>=6 && GroundDistance(b.point,tower.point)<=20) screen = true;
+		if (b.type==Structure::WirePost && GroundDistance(b.point,tower.point)<=WireLink::range)
+			covered |= dot(d,right)>0 ? 1u : 2u;
+	}
+	if (!screen || covered==3 || (covered && spare<Cost(Structure::Tower))) return false;
+	for (const auto& [id,job] : m.projects)
+		if (job.side==side && job.type==Structure::WirePost &&
+			GroundDistance(job.point,tower.point)<=WireLink::range) return false;
+
+	// Extend outwards first. The extra post itself is solid for both
+	// armies, so approve it only if the normal truck routes survive.
+	for (bool flank : {outer,!outer})
+	{
+		if (covered & (flank ? 1u : 2u)) continue;
+		const auto across = right*(flank ? 1.f : -1.f);
+		for (const auto offset : {across*14+front*2,across*14-front*2,across*10+front*6})
+		{
+			const auto at = m.map.yard.Surface(tower.point+offset);
+			const Construction job{Structure::WirePost,at,0,0,1,side};
+			if (m.CanLink(tower.point,at) && SuitableSite(m,job) && PreservesAccess(m,job) && m.Build(job,false,crew)) return true;
+		}
+	}
+	return false;
+}
+
 bool Fortify(Mission& m, const Building& gun, int spare, bool underAttack,
 	std::optional<UnitMask> crew)
 {
 	if (Screen(m,gun,spare,underAttack,crew,false)) return true;
+	if (gun.type==Structure::Tower) return WireFlank(m,gun,spare,crew);
 	// A prosperous base can bracket its low gun or use the other corner
 	// if the outer one is blocked. Leave the center clear in either case.
 	return gun.type==Structure::Pillbox && !underAttack && spare>=120 &&

@@ -150,7 +150,7 @@ void Game::DrawMinimap(bool collecting, std::optional<Vec3> radar)
 	for (const auto& b : mission.buildings)
 	{
 		if (!b.health || !mission.InView(b.point)) continue;
-		marker(b.point,b.type==Structure::HQ ? 4 : b.type==Structure::Wall ? 1 : 2.4f,hudTeams[unsigned(b.side)]);
+		marker(b.point,b.type==Structure::HQ ? 4 : (b.type==Structure::Wall || b.type==Structure::WirePost) ? 1 : 2.4f,hudTeams[unsigned(b.side)]);
 		if (b.type==Structure::HQ) marker(b.point,1,white);
 	}
 	for (const auto& u : mission.roster)

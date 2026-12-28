@@ -393,13 +393,20 @@ const ProductionSite* Game::PickSite(Vec2 cursor) const
 Construction Game::WallPlan(Vec3 end) const
 {
 	const unsigned side = debug.Building() ? debug.side : mission.Side();
+	const auto type = debug.Building() ? debug.Card().type : PlacementType();
+	if (type==Structure::WirePost)
+	{
+		auto job = mission.PlanWire(side,wallStart.value_or(end),end);
+		if (!wallStart || *wallStart==Snap(end,type)) job.turns = rotation;
+		return job;
+	}
 	return mission.PlanWall(side,wallStart.value_or(end),end,rotation);
 }
 
 Construction Game::PlacementPlan(Vec3 point) const
 {
 	const auto type = debug.Building() ? debug.Card().type : PlacementType();
-	if (type==Structure::Wall) return WallPlan(point);
+	if (type==Structure::Wall || type==Structure::WirePost) return WallPlan(point);
 	if (type==Structure::Door)
 	{
 		const unsigned side = debug.Building() ? debug.side : mission.Side();
@@ -442,7 +449,8 @@ void Game::DebugClick(bool pressed, bool right)
 	if (onGround)
 	{
 		const auto point = Unproject(mouse);
-		if (debug.Building() && debug.Card().type==Structure::Wall) wallStart = Snap(point,Structure::Wall);
+		if (debug.Building() && (debug.Card().type==Structure::Wall || debug.Card().type==Structure::WirePost))
+			wallStart = Snap(point,debug.Card().type);
 		else DebugSpawn(point);
 		return;
 	}
@@ -515,6 +523,7 @@ void Game::CommandAction(int button)
 	case 13: placement = Placement::Wall; break;
 	case 17: placement = Placement::Door; break;
 	case 18: placement = Placement::Radar; break;
+	case 19: placement = Placement::WirePost; break;
 	case 10:
 		SelectGroup(64,false);
 		if (!mission.armies[mission.Side()].builders) mission.Notify("Select HQ and train a bulldozer");
@@ -712,7 +721,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 			strategy.Clamp();
 		}
 		break;
-	case SDL_SCANCODE_L: CommandAction(13); break;
+	case SDL_SCANCODE_L: CommandAction(mods & SDL_KMOD_CTRL ? 19 : 13); break;
 	case SDL_SCANCODE_B: CommandAction(17); break;
 	case SDL_SCANCODE_M:
 		strategy.Stop();
@@ -867,7 +876,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 	if (strategy.drag!=Drag::None || strategy.rightDown) return true;
 	mouse = right ? strategy.rightStart : cursor;
 	const bool activate = click || right;
-	if (placement==Placement::Wall && wallStart)
+	if ((placement==Placement::Wall || placement==Placement::WirePost) && wallStart)
 	{
 		if (right)
 		{
@@ -880,13 +889,13 @@ bool Game::MissionEvent(const SDL_Event& event)
 			if (mouse.y>=57 && mouse.y<536)
 			{
 				const auto start = *wallStart;
-				const auto end = Snap(Unproject(mouse),Structure::Wall);
+				const auto end = Snap(Unproject(mouse),PlacementType());
 				const auto delta = end-start;
 				const auto plan = WallPlan(end);
 				if (!m.Build(plan,true))
 				{
-					m.Notify(plan.sections ? "Wall needs clear cells, a bulldozer and PLASTIK" :
-						"Drag to extend the wall");
+					m.Notify(plan.sections ? "Check cells, sight, bulldozer and PLASTIK" :
+						"Drag to extend the line");
 					wallStart.reset();
 					return true;
 				}
@@ -894,7 +903,9 @@ bool Game::MissionEvent(const SDL_Event& event)
 				// Reconstruct the route on the authoritative tick. Another
 				// player may already have paid for an endpoint by then.
 				if (delta==Vec3{})
-					Submit({append ? Action::QueueBuild : Action::Build,int(Structure::Wall),int(rotation),0,start.x,start.z});
+					Submit({append ? Action::QueueBuild : Action::Build,int(PlacementType()),int(rotation),0,start.x,start.z});
+				else if (placement==Placement::WirePost)
+					Submit({append ? Action::QueueWire : Action::Wire,int(delta.x)/cellSize,int(delta.z)/cellSize,0,start.x,start.z});
 				else
 					Submit({append ? Action::QueueWall : Action::Wall,int(delta.x)/cellSize,int(delta.z)/cellSize,0,start.x,start.z});
 				if (!append) placement = Placement::None;
@@ -1010,9 +1021,9 @@ bool Game::MissionEvent(const SDL_Event& event)
 		if (event.button.button == SDL_BUTTON_LEFT)
 		{
 			const auto point = placement==Placement::Door ? PlacementPlan(Unproject(mouse)).point : Unproject(mouse);
-			if (placement==Placement::Wall)
+			if (placement==Placement::Wall || placement==Placement::WirePost)
 			{
-				wallStart = Snap(point,Structure::Wall);
+				wallStart = Snap(point,PlacementType());
 				return true;
 			}
 			const auto type = PlacementType();

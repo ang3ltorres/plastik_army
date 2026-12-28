@@ -44,6 +44,7 @@ constexpr Blueprint BlueprintFor(Structure type)
 	case Structure::AmmoTent: return {100, 25,10,1};
 	case Structure::Clinic:   return {150, 50,15,1};
 	case Structure::Radar:    return {200,150,20,2};
+	case Structure::WirePost: return { 50,  0, 5,1};
 	case Structure::Airfield: return {350,150,25,3};
 	}
 	return {};
@@ -59,6 +60,7 @@ constexpr int Cells(Structure type)
 {
 	switch (type)
 	{
+	case Structure::WirePost:
 	case Structure::Radar:
 	case Structure::AmmoTent:
 	case Structure::Door: // Each of its three original cells stays reserved.
@@ -129,6 +131,7 @@ struct Building
 	bool Production() const { return type>=Structure::Garage; }
 	int MaxHealth() const
 	{
+		if (type==Structure::WirePost) return 20;
 		if (type==Structure::Radar) return 50;
 		if (type==Structure::Wall) return 32;
 		if (type==Structure::Door) return Cost(type)+3*Cost(Structure::Wall);
@@ -137,6 +140,7 @@ struct Building
 	}
 	float Radius() const
 	{
+		if (type==Structure::WirePost) return 1.05f;
 		if (type==Structure::Radar) return 1.26f;
 		if (type==Structure::Wall) return 2.04f;
 		if (type==Structure::Door) return Door::span*Door::Stretch(facing);
@@ -147,6 +151,7 @@ struct Building
 	float TrackRadius() const { return Radius()+.9f+4; }
 	float Height() const
 	{
+		if (type==Structure::WirePost) return 3.95f;
 		if (type==Structure::Radar) return 8.25f;
 		if (type==Structure::Clinic) return 3.6f;
 		if (type==Structure::AmmoTent) return 2.5f;
@@ -487,6 +492,10 @@ struct Mission
 	void RouteDoor(const Building& building);
 	WallGrid PlannedWalls() const;
 	void UpdateWall(Building& wall);
+	std::vector<WireLink> wires;
+	void RefreshWire();
+	Construction PlanWire(unsigned side, simplegl::Vec3 start, simplegl::Vec3 end) const;
+	bool CanLink(simplegl::Vec3 start, simplegl::Vec3 end) const;
 	Construction PlanWall(unsigned side, simplegl::Vec3 start, simplegl::Vec3 end, unsigned rotation = 0) const;
 	int nextProject = 1;
 	UnitMask Builders(unsigned side, std::optional<UnitMask> mask,

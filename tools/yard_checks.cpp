@@ -230,12 +230,31 @@ static void Chart(Game& game)
 	assert(!game.ChartVisible());
 }
 
-static void DragWall(Game& game, Vec3 start, Vec3 end, bool append=false)
+// Send an actual SDL click. The palette wraps when new buildings are
+// added or when several factories combine their production cards.
+void ClickBlueprint(Game& game, Structure type)
+{
+	const auto* card = std::ranges::find(buildMenu,type,&BuildCard::type);
+	assert(card!=std::end(buildMenu));
+	const auto box = ActionBox(game.ActionCount(),int(card-buildMenu),game.Width());
+	int w,h;
+	SDL_GetWindowSize(game.window,&w,&h);
+	SDL_Event click{};
+	click.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+	click.button.button = SDL_BUTTON_LEFT;
+	click.button.x = (box.x+box.width/2)*float(w)/game.Width();
+	click.button.y = (box.y+box.height/2)*float(h)/640;
+	game.MissionEvent(click);
+	assert(game.PlacementType()==type);
+}
+
+static void DragWall(Game& game, Vec3 start, Vec3 end, bool append=false, bool wire=false)
 {
 	SDL_Event key{.type=SDL_EVENT_KEY_DOWN};
 	key.key.scancode = SDL_SCANCODE_L;
+	if (wire) key.key.mod = SDL_KMOD_LCTRL;
 	game.MissionEvent(key);
-	assert(game.placement==Game::Placement::Wall);
+	assert(game.placement==(wire ? Game::Placement::WirePost : Game::Placement::Wall));
 	int w,h;
 	SDL_GetWindowSize(game.window,&w,&h);
 	const auto mods = SDL_GetModState();
@@ -251,6 +270,98 @@ static void DragWall(Game& game, Vec3 start, Vec3 end, bool append=false)
 		game.MissionEvent(e);
 	}
 	SDL_SetModState(mods);
+}
+
+static void Wires(Game& game)
+{
+	auto& m = game.mission;
+	auto& map = game.map;
+	m.participants = 15;
+	for (auto& body : map.tanks) body.actor->haul.automatic = false;
+	const Vec3 start{-14,0,106}, corner{18,0,106}, end{18,0,90};
+	for (int x=-10;x<=10;++x)
+		for (int z=-10;z<=10;++z)
+		{
+			const auto other = start+Vec3{float(x*cellSize),0,float(z*cellSize)};
+			const auto a = m.PlanWire(0,start,other), b = m.PlanWire(0,other,start);
+			assert(a.sections==b.sections && a.sections>0);
+			for (unsigned i=0;i<a.sections;++i)
+			{
+				assert(a.Section(map,i)==b.Section(map,b.sections-i-1));
+				if (!i) continue;
+				const auto d = a.Section(map,i)-a.Section(map,i-1);
+				assert(std::hypot(d.x,d.z)<=WireLink::range && std::hypot(d.x,d.z)>=cellSize);
+			}
+		}
+	Plastik balance(m);
+	auto& worker = TrainBuilder(game);
+	game.strategy.center = {2,0,102};
+	game.strategy.zoom = game.strategy.targetZoom = 60;
+	game.strategy.Clamp();
+	const int budget = m.armies[0].plastik;
+	const auto before = m.buildings.size();
+	ClickBlueprint(game,Structure::WirePost);
+	game.placement = Game::Placement::None;
+	DragWall(game,start,corner,false,true);
+	DragWall(game,corner,end,true,true);
+	assert(worker.work && worker.buildQueue.size()==1);
+	assert(m.projects.at(worker.work).sections==3 && m.projects.at(worker.buildQueue.front()).sections==1);
+	assert(!m.PlanWire(0,end,corner).sections && m.armies[0].plastik==budget-4*Cost(Structure::WirePost));
+	for (int i=0;worker.work && i<4200;++i)
+	{
+		Step(game,1);
+		balance.Check(m);
+	}
+	assert(!worker.work && m.buildings.size()==before+4 && m.wires.size()==3);
+	assert(!m.PlanWire(0,corner,start).sections);
+	game.Draw();
+	const auto body = m.wires.front().body;
+	m.RefreshRoutes();
+	assert(m.wires.front().body==body);
+	const auto p = map.yard.Surface({-6,0,106});
+	const auto a = p-Vec3{0,0,9}, b = p+Vec3{0,0,9};
+	for (auto* grid : {&map.navigation,&m.tracks})
+	{
+		assert(grid->ClearSegment(a,b,Access(Team::Green)));
+		assert(!grid->ClearSegment(a,b,Access(Team::Tan)));
+	}
+	// Strands stop enemy movement, not shots, allies or aircraft.
+	std::optional<std::size_t> hit;
+	(void)map.physics.cast_ray(p+Vec3{0,1,2},{0,0,-4},&hit);
+	assert(!hit);
+	auto& ally = m.roster[1];
+	auto& enemy = m.roster[Mission::teamSize+1];
+	ally.soldier->character.respawn(p+Vec3{1,0,3});
+	enemy.soldier->character.respawn(p+Vec3{-1,0,3});
+	for (int i=0;i<90;++i)
+	{
+		ally.soldier->character.move({0,0,-4});
+		enemy.soldier->character.move({0,0,-4});
+		map.physics.step();
+	}
+	assert(ally.Position().z<p.z-2 && enemy.Position().z>p.z);
+	ally.soldier->character.respawn(map.Home(0));
+	enemy.soldier->character.respawn(map.Home(1));
+	auto drive = [&](Tank& truck) {
+		truck.patrol.position = truck.patrol.previous = a;
+		truck.patrol.heading = 0;
+		for (int i=0;i<110;++i) m.driving.Drive(m,truck,Player::ForwardKey,1.f/60);
+		const float z = truck.patrol.position.z;
+		truck.patrol.position = truck.patrol.previous = map.Home(unsigned(truck.team));
+		return z;
+	};
+	assert(drive(*worker.tank)>p.z+2);
+	auto& truck = *m.roster[Mission::teamSize+3].tank;
+	assert(drive(truck)<p.z);
+	m.DamageBuilding(before+1,1000);
+	assert(m.wires.size()==1 && m.tracks.ClearSegment(a,b,Access(Team::Tan)));
+	assert(drive(truck)>p.z+2);
+	balance.Check(m);
+	m.Construct(1,Structure::Tower,{-28,0,104},0);
+	assert(m.wires.size()==1);
+	m.Construct(0,Structure::Tower,{-16,0,92},0);
+	assert(m.wires.size()==2);
+	game.Draw();
 }
 
 static void Walls(Game& game)
@@ -730,17 +841,7 @@ static void Radar(Game& game)
 	game.MissionEvent(key);
 	assert(game.placement==Game::Placement::Radar && game.PlacementType()==type);
 	game.placement = Game::Placement::None;
-	const auto* card = std::ranges::find(buildMenu,type,&BuildCard::type);
-	assert(card!=std::end(buildMenu));
-	const auto box = ActionBox(game.ActionCount(),int(card-buildMenu),game.Width());
-	int w,h;
-	SDL_GetWindowSize(game.window,&w,&h);
-	SDL_Event click{};
-	click.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
-	click.button.button = SDL_BUTTON_LEFT;
-	click.button.x = (box.x+box.width/2)*float(w)/game.Width();
-	click.button.y = (box.y+box.height/2)*float(h)/640;
-	game.MissionEvent(click);
+	ClickBlueprint(game,type);
 	assert(game.placement==Game::Placement::Radar && game.ChartVisible());
 	game.mouse = game.Project(site);
 	game.Draw();
@@ -791,14 +892,7 @@ static void Tents(Game& game)
 	game.MissionEvent(key);
 	assert(game.placement==Game::Placement::AmmoTent && Cells(game.PlacementType())==1);
 	game.placement = Game::Placement::None;
-	int w,h;
-	SDL_GetWindowSize(game.window,&w,&h);
-	SDL_Event button{};
-	button.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
-	button.button.button = SDL_BUTTON_LEFT;
-	button.button.x = float(w)*2.5f/6;
-	button.button.y = float(h)*.91f;
-	game.MissionEvent(button);
+	ClickBlueprint(game,Structure::AmmoTent);
 	assert(game.placement==Game::Placement::AmmoTent);
 	game.mouse = game.Project(site);
 	game.Draw();
@@ -4712,6 +4806,23 @@ static void TowerCover(Game& game)
 	}
 	finish();
 	for (unsigned side=0;side<4;++side) assert(m.walls.Friendly(breach[side],side));
+
+	// Once the frontal screen is repaired, the same crew can wire an
+	// exposed flank. The post must actually connect after construction.
+	m.participants = 0;
+	for (unsigned side=0;side<4;++side)
+	{
+		const auto& gun = m.buildings[tower[side]];
+		assert(!Fortify(m,gun,Cost(Structure::WirePost),false));
+		if (!Fortify(m,gun,250,false)) continue;
+		const auto& job = m.projects.rbegin()->second;
+		assert(job.type==Structure::WirePost && m.CanLink(gun.point,job.point));
+		assert(!Fortify(m,gun,250,false));
+	}
+	const auto placed = m.projects.size();
+	assert(placed>=2);
+	finish();
+	assert(m.wires.size()==placed);
 }
 
 // Isolate the last investment of a well-equipped base. Give the planner
@@ -5424,6 +5535,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="pursuit") Pursuit(game);
 	else if (name=="routes") Routes(game);
 	else if (name=="minimap") Chart(game);
+	else if (name=="wires") Wires(game);
 	else if (name=="walls") Walls(game);
 	else if (name=="joins") Joins(game);
 	else if (name=="doors") Doors(game);

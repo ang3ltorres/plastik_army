@@ -266,7 +266,18 @@ static void ForwardBase(Game& game, bool wrecks)
 	for (int t=0;t<3600 && !m.projects.empty();++t) step();
 	assert(m.projects.empty());
 	for (auto cell : path) assert(m.walls.Friendly(cell,0));
-	assert(!expand(350));
+	// Wire can now protect each exposed flank after the wall is finished.
+	// No duplicate posts, even when both dozers are available.
+	unsigned posts = 0;
+	while (expand(350))
+	{
+		assert(posts<2 && m.projects.size()==1 && !backup.work);
+		assert(m.projects.begin()->second.type==Structure::WirePost && !expand(350));
+		for (int t=0;t<2400 && !m.projects.empty();++t) step();
+		assert(m.projects.empty() && m.buildings.back().type==Structure::WirePost);
+		++posts;
+	}
+	assert(posts && m.wires.size()==posts);
 	const auto ramp = DepotLane(m.tracks,m.map.navigation,m.buildings[depot],m.map.Home(0));
 	assert(ramp && ramp->entry!=ramp->exit);
 	m.Dispatch(0,1ULL<<3,0,-1);

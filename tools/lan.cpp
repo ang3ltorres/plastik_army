@@ -553,6 +553,8 @@ int main(int argc,char** argv)
 		m.armies[3].Site(Facility::HQ).level = 3;
 		const auto point = m.Ground(game.map.Home(3)*.88f);
 		assert(m.Deploy(3,{.rank=Rank::Radio},point,point));
+		const auto minefield = m.Ground(game.map.Home(2)*.72f,true);
+		assert(m.Deploy(2,{VehicleKind::Jeep},minefield,minefield));
 		for (int i=4;i<Mission::teamSize;++i)
 		{
 			const auto at = m.Ground(game.map.Home(1)*.35f+simplegl::Vec3{float(i%12)*3,0,float(i/12)*3});
@@ -638,6 +640,8 @@ int main(int argc,char** argv)
 						game.Submit({Action::LaunchCall,int(RadioPower::Paratroopers),id,{},at.x,at.z});
 					}
 				}
+				if (m.localSlot==2 && m.ticks==60)
+					game.Submit({Action::Plant,int(Trap::Tacks),0,UnitMask::One(4)});
 				if (m.localSlot==2 && m.ticks==20)
 					game.Submit({Action::Train,int(VehicleKind::Bulldozer),int(m.armies[2].Headquarters().building)});
 				if (m.localSlot==2 && m.ticks==1500)
@@ -646,6 +650,16 @@ int main(int argc,char** argv)
 					const auto point = game.map.Home(2)+Front(game.map.Facing(2,0))*20;
 					assert(m.Build(2,point,Structure::Radar,true));
 					game.Submit({Action::Build,int(Structure::Radar),0,0,point.x,point.z});
+				}
+				if (m.localSlot==2 && m.ticks==1690)
+				{
+					game.SelectGroup(64,false);
+					const auto at = game.map.Home(2)+Front(game.map.Facing(2,0))*28;
+					const auto start = Snap(at,Structure::WirePost);
+					const auto delta = Front(game.map.Facing(2,1))*16;
+					const auto job = m.PlanWire(2,start,start+delta);
+					assert(job.sections==2 && m.Build(job,true));
+					game.Submit({Action::QueueWire,int(delta.x)/cellSize,int(delta.z)/cellSize,0,start.x,start.z});
 				}
 				if (m.ticks==120 && m.localSlot<4)
 				{
@@ -672,8 +686,11 @@ int main(int argc,char** argv)
 		assert(std::ranges::count_if(m.roster,[](const SquadMember& u) {
 			return u.Alive() && u.Actor().rank==Rank::Paratrooper;
 		})==5);
-		const auto& radar = m.buildings.back();
-		assert(radar.side==2 && radar.type==Structure::Radar && radar.Ready());
+		assert(m.mines.size()==1 && m.mines[0].kind==Trap::Tacks && m.mines[0].side==2);
+		assert(m.wires.size()==1 && m.wires[0].side==2);
+		assert(std::ranges::any_of(m.buildings,[](const Building& b) {
+			return b.side==2 && b.type==Structure::Radar && b.Ready();
+		}));
 		assert(std::ranges::count(m.vision[2].previous,Building::radarSight,&Vision::Source::radius)==1);
 		for (auto i : probes) assert(m.roster[Mission::teamSize+i].order.commanded);
 		assert(!m.roster[Mission::teamSize+126].order.commanded && !m.roster[2*Mission::teamSize].order.commanded);

@@ -75,7 +75,7 @@ void Game::DrawGrid(const Construction& plan, Color color)
 	};
 	include(point);
 	for (unsigned i=1;i<plan.sections;++i) include(plan.Section(map,i));
-	if (type==Structure::Wall && wallStart) include(*wallStart);
+	if ((type==Structure::Wall || type==Structure::WirePost) && wallStart) include(*wallStart);
 	constexpr Color guide{245,255,236,100};
 	// Each grid intersection can belong to four segments. Sample the
 	// terrain and project it once, keeping just the two adjacent rows.
@@ -113,13 +113,13 @@ void Game::DrawGrid(const Construction& plan, Color color)
 	}
 	auto fill = color;
 	fill.a = 60;
-	if (type==Structure::Wall && wallStart) grid(*wallStart,half,1,{255,206,91},3);
+	if ((type==Structure::Wall || type==Structure::WirePost) && wallStart) grid(*wallStart,half,1,{255,206,91},3);
 	for (unsigned i=0;i<plan.sections;++i)
 	{
 		square(plan.Section(map,i),half,fill);
 		grid(plan.Section(map,i),half,Cells(type),color,2);
 	}
-	if (type==Structure::Wall) return;
+	if (type==Structure::Wall || type==Structure::WirePost) return;
 	if (type==Structure::Door)
 	{
 		const auto axis = WallGrid::Direction(plan.turns);

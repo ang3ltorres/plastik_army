@@ -195,10 +195,17 @@ void DrivingGrid::Drive(const Mission& mission, Tank& tank, unsigned keys, float
 		Contact hit;
 		for (auto index : nearby)
 			CheckBuilding(hit,hull,next,mission.buildings[index],mission,tank.team);
+		for (const auto& link : mission.wires)
+		{
+			if (link.side==unsigned(tank.team)) continue;
+			const auto d = next-link.center;
+			if (std::abs(d.x)>link.half+6 || std::abs(d.z)>link.half+6) continue;
+			hull.Check(hit,next,link.center,link.axis,link.half,.18f);
+		}
 		if (!hit.depth) break;
 		if (pass==3) return;
 		next = next+hit.normal*(hit.depth+.001f);
-		if (nearby.size()==1 && mission.buildings[nearby[0]].type!=Structure::Wall &&
+		if (mission.wires.empty() && nearby.size()==1 && mission.buildings[nearby[0]].type!=Structure::Wall &&
 			mission.buildings[nearby[0]].type!=Structure::Depot && !mission.buildings[nearby[0]].door) break;
 	}
 	if (!steering && std::abs(next.x-path.position.x)+std::abs(next.z-path.position.z)<.00002f) return;
