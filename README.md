@@ -6,7 +6,14 @@ Open the [one-page command card](docs/COMMAND_CARD.html) in a browser to read or
 
 ## Launch
 
-Use this checkout with the matching sibling [`../simplegl`](https://github.com/ang3ltorres/simplegl) at `711f76e` or newer and your local prototype media in `assets/`. The Git repositories contain the code and conversion tools. The media stays private. CMake stages five folders beside the executable. Python 3 generates Test Range, six toys and three briefing previews.
+Clone both repositories into the same parent directory on Linux. Use GCC, CMake 3.24 or newer and Python 3. Install [Git LFS](https://git-lfs.com/) before cloning to download the game’s runtime assets. CMake stages the files beside the executable and generates Test Range, six toys and three briefing previews.
+
+```sh
+git lfs install
+git clone https://github.com/ang3ltorres/simplegl.git
+git clone https://github.com/ang3ltorres/plastik_army.git
+cd plastik_army
+```
 
 | Folder | Contents |
 | --- | --- |
@@ -16,7 +23,7 @@ Use this checkout with the matching sibling [`../simplegl`](https://github.com/a
 | `assets/music/` | Soundtrack |
 | `assets/fonts/` | Interface and fallback fonts |
 
-`assets/ripp/` is reserved for offline extraction. The build and the game never use it.
+If you cloned without Git LFS, install it and run `git lfs install` followed by `git lfs pull` in `plastik_army` before configuring. Git stores the map layout text files directly. The offline extraction directory `assets/ripp/` stays outside version control and the build.
 
 ```sh
 cmake -S . -B build -G "Unix Makefiles" -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++
@@ -24,9 +31,7 @@ cmake --build build --parallel 8 --target plastik_army
 ./build/plastik_army
 ```
 
-A clean checkout without `assets/` builds the executable and supports `--help`.
-To play, configure again with `-DPLASTIK_ASSET_DIR=/path/to/private/assets`
-and rebuild. See [local media setup](docs/TESTING.md#local-prototype-media).
+Use `-DSIMPLEGL_SOURCE_DIR=/path/to/simplegl` for a different library checkout or `-DPLASTIK_ASSET_DIR=/path/to/assets` for a separate asset pack. The [media notes](docs/TESTING.md#local-prototype-media) describe the sources and optional conversion tools. Third-party models, textures, fonts and audio retain their own licensing terms.
 
 For a guided opening, turn on **Boot camp tips** in the solo briefing or press **F12** during play. Gold corners point out the next building, production card or map location. You keep control of your army throughout.
 

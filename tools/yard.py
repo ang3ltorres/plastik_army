@@ -1,4 +1,4 @@
-"""Bake the locally supplied multiplayer yards. Keep all output in private assets/."""
+"""Bake the locally supplied multiplayer yards in a separate staging directory."""
 from functools import cache
 
 from rts_assets import Mesh, Model, Path, argparse, np, re
@@ -260,7 +260,7 @@ class Yard:
 if __name__=='__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('root',type=Path,help='local workspace containing extracted/')
-    parser.add_argument('output',type=Path,help='private game asset directory')
+    parser.add_argument('output',type=Path,help='game asset staging directory')
     parser.add_argument('--map',choices=missions,help='default: rebuild both maps')
     args = parser.parse_args()
     for key in ([args.map] if args.map else missions):

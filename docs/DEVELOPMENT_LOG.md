@@ -1329,3 +1329,13 @@ A formation of 32 tanks exposed a second failure. One tank rocked by 8 cm per fr
 Infantry use simplegl commit `539979d` to identify the actual Jolt contact on a stalled stride. A soldier can clear an empty enemy vehicle without asking its owner to move. The wing and tail of a parked plane can require a backward step followed by a sidestep. All 1,800 oblique plane approaches passed. The full 201-case muted Release suite passed. Start a new match on protocol `0x434e515c`. Retain the matching old executable for earlier replay saves.
 
 The rebuilt Debug game passed all 21 focused exercises. All five ENet loopback runs passed, including late joins and complete AI matches on Hill and Hose.
+
+## 2026-12-28 · Public checkout and runtime assets
+
+Integrated the ground navigation fixes on `main` and staged the approved runtime pack in the five asset folders. A clean checkout includes all three maps, the two fonts and the game audio. The Test Range layout links to the versioned `data/range.txt`. The generated map and six toy models matched their tracked copies byte for byte. Git ignores `ripp/` at every depth in both repositories. The offline archives and extraction workspace stay local.
+
+The matching simplegl checkout at `5c697f7` includes the optional viewer and font fixtures. All seven library tests passed. The muted game checks covered the opening map, Test Range, A Hose Too Far and audio decoding. See [Launch](../README.md#launch) for the two-clone build.
+
+## 2026-12-28 · Git LFS
+
+The first runtime asset commit uses Git LFS for 71 GLB files, 44 WAVs, two fonts and one FLAC file. The Hill and Hose layout files and the Test Range link stay in ordinary Git. A complete local bundle preserves the original pre-migration checkout. The parent commit and earlier history are unchanged.

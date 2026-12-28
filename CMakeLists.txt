@@ -91,10 +91,10 @@ set_property(SOURCE
 set_property(SOURCE src/vision.cpp APPEND PROPERTY COMPILE_OPTIONS
     $<$<CONFIG:Release>:-O3> $<$<CONFIG:Debug>:-Og>)
 
-# A clean source checkout can compile the game without copying private
-# media. Keep asset staging enabled by default for a local playable build.
+# Stage the bundled assets by default. A source-only export can still
+# compile the game and run --help.
 set(PLASTIK_ASSET_DIR "${CMAKE_CURRENT_SOURCE_DIR}/assets" CACHE PATH
-    "Directory containing the private runtime models, fonts and sounds")
+    "Directory containing the runtime models, maps, fonts and audio")
 if(NOT IS_DIRECTORY "${PLASTIK_ASSET_DIR}")
     if(NOT PLASTIK_ASSET_DIR STREQUAL "${CMAKE_CURRENT_SOURCE_DIR}/assets")
         message(FATAL_ERROR "Missing PLASTIK_ASSET_DIR: ${PLASTIK_ASSET_DIR}")
@@ -150,7 +150,7 @@ endforeach()
 foreach(variant 01 02 03)
     list(APPEND game_assets "sound/sfx_bullet_impact_${variant}.wav" "sound/sfx_armymen_hurt_${variant}.wav")
 endforeach()
-# The original test field has no dependency on the private map conversions.
+# The original test field is generated independently of the other maps.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 set(runtime_assets "${game_runtime_dir}/assets")
 set(range_asset "${runtime_assets}/maps/range.glb")
@@ -180,7 +180,7 @@ foreach(asset IN LISTS game_assets)
         set(source "${CMAKE_CURRENT_SOURCE_DIR}/data/range.txt")
     endif()
     if(NOT EXISTS "${source}")
-        message(FATAL_ERROR "Missing private asset ${source}. See docs/TESTING.md.")
+        message(FATAL_ERROR "Missing runtime asset ${source}. See docs/TESTING.md.")
     endif()
     set(destination "${runtime_assets}/${asset}")
     get_filename_component(destination_dir "${destination}" DIRECTORY)

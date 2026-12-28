@@ -1,0 +1,15 @@
+# Model X Z yaw kind amount
+watergun -140.0 158.0 -1.5708 plastik 6000
+watergun 176.0 150.0 1.5708 plastik 6000
+watergun 180.0 -142.0 1.5708 plastik 6000
+watergun -104.0 -142.0 1.5708 plastik 6000
+lamp 32.0 148.0 -1.5708 energy 12000
+megarobo -2.0 152.0 1.5708 plastik 5000
+lamp 28.0 -152.0 -1.5708 energy 12000
+megarobo -14.0 -180.0 -1.5708 plastik 5000
+walkietalkie -150.0 -146.0 -1.5708 energy 2000
+walkietalkie 134.0 -138.0 -1.5708 energy 2000
+walkietalkie 126.0 146.0 -1.5708 energy 2000
+walkietalkie -94.0 150.0 -1.5708 energy 2000
+battery -166.0 -4.0 3.14159 energy 1000
+battery 150.0 -0.0 3.14159 energy 1000

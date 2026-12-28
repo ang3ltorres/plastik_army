@@ -1,4 +1,14 @@
 build
-assets
 tests
 __pycache__/
+
+# Only the five runtime folders belong in a checkout.
+/assets/*
+!/assets/maps/
+!/assets/models/
+!/assets/fonts/
+!/assets/music/
+!/assets/sound/
+
+# Keep the offline extraction workspace local at any depth.
+ripp/
