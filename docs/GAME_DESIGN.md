@@ -14,7 +14,7 @@ Four armies fight to keep the last HQ standing. Choose King of the Hill, A Hose 
 
 ## Fog of war
 
-Every team has its own map. Unexplored terrain is dark. Once you have visited a place the terrain stays on your map, dimmed until a friendly unit or building can see it again. The minimap follows the same rules. Panning, zooming, switching seats and taking direct control do not reveal ground.
+Every team has its own map. In command view, the sky and all ground outside current sight are black, even on the minimap. Your team still remembers discoveries. Possessing a unit fades the sky and fog to light blue and brings back the outlines of previously explored terrain. Panning, zooming, switching seats and taking direct control do not reveal ground.
 
 | Sight radius | Sources |
 | ---: | --- |

@@ -942,3 +942,9 @@ Four-AI Conquest results with the final mine rules follow. Each original map ret
 | Very Hard 355 | Gray 69,611 | Green 47,903 | Blue 128,871 |
 
 The nine games ended naturally. On Test Range, the Normal match extended from 100,998 ticks to 132,411 after mines gained sight. The two higher-difficulty samples finished at their previous ticks. Use more seeds to evaluate balance.
+
+## 2026-12-27 — Command and direct view fog
+
+The command camera now clears to black at every pitch. The same black covers all unseen terrain and the minimap, including places the team remembers. Direct control keeps the original light blue sky and fog. Possession blends both color and remembered terrain opacity using the camera curve. No sight, AI or LAN state changed.
+
+GCC Debug and Release built. All 18 focused vision, camera, controls, debug and minimap checks passed under muted Xvfb. The stationary mask check exercises both directions of the switch. On all three maps, the low orbit returned to the same image after possession, the two halfway images matched and the first-person frames matched the previous build pixel for pixel. Unseen shots and blasts produced the same black frame as an empty location.

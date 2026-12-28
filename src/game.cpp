@@ -236,8 +236,6 @@ void Game::Draw()
 {
 	if (minimized) return;
 
-	constexpr simplegl::Color sky{146, 191, 207};
-	simplegl::DistanceFog fog{.color = sky, .start_distance = 125.0f, .end_distance = 150.0f};
 	simplegl::PhongLighting plastic{
 		.toward_light = {-0.65f, 0.80f, -0.55f},
 		.light_color = {255, 244, 219},
@@ -252,21 +250,13 @@ void Game::Draw()
 	const auto view = flying ? flight.View(strategy) : Camera(interpolation);
 	const bool aiming = IsAiming();
 
-	// Matching the clear color hides the outline of unexplored terrain
-	// against the sky, even when orbiting at ground level.
+	// The sky and opaque fog match at every orbit angle. Only possession
+	// changes their color, along the same reversible curve as the camera.
 	const bool command = mission.Strategic();
-	const auto* sight = mission.Viewer();
-	auto background = sky;
-	if (sight)
-	{
-		const float overhead = std::clamp((-view.direction.y-.2f)*2.f,0.f,1.f)*
-			(flying ? 1-flight.progress : command ? 1.f : 0.f);
-		const auto channel = [overhead](int horizon, int dark) {
-			return std::uint8_t(std::lerp(float(horizon),float(dark),overhead));
-		};
-		const auto dark = FogLayer::dark;
-		background = {channel(sky.r,dark.r),channel(sky.g,dark.g),channel(sky.b,dark.b)};
-	}
+	const float directView = flying ? flight.Blend() : command ? 0.f : 1.f;
+	const auto channel = [directView](float value) { return std::uint8_t(value*directView); };
+	const simplegl::Color background{channel(146),channel(191),channel(207)};
+	simplegl::DistanceFog fog{.color = background, .start_distance = 125.0f, .end_distance = 150.0f};
 	renderer.begin(background);
 	const auto size = renderer.framebuffer_size();
 	const float density = float(size.height)/640;
@@ -287,12 +277,12 @@ void Game::Draw()
 	// Model animations share the same interpolated tick as the actors.
 	DrawContext context{scene, view_projection, view.eye, plastic, interpolation, command && !flying ? std::nullopt : std::optional{fog},
 		std::max(0.,double(mission.ticks)-1+interpolation)*physics_step};
-	context.sight = sight;
+	context.sight = mission.Viewer();
 	const float extent = map.yard.extent+2*FogLayer::border;
 	simplegl::PlanarOverlay overlay{fogLayer.mask,{-extent,-extent,2*extent,2*extent},background};
 	if (context.sight)
 	{
-		fogLayer.Update(renderer,*context.sight);
+		fogLayer.Update(renderer,*context.sight,directView);
 		overlay.draw_bounds = context.sight->DrawBounds();
 		context.overlay = &overlay;
 	}

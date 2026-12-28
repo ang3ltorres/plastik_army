@@ -6,7 +6,7 @@ Team fog of war is active in Conquest. Use the sibling simplegl `main` at `711f7
 
 The next useful playtest is a human scouting run on Hose. Try finding a second supply route and taking a mortar crew across the creek with one spotter. Check whether players recognize hollow resource pins and understand why a lost focus becomes a move. Try the same scenario on two physical LAN machines, including one late join. Current coverage uses loopback. If adding a unit, set its sight independently of weapon reach. If adding scenery taller than the existing props, keep the pixel comparisons in `fogdraw` passing.
 
-For camera checks, zoom all the way in on a Test Range squad, drag the middle button down, and orbit across a plateau slope. Check that the horizon stays stable on flat ground and the camera clears the slope. Try Tab from both low and high angles, then reverse it halfway through the approach. Check close passes through dense buildings because the transition currently clears terrain only.
+For camera checks, zoom all the way in on a Test Range squad, drag the middle button down, and orbit across a plateau slope. Check that the horizon stays black at all command angles, fades to light blue in direct control and clears the slope without clipping. Try Tab from both low and high angles, then reverse it halfway through the approach. Check close passes through dense buildings because the transition currently clears terrain only.
 
 During the next large battle, check squad visibility at maximum zoom without the unit type icons. Selection brackets should remain visible at full health. For HUD regressions, switch teams with F1–F4 while both bases are building. Only the controlled team should show damage, cargo and construction bars. F5 should hide all three.
 

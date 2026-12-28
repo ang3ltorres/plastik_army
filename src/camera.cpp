@@ -155,10 +155,10 @@ void StrategyCamera::Update(float dt, Vec2 movement)
 }
 
 // Zero velocity and acceleration at both ends of the transition.
-static float Ease(float t)
+float CameraFlight::Blend() const
 {
-	t = std::clamp(t,0.f,1.f);
-	return t*t*t*(10+t*(6*t-15));
+	const float t = std::clamp(progress,0.f,1.f);
+	return std::clamp(t*t*t*(10+t*(6*t-15)),0.f,1.f);
 }
 
 void CameraFlight::Update(float dt, const StrategyCamera& camera, int controlled, PlayerView view, std::optional<std::size_t> emplacement)
@@ -181,7 +181,7 @@ void CameraFlight::Update(float dt, const StrategyCamera& camera, int controlled
 PlayerView CameraFlight::View(const StrategyCamera& camera) const
 {
 	const auto start = camera.View();
-	const float t = Ease(progress);
+	const float t = Blend();
 	// Travel straight from the current orbit, tracking a moving destination.
 	// Only intervening terrain can lift the eye off that line.
 	auto eye = start.eye+(destination.eye-start.eye)*t;
@@ -197,5 +197,5 @@ PlayerView CameraFlight::View(const StrategyCamera& camera) const
 
 float CameraFlight::Lens(float directFov) const
 {
-	return std::lerp(std::numbers::pi_v<float>/4,directFov,Ease(progress));
+	return std::lerp(std::numbers::pi_v<float>/4,directFov,Blend());
 }

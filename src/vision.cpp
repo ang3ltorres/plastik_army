@@ -271,9 +271,14 @@ static void FilterRow(std::uint8_t* out, int width, const std::uint8_t* a, const
 		out[x] = std::uint8_t((a[x]+4*b[x]+6*c[x]+4*d[x]+e[x]+8)/16);
 }
 
-void FogLayer::Update(simplegl::Renderer& renderer, const Vision& sight)
+void FogLayer::Update(simplegl::Renderer& renderer, const Vision& sight, float directView)
 {
-	if (displayed==&sight && revision==sight.revision) return;
+	// Command covers all unseen ground. Fade remembered terrain back in
+	// during possession, even if no unit has moved since the last frame.
+	const auto opacity = std::uint8_t(std::lerp(255.f,151.f,directView));
+	const bool fading = opacity!=memoryOpacity;
+	if (!fading && displayed==&sight && revision==sight.revision) return;
+	memoryOpacity = opacity;
 	displayed = &sight;
 	revision = sight.revision;
 
@@ -300,14 +305,16 @@ void FogLayer::Update(simplegl::Renderer& renderer, const Vision& sight)
 		for (unsigned w=0;w<sight.stride;++w)
 		{
 			const auto seen = sight.current[at+w], known = sight.explored[at+w];
-			auto changed = ((seen^last[w].visible) | (known^last[w].explored)) & 0xaaaaaaaaaaaaaaaaULL;
+			auto changed = (seen^last[w].visible) | (known^last[w].explored);
+			if (fading) changed |= known & ~seen;
+			changed &= 0xaaaaaaaaaaaaaaaaULL;
 			if (!changed) continue;
 			last[w] = {seen,known};
 			dirty = true;
 			for (;changed;changed &= changed-1)
 			{
 				const auto bit = std::countr_zero(changed);
-				row[border+w*32+unsigned(bit)/2] = (seen>>bit)&1 ? 0 : (known>>bit)&1 ? 151 : 255;
+				row[border+w*32+unsigned(bit)/2] = (seen>>bit)&1 ? 0 : (known>>bit)&1 ? opacity : 255;
 			}
 		}
 		if (!dirty) continue;

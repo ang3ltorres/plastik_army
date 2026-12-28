@@ -53,8 +53,8 @@ struct Vision
 // teams replaces its contents, never the other teams' exploration history.
 struct FogLayer
 {
-	void Update(simplegl::Renderer& renderer, const Vision& sight);
-	static constexpr simplegl::Color dark{9,16,24};
+	void Update(simplegl::Renderer& renderer, const Vision& sight, float directView);
+	static constexpr simplegl::Color dark{0,0,0};
 	// Two texels for the blur and one solid dark texel so the sampler
 	// cannot repeat a bright edge over scenery outside the playable yard.
 	static constexpr int border = 3;
@@ -63,5 +63,6 @@ struct FogLayer
 	std::vector<Samples> previous;
 	std::vector<std::uint8_t> values, horizontal, pixels;
 	const Vision* displayed{};
+	std::uint8_t memoryOpacity{};
 	unsigned revision{};
 };

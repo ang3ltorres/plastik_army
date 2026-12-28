@@ -36,6 +36,27 @@ static void FogGrid(Game& game)
 
 	auto& renderer = game.renderer;
 	auto& layer = game.fogLayer;
+
+	// A reversible camera switch must recolor the same snapshot even
+	// when the explored and current sight grids are both unchanged.
+	Vision still;
+	still.Initialize(32);
+	still.Reveal({-17,0,1},10);
+	still.Resolve();
+	still.Reveal({17,0,1},10);
+	still.Resolve();
+	assert((FogLayer::dark==simplegl::Color{0,0,0}));
+	const auto sample = [&](int x) {
+		const int n = still.extent+2*FogLayer::border;
+		return layer.pixels[unsigned((n/2)*n+(n+x)/2)];
+	};
+	for (const auto [blend,opacity] : {std::pair{0.f,255},{.5f,203},{1.f,151},{.5f,203},{0.f,255}})
+	{
+		layer.Update(renderer,still,blend);
+		assert(sample(-17)==opacity && sample(17)==0 && sample(1)==255);
+	}
+	assert(still.Explored({-17,0,1}) && !still.Visible({-17,0,1}));
+
 	std::minstd_rand random(912);
 	std::array<Vision,2> teams;
 	const auto size = renderer.framebuffer_size();
@@ -75,7 +96,7 @@ static void FogGrid(Game& game)
 				assert(sight.Explored(point)==(visible || sight.Test(previous,point)));
 			}
 			if (tick%4==2) continue;
-			layer.Update(renderer,sight);
+			layer.Update(renderer,sight,1.f);
 			const int width = n+2*FogLayer::border;
 			assert(layer.mask.size().width==width);
 			std::vector<int> raw(unsigned(width*width)), temp(unsigned(width*width));
@@ -239,7 +260,7 @@ static void Intelligence(Game& game)
 	{ Spotter spot(m,0,scrap.origin); }
 	const auto chart = [&](bool collecting) {
 		auto& renderer = game.renderer;
-		game.fogLayer.Update(renderer,green);
+		game.fogLayer.Update(renderer,green,0.f);
 		const auto size = renderer.framebuffer_size();
 		std::vector<simplegl::Color> pixels(std::size_t(size.width)*size.height);
 		renderer.begin({0,0,0});
@@ -509,7 +530,7 @@ static void FogTerrain(Game& game)
 	const auto& m = game.mission;
 	const auto& yard = m.map.yard;
 	const auto& sight = m.vision[0];
-	game.fogLayer.Update(renderer,sight);
+	game.fogLayer.Update(renderer,sight,0.f);
 	const float r = yard.extent+2*FogLayer::border;
 	const PhongLighting sun{};
 	const auto compare = [&](Vec3 at, float yaw, float pitch, float zoom, bool blank = false) {
