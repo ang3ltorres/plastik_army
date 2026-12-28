@@ -93,7 +93,7 @@ static void SurveyOutpost(Mission& m, unsigned index, const ArmyReport& report,
 	// Keep the local worker on site for the first loaded truck, even if
 	// the unloading animation has not yet added that load to the balance.
 	if (trip>260 || depot.delivered+inbound<Tank::capacity) return;
-	const bool active = inbound || (depot.delivered && m.ticks-depot.lastDelivery<60*60);
+	const bool active = inbound || (depot.delivered && m.ticks-depot.lastDelivery[side]<60*60);
 	if (!active && !line) return;
 
 	// Inspect reachable loads only. A pile on the far bank may be close

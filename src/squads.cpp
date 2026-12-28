@@ -183,7 +183,7 @@ static int FlankingRoad(Mission& m, unsigned side, unsigned start, const Command
 			if (!m.Spotted(side,b) || !b.Ready() || GroundDistance(b.point,entry)>54) continue;
 			if (b.type==Structure::Tower) risk += 6;
 			if (b.type==Structure::Pillbox) risk += 3;
-			if (b.type==Structure::Depot && b.delivered) risk -= 2;
+			if (b.type==Structure::Depot && b.lastDelivery[side]) risk -= 2;
 		}
 		for (const auto& u : m.roster)
 			if (m.Spotted(side,u) && GroundDistance(u.Position(),entry)<44)
@@ -302,7 +302,8 @@ static void CutSupplyLine(const Mission& m, Commander::Raid& raid, unsigned side
 	{
 		const auto& b = m.buildings[id];
 		if (b.type!=Structure::Depot || !m.Spotted(side,b) || !b.Ready() ||
-			!b.delivered || m.ticks-b.lastDelivery>60*60 || GroundDistance(b.point,m.map.yard.homes[start])<=75) continue;
+			!b.lastDelivery[side] || m.ticks-b.lastDelivery[side]>60*60 ||
+			GroundDistance(b.point,m.map.yard.homes[start])<=75) continue;
 		UnitMask near;
 		float nearest = best;
 		for (auto bits=candidates;bits;bits.DropFirst())

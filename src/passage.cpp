@@ -109,7 +109,9 @@ void Mission::AdvancePassage(SquadMember& member)
 			{
 				auto& force = armies[unsigned(b.side)];
 				b.delivered += truck.cargo;
-				b.lastDelivery = ticks;
+				for (unsigned side=0;side<vision.size();++side)
+					if (side==unsigned(b.side) || (vision[side].Visible(b.point) && vision[side].Visible(at)))
+						b.lastDelivery[side] = ticks;
 				force.plastik += truck.cargo;
 				force.delivered += truck.cargo;
 				++force.trips;

@@ -1497,9 +1497,13 @@ static void Interdict(Game& game)
 	command();
 	assert(!raid.strikers);
 	m.buildings[id].delivered = Tank::capacity;
+	m.buildings[id].lastDelivery[1] = m.ticks;
+	command();
+	assert(!raid.strikers); // The owner saw the delivery, the raiders did not.
+	m.buildings[id].lastDelivery[0] = m.ticks-61*60;
 	command();
 	assert(!raid.strikers); // A stale delivery.
-	m.buildings[id].lastDelivery = m.ticks;
+	m.buildings[id].lastDelivery[0] = m.ticks;
 	const auto obstacle = m.map.physics.add_kinematic_box(at+Vec3{0,4,20},{22,6,2});
 	command();
 	assert(!raid.strikers); // Nobody can see through the obstruction.
@@ -1556,7 +1560,7 @@ static void Garrison(Game& game)
 		army.plastik -= Cost(Structure::Depot);
 		auto& depot = m.buildings.back();
 		depot.delivered = Tank::capacity;
-		depot.lastDelivery = m.ticks;
+		depot.lastDelivery[0] = m.ticks;
 		return int(m.buildings.size()-1);
 	};
 	const auto first = build({-80,0,40});
@@ -1602,13 +1606,13 @@ static void Garrison(Game& game)
 
 	// A stale site releases its squad while the active one stays covered.
 	m.ticks += 70*60;
-	m.buildings[unsigned(second)].lastDelivery = m.ticks;
+	m.buildings[unsigned(second)].lastDelivery[0] = m.ticks;
 	command();
 	assert(!guards(first) && guards(second));
 	m.DamageBuilding(unsigned(second),1000);
 	command();
 	assert(!guards(second));
-	m.buildings[unsigned(first)].lastDelivery = m.ticks;
+	m.buildings[unsigned(first)].lastDelivery[0] = m.ticks;
 	command();
 	assert(guards(first));
 	bot.UnderAttack(m.ticks,0,false);

@@ -23,7 +23,7 @@ static Station Survey(const Mission& m, unsigned side, unsigned index, UnitMask 
 	for (const auto& u : std::span(m.roster).subspan(side*Mission::teamSize,Mission::teamSize))
 		if (u.Alive() && u.tank && u.tank->Collector() && u.tank->haul.stop==int(index) && u.tank->cargo)
 			inbound = true;
-	const int age = (m.ticks-depot.lastDelivery)/60;
+	const int age = (m.ticks-depot.lastDelivery[side])/60;
 	const bool working = (depot.delivered && age<65) || inbound;
 	bool gun = false, factory = false;
 	Vec3 center = at;

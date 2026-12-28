@@ -369,7 +369,11 @@ static unsigned Checksum(const Game& game)
 		add(unsigned(b.passage.slot)); add(unsigned(b.passage.tick));
 		add(unsigned(b.project)); add(unsigned(b.side)); add(unsigned(b.health)); add(b.facing); add(unsigned(b.type)); add(unsigned(b.nextShot)); add(unsigned(b.fireTarget));
 		point(b.point);
-		if (b.type==Structure::Depot) { add(unsigned(b.delivered)); add(unsigned(b.lastDelivery)); }
+		if (b.type==Structure::Depot)
+		{
+			add(unsigned(b.delivered));
+			for (const auto tick : b.lastDelivery) add(unsigned(tick));
+		}
 		if (b.type==Structure::Wall && b.health)
 		{
 			add(b.wall);

@@ -86,7 +86,9 @@ struct Building
 	int retrofit{}; // Door order reserved on a completed wall.
 	Door* door{}; // Owned by Mission::doors, keyed by stable building index.
 	int delivered{}; // Cumulative PLASTIK unloaded here, including partial loads.
-	int lastDelivery{};
+	// A raider must have witnessed a truck unloading. Returning to view
+	// never reveals whether a depot was busy while it was unobserved.
+	std::array<int,4> lastDelivery{};
 	bool Ready() const { return health>0 && !project; }
 	// Round up the intact fraction so small hits accumulate before a drop.
 	int ValueAt(int hp) const

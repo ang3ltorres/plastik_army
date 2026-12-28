@@ -205,6 +205,31 @@ static void Intelligence(Game& game)
 	assert(m.KnownStock(0,scrap.scrapId).amount==27);
 	{ Spotter spot(m,0,scrap.origin); }
 	assert(!m.KnownStock(0,scrap.scrapId).amount);
+
+	// Exercise real ramp payouts before, during and after a scouting pass.
+	auto& truck = m.roster[Mission::teamSize+3];
+	assert(truck.tank && truck.tank->Collector());
+	const auto depot = std::ranges::find_if(m.buildings,[](const Building& b) { return b.AcceptsCargo(1); });
+	assert(depot!=m.buildings.end() && !green.Visible(depot->point));
+	const auto unload = [&] {
+		++m.ticks;
+		--m.armies[1].plastik;
+		truck.tank->cargo = 1;
+		m.Enter(truck,unsigned(depot-m.buildings.begin()),depot->point,truck.Position());
+		depot->passage.tick = Passage::approach+Passage::unload-1;
+		m.AdvancePassage(truck);
+		assert(!truck.tank->cargo && depot->lastDelivery[1]==m.ticks);
+		m.Leave(truck);
+	};
+	unload();
+	{
+		Spotter spot(m,0,depot->point);
+		assert(!depot->lastDelivery[0]);
+		unload();
+		assert(depot->lastDelivery[0]==m.ticks);
+	}
+	unload();
+	assert(depot->lastDelivery[0]==m.ticks-1);
 }
 
 // The mortar's last three metres require someone else to call the target.
