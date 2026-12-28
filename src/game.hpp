@@ -19,13 +19,12 @@
 #include <array>
 #include <optional>
 
-// A lobby needs only a 2D window, fonts and (optionally) a connection.
-// All level-dependent resources belong to Game, constructed after Start.
 struct VolumeSettings
 {
 	int sfx = 100, music = 35;
 };
 
+// The lobby owns only 2D assets and an optional connection. Game loads the world.
 struct GameSession
 {
 	GameSession(const MultiplayerOptions& options, bool muted, bool sandbox = false);
@@ -56,6 +55,7 @@ struct GameSession
 	SDL_Window* window;
 	const AssetPaths assets;
 	HudFont label, heading;
+	std::array<simplegl::Texture,std::size(battlefields)> previews;
 	SaveSlot save;
 };
 

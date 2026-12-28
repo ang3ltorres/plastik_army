@@ -324,8 +324,11 @@ static void Startup(GameSession& session, double loadStart, unsigned seed, std::
 		std::printf("  %-16s wall %7.3f ms  draw CPU %7.3f ms\n",label,Milliseconds(CLOCK_MONOTONIC)-start,cpu);
 	};
 	const auto menu = [&]{ session.DrawMenu(); };
+	frame("Main menu",menu);
+	session.Show(GameSession::Page::Briefing);
 	frame("First briefing",menu);
 	frame("Repeat briefing",menu);
+	session.previews = {};
 	const double start = Milliseconds(CLOCK_MONOTONIC);
 	session.multiplayer.seed = seed;
 	Game game(session);

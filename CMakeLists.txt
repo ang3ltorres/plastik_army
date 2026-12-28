@@ -191,5 +191,18 @@ foreach(asset IN LISTS game_assets)
     )
     list(APPEND staged_assets "${destination}")
 endforeach()
+# Tiny relief maps keep the briefing independent of world loading.
+foreach(field hill hose range)
+    set(scene "${runtime_assets}/maps/${field}.glb")
+    set(preview "${runtime_assets}/maps/${field}.png")
+    add_custom_command(
+        OUTPUT "${preview}"
+        COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/preview.py" "${scene}" "${preview}"
+        DEPENDS tools/preview.py "${scene}"
+        COMMENT "Drawing ${field} briefing map"
+        VERBATIM
+    )
+    list(APPEND staged_assets "${preview}")
+endforeach()
 add_custom_target(plastik_army_assets DEPENDS ${staged_assets})
 add_dependencies(plastik_army plastik_army_assets)

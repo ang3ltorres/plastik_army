@@ -20,7 +20,8 @@ static float MenuScale(float width, float height)
 	return std::min(width/660.f,height/640.f);
 }
 
-static constexpr float mapTop = 163, teamTop = 291, difficultyTop = 379, startTop = 429;
+static constexpr float mapTop = 44, mapSize = 138, mapBottom = 213;
+static constexpr float teamTop = 291, difficultyTop = 379, startTop = 429;
 static constexpr float rowWidth = 580, rowHeight = 39, startWidth = 390;
 static constexpr float saveRow = 473, saveHeight = 40;
 
@@ -44,6 +45,7 @@ static std::span<const char* const> Buttons(Page page)
 void GameSession::Show(Page next)
 {
 	if (page==Page::Join) SDL_StopTextInput(window);
+	if (next!=Page::Briefing) previews = {};
 	page = next;
 	choice = 0;
 	error.clear();
@@ -198,7 +200,7 @@ bool GameSession::MenuEvent(const SDL_Event& event)
 		if (x>=-rowWidth/2 && x<rowWidth/2)
 		{
 			const float fraction = (x+rowWidth/2)/rowWidth;
-			if (y>=mapTop && y<mapTop+rowHeight) level = Battlefield(unsigned(fraction*std::size(battlefields)));
+			if (y>=mapTop && y<mapBottom) level = Battlefield(unsigned(fraction*std::size(battlefields)));
 			if (solo && y>=teamTop && y<teamTop+rowHeight)
 				startingTeam = Team(unsigned(fraction*teamNames.size()));
 			if (y>=difficultyTop && y<difficultyTop+rowHeight) difficulty = Difficulty(unsigned(fraction*std::size(difficulties)));
@@ -212,6 +214,13 @@ void GameSession::DrawMenu(std::optional<unsigned> loaded)
 {
 	constexpr Color ink{17,30,38}, paper{248,242,211}, lime{143,240,126}, gold{255,197,80};
 	constexpr Color tile{35,56,65}, muted{161,187,187};
+	const bool briefing = page==Page::Briefing && !loaded;
+	if (briefing)
+		for (unsigned i=0;i<previews.size();++i)
+			if (!previews[i])
+				previews[i] = renderer.load_texture((assets.maps+battlefields[i].asset+".png").c_str(),
+					simplegl::Filter::linear);
+
 	// begin refreshes the drawable size after fullscreen and DPI changes.
 	renderer.begin({11,23,30});
 	const auto size = renderer.framebuffer_size();
@@ -234,10 +243,11 @@ void GameSession::DrawMenu(std::optional<unsigned> loaded)
 	}
 	for (float y=top;y<float(size.height);y+=40*s)
 		renderer.fill_rect({0,y,float(size.width),1},{21,40,46});
-	box(-312,66,624,440,tile);
-	box(-310,68,620,436,ink);
-	box(-310,68,620,4,gold);
-	text(heading,0,89,"PLASTIK ARMY",gold);
+	const float panel = briefing ? 3.f : 66.f;
+	box(-312,panel,624,506-panel,tile);
+	box(-310,panel+2,620,502-panel,ink);
+	box(-310,panel+2,620,4,gold);
+	if (!briefing) text(heading,0,89,"PLASTIK ARMY",gold);
 	if (loaded)
 	{
 		const float progress = loadingTicks ? float(*loaded)/float(loadingTicks) : 1.f;
@@ -287,7 +297,18 @@ void GameSession::DrawMenu(std::optional<unsigned> loaded)
 		renderer.end();
 		return;
 	}
-	text(label,0,131,multiplayer.Online() ? "LAN   /   CONQUEST" : "CONQUEST   /   DESTROY ALL ENEMY HQS",paper);
+	text(heading,-183,10,multiplayer.Online() ? "LAN Conquest" : "Conquest",gold);
+	text(label,93,15,"Destroy every enemy HQ",paper);
+	const float cardWidth = rowWidth/float(previews.size());
+	for (unsigned i=0;i<previews.size();++i)
+	{
+		const float center = (float(i)+.5f)*cardWidth-rowWidth/2;
+		const bool chosen = i==unsigned(level);
+		box(center-cardWidth/2+2,mapTop,cardWidth-4,mapBottom-mapTop,chosen ? lime : tile);
+		box(center-cardWidth/2+5,mapTop+3,cardWidth-10,mapSize,ink);
+		renderer.draw(previews[i],{mid+(center-mapSize/2)*s,top+(mapTop+3)*s,mapSize*s,mapSize*s});
+		text(label,center,mapTop+mapSize+6,battlefields[i].title,chosen ? ink : paper);
+	}
 
 	const auto row = [&](float y, unsigned count, unsigned selected, Color highlight, auto name) {
 		const float width = rowWidth/float(count);
@@ -298,19 +319,18 @@ void GameSession::DrawMenu(std::optional<unsigned> loaded)
 			text(label,x+width/2,y+8,name(i),i==selected ? ink : paper);
 		}
 	};
-	row(mapTop,std::size(battlefields),unsigned(level),lime,[](unsigned i){return battlefields[i].title;});
 	const auto& map = battlefields[unsigned(level)];
-	text(label,0,209,map.hint,muted);
+	text(label,0,217,map.hint,muted);
 	const auto bank = std::to_string(map.plastik)+" PLASTIK   /   "+std::to_string(map.energy)+" energy";
-	text(label,0,233,bank+"   /   Trucks haul both to depots",gold);
+	text(label,0,239,bank+"   /   Trucks haul both to depots",gold);
 	if (multiplayer.Online())
 	{
-		text(label,0,276,"Destroy every enemy HQ. Keep yours standing.",gold);
+		text(label,0,276,coop ? "Co-op   /   Up to four per army" : "Four armies   /   Random starts",gold);
 		text(label,0,304,"Train a bulldozer, build a barracks and upgrade your HQ.",paper);
 	}
 	else
 	{
-		text(label,0,262,"Your army   /   1 - 4",muted);
+		text(label,0,265,"Your army   /   1 - 4",muted);
 		const float width = rowWidth/float(teamNames.size());
 		for (unsigned i=0;i<teamNames.size();++i)
 		{
@@ -395,6 +415,7 @@ bool GameSession::Menu()
 		loadingTicks = info.tick;
 		DrawMenu(0);
 	}
+	previews = {};
 	return true;
 }
 

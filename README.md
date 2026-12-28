@@ -6,12 +6,12 @@ See the [upgrade, resource and price guide](docs/ECONOMY.md) and [how commanders
 
 ## Launch
 
-Use this checkout with the matching sibling [`../simplegl`](https://github.com/ang3ltorres/simplegl) at `711f76e` or newer and your local prototype media in `assets/`. The Git repositories contain the code and conversion tools. The media stays private. CMake stages five folders beside the executable. It generates Test Range and its six toys with Python 3.
+Use this checkout with the matching sibling [`../simplegl`](https://github.com/ang3ltorres/simplegl) at `711f76e` or newer and your local prototype media in `assets/`. The Git repositories contain the code and conversion tools. The media stays private. CMake stages five folders beside the executable. Python 3 generates Test Range, six toys and three briefing previews.
 
 | Folder | Contents |
 | --- | --- |
 | `assets/models/` | Units, vehicles, buildings, effects and reusable collectible GLBs |
-| `assets/maps/` | Static battlefield GLBs and matching text files for resource placements |
+| `assets/maps/` | Static battlefield GLBs, matching resource placements and generated relief maps |
 | `assets/sound/` | Sound effects and radio voices |
 | `assets/music/` | Soundtrack |
 | `assets/fonts/` | Interface and fallback fonts |
@@ -50,7 +50,7 @@ Hold **Shift** and right-click more points on the battlefield or minimap to queu
 
 Press **Esc** during play to resume, adjust SFX and music, disconnect to map selection or exit. LAN matches keep running while this menu is open. Volume settings last until you quit.
 
-Click a map or press **↑ / ↓** to choose one. Use **← / →** for difficulty. In solo play click your army or press **1–4** for Green, Tan, Blue or Gray. **Enter** starts the match. The menu loads only the fonts. Starting a mission loads the selected map and gameplay assets. The LAN host chooses for everyone. Team colors shuffle across the four starts each match. Test Range is a 992 × 992 m field with four times the playable space. Each corner base sits 16 m above the valley. Press **M** to center the camera. Move a scout out of camp to reveal the map. Select HQ and order a bulldozer. Your dump truck is already collecting PLASTIK. Select the dozer with **7**, then press **N** to build barracks. Train a squad, right-click to send it toward the enemy and press **Tab** to take control. Tab again returns to command.
+Click a map or press **↑ / ↓** to choose one. Use **← / →** for difficulty. In solo play click your army or press **1–4** for Green, Tan, Blue or Gray. **Enter** starts the match. The home screen loads only the fonts. The briefing shows a terrain sketch for each playable area. The game loads the selected map and gameplay assets when you start. The LAN host chooses for everyone. Team colors shuffle across the four starts each match. Test Range is a 992 × 992 m field with four times the playable space. Each corner base sits 16 m above the valley. Press **M** to center the camera. Move a scout out of camp to reveal the map. Select HQ and order a bulldozer. Your dump truck is already collecting PLASTIK. Select the dozer with **7**, then press **N** to build barracks. Train a squad, right-click to send it toward the enemy and press **Tab** to take control. Tab again returns to command.
 
 Select multiple bulldozers to build faster. Hold **Shift** while placing buildings to queue them, then right-click to leave placement. Redirecting a dozer preserves the site. Right-click the site with dozers selected to resume or assist. Damage knocks collectible PLASTIK off a site. Working dozers spend from the bank to replace it. Select the site and press **Delete** to refund the material still reserved.
 

@@ -1192,3 +1192,9 @@ All 185 muted checks passed, including the in-memory voice test. Fired across 94
 A possessed soldier or gunner can direct a squad without leaving the fight. Q calls them over, F sends them toward a visible point under the sights and H stops them. Alt with a squad key recalls that group without changing weapon. The ray follows the actual sight and skips targets beyond shared vision. Infantry, drivers, passengers and uncrewed vehicles retain their own controls. A unit trained to follow the leader joins their next signal.
 
 Inspected six rendered states, including first person and tank orders. All 186 muted exercises passed. The three save cases restored the following squad and reproduced the next 300 ticks. All five LAN checks passed on protocol 0x434e5155, including eight peers issuing follow and hold signals. The two AI takeovers finished at 77,309 and 135,425 ticks.
+
+## 2026-12-28 · Briefing terrain cards
+
+The local PC manual describes previewing a map in the staging room. CMake now draws relief cards from the three playable grids. Choosing one in the solo or LAN briefing shows the slopes, road layout and crossings without exposing team positions or resources. The previews cost about 35 KB on disk and 469 KiB of decoded RGBA while choosing.
+
+Ran a muted X11 executable with just fonts and the PNGs. A file trace confirmed only fonts at home. Mouse, keyboard, Back, co-op, narrow 520 × 780 and a fullscreen resize from 960 × 640 to 1280 × 800 worked on Xvfb with a fullscreen event handler. The Hose, Range and color restore cases passed. A hidden RX 5500 XT startup check took 2.8 ms for the first briefing and 0.4 ms on redraw. The Hose mission then took 1.08 seconds to set up. Rebuilding unchanged inputs did not regenerate the previews.

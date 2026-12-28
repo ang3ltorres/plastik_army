@@ -2223,6 +2223,26 @@ int main(int argc, char** argv)
 		event.type = SDL_EVENT_KEY_DOWN;
 		event.key.scancode = SDL_SCANCODE_RETURN;
 		assert(session.MenuEvent(event) && session.page==GameSession::Page::Briefing);
+		for (const auto& card : session.previews) assert(!card);
+		session.DrawMenu();
+		int w,h;
+		assert(SDL_GetWindowSize(session.window,&w,&h));
+		const float scale = std::min(float(w)/660,float(h)/640);
+		SDL_Event click{};
+		click.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+		click.button.button = SDL_BUTTON_LEFT;
+		for (unsigned i : {2u,1u,0u})
+		{
+			assert((session.previews[i].size()==simplegl::Size{200,200}));
+			click.button.x = float(w)/2+(float(i)-1)*193*scale;
+			click.button.y = float(h)/2-(i==1 ? 122 : 215)*scale;
+			assert(session.MenuEvent(click) && unsigned(session.level)==i && !session.launch);
+		}
+		event.key.scancode = SDL_SCANCODE_ESCAPE;
+		assert(session.MenuEvent(event) && session.page==GameSession::Page::Main);
+		for (const auto& card : session.previews) assert(!card);
+		event.key.scancode = SDL_SCANCODE_RETURN;
+		assert(session.MenuEvent(event) && session.page==GameSession::Page::Briefing);
 		event.key.scancode = SDL_SCANCODE_DOWN;
 		assert(session.MenuEvent(event) && session.level==Battlefield::Hose);
 		if (scenario=="range") assert(session.MenuEvent(event) && session.level==Battlefield::Range);
