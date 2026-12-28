@@ -1596,9 +1596,10 @@ static void FieldWorks(Game& game)
 	// The first roster slot belongs to the field worker. A home job
 	// should still go to the other crew, and explicit selections win.
 	const auto bit = [&](const SquadMember& u) { return UnitMask::One(unsigned(&u-m.roster.data())); };
-	assert(m.Builders(0,{},home)==bit(local));
-	assert(m.Builders(0,bit(field),home)==bit(field));
-	assert(m.Builders(0,{},point)==bit(field));
+	const Construction homeJob{Structure::HQ,home}, fieldJob{Structure::Depot,point};
+	assert(m.BuildCrew(homeJob)==bit(local));
+	assert(m.BuildCrew(homeJob,bit(field))==bit(field));
+	assert(m.BuildCrew(fieldJob)==bit(field));
 
 	const auto expand = [&](int funds) {
 		m.UpdateVision();

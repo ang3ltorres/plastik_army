@@ -1001,7 +1001,7 @@ void Mission::Act(int index, Targets& targets)
 	{
 		if (member.work)
 		{
-			if (!ApproachSite(member,projects.at(member.work),false,member.work)) AdvanceQueue(member);
+			if (!ApproachSite(member,projects.at(member.work),member.work)) AdvanceQueue(member);
 		}
 		else if (!SendToRepair(member,order.repair)) member.StopRepair();
 	}

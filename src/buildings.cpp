@@ -86,67 +86,36 @@ const char* Mission::FootprintError(int side, Vec3 point, Structure type,
 	return nullptr;
 }
 
-// Explicit LAN masks always win over local selection. AI development assigns
-// one idle dozer at a time, leaving others available for repairs.
-UnitMask Mission::Builders(unsigned side, std::optional<UnitMask> mask, std::optional<Vec3> site) const
+struct WorkSpots
 {
-	UnitMask chosen = 0;
-	float nearest = 1e9f;
-	bool repairing = true;
-	for (unsigned i=0;i<teamSize;++i)
-	{
-		const auto& u = roster[side*teamSize+i];
-		const auto bit = UnitMask::One(unsigned(i));
-		if (!u.Alive() || !u.tank || !u.tank->Builder() || u.pilot) continue;
-		if (!mask && !Human(side))
-		{
-			if (u.work || u.clinicGoal || u.soldier->facility>=0) continue;
-			// Keep the field crew near its depot when the home crew can do
-			// the job. Only recall repairers when no dozer is idle.
-			const bool busy = u.order.repair>=0;
-			if (!site && !busy) return bit;
-			const auto delta = site.value_or(u.Position())-u.Position();
-			const float distance = dot(delta,delta);
-			if (busy<repairing || (busy==repairing && distance<nearest))
-			{
-				chosen = bit;
-				repairing = busy;
-				nearest = distance;
-			}
-		}
-		else if (mask ? (*mask & bit)!=0 : u.selected) chosen |= bit;
-	}
-	return chosen;
-}
+	std::array<NavigationGrid::Stop,12> spots{};
+	unsigned count{};
+	std::span<const NavigationGrid::Stop> Points() const { return std::span(spots).first(count); }
+};
 
-SquadMember* Mission::Builder(unsigned side, std::optional<UnitMask> mask)
+static WorkSpots SiteStops(const Mission& m, const Construction& job, bool preview,
+	const SquadMember* worker = nullptr, int id = 0, int repair = -1)
 {
-	const auto chosen = Builders(side,mask);
-	return chosen ? &roster[side*teamSize+chosen.First()] : nullptr;
-}
-
-bool Mission::ApproachSite(SquadMember& worker, const Construction& job, bool preview, int id, int repair)
-{
-	const auto start = worker.Position();
+	const auto& map = m.map;
+	const auto& tracks = m.tracks;
 	const auto face = map.Facing(job.side,job.turns);
 	const bool door = job.type==Structure::Door;
 	const float reach = door ? 11.f : HalfFootprint(job.type)+6;
 	const auto pass = WorkerAccess(Team(job.side));
-	std::array<NavigationGrid::Stop,12> stops;
-	unsigned count = 0;
+	WorkSpots result;
 	constexpr float occupied = 3*Yard::maxExtent; // More than the diagonal of the map.
 	// A worker repairing the front face can soak up the next rocket.
 	// Prefer a reachable side or rear position under direct fire.
-	const auto& clue = commanders[job.side].contact;
-	const bool exposed = !preview && !Human(job.side) && (repair>=0 || job.type==Structure::Wall) &&
-		clue.ThreatensSite(ticks,job.point);
+	const auto& clue = m.commanders[job.side].contact;
+	const bool exposed = !preview && !m.Human(job.side) && (repair>=0 || job.type==Structure::Wall) &&
+		clue.ThreatensSite(m.ticks,job.point);
 	// End a defensive wall beside the gun's lane. A dozer parked in
 	// front of the last section can block its own tower after completion.
 	const Building* gun = nullptr;
 	if (!preview && job.type==Structure::Wall)
 	{
 		float nearest = 24;
-		for (const auto& b : buildings)
+		for (const auto& b : m.buildings)
 		{
 			if (b.side!=int(job.side) || !b.Ready() || !Defense(b.type)) continue;
 			const float distance = Range(b.point,job.point);
@@ -163,25 +132,96 @@ bool Mission::ApproachSite(SquadMember& worker, const Construction& job, bool pr
 			const auto cell = tracks.Index(job.point+outward*reach+Vec3{-outward.z,0,outward.x}*offset);
 			const auto at = tracks.Position(cell);
 			if (tracks.Blocked(unsigned(cell),pass) || Range(at,job.point)<reach-1.5f) continue;
-			if (preview) return true;
+			if (preview) { result.spots[result.count++] = {at}; return result; }
 			float extra = offset ? tracks.step : 0;
 			if (exposed && clue.InFiringLane(at)) extra += 60;
 			if (gun && dot(at-gun->point,Front(gun->facing))>0 &&
 				std::abs(dot(at-gun->point,Front(gun->facing+1)))<5) extra += 12;
 			// Prefer working alongside a run over parking on the next pour.
 			if (job.sections>1 && Range(at,job.Section(map,1))<reach) extra += reach;
-			for (unsigned i=job.side*teamSize;i<(job.side+1)*teamSize;++i)
+			if (worker)
 			{
-				const auto& other = roster[i];
-				if (&other==&worker || other.work!=id || other.order.repair!=repair) continue;
-				if (Range(other.order.goal,at)<5.9f) { extra += occupied; break; }
+				const auto team = std::span(m.roster).subspan(job.side*Mission::teamSize,Mission::teamSize);
+				for (const auto& other : team)
+				{
+					if (&other==worker || other.work!=id || other.order.repair!=repair) continue;
+					if (Range(other.order.goal,at)<5.9f) { extra += occupied; break; }
+				}
 			}
-			stops[count++] = {at,extra};
+			result.spots[result.count++] = {at,extra};
 		}
-	if (preview) return false;
+	return result;
+}
+
+// Explicit LAN masks always win over local selection. Return all
+// eligible AI crews so a job can compare their actual driving routes.
+UnitMask Mission::Builders(unsigned side, std::optional<UnitMask> mask) const
+{
+	UnitMask chosen;
+	for (unsigned i=0;i<teamSize;++i)
+	{
+		const auto& u = roster[side*teamSize+i];
+		if (!u.Alive() || !u.tank || !u.tank->Builder() || u.pilot) continue;
+		if (!mask && !Human(side))
+		{
+			if (u.work || u.clinicGoal || u.soldier->facility>=0) continue;
+		}
+		else if (!(mask ? mask->Contains(i) : u.selected)) continue;
+		chosen.Add(i);
+	}
+	return chosen;
+}
+
+SquadMember* Mission::Builder(unsigned side, std::optional<UnitMask> mask)
+{
+	const auto chosen = Builders(side,mask);
+	if (!mask && !Human(side))
+		for (auto bits=chosen;bits;bits.DropFirst())
+		{
+			auto& u = roster[side*teamSize+bits.First()];
+			if (u.order.repair<0) return &u;
+		}
+	return chosen ? &roster[side*teamSize+chosen.First()] : nullptr;
+}
+
+UnitMask Mission::BuildCrew(const Construction& job, std::optional<UnitMask> mask)
+{
+	auto candidates = Builders(job.side,mask);
+	if (mask || Human(job.side) || candidates.Count()<2) return candidates;
+
+	// A nearby crew may be on the wrong bank. Compare routes to the same
+	// work faces, only recalling repairers if no idle dozer can get there.
+	const auto spots = SiteStops(*this,job,false);
+	UnitMask chosen;
+	float nearest = 1e9f;
+	bool repairing = true;
+	for (;candidates;candidates.DropFirst())
+	{
+		const auto slot = candidates.First();
+		const auto& u = roster[job.side*teamSize+slot];
+		const bool busy = u.order.repair>=0;
+		if (busy && !repairing) continue;
+		const auto trip = tracks.PlanRoad(u.Position(),spots.Points(),u.tank->RoutePass());
+		if (!trip || (busy==repairing && trip->length>=nearest)) continue;
+		chosen = UnitMask::One(slot);
+		repairing = busy;
+		nearest = trip->length;
+	}
+	return chosen;
+}
+
+bool Mission::ApproachSite(SquadMember& worker, const Construction& job, int id, int repair)
+{
+	const auto start = worker.Position();
+	const auto spots = SiteStops(*this,job,false,&worker,id,repair);
 	auto& tank = *worker.tank;
-	const auto route = tracks.PlanRoad(start,std::span(stops).first(count),pass,&tank.bends);
-	if (!route) return false;
+	const auto route = tracks.PlanRoad(start,spots.Points(),tank.RoutePass(),&tank.bends);
+	if (!route)
+	{
+		// A rejected assignment must let the previous order resume.
+		tank.roadVersion = 0;
+		return false;
+	}
 	worker.work = id;
 	worker.order = {route->goal};
 	worker.order.repair = repair;
@@ -213,7 +253,7 @@ bool Mission::SendToRepair(SquadMember& worker, int index)
 	const auto side = unsigned(worker.soldier->team);
 	if (b.side!=int(side) || !b.Ready() || b.health>=b.MaxHealth()) return false;
 	const Construction site{b.type,b.point,b.door ? b.facing : (b.facing+4-map.Facing(side,0))%4,0,1,side};
-	return ApproachSite(worker,site,false,0,index);
+	return ApproachSite(worker,site,0,index);
 }
 
 void Mission::Repair(SquadMember& worker)
@@ -282,7 +322,7 @@ bool Mission::Assign(unsigned side, int id, UnitMask mask, bool append)
 		}
 		else
 		{
-			if (u.work!=id && !ApproachSite(u,found->second,false,id)) continue;
+			if (u.work!=id && !ApproachSite(u,found->second,id)) continue;
 			u.buildQueue.clear();
 		}
 		accepted = true;
@@ -308,13 +348,15 @@ bool Mission::Build(const Construction& job, bool preview, std::optional<UnitMas
 		retrofit = FindDoorSite(team,job.point);
 		if (!retrofit || retrofit->axis!=job.turns) return false;
 	}
-	const auto builders = Builders(team,mask,job.point);
-	if (!builders) return false;
 	auto& force = armies[team];
 	if (force.plastik<job.Value() || force.energy<BlueprintFor(type).energy || force.Requirement(type)) return false;
 	for (unsigned i=0;!retrofit && i<sections;++i)
 		if (!CanBuild(int(team),job.Section(map,i),type)) return false;
-	if (!ApproachSite(roster[team*teamSize+builders.First()],job,true)) return false;
+	const auto builders = preview ? Builders(team,mask) : BuildCrew(job,mask);
+	if (!builders) return false;
+	// Queued orders can start from a different position. Validate the
+	// availability of a work spot now and plan the drive at handoff.
+	if ((preview || append) && !SiteStops(*this,job,true).count) return false;
 	if (preview) return true;
 	projects.emplace(nextProject,job);
 	if (!Assign(team,nextProject,builders,append))
@@ -343,7 +385,7 @@ void Mission::AdvanceQueue(SquadMember& worker)
 	{
 		const int id = worker.buildQueue.front();
 		worker.buildQueue.erase(worker.buildQueue.begin());
-		if (ApproachSite(worker,projects.at(id),false,id)) return;
+		if (ApproachSite(worker,projects.at(id),id)) return;
 		if (unsigned(worker.soldier->team)==Side()) Notify("No route   /   Site paused");
 	}
 }
@@ -373,7 +415,7 @@ static void HelpNearby(Mission& mission, SquadMember& worker, unsigned side)
 	}
 	std::ranges::sort(nearby);
 	for (const auto& [distance,id] : nearby)
-		if (mission.ApproachSite(worker,mission.projects.at(id),false,id)) return;
+		if (mission.ApproachSite(worker,mission.projects.at(id),id)) return;
 }
 
 void Mission::EndProject(int id, ProjectEnd reason)
@@ -411,7 +453,7 @@ void Mission::NextSection(int id)
 	job.missing = job.wear = 0;
 	job.builders = 0;
 	for (auto& u : roster)
-		if (u.work==id && u.Alive() && !ApproachSite(u,job,false,id)) AdvanceQueue(u);
+		if (u.work==id && u.Alive() && !ApproachSite(u,job,id)) AdvanceQueue(u);
 }
 
 // Pick a nearby open cell beyond the footprint. Prefer a straight walk and
@@ -577,7 +619,7 @@ void Mission::Work()
 		if (u.order.clearing || u.clinicGoal) continue;
 		if (tracks.Blocked(unsigned(tracks.Index(u.order.goal)),u.tank->RoutePass()))
 		{
-			if (!ApproachSite(u,job,false,u.work)) AdvanceQueue(u);
+			if (!ApproachSite(u,job,u.work)) AdvanceQueue(u);
 		}
 		else if (Range(u.Position(),u.order.goal)<=1.1f) ++job.builders;
 	}

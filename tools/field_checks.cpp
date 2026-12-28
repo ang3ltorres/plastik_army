@@ -114,6 +114,24 @@ static void WorkSites(Game& game)
 	Advance(game,240);
 	assert(std::hypot(u.Position().x-across.x,u.Position().z-across.z)<1);
 	ledger.Check(m);
+
+	// The closest idle dozer is across a long wall. Dispatch the one
+	// with the shorter drive, unless the commander picked a specific crew.
+	m.SetParticipants(0);
+	const Vec3 near{-80,0,0}, clear{-24,0,0}, jobSite{-60,0,0};
+	auto& behind = *m.Deploy(0,{VehicleKind::Bulldozer},near,near);
+	auto& free = *m.Deploy(0,{VehicleKind::Bulldozer},clear,clear);
+	for (int z=-54;z<=54;z+=4) m.Construct(0,Structure::Wall,{-74,0,float(z)});
+	m.RefreshRoutes();
+	m.UpdateVision();
+	Plastik costs(m);
+	assert(m.Build(0,jobSite,Structure::Tower));
+	assert(free.work && !behind.work && !u.work);
+	m.EndProject(free.work,Mission::ProjectEnd::Cancelled);
+	const auto chosen = UnitMask::One(unsigned(&behind-m.roster.data()));
+	assert(m.Build(0,jobSite,Structure::Tower,false,chosen));
+	assert(behind.work && !free.work && !u.work);
+	costs.Check(m);
 }
 
 static void DropSites(Game& game)

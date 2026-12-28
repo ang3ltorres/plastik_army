@@ -571,8 +571,8 @@ struct Mission
 	bool CanLink(simplegl::Vec3 start, simplegl::Vec3 end) const;
 	Construction PlanWall(unsigned side, simplegl::Vec3 start, simplegl::Vec3 end, unsigned rotation = 0) const;
 	int nextProject = 1;
-	UnitMask Builders(unsigned side, std::optional<UnitMask> mask,
-		std::optional<simplegl::Vec3> site = {}) const;
+	UnitMask Builders(unsigned side, std::optional<UnitMask> mask) const;
+	UnitMask BuildCrew(const Construction& job, std::optional<UnitMask> mask = {});
 	bool Assign(unsigned side, int id, UnitMask mask, bool append = false);
 	void AdvanceQueue(SquadMember& worker);
 	enum class ProjectEnd { Completed, Cancelled, Destroyed };
@@ -611,7 +611,7 @@ struct Mission
 	bool Build(int side, simplegl::Vec3 point, Structure type = Structure::Depot, bool preview = false,
 		std::optional<UnitMask> mask = {}, unsigned turns = 0, unsigned sections = 1, bool append = false);
 	bool Build(const Construction& job, bool preview, std::optional<UnitMask> mask = {}, bool append = false);
-	bool ApproachSite(SquadMember& worker, const Construction& job, bool preview, int id = 0, int repair = -1);
+	bool ApproachSite(SquadMember& worker, const Construction& job, int id, int repair = -1);
 	static constexpr int clinicSeconds = 3;
 	void ServiceTents();
 	void SeekAmmo(SquadMember& member);

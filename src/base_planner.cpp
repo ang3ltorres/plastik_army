@@ -604,7 +604,7 @@ static void RestoreSupply(Mission& m, unsigned side, const ArmyReport& report)
 			break;
 		}
 	}
-	if (depot) m.Assign(side,depot,m.Builders(side,{}));
+	if (depot) m.Assign(side,depot,m.BuildCrew(m.projects.at(depot)));
 	else if (m.Builder(side)) Place(m,side,Structure::Depot,-16,-8);
 }
 
@@ -763,7 +763,7 @@ void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strategy& plan
 		for (const auto& [project,job] : m.projects)
 		{
 			if (job.side!=side || std::ranges::any_of(m.roster,[&](const auto& u){ return u.work==project; })) continue;
-			if (m.Assign(side,project,m.Builders(side,{}))) { resumed = true; break; }
+			if (m.Assign(side,project,m.BuildCrew(job))) { resumed = true; break; }
 		}
 		if (resumed) bot.nextSquads = 0;
 		else if (RespondToRaid(m,side,report,force.plastik-safety))
