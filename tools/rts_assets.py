@@ -563,6 +563,7 @@ def convert(source, output):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('root',type=Path,help='private workspace with the GOG app/ directory')
+    parser.add_argument('output',type=Path,nargs='?',help='private staging directory, defaults to <root>/converted')
     parser.add_argument('--extract',action='store_true')
     args = parser.parse_args()
     if args.extract:
@@ -570,4 +571,4 @@ if __name__ == '__main__':
         for file in app.rglob('*'):
             if file.suffix.lower() in ('.x','.x-e'):
                 extract(file,args.root/'extracted'/file.relative_to(app))
-    convert(args.root/'extracted/base.x/objects',args.root/'converted')
+    convert(args.root/'extracted/base.x/objects',args.output or args.root/'converted')
