@@ -1,5 +1,6 @@
 #include "game.hpp"
 
+#include <SDL3/SDL_keyboard.h>
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -104,6 +105,22 @@ void Game::Train(Recruitment order, bool each)
 	FactoryOrder(each ? Action::TrainEach : Action::Train,order.Code());
 }
 
+Vec3 Game::RallyPoint(const ProductionSite& site) const
+{
+	return site.rallyLeader>=0 ? mission.Position(site.rallyLeader) : site.rally;
+}
+
+void Game::RallyAt(Vec3 point, int leader)
+{
+	if (factories.empty()) return;
+	const bool advance = groundOrder==Action::AttackMove;
+	groundOrder = Action::Move;
+	const bool mobile = leader>=0 && !advance && !(SDL_GetModState() & SDL_KMOD_CTRL) &&
+		std::ranges::any_of(factories,[](const auto* site) { return site->type!=Facility::HQ; });
+	if (mobile) FactoryOrder(Action::Reinforce,leader);
+	else FactoryOrder(advance ? Action::AttackRally : Action::Rally,int(factories.front()->type),point);
+}
+
 // Group commands carry permanent building IDs. Masks cover sparse runs
 // of up to 128 IDs, so the usual five-factory group needs just one mask.
 void Game::FactoryOrder(Action action, int code, Vec3 point)
@@ -154,20 +171,32 @@ void Game::ExecuteProduction(unsigned slot, Command command)
 	const auto selected = [&](const ProductionSite& site) {
 		return site.built && std::ranges::binary_search(ids,unsigned(site.building));
 	};
-	if (command.action==Action::Rally)
+	if (command.action==Action::Reinforce || command.action==Action::AttackRally || command.action==Action::Rally)
 	{
+		const bool mobile = command.action==Action::Reinforce;
+		const bool advance = command.action==Action::AttackRally;
 		const Vec3 point{command.x,0,command.z};
 		const auto cell = m.tracks.Index(point);
+		const bool valid = mobile ? m.CanLead(side,command.arg) :
+			m.map.yard.Contains(point) && !m.tracks.blocked[unsigned(cell)];
 		unsigned changed = 0;
-		if (m.map.yard.Contains(point) && !m.tracks.blocked[unsigned(cell)])
+		if (valid)
 			for (auto& site : army.sites)
-				if (selected(site) && (command.target<0 || site.type==Facility(command.arg)))
-				{
-					site.rally = m.tracks.Position(cell);
-					++changed;
-				}
+			{
+				if (!selected(site)) continue;
+				if (site.type==Facility::HQ && (mobile || advance)) continue;
+				if (!mobile && command.target>=0 && site.type!=Facility(command.arg)) continue;
+				if (!mobile) site.rally = m.tracks.Position(cell);
+				site.rallyLeader = mobile ? command.arg : -1;
+				site.attackRally = advance;
+				++changed;
+			}
 		ids.clear();
-		m.Notify(changed ? "Rally point set" : "Choose open ground for the rally point");
+		if (slot==m.localSlot)
+		{
+			if (!changed) m.Notify(mobile ? "Choose a friendly leader" : "Choose open ground for the rally point");
+			else m.Notify(mobile ? "Reinforcing friendly unit" : advance ? "Attack-move rally set" : "Rally point set");
+		}
 		return;
 	}
 

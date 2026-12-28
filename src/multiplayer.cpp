@@ -316,7 +316,7 @@ unsigned Multiplayer::Checksum(const Game& game)
 		for (const auto& site : army.sites)
 		{
 			add(site.built); add(unsigned(site.building)); add(unsigned(site.type));
-			point(site.rally);
+			point(site.rally); add(unsigned(site.rallyLeader)); add(site.attackRally);
 			add(unsigned(site.level)); add(unsigned(site.queue.size())); add(unsigned(site.production*60));
 			for (const auto& order : site.queue) add(unsigned(order.Code()));
 		}
@@ -346,7 +346,7 @@ unsigned Multiplayer::Checksum(const Game& game)
 		add(unit.autoRepair); add(unit.order.hold); add(unit.order.attackMove); add(unsigned(unit.order.repair));
 		add(unsigned(unit.work)); add(unsigned(unit.buildQueue.size()));
 		for (int id : unit.buildQueue) add(unsigned(id));
-		add(unsigned(unit.order.escort)); add(unsigned(unit.order.clearing));
+		add(unsigned(unit.order.escort)); add(unit.order.escortSlot); add(unsigned(unit.order.clearing));
 		add(unsigned(unit.Actor().glue.ticks)); add(unsigned(unit.Actor().swing.age));
 		add(unsigned(unit.breach.barrier)); add(unsigned(unit.breach.approach));
 		add(unsigned(unit.Actor().equipped_weapon)); add(unsigned(unit.Actor().rank)); add(unsigned(unit.Actor().health)); add(unsigned(unit.Actor().rounds));

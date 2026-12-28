@@ -571,25 +571,15 @@ void Game::DrawPanel(const DrawContext& context)
 				if (target.health && hit.width && context.Seen(target.point)) outline(hit.x,hit.y,hit.width,hit.height,{255,90,58});
 			}
 		}
+		DrawRallies(false);
 		const auto hoverSite = PickSite(mouse);
 		for (const auto& site : army.sites)
 		{
 			if (m.Observing() || !site.built) continue;
-			const auto base = Project(site.point);
 			const auto box = BuildingBox(m.buildings[site.building],&site);
 			if (!box.width) continue;
 			const bool active = Selected(site);
 			outline(box.x,box.y,box.width,box.height,active ? lime : Color{230,230,190,120});
-			if (active && strategy.Scale(site.rally))
-			{
-				const auto rally = Project(site.rally);
-				const Vec2 delta{rally.x-base.x,rally.y-base.y};
-				const float length = std::hypot(delta.x,delta.y);
-				renderer.fill_rect({base.x*s,base.y*s,length*s,1.5f*s},gold,{.rotation=std::atan2(delta.y,delta.x)});
-				rect(rally.x-1,rally.y-20,3,20,ink);
-				rect(rally.x,rally.y-20,16,10,gold);
-				outline(rally.x-4,rally.y-4,8,8,gold);
-			}
 			if (!site.queue.empty())
 			{
 				const float total = float(site.queue.front().Seconds());
@@ -1378,6 +1368,66 @@ static const char* RoleHint(Recruitment order)
 	return order.vehicle ? vehicles[unsigned(*order.vehicle)] : troops[unsigned(order.rank)];
 }
 
+// The flag remains visible while the factory is off screen. Use the
+// same colors on the chart and the ground, including for group orders.
+void Game::DrawRallies(bool onChart)
+{
+	const float s = label.scale;
+	const auto rect = [&](float x, float y, float w, float h, Color c) {
+		renderer.fill_rect({x*s,y*s,w*s,h*s},c);
+	};
+	for (const auto* site : factories)
+	{
+		const auto point = RallyPoint(*site);
+		if (!onChart && !strategy.Scale(point)) continue;
+		auto mark = onChart ? minimap.Plot(point) : Project(point);
+		const bool mobile = site->rallyLeader>=0;
+		const Color color = mobile ? energyColor : site->attackRally ? amber : gold;
+		// Lift the flag clear of the leader, even at the lowest orbit.
+		if (!onChart && mobile)
+		{
+			const auto& leader = mission.roster[unsigned(site->rallyLeader)];
+			const float size = leader.tank ? leader.tank->spec.clearance : 1.8f;
+			mark.y -= std::max(10.f,size*strategy.Scale(point))+8;
+		}
+		if (onChart || strategy.Scale(site->point))
+		{
+			const auto base = onChart ? minimap.Plot(site->point) : Project(site->point);
+			const Vec2 delta{mark.x-base.x,mark.y-base.y};
+			const float length = std::hypot(delta.x,delta.y);
+			renderer.fill_rect({base.x*s,base.y*s,length*s,(onChart ? 1.f : 1.5f)*s},color,
+				{.rotation=std::atan2(delta.y,delta.x)});
+		}
+		if (onChart)
+		{
+			rect(mark.x-1,mark.y-9,7,5,ink);
+			rect(mark.x,mark.y-8,1,8,color);
+			rect(mark.x,mark.y-8,5,3,color);
+		}
+		else
+		{
+			rect(mark.x-1,mark.y-22,3,22,ink);
+			rect(mark.x,mark.y-22,16,10,color);
+			if (site->attackRally)
+			{
+				for (float x : {4.f,9.f})
+					for (float y : {-2.f,0.f,2.f})
+						rect(mark.x+x+2-std::abs(y),mark.y-18+y,2,2,ink);
+			}
+			if (mobile)
+			{
+				for (float step : {0.f,2.f,4.f})
+					rect(mark.x-5+step,mark.y+step,11-2*step,2,color);
+			}
+			else
+			{
+				rect(mark.x-4,mark.y-4,8,8,color);
+				rect(mark.x-2,mark.y-2,4,4,ink);
+			}
+		}
+	}
+}
+
 void Game::DrawProduction(const ProductionMenu& menu)
 {
 	const auto& army = mission.armies[mission.Side()];
@@ -1406,6 +1456,8 @@ void Game::DrawProduction(const ProductionMenu& menu)
 			std::snprintf(buf,sizeof buf,"%s   %d P   %d E   %ds   /   %s   /   %u queued",
 				order.Name(),order.Cost(),order.Energy(),order.Seconds(),detail,card.queued);
 	}
+	else if (groundOrder==Action::AttackMove)
+		std::snprintf(buf,sizeof buf,"Attack rally   /   Right click ground   /   Esc to cancel");
 	else if (factories.size()==1)
 	{
 		const auto& site = *factories.front();
@@ -1413,7 +1465,16 @@ void Game::DrawProduction(const ProductionMenu& menu)
 		if (!site.queue.empty())
 			std::snprintf(buf,sizeof buf,"%s   /   %s   %.1fs   /   %zu queued   /   Right click card to cancel",
 				name,site.queue.front().Name(),double(site.production),site.queue.size());
-		else std::snprintf(buf,sizeof buf,"%s   /   Shift click to add   /   Ctrl drag factories   /   Right click rally",name);
+		else if (site.type==Facility::HQ)
+			std::snprintf(buf,sizeof buf,"%s   /   Shift click to add   /   Ctrl drag factories   /   Right click rally",name);
+		else if (site.rallyLeader>=0)
+		{
+			const auto& leader = mission.roster[unsigned(site.rallyLeader)];
+			std::snprintf(buf,sizeof buf,"%s   /   Reinforcing %s   /   Right click ground to reset",name,
+				leader.tank ? leader.tank->spec.name : Spec(leader.Actor().rank).name);
+		}
+		else std::snprintf(buf,sizeof buf,"%s   /   %s   /   Right click ally to reinforce   /   F attack rally",
+			name,site.attackRally ? "Attack rally" : "Right click ground to rally");
 	}
 	else
 	{
@@ -1426,10 +1487,11 @@ void Game::DrawProduction(const ProductionMenu& menu)
 				summary += std::to_string(n[i])+" "+siteNames[i];
 				if (n[i]>1 && i!=unsigned(Facility::Barracks)) summary += "s";
 			}
-		std::snprintf(buf,sizeof buf,"%s   /   %u busy   /   %u queued   /   Right click rally all",
+		std::snprintf(buf,sizeof buf,"%s   /   %u busy   /   %u queued   /   Right click rally or reinforce",
 			summary.c_str(),menu.active,menu.queued);
 	}
-	center(width/2,539,buf,gold);
+	if (label.Width(buf)<=width-8) center(width/2,539,buf,gold);
+	else small.draw(renderer,buf,{(width-small.Width(buf))*.5f,542},gold);
 
 	const bool room = army.HasSlot();
 	const bool compact = menu.count>7;

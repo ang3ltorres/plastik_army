@@ -832,6 +832,152 @@ static void SquadButtons(Game& game)
 	assert(m.Observing() && !game.ShowGroups());
 }
 
+static void Reinforcements(Game& game)
+{
+	auto& m = game.mission;
+	m.SetParticipants(15);
+	auto& army = m.armies[0];
+	m.Construct(0,Structure::Barracks,{-28,0,114});
+	m.Construct(0,Structure::Barracks,{28,0,114});
+	m.RefreshRoutes();
+	auto& left = army.Site(Facility::Barracks);
+	auto& right = army.sites.back();
+	auto& hq = army.Headquarters();
+	game.factories = {&left,&hq,&right};
+	assert(&left!=&right && right.type==Facility::Barracks);
+	Plastik ledger(m);
+	game.strategy.center = {0,0,100};
+	game.strategy.zoom = game.strategy.targetZoom = 150;
+	game.strategy.Clamp();
+	Stand(m,0,{0,0,82});
+	m.UpdateVision();
+	const auto lead = m.roster[0].Position();
+	const auto flag = Vec3{0,0,104};
+	game.FactoryOrder(Action::Rally,0,flag);
+	assert(hq.rally==flag && left.rally==flag && right.rally==flag);
+	game.FactoryOrder(Action::Reinforce,tanStart);
+	assert(left.rallyLeader<0 && right.rallyLeader<0);
+	assert((!Command{Action::Reinforce,int(m.roster.size()),0}.Valid()));
+
+	// A mixed workshop selection can share a ground flag without
+	// diverting trucks and bulldozers when a commander calls for backup.
+	const auto click = [&](Vec3 point) {
+		const auto p = game.Project(point);
+		int w,h;
+		SDL_GetWindowSize(game.window,&w,&h);
+		SDL_Event event{};
+		event.button.button = SDL_BUTTON_RIGHT;
+		event.button.x = p.x*float(w)/game.Width();
+		event.button.y = p.y*float(h)/640;
+		event.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+		game.MissionEvent(event);
+		event.type = SDL_EVENT_MOUSE_BUTTON_UP;
+		game.MissionEvent(event);
+	};
+	click(lead);
+	assert(left.rallyLeader==0 && right.rallyLeader==0 && hq.rallyLeader<0);
+	assert(game.RallyPoint(left)==lead && game.RallyPoint(hq)==flag);
+	game.Train({},true);
+	assert(left.queue.size()==1 && right.queue.size()==1);
+	Advance(game,60*18);
+	const auto escorts = [&] {
+		UnitMask mask;
+		for (unsigned i=1;i<Mission::teamSize;++i)
+			if (m.roster[i].order.escort==0 && m.roster[i].Alive()) mask.Add(i);
+		return mask;
+	};
+	auto mask = escorts();
+	assert(mask.Count()==2);
+	const auto first = mask.First();
+	mask.DropFirst();
+	const auto second = mask.First();
+	assert(m.roster[first].order.escortSlot!=m.roster[second].order.escortSlot);
+	const auto place = m.roster[first].order.escortSlot;
+	Stand(m,0,{48,0,76});
+	m.Take(m.Local(),0);
+	assert(!m.Strategic());
+	Advance(game,60*20);
+	m.Release(m.Local());
+	const auto& leader = m.roster[0];
+	for (auto slot : {first,second})
+	{
+		const auto& guard = m.roster[slot];
+		const auto delta = guard.Position()-leader.Position();
+		assert(guard.order.escort==0 && std::hypot(delta.x,delta.z)<8);
+	}
+
+	// The new recruit takes the casualty's free place. Replacing
+	// Sarge himself must never silently give the new leader an escort.
+	m.KillSelected(0,UnitMask::One(first));
+	Advance(game,3);
+	game.factories = {&left};
+	game.Train({});
+	Advance(game,60*(Recruitment{}.Seconds()+2));
+	assert(escorts().Count()==2 && m.roster[first].order.escortSlot==place);
+	game.FactoryOrder(Action::Reinforce,int(first));
+	assert(left.rallyLeader==0);
+	m.KillSelected(0,UnitMask::One(0));
+	Advance(game,3);
+	assert(left.rallyLeader<0 && right.rallyLeader<0 && !escorts());
+	assert(game.RallyPoint(left)==flag && !left.attackRally);
+
+	// F works both on the field and on the chart. Ctrl forces a
+	// fixed flag when a unit is standing over the desired terrain.
+	game.factories = {&left,&right,&hq};
+	SDL_Event key{};
+	key.type = SDL_EVENT_KEY_DOWN;
+	key.key.scancode = SDL_SCANCODE_F;
+	game.MissionEvent(key);
+	assert(game.groundOrder==Action::AttackMove);
+	click({0,0,66});
+	assert(left.attackRally && right.attackRally && !hq.attackRally && hq.rally==flag);
+	game.factories = {&left};
+	game.Train({});
+	Advance(game,60*(Recruitment{}.Seconds()+2));
+	assert(std::ranges::count_if(m.roster,[](const auto& u){ return u.order.attackMove; })==1);
+	game.ChartOrder(game.minimap.Plot(m.roster[second].Position()));
+	assert(left.rallyLeader==int(second) && !left.attackRally);
+	SDL_SetModState(SDL_KMOD_LCTRL);
+	game.ChartOrder(game.minimap.Plot(m.roster[second].Position()));
+	SDL_SetModState(SDL_KMOD_NONE);
+	assert(left.rallyLeader<0 && !left.attackRally);
+	game.MissionEvent(key);
+	game.ChartOrder(game.minimap.Plot({4,0,92}));
+	assert(left.attackRally && left.rally==Vec3(4,0,92));
+	Advance(game,60*30);
+	assert(leader.Alive() && !escorts());
+	ledger.Check(m);
+
+	// Let two motorized lines reinforce one soldier. Their deployment
+	// must preserve seats, the larger spacing and both resource ledgers.
+	m.Construct(0,Structure::Garage,{-56,0,114});
+	m.Construct(0,Structure::Airfield,{56,0,114});
+	m.RefreshRoutes();
+	Plastik fleetLedger(m);
+	auto& garage = army.Site(Facility::Garage);
+	auto& air = army.Site(Facility::Airfield);
+	game.factories = {&garage,&air};
+	game.FactoryOrder(Action::Reinforce,0);
+	game.Train({VehicleKind::Plane});
+	game.Train({VehicleKind::Jeep});
+	assert(garage.queue.size()==1 && air.queue.size()==1);
+	FastProduce(m,0,60);
+	assert(escorts().Count()==2);
+	UnitMask used;
+	for (auto slots=escorts();slots;slots.DropFirst())
+	{
+		const auto& member = m.roster[slots.First()];
+		assert(member.tank && !member.Passenger() && !used.Contains(member.order.escortSlot));
+		assert(simplegl::dot(member.order.anchor,member.order.anchor)>80);
+		used.Add(member.order.escortSlot);
+	}
+	m.DamageBuilding(garage.building,9999);
+	Advance(game,1);
+	assert(game.factories.size()==1 && air.rallyLeader==0);
+	fleetLedger.Check(m);
+	game.Draw();
+}
+
 static void Results(Game& game)
 {
 	auto& report = game.debrief;
@@ -921,6 +1067,7 @@ bool FieldCheck(Game& game, std::string_view name)
 	else if (name=="muster") Muster(game);
 	else if (name=="squadbuttons") SquadButtons(game);
 	else if (name=="closein") CloseIn(game);
+	else if (name=="reinforce") Reinforcements(game);
 	else if (name=="debrief") Results(game);
 	else if (name=="armoredcolumn") ArmoredColumn(game);
 	else if (name=="waypoints") Waypoints(game);

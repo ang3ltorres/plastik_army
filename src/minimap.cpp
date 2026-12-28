@@ -41,7 +41,19 @@ void Game::ChartOrder(Vec2 cursor)
 	const auto point = map.yard.Surface(minimap.World(cursor));
 	if (!factories.empty())
 	{
-		FactoryOrder(Action::Rally,int(factories.front()->type),point);
+		// The snap radius follows the marker on smaller maps. Cap it
+		// on Test Range so empty ground can still be targeted.
+		int leader = -1;
+		float nearest = std::min(10.f,2.5f/minimap.scale);
+		for (int i=First();i<First()+Mission::teamSize;++i)
+		{
+			const auto& unit = mission.roster[unsigned(i)];
+			if (!unit.Alive() || unit.Passenger()) continue;
+			const auto delta = unit.Position()-point;
+			const float d = std::hypot(delta.x,delta.z);
+			if (d<nearest) { nearest = d; leader = i; }
+		}
+		RallyAt(point,leader);
 		return;
 	}
 	if (mission.armies[mission.Side()].eliminated) return;
@@ -160,6 +172,7 @@ void Game::DrawMinimap(bool collecting, std::optional<Vec3> radar, const Order* 
 	for (const auto& drop : mission.drops)
 		if (drop.Present(mission.ticks) && mission.InView(drop.point))
 			KitBadge(drop.kind,plot(drop.point),10);
+	DrawRallies(true);
 	if (mission.ticks<mission.alarm.until)
 	{
 		const auto at = plot(mission.alarm.point);

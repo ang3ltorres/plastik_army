@@ -571,7 +571,10 @@ bool Mission::Purchase(int side, VehicleKind kind, Vec3 point, bool preview)
 void Mission::Produce(unsigned side, float dt)
 {
 	for (auto& site : armies[side].sites)
+	{
+		if (site.rallyLeader>=0 && !CanLead(side,site.rallyLeader)) site.rallyLeader = -1;
 		if (!site.queue.empty()) Deliver(side,site,dt);
+	}
 }
 
 // Try the painted front first, then both flanks and the rear. Check the
@@ -639,6 +642,16 @@ void Mission::Deliver(unsigned side, ProductionSite& site, float dt)
 	{
 		auto* unit = Deploy(side,order,*point,site.rally);
 		if (!unit) { site.production = 1.f; return; }
+		if (site.rallyLeader>=0)
+		{
+			const auto slot = unsigned(unit-roster.data())%teamSize;
+			Escort(side,UnitMask::One(slot),site.rallyLeader);
+		}
+		else if (site.attackRally)
+		{
+			unit->order.commanded = true;
+			unit->order.attackMove = true;
+		}
 		const auto& b = buildings[site.building];
 		const auto forward = Front(b.facing), right = Front(b.facing+1);
 		Vec3 start = b.point;
@@ -1557,6 +1570,9 @@ void Mission::Casualty(unsigned id)
 	unit.health = 0;
 	unit.brain = {};
 	Park(unit);
+	// A recruit can take this slot before the next production tick.
+	for (auto& site : force.sites)
+		if (site.rallyLeader==int(id)) site.rallyLeader = -1;
 	member = {};
 	member.soldier = &unit;
 	for (auto& other : roster)

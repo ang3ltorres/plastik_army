@@ -1174,3 +1174,9 @@ The original PC manual describes four clickable squads. Added a compact panel fo
 Ran 183 muted cases including mouse, keyboard, casualty, panel visibility, solo saves and group overflow. A Gray Hose X11 test saved, added a truck, restored the role, loaded and focused the saved group. The first F11 capture showed a stale tooltip after the window moved under a stationary cursor. Window changes now refresh HUD coordinates. The second run tracked the building under the pointer immediately.
 
 The first LAN rerun was interrupted at the crew stage. A fresh complete five-exercise sequence passed with the same takeover checksums. Squad bindings have no wire fields. A player command sends only the chosen members.
+
+## 2026-12-28 · Reinforcements
+
+Extended the rally flags described on page 14 of the supplied PC manual. A barracks, garage or airfield can feed reinforcements directly to a friendly leader, including a possessed unit. Another option sends recruits on a fighting advance. A mixed HQ keeps its own fixed flag. Each incoming guard fills a free place around the leader. In the initial ground capture the flag obscured Sarge at a distance. The cyan pointer now floats above the model.
+
+All 184 muted exercises passed. The new case trains from two barracks, follows a possessed Sarge, replaces a fallen escort, loses Sarge, forces a fixed flag through an occupied point and deploys a jeep and plane from separate lines. The resource recount passed at both stages. All five LAN exercises passed on protocol `0x434e5154`. The eight-peer match checked that three selected buildings could share a ground flag, then hold three different orders. The AI takeovers finished at 77,309 and 135,425 ticks.

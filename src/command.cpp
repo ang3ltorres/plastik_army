@@ -602,7 +602,9 @@ void Game::ChooseTactic(Tactic tactic)
 	case Tactic::Advance:
 	case Tactic::Patrol:
 	{
-		if (selectedBuilding || selectedProject || !factories.empty()) return;
+		if (selectedBuilding || selectedProject) return;
+		if (!factories.empty() && (tactic==Tactic::Patrol ||
+			std::ranges::all_of(factories,[](const auto* site) { return site->type==Facility::HQ; }))) return;
 		const auto next = tactic==Tactic::Advance ? Action::AttackMove : Action::Patrol;
 		placement = Placement::None;
 		wallStart.reset();
@@ -1213,7 +1215,8 @@ bool Game::MissionEvent(const SDL_Event& event)
 		const bool onMap = std::max(std::abs(point.x),std::abs(point.z))<=strategy.extent;
 		if (!factories.empty())
 		{
-			if (onMap) FactoryOrder(Action::Rally,int(factories.front()->type),point);
+			const int leader = Pick(mouse,0);
+			if (onMap || leader>=0) RallyAt(point,leader);
 		}
 		else if (selectedBuilding && Defense(m.buildings[*selectedBuilding].type))
 		{

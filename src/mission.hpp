@@ -268,6 +268,9 @@ struct ProductionSite
 	bool Upgrading() const { return std::ranges::any_of(queue,&Recruitment::upgrade); }
 	std::size_t building{};
 	simplegl::Vec3 point{}, yard{}, rally{};
+	// Keep a tested ground exit even while the flag follows a leader.
+	int rallyLeader = -1;
+	bool attackRally{};
 	float production{};
 	std::vector<Recruitment> queue;
 	void PopFront()
@@ -370,6 +373,7 @@ struct Order
 	int escort = -1;
 	int repair = -1; // Finished building index. A new order supersedes it.
 	bool hold{}, attackMove{};
+	std::uint8_t escortSlot{};
 	float throttle = 1; // Pace ground vehicles on a long march.
 	int clearing{}; // Temporary detour for this active construction project.
 	bool Yielding() const { return yieldUntil || clearing; }
@@ -506,6 +510,7 @@ struct Mission
 	void Sweep();
 	void Fuses();
 	void Assist(Tank& jeep);
+	[[nodiscard]] bool CanLead(unsigned side, int leader) const;
 	bool Escort(unsigned side, UnitMask mask, int leader);
 	// A single blast can wound several armies. Report it only once per side.
 	void ReportFire(const Shot& shot, simplegl::Vec3 point, unsigned units, unsigned sites);

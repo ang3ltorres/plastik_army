@@ -161,6 +161,9 @@ static void Commands(Game& game)
 			game.Train({});
 			game.Train({});
 			game.FactoryOrder(Action::Cancel,-1);
+			game.FactoryOrder(Action::Reinforce,first);
+			game.factories = {&sites.back()};
+			game.FactoryOrder(Action::AttackRally,int(Facility::Barracks),home+forward*42);
 		}
 		break;
 	case 6060:
@@ -168,6 +171,14 @@ static void Commands(Game& game)
 		const auto& sites = m.armies[m.Side()].sites;
 		assert(sites.front().queue.size()==1 && sites.back().queue.size()==1 && sites[3].queue.empty());
 		assert(sites.front().rally==sites.back().rally && sites[3].rally==sites.front().rally);
+		assert(sites.front().rallyLeader==first && !sites.front().attackRally);
+		assert(sites.back().rallyLeader<0 && sites.back().attackRally);
+		assert(sites[3].rallyLeader<0 && !sites[3].attackRally);
+		if (!leader)
+		{
+			game.factories = {&sites.front(),&sites.back()};
+			game.FactoryOrder(Action::Rally,int(Facility::Barracks),home+forward*42);
+		}
 		break;
 	}
 	case 6140:

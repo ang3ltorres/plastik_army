@@ -23,7 +23,8 @@ struct MultiplayerOptions
 // costs, ownership, range, occupancy and cooldowns on the assigned tick.
 enum class Action : std::uint32_t
 {
-	Move, AttackMove, QueueMove, QueueAttackMove, Patrol, Hold, Delete, Demolish, Melt, AutoRepair, Haul, Plant, Escort, FactoryMask, Train, TrainEach, Cancel, Rally, Build, Wall, Wire,
+	Move, AttackMove, QueueMove, QueueAttackMove, Patrol, Hold, Delete, Demolish, Melt, AutoRepair, Haul, Plant, Escort, FactoryMask, Train, TrainEach, Cancel,
+	Reinforce, AttackRally, Rally, Build, Wall, Wire,
 	QueueBuild, QueueWall, QueueWire, Assist, QueueAssist, CancelSite, FocusDefense, PrepareCall, LaunchCall, CancelCall,
 	Take, TakeDefense, Release, Board, Equip, Jump, Crouch, Prone, Reload, Input, Melee, Shoot,
 	// Client finished loading. Never recorded in the simulation history.
@@ -54,7 +55,7 @@ struct Mission;
 struct Multiplayer
 {
 	static constexpr std::size_t capacity = 8;
-	static constexpr unsigned protocol = 0x434e5153;
+	static constexpr unsigned protocol = 0x434e5154;
 	static unsigned Checksum(const Game& game);
 	using Mode = MultiplayerOptions::Mode;
 	explicit Multiplayer(const MultiplayerOptions& options);

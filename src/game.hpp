@@ -150,6 +150,9 @@ public:
 	simplegl::Vec2 SiteMarker(const Construction& job) const;
 	void Train(Recruitment order, bool each = false);
 	void FactoryOrder(Action action, int code, simplegl::Vec3 point = {});
+	void RallyAt(simplegl::Vec3 point, int leader);
+	[[nodiscard]] simplegl::Vec3 RallyPoint(const ProductionSite& site) const;
+	void DrawRallies(bool onChart);
 	void ExecuteProduction(unsigned slot, Command command);
 	void DrawProduction(const ProductionMenu& menu);
 	bool SelectFactories(bool box, SDL_Keymod mods);

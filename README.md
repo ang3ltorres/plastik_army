@@ -54,6 +54,8 @@ Double-click **Melt** or press **Shift+Delete** to recycle one unoccupied buildi
 
 Finish a barracks and upgrade HQ to level 2. This opens garages, AA guns, pillboxes, radar and the Super barracks upgrade. With a barracks and garage, upgrade HQ to level 3 for Super garages, airfields and Radio Operators. Super garages train helicopters and Dumdums. Shift-click several factories to share a rally or split production.
 
+With a barracks, garage or airfield selected, **right-click a friendly unit** to send new recruits to escort it. Try reinforcing Sarge while you lead from first person. **Right-click ground** to set a fixed flag, or press **F** first for an attack-move rally. All three work on the minimap. [Rally flags](docs/GAME_DESIGN.md#rally-flags) explains the colors.
+
 Press **C** to take Sarge or double-click another soldier. Tap **V** on foot for a close strike, hold it for follow-ups and press **Tab** to return to command. Left click also strikes when unarmed or completely out of ammo, except when using the radio. Infantry under orders defend themselves at close quarters. [Melee and escape](docs/GAME_DESIGN.md#melee-and-escape) covers reach, fighting through a reload and breaking barriers.
 
 Scout the routes between bases for [field kits](docs/GAME_DESIGN.md#field-kits) from 1:30 onward. Right-click a case with troops selected or take it in person. The whole team gets the benefit.

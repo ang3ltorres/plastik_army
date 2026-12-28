@@ -83,6 +83,16 @@ The nine buttons above the minimap count available units. A team-colored underli
 
 For example, save your two starting soldiers as squad 3 with **Ctrl+3**. A tank you train later stays out of that group. **Ctrl + right click** on 3 to restore all tanks. The Builders and Trucks action cards still find their workers if you reuse 7 or 8. Your bindings stay with each team in a solo save and never change another player's choices on LAN.
 
+### Rally flags
+
+Select one or more barracks, garages or airfields. Right-click on the field or the minimap to set the destination for future recruits, including units already in the queue.
+
+- **Gold** marks a fixed destination. Ctrl + right click forces ground when a friendly unit is standing there.
+- **Cyan** follows a friendly unit. Right-click a scout, a worker or even a teammate driving a tank. Recruits spread out around the leader, keeping their places as it moves. An existing escort or a passenger cannot lead a second group.
+- **Orange chevrons** send new arrivals on an attack-move. Press F, then right-click your destination. Escape cancels targeting.
+
+The HQ takes fixed ground orders only. It keeps its current flag when selected alongside factories given the other two orders. If the leader dies, the escorts guard their positions and the factories revert to their last ground flag. A replacement in the same roster slot has to be assigned again.
+
 ### Planning a route
 
 Mixed formations face the approach, with vehicles in front and foot soldiers behind. A click near the edge moves the ranks inward together. The middle of a group gets the first open spots, including a ground unit at a field kit. With more than eight selected, units that share an approach also share a direction arrow. The small dots show their individual destinations. Separate medical trips and similar detours retain their own lines.

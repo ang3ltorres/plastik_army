@@ -38,6 +38,8 @@ bool Command::Valid() const
 	case Action::QueueBuild:
 	case Action::Build: return target>=0 && target<4 && arg>=0 && arg<int(Structure::HQ);
 	case Action::Equip: return arg>=0 && arg<int(std::size(arsenal));
+	case Action::Reinforce: return target!=-1 && unsigned(arg)<4*Mission::teamSize;
+	case Action::AttackRally:
 	case Action::Rally: return target!=-1 && arg>=0 && arg<=int(Facility::HQ);
 	case Action::Input: return arg>=0 && arg<1024 && std::abs(z)<=1.5f;
 	default: return action<=Action::Shoot;

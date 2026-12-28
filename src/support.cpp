@@ -213,28 +213,48 @@ void Mission::ServiceTents()
 	}
 }
 
-bool Mission::Escort(unsigned side, UnitMask mask, int leader)
+bool Mission::CanLead(unsigned side, int leader) const
 {
 	if (unsigned(leader)>=roster.size() || unsigned(leader)/teamSize!=side) return false;
 	const auto& guard = roster[unsigned(leader)];
-	if (!guard.Alive() || guard.Passenger() || guard.order.escort>=0) return false;
-	unsigned count = 0;
+	return guard.Alive() && !guard.Passenger() && guard.order.escort<0;
+}
+
+bool Mission::Escort(unsigned side, UnitMask mask, int leader)
+{
+	if (!CanLead(side,leader)) return false;
+	const auto& guard = roster[unsigned(leader)];
+	// Factory exits release one reinforcement at a time. Fill empty
+	// positions without reshuffling the rest of a moving escort.
+	UnitMask occupied;
 	for (unsigned slot=0;slot<teamSize;++slot)
 	{
-		if (!mask.Contains(slot)) continue;
+		const auto& order = roster[side*teamSize+slot].order;
+		if (order.escort==leader && !mask.Contains(slot)) occupied.Add(order.escortSlot);
+	}
+	auto free = ~occupied;
+	bool assigned = false;
+	for (;mask;mask.DropFirst())
+	{
+		const unsigned slot = mask.First();
 		auto& u = roster[side*teamSize+slot];
 		if (&u==&guard || !u.Alive() || u.Passenger() || u.pilot) continue;
 		if (u.tank && (u.tank->Builder() || u.tank->Collector())) continue;
 		// Space the escort around the unit. A persistent offset keeps the
 		// path stable when a truck changes heading to unload or reverse.
-		const float radius = u.tank ? 9.f : guard.tank ? 7.f : 4.f;
-		const float angle = float(count++)*2.3999632f;
+		const unsigned place = free.First();
+		free.DropFirst();
+		const float ring = float(place/8);
+		const float radius = u.tank ? 9.f+ring*6.f : (guard.tank ? 7.f : 4.f)+ring*2.f;
+		const float angle = float(place)*2.3999632f;
 		const Vec3 offset{radius*std::cos(angle),0,radius*std::sin(angle)};
 		u.order = {Ground(guard.Position()+offset,u.tank!=nullptr),offset};
 		u.order.escort = leader;
+		u.order.escortSlot = std::uint8_t(place);
 		u.order.commanded = true;
+		assigned = true;
 	}
-	return count>0;
+	return assigned;
 }
 
 // One repair pulse per occupied medic every 1.5 s. Pick the largest
