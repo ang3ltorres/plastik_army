@@ -28,8 +28,8 @@ struct Soundscape
 {
 	enum Cue
 	{
-		Gather, Deposit, Complete, Explosion, Plant, Detect, LargeCollapse, SmallCollapse, Demolition, Refill, Cannon, Rocket, Mortar,
-		Blast, Chopper, MachineGun, Pistol, Sniper, Flame, Rifle, Count
+		Gather, Deposit, Complete, Explosion, Plant, Detect, LargeCollapse, SmallCollapse, Demolition, Refill,
+		Swish, Thud, Clack, Knock, Cannon, Rocket, Mortar, Blast, Chopper, MachineGun, Pistol, Sniper, Flame, Rifle, Count
 	};
 	enum Radio { Move, MoveAlt, Attack, AttackAlt, Sarge, SargeAttack, Scorch, ScorchAttack, Haul, Build, Tank, BuilderHit, TruckHit, BaseHit, Channels };
 	void Load(simplegl::AudioEngine& mixer, const std::string& directory);

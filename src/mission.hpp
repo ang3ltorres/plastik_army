@@ -600,7 +600,8 @@ struct Mission
 	void Collect(Tank& truck);
 	struct SoundEvent
 	{
-		enum Type { Gather, Deposit, Complete, Explosion, Plant, Detect, LargeCollapse, SmallCollapse, Demolition, Refill } type;
+		enum Type { Gather, Deposit, Complete, Explosion, Plant, Detect, LargeCollapse, SmallCollapse, Demolition, Refill,
+			Swish, Thud, Clack, Knock } type;
 		simplegl::Vec3 point;
 	};
 	std::vector<SoundEvent> sounds;
@@ -615,6 +616,13 @@ struct Mission
 		std::span<const Candidate> For(const Mission& mission, int team);
 	};
 	void Act(int index, Targets& targets);
+	// Collect contacts once for simultaneous damage and local hit effects.
+	struct Blow
+	{
+		int source, victim, barrier;
+		simplegl::Vec3 point, direction;
+	};
+	std::vector<Blow> blows;
 	// Only soldiers winding up or recovering are visited between decisions.
 	std::array<UnitMask,4> swinging{};
 	bool BeginSwing(int index);

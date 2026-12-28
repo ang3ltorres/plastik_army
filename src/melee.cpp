@@ -98,21 +98,21 @@ static int BashDamage(Structure type)
 	}
 }
 
-struct Blow
-{
-	int source, victim, barrier;
-	Vec3 point, direction;
-};
-
 // Use the physical face of a wall, gate panel or post. Even a wide diagonal
 // door can be hit near the jamb, and an open passage stays empty.
-static std::optional<Blow> Contact(const Mission& m, Mission::Targets& targets, int index)
+static std::optional<Mission::Blow> Contact(const Mission& m, Mission::Targets& targets, int index)
 {
 	const auto& member = m.roster[unsigned(index)];
 	const auto heading = member.soldier->heading;
 	const Vec3 axis = member.pilot ? member.pilot->Forward() : Vec3{std::sin(heading),0,std::cos(heading)};
 	const int enemy = CloseEnemy(m,targets,index,axis);
-	if (enemy>=0) return Blow{index,enemy,-1,m.roster[unsigned(enemy)].Chest(),axis};
+	if (enemy>=0)
+	{
+		const auto& target = m.roster[unsigned(enemy)];
+		const auto chest = target.Chest();
+		const auto point = chest+(chest-target.Position())*.22f-axis*.21f;
+		return Mission::Blow{index,enemy,-1,point,axis};
+	}
 
 	const auto start = member.Chest();
 	std::optional<std::size_t> body;
@@ -122,7 +122,7 @@ static std::optional<Blow> Contact(const Mission& m, Mission::Targets& targets, 
 	if (!hit || !body || CrossesWire(m,side,start,step*(*hit))) return {};
 	for (const auto& building : m.buildings)
 		if (building.body==*body && BashDamage(building.type) && m.Spotted(side,building))
-			return Blow{index,-1,int(&building-m.buildings.data()),start+step*(*hit),axis};
+			return Mission::Blow{index,-1,int(&building-m.buildings.data()),start+step*(*hit),axis};
 	return {};
 }
 
@@ -130,9 +130,9 @@ static SquadMember::BreachPlan FindOpening(Mission& m, const SquadMember& member
 
 void Mission::AdvanceSwings()
 {
+	blows.clear();
 	if (!swinging[0] && !swinging[1] && !swinging[2] && !swinging[3]) return;
 	Targets targets;
-	std::vector<Blow> blows;
 	for (unsigned side=0;side<swinging.size();++side)
 		for (auto active=swinging[side];active;active.DropFirst())
 		{
@@ -147,6 +147,8 @@ void Mission::AdvanceSwings()
 				swinging[side] &= ~UnitMask::One(slot);
 				continue;
 			}
+			// The air movement peaks 7 ticks into the clip, even on a miss.
+			if (swing.age==Swing::contact-7) sounds.push_back({SoundEvent::Swish,member.Position()});
 			if (swing.age!=Swing::contact) continue;
 			// A teammate may have opened the enclosure during wind-up.
 			auto& plan = member.breach;
@@ -171,12 +173,15 @@ void Mission::AdvanceSwings()
 		if (blow.victim<0)
 		{
 			const auto i = unsigned(blow.barrier);
+			const bool alternate = (ticks/Swing::interval+blow.source)%2;
+			sounds.push_back({alternate ? SoundEvent::Clack : SoundEvent::Knock,blow.point});
 			Warn(unsigned(buildings[i].side),Alarm::Base,blow.point);
 			DamageBuilding(i,BashDamage(buildings[i].type),blow.point);
 			continue;
 		}
 		auto& victim = roster[unsigned(blow.victim)].Actor();
 		if (!victim.health) continue;
+		sounds.push_back({SoundEvent::Thud,blow.point});
 		victim.attacker = Team(blow.source/teamSize);
 		victim.lastHit = blow.direction*4.f+Vec3{0,1.5f,0};
 		victim.animation.hitAt = double(ticks)/simplegl::PhysicsWorld::ticks_per_second;

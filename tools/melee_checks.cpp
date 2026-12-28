@@ -76,6 +76,68 @@ static void Contact(Game& game)
 	std::puts("Melee contact, whiffs, reload, friendly fire and transfer passed.");
 }
 
+static void MeleeFeedback(Game& game)
+{
+	// Mix an actual attack at 48 kHz, in 60 Hz steps. No playback device.
+	simplegl::AudioEngine mixer({.device=false});
+	auto& bank = game.battlefield;
+	bank.Load(mixer,game.session.assets.sound);
+	auto& m = game.mission;
+	auto& effects = game.shot_effects;
+	Stand(m,0,{0,0,106});
+	Stand(m,tanBase,{0,0,104.75f});
+	game.Execute(0,{Action::Take,0});
+	auto& player = m.Local();
+	player.yaw = 0;
+	const auto count = [&](Soundscape::Cue cue) {
+		const auto& clip = bank.clips[cue];
+		return clip.next_clear+clip.next_muffled;
+	};
+	auto attack = [&] {
+		assert(m.BeginSwing(0));
+		float peak = 0;
+		std::array<float,1600> samples;
+		for (int i=1;i<=Swing::interval;++i)
+		{
+			Step(game,1);
+			mixer.render(samples);
+			for (const float sample : samples)
+			{
+				assert(std::isfinite(sample));
+				peak = std::max(peak,std::abs(sample));
+			}
+			if (m.ticks<=Swing::interval)
+			{
+				assert(count(Soundscape::Swish)==unsigned(i>=Swing::contact-7));
+				assert(count(Soundscape::Thud)==unsigned(i>=Swing::contact));
+				assert(m.blows.size()==unsigned(i==Swing::contact));
+				if (i==Swing::contact)
+				{
+					assert(effects.nextClash==1 && effects.clashes[0].team==Team::Tan);
+					assert(effects.clashes[0].point==m.blows[0].point);
+					assert(m.roster[tanBase].Actor().animation.hitAt==double(i)/60);
+				}
+			}
+		}
+		assert(std::ranges::none_of(effects.clashes,[](auto c) { return c.life>0; }));
+		return peak;
+	};
+	const float solid = attack();
+	Stand(m,tanBase,{0,0,85});
+	const float air = attack();
+	assert(air>.001f && solid>air && solid<1 && effects.nextClash==1);
+	assert(count(Soundscape::Swish)==2 && count(Soundscape::Thud)==1);
+	m.Construct(1,Structure::WirePost,{2,0,98});
+	Stand(m,0,{2,0,99.65f});
+	const float firstKnock = attack();
+	const float secondKnock = attack();
+	assert(firstKnock>air && secondKnock>air && firstKnock<1 && secondKnock<1);
+	assert(count(Soundscape::Clack)==1 && count(Soundscape::Knock)==1 && effects.nextClash==3);
+	assert(m.buildings.back().health==16);
+	std::printf("Melee peaks, swing %.3f body %.3f barricade %.3f / %.3f. Contact timing passed.\n",
+		air,solid,firstKnock,secondKnock);
+}
+
 static void KnifeEdge(Game& game)
 {
 	auto& m = game.mission;
@@ -330,6 +392,7 @@ static void MeleeRigs(Game& game)
 bool MeleeCheck(Game& game, std::string_view name)
 {
 	if (name=="melee") Contact(game);
+	else if (name=="meleesfx") MeleeFeedback(game);
 	else if (name=="meleerigs") MeleeRigs(game);
 	else if (name=="knifeedge") KnifeEdge(game);
 	else if (name=="cutwire") CutWire(game);

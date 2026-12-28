@@ -127,7 +127,8 @@ set(game_assets ${models}
     maps/hill.glb maps/hose.glb maps/hill.txt maps/hose.txt maps/range.txt
     fonts/army_rust.ttf fonts/comic.ttf
     music/attack.flac sound/sfx_gunshot.wav sound/sfx_019.wav)
-foreach(sound largebuilding_death smallbuilding_death dumdum_explosion
+foreach(sound melee_swing melee_thud melee_clack melee_knock
+    largebuilding_death smallbuilding_death dumdum_explosion
     dumptruck_collect unload_plastic barracks_finish tank_death mine-construct mine_spotted
     tank_fire bazooka_fire mortar_fire mortar_exp chopper_fire machinegun_fire sarge_fire sniper_fire flame_fire
     grunt_move-0 grunt_move-1 grunt_attack-0 grunt_attack-1 sarge_move-0 sarge_attack-1 scorch_move-0 scorch_attack-0

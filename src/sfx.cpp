@@ -65,6 +65,7 @@ void Soundscape::Load(simplegl::AudioEngine& mixer, const std::string& directory
 	constexpr std::array files{
 		"dumptruck_collect","unload_plastic","barracks_finish","tank_death","mine-construct","mine_spotted",
 		"largebuilding_death","smallbuilding_death","dumdum_explosion","019",
+		"melee_swing","melee_thud","melee_clack","melee_knock",
 		"tank_fire","bazooka_fire","mortar_fire","mortar_exp","chopper_fire","machinegun_fire",
 		"sarge_fire","sniper_fire","flame_fire","gunshot"};
 	constexpr std::array orders{"grunt_move-0","grunt_move-1","grunt_attack-0","grunt_attack-1",
@@ -96,7 +97,8 @@ void Soundscape::Play(Cue cue, const simplegl::PhysicsWorld& world, const Player
 	if (tick<next[cue] && (!personal || cue==Flame)) return;
 	const bool loud = cue==Cannon || cue==Explosion || cue==Blast ||
 		cue==LargeCollapse || cue==SmallCollapse || cue==Demolition;
-	const float reach = loud ? 270.f : cue>=Cannon ? 165.f : 95.f;
+	const bool melee = cue>=Swish && cue<=Knock;
+	const float reach = melee ? (cue==Swish ? 38.f : 50.f) : loud ? 270.f : cue>=Cannon ? 165.f : 95.f;
 	if (clips[cue].Play(world,listener,point,reach))
 		next[cue] = tick+(cue==Flame ? 35 : cue<Cannon ? 10 : 2);
 }
@@ -114,7 +116,7 @@ void Game::PlayEvents()
 		battlefield.nextResponse = mission.ticks+120;
 	}
 	if (mission.sounds.empty()) return;
-	static_assert(int(Soundscape::Refill)==int(Mission::SoundEvent::Refill));
+	static_assert(int(Soundscape::Knock)==int(Mission::SoundEvent::Knock));
 	const auto listener = Listener();
 	// One nearby magazine click per pulse, even for a whole platoon.
 	const Mission::SoundEvent* refill = nullptr;
@@ -129,7 +131,10 @@ void Game::PlayEvents()
 			if (d<nearest) { nearest = d; refill = &event; }
 			continue;
 		}
-		const auto source = event.point+simplegl::Vec3{0,1,0};
+		// Impacts already carry the exact contact point. Other events
+		// originate at the ground position of the unit or building.
+		auto source = event.point;
+		if (event.type<Mission::SoundEvent::Thud) source.y += 1;
 		battlefield.Play(Soundscape::Cue(event.type),map.Physics(),listener,source,mission.ticks);
 	}
 	if (refill) battlefield.Play(Soundscape::Refill,map.Physics(),listener,refill->point+simplegl::Vec3{0,1,0},mission.ticks);

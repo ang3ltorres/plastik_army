@@ -104,7 +104,7 @@ struct Ordnance
 {
 	Ordnance(simplegl::Renderer3D& renderer, const std::string& directory);
 	simplegl::Mesh3D rocket, grenade, shell, tracer, dome, ring, smoke, flame, flare, jet;
-	simplegl::Mesh3D fireball, spikes, shock, crater, ember;
+	simplegl::Mesh3D fireball, spikes, shock, crater, ember, chip;
 };
 
 struct Explosion
@@ -125,6 +125,7 @@ struct ShotEffects
 	void Update(Mission& mission, float seconds);
 	void Draw(const DrawContext& context, const Ordnance& art) const;
 	void Explode(Explosion event);
+	void Strike(simplegl::Vec3 point, simplegl::Vec3 direction, Team team);
 
 	struct Projectile : Shot
 	{
@@ -137,6 +138,17 @@ struct ShotEffects
 	// projectile in flight or changes gameplay random numbers.
 	struct Burst { Explosion blast; float age{}; float angle{}; };
 	struct Flash { simplegl::Vec3 point; float life{}, size{}; };
+	// Temporary flakes of team color. Collectible PLASTIK remains in the
+	// economy and is never allocated or depleted by rendering a strike.
+	struct Clash
+	{
+		static constexpr float duration = .36f;
+		simplegl::Vec3 point, direction;
+		Team team;
+		float life{}, phase{};
+	};
+	std::array<Clash,32> clashes{};
+	std::size_t nextClash{};
 	std::array<Burst,64> bursts{};
 	// A scorch mark outlives the burst without reserving a particle slot.
 	struct Scorch { simplegl::Vec3 point; float radius{}, life{}; };

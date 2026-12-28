@@ -1197,6 +1197,11 @@ void Game::MissionStep(float dt)
 		PlayImpact(impact);
 	}
 	m.Tick(dt);
+	for (const auto& blow : m.blows)
+	{
+		const int side = blow.victim>=0 ? blow.victim/Mission::teamSize : m.buildings[unsigned(blow.barrier)].side;
+		shot_effects.Strike(blow.point,blow.direction,Team(side));
+	}
 	if (direct && health()<hp) damageFlash = 0.3f;
 	std::erase_if(factories,[](const auto* site){ return !site->built; });
 	if (selectedProject && !m.projects.contains(selectedProject)) selectedProject = 0;

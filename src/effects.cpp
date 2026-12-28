@@ -22,6 +22,17 @@ static MeshData Tracer()
 	return mesh;
 }
 
+// A tiny faceted chip, shaded once in vertex colors. Its long edge
+// catches the light as it tumbles away from the point of contact.
+static MeshData Chip()
+{
+	MeshData mesh;
+	mesh.vertices = {{{0,.45f,0},{255,255,255}}, {{-1,0,0},{154,154,154}},
+		{{.42f,0,.56f},{235,235,235}}, {{1,0,-.45f},{216,216,216}}, {{0,-.54f,0},{84,84,84}}};
+	mesh.indices = {0,1,2,0,2,3,0,3,1,4,2,1,4,3,2,4,1,3};
+	return mesh;
+}
+
 // The RTS flame texture tiles horizontally along a beam. Feather both
 // ends so consecutive, independently travelling shots overlap cleanly.
 static MeshData FlameStrip(const char* path)
@@ -54,6 +65,7 @@ Ordnance::Ordnance(Renderer3D& renderer, const std::string& directory)
 		return lit ? CreateTeamMesh(renderer,data) : renderer.create_mesh(data);
 	};
 	tracer = renderer.create_mesh(Tracer());
+	chip = renderer.create_mesh(Chip());
 	rocket = load("rocket",true);
 	grenade = load("grenade",true);
 	shell = load("shell",true);
@@ -68,6 +80,12 @@ Ordnance::Ordnance(Renderer3D& renderer, const std::string& directory)
 	shock = load("shock");
 	crater = load("crater");
 	ember = load("grenadedebris");
+}
+
+void ShotEffects::Strike(Vec3 point, Vec3 direction, Team team)
+{
+	clashes[nextClash] = {point,direction,team,Clash::duration,float(nextClash)*2.3999632f};
+	nextClash = (nextClash+1)%clashes.size();
 }
 
 void ShotEffects::Explode(Explosion event)
@@ -128,6 +146,7 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 	if (std::ranges::none_of(bursts,[](const Burst& b) { return b.blast.radius>0; }) &&
 		std::ranges::none_of(marks,[](const Scorch& m) { return m.life>0; }) &&
 		std::ranges::none_of(flashes,[](const Flash& f) { return f.life>0; }) &&
+		std::ranges::none_of(clashes,[](const Clash& c) { return c.life>0; }) &&
 		projectiles.empty()) return;
 	auto& scene = context.renderer;
 	const auto& vp = context.view_projection;
@@ -142,6 +161,26 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 		for (unsigned i=0;i<8;++i) frame.values[i] *= radius;
 		batch.Add(frame,tint);
 	};
+
+	EffectBatch<> chips{scene,art.chip,Blend::opaque};
+	for (const auto& hit : clashes)
+	{
+		if (hit.life<=0 || !context.Seen(hit.point) || !context.bounds.Visible(hit.point,1)) continue;
+		const float t = Clash::duration-hit.life;
+		if (t<.085f) billboard(flares,hit.point,.22f,Opacity({255,226,147},.9f-10*t));
+		const auto tint = TeamColor(hit.team);
+		const auto side = Vec3{hit.direction.z,0,-hit.direction.x};
+		for (int i=0;i<5;++i)
+		{
+			const float a = hit.phase+float(i)*2.4f;
+			const auto spread = side*(2.1f*std::cos(a))-hit.direction*(.76f+.56f*std::sin(3*a));
+			const auto p = hit.point+spread*t+Vec3{0,t*(1.4f+1.35f*std::sin(a)-7*t),0};
+			if (!context.Seen(p)) continue;
+			const float r = (.024f+.006f*float(i%3))*std::min(1.f,hit.life*9);
+			chips.Add(vp*translation(p)*rotation_y(a+24*t)*rotation_x(a-18*t)*scaling({r,r,r}),tint);
+		}
+	}
+	chips.Flush();
 
 	const auto ground = [&](EffectBatch<>& batch, Vec3 point, float r, Color tint) {
 		batch.Add(vp*translation(point)*rotation_x(-std::numbers::pi_v<float>*.5f)*scaling({r,r,1}),tint);

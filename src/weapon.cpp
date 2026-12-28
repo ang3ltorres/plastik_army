@@ -159,6 +159,7 @@ void ShotEffects::Update(Mission& mission, float seconds)
 	auto& map = mission.map;
 	impacts.clear();
 	for (auto& fx : flashes) if (fx.life>0) fx.life -= seconds;
+	for (auto& fx : clashes) if (fx.life>0) fx.life -= seconds;
 	for (auto& fx : bursts)
 		if (fx.blast.radius>0 && (fx.age+=seconds)>=fx.blast.Lifetime()) fx.blast.radius = 0;
 	for (auto& mark : marks) if (mark.life>0) mark.life -= seconds;
