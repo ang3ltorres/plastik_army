@@ -1,4 +1,5 @@
 #include "game.hpp"
+#include "logistics.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -61,13 +62,9 @@ void Game::ChartOrder(Vec2 cursor)
 		if (truck)
 		{
 			int source = 0;
-			for (unsigned i=0;i<map.yard.resources.size();++i)
-			{
-				const auto& r = map.yard.resources[i];
-				if (r.remaining && mission.InView(r.shape.center) && closer(r.shape.center)) source = int(i+1);
-			}
-			for (const auto& scrap : map.deposits)
-				if (mission.InView(scrap.origin) && closer(scrap.origin)) source = scrap.scrapId;
+			ForEachPickup(mission,mission.Side(),[&](Pickup stock) {
+				if (closer(stock.point)) source = stock.id;
+			});
 			if (source) { Submit({Action::Haul,source}); return; }
 		}
 		for (unsigned i=0;i<mission.buildings.size();++i)
@@ -92,7 +89,7 @@ void Game::ChartOrder(Vec2 cursor)
 	else OrderAt(point,-1,-1,true);
 }
 
-void Game::DrawMinimap()
+void Game::DrawMinimap(bool collecting)
 {
 	constexpr auto x = Minimap::left, y = Minimap::top, d = Minimap::size;
 	const auto plot = [&](Vec3 point) { return minimap.Plot(point); };
@@ -116,6 +113,20 @@ void Game::DrawMinimap()
 		renderer.draw_region(fogLayer.mask,{FogLayer::border,FogLayer::border,n,n},{x*s,y*s,d*s,d*s},{.tint=FogLayer::dark});
 	}
 	renderer.set_clip(simplegl::PixelRect{int(x*s),int(y*s),int(d*s),int(d*s)});
+	if (sight && collecting)
+	{
+		// A hollow pin is a place to check, never a live stock report.
+		// Use the same remembered pickups as automatic haulers.
+		const auto pin = [&](Vec3 point) {
+			if (sight->Visible(point)) return;
+			marker(point,2,{171,140,74});
+			const auto p = plot(point);
+			rect(p.x-1,p.y-1,2,2,base);
+		};
+		for (unsigned i=0;i<sight->stock.size();++i)
+			if (sight->stock[i]>0) pin(map.yard.resources[i].shape.center);
+		for (const auto& scrap : sight->salvage) pin(scrap.origin);
+	}
 	for (const auto& site : map.yard.resources)
 		if (site.remaining && mission.InView(site.shape.center)) marker(site.shape.center,1.6f,gold);
 	for (const auto& scrap : map.deposits) if (mission.InView(scrap.origin)) marker(scrap.origin,1.2f,{248,162,40});

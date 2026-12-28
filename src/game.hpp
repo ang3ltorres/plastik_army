@@ -104,7 +104,7 @@ public:
 	bool ChartVisible() const;
 	void ChartPan(simplegl::Vec2 p);
 	void ChartOrder(simplegl::Vec2 p);
-	void DrawMinimap();
+	void DrawMinimap(bool collecting);
 	int First() const { return int(mission.Side())*Mission::teamSize; }
 	void SelectGroup(unsigned group, bool save);
 	enum class RepairMode { Off, On, Mixed };

@@ -221,11 +221,38 @@ static void Intelligence(Game& game)
 	m.UpdateVision();
 	assert(!m.KnownStock(0,scrap.scrapId).amount);
 	{ Spotter spot(m,0,scrap.origin); }
+	const auto chart = [&](bool collecting) {
+		auto& renderer = game.renderer;
+		game.fogLayer.Update(renderer,green);
+		const auto size = renderer.framebuffer_size();
+		std::vector<simplegl::Color> pixels(std::size_t(size.width)*size.height);
+		renderer.begin({0,0,0});
+		game.DrawMinimap(collecting);
+		renderer.read_pixels(pixels);
+		renderer.end();
+		return pixels;
+	};
+	const auto remembered = chart(true);
+	assert(remembered!=chart(false));
 	m.map.deposits.pop_back();
 	m.UpdateVision();
+	assert(remembered==chart(true));
 	assert(m.KnownStock(0,scrap.scrapId).amount==27);
+	// A player can send a truck back using exactly the information the
+	// computer has. The order is valid until somebody checks the site.
+	for (auto& u : m.roster) u.selected = false;
+	auto& collector = m.roster[3];
+	collector.selected = true;
+	game.ChartOrder(game.minimap.Plot(toy.point));
+	assert(collector.tank->haul.assigned==id);
+	game.ChartOrder(game.minimap.Plot(scrap.origin));
+	assert(collector.tank->haul.assigned==scrap.scrapId);
 	{ Spotter spot(m,0,scrap.origin); }
 	assert(!m.KnownStock(0,scrap.scrapId).amount);
+	assert(remembered!=chart(true));
+	m.Dispatch(0,UnitMask::One(3),0,-1);
+	game.ChartOrder(game.minimap.Plot(scrap.origin));
+	assert(collector.tank->haul.assigned!=scrap.scrapId);
 
 	// Exercise real ramp payouts before, during and after a scouting pass.
 	auto& truck = m.roster[Mission::teamSize+3];

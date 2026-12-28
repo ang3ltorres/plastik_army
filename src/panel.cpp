@@ -520,7 +520,7 @@ void Game::DrawPanel(const DrawContext& context)
 			rect(x,y,w,h,{100,240,165,42});
 			outline(x,y,w,h,lime);
 		}
-		if (ChartVisible() && !dragging) DrawMinimap();
+		if (ChartVisible() && !dragging) DrawMinimap(driver!=units.end());
 		rect(0,536,width,104,ink);
 		if (debug.open)
 		{
@@ -545,7 +545,9 @@ void Game::DrawPanel(const DrawContext& context)
 			else
 				std::snprintf(buf,sizeof buf,"%d selected   /   Q army   /   1-6 squads   /   7 build   /   8 trucks   /   C Sarge   /   Right click %s",
 					selected,patrolOrder ? "patrol" : "order");
-			if (ChartVisible() && !dragging && (minimap.dragging || Minimap::Contains(mouse)))
+			if (driver!=units.end() && ChartVisible() && !dragging && Minimap::Contains(mouse))
+				text(mid,539,"Right click to collect   /   Hollow gold pins are last known PLASTIK",gold);
+			else if (ChartVisible() && !dragging && (minimap.dragging || Minimap::Contains(mouse)))
 				text(mid,539,DebugAllowed() ? "Map   /   Drag to look   /   Right click order   /   F8 hide" : "Map   /   Drag to look   /   Right click order   /   Gold is PLASTIK   /   F4 hide",gold);
 			else if (placing && !preview)
 				text(mid,539,"Scout the whole footprint first   /   Right click to cancel",gold);
