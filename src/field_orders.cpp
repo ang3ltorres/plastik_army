@@ -46,13 +46,28 @@ UnitMask Game::FieldSquad() const
 	return squad;
 }
 
+// A ray exactly along a shared mesh edge can miss both ground triangles.
+// Only squad marks need the terrain fallback. Keep weapon traces unchanged.
+static std::optional<Vec3> Mark(Mission& m, const Shot& sight, float distance)
+{
+	const auto ray = sight.direction*distance;
+	const auto terrain = m.map.yard.field.cast_ray(sight.origin,ray);
+	if (!terrain) return sight.SightHit(m,distance);
+	if (*terrain<=0) return {};
+	// Check for cover and soldiers in front of the ground first.
+	if (auto hit = sight.SightHit(m,distance * *terrain)) return hit;
+	const auto point = sight.origin+ray * *terrain;
+	if (m.vision[unsigned(sight.team)].Visible(point)) return point;
+	return {};
+}
+
 static std::optional<Vec3> Crosshair(Game& game)
 {
 	auto& m = game.mission;
 	if (game.vehicle && game.HasGunControl())
 	{
 		const auto shot = game.VehicleRay();
-		return shot.SightHit(m,std::min(markRange,shot.Range(m.map.yard.extent)));
+		return Mark(m,shot,std::min(markRange,shot.Range(m.map.yard.extent)));
 	}
 	const auto view = game.Camera(1);
 	auto ray = view.direction;
@@ -65,7 +80,7 @@ static std::optional<Vec3> Crosshair(Game& game)
 	}
 	Shot sight{view.eye,ray,m.Local().team};
 	if (game.vehicle) sight.source = game.vehicle->colliders;
-	return sight.SightHit(m,markRange);
+	return Mark(m,sight,markRange);
 }
 
 void Game::Signal(FieldOrder order)
