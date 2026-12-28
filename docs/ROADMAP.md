@@ -14,6 +14,8 @@ Recruits and vehicles now leave their production buildings in play. Each 3 × 3 
 
 Five-layer walls support diagonal joins and owner-only sliding doors. Commanders can retrofit a sealed perimeter, focus fire on hostile walls and build cover beside their guns. Ground vehicle contacts follow the visible structures. The rebuilt plane fires splash missiles and the flamethrower reaches a wider group. Team paint preserves the original fixed details.
 
+[Melee](GAME_DESIGN.md#melee-and-escape) gives every infantry kit two strikes in first person and command view. Soldiers can defend themselves at arm’s length and break through layered fences to reach supplies. Test close encounters around ramps and doorways during the next playtest.
+
 Autonomous shots cross the yard. Long-range hits from a controlled unit can draw a local search and return fire. Repeated fire on HQ can prompt protective walls, with repair crews working from the safer faces of the building.
 
 The HQ flag, pump and final dish, factory machinery, depot, radar and guns animate on the mission clock. Vehicle parts follow travel and recoil. Soldiers have individual idle cycles, weapon actions and fitted driving poses. Grunt, Scorch and Sarge also acknowledge individual selection.

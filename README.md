@@ -46,6 +46,8 @@ Double-click **Melt** or press **Shift+Delete** to recycle one unoccupied buildi
 
 Finish a barracks and upgrade HQ to level 2. This opens garages, AA guns, pillboxes, radar and the Super barracks upgrade. With a barracks and garage, upgrade HQ to level 3 for Super garages, airfields and Radio Operators. Super garages train helicopters and Dumdums. Shift-click several factories to share a rally or split production.
 
+Press **C** to take Sarge or double-click another soldier. Tap **V** on foot for a close strike, hold it for follow-ups and press **Tab** to return to command. Left click also strikes when unarmed or completely out of ammo, except when using the radio. Infantry under orders defend themselves at close quarters. [Melee and escape](docs/GAME_DESIGN.md#melee-and-escape) covers reach, fighting through a reload and breaking barriers.
+
 Press **Z** to select a trained Radio Operator. Choose a support card, wait for it to become ready, click it again and designate visible ground. In first person use **1** for Paratroopers, **2** for a magnifying glass or **3** for a bombing run. Left-click to launch. Press **0** to refund a request before launch.
 
 Select or drive a Jeep to deploy mines with **X**, glue bombs with **Shift+X**, or anti-vehicle thumbtacks with **Ctrl+X**. A mine sweeper clears all three.
@@ -54,7 +56,7 @@ Select trucks with **8** and right-click a source. A battery gives energy, a wat
 
 To give your troops a way through a wall, select a dozer and use **L** to drag a line. Once it is built, press **B** and click the middle of three aligned sections. The door costs 50 PLASTIK and opens automatically for your team, including vehicles.
 
-With a dozer selected, press **Ctrl+L** and drag to lay barbed wire. A post costs 50 PLASTIK and links to friendly posts or guard towers within 16 m. Your team can pass through the wire. To break an enemy fence, shoot a post.
+With a dozer selected, press **Ctrl+L** and drag to lay barbed wire. A post costs 50 PLASTIK and links to friendly posts or guard towers within 16 m. Your team can pass through the wire. To break an enemy fence, shoot a post or walk up and hit it. A trapped soldier can do this even after spending the last magazine.
 
 Select a bulldozer and press **K** for a radar tower. Its cyan circle on the minimap previews the 125 m sight radius. It requires HQ level 2, costs 200 PLASTIK and 150 energy and has 50 HP. Protect it with a guard tower or troops.
 

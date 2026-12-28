@@ -4,6 +4,25 @@ Earlier measurements use the same backyard map with the previous objective. Comp
 
 Measured on 23 December 2026, local time. The largest simulation spike was the Jolt solve after simultaneous casualties. On the rendering side a vehicle-heavy army cost the most in the fixed 1080p views. Repeated meshes, HUD state changes and overlapping explosion effects all contributed. Close cameras spent time on distant terrain and on preparing actors that were outside the view.
 
+## Infantry melee · 28 December 2026
+
+Use a Release build with the local animated infantry. The `melee` workload places 496 soldiers in 248 pairs on Test Range. The other 16 slots are the starting units. The benchmark alone restores health after contact so a long run keeps measuring strikes. The camera sees the active poses. The 1,800-tick simulation made 14,880 contacts and the 240-frame run made 1,984.
+
+```sh
+export PLASTIK_BUILD_DIR="$PWD/build/release" SDL_VIDEO_DRIVER=x11
+python3 tools/benchmark.py sim melee --map range -n 1800
+python3 tools/benchmark.py play melee --map range -n 240
+```
+
+The table compares the animation path at `775d8b1` with the skipped pose sampling at `63b8a49` using the same fixture. Both ran on the i5-10400F and RX 5500 XT in 1080p. Each value is the median of three runs. Tick wall time includes simulation work and the time waiting for Jolt. Draw CPU measures the thread submitting the scene.
+
+| Build | Average tick | Average draw CPU | Draw CPU p95 | Triangles per frame |
+| --- | ---: | ---: | ---: | ---: |
+| Original two-strike blend | 1.191 ms | 1.399 ms | 1.821 ms | 300,856 |
+| Skip fully covered poses | 1.184 ms | 0.691 ms | 0.792 ms | 300,856 |
+
+During a full standing strike, the clip supplies the entire skeleton. Skipping the unused pose removes about 0.71 ms of CPU work in this dense scene. Moving attacks still blend the upper body with the stride. The benefit depends on how many visible soldiers are swinging. This experiment makes no prediction about whole-game frame rate.
+
 ## Reference run
 
 The [paired measurements](performance-linux.csv) compare the original game `4ed89d8` with simplegl `986ddd6` against game `9d8b78b` with simplegl `3316d7d`. The same benchmark driver ran on both builds. See [testing instructions](TESTING.md#cpu-and-gpu-stress-tests) for commands.

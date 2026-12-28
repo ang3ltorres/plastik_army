@@ -34,6 +34,12 @@ Watch the bulldozers as you fire along a base road. Repair crews prefer the side
 
 An empty truck hit on the road can turn back. The commander ignores the abandoned destination while the truck avoids it. The next survey can still ask for support at a contested pickup. Protection for a team's last truck remains independent of reports about incoming fire.
 
+## A soldier trapped behind wire
+
+A Grunt can use its rifle stock even with no magazines left. [Close combat](src/melee.cpp) runs on individual soldiers between commander decisions. A nearby infantry threat takes precedence over rearming. A mobile soldier can take a short step into a blow. An opponent can back out of reach.
+
+An empty soldier seeks a reachable ammo tent first. When cut off, it looks for a visible post, wall section or door leading back to supplies. If no tent is available, it checks the path home. It favors an opening requiring fewer hits and tries to cut straight through a thick wall. A new gap ends the detour. The guard or patrol order stays in place. Hold prevents automatic breaching. The human captain waits for an order.
+
 ## Following a decision in code
 
 1. [Mission](src/mission.cpp) advances at 60 Hz. A team without a human commander gets a decision when its next planning tick arrives.

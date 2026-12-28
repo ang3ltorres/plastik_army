@@ -144,11 +144,11 @@ Automatic defenses need no soldier. AA guns engage aircraft first. Guard towers 
 
 Use **7** to select your bulldozers. Drag with **L** to build a five-layer sandbag wall, 2.75 m tall. Diagonal runs and corners join on the same grid. Reusing an existing friendly section costs nothing.
 
-**Ctrl+L** drags a lighter fence between posts up to four cells apart. Friendly guard towers can anchor a span. Shoot a post to open a gap. Friendly ground units pass through the strands. Enemy vehicles and infantry must detour. Aircraft and bullets cross freely.
+**Ctrl+L** drags a lighter fence between posts up to four cells apart. Friendly guard towers can anchor a span. Shoot a post or strike it at close range to open a gap. Friendly ground units pass through the strands. Enemy vehicles and infantry must detour. Aircraft and bullets cross freely.
 
 Press **B** and point at the middle of three finished, aligned sections of your wall. Both arrows show the travel axis. The door follows the wall automatically, including on diagonals. Corners and junctions must remain intact. One dozer needs five seconds on site. The old wall keeps blocking during the work. If a required section falls, the crew cancels the job and refunds the 50 PLASTIK upgrade.
 
-Only the owning team can cross. An approaching soldier or ground vehicle triggers the door from either side. The lane clears on the first tick, while the panels slide for 0.6 seconds. A straight door opens 8.8 m wide. It stays open for another 0.9 seconds once the lane clears. Bullets can pass through an open lane in either direction. The posts always stop shots. At full strength the door has 120 HP and holds 60 PLASTIK including the three wall sections. Destroying it frees all three cells.
+Only the owning team can cross. An approaching soldier or ground vehicle triggers the door from either side. The lane clears on the first tick, while the panels slide for 0.6 seconds. A straight door opens 8.8 m wide. It stays open for another 0.9 seconds once the lane clears. Bullets can pass through an open lane in either direction. The posts always stop shots. At full strength the door has 125 HP and holds 125 PLASTIK including the three wall sections. Destroying it frees all three cells.
 
 Commanders shield guard towers with angled walls. Vehicles keep lanes through the yard and out to supply routes. The first positions cover threatened approaches, with longer wings on higher difficulties where space allows. A commander can spend 25 PLASTIK to close a breach between surviving sections after a raid.
 
@@ -209,7 +209,7 @@ A missed shot can still hit you. When a unit or defensive gun fires on its own, 
 
 Each soldier keeps the equipment assigned to their role, including when firing from a helicopter door. A mine sweeper carries a detector. **Only Sarge can switch weapons.** Each of his weapons keeps its own ammunition when you switch or return to command.
 
-When you return to command, Sarge keeps his own uniform and uses the stance and hand movements of the soldier trained on that weapon. Watch him shoulder the launcher or plant the mortar and handle the shell. Both M16 variants use the Grunt's technique. His pistol retains his original actions.
+When you return to command, Sarge keeps his own uniform and uses the stance and hand movements of the soldier trained on that weapon. Watch him shoulder the launcher or plant the mortar and handle the shell. The two M16 modes share the Grunt’s firing technique and have distinct melee attacks. His pistol retains his original actions.
 
 | Key | Sarge’s loadout |
 | --- | --- |
@@ -225,6 +225,25 @@ The plane fires twelve small missiles per load. A missile travels at 96 m/s, spl
 The driver also controls the gun when alone in a tank, jeep, Half-track, plane or helicopter. A second player takes the gun. The helicopter has two extra door seats with individual weapons and ammunition. A truck and a medic jeep each have one driver. Bulldozers and Dumdums are remote. All other vehicles start with a driver.
 
 Autonomous Grunts look for empty friendly vehicles within ten building cells (40 m). They walk to the vehicle and take the driver seat. A held position, a supply trip or direct control takes priority. A Grunt following your explicit movement order can board when already within reach. Specialists and Sarge keep their roles.
+
+### Melee and escape
+
+Tap **V** while on foot to strike with your current kit. Hold it to repeat once per second. **Left click** fires a loaded gun. With empty hands, a mine detector or no rounds or magazines left, a fresh click also strikes. Keeping the trigger down after your last automatic round will not start a swing. The Radio Operator keeps left click for support and uses V for melee.
+
+Face the target and stay close for **0.30 s**. An X at the reticle confirms contact. The swing takes 0.70 s. Reloading pauses during the motion and resumes with the same magazine. A miss takes the same recovery time. You can sidestep or back away to dodge. Changing control mid-swing preserves the attack.
+
+| Target | Reach | Damage | Hits from full health |
+| --- | --- | --- | --- |
+| Enemy on foot | 1.55 m to the soldier | 2 | 2 for a Grunt, 6 for Sarge |
+| Enemy wire post | 1.25 m to the surface | 2 | 10 |
+| Enemy sandbag section | 1.25 m to the surface | 2 | 16 |
+| Closed enemy door | 1.25 m to the surface | 5 | 25 |
+
+Strikes spare teammates, vehicles and other buildings. Hit a post to break a fence. An enemy wire strand between two soldiers blocks the blow. A bullet can still pass between the strands.
+
+Autonomous infantry switch to melee at close quarters even with a loaded gun. Mobile soldiers can start up to 2.15 m away and take a step during the wind-up. The normal hit distance still applies at impact. **Hold** keeps a guard in place and allows a strike within reach. Direct control leaves the choice to you. Your idle Sarge waits for your orders.
+
+A trapped soldier out of ammunition looks for a visible way through the defenses. A weak section that opens a route to supplies is a good target. If several rows block the way, the soldier can cut through one layer at a time. A teammate opening a path can save the remaining blows. Without a tent, the soldier checks for a way back to friendly ground. Select the unit to see the temporary orange order line. The original task resumes after the escape and any resupply trip.
 
 ## Opponents and sandbox
 
