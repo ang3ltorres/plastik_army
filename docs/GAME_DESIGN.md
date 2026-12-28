@@ -25,6 +25,7 @@ Every team has its own map. In command view, the sky and all ground outside curr
 | 73 m | Sarge, HQ, depot, pillbox, Super barracks and Super garage |
 | 81 m | Plane, AA gun, guard tower |
 | 89 m | Sniper |
+| 125 m | Radar tower |
 
 The radius is measured horizontally. Vehicle crews share the vehicle's sight. Only finished buildings contribute. Terrain and walls still block direct shots. A spotter can guide a mortar over cover. You can also shoot manually into the fog. Unseen fire still travels and can hit you, but you only see the part of the flight inside your team's vision.
 
@@ -147,9 +148,12 @@ Select one or more bulldozers, choose a building and left-click to place it. **R
 | U | AA gun | 2 × 2 | 85 | Automatic air defense out to 48 |
 | I | Guard tower | 2 × 2 | 75 | Elevated ground defense out to 60 m, 4 m beyond tank acquisition |
 | O | Pillbox | 2 × 2 | 65 | Rapid ground fire out to 26 |
+| K | Radar tower | 1 × 1 | 65 | Unarmed lookout with a 125 m sight radius and 50 HP |
 | N | Barracks | 3 × 3 | 60 | Infantry and specialist training |
 | V | Garage | 3 × 3 | 70 | Armor and support vehicles |
 | Y | Airfield | 4 × 4 | 90 | Aircraft |
+
+A radar tower takes one bulldozer eight seconds of uninterrupted work. While placing or selecting it, the cyan circle on the minimap shows its coverage. The tower shares live sight in every direction with the whole team. The dish rotation is cosmetic. Weapons retain their own range limits and enemy mines still require a sweeper. A damaged tower works at full range until it falls. You lose sight of any ground that no other observer covers.
 
 Automatic defenses need no soldier. AA guns engage aircraft first. Guard towers and pillboxes engage ground units first. With no eligible unit in view, all three fire on the nearest visible enemy building in range, including active foundations. Select a gun and right-click an enemy building on the battlefield or minimap to focus on it. A red outline marks the target. While cover blocks it, the gun engages other threats. Press **H** or click **Auto fire** to clear the order. You can possess them with Tab or double click and shoot manually. Their normal cooldowns still apply. Direct control allows you to aim a tower out to 320 m or a tank shell out to 300 m. Cover still stops shots. Destroyed buildings lose their collision and services immediately. Any team can reuse the freed cells.
 

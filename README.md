@@ -46,6 +46,8 @@ Watch both approaches while you build. Select a barracks and buy **Super barrack
 
 To give your troops a way through a wall, select a dozer and use **L** to drag a line. Once it is built, press **B** and click the middle of three aligned sections. The door costs 24 PLASTIK and opens automatically for your team, including vehicles.
 
+Select a bulldozer and press **K** for a radar tower. Its cyan circle on the minimap previews the 125 m sight radius. It costs 65 PLASTIK and has 50 HP. Protect it with a guard tower or troops.
+
 In command view, ground outside your team’s sight turns black on the battlefield and minimap. Direct control keeps the light blue sky and fog. Ground disappears from both views as soon as the last friendly spotter leaves. Both you and the AI need current sight to see enemies and their shots. A Sniper can spot an enemy from 89 m away. Leave a scout in place while your squad approaches, or send a plane ahead. Selecting a dump truck marks previously spotted PLASTIK on the minimap with hollow squares. [Sight and scouting](docs/GAME_DESIGN.md#fog-of-war) explains the ranges.
 
 The last team with a standing HQ wins. After discovering a base, click its team at the top to visit it. Right-click to attack a visible HQ or to send your squad to its last known location. **M** centers the view on the Hill patio, Hose creek or Test Range crosshair. Infantry can wade through the creek. Ground vehicles use the two dry crossings. Build depots near rich PLASTIK sources to shorten return trips. You can also reclaim destroyed armies, including their spilled bank balances.

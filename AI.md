@@ -16,6 +16,12 @@ The four commanders use the same [sight radii](docs/GAME_DESIGN.md#fog-of-war) o
 
 A spare Grunt can check the next reachable scouting waypoint. When any unit sees that waypoint, the commander crosses it off the list. An automatic truck without a known source can look for one. Commanders remember scouted HQs, towers and last-known PLASTIK. A new delivery counts as enemy traffic only if someone saw it. Guards need a current sighting to aim. Losing the target leaves a ground destination, so withdrawing a scout can make a whole assault lose its focus.
 
+### Placing radar
+
+A commander samples eight directions around the base or a working depot at 90% of radar range. At least two points inside the map must be out of sight. A friendly tower or radar project within 100 m of the site center already covers that request. The commander waits out a defensive alert and keeps enough PLASTIK for a Grunt after the purchase.
+
+At home the AI aims behind a completed guard tower once it has a working economy, five fighters and a defender. A forward depot needs a gun, active traffic and at least 200 PLASTIK delivered. A frontline barracks and an ammo tent can take priority. Raiding squads can target visible radar to cut off the defender's view.
+
 ## Drawing fire
 
 Fire a bazooka from the ridge above an enemy base and move after firing. [The response planner](src/response.cpp) remembers the launch cell only if the defending team saw the shot leave the weapon. Otherwise it searches along the incoming direction, with no shooter ID or exact distance. A guard can move sideways to see past the ridge, while a second soldier approaches from another angle. Breaking sight and leaving the patch lets you evade them. Camping there risks a duel with Sarge or a nearby tower.
@@ -52,6 +58,6 @@ After [building the game](docs/TESTING.md), run a repeatable muted match from th
 SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_mission.py battle 2 123 --csv 40 --map range > build/range.csv
 ```
 
-The first number is difficulty, from 0 through 4. The second is the seed. This example plays four AI teams for up to 40 simulated minutes. Look for `staffed_posts` and `armed_posts` to check nearby troops and guns, `combined_posts` for both at the same depot and `strikers` for attacks on enemy supplies. Use [the comparison tool](tools/check_commanders.py) for a seed matrix and [controlled starts](tools/commander_checks.cpp) for a specific setback. A simulation cutoff reports an unfinished match. It cannot award victory.
+The first number is difficulty, from 0 through 4. The second is the seed. This example plays four AI teams for up to 40 simulated minutes. The `radars` and `forward_radars` columns count completed towers and the subset more than 75 m from home. Look for `staffed_posts` and `armed_posts` to check nearby troops and guns, `combined_posts` for both at the same depot and `strikers` for attacks on enemy supplies. Use [the comparison tool](tools/check_commanders.py) for a seed matrix and [controlled starts](tools/commander_checks.cpp) for a specific setback. A simulation cutoff reports an unfinished match. It cannot award victory.
 
 All LAN peers replay the same decisions. The host orders input and sends mission checks every two game seconds. A player joining a computer team takes command after replaying the match. When the last player leaves a surviving team, its commander resumes. The [network checks](tools/check_lan.py) cover shared crews, orders and a mid-match handoff. See [architecture](docs/ARCHITECTURE.md) for timing, pathfinding and design references.
