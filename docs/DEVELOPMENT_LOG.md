@@ -1216,3 +1216,18 @@ The muted Test Range exercise combined a garage, an airfield and two barracks, t
 GCC UndefinedBehaviorSanitizer found an overflow in the graph interval during the seven-minute expansion exercise. The harness keeps stepping after Green loses its HQ to measure Gray’s economy. The old recorder appended a final sample on every later tick. Those extra samples kept triggering interval doubling. Ordinary play already stops stepping at the result.
 
 The first terminal sample now closes the graph. Repeating a live sample at an existing tick refreshes that point. The debrief exercise verifies a 3,600-update continuation after defeat and the existing eight-hour thinning case. Both the Release and instrumented runs of the original expansion case passed. Gray still trained 73 units and made 58 deliveries.
+
+## 2026-12-28 · Protect the home road
+
+A scripted opening exposed a weakness in the original Boot camp advice. Calling the entire army to follow Sarge could leave no one at HQ. Tried four openings with the same Normal opponents, seed 6, every player color on every map. Each run used the guided sequence, including an interrupted build, then trained two more Grunts. The scripted player fought on foot, called followers, and sent repeated attack-moves toward the center. The run stopped at local defeat or six minutes. Both resource totals were checked.
+
+| Opening after the HQ upgrade | HQ standing at six minutes | Mean time observed | Total kills |
+| --- | ---: | ---: | ---: |
+| Send everyone | 0/12 | 210 s | 14 |
+| Keep new recruits home | 1/12 | 233 s | 33 |
+| Keep recruits and build one guard tower | 9/12 | 337 s | 120 |
+| Keep recruits and build two towers | 10/12 | 346 s | 135 |
+
+The tower orders targeted the road toward the center about 19 m in front of HQ, moving to a nearby legal cell as needed. The three maps and four colors share a seed, so these are paired openings, not a win rate. Boot camp now suggests the starting squad and offers the first tower during the HQ upgrade. No structure is free and there is no extra completion requirement.
+
+All 12 map and color openings reached the end of the revised guide through the live HUD. The exercise checks the selection fallback when squad 1 has a custom binding. Green also ordered the tower. The other colors skipped the suggestion. Reviewed the rendered highlight, placement tip and completed defenses on Hose.

@@ -8,6 +8,12 @@
 using simplegl::Color;
 using simplegl::Rect;
 
+static Rect BuildTarget(const Game& game, Structure type)
+{
+	const auto card = std::ranges::find(buildMenu,type,&BuildCard::type);
+	return ActionBox(int(std::size(buildMenu)),int(card-std::begin(buildMenu)),game.Width());
+}
+
 // Use the actual card geometry, even for mixed factory selections. If the
 // camera has wandered away, the team shortcut gets us back to the base.
 static Rect FactoryTarget(const Game& game, const ProductionSite& site, Recruitment order)
@@ -49,7 +55,8 @@ BootCamp::Tip BootCamp::Next(const Game& game) const
 	const auto side = m.Side();
 	const auto& army = m.armies[side];
 	const auto& hq = army.Headquarters();
-	if (finished>=0) return {Complete,"Boot camp complete","Scout and destroy all rival HQs."};
+	constexpr Tip done{Complete,"Boot camp complete","Keep guards at HQ when you raid."};
+	if (finished>=0) return done;
 	if (!m.Strategic())
 	{
 		if (led) return {Lead,"Tab   /   Back to command","Your escort keeps its orders."};
@@ -60,6 +67,8 @@ BootCamp::Tip BootCamp::Next(const Game& game) const
 	{
 		if (game.placement==Game::Placement::Barracks)
 			return {Barracks,"Place the barracks","R turns the exit. Click green cells."};
+		if (game.placement==Game::Placement::Tower)
+			return {Lead,"Cover the approach","Place the tower just ahead of HQ."};
 		return {Barracks,"Placing a building","Right click to leave placement."};
 	}
 
@@ -102,9 +111,8 @@ BootCamp::Tip BootCamp::Next(const Game& game) const
 		}
 		if (army.plastik<Cost(Structure::Barracks))
 			return {Barracks,"Need more PLASTIK","8 selects trucks. J starts hauling."};
-		const auto index = std::ranges::find(buildMenu,Structure::Barracks,&BuildCard::type)-std::begin(buildMenu);
 		return {Barracks,"N   /   Build a barracks","Leave room for soldiers to exit.",
-			ActionBox(int(std::size(buildMenu)),int(index),game.Width())};
+			BuildTarget(game,Structure::Barracks)};
 	}
 
 	// Check the original assignment. Rebinding group 2 must not count a
@@ -125,7 +133,7 @@ BootCamp::Tip BootCamp::Next(const Game& game) const
 		}
 		return FactoryTip(game,Recruit,*producer,{},"R   /   Train a Grunt","The exit leads to the rally flag.");
 	}
-	// Let the player lead the new troops while the HQ is upgrading.
+	// Send the starting squad out while new recruits protect the base.
 	if (hq.level==1 && !hq.Upgrading())
 		return FactoryTip(game,Upgrade,hq,Recruitment::HQ(2),"Order Super HQ","This unlocks garages and radar.");
 	const bool squad = std::ranges::any_of(units,[](const auto& u) {
@@ -133,7 +141,13 @@ BootCamp::Tip BootCamp::Next(const Game& game) const
 			(u.tank ? u.tank->Combat() : u.Actor().rank!=Rank::Radio && u.Actor().rank!=Rank::Sarge);
 	});
 	if ((!advanced || !led) && (!squad || m.Builders(side,{})))
+	{
+		if (!(m.savedGroups[side] & GroupBit(1)) && std::ranges::any_of(units,[](const auto& u) {
+			return u.Alive() && (u.groups & GroupBit(1)) && !u.Passenger() && u.soldier->facility<0;
+		}))
+			return {advanced ? Lead : Advance,"1   /   Select first squad","Leave new recruits to guard HQ."};
 		return {advanced ? Lead : Advance,"Q   /   Select combat troops","Workers stay on their jobs."};
+	}
 	if (!advanced)
 	{
 		if (game.groundOrder==Action::AttackMove)
@@ -146,8 +160,28 @@ BootCamp::Tip BootCamp::Next(const Game& game) const
 			return {Lead,"Tab   /   Lead a soldier","Sarge is recovering at HQ."};
 		return {Lead,"C   /   Take Sarge","Call your troops from the field."};
 	}
-	if (hq.level==1) return {Lead,"Scout for supplies","Blue pickup labels mean energy."};
-	return {Complete,"Boot camp complete","Scout and destroy all rival HQs."};
+	if (hq.level>1) return done;
+
+	// The HQ upgrade leaves time for one optional defensive order. Stop
+	// prompting as soon as the tower is paid for, even before work starts.
+	const auto nearHQ = [&](simplegl::Vec3 point) {
+		return std::hypot(point.x-hq.point.x,point.z-hq.point.z)<40;
+	};
+	if (army.builders && army.plastik>=Cost(Structure::Tower) &&
+		std::ranges::none_of(m.buildings,[&](const auto& b) {
+			return b.side==int(side) && b.type==Structure::Tower && b.health && nearHQ(b.point);
+		}) && std::ranges::none_of(m.projects,[&](const auto& entry) {
+			const auto& site = entry.second;
+			return site.side==side && site.type==Structure::Tower && nearHQ(site.point);
+		}))
+	{
+		if (m.Builders(side,{}))
+			return {Lead,"I   /   Guard tower","Cover the road to your HQ.",BuildTarget(game,Structure::Tower)};
+		const auto* hint = m.savedGroups[side] & GroupBit(7) ? "Select a dozer. I builds a tower." :
+			"Press 7 then I for a guard tower.";
+		return {Lead,"Protect your HQ",hint};
+	}
+	return {Lead,"Scout for supplies","Blue pickup labels mean energy."};
 }
 
 void BootCamp::Draw(Game& game)

@@ -1438,8 +1438,16 @@ static void GuidedOpening(Game& game)
 	for (int i=0;i<3 && !army.Headquarters().Upgrading();++i) marked(BootCamp::Upgrade);
 	assert(army.Headquarters().Upgrading());
 
-	Press(game,SDL_SCANCODE_Q);
-	assert(camp.Next(game).step==BootCamp::Advance);
+	// A custom 1 may include the whole army, so never promise it will
+	// leave the fresh recruit behind. Restore the default and take the pair.
+	assert(camp.Next(game).action[0]=='1');
+	game.SelectGroup(0);
+	game.SelectGroup(1,Game::GroupAction::Save);
+	game.SelectProducers(Facility::HQ,false);
+	assert(camp.Next(game).action[0]=='Q');
+	game.SelectGroup(1,Game::GroupAction::Reset);
+	Press(game,SDL_SCANCODE_1);
+	assert(game.Selection().Count()==2 && camp.Next(game).step==BootCamp::Advance);
 	Press(game,SDL_SCANCODE_F);
 	click({game.Width()/2,186},true);
 	assert(camp.advanced && camp.Next(game).step==BootCamp::Lead);
@@ -1450,6 +1458,26 @@ static void GuidedOpening(Game& game)
 	assert(camp.led);
 	Press(game,SDL_SCANCODE_TAB);
 	game.flight = {};
+	Press(game,SDL_SCANCODE_7);
+	marked(BootCamp::Lead);
+	assert(game.placement==Game::Placement::Tower);
+	click({game.Width()/2,270},true);
+	assert(game.placement==Game::Placement::None);
+	if (m.Side()==0)
+	{
+		// Check that a reservation silences the prompt, even before the
+		// dozer arrives. Other starts deliberately skip this optional step.
+		const auto hq = army.Headquarters().point;
+		const auto pending = m.projects.size();
+		for (int z=-20;z<=20 && m.projects.size()==pending;z+=4)
+			for (int x=-20;x<=20 && m.projects.size()==pending;x+=4)
+			{
+				const auto p = hq+Vec3{float(x),0,float(z)};
+				if (m.Build(int(m.Side()),p,Structure::Tower,true))
+					game.Submit({Action::Build,int(Structure::Tower),0,{},p.x,p.z});
+			}
+		assert(m.projects.size()==pending+1 && camp.Next(game).highlight.width==0);
+	}
 	until([&]{ return army.HQLevel()==2; });
 	assert(camp.Next(game).step==BootCamp::Complete);
 	game.Draw();

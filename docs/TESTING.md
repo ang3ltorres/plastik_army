@@ -139,7 +139,7 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | clinic | Check infantry health and vehicle armor on ticks 179, 180, 359 and 360 |
 | speed | All seven F6 speeds over 60 input frames each, pausing between ticks, shortcut limits, possession, HUD rendering, normal mode and the host and join restrictions |
 | crew, shop, manual, sights, defenses, arsenal | Deployment, boarding, sight alignment, automatic and manual defenses, weapons and flight |
-| bootcamp | Follow real HUD targets with SDL events, interrupt and resume a build, find the barracks on the minimap, train, upgrade, advance and lead on foot. Repeat with `--map hose` and `--map range`. |
+| bootcamp | Follow real HUD targets with SDL events, interrupt and resume a build, find the barracks on the minimap, train, upgrade, test a custom squad, lead on foot and try the optional guard tower. Repeat with `--map hose` and `--map range`. |
 | debrief | Eight hours of graph samples, a defeat followed by 3,600 extra updates, tab clicks, inspection, rematch, return to briefing, disconnect and exit |
 | closein | A short-range attacker closes the last gap at a barracks, a double line of tanks keeps firing and the rear infantry pass it to engage a moving target |
 | signals | From a possessed Sarge, follow, hold, advance, recall a group and lead with a former escort. Protect workers and ignore an expired possession. Compare a tank's march marker with its gun sight while facing away |

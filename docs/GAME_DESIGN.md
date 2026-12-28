@@ -16,6 +16,8 @@ Four armies fight to keep the last HQ standing. Choose King of the Hill, A Hose 
 
 Click **Boot camp tips** in a solo briefing or use **F12** there or during a mission. The six steps cover ordering a bulldozer, building a barracks, fielding a new soldier, upgrading HQ, sending a fighting advance and leading the squad yourself. Gold corners point out real actions. If the barracks is out of view, click the marked spot on the minimap. The prompt gets out of the way of the pointer and hides while aiming.
 
+Try **1** for the starting squad so new Grunts can stay near the base. If you have rebound 1 or lost that squad, the prompt falls back to **Q**. Once you have led a squad, the remaining HQ upgrade time is a chance to fortify the road home. Select the bulldozer with **7** and press **I** for a guard tower. It costs 200 PLASTIK. This is optional. Reserving a nearby tower clears the reminder.
+
 This coaching works in any solo Conquest match. It starts off and remembers your choice until you quit. F12 hides the prompts without cancelling any order. An interrupted construction can be resumed and a lost recruit can be replaced. Once the HQ upgrade finishes and the field orders succeed, the guide congratulates you and steps aside. Rivals continue playing throughout.
 
 ## Fog of war

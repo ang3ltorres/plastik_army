@@ -14,7 +14,7 @@ The executable owns one Conquest session at a time. It uses the sibling simplegl
 
 ## Solo coaching
 
-`BootCamp::Next` derives prompts from the player's own sites, queue, unfinished projects, assignments and control state. It uses the same picking rectangles as the production menu, construction cards and the minimap. The prompt receives no clicks. Successful attack-move and escort orders set two local flags per team, including during solo replay. LAN peers ignore the training toggle. The guide cannot submit commands or change the simulation.
+`BootCamp::Next` derives prompts from the player's own sites, queue, unfinished projects, assignments and control state. It uses the same picking rectangles as the production menu, construction cards and the minimap. The prompt receives no clicks. A custom first squad hides the starting-pair hint. A paid or completed tower within 40 m of HQ suppresses the optional defense prompt. Successful attack-move and escort orders set two local flags per team, including during solo replay. LAN peers ignore the training toggle. The guide cannot submit commands or change the simulation.
 
 ## Population and orders
 
