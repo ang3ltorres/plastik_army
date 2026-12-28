@@ -14,6 +14,8 @@
 #include <cstdio>
 #include <numbers>
 #include <limits>
+#include <queue>
+#include <random>
 #include <string_view>
 
 using simplegl::Vec3;
@@ -200,6 +202,83 @@ static void Conquest(Game& game, bool mutual)
 	game.Draw();
 }
 
+// Independent Dijkstra search for small yards. Check the skip-over
+// optimization against every legal step, including locked gates and
+// the choice between an easy approach and one behind a long wall.
+static void WorkerRoads(const simplegl::HeightField& flat)
+{
+	std::minstd_rand random(1952);
+	NavigationGrid grid(flat,{},17,14,1);
+	const auto border = grid.blocked;
+	const int start = grid.Index({8,0,7});
+	const auto origin = grid.Position(start);
+	const auto cell = [&] {
+		const int x = 1+int(random()%unsigned(grid.width-2));
+		const int z = 1+int(random()%unsigned(grid.height-2));
+		return z*grid.width+x;
+	};
+	std::vector<Vec3> bends;
+	for (unsigned trial=0;trial<512;++trial)
+	{
+		const auto pass = WorkerAccess(Team(trial%4));
+		grid.blocked = border;
+		for (auto& mask : grid.blocked)
+			if (!mask && random()%100<trial%55)
+				mask = random()%3 ? 1 : std::uint8_t(1u<<(1+random()%5));
+		grid.blocked[unsigned(start)] = 0;
+		const auto open = [&](int i) { return !grid.Blocked(unsigned(i),pass); };
+		constexpr unsigned infinity = 1'000'000;
+		std::vector<unsigned> costs(grid.blocked.size(),infinity);
+		using Entry = std::pair<unsigned,int>;
+		std::priority_queue<Entry,std::vector<Entry>,std::greater<>> pending;
+		costs[unsigned(start)] = 0;
+		pending.emplace(0,start);
+		while (!pending.empty())
+		{
+			const auto [cost,here] = pending.top();
+			pending.pop();
+			if (cost!=costs[unsigned(here)]) continue;
+			for (int x : {-1,0,1}) for (int z : {-grid.width,0,grid.width})
+			{
+				const int next = here+x+z;
+				if (!open(next) || !open(here+x) || !open(here+z)) continue;
+				const auto score = cost+(x && z ? 141u : 100u);
+				if (score>=costs[unsigned(next)]) continue;
+				costs[unsigned(next)] = score;
+				pending.emplace(score,next);
+			}
+		}
+
+		std::vector<NavigationGrid::Stop> goals;
+		unsigned best = infinity;
+		for (unsigned i=0;i<=trial%6;++i)
+		{
+			const int id = cell();
+			const auto extra = unsigned(random()%8);
+			goals.push_back({grid.Position(id),float(extra)});
+			best = std::min(best,costs[unsigned(id)]+100*extra);
+		}
+		const auto result = grid.PlanRoad(origin,goals,pass,&bends);
+		assert(bool(result)==(best<infinity));
+		assert(bool(result)==!bends.empty());
+		if (!result) continue;
+		float length = 0, extra = float(infinity);
+		auto from = origin;
+		for (auto p=bends.rbegin();p!=bends.rend();++p)
+		{
+			assert(grid.ClearSegment(from,*p,pass));
+			length += std::hypot(p->x-from.x,p->z-from.z);
+			from = *p;
+		}
+		assert(from==result->goal);
+		for (const auto& goal : goals) if (goal.point==from) extra = std::min(extra,goal.extra);
+		assert(std::abs(length+extra-result->length)<.001f);
+		// A clear straight line can beat the discrete octile cost.
+		if (bends.size()>1) assert(costs[unsigned(grid.Index(from))]+unsigned(extra*100)==best);
+		assert(result->length<=float(best)*std::numbers::sqrt2_v<float>/141+.001f);
+	}
+}
+
 // Cross-check a complete flood against the original bounds and slope
 // tests, including a blocked goal on each edge of both grids.
 static void Routes(Game& game)
@@ -207,6 +286,7 @@ static void Routes(Game& game)
 	// At an exact corner the ray touches both flanking cells. Neither
 	// diagonal direction may slip past a locked door on either flank.
 	const simplegl::HeightField flat({},2,2,1,std::vector<float>(4));
+	WorkerRoads(flat);
 	NavigationGrid test(flat,{},9,9,1);
 	test.passes = Access(Team::Green);
 	const Vec3 center{4,0,4};

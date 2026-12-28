@@ -214,47 +214,90 @@ std::optional<NavigationGrid::Trip> NavigationGrid::PlanRoad(Point start, std::s
 		return Trip{closest->point,best};
 	}
 
-	// Reuse the flood scratch buffers. During a road query queue holds
-	// costs and visited holds the step back towards the chosen destination.
+	// Jump point search skips straight runs until an obstacle forces a
+	// turn. Pending cells hold a best cost in the flood queue, closed
+	// cells store their parent there instead of allocating a second grid.
 	const int originCell = Index(start);
-	const int offset[]{1,-1,width,-width,1+width,-1+width,1-width,-1-width};
-	constexpr unsigned char terminal = 9;
+	const auto wall = [&](int cell) { return Blocked(unsigned(cell),pass); };
+	enum : unsigned char { Pending = 1, Closed };
 	visited.assign(blocked.size(),0);
 	frontier.clear();
-	const auto offer = [&](int cell, unsigned cost, unsigned char direction) {
+	const auto offer = [&](int cell, int parent, unsigned cost) {
 		const auto i = unsigned(cell);
-		if (visited[i] && cost>=queue[i]) return;
+		if (visited[i]==Closed || (visited[i]==Pending && cost>=queue[i])) return;
 		queue[i] = cost;
-		visited[i] = direction;
+		visited[i] = Pending;
 		const auto dx = unsigned(std::abs(cell%width-originCell%width));
 		const auto dz = unsigned(std::abs(cell/width-originCell/width));
 		const auto lower = 100*std::max(dx,dz)+41*std::min(dx,dz);
-		frontier.push_back({cost+lower,lower,cell});
+		frontier.push_back({cost+lower,lower,cell,parent});
 		std::push_heap(frontier.begin(),frontier.end(),std::greater{});
 	};
 	for (const auto& stop : stops)
 	{
 		const int cell = Index(stop.point);
-		if (!Blocked(unsigned(cell),pass)) offer(cell,unsigned(std::round(stop.extra*100/step)),terminal);
+		if (!wall(cell)) offer(cell,cell,unsigned(std::round(stop.extra*100/step)));
 	}
 	for (;;)
 	{
 		if (frontier.empty()) return {};
 		std::pop_heap(frontier.begin(),frontier.end(),std::greater{});
-		const auto [estimate,remaining,cell] = frontier.back();
+		const auto [estimate,remaining,cell,parent] = frontier.back();
 		frontier.pop_back();
-		const auto cost = queue[unsigned(cell)];
-		if (cost!=estimate-remaining) continue;
+		if (visited[unsigned(cell)]==Closed) continue;
+		const auto cost = estimate-remaining;
+		visited[unsigned(cell)] = Closed;
+		queue[unsigned(cell)] = unsigned(parent);
 		if (cell==originCell) break;
-		// The same solid border as Flood protects all eight neighbours.
-		// Require both flanks on a diagonal, just like ClearSegment.
-		for (unsigned i=0;i<std::size(offset);++i)
+
+		// The flank just opened up. A turn here cannot be replaced by
+		// an earlier diagonal, so this cell must stay in the search.
+		const auto forced = [&](int p, int along, int across) {
+			return wall(p-along+across) && !wall(p+across);
+		};
+		const auto straight = [&](int along, int across) {
+			for (int p=cell+along;!wall(p);p+=along)
+				if (p==originCell || forced(p,along,across) || forced(p,along,-across))
+				{
+					offer(p,cell,cost+100*unsigned(std::abs((p-cell)/along)));
+					return;
+				}
+		};
+		// Keep diagonal steps local and probe their two axes on arrival.
+		// Both flanks must be clear, including when one is a team gate.
+		const auto diagonal = [&](int a, int b) {
+			const int p = cell+a+b;
+			if (!wall(cell+a) && !wall(cell+b) && !wall(p)) offer(p,cell,cost+141);
+		};
+		if (cell==parent)
 		{
-			const int next = cell+offset[i];
-			if (Blocked(unsigned(next),pass)) continue;
-			if (i>=4 && (Blocked(unsigned(cell+offset[i%2]),pass) ||
-				Blocked(unsigned(cell+offset[i/2]),pass))) continue;
-			offer(next,cost+(i<4 ? 100u : 141u),static_cast<unsigned char>(i+1));
+			for (int x : {1,-1})
+			{
+				straight(x,width);
+				for (int z : {width,-width}) diagonal(x,z);
+			}
+			for (int z : {width,-width}) straight(z,1);
+		}
+		else if (cell/width!=parent/width && cell%width!=parent%width)
+		{
+			const int x = cell%width>parent%width ? 1 : -1;
+			const int z = cell>parent ? width : -width;
+			straight(x,width);
+			straight(z,1);
+			diagonal(x,z);
+		}
+		else
+		{
+			const int along = cell/width==parent/width ? 1 : width;
+			const int across = along==1 ? width : 1;
+			const int forward = cell>parent ? along : -along;
+			straight(forward,across);
+			for (int side : {across,-across})
+				if (forced(cell,forward,side))
+				{
+					straight(side,along);
+					diagonal(forward,side);
+				}
 		}
 	}
 
@@ -268,12 +311,14 @@ std::optional<NavigationGrid::Trip> NavigationGrid::PlanRoad(Point start, std::s
 		if (bends) bends->push_back(point);
 	};
 	int cell = originCell;
-	while (visited[unsigned(cell)]!=terminal)
+	while (queue[unsigned(cell)]!=unsigned(cell))
 	{
-		const int next = cell-offset[visited[unsigned(cell)]-1];
+		const int next = int(queue[unsigned(cell)]);
 		if (!ClearSegment(anchor,Position(next),pass)) append(Position(cell));
 		cell = next;
 	}
+	// Only the offered stops point to themselves. Multiple points on
+	// the same grid cell share the cheapest alignment cost.
 	const Stop* end = nullptr;
 	for (const auto& stop : stops)
 		if (Index(stop.point)==cell && (!end || stop.extra<end->extra)) end = &stop;

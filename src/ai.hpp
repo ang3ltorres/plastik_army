@@ -59,7 +59,7 @@ struct NavigationGrid
 	struct RoadCell
 	{
 		unsigned estimate, remaining;
-		int cell;
+		int cell, parent;
 		auto operator<=>(const RoadCell&) const = default;
 	};
 	std::vector<RoadCell> frontier;
