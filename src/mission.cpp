@@ -786,25 +786,47 @@ bool Mission::ClearLane(int index, Vec3 travel)
 		{
 			const auto& [hull,turret] = ally.tank->colliders;
 			std::optional<std::size_t> hit;
-			// The ray starts inside the moving vehicle.
+			// A tank can clip the blade or bed without touching the center
+			// line. Probe the nearest part of the worker's swept width.
+			auto probe = from+Vec3{0,.85f,0};
+			auto ray = forward*4.f;
+			if (passing)
+			{
+				float half = 0;
+				for (const auto& part : mover.tank->parts.bounds)
+					half = std::max({half,-part.min.x,part.max.x});
+				probe = probe+side*std::clamp(across,-half,half);
+				ray = forward*ahead;
+				ray.y = delta.y;
+			}
 			const std::span<const std::size_t> own = mover.tank ? mover.tank->colliders : std::span<const std::size_t>{};
-			(void)map.physics.cast_ray(from+Vec3{0,0.85f,0},forward*(passing ? ahead : 4.f),&hit,own);
+			(void)map.physics.cast_ray(probe,ray,&hit,own);
 			if (hit != hull && hit != turret) continue;
 		}
 		const auto& grid = ally.tank ? tracks : map.navigation;
 		const auto pass = ally.tank ? ally.tank->RoutePass() : Access(ally.soldier->team);
-		const float step = large ? 10.f : 2.f;
-		const float preferred = across >= 0 ? step : -step;
-		for (float offset : {preferred,-preferred})
-		{
-			const auto point = at+side*offset;
+		const auto makeRoom = [&](Vec3 point) {
 			const auto goal = grid.Position(grid.Index(point));
-			if (Range(point,goal) > 1.5f) continue;
-			if (!grid.ClearSegment(at,goal,pass)) continue;
+			if (Range(point,goal)>1.5f || !grid.ClearSegment(at,goal,pass)) return false;
 			order.yieldPoint = goal;
 			order.yieldUntil = ticks + (large ? 240 : 90);
 			if (passing && ahead<9) clearAhead = false;
-			break;
+			return true;
+		};
+		const auto preferred = across>=0 ? side : side*(-1.f);
+		if (passing)
+		{
+			// Measure clearance from the lane, not from the parked tank.
+			// Prefer its own side and try the shoulder past a narrow gap.
+			const auto lane = at-side*across;
+			for (const auto verge : {preferred,preferred*(-1.f)})
+				if (makeRoom(lane+verge*10) || makeRoom(lane+verge*8) ||
+					makeRoom(lane+verge*8+forward*14)) break;
+		}
+		else
+		{
+			const auto offset = preferred*(large ? 10.f : 2.f);
+			if (!makeRoom(at+offset)) makeRoom(at-offset);
 		}
 	}
 	return clearAhead;
@@ -1263,7 +1285,7 @@ void Mission::Act(int index, Targets& targets)
 	{
 		auto& path = tank->patrol;
 		if (tank->kind==VehicleKind::Plane) path.target = goal;
-		else if (distance < 1) path.target = feet;
+		else if (distance < (order.yieldUntil ? .2f : 1.f)) path.target = feet;
 		else if (tank->Airborne()) path.target = goal;
 		else if (tank->Worker()) DriveWorker(*tank,tracks,goal);
 		else if (Range(path.target,feet) < 0.2f || goal!=path.routeGoal || !tracks.ClearSegment(feet,path.target,pass))

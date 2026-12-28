@@ -53,6 +53,32 @@ static void WorkerTraffic(Game& game)
 	assert(dozer.Position().z>47 && gap>=7.5f && swing>8 && yielding);
 	assert(!guard.order.Yielding() && guard.order.goal==post);
 	assert(std::hypot(guard.Position().x,guard.Position().z)<1);
+
+	// The towers leave an 8 m pull-off on either side. A fixed 10 m
+	// sidestep fails here. The truck's center ray also misses the tank.
+	const Vec3 lane{80,0,0}, bay{83.5f,0,0};
+	for (float x : {-16.f,16.f}) m.Construct(0,Structure::Tower,lane+Vec3{x,0,0});
+	m.RefreshRoutes();
+	const Vec3 approach = lane+Vec3{0,0,-16};
+	auto& truck = *m.Deploy(0,{VehicleKind::Truck},approach,approach);
+	auto& parked = *m.Deploy(0,{VehicleKind::Tank},bay,bay);
+	game.map.UpdateCollisions();
+	dozer.selected = false;
+	truck.selected = true;
+	game.OrderAt(lane+Vec3{0,0,36});
+	gap = 100;
+	swing = 0;
+	for (int tick=0;tick<720;++tick)
+	{
+		Advance(game,1);
+		const auto d = truck.Position()-parked.Position();
+		assert(std::abs(truck.Position().x-lane.x)<.01f);
+		gap = std::min(gap,std::hypot(d.x,d.z));
+		swing = std::max(swing,parked.Position().x-lane.x);
+	}
+	assert(truck.Position().z>=35 && gap>7 && swing>7 && swing<=8);
+	assert(!parked.order.Yielding() && parked.order.goal==bay);
+	assert(std::abs(parked.Position().x-bay.x)<1);
 }
 
 static void WorkSites(Game& game)
