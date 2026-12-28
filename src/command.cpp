@@ -874,14 +874,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 	case SDL_SCANCODE_F2:
 	case SDL_SCANCODE_F7:
 		if (code==SDL_SCANCODE_F7 && !DebugAllowed()) break;
-		if (!m.alarm.until) m.Notify("No attack reported");
-		else
-		{
-			strategy.Stop();
-			strategy.center = m.alarm.point;
-			strategy.targetZoom = 55;
-			strategy.Clamp();
-		}
+		LocateAttack();
 		break;
 	case SDL_SCANCODE_L: CommandAction(mods & SDL_KMOD_CTRL ? 19 : 13); break;
 	case SDL_SCANCODE_B: CommandAction(17); break;
@@ -998,6 +991,13 @@ bool Game::MissionEvent(const SDL_Event& event)
 		}
 	}
 	if (click) recalledGroup = 0;
+	if (press && event.button.button==SDL_BUTTON_LEFT)
+		if (auto slot = AlertAt(cursor))
+		{
+			mouse = cursor;
+			LocateAttack(*slot);
+			return true;
+		}
 	if (press && ChartVisible() && Minimap::Contains(cursor))
 	{
 		mouse = cursor;

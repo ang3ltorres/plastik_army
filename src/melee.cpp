@@ -205,6 +205,7 @@ void Mission::AdvanceSwings()
 		auto& victim = roster[unsigned(blow.victim)].Actor();
 		if (!victim.health) continue;
 		sounds.push_back({SoundEvent::Thud,blow.point});
+		Warn(unsigned(victim.team),Alarm::Squad,victim.character.feet());
 		victim.attacker = Team(blow.source/teamSize);
 		victim.lastHit = blow.direction*4.f+Vec3{0,1.5f,0};
 		victim.animation.hitAt = double(ticks)/simplegl::PhysicsWorld::ticks_per_second;

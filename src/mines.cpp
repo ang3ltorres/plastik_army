@@ -92,6 +92,7 @@ void Mission::Sweep()
 		if (mine.kind==Trap::Glue)
 		{
 			GluePatch(*this,mine);
+			Warn(side,Alarm::Squad,trigger->Position());
 			if (side==Side() && !Observing()) Notify("Caught in glue   /   Clearing in 15s");
 			sounds.push_back({SoundEvent::Detect,mine.point});
 			return true;

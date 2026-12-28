@@ -45,7 +45,7 @@ Click an idle Grunt, Sarge or Scorch with their usual weapon to see them acknowl
 | Middle + right drag | Turn and travel at the same time |
 | Home, Space, M | Reset view, frame the selection, view map center |
 | Top team panels | Click to visit a known base or its ruins. Right-click to attack a visible HQ or move to its known position |
-| F2 | Locate the last attack on your base, bulldozer or collector. A flashing square lasts eight seconds. Use Tab first when in direct control |
+| F2 or click an attack report | Visit one front. Tap F2 repeatedly to cycle through recent hits. Use F7 in debug mode. Return with Tab first if driving or fighting |
 | F4 | Toggle minimap. Click or drag to look, wheel to zoom, right-click to order |
 | Left click or drag, Shift | Pick a unit or building. Shift-click toggles individual units or factories |
 | Ctrl + click, Ctrl + Shift + click | Select matching infantry roles or matching vehicles on screen. Hold Shift to add them to the current squad |
@@ -82,6 +82,12 @@ An advance across hostile wire can break a post before the squad moves through. 
 The nine buttons above the minimap count available units. A team-colored underline shows the portion selected. A gold edge marks a saved squad. Hide both panels with the minimap shortcut.
 
 For example, save your two starting soldiers as squad 3 with **Ctrl+3**. A tank you train later stays out of that group. **Ctrl + right click** on 3 to restore all tanks. The Builders and Trucks action cards still find their workers if you reuse 7 or 8. Your bindings stay with each team in a solo save and never change another player's choices on LAN.
+
+### Attack reports
+
+The top row shows up to four fights. Click a location to jump straight there with your selection intact. **NW**, **E**, **Mid** and the other sectors refer to the fixed minimap even when the camera turns. **F2** visits urgent reports first. Tap again within 2.5 seconds to visit another front.
+
+Minimap flashes last eight seconds after the last hit. You can recall reports for 45 seconds. Hits within 24 metres share one report. Damage to HQ, other structures, builders and trucks takes priority over ordinary squad combat. A squad fighting in view gets a minimap flash and no extra banner. Losing sight of the fight reveals nothing about the enemy.
 
 ### Rally flags
 

@@ -890,20 +890,6 @@ void Mission::RemoveBuilding(std::size_t index, int remaining, std::optional<Mel
 		"Last depot lost   /   Build a depot to unload cargo" : "Building lost");
 }
 
-void Mission::Warn(unsigned side, Alarm::Kind kind, Vec3 point)
-{
-	if (side!=Side() || armies[side].eliminated) return;
-	if (alarm.until>ticks && kind<alarm.kind) return;
-	if (ticks>=alarm.nextRadio || (kind==Alarm::Home && alarm.kind<Alarm::Home))
-	{
-		alarm.call = true;
-		alarm.nextRadio = ticks+12*60;
-	}
-	alarm.kind = kind;
-	alarm.point = point;
-	alarm.until = ticks+8*60;
-}
-
 unsigned Mission::Strike(Team attacker, std::optional<std::size_t> body, Vec3 hit, int damage, float blast,
 	std::span<const std::size_t> excluded)
 {

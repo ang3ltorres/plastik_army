@@ -126,8 +126,8 @@ void ShotEffects::Add(const Shot& shot)
 void Mission::HitVehicle(Tank& vehicle, Team attacker, int damage)
 {
 	if (!vehicle.armor || vehicle.team==attacker) return;
-	if (vehicle.Collector() || vehicle.Builder())
-		Warn(unsigned(vehicle.team),vehicle.Collector() ? Alarm::Truck : Alarm::Dozer,vehicle.patrol.position);
+	const auto kind = vehicle.Collector() ? Alarm::Truck : vehicle.Builder() ? Alarm::Dozer : Alarm::Squad;
+	Warn(unsigned(vehicle.team),kind,vehicle.patrol.position);
 	vehicle.attacker = attacker;
 	vehicle.Damage(damage);
 }
@@ -193,6 +193,7 @@ void ShotEffects::Update(Mission& mission, float seconds)
 			if (target)
 			{
 				units |= 1u<<unsigned(target->team);
+				mission.Warn(unsigned(target->team),Alarm::Squad,target->character.feet());
 				target->attacker = projectile.team;
 				target->lastHit = projectile.direction * (projectile.shell ? 6.f : 3.f);
 				for (int i=0;i<damage.infantry;++i) target->Hit();
@@ -256,6 +257,7 @@ unsigned Mission::Splash(Team side, simplegl::Vec3 point, float radius, int dama
 		if (d2>=radius*radius || (d2>.000001f && map.physics.cast_ray(point,delta,nullptr,groundSource))) return;
 		const float d = std::sqrt(d2);
 		sides |= 1u<<unsigned(unit.team);
+		Warn(unsigned(unit.team),Alarm::Squad,unit.character.feet());
 		unit.attacker = side;
 		unit.lastHit = delta*(5.f/std::max(d,.1f));
 		const int wounds = int(float(damage)*(1-d/radius))+1;

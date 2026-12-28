@@ -129,8 +129,8 @@ void Soundscape::Play(Cue cue, const simplegl::PhysicsWorld& world, const Player
 void Game::PlayEvents()
 {
 	auto& alarm = mission.alarm;
-	const bool call = alarm.call;
-	alarm.call = false;
+	const auto call = alarm.call;
+	alarm.call.reset();
 	if (!battlefield.enabled || Replaying()) return;
 	// A pickup is a team notification, independent of the camera. Never
 	// announce a rival's collection or replay sounds for a late joiner.
@@ -141,8 +141,8 @@ void Game::PlayEvents()
 	}
 	if (call)
 	{
-		battlefield.voices[alarm.kind==Alarm::Truck ? Soundscape::TruckHit :
-			alarm.kind==Alarm::Dozer ? Soundscape::BuilderHit : Soundscape::BaseHit].play();
+		battlefield.voices[*call==Alarm::Truck ? Soundscape::TruckHit :
+			*call==Alarm::Dozer ? Soundscape::BuilderHit : Soundscape::BaseHit].play();
 		battlefield.nextResponse = mission.ticks+120;
 	}
 	if (mission.sounds.empty()) return;

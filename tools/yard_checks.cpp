@@ -5442,10 +5442,10 @@ static void Audio(Game& game)
 	game.mission.sounds.clear();
 	auto& m = game.mission;
 	m.HitVehicle(*m.roster[Mission::teamSize+3].tank,Team::Green,1);
-	assert(!m.alarm.until);
+	assert(m.alarm.Best(m.ticks)<0);
 	m.HitVehicle(*m.roster[3].tank,Team::Tan,1);
 	game.PlayEvents();
-	assert(bank.voices[Soundscape::TruckHit].is_playing() && m.alarm.kind==Alarm::Truck);
+	assert(bank.voices[Soundscape::TruckHit].is_playing() && m.alarm.reports[unsigned(m.alarm.Best(m.ticks))].kind==Alarm::Truck);
 	m.HitVehicle(*m.roster[3].tank,Team::Tan,1);
 	assert(!m.alarm.call);
 	const auto& hq = m.buildings[m.armies[0].Site(Facility::HQ).building];
@@ -5453,7 +5453,8 @@ static void Audio(Game& game)
 	game.PlayEvents();
 	assert(bank.voices[Soundscape::BaseHit].is_playing());
 	m.HitVehicle(*m.roster[3].tank,Team::Tan,1);
-	assert(m.alarm.kind==Alarm::Home && m.alarm.point==hq.point && !m.alarm.call);
+	const auto& priority = m.alarm.reports[unsigned(m.alarm.Best(m.ticks))];
+	assert(priority.kind==Alarm::Home && priority.point==hq.point && !m.alarm.call);
 	SDL_Event key{};
 	key.type = SDL_EVENT_KEY_DOWN;
 	key.key.scancode = SDL_SCANCODE_F2;

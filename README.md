@@ -32,13 +32,15 @@ After a match, press **1–3** and hover over the graph to compare army size and
 
 In single player, **F9** saves and **F10** returns to that save. You can also click **Continue** on the home screen. A restored match opens paused. Long battles take time to replay. [Save details](docs/GAME_DESIGN.md#saving-a-mission)
 
-For single-player debugging, launch `./build/plastik_army --debug`. Press **F1** for Green, **F2** for Tan, **F3** for Blue, **F4** for Gray or **F5** to let the AI play all four teams. Switch back at any time while the chosen HQ is standing. In debug mode, **F7** locates the last attack and **F8** toggles the minimap. Debug controls are disabled in Multiplayer.
+For single-player debugging, launch `./build/plastik_army --debug`. Press **F1** for Green, **F2** for Tan, **F3** for Blue, **F4** for Gray or **F5** to let the AI play all four teams. Switch back at any time while the chosen HQ is standing. In debug mode, **F7** cycles through recent attacks and **F8** toggles the minimap. Debug controls are disabled in Multiplayer.
 
 Press **F6** in command view and click a speed along the bottom of the panel. **−** and **+** (or **=**) step through 0.2×, 0.5×, 1×, 1.5×, 2×, 3× and 5×, including while possessing a unit. The HUD shows the active speed beside KOs. Each new game starts at 1×. LAN games always run at 1×.
 
 Choose **Singleplayer** for a local mission. For LAN, choose **Multiplayer** and create a game or join using the host’s IPv4 address. Both players must use the same UDP port (default 24680). Use **127.0.0.1** for two copies on the same computer. Choose **Create co-op game** to host two crews of four.
 
 Each army has 128 slots. Select up to 64 units at once. **Q** selects combat troops and cycles to the rest on a second press. **Ctrl-click** selects units of the same type on screen. Add **Shift** to extend the selection. **Ctrl+1** through **Ctrl+9** save a squad. Press the number to recall it or double-tap to frame it. Support vehicles keep working when you press **Q**.
+
+Click an **Under fire** location to visit it. Press **F2** to cycle through up to four recent attacks, including off-screen squad contacts. This keeps your current selection.
 
 For a fighting advance press **F** and right-click a destination on the ground or minimap. The squad stops to engage and resumes the march when the way clears. A plain right-click keeps troops moving through a fight. **H** holds position. With bulldozers selected **F** toggles auto-repair.
 

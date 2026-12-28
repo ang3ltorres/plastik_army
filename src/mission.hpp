@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <deque>
 #include <map>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -471,14 +472,28 @@ struct SquadMember
 	simplegl::Vec3 Chest() const;
 };
 
-// A local warning can be heard while possessing a unit and revisited
-// from command view. Its lifetime never drives a simulation decision.
+// Damage reports belong to the local commander. Neither radio playback
+// nor the player's choice of which front to visit affects simulation.
 struct Alarm
 {
-	enum Kind { Truck, Dozer, Base, Home } kind{};
-	simplegl::Vec3 point{};
-	int until{}, nextRadio{};
-	bool call{};
+	enum Kind { Squad, Truck, Dozer, Base, Home };
+	static constexpr int capacity = 4, lifetime = 8*60, memory = 45*60;
+	struct Incident
+	{
+		Kind kind{};
+		simplegl::Vec3 point{};
+		int opened{}, until{};
+		bool Active(int now) const { return until>now; }
+		bool Recent(int now) const { return until && now<until-lifetime+memory; }
+	};
+	std::array<Incident,capacity> reports{};
+	std::optional<Kind> call;
+	int nextRadio{};
+	unsigned visited{};
+	std::uint64_t cycleUntil{};
+
+	void Report(Kind kind, simplegl::Vec3 point, int now);
+	[[nodiscard]] int Best(int now, unsigned skip = 0) const;
 };
 
 // Each team owns a contiguous block of roster slots. Only vacant slots may be reused.

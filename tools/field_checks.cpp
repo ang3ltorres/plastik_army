@@ -978,6 +978,114 @@ static void Reinforcements(Game& game)
 	game.Draw();
 }
 
+static void ContactReports(Game& game)
+{
+	auto& m = game.mission;
+	m.SetParticipants(15);
+	auto& alarm = m.alarm;
+	const auto key = [&](SDL_Scancode code) {
+		SDL_Event event{};
+		event.type = SDL_EVENT_KEY_DOWN;
+		event.key.scancode = code;
+		game.MissionEvent(event);
+	};
+	const auto best = [&]() -> const Alarm::Incident& {
+		const int id = alarm.Best(m.ticks);
+		assert(id>=0);
+		return alarm.reports[unsigned(id)];
+	};
+	const auto count = [&] {
+		return std::ranges::count_if(alarm.reports,[&](const auto& h) { return h.Active(m.ticks); });
+	};
+	m.Warn(1,Alarm::Home,{});
+	assert(alarm.Best(m.ticks)<0 && !alarm.call);
+
+	// Even a shot from fog gives away only the friendly victim.
+	Stand(m,1,{0,0,82});
+	m.UpdateVision();
+	const auto hurt = m.roster[1].Position();
+	const auto unseen = hurt+Vec3{0,1,94};
+	assert(!m.InView(unseen));
+	const int before = m.roster[1].Actor().health;
+	game.shot_effects.Add({.origin=unseen,.direction={0,0,-1},.team=Team::Tan,.control=Shot::Control::Autonomous});
+	for (int i=0;i<90;++i) game.shot_effects.Update(m,1.f/60);
+	assert(m.roster[1].Actor().health==before-1);
+	assert(best().kind==Alarm::Squad && best().point==hurt && !m.InView(unseen));
+	assert(!alarm.call && !alarm.nextRadio);
+	const auto selection = game.Selection();
+	const auto hash = Multiplayer::Checksum(game);
+	key(SDL_SCANCODE_F2);
+	assert(game.strategy.center.x==hurt.x && game.strategy.center.z==hurt.z);
+	assert(game.Selection()==selection && Multiplayer::Checksum(game)==hash);
+	assert(!game.AlertAt({game.Width()/2,72})); // already watching this exchange
+	m.Warn(0,Alarm::Squad,hurt+Vec3{0,0,10});
+	assert(count()==1);
+
+	const Vec3 home{240,0,230}, depot{-240,0,215}, truck{-177,0,-174};
+	m.Warn(0,Alarm::Truck,truck);
+	assert(alarm.call==Alarm::Truck);
+	m.Warn(0,Alarm::Base,depot);
+	m.Warn(0,Alarm::Home,home);
+	assert(alarm.call==Alarm::Home && best().kind==Alarm::Home && count()==4);
+	game.PlayEvents();
+	m.Warn(0,Alarm::Home,home);
+	m.Warn(0,Alarm::Squad,home);
+	assert(!alarm.call && count()==4 && best().kind==Alarm::Home);
+	alarm.cycleUntil = 0;
+	for (const auto& expected : {home,depot,truck,hurt+Vec3{0,0,10},home})
+	{
+		key(SDL_SCANCODE_F2);
+		assert(game.strategy.center.x==expected.x && game.strategy.center.z==expected.z);
+	}
+	m.noticeTime = 0;
+	game.Draw();
+	const auto findTruck = [&] {
+		for (float x=0;x<game.Width();x+=3)
+		{
+			const simplegl::Vec2 at{x,72};
+			const auto slot = game.AlertAt(at);
+			if (slot && *slot>=0 && alarm.reports[unsigned(*slot)].kind==Alarm::Truck) return at;
+		}
+		assert(false);
+		return simplegl::Vec2{};
+	};
+	const auto cursor = findTruck();
+	game.placement = Game::Placement::Wall;
+	assert(!game.AlertAt(cursor));
+	game.placement = Game::Placement::None;
+	int w,h;
+	SDL_GetWindowSize(game.window,&w,&h);
+	SDL_Event event{};
+	event.button.button = SDL_BUTTON_LEFT;
+	event.button.x = cursor.x*float(w)/game.Width();
+	event.button.y = cursor.y*float(h)/640;
+	event.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+	game.MissionEvent(event);
+	event.type = SDL_EVENT_MOUSE_BUTTON_UP;
+	game.MissionEvent(event);
+	assert(game.strategy.center==truck && !game.dragging && game.Selection()==selection);
+	assert(Multiplayer::Checksum(game)==hash);
+
+	// A fifth contact replaces the weakest one. The four last positions
+	// stay available briefly after their live markers disappear.
+	m.Warn(0,Alarm::Dozer,{230,0,-205});
+	assert(count()==4 && std::ranges::none_of(alarm.reports,[](const auto& hit) { return hit.kind==Alarm::Squad; }));
+	m.ticks += Alarm::lifetime;
+	assert(!count() && !game.AlertAt(cursor));
+	m.debugMode = true;
+	alarm.cycleUntil = 0;
+	key(SDL_SCANCODE_F7);
+	assert(m.notice.find("8s ago")!=std::string::npos && m.Side()==0);
+	m.ticks += Alarm::memory-Alarm::lifetime;
+	assert(alarm.Best(m.ticks)<0);
+	m.Warn(0,Alarm::Home,home);
+	game.SwitchTeam(1);
+	assert(alarm.Best(m.ticks)<0 && !alarm.call);
+	game.SwitchTeam(4);
+	m.Warn(m.Side(),Alarm::Base,depot);
+	assert(m.Observing() && alarm.Best(m.ticks)<0);
+}
+
 static void Results(Game& game)
 {
 	auto& report = game.debrief;
@@ -1068,6 +1176,7 @@ bool FieldCheck(Game& game, std::string_view name)
 	else if (name=="squadbuttons") SquadButtons(game);
 	else if (name=="closein") CloseIn(game);
 	else if (name=="reinforce") Reinforcements(game);
+	else if (name=="alerts") ContactReports(game);
 	else if (name=="debrief") Results(game);
 	else if (name=="armoredcolumn") ArmoredColumn(game);
 	else if (name=="waypoints") Waypoints(game);

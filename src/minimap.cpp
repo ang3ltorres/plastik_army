@@ -173,12 +173,15 @@ void Game::DrawMinimap(bool collecting, std::optional<Vec3> radar, const Order* 
 		if (drop.Present(mission.ticks) && mission.InView(drop.point))
 			KitBadge(drop.kind,plot(drop.point),10);
 	DrawRallies(true);
-	if (mission.ticks<mission.alarm.until)
+	for (const auto& hit : mission.alarm.reports)
 	{
-		const auto at = plot(mission.alarm.point);
-		const float phase = float(mission.ticks%60)/60;
-		const float r = 7+phase*10;
-		const Color flash{255,76,45,static_cast<std::uint8_t>(255-155*phase)};
+		if (!hit.Active(mission.ticks)) continue;
+		const auto at = plot(hit.point);
+		const float phase = float((mission.ticks-hit.opened)%60)/60;
+		const bool troops = hit.kind==Alarm::Squad;
+		const float r = troops ? 5+phase*6 : 7+phase*10;
+		const auto opacity = static_cast<std::uint8_t>(255-155*phase);
+		const Color flash = troops ? Color{255,172,61,opacity} : Color{255,76,45,opacity};
 		for (float sign : {-1.f,1.f})
 		{
 			rect(at.x-r,at.y+sign*r-1,2*r,2,flash);

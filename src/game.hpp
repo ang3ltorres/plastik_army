@@ -115,6 +115,9 @@ public:
 	const FieldDrop* PickKit(simplegl::Vec2 cursor) const;
 	void KitBadge(Kit kind, simplegl::Vec2 at, float size);
 	void DrawSupplies();
+	void DrawAlerts();
+	[[nodiscard]] std::optional<int> AlertAt(simplegl::Vec2 p) const;
+	void LocateAttack(int slot = -1);
 	int SelectedOperator() const;
 	int targetingCall = -1; // Local aiming mode only. The order travels at the click.
 	void DrawPanel(const DrawContext& context);
