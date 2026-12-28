@@ -5,11 +5,11 @@ Four armies fight to keep the last HQ standing. Choose King of the Hill, A Hose 
 ## The first match
 
 1. Select Singleplayer or host from Multiplayer. Click a map and difficulty or use Up/Down for the map and Left/Right for difficulty. Enter starts the match. The LAN host chooses both. The minimap keeps north at the top.
-2. You start with 400 plastik, a home HQ, a resource depot, Sarge, two grunts and a crewed dump truck. The truck immediately looks for a reachable load. Buy a bulldozer at HQ for 50. A second truck costs 45.
-3. Select your bulldozer with **7**. Press **N**, check the ghost and build barracks on clear ground. Click the finished building to train troops. A garage adds tanks, jeeps and mobile repair. Leave a clear factory exit and a lane for trucks.
-4. Clear a supply route. Press **M** to center the camera. Send a unit ahead to scout. On Hill the four ramps lead to collectible watches and gnomes. On Hose watch the two creek crossings. Infantry can wade through the water. Ground vehicles need a dry route and buildings need dry foundations.
+2. Each army starts with 2,000 PLASTIK, a home HQ, a resource depot, Sarge, two Grunts and a crewed dump truck. Hill and Test Range give you 1,000 energy. Hose gives you 800. The truck starts looking for supplies immediately. Train a bulldozer at HQ for 200 PLASTIK. A second truck costs 150.
+3. Press **7** for your bulldozer, then **N** to place a barracks. When it opens, train troops there and order the first HQ upgrade. At level 2 you can place a garage for tanks, Minelayers, Half-tracks and Medics. Keep a clear lane for the trucks and a free factory exit.
+4. Clear a supply route. Press **M** to center the camera. Send a unit ahead to scout. On Hill the four ramps lead to watches you can drain for energy and four garden gnomes that provide cover. On Hose watch the two creek crossings. Infantry can wade through the water. Ground vehicles need a dry route and buildings need dry foundations.
 5. After spotting a rival HQ, select troops and right-click its team on the top bar. Keep a scout nearby to maintain the attack. Cover your heavy weapons, destroy defensive guns and interrupt deliveries. In direct control the compass points to the nearest enemy HQ your army has discovered.
-6. The top bar shows elapsed time and which teams remain. Health bars appear only for damaged units, vehicles and buildings on your team. Your HQ percentage appears on the top bar while it needs repairs. Only your team sees its construction plans, progress bars and truck loads. Scouts can spot enemy construction once work begins. Each team has one 150 HP headquarters. Losing it eliminates that army and spills its PLASTIK. Keep yours standing and destroy all three enemy HQs to win. Simultaneous destruction of the last HQs is a draw.
+6. The top bar shows elapsed time and which teams remain. Health bars appear only for damaged units, vehicles and buildings on your team. Your HQ percentage appears on the top bar while it needs repairs. Only your team sees its construction plans, progress bars and truck loads. Scouts can spot enemy construction once work begins. Each team has one 150 HP headquarters. Losing it eliminates that army and spills both bank balances. Keep yours standing and destroy all three enemy HQs to win. Simultaneous destruction of the last HQs is a draw.
 7. A solo match ends when you win or lose. Press Enter on the result screen to play again. Eliminated LAN players can watch surviving teams, including when the host is eliminated.
 
 ## Fog of war
@@ -19,19 +19,19 @@ Every team has its own map. In command view, the sky and all ground outside curr
 | Sight radius | Sources |
 | ---: | --- |
 | 10 m | Wall, door |
-| 24 m | Armed jeep mine |
-| 57 m | Mine sweeper, bulldozer, dump truck, clinic, ammo tent |
-| 65 m | Grunt, grenadier, bazooka man, machine gunner, mortar man, Scorch, tank, jeep, helicopter, medic jeep, Half-track, Dumdum, barracks, garage, airfield |
-| 73 m | Sarge, HQ, depot, pillbox, Super barracks and Super garage |
-| 81 m | Plane, AA gun, guard tower |
-| 89 m | Sniper |
+| 24 m | Armed mine, glue bomb or thumbtacks |
+| 57 m | Mine sweeper, Paratrooper, bulldozer, dump truck, clinic, ammo tent, wire post |
+| 65 m | Grunt, grenadier, bazooka man, machine gunner, mortar man, Scorch, Radio Operator, tank, jeep, helicopter, medic jeep, Half-track, Dumdum, barracks, garage, airfield |
+| 73 m | Sarge, HQ 1, depot, pillbox, Super barracks and Super garage |
+| 81 m | HQ 2, plane, AA gun, guard tower |
+| 89 m | HQ 3, sniper |
 | 125 m | Radar tower |
 
 The radius is measured horizontally. Vehicle crews share the vehicle's sight. Only finished buildings contribute. Terrain and walls still block direct shots. A spotter can guide a mortar over cover. You can also shoot manually into the fog. Unseen fire still travels and can hit you, but you only see the part of the flight inside your team's vision.
 
 Order a squad onto dark ground to scout it. Once you lose sight of a moving target your troops continue to the last destination. They need fresh contact to track it again. A new building needs sight of its center and corners. A paid project stays yours when the scout leaves.
 
-When a truck is selected, a hollow gold pin on the minimap marks PLASTIK last seen outside current vision. Right-click to investigate. A rival may have collected it in the meantime. Enemy HQs become shortcuts after discovery. Elimination is public. Defeated spectators and **F5** in solo debug mode can see the battlefield.
+When a truck is selected, hollow pins on the minimap mark last-known sources beyond current sight. Gold marks PLASTIK and cyan marks energy. Right-click to investigate. A rival may have collected it in the meantime. Enemy HQs become shortcuts after discovery. Elimination is public. Defeated spectators and **F5** in solo debug mode can see the battlefield.
 
 ## Strategy controls
 
@@ -49,7 +49,8 @@ Click an idle Grunt, Sarge or Scorch with their usual weapon to see them acknowl
 | F4 | Toggle minimap. Click or drag to look, wheel to zoom, right-click to order |
 | Left click or drag, Shift | Pick a unit or building. Shift-click toggles individual units or factories |
 | Ctrl + drag | Select completed friendly factories even among troops. Shift-drag adds to a factory selection |
-| Q | Select infantry and combat vehicles in groups of up to 64. Press again to cycle. Support vehicles keep working. |
+| Q | Select infantry and combat vehicles in groups of up to 64. Press again to cycle. Support vehicles and Radio Operators keep working. |
+| Z | Cycle through available Radio Operators. |
 | 1, 2 | Starting grunts, new infantry |
 | 3, 4, 5, 6 | Tanks / jeeps, Half-tracks and Dumdums / helicopters / planes |
 | 7, 8, 9 | Bulldozers, dump trucks, medic jeeps |
@@ -60,65 +61,46 @@ Click an idle Grunt, Sarge or Scorch with their usual weapon to see them acknowl
 | Right click unselected friend | Escort the moving ally with a squad or medic |
 | P then right click, H | Patrol a route, hold position |
 | Double click, Tab, C | Possess clicked unit or defense, toggle direct control, take Sarge |
+| Shift + Delete or double-click Melt | Recycle one clear building for half its remaining value. The other half of its PLASTIK stays on the ground. HQ stays protected. |
 | Delete / Supr | Destroy selected units or a single building. Select one building before demolition. Demolishing home HQ eliminates your team |
 | F11 | Toggle fullscreen |
 | Esc, F5 | Esc opens or closes the menu. F5 resets from solo pause. LAN keeps running. Choose Disconnect to leave |
 
 Sarge on a human team waits for your orders. Other infantry engage visible enemies on their own. Sarge returns 30 seconds after death if the home HQ is standing. If his usual spot is blocked, he uses a clear HQ exit or waits until one opens. A team can field **128 units** including queued units and a reserved slot for Sarge. An order or a control group can select up to **64 units**. When Q or a unit type key matches more, press the same key again for the rest. Shift-click preserves the other selected units when the squad is full.
 
-## How plastik moves
+## How PLASTIK and energy move
 
-Hill and Hose each start with **42,960 plastik**. Test Range starts with **83,280 plastik**. Each team owns 660, including 400 in the bank, a 75-plastik HQ, a 60-plastik depot, two 40-plastik grunts and a 45-plastik truck. Sarge drops zero plastik and respawns for free.
+Gold **P** pays for material. Cyan **E** powers advanced equipment. Each team has a bank for each resource. Orders reserve their whole cost immediately. A completed vehicle, building or strike spends its energy. Its material remains recoverable. Cancel an unfinished order to recover both reservations, less any PLASTIK lost to damage. The [economy guide](ECONOMY.md) gives the exact cost and time of each purchase.
 
 Each match randomly assigns Green, Tan, Blue and Gray to four distinct starts. The same assignment holds for the whole match, including late LAN joins. Your team color and F1–F4 debug controls stay the same.
 
-**Test Range** has one base on a level plateau in each corner. Each plateau rises 16 m above the open center. Build on the summit or expand into the valley. A toy robot and a studded brick start on each plateau. The others require traveling down the slopes. Its 992 × 992 m terrain contains an 800 × 800 m playable square. Both areas are four times those of the original maps. The open field has 40 m checkers, dashed axes and a center square. Each quadrant has the same six toys. Find a race car, a die, a token stack and a handheld game in the valley. Each object holds 3,360 plastik, giving 20,160 per quadrant and 80,640 across the field. Use **M** and zoom out to follow your scouts down from the plateau.
+**Test Range** has one base on a level plateau in each corner. Each plateau rises 16 m above the open center. Build on the summit or expand into the valley. A toy robot and a studded brick start on each plateau. The others require traveling down the slopes. Its 992 × 992 m terrain contains an 800 × 800 m playable square. Both areas are four times those of the original maps. The open field has 40 m checkers, dashed axes and a center square. Each quadrant has the same six toys. Find a race car, a die, a token stack and a handheld game in the valley. Each quadrant has 21,000 PLASTIK and 8,000 energy. The battery-powered robot and handheld supply energy. Use **M** and zoom out to follow your scouts down from the plateau.
 
-**King of the Hill** has north, south, east and west starts.
+**King of the Hill** has north, south, east and west starts. Water guns, dog bowls and Mega Robots hold PLASTIK. Walkie-talkies, watches and batteries hold energy. The garden gnomes are scenery. This map has 42,000 P and 15,200 E on the ground.
 
-| Map object | Count | Plastik each | Total |
-| --- | ---: | ---: | ---: |
-| Water gun | 2 | 2,400 | 4,800 |
-| Robot | 2 | 2,400 | 4,800 |
-| Walkie-talkie | 4 | 1,600 | 6,400 |
-| Dog bowl | 4 | 3,200 | 12,800 |
-| Battery | 4 | 960 | 3,840 |
-| Watches, both models | 4 | 960 | 3,840 |
-| Garden gnomes | 4 | 960 | 3,840 |
-| **Map stock** | **24** | | **40,320** |
+**A Hose Too Far** uses the four corners. Each corner has a water gun and a walkie-talkie. Look for the large lamps along the bank and batteries near the crossings. This map has 34,000 P and 34,000 E on the ground.
 
-**A Hose Too Far** uses the four corners. Each corner has a water gun and walkie-talkie. The robots and lamps reward expanding along the bank, while the batteries sit at the crossings.
+The collectible objects on every map are finite. Broken soldiers, vehicles, buildings and spilled cargo can also be reclaimed. The killing blast throws soldiers and broken parts. Nearby explosions can throw them again for ten seconds. The original timer then turns the material into a small pile. If debris flies over the map edge or lands on inaccessible terrain, its plastik settles on the nearest truck route inside the yard. Nearby piles of the same resource merge without losing value. Anyone can collect them. Vehicles retain the price of their bundled driver even if the driver gets out. A separately trained passenger still carries their own value. Spent and disarmed traps leave their original PLASTIK value. A defeated team's remaining money and orders become salvage at its base and factories. Debug grants are the only exception to the fixed supply.
 
-| Map object | Count | PLASTIK each | Total |
-| --- | ---: | ---: | ---: |
-| Water gun | 4 | 3,600 | 14,400 |
-| Robot | 2 | 4,000 | 8,000 |
-| Walkie-talkie | 4 | 2,400 | 9,600 |
-| Garden lamp | 2 | 2,400 | 4,800 |
-| Battery | 2 | 1,760 | 3,520 |
-| **Map stock** | **14** | | **40,320** |
+Hits on foundations and finished buildings throw team-colored clumps from the impact. They tumble and bounce before trucks can pick them up. Small hits may throw a fleck before enough damage has accumulated to release a whole unit of plastik. A completed depot that loses 9 of its 36 HP releases 125 of its original 500 PLASTIK. Destroying it then leaves 375 in the wreck.
 
-The collectible objects on every map are finite. Broken soldiers, vehicles, buildings and spilled cargo can also be reclaimed. The killing blast throws soldiers and broken parts. Nearby explosions can throw them again for ten seconds. The original timer then turns the material into a small pile. If debris flies over the map edge or lands on inaccessible terrain, its plastik settles on the nearest truck route inside the yard. Nearby piles merge without losing value. Anyone can collect them. Vehicles retain the price of their bundled driver even if the driver gets out. A separately trained passenger still carries their own value. Spent and disarmed mines leave their full 15 plastik. A defeated team's remaining money and orders become salvage at its base and factories. Debug grants are the only exception to the fixed supply.
-
-Hits on foundations and finished buildings throw team-colored clumps from the impact. They tumble and bounce before trucks can pick them up. Small hits may throw a fleck before enough damage has accumulated to release a whole unit of plastik. A completed depot that loses 9 of its 36 HP releases 15 of its original 60 plastik. Destroying it then leaves 45 in the wreck.
-
-Only a completed friendly resource depot can unload a dump truck and credit your treasury. An HQ never accepts deliveries. Select a depot to see the total PLASTIK received there. Green rays show loading and gold rays show unloading. If your last depot falls, loaded trucks outside the building keep their cargo and wait for another reachable depot. Keep 60 plastik and a bulldozer available to rebuild.
+Only a completed friendly resource depot can accept cargo. Select it to see both amounts received. PLASTIK uses green loading and gold unloading rays. Energy uses a cyan load and rays in both directions. If your last depot falls, loaded trucks outside the building keep their cargo and wait for a reachable replacement. Keep 500 PLASTIK and a bulldozer available to rebuild.
 
 Leave room at both ends of the striped platform. A loaded truck compares the routes to both entrances. It lines up under the suction head, tips its bed and drives down the far ramp. Opposing arrivals wait for the crossing to clear. With one open end they back out. When driving, stop at either open ramp or on the lane beneath the nozzle to let the depot take over. The whole crossing takes 5.3 seconds. The bank receives the load when the pump finishes, before the truck leaves.
 
-A truck holds **100 plastik**. It extracts 10 plastik per second from both objects and stains. A 12-plastik stain takes 1.2 seconds. A truck already carrying 85 needs only 1.5 seconds to fill from a larger source. The stock counter drops as the bed fills, and an interrupted truck keeps every unit it has collected.
+One truck holds **150 units of one material**. It extracts 30 units per second, so a full load takes five seconds in position. A right-click on a different resource sends the current load to a depot before switching. Use **J** to restore automatic collection.
 
-Your automatic trucks choose the safe, reachable known source closest to their unloading depot, regardless of how much plastik it contains. If you have several depots, a truck uses the nearest reachable friendly one unless you chose a specific depot. With no reachable depot it searches from its own position.
+Automatic collectors account for incoming loads. They favor PLASTIK below a 500 P reserve. With that reserve covered they seek energy when it drops below the target of 500–1,000 E, depending on available PLASTIK. Within the preferred material, they choose the nearest safe, reachable source to the unloading depot. An empty truck can fall back to the other material. A player can always assign a specific source.
 
-Computer opponents survey distant toys and clusters of wrecks when the nearby supply falls below two loads per truck. A forward depot costs 60 PLASTIK and needs enough safe stock for two or three loads. A secure team can send a spare truck to a new route earlier if the site has at least six loads. It waits for results before opening a third route. Commanders avoid overlapping a rival’s investment and prefer sites their advancing troops can cover. Cutting the route or threatening the unloading lane can delay expansion.
+Computer opponents survey distant toys and clusters of wrecks when the nearby supply falls below two loads per truck. A forward depot costs 500 PLASTIK and needs enough safe stock for two or three loads. A secure team can send a spare truck to a new route earlier if the site has at least six loads. It waits for results before opening a third route. Commanders avoid overlapping a rival’s investment and prefer sites their advancing troops can cover. Cutting the route or threatening the unloading lane can delay expansion.
 
-Busy forward depots become small bases. The first priority is a guard tower. A barracks needs to put troops closer to a surviving enemy. The commander can add walls, ammunition, a pillbox or an anti-air gun depending on available space, traffic, budget and threats. A small mobile guard holds the approaches while trucks pass. Guards can be relieved or recalled to save HQ.
+Busy forward depots become small bases. The first priority is a guard tower. A barracks needs to put troops closer to a surviving enemy. The commander can add sandbags, wire, radar, ammunition, a pillbox or an anti-air gun depending on available space, traffic, budget and threats. A small mobile guard holds the approaches while trucks pass. Guards can be relieved or recalled to save HQ.
 
 On Normal or above, watch exposed supply lines as a column marches past. Two to four attackers may break away to hit a working depot they can see. Cover, an escort or a gun can discourage the diversion. Most of the column continues toward the main objective.
 
-A commander with less than 200 PLASTIK can divert an empty truck to a scouted, eliminated base with known salvage. Each team can send one dedicated truck per fallen base while the others keep working locally. A lone truck takes a full load within 60 m first. If local supplies run out, even a wealthy commander can send a recovery trip. Fighters can cut off the direct route, so watch the outer roads as well as the summit. The truck still needs a working depot to bank its cargo.
+A commander with less than 300 PLASTIK can divert an empty truck to a scouted, eliminated base with known salvage. Each team can send one dedicated truck per fallen base while the others keep working locally. A lone truck takes a full load within 60 m first. If local supplies run out, even a wealthy commander can send a recovery trip. Fighters can cut off the direct route, so watch the outer roads as well as the summit. The truck still needs a working depot to bank its cargo.
 
-After a partial pickup, an automatic truck checks for another safe object or salvage pile within six cells (24 m). It repeats this after each pickup until full, out of nearby sources or under fire. Long detours around obstacles do not qualify. If destroyed, a truck leaves 45 plastik from its chassis plus every unit still in its bed. A full truck leaves 145, enough for two trips.
+A partly loaded truck looks for a safe source of the same material within six cells (24 m) of driving distance. It repeats until full, out of nearby sources or under fire. A destroyed truck returns 150 PLASTIK from its chassis plus every unit in the bed. A full PLASTIK load leaves 300 P. A full energy load leaves two separate piles of 150 P and 150 E.
 
 Select trucks with **8**. The order line connects each truck to the object or pile it is collecting, then to its delivery depot. Right-click an object or pile to collect it, or a depot to immediately return a partial load. **J** resumes automatic hauling and **H** stops it. You can also possess a truck and park beside a source or at an open unloading ramp.
 
@@ -130,30 +112,31 @@ Select one or more bulldozers, choose a building and left-click to place it. **R
 
 - **Clear the site.** You can place a ghost over units. Friendly troops and vehicles move aside when a dozer starts the assignment. A queued order waits its turn. Construction stays at 0% until the footprint is empty. Move possessed units and driverless vehicles yourself. An enemy on the site keeps its orders and can delay your build until it moves or dies.
 - **Build together.** Every selected dozer drives to a work position. Their order lines meet at the current building or wall section. Each one that arrives adds its full build speed. The team pays once when placing the site. The building rises from a pool of plastik as work progresses.
-- **Protect construction.** The first pour of plastik creates the finished building’s full hitbox. A depot at 50% has 18 of its 36 HP. Losing 9 HP sends it back to 25%. That damage knocks 15 plastik into collectible clumps around the site. An active dozer spends from your bank to replace the lost material. Small hits accumulate. A paused site costs nothing until workers return. When replacement funds run out, the crew waits for more plastik and resumes automatically. Even a paused site can be attacked. Right-click an enemy site to focus fire. At zero health the site is lost without a refund and its dozers move on to queued jobs. A wall loses only the section hit.
+- **Protect construction.** The first pour of plastik creates the finished building’s full hitbox. A depot at 50% has 18 of its 36 HP. Losing 9 HP sends it back to 25%. That damage knocks 125 PLASTIK into collectible clumps around the site. An active dozer spends from your bank to replace the lost material. Small hits accumulate. A paused site costs nothing until workers return. When replacement funds run out, the crew waits for more plastik and resumes automatically. Even a paused site can be attacked. Right-click an enemy site to focus fire. At zero health the site is lost without a refund and its dozers move on to queued jobs. A wall loses only the section hit.
 - **Queue sites.** Hold **Shift** while placing each building or releasing a wall drag. Choose another building with a hotkey or card as needed. Right-click to close the preview. The numbered markers show the first selected working dozer's route. Each dozer keeps its own queue.
 - **Automatic help.** When a dozer finishes its last queued job, it heads to the nearest reachable friendly site within eight cells (32 m). It can pick up a paused foundation, start a paid ghost or join another crew. Each completion triggers another search. A wall drag counts as one project. If there is no nearby work, the dozer parks.
 - **Auto-Repair.** Every bulldozer starts with this on. Press **7** to select the crew, then **F** or click **Repair**. A mixed group switches on together. Idle bulldozers drive to the closest reachable damaged friendly building within eight cells (32 m). Each dozer on site restores four HP per second. The order line points to the target and the HUD shows the remaining cost. A move, patrol, build order or direct control takes priority. **H** holds position until another order or **F**.
-- **Repair cost.** Your bank pays for the plastik restored to the building, one HP at a time. Restoring 9 HP to a depot costs 15 plastik. The crew waits when the next HP is unaffordable and resumes when a delivery covers it. A small hit that released no whole plastik may cost zero to reverse. AI crews keep 45 plastik for a replacement truck, or 60 when they have lost all depots.
+- **Repair cost.** Dozers pay for the material restored, one HP at a time. Replacing 9 of a depot’s 36 HP costs 125 PLASTIK. Fractional damage carries over. If the next HP is unaffordable the crew waits for a delivery. AI crews normally keep at least 150 PLASTIK for a truck, or 500 for a depot when all are gone.
 - **Interrupt and resume.** Moving, pressing **H**, taking control or losing a dozer clears its assignments. Paid sites keep their footprints and progress. Right-click an unfinished site with dozers selected to resume or help. **Shift + right-click** adds it after existing jobs. For a wall, click any unfinished section.
 - **Cancel.** Left-click the unfinished site and press **Delete / Supr** to refund only its remaining reservation. Completed wall sections stay built. Demolishing a nearby building leaves your other projects intact. Unstarted ghosts are passable.
 
-| Key | Building | Cells | Plastik | Purpose |
-| --- | --- | --- | ---: | --- |
-| G | Depot | 3 × 3 | 60 | Required for unloading. Forward depots shorten the return trip |
-| L | Sandbag wall | 1 × 1 | 12 each | Click or drag in any direction. Start on an existing section to extend or turn a wall |
-| B | Door | 3 existing wall cells | 24 | Select a dozer and click a straight run of finished friendly wall. Shift queues more doors |
-| T | Field clinic | 2 × 2 | 45 | Restore 1 health or 2 armor and one spare magazine every three seconds |
-| E | Ammo tent | 1 × 1 | 35 | Restore one spare magazine per weapon every half second |
-| U | AA gun | 2 × 2 | 85 | Automatic air defense out to 48 |
-| I | Guard tower | 2 × 2 | 75 | Elevated ground defense out to 60 m, 4 m beyond tank acquisition |
-| O | Pillbox | 2 × 2 | 65 | Rapid ground fire out to 26 |
-| K | Radar tower | 1 × 1 | 65 | Unarmed lookout with a 125 m sight radius and 50 HP |
-| N | Barracks | 3 × 3 | 60 | Infantry and specialist training |
-| V | Garage | 3 × 3 | 70 | Armor and support vehicles |
-| Y | Airfield | 4 × 4 | 90 | Aircraft |
+| Key | Building | Cells | P | E | First available |
+| --- | --- | --- | ---: | ---: | --- |
+| G | Resource depot | 3 × 3 | 500 | 0 | HQ 1 |
+| L | Sandbag wall | 1 × 1 | 25 | 0 | HQ 1 |
+| B | Door | 3 existing wall cells | 50 | 0 | HQ 1 |
+| Ctrl+L | Barbed wire post | 1 × 1 | 50 | 0 | HQ 1 |
+| T | Field clinic | 2 × 2 | 150 | 50 | HQ 1 |
+| E | Ammo tent | 1 × 1 | 100 | 25 | HQ 1 |
+| U | AA gun | 2 × 2 | 150 | 0 | HQ 2 |
+| I | Guard tower | 2 × 2 | 200 | 0 | HQ 1 |
+| O | Pillbox | 2 × 2 | 300 | 0 | HQ 2 |
+| K | Radar tower | 1 × 1 | 200 | 150 | HQ 2 |
+| N | Barracks | 3 × 3 | 300 | 0 | HQ 1 |
+| V | Garage | 3 × 3 | 400 | 0 | HQ 2 |
+| Y | Airfield | 4 × 4 | 350 | 150 | HQ 3 |
 
-A radar tower takes one bulldozer eight seconds of uninterrupted work. While placing or selecting it, the cyan circle on the minimap shows its coverage. The tower shares live sight in every direction with the whole team. The dish rotation is cosmetic. Weapons retain their own range limits and enemy mines still require a sweeper. A damaged tower works at full range until it falls. You lose sight of any ground that no other observer covers.
+A radar tower takes one bulldozer twenty seconds of uninterrupted work. While placing or selecting it, the cyan circle on the minimap shows its coverage. The tower shares live sight in every direction with the whole team. The dish rotation is cosmetic. Weapons retain their own range limits and enemy mines still require a sweeper. A damaged tower works at full range until it falls. You lose sight of any ground that no other observer covers.
 
 Automatic defenses need no soldier. AA guns engage aircraft first. Guard towers and pillboxes engage ground units first. With no eligible unit in view, all three fire on the nearest visible enemy building in range, including active foundations. Select a gun and right-click an enemy building on the battlefield or minimap to focus on it. A red outline marks the target. While cover blocks it, the gun engages other threats. Press **H** or click **Auto fire** to clear the order. You can possess them with Tab or double click and shoot manually. Their normal cooldowns still apply. Direct control allows you to aim a tower out to 320 m or a tank shell out to 300 m. Cover still stops shots. Destroyed buildings lose their collision and services immediately. Any team can reuse the freed cells.
 
@@ -161,11 +144,13 @@ Automatic defenses need no soldier. AA guns engage aircraft first. Guard towers 
 
 Use **7** to select your bulldozers. Drag with **L** to build a five-layer sandbag wall, 2.75 m tall. Diagonal runs and corners join on the same grid. Reusing an existing friendly section costs nothing.
 
-Press **B** and point at the middle of three finished, aligned sections of your wall. Both arrows show the travel axis. The door follows the wall automatically, including on diagonals. Corners and junctions must remain intact. One dozer needs four seconds on site. The old wall keeps blocking during the work. If a required section falls, the crew cancels the job and refunds the 24 PLASTIK upgrade.
+**Ctrl+L** drags a lighter fence between posts up to four cells apart. Friendly guard towers can anchor a span. Shoot a post to open a gap. Friendly ground units pass through the strands. Enemy vehicles and infantry must detour. Aircraft and bullets cross freely.
+
+Press **B** and point at the middle of three finished, aligned sections of your wall. Both arrows show the travel axis. The door follows the wall automatically, including on diagonals. Corners and junctions must remain intact. One dozer needs five seconds on site. The old wall keeps blocking during the work. If a required section falls, the crew cancels the job and refunds the 50 PLASTIK upgrade.
 
 Only the owning team can cross. An approaching soldier or ground vehicle triggers the door from either side. The lane clears on the first tick, while the panels slide for 0.6 seconds. A straight door opens 8.8 m wide. It stays open for another 0.9 seconds once the lane clears. Bullets can pass through an open lane in either direction. The posts always stop shots. At full strength the door has 120 HP and holds 60 PLASTIK including the three wall sections. Destroying it frees all three cells.
 
-Commanders shield guard towers with angled walls. Vehicles keep lanes through the yard and out to supply routes. The first positions cover threatened approaches, with longer wings on higher difficulties where space allows. A commander can spend 12 PLASTIK to close a breach between surviving sections after a raid.
+Commanders shield guard towers with angled walls. Vehicles keep lanes through the yard and out to supply routes. The first positions cover threatened approaches, with longer wings on higher difficulties where space allows. A commander can spend 25 PLASTIK to close a breach between surviving sections after a raid.
 
 ## Field support
 
@@ -183,14 +168,14 @@ When the last round and all reserves are gone, autonomous troops and armed vehic
 
 The buildings show what is happening on the production line. Watch the reservoir drain as an order progresses, the mold open to release the unit, and the intake lower when a truck delivers its load. The home HQ flag and pump run continuously. Pausing freezes the scene and the speed setting affects all of these motions.
 
-You can build multiple barracks, garages and airfields. They produce units in parallel. Each has its own rally point and queue. Any one factory can use all available team slots. An upgrade takes 25 seconds and 125 plastik. It occupies that factory’s queue and needs no population slot. Watch the attachment rise on the factory and the label change when the upgrade completes. All buildings draw from the same team supply of plastik and share the 128-unit limit.
+Multiple factories produce units in parallel. Each has its own rally point and queue. Any one factory can use all available team slots. An upgrade takes 40 seconds, occupies its factory queue, and uses no population slot. Watch the attachment rise and the name change when the upgrade completes. All buildings share the two banks and the 128-unit limit.
 
 Select a finished barracks, garage, airfield or home HQ, then Shift-click others to add or remove them. Dragging a box picks units first and picks factories when no units are inside. Ctrl-drag always targets factories. Press Space to center the camera on the group.
 
 The panel combines every available unit and upgrade into one set of cards. The summary counts buildings by type, busy factories and all queued orders including work in progress. Each card shows the total for that type and progress toward the next completion. Hover to see the price, training time and number of eligible and active factories. With a mix of regular and upgraded buildings, specialists go to eligible sites. You can upgrade the others while production continues.
 
 - **Click** a card to spend once at the eligible factory with the least training time left in its queue.
-- **Shift-click** a card to order one per eligible factory, up to your remaining plastik and team slots. For example, with three barracks and two airfields, Shift-click Grunt and then Plane to start five orders in parallel.
+- **Shift-click** a card to order one per eligible factory, up to your remaining PLASTIK, energy and team slots. For example, with three barracks and two airfields, Shift-click Grunt and then Plane to start five orders in parallel.
 - **Right-click a card** to refund one matching order. Waiting orders go first. If every matching order is active, the least advanced one is cancelled.
 - **Right-click open ground** on the field or minimap to send new units from every selected factory to that point. Select an individual building to give it a separate rally again.
 
@@ -200,28 +185,21 @@ A collapsing factory or depot kills its occupant while the center of the unit is
 
 If the front exit is blocked, infantry and vehicles try nearby lanes on all four sides. Ground units need a route to their rally. If every lane is blocked, the factory keeps the paid order and retries once a second. Open a gap or change the rally point to resume delivery. Losing a building refunds only its own pending orders.
 
-| Producer | Unit or upgrade | Plastik | Seconds |
-| --- | --- | ---: | ---: |
-| HQ | Bulldozer / dump truck | 50 / 45 | 12 / 12 |
-| Barracks | Grunt / grenadier / mine sweeper | 40 / 50 / 35 | 10 / 12 / 9 |
-| Barracks | Super barracks upgrade | 125 | 25 |
-| Super barracks | Bazooka man / machine gunner | 75 / 70 | 16 / 15 |
-| Super barracks | Sniper / mortar man | 80 / 90 | 17 / 18 |
-| Super barracks | Scorch | 80 | 16 |
-| Garage | Tank / jeep / medic jeep | 90 / 55 / 75 | 24 / 16 / 24 |
-| Garage | Half-track | 80 | 21 |
-| Garage | Super garage upgrade | 125 | 25 |
-| Super garage | Dumdum | 50 | 15 |
-| Airfield | Plane | 100 | 24 |
-| Airfield with a completed friendly Super garage | Helicopter | 85 | 24 |
+### Progression
 
-A Super barracks or Super garage keeps its original production choices. Its neighbors still need their own upgrades. Helicopters use the airfield for takeoff and require one completed Super garage anywhere on the team at order time. Losing the last one blocks new helicopter orders. A paid order can still finish or be cancelled.
+- **HQ 1** trains bulldozers and trucks. Build a barracks for Grunts, Grenadiers and mine sweepers. This unlocks the 400 P HQ upgrade.
+- **HQ 2** adds garages, AA guns, pillboxes, radar and the 400 P Super barracks upgrade. Super barracks train Bazooka men, machine gunners, mortar men, Snipers and Scorch. Build a garage for tanks, Minelayers, Half-tracks and Medic jeeps. With a barracks and a garage standing, pay 600 P at HQ to reach the final tier.
+- **HQ 3** adds Radio Operators, airfields and the 400 P Super garage upgrade. A Super garage builds helicopters and Dumdums. Airfields build planes and can launch helicopters while a Super garage is operational.
+
+Every Super factory keeps its original production choices. Its neighbors need their own upgrades. A paid order can finish or be cancelled even if another required facility falls. See [training prices and times](ECONOMY.md#technology-and-prices).
+
+**Radio Operators** carry an unarmed radio kit. Press **Z** or select one directly. Order Paratroopers, a magnifying glass or a bombing run. When ready, choose the card again and click visible ground to designate the target. In first person, select the call with **1–3**, aim and left-click. **0** refunds an unlaunched request. [Support costs, timings and effects](ECONOMY.md#radio-operator) include the five slots a drop requires.
 
 **Scorch** carries a flamethrower with 60 fuel per tank and has 7 HP. Close to within 14 m. Hold fire to sweep a small group. The stream travels through the air and stops at cover. The flames reach enemies within 3.2 m of the impact. On his own he fires short bursts from within 13 m. You can train more than one Scorch. Sarge is still the only soldier who returns for free.
 
 **Half-track** has 15 armor, a two-person crew capacity and 64 rounds. It gives aircraft priority when it has no explicit target. Use one to cover tanks and trucks. **Dumdum** is a small remote demolition robot with 7 armor. Send it near an enemy on the ground or a building to light its fuse. Take direct control and press left mouse to time the blast yourself. The fuse burns for 0.3 seconds, so the enemy can intercept it. The blast can reach 13 m and a direct hit on a building deals 55 damage. Its chassis still leaves salvage.
 
-Select or drive an armed jeep and press **X** to drop a mine behind it. It costs 15 plastik, arms after two seconds and needs eight seconds to reload. Once armed, each mine watches a 24 m radius for its owner. A mine sweeper detects enemy mines within 21 m and disarms them within 7 m. The mine stops providing sight when disarmed or detonated. Medic jeeps heal friendly infantry and repair friendly vehicles within 15 m, one target at a time. They require line of sight and cannot service buildings or themselves. Right-click your lead tank with a medic selected to keep it nearby.
+Select or drive an armed jeep and press **X** to drop a mine behind it. Use **Shift+X** to immobilize an advancing group with glue or **Ctrl+X** to lay a persistent patch of anti-vehicle thumbtacks. All three traps arm after two seconds and need eight seconds to reload. See [trap costs and effects](ECONOMY.md#minelayer). Once armed, each mine watches a 24 m radius for its owner. A mine sweeper detects enemy mines within 21 m and disarms them within 7 m. The mine stops providing sight when disarmed or detonated. Medic jeeps heal friendly infantry and repair friendly vehicles within 15 m, one target at a time. They require line of sight and cannot service buildings or themselves. Right-click your lead tank with a medic selected to keep it nearby.
 
 ## Direct control
 
@@ -272,9 +250,9 @@ Towers cover the departure roads. Pillboxes, AA guns and short runs of wall prot
 
 After a heavy attack or a hit on HQ, a commander holds new attacks for twelve seconds and remembers the threatened approach for a minute. Guards cover that side while a bulldozer rebuilds. A force with a working barracks can set aside part of its first new delivery for a tower or an AA gun. Holding a road under pressure can force an enemy to spend on defenses and delay its next wave.
 
-With only one mature depot, a commander can save its 60 PLASTIK replacement cost plus the price of the most expensive worker without a backup. That means 105 with one truck and spare dozers, or 110 with only one dozer. Even with several depots, a lone collector on a mature route warrants a 105 reserve in case an enemy follows it home. After a failed attack or an incursion, a commander with two collectors on such a network keeps this reserve while regrouping. Both trucks can fall together on the same road. Under attack, replacing the depot and both workers can require 155. It can spend part of those savings to preserve HQ, the last depot or a threatened flank. If the route collapses, the commander can cancel queued orders or unfinished optional sites to restore it. A missing dozer adds 50 to the bill. A commander that cannot afford a new truck can assign one or two fighters to the last collector. They escort the moving truck on the way out and back. Once the team has another 45 PLASTIK they can rejoin their squad. Without enough recoverable PLASTIK a commander can still go broke.
+Commanders save for a replacement depot (500 P) and any critical worker without a backup. A truck costs 150 P and a dozer costs 200 P. Losing all three can require 850 P. The AI can cancel optional jobs, redirect builders and delay upgrades until its supply chain works again. Keeping HQ or the last depot alive takes priority over optional expansion.
 
-A commander cut off from the yard will train or recall a bulldozer to fit a 24 PLASTIK door in a friendly wall. If the enclosure belongs to an enemy, a fire team targets a breach. Without an affordable retrofit, the commander can dismantle its own sandbags to widen a gap. When a route already exists, a well supplied army can use a spare builder for a shortcut that saves at least 40 m of grid travel to the ramp. A threatened flank can receive sandbag cover beside its pillbox before the usual base expansion.
+A commander cut off from the yard will train or recall a bulldozer to fit a 50 PLASTIK door in a friendly wall. If the enclosure belongs to an enemy, a fire team targets a breach. Without an affordable retrofit, the commander can dismantle its own sandbags to widen a gap. When a route already exists, a well supplied army can use a spare builder for a shortcut that saves at least 40 m of grid travel to the ramp. A threatened flank can receive sandbag cover beside its pillbox before the usual base expansion.
 
 AI players use the same queues and finite economy. They build an ammo tent near their departure road as they mobilize. A team with empty weapons can prioritize a replacement while saving enough for a new dump truck. A human player taking a team over LAN replaces that team's strategic planner.
 
@@ -284,6 +262,6 @@ On every difficulty, a commander can prioritize building a field clinic after a 
 
 Launch solo with `--debug`. **F1** takes Green, **F2** Tan, **F3** Blue and **F4** Gray. **F5** returns all teams to AI control. Losing your HQ also switches to observation while the fight continues. Press a surviving team's key to take over. These shortcuts work during possession. Switching releases your unit and returns to command view. In debug mode **F7** locates an attack, **F8** toggles the map and **F5** also selects observation during pause.
 
-Press **F6** in command view. Choose a team, then **Troops**, **Fleet** or **Buildings**. Click a card and then click the map as often as needed. The **+500** button adds plastik to the chosen team. Unit slots still apply and Sarge remains unique. Right click, Esc or F6 closes the menu.
+Press **F6** in command view. Choose a team, then **Troops**, **Fleet** or **Buildings**. Click a card and then click the map as often as needed. The two **+500** buttons add PLASTIK or energy to the selected team. Unit slots still apply and Sarge remains unique. Right click, Esc or F6 closes the menu.
 
 Buildings appear fully built for free. **R** rotates the preview and **Shift+R** rotates it back. Drag a wall to place a row. Right click cancels a drag. Red cells mean the whole placement is blocked. The bottom panel explains why. Move units off the footprint first, since instant placement skips the normal clearing step. Super factories start upgraded and operate just like paid buildings. The four home HQs remain unique. Debug actions are unavailable on LAN.

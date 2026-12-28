@@ -2,7 +2,7 @@
 
 A Linux RTS/FPS prototype set in a miniature backyard. Lead an army in **Conquest** on **King of the Hill**, **A Hose Too Far** or **Test Range**. Jump into a soldier or vehicle while your other orders keep running.
 
-See [how commanders plan a match](AI.md) for the economy, attacks and recovery rules.
+See the [upgrade, resource and price guide](docs/ECONOMY.md) and [how commanders plan a match](AI.md).
 
 ## Launch
 
@@ -41,6 +41,8 @@ Press **Esc** during play to resume, adjust SFX and music, disconnect to map sel
 Click a map or press **↑ / ↓** to choose one. Use **← / →** for difficulty and **Enter** to start. The menu loads only the fonts. Starting a mission loads the selected map and gameplay assets. The LAN host chooses for everyone. Team colors shuffle across the four starts each match. Test Range is a 992 × 992 m field with four times the playable space. Each corner base sits 16 m above the valley. Press **M** to center the camera. Move a scout out of camp to reveal the map. Select HQ and order a bulldozer. Your dump truck is already collecting PLASTIK. Select the dozer with **7**, then press **N** to build barracks. Train a squad, right-click to send it toward the enemy and press **Tab** to take control. Tab again returns to command.
 
 Select multiple bulldozers to build faster. Hold **Shift** while placing buildings to queue them, then right-click to leave placement. Redirecting a dozer preserves the site. Right-click the site with dozers selected to resume or assist. Damage knocks collectible PLASTIK off a site. Working dozers spend from the bank to replace it. Select the site and press **Delete** to refund the material still reserved.
+
+Double-click **Melt** or press **Shift+Delete** to recycle one unoccupied building. The button previews the immediate refund. Ordinary **Delete** still demolishes the building.
 
 Finish a barracks and upgrade HQ to level 2. This opens garages, AA guns, pillboxes, radar and the Super barracks upgrade. With a barracks and garage, upgrade HQ to level 3 for Super garages, airfields and Radio Operators. Super garages train helicopters and Dumdums. Shift-click several factories to share a rally or split production.
 

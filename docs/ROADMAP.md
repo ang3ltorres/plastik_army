@@ -6,9 +6,9 @@ Team fog of war covers all three maps, direct control and the minimap. The four 
 
 Conquest on King of the Hill, A Hose Too Far or Test Range. Team starts shuffle every match. Test Range has four times the playable area for long-distance AI trials. Choose the battlefield at the solo or LAN host briefing. The last surviving HQ wins. Each army can field 128 units in squads of up to 64. Commanders can build and staff forward supply bases. Four armies share finite supplies and can build on any clear, accessible ground. The player can command a squad, operate a building, ride or drive a vehicle, and take direct control of infantry. The backyard, units, effects and audio use privately converted prototype content. The demo supports solo play with five AI settings and eight players over LAN. See [game design](GAME_DESIGN.md) for the actual rules and controls.
 
-Super barracks and Super garages gate specialist orders. Scorch, Half-tracks and Dumdums are playable. The AI can build in parallel, cover both flanks, send an early raid and regroup to assault a rival HQ.
+[HQ progression](ECONOMY.md) ties both currencies to the original PC skirmish prices and technology requirements. A battery powers vehicles and special orders. A water gun supplies PLASTIK. At HQ 2 a team can build garages and upgrade individual barracks. HQ 3 unlocks Super garages, airfields and Radio Operators. The operator can call paratroopers, a magnifying glass or a bombing run. The Minelayer can deploy explosive mines, glue bombs and thumbtacks. Friendly posts and guard towers connect with barbed wire.
 
-Commanders survey toys and wreck clusters for forward depots. They check the loading route before paying, then transfer an automatic truck. After successful deliveries, the AI can fortify the outpost and train reinforcements there. Select a depot to check deliveries.
+Commanders survey toys and wreck clusters for forward depots. They check the loading route before paying, then transfer an automatic truck. After successful deliveries, the AI can fortify the outpost and train reinforcements there. Select a depot to check deliveries. Melt a spare factory to help pay for a new supply route. A stranded AI can do the same if the refund will cover its missing equipment.
 
 Recruits and vehicles now leave their production buildings in play. Each 3 × 3 depot serves one truck at a time. Both ramps accept deliveries. Ground vehicles can drive on the platform. Defensive guns attack buildings and accept designated targets, and guard towers outrange tanks. Attacking a facility while it is occupied can destroy both the building and the unit.
 
@@ -16,13 +16,13 @@ Five-layer walls support diagonal joins and owner-only sliding doors. Commanders
 
 Autonomous shots cross the yard. Long-range hits from a controlled unit can draw a local search and return fire. Repeated fire on HQ can prompt protective walls, with repair crews working from the safer faces of the building.
 
-The HQ flag and pump, factory machinery, depot, radar and guns animate on the mission clock. Vehicle parts follow travel and recoil. Soldiers have individual idle cycles, weapon actions and fitted driving poses. Grunt, Scorch and Sarge also acknowledge individual selection.
+The HQ flag, pump and final dish, factory machinery, depot, radar and guns animate on the mission clock. Vehicle parts follow travel and recoil. Soldiers have individual idle cycles, weapon actions and fitted driving poses. Grunt, Scorch and Sarge also acknowledge individual selection.
 
 ## Next milestones
 
 Track [simulation and rendering cost](PERFORMANCE.md) alongside these milestones, especially at the team cap and during large firefights. The muted benchmark can replay both stresses on the current Linux build.
 
-1. **Human playtesting.** Observe first-time players through their first collector loss, first ramp assault and one restart. Measure how soon they can field a dozer, understand the objective and recover from setbacks. Rebalance only after comparing several starts and seeds.
+1. **Human playtesting.** Observe first-time players through their first energy delivery, first HQ upgrade, first collector loss, first ramp assault and one restart. Measure how soon they can field a dozer, understand the objective and recover from setbacks. Rebalance only after comparing several starts and seeds.
 2. **Movement and battlefield feedback.** Evaluate the creek crossings with several haulers and opposing vehicle columns. Inspect close terrain, slope clearance, camera obstruction and hover labels at small window sizes. Track time spent stuck and the number of cancelled jobs.
 3. **Stronger opponents.** Compare reserve policies, escort survival, mine responses and anti-air purchases over a wider seed matrix. Reduce repeated unsuccessful assaults and improve vehicle formation spacing without granting opponents additional income.
 4. **Network hardening.** Exercise mid-round joining, reconnection and command history on separate PCs. Bound replay cost with state snapshots if measurements justify it. Keep command validation and checksums covered.

@@ -6,6 +6,8 @@ Select the HQ and order a bulldozer. Press **7**, then **N** and place a barrack
 
 When the barracks finishes, select HQ and pay for **Super HQ**. The pump appears when the upgrade completes. You can now upgrade the barracks for heavy infantry or build a garage. Complete a garage, keep a barracks standing, and buy **Super-Duper HQ**. Look for the spinning dish. Each factory needs its own upgrade, so keep a second line available while the first one changes over.
 
+Keep a guard near the HQ exit before ordering radio support. A Radio Operator takes 60 seconds to train, and a drop needs another 45 seconds to prepare. You can leave the operator behind cover and send scouts to provide sight for the landing.
+
 Gold **P** means PLASTIK. Cyan **E** means energy. Both are stockpiled at depots and paid when you place an order. Right-click a production card to cancel the newest matching order. Cancelling unfinished work returns the reservation, less any PLASTIK already knocked loose. Finished equipment consumes energy. Reclaim its PLASTIK from the wreck.
 
 ## Melting buildings
