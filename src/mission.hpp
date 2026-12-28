@@ -230,6 +230,7 @@ struct Mine
 {
 	static constexpr int price = 15;
 	static constexpr int armTicks = 120;
+	static constexpr int sight = 24;
 	static constexpr float detection = 21.f, sweep = 7.f;
 	simplegl::Vec3 point;
 	unsigned side, seen;

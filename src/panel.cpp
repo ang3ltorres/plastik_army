@@ -580,7 +580,7 @@ void Game::DrawPanel(const DrawContext& context)
 			else if (placement==Placement::None && selected==1 && std::ranges::any_of(units,[](const auto& u){
 				return u.selected && u.tank && u.tank->kind==VehicleKind::Jeep;
 			}))
-				text(mid,539,"Jeep   /   X drop mine   /   15 PLASTIK   /   Arms in 2s   /   Tab drive",gold);
+				text(mid,539,"Jeep   /   X mine   /   15 PLASTIK   /   24 m sight after 2s   /   Tab drive",gold);
 			else if (placement==Placement::None && selected==1 && std::ranges::any_of(units,[](const auto& u){
 				return u.selected && !u.tank && u.soldier->rank==Rank::Sweeper;
 			}))

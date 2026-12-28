@@ -190,6 +190,10 @@ void Mission::UpdateVision()
 		}
 		vision[unsigned(b.side)].Reveal(b.point,range);
 	}
+	// An armed mine watches the road for its owner. Spotting the mine
+	// itself still requires an enemy sweeper, even inside enemy sight.
+	for (const auto& mine : mines)
+		if (ticks>=mine.armed) vision[mine.side].Reveal(mine.point,Mine::sight);
 	for (auto& sight : vision)
 	{
 		sight.Resolve();

@@ -153,6 +153,22 @@ static void SharedSight(Game& game)
 	m.buildings.back().health = 0;
 	m.UpdateVision();
 	assert(!green.Visible(tower));
+	// A lone armed mine can cover a road after the jeep has left.
+	// Seeing the road does not tell the passing infantry about the mine.
+	auto& visitor = m.roster[Mission::teamSize+1];
+	visitor.Actor().character.respawn({24,0,0});
+	m.mines.push_back({center,0,1,m.ticks+Mine::armTicks});
+	m.UpdateVision();
+	assert(!green.Visible(center) && tan.Visible(center) && !m.mines[0].Visible(1));
+	m.ticks += Mine::armTicks;
+	m.UpdateVision();
+	m.Sweep();
+	assert(m.Spotted(0,visitor) && !green.Visible({25,0,0}) && !m.mines[0].Visible(1));
+	visitor.Actor().rank = Rank::Sweeper;
+	visitor.Actor().character.respawn({6,0,0});
+	m.Sweep();
+	m.UpdateVision();
+	assert(m.mines.empty() && !m.Spotted(0,visitor) && green.Explored(center));
 	// F5 observes the whole map without granting any commander extra sight.
 	m.debugMode = true;
 	m.participants = 0;
