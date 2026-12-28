@@ -36,14 +36,8 @@ const char* Mission::FootprintError(int side, Vec3 point, Structure type,
 	if (!paid && force.plastik < Cost(type)) return "Not enough PLASTIK";
 	// Validate before probing terrain or other teams' footprints. A paid
 	// project stays reserved when the original spotter moves away.
-	if (!paid)
-	{
-		const auto& sight = vision[unsigned(side)];
-		const auto reach = HalfFootprint(type);
-		if (!sight.Visible(p)) return "Send a scout to the site first";
-		for (const auto x : {-reach,reach}) for (const auto z : {-reach,reach})
-			if (!sight.Visible(p+Vec3{x,0,z})) return "Scout the whole footprint first";
-	}
+	if (!paid && !vision[unsigned(side)].Covers(p,HalfFootprint(type)))
+		return "Scout the whole footprint first";
 	if (type==Structure::Door)
 		return FindDoorSite(unsigned(side),p,paid) ? nullptr : "Choose three straight, finished friendly wall sections";
 	if (type==Structure::HQ) return "Each team has one headquarters";

@@ -245,10 +245,16 @@ void Game::DrawPanel(const DrawContext& context)
 	const auto& player = m.Local();
 	// Only the commanded army supplies unit overlays, even in LAN games.
 	const auto units = std::span(m.roster).subspan(unsigned(First()),m.Observing() ? 0 : Mission::teamSize);
-	const bool preview = m.Strategic() && m.phase==Phase::Live && mouse.y>=57 && mouse.y<536 &&
+	const bool placing = m.Strategic() && m.phase==Phase::Live && mouse.y>=57 && mouse.y<536 &&
 		(placement!=Placement::None || (debug.Building() && !debug.Contains(mouse)));
-	const auto plan = preview ? PlacementPlan(Unproject(mouse)) : Construction{};
+	const auto plan = placing ? PlacementPlan(Unproject(mouse)) : Construction{};
 	const auto type = plan.type;
+	// Projecting the ghost onto hidden ground would outline slopes and
+	// obstructions. Apply the same coverage check as the build order.
+	bool preview = placing;
+	if (placing && !debug.Building() && context.sight)
+		for (unsigned i=0;preview && i<std::max(1u,plan.sections);++i)
+			preview = context.sight->Covers(i ? plan.Section(map,i) : plan.point,HalfFootprint(type));
 	const auto facing = map.Facing(plan.side,plan.turns);
 	const auto* reason = preview && debug.Building() ? m.InstantBuildError(plan) : nullptr;
 	const bool valid = preview && (debug.Building() ? !reason : m.Build(plan,true));
@@ -541,6 +547,8 @@ void Game::DrawPanel(const DrawContext& context)
 					selected,patrolOrder ? "patrol" : "order");
 			if (ChartVisible() && !dragging && (minimap.dragging || Minimap::Contains(mouse)))
 				text(mid,539,DebugAllowed() ? "Map   /   Drag to look   /   Right click order   /   F8 hide" : "Map   /   Drag to look   /   Right click order   /   Gold is PLASTIK   /   F4 hide",gold);
+			else if (placing && !preview)
+				text(mid,539,"Scout the whole footprint first   /   Right click to cancel",gold);
 			else if (wounded && !preview)
 			{
 				std::snprintf(buf,sizeof buf,"%d selected   /   %d seeking medical care   /   Orders resume at full health",selected,wounded);

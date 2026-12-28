@@ -110,7 +110,11 @@ void Game::DrawMinimap()
 	rect(x-4,y-4,d+8,2,Minimap::Contains(mouse) || minimap.dragging ? gold : hudTeams[mission.Side()]);
 	renderer.draw(minimap.terrain.texture(),{x*s,y*s,d*s,d*s},{.tint={169,192,185}});
 	const auto* sight = mission.Viewer();
-	if (sight) renderer.draw(fogLayer.mask,{x*s,y*s,d*s,d*s},{.tint=FogLayer::dark});
+	if (sight)
+	{
+		const float n = float(sight->extent);
+		renderer.draw_region(fogLayer.mask,{FogLayer::border,FogLayer::border,n,n},{x*s,y*s,d*s,d*s},{.tint=FogLayer::dark});
+	}
 	renderer.set_clip(simplegl::PixelRect{int(x*s),int(y*s),int(d*s),int(d*s)});
 	for (const auto& site : map.yard.resources)
 		if (site.remaining && mission.InView(site.shape.center)) marker(site.shape.center,1.6f,gold);

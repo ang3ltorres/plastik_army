@@ -252,13 +252,27 @@ void Game::Draw()
 	const auto view = flying ? flight.View(strategy) : Camera(interpolation);
 	const bool aiming = IsAiming();
 
-	renderer.begin(sky);
+	// Matching the clear color hides the outline of unexplored terrain
+	// against the sky, even when orbiting at ground level.
+	const bool command = mission.Strategic();
+	const auto* sight = mission.Viewer();
+	auto background = sky;
+	if (sight)
+	{
+		const float overhead = std::clamp((-view.direction.y-.2f)*2.f,0.f,1.f)*
+			(flying ? 1-flight.progress : command ? 1.f : 0.f);
+		const auto channel = [overhead](int horizon, int dark) {
+			return std::uint8_t(std::lerp(float(horizon),float(dark),overhead));
+		};
+		const auto dark = FogLayer::dark;
+		background = {channel(sky.r,dark.r),channel(sky.g,dark.g),channel(sky.b,dark.b)};
+	}
+	renderer.begin(background);
 	const auto size = renderer.framebuffer_size();
 	const float density = float(size.height)/640;
 	label.Resize(renderer,density);
 	hud_font.Resize(renderer,density);
 	const float aspect = static_cast<float>(size.width) / static_cast<float>(size.height);
-	const bool command = mission.Strategic();
 
 	const bool optic = !flying && UsingOptic();
 	const float fov = optic ? .614f : !vehicle && aiming ? .86f : 1.13f;
@@ -273,18 +287,9 @@ void Game::Draw()
 	// Model animations share the same interpolated tick as the actors.
 	DrawContext context{scene, view_projection, view.eye, plastic, interpolation, command && !flying ? std::nullopt : std::optional{fog},
 		std::max(0.,double(mission.ticks)-1+interpolation)*physics_step};
-	context.sight = mission.Viewer();
-	const float extent = map.yard.extent;
-	// At eye level, let unseen terrain blend into the sky. Fade toward
-	// the minimap's ink as the camera climbs back into command view.
-	const float overhead = std::clamp((-view.direction.y-.1f)*2.f,0.f,1.f)*
-		(flying ? 1-flight.progress : command ? 1.f : 0.f);
-	const auto channel = [overhead](int horizon, int dark) {
-		return std::uint8_t(std::lerp(float(horizon),float(dark),overhead));
-	};
-	const auto dark = FogLayer::dark;
-	const simplegl::PlanarOverlay overlay{fogLayer.mask,{-extent,-extent,2*extent,2*extent},
-		{channel(sky.r,dark.r),channel(sky.g,dark.g),channel(sky.b,dark.b)}};
+	context.sight = sight;
+	const float extent = map.yard.extent+2*FogLayer::border;
+	const simplegl::PlanarOverlay overlay{fogLayer.mask,{-extent,-extent,2*extent,2*extent},background};
 	if (context.sight)
 	{
 		fogLayer.Update(renderer,*context.sight);

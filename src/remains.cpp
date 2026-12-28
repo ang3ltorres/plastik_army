@@ -643,57 +643,71 @@ void Map::Step(std::span<const std::unique_ptr<Player>> pilots)
 
 void Remains::Draw(const Map& map, const DrawContext& context) const
 {
-	// Reject the wreck before interpolating every joint and attachment.
-	const auto root = Pose(0,context.interpolation);
-	if (!context.Seen(Offset(root))) return;
 	if (!vehicle && !building)
 	{
+		// The soldier stays connected. Cull the body as a whole before
+		// interpolating the skinned joints.
+		const auto center = bodies->center(0);
+		if (!context.Seen(center) || !context.bounds.Visible(center,6)) return;
 		const auto& uniform = map.soldier.uniforms[unsigned(rank)];
 		std::array<Mat4,10> palette;
-		// Follow the actual physics root. A body can land far from its spawn.
-		palette[0] = root;
-		if (!context.bounds.Visible(Offset(palette[0]),6)) return;
-		for (unsigned i=1; i<palette.size(); ++i) palette[i] = Pose(i,context.interpolation);
+		for (unsigned i=0;i<palette.size();++i) palette[i] = Pose(i,context.interpolation);
 		uniform.DrawPose(context,{},tint,palette,Dissolve());
 		return;
 	}
 
+	// A flying turret can cross the fog boundary independently of the
+	// chassis. Check the cheap physics centers before building any poses.
+	unsigned visible = 0;
+	for (unsigned i=0;i<partCount;++i)
+	{
+		const auto center = bodies->center(i);
+		if (context.Seen(center) && context.bounds.Visible(center,14)) visible |= 1u<<i;
+	}
+	if (!visible) return;
+	// Rigid islands share a draw call. Move hidden islands beyond the far
+	// plane, retaining valid normals and the same attachment hierarchy.
+	const auto part = [&](unsigned i) {
+		return visible & (1u<<i) ? Pose(i,context.interpolation) :
+			translation(context.eye+Vec3{0,-10.f*Yard::maxExtent,0});
+	};
 	if (building)
 	{
-		if (building->islands)
+		if (visible & ((1u<<building->islands)-1))
 		{
 			BuildingModel::Palette palette{};
-			for (unsigned i=0;i<building->islands;++i) palette[i]=Pose(i,context.interpolation);
+			for (unsigned i=0;i<building->islands;++i) palette[i] = part(i);
 			for (unsigned i=0;i<attachments.size();++i)
 				palette[building->islands+i] = palette[building->attachments[i]]*attachments[i];
 			context.renderer.draw_lit(building->mesh,{},context.view_projection,context.eye,context.light,
 				tint,false,context.fog,std::span(palette).first(building->Joints()),Dissolve());
 		}
-		if (partCount>building->islands)
+		if (visible & (1u<<building->islands))
 			context.renderer.draw_lit(building->upgrade,Pose(building->islands,context.interpolation),context.view_projection,
 				context.eye,context.light,tint,false,context.fog,{},Dissolve());
 	}
 	else
 	{
-		if (vehicle->wheels)
+		if ((visible & 1) && vehicle->wheels)
 		{
 			const std::array<Mat4,4> rest{};
 			context.renderer.draw_lit(vehicle->wheels,Pose(0,context.interpolation),context.view_projection,
 				context.eye,context.light,{60,57,53},false,context.fog,rest);
 		}
-		if (vehicle->tracks) context.DrawMesh(vehicle->tracks,Pose(0,context.interpolation),{60,57,53},false);
+		if ((visible & 1) && vehicle->tracks) context.DrawMesh(vehicle->tracks,Pose(0,context.interpolation),{60,57,53},false);
 		const Color scorched{std::uint8_t(32+tint.r/4),std::uint8_t(30+tint.g/4),std::uint8_t(30+tint.b/4)};
 		if (vehicle->motion.joint_count)
 		{
 			TankModel::Palette pose{};
-			for (unsigned i=0;i<3;++i) pose[i] = Pose(i,context.interpolation);
+			for (unsigned i=0;i<3;++i) pose[i] = part(i);
 			for (unsigned i=0;i<attachments.size();++i) pose[i+3] = pose[0]*attachments[i];
 			context.DrawMesh(vehicle->base,{},scorched,false,std::span(pose).first(vehicle->motion.joint_count),{},Dissolve());
 			return;
 		}
 		const Mesh3D* parts[]{&vehicle->base,&vehicle->turret,&vehicle->cannon};
 		for (unsigned i=0;i<3;++i)
-			context.renderer.draw_lit(*parts[i],Pose(i,context.interpolation),context.view_projection,context.eye,
-				context.light,scorched,false,context.fog,{},Dissolve());
+			if (visible & (1u<<i))
+				context.renderer.draw_lit(*parts[i],Pose(i,context.interpolation),context.view_projection,context.eye,
+					context.light,scorched,false,context.fog,{},Dissolve());
 	}
 }

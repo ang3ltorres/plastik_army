@@ -58,12 +58,13 @@ static void FogGrid(Game& game)
 			}
 			if (tick%4==2) continue;
 			layer.Update(renderer,sight);
-			assert(layer.mask.size().width==n);
-			std::vector<int> raw(unsigned(n*n)), temp(unsigned(n*n));
-			for (int z=0;z<n;++z) for (int x=0;x<n;++x)
+			const int width = n+2*FogLayer::border;
+			assert(layer.mask.size().width==width);
+			std::vector<int> raw(unsigned(width*width)), temp(unsigned(width*width));
+			for (int z=0;z<width;++z) for (int x=0;x<width;++x)
 			{
-				const Vec3 point{float(2*x+1-n),0,float(2*z+1-n)};
-				raw[unsigned(z*n+x)] = sight.Visible(point) ? 0 : sight.Explored(point) ? 151 : 255;
+				const Vec3 point{float(2*x+1-width),0,float(2*z+1-width)};
+				raw[unsigned(z*width+x)] = sight.Visible(point) ? 0 : sight.Explored(point) ? 151 : 255;
 			}
 			const auto filter = [&](auto sample) {
 				int sum = 8;
@@ -71,21 +72,21 @@ static void FogGrid(Game& game)
 				for (int k=-2;k<=2;++k) sum += sample(k)*weight[k+2];
 				return sum/16;
 			};
-			for (int z=0;z<n;++z) for (int x=0;x<n;++x)
-				temp[unsigned(z*n+x)] = filter([&](int k) { return raw[unsigned(z*n+std::clamp(x+k,0,n-1))]; });
-			for (int z=0;z<n;++z) for (int x=0;x<n;++x)
-				assert(layer.pixels[unsigned(z*n+x)]==filter([&](int k) {
-					return temp[unsigned(std::clamp(z+k,0,n-1)*n+x)];
+			for (int z=0;z<width;++z) for (int x=0;x<width;++x)
+				temp[unsigned(z*width+x)] = filter([&](int k) { return raw[unsigned(z*width+std::clamp(x+k,0,width-1))]; });
+			for (int z=0;z<width;++z) for (int x=0;x<width;++x)
+				assert(layer.pixels[unsigned(z*width+x)]==filter([&](int k) {
+					return temp[unsigned(std::clamp(z+k,0,width-1)*width+x)];
 				}));
 			// Read back a partial upload through the real GLES sampler.
 			if (tick==4 || tick==13 || tick==19)
 			{
 				renderer.begin({0,0,0});
-				renderer.draw(layer.mask,{0,0,float(n),float(n)});
+				renderer.draw(layer.mask,{0,0,float(width),float(width)});
 				renderer.read_pixels(frame);
 				renderer.end();
-				for (int z=0;z<n && z<size.height;++z) for (int x=0;x<n && x<size.width;++x)
-					assert(std::abs(frame[unsigned(z*size.width+x)].r-layer.pixels[unsigned(z*n+x)])<=1);
+				for (int z=0;z<width && z<size.height;++z) for (int x=0;x<width && x<size.width;++x)
+					assert(std::abs(frame[unsigned(z*size.width+x)].r-layer.pixels[unsigned(z*width+x)])<=1);
 			}
 		}
 	}
@@ -109,6 +110,8 @@ static void SharedSight(Game& game)
 	rifleman.Actor().character.respawn(center);
 	m.UpdateVision();
 	assert(green.Visible({65,0,0}) && !green.Visible({66,0,0}));
+	assert(green.Covers({56,0,0},8) && !green.Covers({60,0,0},8));
+	assert(std::string_view(m.FootprintError(0,{60,0,0},Structure::Garage))=="Scout the whole footprint first");
 	assert(!tan.Visible(center));
 	scout.Actor().rank = Rank::Sniper;
 	scout.Actor().character.respawn(center);
@@ -364,6 +367,34 @@ static void FogDraw(Game& game)
 	// move, never a lock on an invisible building or a moving target.
 	game.ChartOrder(game.minimap.Plot(center));
 	assert(m.roster[1].order.commanded && m.roster[1].order.focus<0 && m.roster[1].order.structure<0);
+
+	m.map.Wreck(*member->tank);
+	m.map.Fall(point,0,Motion::Standing,Team::Tan,{},Rank::Grunt,0);
+	m.map.Shatter(center,Team::Tan,Structure::HQ,0,0);
+	for (const auto& wreck : m.map.remains)
+	{
+		const auto draw = [&] { wreck.Draw(m.map,context); };
+		assert(!drawn(draw));
+		{
+			Spotter spot(m,0,center+Vec3{0,0,30});
+			assert(drawn(draw));
+		}
+	}
+	// Even with the platform hidden, a piece thrown across the boundary
+	// must be submitted when the viewer sees just that island.
+	const auto& wreck = m.map.remains.back();
+	Vision edge;
+	edge.Initialize(m.vision[0].extent);
+	bool separated = false;
+	for (unsigned i=1;i<wreck.partCount && !separated;++i)
+	{
+		edge.Reveal(wreck.bodies->center(i),0);
+		edge.Resolve();
+		separated = !edge.Visible(wreck.bodies->center(0));
+	}
+	assert(separated);
+	context.sight = &edge;
+	assert(drawn([&] { wreck.Draw(m.map,context); }));
 }
 
 bool VisionCheck(Game& game, std::string_view name)

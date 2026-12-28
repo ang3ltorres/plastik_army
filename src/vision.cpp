@@ -222,19 +222,20 @@ void FogLayer::Update(simplegl::Renderer& renderer, const Vision& sight)
 	// One texel per two metres, sampling odd X and Z cells. Compare
 	// against the last rendered frame, even when several ticks elapsed
 	// or the user switched teams while spectating.
-	const int n = sight.extent;
+	const int n = sight.extent+2*border;
 	const bool resize = !mask || mask.size().width!=n;
 	if (resize)
 	{
-		previous.assign(unsigned(n)*sight.stride,{});
+		previous.assign(unsigned(sight.extent)*sight.stride,{});
 		values.assign(unsigned(n*(n+4)),255);
 		horizontal.assign(unsigned(n*n),255);
 		pixels.assign(unsigned(n*n),255);
 	}
 	int top = n, bottom = 0;
-	for (int z=0;z<n;++z)
+	for (int z=0;z<sight.extent;++z)
 	{
-		auto* row = values.data()+z*(n+4)+2;
+		const auto y = z+border;
+		auto* row = values.data()+y*(n+4)+2;
 		auto* last = previous.data()+unsigned(z)*sight.stride;
 		const auto at = unsigned(2*z+1)*sight.stride;
 		bool dirty = false;
@@ -248,15 +249,13 @@ void FogLayer::Update(simplegl::Renderer& renderer, const Vision& sight)
 			for (;changed;changed &= changed-1)
 			{
 				const auto bit = std::countr_zero(changed);
-				row[w*32+unsigned(bit)/2] = (seen>>bit)&1 ? 0 : (known>>bit)&1 ? 151 : 255;
+				row[border+w*32+unsigned(bit)/2] = (seen>>bit)&1 ? 0 : (known>>bit)&1 ? 151 : 255;
 			}
 		}
 		if (!dirty) continue;
-		top = std::min(top,z);
-		bottom = z+1;
-		row[-2] = row[-1] = row[0];
-		row[n+1] = row[n] = row[n-1];
-		FilterRow(horizontal.data()+z*n,n,row-2,row-1,row,row+1,row+2);
+		top = std::min(top,y);
+		bottom = y+1;
+		FilterRow(horizontal.data()+y*n,n,row-2,row-1,row,row+1,row+2);
 	}
 	if (top<bottom)
 	{

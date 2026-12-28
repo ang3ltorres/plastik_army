@@ -22,6 +22,13 @@ struct Vision
 	void Resolve();
 	bool Visible(simplegl::Vec3 point) const { return Test(current,point); }
 	bool Explored(simplegl::Vec3 point) const { return Test(explored,point); }
+	bool Covers(simplegl::Vec3 center, float half) const
+	{
+		if (!Visible(center)) return false;
+		for (const auto x : {-half,half}) for (const auto z : {-half,half})
+			if (!Visible(center+simplegl::Vec3{x,0,z})) return false;
+		return true;
+	}
 
 	bool Test(const std::vector<std::uint64_t>& bits, simplegl::Vec3 p) const
 	{
@@ -46,6 +53,9 @@ struct FogLayer
 {
 	void Update(simplegl::Renderer& renderer, const Vision& sight);
 	static constexpr simplegl::Color dark{9,16,24};
+	// Two texels for the blur and one solid dark texel so the sampler
+	// cannot repeat a bright edge over scenery outside the playable yard.
+	static constexpr int border = 3;
 	simplegl::Texture mask;
 	struct Samples { std::uint64_t visible{}, explored{}; };
 	std::vector<Samples> previous;

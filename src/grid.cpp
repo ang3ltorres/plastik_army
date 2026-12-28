@@ -14,6 +14,7 @@ void Game::DrawGrid(const Construction& plan, Color color)
 	const auto point = plan.point;
 	const auto type = plan.type;
 	const float half = HalfFootprint(type);
+	const auto* sight = debug.Building() ? nullptr : mission.Viewer();
 
 	// At the shallowest tilt a near edge can fall behind the camera. Clip
 	// before perspective division so it cannot wrap across the viewport.
@@ -27,6 +28,7 @@ void Game::DrawGrid(const Construction& plan, Color color)
 		renderer.fill_rect({p.x,p.y,std::hypot(dx,dy),weight*s},tint,{.rotation=std::atan2(dy,dx)});
 	};
 	const auto line = [&](Vec3 a,Vec3 b,Color tint,float weight) {
+		if (sight && (!sight->Visible(a) || !sight->Visible(b))) return;
 		float da = strategy.Depth(a)-near, db = strategy.Depth(b)-near;
 		if (da<0 && db<0) return;
 		if (da<0) a = a+(b-a)*(da/(da-db));
@@ -86,7 +88,7 @@ void Game::DrawGrid(const Construction& plan, Color color)
 		for (float x=left;x<=right;x+=cellSize)
 		{
 			const Vec3 p{x,0,z};
-			const bool visible = strategy.Depth(p)>=near;
+			const bool visible = strategy.Depth(p)>=near && (!sight || sight->Visible(p));
 			row[unsigned(x+extent)/cellSize] = {p,visible ? project(p) : Vec2{},visible};
 		}
 	};
