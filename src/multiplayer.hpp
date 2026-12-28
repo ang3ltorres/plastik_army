@@ -25,7 +25,7 @@ enum class Action : std::uint32_t
 {
 	Move, Patrol, Hold, Delete, Demolish, Melt, AutoRepair, Haul, Plant, Escort, FactoryMask, Train, TrainEach, Cancel, Rally, Build, Wall, Wire,
 	QueueBuild, QueueWall, QueueWire, Assist, QueueAssist, CancelSite, FocusDefense, PrepareCall, LaunchCall, CancelCall,
-	Take, TakeDefense, Release, Board, Equip, Jump, Crouch, Prone, Reload, Input, Shoot,
+	Take, TakeDefense, Release, Board, Equip, Jump, Crouch, Prone, Reload, Input, Melee, Shoot,
 	// Client finished loading. Never recorded in the simulation history.
 	Ready,
 	// Host-only messages.

@@ -1,0 +1,272 @@
+// Use the real infantry, barriers, fog and 60 Hz mission. Keep the four
+// commanders idle so they can't build an extra supply route during the test.
+#include "game.hpp"
+#include "plastik.hpp"
+#include <cassert>
+#include <cmath>
+#include <cstdio>
+#include <string_view>
+
+using simplegl::Vec3;
+static constexpr int tanBase = Mission::teamSize;
+
+static void Step(Game& game, int ticks)
+{
+	for (int i=0;i<ticks;++i) game.MissionStep(1.f/60);
+}
+
+static void Stand(Mission& m, int index, Vec3 point)
+{
+	auto& member = m.roster[unsigned(index)];
+	point = m.map.yard.Surface(point);
+	member.Actor().character.respawn(point);
+	member.soldier->brain = {};
+	member.order = {point};
+}
+
+static void Contact(Game& game)
+{
+	auto& m = game.mission;
+	Stand(m,0,{0,0,106});
+	Stand(m,tanBase,{0,0,104.75f});
+	auto& target = m.roster[tanBase].Actor();
+	auto& player = m.Local();
+	game.Execute(0,{Action::Take,0});
+	assert(player.controlled==0);
+	player.yaw = 0;
+	const int hp = target.health;
+	player.rounds = 1;
+	game.Execute(0,{Action::Reload});
+	assert(player.reload>0 && player.magazines==3);
+	const auto pending = player.reload;
+	game.Execute(0,{Action::Melee});
+	Step(game,Swing::contact-1);
+	assert(!player.swing.Ready() && !player.swing.hit && target.health==hp && player.reload==pending);
+	assert(!m.BeginSwing(0));
+	game.Execute(0,{Action::Shoot});
+	Step(game,1);
+	assert(target.health==hp-2 && player.swing.hit && !player.rounds && player.reload==pending);
+	Step(game,Swing::interval-Swing::contact);
+	assert(player.swing.Ready() && target.health==hp-2 && player.reload<pending);
+	// Leaving reach, turning away or attacking a teammate must miss.
+	assert(m.BeginSwing(0));
+	Stand(m,tanBase,{0,0,101});
+	Step(game,Swing::interval);
+	assert(target.health==hp-2);
+	Stand(m,tanBase,{0,0,107.25f});
+	assert(m.BeginSwing(0));
+	Step(game,Swing::interval+60);
+	assert(target.health==hp-2 && player.rounds==Spec(player.equipped_weapon).capacity && player.magazines==3);
+	// Releasing control does not duplicate or cancel a pending strike.
+	Stand(m,tanBase,{0,0,104.75f});
+	assert(m.BeginSwing(0));
+	Step(game,6);
+	game.Execute(0,{Action::Release});
+	Step(game,Swing::contact-6);
+	assert(target.health==hp-4 && m.roster[0].soldier->swing.hit);
+	Step(game,Swing::interval);
+	assert(!m.swinging[0] && !m.BeginSwing(3) && !m.BeginSwing(-1));
+	Stand(m,tanBase,{0,0,84});
+	Stand(m,1,{0,0,104.75f});
+	m.UpdateVision();
+	assert(m.BeginSwing(0));
+	Step(game,Swing::interval);
+	assert(m.roster[1].Actor().health==4);
+	std::puts("Melee contact, whiffs, reload, friendly fire and transfer passed.");
+}
+
+static void KnifeEdge(Game& game)
+{
+	auto& m = game.mission;
+	Stand(m,1,{0,0,106});
+	Stand(m,tanBase+1,{0,0,104.75f});
+	auto& a = *m.roster[1].soldier;
+	auto& b = *m.roster[tanBase+1].soldier;
+	b.rounds = b.magazines = 0;
+	a.heading = b.heading = 0;
+	m.UpdateVision();
+	m.Act(1);
+	m.Act(tanBase+1);
+	assert(a.swing.Busy() && b.swing.Busy() && m.map.shots.empty());
+	Step(game,Swing::contact);
+	assert(a.health==2 && b.health==2 && a.rounds==ArmyMen::capacity && !b.rounds);
+	Step(game,Swing::interval-Swing::contact);
+	assert(a.swing.Ready() && b.swing.Ready());
+	Plastik balance(m);
+	assert(m.BeginSwing(1) && m.BeginSwing(tanBase+1));
+	Step(game,Swing::contact);
+	assert(!m.roster[1].Alive() && !m.roster[tanBase+1].Alive());
+	assert(m.armies[0].kills==1 && m.armies[1].kills==1);
+	balance.Check(m);
+	Step(game,2);
+	assert(!m.swinging[0] && !m.swinging[1]);
+	std::puts("Loaded and dry close combat, simultaneous KOs and material passed.");
+}
+
+static void CutWire(Game& game)
+{
+	auto& m = game.mission;
+	for (auto& body : m.map.tanks) body.actor->haul.automatic = false;
+	const auto first = m.buildings.size();
+	for (float z : {90.f,106.f})
+		for (float x : {-6.f,10.f}) m.Construct(1,Structure::WirePost,{x,0,z});
+	assert(m.wires.size()==4);
+	auto& soldier = m.roster[1];
+	auto& actor = soldier.Actor();
+	const auto weak = first+3;
+	Stand(m,1,{-2,0,95});
+	actor.rounds = actor.magazines = 0;
+	m.Construct(0,Structure::AmmoTent,{34,0,102});
+	m.RefreshRoutes();
+	Plastik balance(m);
+	m.DamageBuilding(weak,6);
+	const auto guard = soldier.order.goal;
+	m.UpdateVision();
+	m.Act(1);
+	assert(!soldier.ammoGoal && soldier.breach.barrier==int(weak));
+	int hits = 0;
+	for (int i=0;i<1600 && !actor.rounds;++i)
+	{
+		const int hp = m.buildings[weak].health;
+		Step(game,1);
+		if (hp!=m.buildings[weak].health)
+		{
+			assert(hp-m.buildings[weak].health==2);
+			++hits;
+			balance.Check(m);
+		}
+		assert(soldier.order.goal==guard);
+	}
+	assert(hits==7 && !m.buildings[weak].health && m.wires.size()==2);
+	assert(actor.rounds==actor.capacity && !soldier.breach.retry);
+	for (auto id=first;id<weak;++id) assert(m.buildings[id].health==20);
+	Step(game,950);
+	assert(!soldier.ammoGoal && std::abs(soldier.Position().x-guard.x)<1.5f);
+	balance.Check(m);
+	std::puts("Trapped dry soldier broke the weak post, rearmed and returned to guard.");
+}
+
+static void BashGate(Game& game)
+{
+	auto& m = game.mission;
+	Stand(m,1,{2,0,93});
+	auto& soldier = m.roster[1];
+	auto& unit = soldier.Actor();
+	unit.rounds = unit.magazines = 0;
+	const auto first = m.buildings.size();
+	for (int x=-6;x<=10;x+=4) m.Construct(1,Structure::Wall,{float(x),0,102});
+	m.Construct(1,Structure::Door,{2,0,102});
+	m.RefreshRoutes();
+	auto& gate = m.buildings[first+2];
+	assert(gate.door && gate.health==125);
+	soldier.order.structure = int(first)+2;
+	m.UpdateVision();
+	Plastik balance(m);
+	int hits = 0;
+	for (int i=0;i<2000 && gate.health;++i)
+	{
+		const int hp = gate.health;
+		Step(game,1);
+		if (hp!=gate.health)
+		{
+			assert(hp-gate.health==5);
+			++hits;
+		}
+	}
+	assert(hits==25 && !gate.health);
+	soldier.order.structure = int(first);
+	Step(game,1500);
+	assert(!m.buildings[first].health);
+	balance.Check(m);
+	std::puts("Dry attack orders opened the solid gate in 25 blows and broke the wall.");
+}
+
+// A thin strand is transparent to bullets but still separates the troops.
+// An ordinary building and a friendly barrier are both ineligible.
+static void Brawl(Game& game)
+{
+	auto& m = game.mission;
+	const auto post = m.buildings.size();
+	m.Construct(1,Structure::WirePost,{-6,0,106});
+	m.Construct(1,Structure::WirePost,{10,0,106});
+	m.Construct(1,Structure::Clinic,{10,0,94});
+	m.Construct(0,Structure::Wall,{-6,0,94});
+	m.RefreshRoutes();
+	assert(m.wires.size()==1);
+	Stand(m,0,{0,0,106.65f});
+	Stand(m,tanBase,{0,0,105.35f});
+	game.Execute(0,{Action::Take,0});
+	auto& player = m.Local();
+	player.yaw = 0;
+	const auto miss = [&] {
+		assert(m.BeginSwing(0));
+		Step(game,Swing::contact);
+		assert(!player.swing.hit);
+		Step(game,Swing::interval-Swing::contact);
+	};
+	miss();
+	assert(m.roster[tanBase].Actor().health==Spec(Rank::Sarge).health);
+	for (auto& b : m.buildings)
+	{
+		if (b.type!=Structure::Clinic && b.type!=Structure::Wall) continue;
+		Stand(m,0,b.point+Vec3{0,0,b.type==Structure::Wall ? 1.4f : b.Radius()+.5f});
+		miss();
+		assert(b.health==b.MaxHealth());
+	}
+	// Removing the link exposes the target again. Neither the victim nor
+	// the shooter was allowed a free hit through it.
+	m.DamageBuilding(post,999);
+	assert(m.wires.empty());
+	Stand(m,0,{0,0,106.65f});
+	player.glue.ticks = Glue::duration;
+	assert(!m.BeginSwing(0));
+	player.glue = {};
+	assert(m.BeginSwing(0));
+	Step(game,Swing::contact);
+	assert(player.swing.hit && m.roster[tanBase].Actor().health==Spec(Rank::Sarge).health-2);
+	std::puts("Melee respects wire, team ownership, protected buildings and glue.");
+}
+
+static void Disengage(Game& game)
+{
+	auto& m = game.mission;
+	const auto first = m.buildings.size();
+	for (float z : {90.f,106.f})
+		for (float x : {-6.f,10.f}) m.Construct(1,Structure::WirePost,{x,0,z});
+	Stand(m,1,{2,0,98});
+	auto& member = m.roster[1];
+	auto& actor = member.Actor();
+	actor.rounds = actor.magazines = 0;
+	m.UpdateVision();
+	m.Act(1);
+	assert(!member.ServiceGoal() && member.breach.barrier>=0);
+	const auto target = unsigned(member.breach.barrier);
+	assert(game.OrderTarget(member)==m.buildings[target].point);
+	// A squadmate makes a different opening while the swing winds up.
+	for (int i=0;i<600 && !actor.swing.Busy();++i) Step(game,1);
+	assert(actor.swing.Busy());
+	m.DamageBuilding(first+(target==first),1000);
+	Step(game,180);
+	assert(member.breach.barrier<0 && actor.swing.Ready() && m.buildings[target].health==20);
+	// The same enclosure on our own team needs no opening.
+	const Vec3 hub{42,0,98};
+	for (float z : {-8.f,8.f}) for (float x : {-8.f,8.f})
+		m.Construct(0,Structure::WirePost,hub+Vec3{x,0,z});
+	Stand(m,1,hub);
+	m.UpdateVision();
+	Step(game,90);
+	assert(member.breach.barrier<0 && actor.swing.Ready());
+	std::puts("Dry exit without a tent, alternative opening and friendly wire passed.");
+}
+
+bool MeleeCheck(Game& game, std::string_view name)
+{
+	if (name=="melee") Contact(game);
+	else if (name=="knifeedge") KnifeEdge(game);
+	else if (name=="cutwire") CutWire(game);
+	else if (name=="bashgate") BashGate(game);
+	else if (name=="disengage") Disengage(game);
+	else if (name=="brawl") Brawl(game);
+	else return false;
+	return true;
+}

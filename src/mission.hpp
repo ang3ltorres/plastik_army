@@ -425,6 +425,11 @@ struct SquadMember
 	}
 	std::vector<int> buildQueue;
 	std::optional<simplegl::Vec3> ammoGoal, clinicGoal, boardGoal;
+	struct BreachPlan
+	{
+		int barrier = -1, approach = -1, retry{};
+		unsigned version{};
+	} breach;
 	std::optional<simplegl::Vec3> ServiceGoal() const { return clinicGoal ? clinicGoal : ammoGoal; }
 	bool OutOfAmmo() const;
 	int refillUntil{}; // Local HUD feedback only.
@@ -435,6 +440,7 @@ struct SquadMember
 	unsigned groups{};
 	[[nodiscard]] bool Alive() const;
 	[[nodiscard]] simplegl::Vec3 Position() const;
+	simplegl::Vec3 Chest() const;
 };
 
 // A local warning can be heard while possessing a unit and revisited
@@ -600,8 +606,21 @@ struct Mission
 	std::vector<SoundEvent> sounds;
 	void Plan();
 	void Act(int index);
-	struct Targets;
+	struct Targets
+	{
+		struct Candidate { int index; simplegl::Vec3 chest; };
+		std::array<Candidate,3*teamSize> entries;
+		int side = -1;
+		unsigned count{};
+		std::span<const Candidate> For(const Mission& mission, int team);
+	};
 	void Act(int index, Targets& targets);
+	// Only soldiers winding up or recovering are visited between decisions.
+	std::array<UnitMask,4> swinging{};
+	bool BeginSwing(int index);
+	void AdvanceSwings();
+	bool CloseCombat(int index, Targets& targets);
+	bool Breach(int index);
 	void ClearLane(int index, simplegl::Vec3 travel);
 	void Notify(std::string message);
 	bool Train(unsigned side, ProductionSite& site, Recruitment order);

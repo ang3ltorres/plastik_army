@@ -98,6 +98,18 @@ struct SoldierAnimation
 	unsigned reply{};
 };
 
+// Ages are simulation ticks. The weapon comes back on guard a little
+// before the next swing is allowed. A miss uses the same recovery.
+struct Swing
+{
+	static constexpr int contact = 18, duration = 42, interval = 60;
+	static constexpr float reach = 1.55f;
+	int age = interval;
+	bool hit{};
+	bool Busy() const { return age<duration; }
+	bool Ready() const { return age>=interval; }
+};
+
 class ArmyMen : public WorldEntity
 {
 public:
@@ -125,6 +137,7 @@ public:
 	Team attacker{};
 	Rank rank{};
 	float shotAge = 10;
+	Swing swing;
 	mutable SoldierAnimation animation;
 	Glue glue;
 	float pace = 1;
@@ -188,7 +201,7 @@ public:
 	// Keep a building index because new construction can move the vector.
 	std::optional<std::size_t> defense;
 	bool InControl() const { return controlled>=0 || defense.has_value(); }
-	enum Button : unsigned { ForwardKey=1, Back=2, Left=4, Right=8, Sprint=16, Aim=32, Fire=64, Climb=128, Land=256 };
+	enum Button : unsigned { ForwardKey=1, Back=2, Left=4, Right=8, Sprint=16, Aim=32, Fire=64, Climb=128, Land=256, Melee=512 };
 	unsigned buttons{};
 	bool trigger{}, reloadRequested{};
 	simplegl::Vec3 walk_velocity{};

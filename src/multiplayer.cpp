@@ -12,7 +12,7 @@
 #include <stdexcept>
 
 using Event = simplegl::NetworkEvent;
-static constexpr unsigned protocol = 0x434e514a;
+static constexpr unsigned protocol = 0x434e514b;
 static constexpr unsigned maxTick = std::numeric_limits<int>::max()-60*60;
 
 // Same-build Linux LAN. Fixed-width, padding-free records, never pointers,
@@ -324,6 +324,7 @@ static unsigned Checksum(const Game& game)
 		point(job.point); add(unsigned(job.progress));
 		add(unsigned(job.missing)); add(unsigned(job.wear));
 	}
+	for (const auto active : m.swinging) mask(active);
 	for (const auto& unit : m.roster)
 	{
 		add(unit.enlisted);
@@ -334,7 +335,8 @@ static unsigned Checksum(const Game& game)
 		add(unsigned(unit.work)); add(unsigned(unit.buildQueue.size()));
 		for (int id : unit.buildQueue) add(unsigned(id));
 		add(unsigned(unit.order.escort)); add(unsigned(unit.order.clearing));
-		add(unsigned(unit.Actor().glue.ticks));
+		add(unsigned(unit.Actor().glue.ticks)); add(unsigned(unit.Actor().swing.age));
+		add(unsigned(unit.breach.barrier)); add(unsigned(unit.breach.approach));
 		add(unsigned(unit.Actor().equipped_weapon)); add(unsigned(unit.Actor().rank)); add(unsigned(unit.Actor().health)); add(unsigned(unit.Actor().rounds));
 		add(unsigned(unit.Actor().magazines)); add(unsigned(unit.Actor().material));
 		if (unit.Actor().rank==Rank::Sarge)

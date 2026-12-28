@@ -13,6 +13,7 @@
 
 void ClickBlueprint(Game& game, Structure type);
 bool YardCheck(Game& game, std::string_view name);
+bool MeleeCheck(Game& game, std::string_view name);
 bool CommanderCheck(Game& game, std::string_view name);
 bool VisionCheck(Game& game, std::string_view name);
 
@@ -2205,7 +2206,9 @@ int main(int argc, char** argv)
 	GameSession session({},true);
 	session.level = level;
 	const std::string_view scenario = argc>1 ? argv[1] : "core";
-	if (scenario=="fogcombat" || scenario=="interdict" || scenario=="garrison" || scenario=="fieldworks" || scenario=="squads") session.level = Battlefield::Range;
+	if (scenario=="melee" || scenario=="knifeedge" || scenario=="cutwire" || scenario=="bashgate" ||
+		scenario=="disengage" || scenario=="brawl" ||
+		scenario=="fogcombat" || scenario=="interdict" || scenario=="garrison" || scenario=="fieldworks" || scenario=="squads") session.level = Battlefield::Range;
 	if (scenario=="hose" || scenario=="range")
 	{
 		session.level = Battlefield::Hill;
@@ -2239,7 +2242,8 @@ int main(int argc, char** argv)
 		checks(game);
 		return 0;
 	}
-	if (VisionCheck(game,argv[1]) || YardCheck(game,argv[1]) || CommanderCheck(game,argv[1])) return 0;
+	if (VisionCheck(game,argv[1]) || YardCheck(game,argv[1]) ||
+		MeleeCheck(game,argv[1]) || CommanderCheck(game,argv[1])) return 0;
 	if (std::string_view(argv[1])=="tower") { tower(game); return 0; }
 	if (std::string_view(argv[1])=="siege") { siege(game); return 0; }
 	if (std::string_view(argv[1])=="defenses") { defenses(game); return 0; }

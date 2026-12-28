@@ -1191,13 +1191,13 @@ void Game::MissionStep(float dt)
 	if (selectedBuilding && !m.buildings[*selectedBuilding].health) ClearBuildingSelection();
 	if (targetingCall>=0 && (SelectedOperator()!=targetingCall || !m.armies[m.Side()].PendingCall(targetingCall)))
 		targetingCall = -1;
-	if (direct && health()<hp) damageFlash = 0.3f;
 	for (auto& impact : shot_effects.impacts)
 	{
 		impact.variant = std::uniform_int_distribution<unsigned>(0,Impact::variants-1)(sound_random);
 		PlayImpact(impact);
 	}
 	m.Tick(dt);
+	if (direct && health()<hp) damageFlash = 0.3f;
 	std::erase_if(factories,[](const auto* site){ return !site->built; });
 	if (selectedProject && !m.projects.contains(selectedProject)) selectedProject = 0;
 	if (DebugAllowed() && !m.Observing() && m.armies[m.Side()].eliminated && !m.Finished())
@@ -1227,6 +1227,7 @@ void Game::MissionStep(float dt)
 			pilot.Move(float(bool(keys&Player::ForwardKey))-float(bool(keys&Player::Back)),
 				float(bool(keys&Player::Right))-float(bool(keys&Player::Left)), keys&Player::Sprint);
 			pilot.Update(dt);
+			if (keys&Player::Melee) m.BeginSwing(pilot.controlled);
 			if (pilot.trigger || ((keys&Player::Fire) && Spec(pilot.equipped_weapon).automatic))
 				Fire(pilot,keys&Player::Aim);
 		}

@@ -75,7 +75,9 @@ void Game::Run()
 
 bool Game::IsAiming() const
 {
-	return !pauseOpen && !mission.Strategic() && (vehicle || mission.Local().defense || mission.Local().equipped_weapon!=Weapon::None) &&
+	const auto& player = mission.Local();
+	return !pauseOpen && !mission.Strategic() &&
+		(vehicle || player.defense || (!player.swing.Busy() && player.equipped_weapon!=Weapon::None)) &&
 		(SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0 &&
 		(SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_RMASK) != 0;
 }
@@ -98,6 +100,7 @@ bool Game::PollEvents()
 			if (event.key.scancode == SDL_SCANCODE_ESCAPE) return false;
 			switch (event.key.scancode)
 			{
+			case SDL_SCANCODE_V: Submit({Action::Melee}); break;
 			case SDL_SCANCODE_R: Submit({Action::Reload}); break;
 			case SDL_SCANCODE_C: Submit({Action::Crouch}); break;
 			case SDL_SCANCODE_Z: Submit({Action::Prone}); break;
@@ -204,6 +207,7 @@ void Game::ReadInput(bool focused)
 		if (keys[SDL_SCANCODE_LSHIFT] || keys[SDL_SCANCODE_RSHIFT]) buttons |= Player::Sprint;
 		if (keys[SDL_SCANCODE_SPACE]) buttons |= Player::Climb;
 		if (keys[SDL_SCANCODE_LCTRL]) buttons |= Player::Land;
+		if (keys[SDL_SCANCODE_V]) buttons |= Player::Melee;
 		if (IsAiming()) buttons |= Player::Aim;
 		if (!blockFire && (SDL_GetMouseState(nullptr,nullptr)&SDL_BUTTON_LMASK)) buttons |= Player::Fire;
 	}
@@ -225,6 +229,7 @@ PlayerView Game::Listener() const
 
 void Game::Fire(Player& player, bool aiming)
 {
+	if (player.swing.Busy()) return;
 	const auto eye = player.character.feet()+simplegl::Vec3{0,ArmyMen::StanceFor(player.motion).eye_height,0};
 	const auto aim = player.Forward()*std::cos(player.pitch)+simplegl::Vec3{0,std::sin(player.pitch),0};
 	if (player.rank==Rank::Radio)

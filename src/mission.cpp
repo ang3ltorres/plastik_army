@@ -230,6 +230,7 @@ static void Transfer(ArmyMen& from, ArmyMen& to, Vec3 point)
 	to.rank = from.rank;
 	to.material = from.material;
 	to.shotAge = from.shotAge;
+	to.swing = from.swing;
 	to.animation = from.animation;
 	to.animation.replyAt = -1;
 	to.pace = from.pace;
@@ -267,6 +268,7 @@ void Mission::Take(Player& player, int index)
 	member.ammoGoal.reset();
 	member.clinicGoal.reset();
 	controlled = index;
+	member.breach = {};
 	member.pilot = &player;
 	if (member.tank)
 	{
@@ -362,7 +364,7 @@ void Mission::RecruitDrivers()
 			if (!member.enlisted || member.tank || member.pilot || member.boardGoal ||
 				commanders[unsigned(vehicle.team)].contact.Assigned(int(i-first)) ||
 				member.soldier->rank!=Rank::Grunt || !member.soldier->Active() || member.soldier->glue.Stuck() ||
-				member.soldier->facility>=0 || member.ServiceGoal() ||
+				member.soldier->facility>=0 || member.soldier->swing.Busy() || member.ServiceGoal() ||
 				member.order.hold || member.order.Yielding()) continue;
 			const auto feet = member.Position();
 			const auto delta = feet-point;
@@ -405,7 +407,7 @@ void Mission::Board(Player& player)
 	const int controlled = player.controlled;
 	if (controlled<0) return;
 	auto& member = roster[unsigned(controlled)];
-	if (member.soldier->facility>=0 || player.glue.Stuck()) return;
+	if (member.soldier->facility>=0 || player.glue.Stuck() || player.swing.Busy()) return;
 	auto* tank = member.tank;
 	if (tank && tank->Remote()) { Notify("Remote control   /   Tab returns to command"); return; }
 	if (!tank)
@@ -791,38 +793,30 @@ static Vec3 Intercept(const SquadMember& target, Vec3 aim)
 	return aim+velocity*seconds;
 }
 
-static Vec3 AimPoint(const SquadMember& enemy)
+Vec3 SquadMember::Chest() const
 {
-	const float height = enemy.tank ? 1.2f : ArmyMen::StanceFor(enemy.Actor().motion).capsule.height*.55f;
-	return enemy.Position()+Vec3{0,height,0};
+	const float height = tank ? 1.2f : ArmyMen::StanceFor(Actor().motion).capsule.height*.55f;
+	return Position()+Vec3{0,height,0};
 }
 
 // The roster advances one team at a time. Its enemies stay in place until
-// the next team's turn, and projectiles resolve after the decisions. Share
-// their positions in roster order so equal-range targets keep the same tie.
-struct Mission::Targets
+// the next team's turn. Share positions between gun and melee decisions
+// in roster order so equal-range targets keep the same tie.
+std::span<const Mission::Targets::Candidate> Mission::Targets::For(const Mission& mission, int team)
 {
-	struct Candidate { int index; Vec3 chest; };
-	std::array<Candidate,3*teamSize> entries;
-	int side = -1;
-	unsigned count{};
-
-	std::span<const Candidate> For(const Mission& mission, int team)
+	if (team!=side)
 	{
-		if (team!=side)
+		side = team;
+		count = 0;
+		for (int i=0;i<int(mission.roster.size());++i)
 		{
-			side = team;
-			count = 0;
-			for (int i=0;i<int(mission.roster.size());++i)
-			{
-				const auto& enemy = mission.roster[unsigned(i)];
-				if (i/teamSize==side || !mission.Spotted(unsigned(side),enemy)) continue;
-				entries[count++] = {i,AimPoint(enemy)};
-			}
+			const auto& enemy = mission.roster[unsigned(i)];
+			if (i/teamSize==side || !mission.Spotted(unsigned(side),enemy)) continue;
+			entries[count++] = {i,enemy.Chest()};
 		}
-		return std::span(entries).first(count);
 	}
-};
+	return std::span(entries).first(count);
+}
 
 void Mission::Act(int index)
 {
@@ -837,10 +831,13 @@ void Mission::Act(int index, Targets& targets)
 	unit.brain.aiming = false;
 	auto* tank = member.tank;
 	const auto feet = member.Position();
+	if (!tank && CloseCombat(index,targets)) return;
 	// Keep patrol, escort and attack orders intact through the supply trip.
 	// A construction clearance or a short traffic detour still takes priority.
 	if (!member.clinicGoal) SeekAmmo(member);
 	auto service = member.ServiceGoal();
+	if (service || tank) member.breach = {};
+	else if (Breach(index)) return;
 	if (!service && !tank && !member.order.hold) service = member.boardGoal;
 	Order detour{service.value_or(feet)};
 	const auto side = unsigned(index/teamSize);
@@ -897,7 +894,8 @@ void Mission::Act(int index, Targets& targets)
 	// structures opportunistically while carrying out their original order.
 	const auto excluded = tank ? std::span<const std::size_t>(tank->colliders) : std::span<const std::size_t>{};
 	const bool flame = !tank && unit.equipped_weapon==Weapon::Flame;
-	const float reach = tank ? (tank->Armed() ? Shot::vehicleReach : 0.f) : flame ? Spec(Rank::Scorch).reach : Spec(unit.rank).reach;
+	const float reach = tank ? (tank->Armed() ? Shot::vehicleReach : 0.f) :
+		member.OutOfAmmo() ? 0.f : flame ? Spec(Rank::Scorch).reach : Spec(unit.rank).reach;
 	Vec3 aim{};
 	float best = reach;
 	const SquadMember* movingTarget = nullptr;
@@ -979,7 +977,7 @@ void Mission::Act(int index, Targets& targets)
 	// the high arc and the shell still collides along its entire path.
 	const bool firing = !order.clearing && order.structure>=0 &&
 		sight(buildings[unsigned(order.structure)],!tank && unit.equipped_weapon==Weapon::Mortar);
-	const bool focused = !firing && order.focus>=0 && visible(order.focus,AimPoint(roster[unsigned(order.focus)]));
+	const bool focused = !firing && order.focus>=0 && visible(order.focus,roster[unsigned(order.focus)].Chest());
 	const bool chase = order.focus>=0 && order.commanded && !order.patrol && !order.Yielding();
 	// Reuse a shared approach cell until the target moves a few meters.
 	// When the shot opens up, hold our firing position instead of charging.
@@ -1220,6 +1218,7 @@ void Mission::Tick(float dt)
 	noticeTime -= dt;
 	map.shots.clear();
 	UpdateVision();
+	AdvanceSwings();
 	for (unsigned side=0;side<armies.size();++side)
 		if (!armies[side].calls.empty()) UpdateCalls(side);
 	UpdateDoors();

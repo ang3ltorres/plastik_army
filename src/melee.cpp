@@ -1,0 +1,305 @@
+#include "mission.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+
+using simplegl::Vec3;
+
+static bool OnFoot(const SquadMember& member)
+{
+	return member.Alive() && !member.tank && member.soldier->facility<0;
+}
+
+bool Mission::BeginSwing(int index)
+{
+	if (unsigned(index)>=roster.size()) return false;
+	auto& member = roster[unsigned(index)];
+	if (!OnFoot(member)) return false;
+	auto& actor = member.Actor();
+	if (actor.glue.Stuck() || !actor.swing.Ready()) return false;
+	actor.swing = {.age=0};
+	actor.animation.replyAt = -1;
+	swinging[unsigned(index/teamSize)].Add(unsigned(index%teamSize));
+	return true;
+}
+
+// Strands let bullets through, so Jolt's projectile ray doesn't see them.
+// A hand can't reach through a hostile strand to hit someone on the far side.
+static bool CrossesWire(const Mission& m, unsigned side, Vec3 start, Vec3 delta)
+{
+	for (const auto& wire : m.wires)
+	{
+		if (wire.side==side) continue;
+		const auto normal = Vec3{wire.axis.z,0,-wire.axis.x};
+		const auto offset = start-wire.center;
+		const float step = dot(delta,normal);
+		if (std::abs(step)<.0001f) continue;
+		const float t = -dot(offset,normal)/step;
+		if (t<=0 || t>=1) continue;
+		const auto p = offset+delta*t;
+		if (std::abs(dot(p,wire.axis))<=wire.half && p.y<2.8f) return true;
+	}
+	return false;
+}
+
+// Before wind-up a soldier may turn to meet a threat. On the contact tick
+// we check the actual positions again, this time inside the forward arc.
+static int CloseEnemy(const Mission& m, Mission::Targets& targets, int index, Vec3 facing = {})
+{
+	const auto chest = m.roster[unsigned(index)].Chest();
+	const int side = index/Mission::teamSize;
+	float best = Swing::reach*Swing::reach;
+	int target = -1;
+	for (const auto& [i,point] : targets.For(m,side))
+	{
+		const auto d = point-chest;
+		const float distance = d.x*d.x+d.z*d.z;
+		if (distance>best || std::abs(d.y)>1.15f || !OnFoot(m.roster[unsigned(i)])) continue;
+		if (facing!=Vec3{} && dot(facing,d)<.65f*std::sqrt(distance)) continue;
+		if (m.map.physics.cast_ray(chest,d) || CrossesWire(m,unsigned(side),chest,d)) continue;
+		target = i;
+		best = distance;
+	}
+	return target;
+}
+
+static void Brace(Marksman& unit, Vec3 towards)
+{
+	unit.brain.moving = unit.brain.velocity = {};
+	unit.brain.jump = false;
+	unit.brain.facing = std::atan2(towards.x,towards.z);
+	unit.brain.turning = true;
+	if (ArmyMen::StanceFor(unit.motion).upright) unit.motion = Motion::Standing;
+}
+
+bool Mission::CloseCombat(int index, Targets& targets)
+{
+	auto& member = roster[unsigned(index)];
+	auto& unit = *member.soldier;
+	if (unit.swing.Busy()) return true;
+	const auto& order = member.order;
+	if (order.Yielding() || unit.glue.Stuck() || (Captain(index) && order.focus<0)) return false;
+	const int target = CloseEnemy(*this,targets,index);
+	if (target<0) return false;
+	Brace(unit,Position(target)-member.Position());
+	BeginSwing(index);
+	return true;
+}
+
+static int BashDamage(Structure type)
+{
+	switch (type)
+	{
+	case Structure::Door: return 5;
+	case Structure::WirePost:
+	case Structure::Wall: return 2;
+	default: return 0;
+	}
+}
+
+struct Blow
+{
+	int source, victim, barrier;
+	Vec3 point, direction;
+};
+
+// Use the physical face of a wall, gate panel or post. Even a wide diagonal
+// door can be hit near the jamb, and an open passage stays empty.
+static std::optional<Blow> Contact(const Mission& m, Mission::Targets& targets, int index)
+{
+	const auto& member = m.roster[unsigned(index)];
+	const auto heading = member.soldier->heading;
+	const Vec3 axis = member.pilot ? member.pilot->Forward() : Vec3{std::sin(heading),0,std::cos(heading)};
+	const int enemy = CloseEnemy(m,targets,index,axis);
+	if (enemy>=0) return Blow{index,enemy,-1,m.roster[unsigned(enemy)].Chest(),axis};
+
+	const auto start = member.Chest();
+	std::optional<std::size_t> body;
+	const auto step = axis*Swing::reach;
+	const auto hit = m.map.physics.cast_ray(start,step,&body);
+	const auto side = unsigned(index/Mission::teamSize);
+	if (!hit || !body || CrossesWire(m,side,start,step*(*hit))) return {};
+	for (const auto& building : m.buildings)
+		if (building.body==*body && BashDamage(building.type) && m.Spotted(side,building))
+			return Blow{index,-1,int(&building-m.buildings.data()),start+step*(*hit),axis};
+	return {};
+}
+
+static SquadMember::BreachPlan FindOpening(Mission& m, const SquadMember& member, int requested);
+
+void Mission::AdvanceSwings()
+{
+	if (!swinging[0] && !swinging[1] && !swinging[2] && !swinging[3]) return;
+	Targets targets;
+	std::vector<Blow> blows;
+	for (unsigned side=0;side<swinging.size();++side)
+		for (auto active=swinging[side];active;active.DropFirst())
+		{
+			const auto slot = active.First();
+			const auto index = side*teamSize+slot;
+			auto& member = roster[index];
+			auto& unit = member.Actor();
+			auto& swing = unit.swing;
+			if (!OnFoot(member) || unit.glue.Stuck() || ++swing.age>=Swing::interval)
+			{
+				swing = {};
+				swinging[side] &= ~UnitMask::One(slot);
+				continue;
+			}
+			if (swing.age!=Swing::contact) continue;
+			// A teammate may have opened the enclosure during wind-up.
+			auto& plan = member.breach;
+			if (plan.barrier>=0 && plan.version!=map.navigation.version && member.order.structure<0)
+			{
+				const int previous = plan.barrier;
+				SeekAmmo(member);
+				plan = member.ammoGoal ? SquadMember::BreachPlan{} : FindOpening(*this,member,-1);
+				if (plan.barrier!=previous) continue;
+			}
+			if (auto blow = Contact(*this,targets,int(index)))
+			{
+				swing.hit = true;
+				blows.push_back(*blow);
+			}
+		}
+
+	// Both soldiers can land a lethal blow on the same tick. Resolve only
+	// after gathering contacts so roster order can't cancel the second hit.
+	for (const auto& blow : blows)
+	{
+		if (blow.victim<0)
+		{
+			const auto i = unsigned(blow.barrier);
+			Warn(unsigned(buildings[i].side),Alarm::Base,blow.point);
+			DamageBuilding(i,BashDamage(buildings[i].type),blow.point);
+			continue;
+		}
+		auto& victim = roster[unsigned(blow.victim)].Actor();
+		if (!victim.health) continue;
+		victim.attacker = Team(blow.source/teamSize);
+		victim.lastHit = blow.direction*4.f+Vec3{0,1.5f,0};
+		victim.Hit();
+		victim.Hit();
+	}
+}
+
+// Measure to the actual surface. Walking to a nav cell alone can leave
+// a soldier several metres short of a thin sandbag wall.
+static std::optional<Vec3> ToBarrier(const Mission& m, unsigned side, const Building& b, Vec3 chest)
+{
+	auto step = b.point-chest;
+	if (b.door)
+	{
+		step = step+b.door->Nearest(chest-b.point,b.facing);
+		step = step*1.1f;
+	}
+	step.y = 0;
+	std::optional<std::size_t> body;
+	const auto hit = m.map.physics.cast_ray(chest,step,&body);
+	if (!hit || body!=b.body || CrossesWire(m,side,chest,step*(*hit))) return {};
+	return step*(*hit);
+}
+
+static SquadMember::BreachPlan FindOpening(Mission& m, const SquadMember& member, int requested)
+{
+	auto& grid = m.map.navigation;
+	const auto team = member.soldier->team;
+	const unsigned side = unsigned(team), pass = Access(team);
+	const auto feet = member.Position();
+	const auto start = grid.Index(grid.NearestOpen(feet,pass));
+	SquadMember::BreachPlan plan{.retry=m.ticks+60,.version=grid.version};
+	const auto& ammo = m.armies[side].footAmmo.destination;
+	const bool supply = member.OutOfAmmo() && !ammo.empty();
+	// No tent on this map yet? A route back to friendly ground is a
+	// useful fallback. A dry soldier in the open should keep its orders.
+	constexpr auto unreachable = std::numeric_limits<NavigationGrid::Distance>::max();
+	const auto* home = requested>=0 || supply ? nullptr :
+		&grid.Distances(grid.Index(grid.NearestOpen(m.map.Home(side),pass)),pass);
+	if (home && (*home)[unsigned(start)]!=unreachable) return plan;
+
+	// Only a disconnected soldier (or a direct attack order) needs a local
+	// search. Check a pair of cells straddling each visible section. One
+	// side must be reachable here and the other must lead out of the trap.
+	std::vector<NavigationGrid::Distance> local;
+	std::pair best{std::numeric_limits<int>::max(),0};
+	for (const auto& b : m.buildings)
+	{
+		const int id = int(&b-m.buildings.data());
+		if (requested>=0 && id!=requested) continue;
+		const int damage = BashDamage(b.type);
+		if (!damage || !m.Spotted(side,b)) continue;
+		const auto offset = b.point-feet;
+		const float radius = float(Spec(member.Actor().rank).sight);
+		if (requested<0 && dot(offset,offset)>radius*radius) continue;
+		if (local.empty()) grid.Flood(start,pass,local,requested<0 ? unsigned(radius/grid.step)+8 : unreachable);
+		const int hits = (b.health+damage-1)/damage;
+		for (const auto& direction : WallGrid::step)
+		for (const float gap : {grid.step,float(cellSize)})
+		{
+			const auto span = direction*gap;
+			const int near = grid.Index(b.point+span);
+			const int walk = local[unsigned(near)];
+			if (walk==unreachable) continue;
+			const auto far = unsigned(grid.Index(b.point-span));
+			if (requested<0 && (supply ? ammo[far]>=ammo.size() : (*home)[far]==unreachable)) continue;
+			// Prefer an already cracked post. Break ties by path length.
+			const std::pair cost{hits,walk};
+			if (cost>=best) continue;
+			const auto stand = grid.Position(near)+Vec3{0,1,0};
+			if (!ToBarrier(m,side,b,stand)) continue;
+			plan.barrier = id;
+			plan.approach = near;
+			best = cost;
+		}
+	}
+	return plan;
+}
+
+bool Mission::Breach(int index)
+{
+	auto& member = roster[unsigned(index)];
+	auto& unit = *member.soldier;
+	auto& plan = member.breach;
+	const auto& order = member.order;
+	if (order.hold || order.Yielding() || unit.glue.Stuck() ||
+		(unit.equipped_weapon!=Weapon::None && !member.OutOfAmmo()))
+	{
+		plan = {};
+		return false;
+	}
+	auto& grid = map.navigation;
+	const unsigned side = unsigned(unit.team);
+	const int requested = order.structure>=0 && BashDamage(buildings[unsigned(order.structure)].type) ?
+		order.structure : -1;
+	if (plan.version!=grid.version || (requested>=0 && requested!=plan.barrier) ||
+		(plan.barrier>=0 ? !Spotted(side,buildings[unsigned(plan.barrier)]) : ticks>=plan.retry))
+		plan = FindOpening(*this,member,requested);
+	if (plan.barrier<0) return false;
+
+	const auto& target = buildings[unsigned(plan.barrier)];
+	const auto chest = member.Chest();
+	const auto offset = target.point-chest;
+	const auto aim = dot(offset,offset)<64.f ? ToBarrier(*this,side,target,chest) : std::nullopt;
+	if (aim && dot(*aim,*aim)<=Swing::reach*Swing::reach)
+	{
+		Brace(unit,*aim);
+		BeginSwing(index);
+		return true;
+	}
+
+	// The clearance margin is deliberately wider than a fist. Use the
+	// grid for the approach, then walk the last few metres under Jolt.
+	if (!ArmyMen::StanceFor(unit.motion).upright && !unit.TrySetMotion(Motion::Standing)) return false;
+	unit.motion = Motion::Walking;
+	const float speed = ArmyMen::StanceFor(unit.motion).move_speed;
+	if (aim) unit.brain.velocity = *aim*(speed/std::sqrt(dot(*aim,*aim)));
+	else unit.brain.Navigate(grid,member.Position(),grid.Position(plan.approach),speed,-1,Access(unit.team));
+	const auto v = unit.brain.velocity;
+	if (dot(v,v)>.0001f)
+	{
+		unit.brain.facing = std::atan2(v.x,v.z);
+		unit.brain.turning = true;
+	}
+	return true;
+}

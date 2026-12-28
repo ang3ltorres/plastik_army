@@ -4151,7 +4151,8 @@ static void Scorch(Game& game)
 	const Recruitment observer{.rank=Rank::Sweeper};
 	auto& opponent = *m.Deploy(1,observer,end,end);
 	auto& neighbor = *m.Deploy(1,observer,end+Vec3{0,0,1},end+Vec3{0,0,1});
-	auto& ally = *m.Deploy(0,observer,end-Vec3{0,0,1},end-Vec3{0,0,1});
+	// Stand directly in the stream, just outside the enemy's melee reach.
+	auto& ally = *m.Deploy(0,observer,end-Vec3{2,0,0},end-Vec3{2,0,0});
 	Plastik total(m);
 	Step(game,30);
 	assert(unit.rounds==Spec(Weapon::Flame).capacity);

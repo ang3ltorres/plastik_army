@@ -559,6 +559,15 @@ int main(int argc,char** argv)
 	constexpr unsigned probes[]{31,32,63,64,95,96,127};
 	if (range)
 	{
+		// Keep the two captains off the group order. A remote player will
+		// strike once on a tap and once via the held-input state.
+		for (unsigned i=0;i<2;++i)
+		{
+			const auto p = m.map.yard.Surface({0,0,106.f+1.25f*float(i)});
+			auto& captain = m.roster[i*Mission::teamSize];
+			captain.soldier->character.respawn(p);
+			captain.order = {p};
+		}
 		m.armies[2].Site(Facility::HQ).level = 2;
 		m.armies[3].Site(Facility::HQ).level = 3;
 		const auto point = m.Ground(game.map.Home(3)*.88f);
@@ -635,6 +644,18 @@ int main(int argc,char** argv)
 		{
 			if (range)
 			{
+				if (m.localSlot==1)
+				{
+					if (m.ticks==250) game.Submit({Action::Take,Mission::teamSize});
+					if (m.ticks==500)
+					{
+						game.Submit({Action::Input,0,-1,{},0,0});
+						game.Submit({Action::Melee});
+					}
+					if (m.ticks==800) game.Submit({Action::Input,Player::Melee});
+					if (m.ticks==830) game.Submit({Action::Input,0});
+					if (m.ticks==990) game.Submit({Action::Release});
+				}
 				// A remote player orders a real radar through the host. All
 				// eight peers must resolve the same structure ID and sight.
 				if (m.localSlot==3)
@@ -692,6 +713,8 @@ int main(int argc,char** argv)
 	if (range)
 	{
 		assert(game.map.yard.extent==400 && lan.seed==100);
+		assert(m.roster[0].Actor().health==Spec(Rank::Sarge).health-4);
+		assert(m.roster[Mission::teamSize].Actor().rounds==Spec(Weapon::Sidearm).capacity);
 		assert(m.armies[3].calls.empty() && m.armies[3].spentEnergy==200);
 		assert(std::ranges::count_if(m.roster,[](const SquadMember& u) {
 			return u.Alive() && u.Actor().rank==Rank::Paratrooper;

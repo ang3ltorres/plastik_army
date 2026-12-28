@@ -35,7 +35,7 @@ bool Command::Valid() const
 	case Action::Build: return target>=0 && target<4 && arg>=0 && arg<int(Structure::HQ);
 	case Action::Equip: return arg>=0 && arg<int(std::size(arsenal));
 	case Action::Rally: return target!=-1 && arg>=0 && arg<=int(Facility::HQ);
-	case Action::Input: return arg>=0 && arg<512 && std::abs(z)<=1.5f;
+	case Action::Input: return arg>=0 && arg<1024 && std::abs(z)<=1.5f;
 	default: return action<=Action::Shoot;
 	}
 }
@@ -123,6 +123,7 @@ void Game::Formation(int side, Command command)
 			u.order.approach = outbound[tank].Add(grid,u.order.goal,pass);
 			if (patrol) u.order.returnApproach = inbound[tank].Add(grid,u.order.anchor,pass);
 		}
+		u.breach = {};
 		u.order.structure = structure;
 		if (tank) u.tank->patrol.target = u.Position();
 	}
@@ -147,6 +148,7 @@ static void StrategicOrder(Game& game, int side, Command command)
 			if (u.tank && u.tank->Collector()) u.tank->haul = {.automatic=false};
 			u.order = {u.Position()};
 			u.order.hold = true;
+			u.breach = {};
 			u.soldier->brain.velocity = {};
 			if (u.tank) u.tank->patrol.target = u.Position();
 		}
@@ -313,6 +315,7 @@ void Game::Execute(unsigned slot, Command command)
 			player.yaw = command.x;
 			player.pitch = player.defense ? std::clamp(command.z,-1.45f,1.45f) : command.z;
 			break;
+		case Action::Melee: m.BeginSwing(player.controlled); break;
 		case Action::Shoot: player.trigger = true; break;
 		case Action::Reload:
 			if (!personal) player.reloadRequested = true;

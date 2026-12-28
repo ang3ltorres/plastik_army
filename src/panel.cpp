@@ -253,6 +253,11 @@ void Game::DrawMission(const DrawContext& context)
 Vec3 Game::OrderTarget(const SquadMember& unit) const
 {
 	if (auto goal = unit.ServiceGoal()) return *goal;
+	if (unit.breach.barrier>=0)
+	{
+		const auto& obstacle = mission.buildings[unsigned(unit.breach.barrier)];
+		if (mission.Spotted(mission.Side(),obstacle)) return obstacle.point;
+	}
 	if (unit.boardGoal && !unit.tank && !unit.order.hold) return *unit.boardGoal;
 	if (unit.order.repair>=0) return mission.buildings[unsigned(unit.order.repair)].point;
 	if (unit.work) return mission.projects.at(unit.work).point;
@@ -400,7 +405,7 @@ void Game::DrawPanel(const DrawContext& context)
 			const auto p = strategy.Project(start,width), goal = strategy.Project(destination,width);
 			const float length = std::hypot(goal.x-p.x,goal.y-p.y);
 			if (length<=12) continue;
-			const bool attack = u.order.focus>=0 || u.order.structure>=0;
+			const bool attack = u.order.focus>=0 || u.order.structure>=0 || u.breach.barrier>=0;
 			const float angle = std::atan2(goal.y-p.y,goal.x-p.x);
 			constexpr Color medical{118,250,255};
 			const Color line = u.clinicGoal ? medical : u.ammoGoal ? gold : attack ? Color{255,109,56,145} : Color{205,255,203,140};
@@ -517,13 +522,14 @@ void Game::DrawPanel(const DrawContext& context)
 		}
 		for (const auto& scrap : map.deposits)
 			marker(scrap.scrapId,scrap.origin,scrap.worth,scrap.kind);
-		int selected = 0, rearming = 0, wounded = 0, fighters = 0;
+		int selected = 0, rearming = 0, wounded = 0, breaching = 0, fighters = 0;
 		for (const auto& u : units)
 		{
 			if (!u.Alive() || u.Passenger()) continue;
 			if (!u.tank || u.tank->Combat()) ++fighters;
 			if (u.selected && u.clinicGoal) ++wounded;
 			else if (u.selected && u.ammoGoal) ++rearming;
+			else if (u.selected && u.breach.barrier>=0) ++breaching;
 			const int current = u.tank ? u.tank->armor : u.Actor().health;
 			const int maximum = u.tank ? u.tank->spec.armor : u.Actor().MaxHealth();
 			const bool damaged = current<maximum;
@@ -673,6 +679,11 @@ void Game::DrawPanel(const DrawContext& context)
 			{
 				std::snprintf(buf,sizeof buf,"%d selected   /   %d seeking medical care   /   Orders resume at full health",selected,wounded);
 				text(mid,539,buf,{118,250,255});
+			}
+			else if (breaching && !preview)
+			{
+				std::snprintf(buf,sizeof buf,"%d selected   /   %d breaking through   /   Orders resume once clear",selected,breaching);
+				text(mid,539,buf,amber);
 			}
 			else if (rearming && !preview)
 			{
@@ -918,7 +929,7 @@ void Game::DrawPanel(const DrawContext& context)
 				text(mid,525,buf,colors[unsigned(nearest)]);
 			}
 		}
-		if (!vehicle && !player.defense && Spec(player.equipped_weapon).gravity && (player.buttons&Player::Aim))
+		if (!vehicle && !player.defense && !player.swing.Busy() && Spec(player.equipped_weapon).gravity && (player.buttons&Player::Aim))
 		{
 			const auto target = player.ArcTarget(m);
 			const auto eye = player.View(1).eye;
@@ -1017,6 +1028,13 @@ void Game::DrawPanel(const DrawContext& context)
 		}
 		else if (!vehicle || (HasGunControl() && x>=4 && x<=width-4 && y>=62 && y<=565))
 		{
+			if (!vehicle && !defense && player.swing.hit && player.swing.age<Swing::contact+8)
+			{
+				const float gap = 6+.8f*float(player.swing.age-Swing::contact);
+				for (float dx : {-1.f,1.f}) for (float dy : {-1.f,1.f})
+					for (float step=0;step<5;step+=1)
+						rect(x+dx*(gap+step)-1,y+dy*(gap+step)-1,2,2,gold);
+			}
 			rect(x-4,y-2,9,5,ink); rect(x-2,y-4,5,9,ink);
 			rect(x-3,y-1,7,2,paper); rect(x,y-3,2,7,paper);
 		}
@@ -1081,11 +1099,11 @@ void Game::DrawPanel(const DrawContext& context)
 			driverOnly && !vehicle->Airborne() ? "W/S drive   A/D turn   E dismount   Tab command" :
 			vehicle ? (vehicle->Airborne() ? "WASD fly   Right sight   Space climb   Ctrl land   E exit" :
 			"W/S drive    A/D turn    Right sight    E dismount    Tab command") :
-			Spec(player.equipped_weapon).gravity ? "Right aim at landing point   Left launch   R reload   Tab command" :
-			player.rank==Rank::Radio ? "1 Paratroopers   2 Glass   3 Bombs   0 Cancel   Tab command" :
-			player.rank==Rank::Sweeper ? "Detect within 21 m   Approach within 7 m to disarm   Tab command" :
-			player.rank==Rank::Sarge ? "9 pistol   1-8 weapons   Shift run   R reload   E board   Tab command" :
-			"Shift run   R reload   Right aim   E board   Tab command");
+			Spec(player.equipped_weapon).gravity ? "Right aim   Left launch   V melee   R reload   Tab command" :
+			player.rank==Rank::Radio ? "1 Paras   2 Glass   3 Bombs   0 Cancel   V melee   Tab command" :
+			player.rank==Rank::Sweeper ? "Detect 21 m   Disarm 7 m   V melee   Tab command" :
+			player.rank==Rank::Sarge ? "1-9 weapons   V melee   Shift run   R reload   E board   Tab command" :
+			"Shift run   V melee   R reload   Right aim   E board   Tab command");
 	}
 	rect(0,0,width,57,ink);
 	const int elapsed = m.ticks/60;

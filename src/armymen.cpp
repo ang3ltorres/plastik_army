@@ -355,7 +355,7 @@ bool ArmyMen::TrySetMotion(Motion next)
 void ArmyMen::Equip(Weapon weapon)
 {
 	// This is also the authority for replayed LAN and passenger orders.
-	if (rank!=Rank::Sarge || unsigned(weapon)>=std::size(arsenal) || weapon==equipped_weapon || reload>0) return;
+	if (rank!=Rank::Sarge || unsigned(weapon)>=std::size(arsenal) || weapon==equipped_weapon || reload>0 || swing.Busy()) return;
 	inventory[unsigned(equipped_weapon)] = {rounds,magazines};
 	const auto ammo = inventory[unsigned(weapon)];
 	equipped_weapon = weapon;
@@ -365,7 +365,7 @@ void ArmyMen::Equip(Weapon weapon)
 
 void ArmyMen::Reload()
 {
-	if (!health || equipped_weapon == Weapon::None || rounds == Spec(equipped_weapon).capacity || !magazines || reload > 0) return;
+	if (!health || swing.Busy() || equipped_weapon == Weapon::None || rounds == Spec(equipped_weapon).capacity || !magazines || reload > 0) return;
 	// A partial magazine is discarded as soon as the reload starts.
 	rounds = 0;
 	--magazines;
@@ -382,6 +382,7 @@ void ArmyMen::Kill()
 {
 	if (!health) return;
 	health = 0;
+	swing = {};
 	fallen = character.feet();
 	jump_requested = false;
 	character.set_external_position(spawn - simplegl::Vec3{0,100,0});
@@ -390,6 +391,7 @@ void ArmyMen::Kill()
 void ArmyMen::ResetAt(simplegl::Vec3 point, double now)
 {
 	spawn = point;
+	swing = {};
 	glue = {};
 	health = MaxHealth();
 	inventory = {};
@@ -410,7 +412,7 @@ void ArmyMen::ResetAt(simplegl::Vec3 point, double now)
 void ArmyMen::Tick(float seconds)
 {
 	glue.Step();
-	if (reload > 0 && (reload -= seconds) <= 0)
+	if (reload > 0 && !swing.Busy() && (reload -= seconds) <= 0)
 	{
 		reload = 0;
 		rounds = Spec(equipped_weapon).capacity;
@@ -464,7 +466,7 @@ std::optional<Shot> ArmyMen::Launch(simplegl::Vec3 eye, simplegl::Vec3 aim, bool
 std::optional<Shot> ArmyMen::FireRifle(simplegl::Vec3 eye, simplegl::Vec3 aim,
 	bool aiming, std::minstd_rand& random, bool solveArc)
 {
-	if (!health || glue.Stuck() || equipped_weapon == Weapon::None || reload > 0 || !rounds || cooldown > 0.0001f)
+	if (!health || glue.Stuck() || swing.Busy() || equipped_weapon == Weapon::None || reload > 0 || !rounds || cooldown > 0.0001f)
 		return {};
 	// Sample a disk around the sight line. Prior shots lift the next round.
 	const float movement = motion == Motion::Running ? 3.f : motion == Motion::Walking ? 1.6f : 1.f;
@@ -583,7 +585,7 @@ bool Marksman::Active() const
 // simulation randomness, even on a shared team.
 void Marksman::Respond(double now)
 {
-	if (!Active() || facility>=0 || motion!=Motion::Standing || brain.aiming ||
+	if (!Active() || swing.Busy() || facility>=0 || motion!=Motion::Standing || brain.aiming ||
 		shotAge<3 || now-animation.aimChanged<1 || equipped_weapon!=Spec(rank).weapon) return;
 	const auto& replies = model.uniforms[unsigned(rank)].replies;
 	if (replies.empty()) return;
