@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plastik Army · Conquest command card</title>
+<style>
+* { box-sizing: border-box }
+body { margin: 0; background: #e7ebea; color: #132933; font: 14px/1.32 "Liberation Sans", Arial, sans-serif }
+main { background: #fff; margin: 18px auto; max-width: 816px; padding: 33px 36px }
+header, aside, footer { display: flex; align-items: center; gap: 22px }
+header { justify-content: space-between; border-top: 7px solid #112630; padding: 13px 0 }
+h1,h2,p,dl,dd { margin: 0 }
+h1 { font: 900 32px/1.1 "DejaVu Sans", sans-serif; letter-spacing: -1.1px }
+header strong, aside strong, h2, footer b { font: bold 13px/1.4 "Liberation Mono", monospace; letter-spacing: 1.2px; text-transform: uppercase }
+header strong, dt, h2 span, footer b { color: #156341 }
+header p { text-align: right; font-size: 15px }
+aside { background: #e4f2de; border-left: 5px solid #28774e; padding: 11px 14px }
+aside strong { flex: none }
+article { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px 26px; margin: 20px 0 }
+h2 { font-size: 16px; border-bottom: 2px solid #142931; padding-bottom: 4px }
+h2 span { margin-right: .7em; letter-spacing: 0 }
+dl { display: grid; grid-template-columns: max-content minmax(0,1fr) }
+dt, dd { padding: 4px 0; border-bottom: 1px solid #d8dfde }
+dt { font: bold 13px/1.42 "Liberation Mono", monospace; padding-right: 12px }
+section p { margin-top: 8px; font-size: 13.5px }
+aside:last-of-type { border-color: #b97609; background: #fcf2d9 }
+footer { border-top: 2px solid #122733; margin-top: 16px; padding-top: 10px; justify-content: space-between; gap: 5px; font-size: 13px }
+@media screen and (max-width: 760px) {
+  main { margin: 0; padding: 18px }
+  article { grid-template-columns: 1fr }
+  header, aside, footer { align-items: start; flex-direction: column; gap: 6px }
+  header p { text-align: left }
+}
+@page { size: letter; margin: 0 }
+@media print {
+  body { background: white; print-color-adjust: exact; -webkit-print-color-adjust: exact }
+  main { margin: 0 }
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div><strong>Conquest &nbsp; / &nbsp; Command card</strong><h1>PLASTIK ARMY</h1></div>
+  <p><b>Destroy the other three HQs.</b><br>Keep guards at home when you lead a raid.</p>
+</header>
+<aside>
+  <strong>First orders</strong>
+  <p>Press <b>Ctrl + H</b> and train a bulldozer. Use <b>7</b> then <b>N</b> to build a barracks. Train a Grunt there and upgrade HQ. Try <b>7</b> then <b>I</b> for a guard tower. In solo play <b>F12</b> toggles tips.</p>
+</aside>
+<article>
+<section>
+  <h2><span>01</span>Command view</h2>
+  <dl>
+    <dt>WASD</dt><dd>Pan. Right drag also works.</dd>
+    <dt>Middle drag</dt><dd>Orbit. Use the wheel to zoom.</dd>
+    <dt>Left drag</dt><dd>Box select. Shift adds units.</dd>
+    <dt>Ctrl + click</dt><dd>Pick the same type on screen.</dd>
+    <dt>Q</dt><dd>Select combat troops. Repeat to cycle.</dd>
+    <dt>Space</dt><dd>Frame the selection.</dd>
+    <dt>F2 / F4</dt><dd>Visit attacks / toggle minimap.</dd>
+  </dl>
+  <p>Save a squad with <b>Ctrl + 1–9</b>. Tap its number once to recall it, twice to find it. In debug mode use <b>F7 / F8</b> for attacks and the minimap.</p>
+</section>
+<section>
+  <h2><span>02</span>Squad orders</h2>
+  <dl>
+    <dt>Right click</dt><dd>Move, attack or escort an ally.</dd>
+    <dt>F then right click</dt><dd>Fight on the way to a point.</dd>
+    <dt>Shift + right click</dt><dd>Add up to eight stops.</dd>
+    <dt>P then right click</dt><dd>Patrol between two points.</dd>
+    <dt>H</dt><dd>Stop here and cancel the route.</dd>
+    <dt>C</dt><dd>Take control of Sarge.</dd>
+    <dt>Tab</dt><dd>Take control or return to command.</dd>
+  </dl>
+  <p><b>Lead the starting pair.</b> Press 1, then C. Once on foot, press Q to call them over. Aim at the road and press F to send them ahead.</p>
+</section>
+<section>
+  <h2><span>03</span>Base and production</h2>
+  <dl>
+    <dt>Ctrl + H</dt><dd>Select HQ and return home.</dd>
+    <dt>Ctrl + N</dt><dd>Select every finished barracks.</dd>
+    <dt>Ctrl + V / Y</dt><dd>Select all garages / all airfields.</dd>
+    <dt>Shift + click</dt><dd>Order one per eligible factory.</dd>
+    <dt>Right click</dt><dd>Cancel a card or set a rally on the map.</dd>
+    <dt>7 / 8</dt><dd>Select dozers / trucks.</dd>
+    <dt>R</dt><dd>Rotate a blueprint before placing it.</dd>
+    <dt>J</dt><dd>Return selected trucks to auto haul.</dd>
+  </dl>
+  <p>Press <b>Ctrl + N</b>, then <b>Ctrl + Shift + Y</b> to combine production lines. Right-click a friendly soldier to send reinforcements after a moving squad.</p>
+  <p>Keep a depot open. Trucks haul <b>PLASTIK</b> from toys and wrecks. Batteries and electronics supply <b>energy</b>.</p>
+</section>
+<section>
+  <h2><span>04</span>On the ground</h2>
+  <dl>
+    <dt>WASD / Shift</dt><dd>Move / sprint.</dd>
+    <dt>C / Z / Space</dt><dd>Crouch / go prone / jump.</dd>
+    <dt>Mouse</dt><dd>Left fires. Hold right to aim.</dd>
+    <dt>V / R</dt><dd>Melee / reload. You lose rounds left in the current magazine.</dd>
+    <dt>E</dt><dd>Board or leave a grounded vehicle.</dd>
+    <dt>Alt + 1–9</dt><dd>Recall a squad while in direct control.</dd>
+    <dt>Q / H</dt><dd>Call followers / hold their positions.</dd>
+    <dt>F</dt><dd>Advance to a visible point ≤ 140 m.</dd>
+  </dl>
+  <p><b>Sarge</b> can change weapons with 1–9. Other soldiers stay with their assigned kit. Melee can break wire posts when you run dry.</p>
+  <p><b>Aircraft</b> climb with Space and descend with left Ctrl. A solo driver controls the gun until a gunner boards.</p>
+</section>
+</article>
+<aside>
+  <strong>Field kits</strong>
+  <p>Watch for the first pair after <b>90 seconds</b>. Send infantry or a crewed ground vehicle within <b>3.5 m</b>. Clear rivals from the circle for a team heal, faster movement or faster fire.</p>
+</aside>
+<footer>
+  <span><b>F9 / F10</b> &nbsp; Save / load solo</span>
+  <span><b>F11</b> &nbsp; Fullscreen</span>
+  <span><b>Esc</b> &nbsp; Menu. LAN keeps running.</span>
+</footer>
+</main>
+</body>
+</html>

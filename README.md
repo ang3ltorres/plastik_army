@@ -2,7 +2,7 @@
 
 A Linux RTS/FPS prototype set in a miniature backyard. Lead an army in **Conquest** on **King of the Hill**, **A Hose Too Far** or **Test Range**. Jump into a soldier or vehicle while your other orders keep running.
 
-See the [upgrade, resource and price guide](docs/ECONOMY.md) and [how commanders plan a match](AI.md).
+Open the [one-page command card](docs/COMMAND_CARD.html) in a browser to read or print the controls. See the [upgrade and price guide](docs/ECONOMY.md) and [how commanders plan a match](AI.md).
 
 ## Launch
 
