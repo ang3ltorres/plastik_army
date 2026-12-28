@@ -343,6 +343,29 @@ static bool NeedsCapacity(const Force& army, const ArmyReport& report, const Str
 	return spare>=Cost(type)+price*idle+(facility==Facility::Barracks ? 150 : 220);
 }
 
+// Count gaps in the watch around this base. Sample map bounds and our
+// own sight only. Hidden units and deposits must not influence this order.
+bool NeedsRadar(const Mission& m, unsigned side, Vec3 center, int spare)
+{
+	if (spare<Cost(Structure::Radar)+Spec(Rank::Grunt).price || m.commanders[side].watch.Holding(m.ticks))
+		return false;
+	const auto nearby = [&](Vec3 p) { return GroundDistance(center,p)<Building::radarSight*.8f; };
+	for (const auto& b : m.buildings)
+		if (b.type==Structure::Radar && b.Ready() && unsigned(b.side)==side && nearby(b.point)) return false;
+	for (const auto& [id,job] : m.projects)
+		if (job.type==Structure::Radar && job.side==side && nearby(job.point)) return false;
+
+	// Eight compass points at 90% of the range. Look for a useful sector
+	// beyond ordinary towers, ignoring the part outside the battlefield.
+	int gaps = 0;
+	for (unsigned i=0;i<8;++i)
+	{
+		const auto p = center+WallGrid::Direction(i)*(.9f*Building::radarSight);
+		if (m.map.yard.Contains(p) && !m.vision[side].Visible(p)) ++gaps;
+	}
+	return gaps>=2;
+}
+
 static bool Develop(Mission& m, unsigned side, const ArmyReport& report, const Strategy& plan, int age, int spare)
 {
 	const auto skill = m.difficulty;
@@ -375,6 +398,23 @@ static bool Develop(Mission& m, unsigned side, const ArmyReport& report, const S
 		const unsigned first = unsigned(right.danger>left.danger);
 		for (unsigned flank : {first,1-first})
 			if (report.flanks[flank].tower && CoverFlank(m,side,flank,Structure::Tower,spare,report.invaders>0)) return true;
+	}
+
+	// Place an unarmed lookout behind a finished gun. Wait for income,
+	// a garrison and a reserve so it never replaces the opening defense.
+	if (towers && !report.AtHome(Structure::Radar) && !report.invaders && report.defenders &&
+		report.fighters>=5 && report.trucks && age>=std::max(85,plan.advance*2/3) &&
+		m.armies[side].depotsBuilt && NeedsRadar(m,side,m.map.Home(side),spare))
+	{
+		const auto home = m.map.Home(side);
+		const auto forward = m.map.Facing(side,0);
+		for (const auto& gun : m.buildings)
+		{
+			if (gun.type!=Structure::Tower || unsigned(gun.side)!=side || !gun.Ready() ||
+				GroundDistance(gun.point,home)>75) continue;
+			const auto offset = gun.point-home;
+			if (Place(m,side,Structure::Radar,dot(offset,Front(forward+1)),dot(offset,Front(forward))-12)) return true;
+		}
 	}
 
 	// Surplus income funds more parallel lines without crowding out their

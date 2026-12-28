@@ -90,6 +90,11 @@ void BuildingModel::LoadMachine(Renderer3D& renderer, const std::string& path)
 		// breakup and can desync the next wreck's salvage across peers.
 		if (structure==Structure::Airfield &&
 			(islands!=5 || asset.joints[2]!="Dish" || asset.joints[4]!="Feed")) invalid();
+		if (structure==Structure::Radar)
+		{
+			if (islands!=4 || asset.joints[0]!="Tower" || asset.joints[1]!="Dish" || asset.joints[3]!="Feed") invalid();
+			platform = bounds[0]; // The spinning dish overhangs the foot.
+		}
 		if (structure==Structure::Depot)
 		{
 			if (islands<=melt || asset.joints[nozzle]!="Nozzle" || asset.joints[melt]!="Melt") invalid();

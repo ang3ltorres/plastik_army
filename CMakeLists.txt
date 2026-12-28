@@ -114,7 +114,7 @@ set(models
     tank.glb bulldozer.glb dumptruck.glb medic.glb huey.glb plane.glb jeep.glb
     halftrack.glb dumdum.glb
     clinic.glb ammo_tent.glb wall.glb door.glb hq.glb turret.glb pillbox.glb
-    guard_tower.glb generator.glb barracks.glb garage.glb airfield.glb upgrades.glb
+    guard_tower.glb radar.glb generator.glb barracks.glb garage.glb airfield.glb upgrades.glb
     ordnance.glb mine.glb salvage.glb)
 list(TRANSFORM models PREPEND "models/")
 set(game_assets ${models}

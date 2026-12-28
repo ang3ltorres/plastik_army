@@ -124,6 +124,9 @@ static void SurveyOutpost(Mission& m, unsigned index, const ArmyReport& report,
 		!report.remote[unsigned(Structure::Barracks)] && m.armies[side].HasSlot())
 		propose(Structure::Barracks,4);
 	if (!supply && report.AtHome(Structure::AmmoTent) && traffic>=3) propose(Structure::AmmoTent,3);
+	// A working forward ramp can watch the haul road beyond home sight.
+	if (active && depot.delivered>=2*Tank::capacity && NeedsRadar(m,side,at,spare))
+		propose(Structure::Radar,3);
 	if (active || traffic>=2) propose(Structure::Wall,2);
 	if (!pillbox && (depot.health<depot.MaxHealth() || tower->health<tower->MaxHealth()))
 		propose(Structure::Pillbox,1);

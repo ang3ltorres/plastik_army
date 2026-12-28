@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 
 using simplegl::Color;
 using simplegl::Vec2;
@@ -24,7 +25,8 @@ Minimap::Minimap(simplegl::Renderer& renderer, simplegl::Renderer3D& scene, cons
 
 bool Game::ChartVisible() const
 {
-	return minimap.enabled && !debug.open && placement==Placement::None && mission.phase==Mission::Phase::Live;
+	return minimap.enabled && !debug.open && (placement==Placement::None || placement==Placement::Radar) &&
+		mission.phase==Mission::Phase::Live;
 }
 
 void Game::ChartPan(Vec2 p)
@@ -89,7 +91,7 @@ void Game::ChartOrder(Vec2 cursor)
 	else OrderAt(point,-1,-1,true);
 }
 
-void Game::DrawMinimap(bool collecting)
+void Game::DrawMinimap(bool collecting, std::optional<Vec3> radar)
 {
 	constexpr auto x = Minimap::left, y = Minimap::top, d = Minimap::size;
 	const auto plot = [&](Vec3 point) { return minimap.Plot(point); };
@@ -113,6 +115,19 @@ void Game::DrawMinimap(bool collecting)
 		renderer.draw_region(fogLayer.mask,{FogLayer::border,FogLayer::border,n,n},{x*s,y*s,d*s,d*s},{.tint=FogLayer::dark});
 	}
 	renderer.set_clip(simplegl::PixelRect{int(x*s),int(y*s),int(d*s),int(d*s)});
+	// A flat world-space ring would cut through hills. Draw only the
+	// outline over the clipped chart so placement never reveals terrain.
+	if (radar)
+	{
+		const auto center = plot(*radar);
+		const float radius = Building::radarSight*minimap.scale;
+		constexpr int dots = 64;
+		for (int i=0;i<dots;++i)
+		{
+			const float angle = float(i)*(2*std::numbers::pi_v<float>/dots);
+			rect(center.x+radius*std::cos(angle)-.85f,center.y+radius*std::sin(angle)-.85f,1.7f,1.7f,{113,238,244});
+		}
+	}
 	if (sight && collecting)
 	{
 		// A hollow pin is a place to check, never a live stock report.

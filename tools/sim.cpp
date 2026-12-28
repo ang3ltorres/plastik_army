@@ -2096,6 +2096,7 @@ static void PrintArmy(const Mission& m, unsigned side, bool csv, std::vector<Dep
 	assert(army.plastik>=0 && army.strength<=Mission::teamSize);
 	unsigned lines[4]{}, upgrades[4]{};
 	int delivered = 0, outposts = 0, remote = 0;
+	int radars = 0, forwardRadars = 0;
 	int fieldGuns = 0, fieldLines = 0, training = 0, supplies = 0;
 	FieldCoverage coverage;
 	if (csv) samples.resize(m.buildings.size());
@@ -2134,9 +2135,11 @@ static void PrintArmy(const Mission& m, unsigned side, bool csv, std::vector<Dep
 		if (forward(b.point))
 		{
 			if (csv && b.type==Structure::Depot) coverage.Observe(m,b,samples[i]);
+			forwardRadars += b.type==Structure::Radar;
 			fieldGuns += b.type==Structure::Tower;
 			supplies += b.type==Structure::AmmoTent;
 		}
+		radars += b.type==Structure::Radar;
 		defenses += Defense(b.type)!=nullptr;
 		walls += b.type==Structure::Wall;
 		doors += b.type==Structure::Door;
@@ -2157,13 +2160,14 @@ static void PrintArmy(const Mission& m, unsigned side, bool csv, std::vector<Dep
 	{
 		const auto& bot = m.commanders[side];
 		std::printf("%d,%u,%d,%d,%d,%d,%d,%d,%d,%d,%u,%u,%u,%u,%u,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,"
-			"%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",
+			"%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n",
 			m.ticks,side,army.eliminated,army.strength,army.trained,army.plastik,army.delivered,army.trips,army.kills,health,
 			lines[0],upgrades[0],lines[1],upgrades[1],lines[2],busy,defenses,trucks,halftracks,robots,scorch,aircraft,walls,doors,
 			army.depotsBuilt,army.builders,army.recycled,bot.raid.units.Count(),bot.raid.start,outposts,remote,
 			bot.raid.units ? bot.rally.road : -1,int(bot.rally.Active(m.ticks)),int(bot.watch.Holding(m.ticks)),
 			fieldGuns,fieldLines,training,supplies,
-			coverage.working,coverage.armed,coverage.walled,coverage.staffed,coverage.combined,bot.raid.strikers.Count());
+			coverage.working,coverage.armed,coverage.walled,coverage.staffed,coverage.combined,bot.raid.strikers.Count(),
+			radars,forwardRadars);
 		return;
 	}
 	std::printf("  team %u%s  units %d  trained %d  PLASTIK %d  trips %d  KO %d  HQ %d  "
@@ -2322,7 +2326,7 @@ int main(int argc, char** argv)
 		"garages,super_garages,airfields,busy,defenses,trucks,halftracks,dumdums,scorch,aircraft,walls,doors,"
 		"depots,dozers,recycled,attackers,enemy,outposts,remote,road,regroup,guard,"
 		"outpost_guards,forward_lines,forward_training,forward_supply,"
-		"working_posts,armed_posts,walled_posts,staffed_posts,combined_posts,strikers");
+		"working_posts,armed_posts,walled_posts,staffed_posts,combined_posts,strikers,radars,forward_radars");
 	else std::printf("Simulating %s\n",difficulties[difficulty]);
 	// A laboratory cutoff exposes stalemates without ever declaring a winner.
 	const int minutes = argc>5 ? std::clamp(std::atoi(argv[5]),1,240) : 40;

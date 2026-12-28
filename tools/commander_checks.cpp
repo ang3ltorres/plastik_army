@@ -247,6 +247,11 @@ static void ForwardBase(Game& game, bool wrecks)
 	// Resupply the deployed squad before buying cover. Leave money for
 	// another Grunt and prove a loaded truck can still finish the circuit.
 	construct(Structure::AmmoTent);
+	// Two loads justify a lookout. Its sight must not disrupt the next
+	// wall, another delivery, or trigger a duplicate radar order.
+	assert(NeedsRadar(m,0,center,300));
+	construct(Structure::Radar);
+	assert(!NeedsRadar(m,0,center,300));
 	const int funds = army.plastik;
 	assert(!expand(Spec(Rank::Grunt).price+2*Cost(Structure::Wall)));
 	assert(expand(300) && m.projects.size()==1 && !backup.work);

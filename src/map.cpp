@@ -110,6 +110,7 @@ Map::Map(simplegl::Renderer3D& renderer, const AssetPaths& assets, Battlefield l
 	LoadWalls(renderer,assets.models+"wall.glb");
 	LoadDoor(renderer,assets.models+"door.glb");
 	load(Structure::Tower,"guard_tower.glb");
+	load(Structure::Radar,"radar.glb");
 	load(Structure::Pillbox,"pillbox.glb");
 	load(Structure::Turret,"turret.glb");
 	load(Structure::Depot,"generator.glb");

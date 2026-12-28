@@ -21,7 +21,7 @@ static void FogGrid(Game& game)
 	Vision probe;
 	probe.Initialize(200);
 	std::vector<std::uint64_t> expected(probe.current.size());
-	for (const int r : {0,10,57,65,73,81,89,115}) for (int x=0;x<=400;++x)
+	for (const int r : {0,10,57,65,73,81,89,115,Building::radarSight}) for (int x=0;x<=400;++x)
 	{
 		const int z = (x*127)%401;
 		probe.Reveal({float(x-200),0,float(z-200)},r);
@@ -277,7 +277,7 @@ static void Intelligence(Game& game)
 		const auto size = renderer.framebuffer_size();
 		std::vector<simplegl::Color> pixels(std::size_t(size.width)*size.height);
 		renderer.begin({0,0,0});
-		game.DrawMinimap(collecting);
+		game.DrawMinimap(collecting,{});
 		renderer.read_pixels(pixels);
 		renderer.end();
 		return pixels;

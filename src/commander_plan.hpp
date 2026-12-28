@@ -103,6 +103,7 @@ bool ShieldHeadquarters(Mission& m, unsigned side, int spare);
 bool Fortify(Mission& m, const Building& gun, int spare, bool underAttack,
 	std::optional<UnitMask> crew = {});
 bool ExpandSupply(Mission& m, unsigned side, const ArmyReport& report);
+bool NeedsRadar(const Mission& m, unsigned side, simplegl::Vec3 center, int spare);
 bool DevelopOutpost(Mission& m, unsigned side, const ArmyReport& report, int spare);
 bool RecoverBudget(Mission& m, unsigned side, int need, int slots, bool releaseSites = false);
 bool RestoreExit(Mission& m, unsigned side, const ArmyReport& report, ExitPlan& exit);

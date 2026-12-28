@@ -24,6 +24,7 @@ inline int Cost(Structure type)
 {
 	if (type==Structure::HQ) return 75;
 	if (type==Structure::AmmoTent) return 35;
+	if (type==Structure::Radar) return 65;
 	if (type==Structure::Wall) return 12;
 	if (type==Structure::Door) return 24; // Retrofit price, in addition to the three walls.
 	if (const auto* gun = Defense(type)) return gun->price;
@@ -38,6 +39,7 @@ constexpr int Cells(Structure type)
 {
 	switch (type)
 	{
+	case Structure::Radar:
 	case Structure::AmmoTent:
 	case Structure::Door: // Each of its three original cells stays reserved.
 	case Structure::Wall: return 1;
@@ -70,6 +72,7 @@ struct Passage
 
 struct Building
 {
+	static constexpr int radarSight = 125;
 	simplegl::Vec3 point;
 	int side;
 	Structure type;
@@ -106,6 +109,7 @@ struct Building
 	bool Production() const { return type>=Structure::Garage; }
 	int MaxHealth() const
 	{
+		if (type==Structure::Radar) return 50;
 		if (type==Structure::Wall) return 32;
 		if (type==Structure::Door) return 120;
 		if (const auto* spec = Defense(type)) return spec->health;
@@ -113,6 +117,7 @@ struct Building
 	}
 	float Radius() const
 	{
+		if (type==Structure::Radar) return 1.26f;
 		if (type==Structure::Wall) return 2.04f;
 		if (type==Structure::Door) return Door::span*Door::Stretch(facing);
 		if (type==Structure::Clinic) return 3.3f;
@@ -122,6 +127,7 @@ struct Building
 	float TrackRadius() const { return Radius()+.9f+4; }
 	float Height() const
 	{
+		if (type==Structure::Radar) return 8.25f;
 		if (type==Structure::Clinic) return 3.6f;
 		if (type==Structure::AmmoTent) return 2.5f;
 		if (type==Structure::Wall) return WallLayout::height;

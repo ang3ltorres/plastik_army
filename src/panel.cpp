@@ -245,7 +245,8 @@ void Game::DrawPanel(const DrawContext& context)
 	const auto& player = m.Local();
 	// Only the commanded army supplies unit overlays, even in LAN games.
 	const auto units = std::span(m.roster).subspan(unsigned(First()),m.Observing() ? 0 : Mission::teamSize);
-	const bool placing = m.Strategic() && m.phase==Phase::Live && mouse.y>=57 && mouse.y<536 &&
+	const bool onChart = ChartVisible() && Minimap::Contains(mouse);
+	const bool placing = !onChart && m.Strategic() && m.phase==Phase::Live && mouse.y>=57 && mouse.y<536 &&
 		(placement!=Placement::None || (debug.Building() && !debug.Contains(mouse)));
 	const auto plan = placing ? PlacementPlan(Unproject(mouse)) : Construction{};
 	const auto type = plan.type;
@@ -260,12 +261,14 @@ void Game::DrawPanel(const DrawContext& context)
 	const bool valid = preview && (debug.Building() ? !reason : m.Build(plan,true));
 	const bool anchor = preview && type==Structure::Wall && !plan.sections && m.PlannedWalls().Friendly(plan.point,plan.side);
 	const Color previewColor = anchor ? gold : valid ? Color{82,255,102} : Color{255,55,38};
+	std::optional<Vec3> radar;
 	if (m.Strategic() && (preview || selectedBuilding))
 	{
-		const auto* spec = Defense(preview ? type : m.buildings[*selectedBuilding].type);
-		if (spec)
+		const auto kind = preview ? type : m.buildings[*selectedBuilding].type;
+		const auto center = preview ? plan.point : m.buildings[*selectedBuilding].point;
+		if (kind==Structure::Radar) radar = center;
+		if (const auto* spec = Defense(kind))
 		{
-			const auto center = preview ? plan.point : m.buildings[*selectedBuilding].point;
 			const float r = spec->range/ringRadius;
 			context.DrawMesh(map.ring,simplegl::translation(center)*simplegl::scaling({r,1,r}),preview ? previewColor : lime);
 		}
@@ -520,7 +523,7 @@ void Game::DrawPanel(const DrawContext& context)
 			rect(x,y,w,h,{100,240,165,42});
 			outline(x,y,w,h,lime);
 		}
-		if (ChartVisible() && !dragging) DrawMinimap(driver!=units.end());
+		if (ChartVisible() && !dragging) DrawMinimap(driver!=units.end(),radar);
 		rect(0,536,width,104,ink);
 		if (debug.open)
 		{
@@ -545,9 +548,11 @@ void Game::DrawPanel(const DrawContext& context)
 			else
 				std::snprintf(buf,sizeof buf,"%d selected   /   Q army   /   1-6 squads   /   7 build   /   8 trucks   /   C Sarge   /   Right click %s",
 					selected,patrolOrder ? "patrol" : "order");
-			if (driver!=units.end() && ChartVisible() && !dragging && Minimap::Contains(mouse))
+			if (placement==Placement::Radar && (onChart || minimap.dragging))
+				text(mid,539,"Radar   /   Drag map to look   /   Right click cancel",gold);
+			else if (driver!=units.end() && onChart && !dragging)
 				text(mid,539,"Right click to collect   /   Hollow gold pins are last known PLASTIK",gold);
-			else if (ChartVisible() && !dragging && (minimap.dragging || Minimap::Contains(mouse)))
+			else if (!dragging && (minimap.dragging || onChart))
 				text(mid,539,DebugAllowed() ? "Map   /   Drag to look   /   Right click order   /   F8 hide" : "Map   /   Drag to look   /   Right click order   /   Gold is PLASTIK   /   F4 hide",gold);
 			else if (placing && !preview)
 				text(mid,539,"Scout the whole footprint first   /   Right click to cancel",gold);
@@ -628,6 +633,11 @@ void Game::DrawPanel(const DrawContext& context)
 				text(mid,539,valid ? "Door   /   24 PLASTIK   /   Left fit   /   Shift queue   /   Friendly access only" :
 					"Door   /   Pick 3 straight friendly walls   /   24 PLASTIK   /   Right cancel",valid ? lime : gold);
 			}
+			else if (placement==Placement::Radar)
+			{
+				std::snprintf(buf,sizeof buf,"Radar   /   1x1   /   %d m sight   /   Left place   /   Shift queue   /   Right cancel",Building::radarSight);
+				text(mid,539,buf,gold);
+			}
 			else if (placement!=Placement::None)
 			{
 				const auto size = Cells(PlacementType());
@@ -653,6 +663,12 @@ void Game::DrawPanel(const DrawContext& context)
 						b.door->Open() ? "Open" : "Closed",b.health,b.MaxHealth());
 					text(mid,539,buf,gold);
 				}
+				else if (b.type==Structure::Radar)
+				{
+					std::snprintf(buf,sizeof buf,"Radar tower   /   %d m sight   /   Unarmed   /   HP %d of %d",
+						Building::radarSight,b.health,b.MaxHealth());
+					text(mid,539,buf,gold);
+				}
 				else if (b.type==Structure::AmmoTent)
 					text(mid,539,"Ammo tent   /   1 spare magazine every 0.5s   /   Friendly units inside the gold ring",gold);
 				else if (b.type==Structure::Clinic)
@@ -670,6 +686,13 @@ void Game::DrawPanel(const DrawContext& context)
 			const bool gun = selectedBuilding && Defense(m.buildings[*selectedBuilding].type);
 			const char* commands[]{gun ? "H   Auto fire" : "P   Patrol","Tab   Possess","7   Builders"};
 			const char* hints[]{gun ? "Clear focus" : "Right click","Double click","Train at HQ"};
+			if (selectedBuilding && !gun)
+			{
+				commands[0] = "Q   Army";
+				commands[1] = "8   Trucks";
+				hints[0] = "Select units";
+				hints[1] = "Select haulers";
+			}
 			const bool building = m.Builder(m.Side())!=nullptr;
 			const int count = ActionCount();
 			for (int i = 0; i < count; ++i)

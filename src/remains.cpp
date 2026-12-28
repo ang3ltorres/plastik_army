@@ -193,7 +193,7 @@ void BuildingModel::Load(Renderer3D& renderer, const std::string& path, Structur
 	if (type==Structure::Clinic || type==Structure::AmmoTent || type==Structure::Airfield)
 		marking = renderer.create_mesh(BuildingMark(type));
 	if (type==Structure::HQ || type==Structure::Garage || type==Structure::Barracks ||
-		type==Structure::Depot || type==Structure::Airfield || type==Structure::Turret)
+		type==Structure::Depot || type==Structure::Airfield || type==Structure::Radar || type==Structure::Turret)
 	{
 		LoadMachine(renderer,path);
 		if ((type==Structure::HQ && islands!=unsigned(HQPart::Count)) ||

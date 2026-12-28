@@ -5,7 +5,7 @@
 
 std::vector<unsigned> MeshIslands(const simplegl::MeshData& mesh);
 
-enum class Structure { Depot, Clinic, AmmoTent, Wall, Door, Turret, Tower, Pillbox, Garage, Airfield, Barracks, HQ };
+enum class Structure { Depot, Clinic, AmmoTent, Wall, Door, Turret, Tower, Pillbox, Radar, Garage, Airfield, Barracks, HQ };
 
 // Clockwise quarter-turns from east. Each army starts facing inward.
 constexpr simplegl::Vec3 Front(unsigned facing)

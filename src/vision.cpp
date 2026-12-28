@@ -198,6 +198,7 @@ void Mission::UpdateVision()
 		case Structure::Wall: case Structure::Door: range = 10; break;
 		case Structure::Depot: case Structure::Pillbox: range = 73; break;
 		case Structure::Turret: case Structure::Tower: range = 81; break;
+		case Structure::Radar: range = Building::radarSight; break;
 		default: break;
 		}
 		vision[unsigned(b.side)].Reveal(b.point,range);

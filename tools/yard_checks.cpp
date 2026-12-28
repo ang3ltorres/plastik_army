@@ -704,6 +704,75 @@ static void ClinicPulse(Game& game)
 	assert(soldier.health==8 && truck.armor==10);
 }
 
+static void Radar(Game& game)
+{
+	auto& m = game.mission;
+	auto& bank = m.armies[0].plastik;
+	Plastik ledger(m);
+	m.roster[3].tank->haul.automatic = false;
+	TrainBuilder(game);
+	game.strategy.center = {0,0,106};
+	game.strategy.zoom = game.strategy.targetZoom = 65;
+	game.strategy.Clamp();
+	const Vec3 site{-14,0,106};
+	constexpr auto type = Structure::Radar;
+	assert(Cost(type)==65 && Cells(type)==1 && !Defense(type));
+	const int budget = bank;
+	bank = 64;
+	assert(!m.Build(0,site,type) && m.projects.empty());
+	bank = budget;
+	assert(NeedsRadar(m,0,site,budget) && !NeedsRadar(m,0,site,65));
+
+	SDL_Event key{};
+	key.type = SDL_EVENT_KEY_DOWN;
+	key.key.scancode = SDL_SCANCODE_K;
+	game.MissionEvent(key);
+	assert(game.placement==Game::Placement::Radar && game.PlacementType()==type);
+	game.placement = Game::Placement::None;
+	const auto* card = std::ranges::find(buildMenu,type,&BuildCard::type);
+	assert(card!=std::end(buildMenu));
+	const auto box = ActionBox(game.ActionCount(),int(card-buildMenu),game.Width());
+	int w,h;
+	SDL_GetWindowSize(game.window,&w,&h);
+	SDL_Event click{};
+	click.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+	click.button.button = SDL_BUTTON_LEFT;
+	click.button.x = (box.x+box.width/2)*float(w)/game.Width();
+	click.button.y = (box.y+box.height/2)*float(h)/640;
+	game.MissionEvent(click);
+	assert(game.placement==Game::Placement::Radar && game.ChartVisible());
+	game.mouse = game.Project(site);
+	game.Draw();
+	ClickAt(game,site);
+	assert(m.projects.size()==1 && bank==budget-65 && !NeedsRadar(m,0,site,budget));
+	const auto center = m.projects.begin()->second.point;
+	const auto edge = center+Vec3{0,0,-125};
+	const auto beyond = edge+Vec3{0,0,-1};
+	const auto& sight = m.vision[0];
+	assert(!sight.Visible(edge));
+	for (int i=0;i<1800 && !m.projects.empty();++i)
+	{
+		Step(game,1);
+		if (!m.projects.empty()) assert(!sight.Visible(edge));
+		ledger.Check(m);
+	}
+	const auto index = m.buildings.size()-1;
+	const auto& radar = m.buildings[index];
+	assert(radar.type==type && radar.Ready() && radar.health==50 && !radar.Production());
+	m.UpdateVision();
+	assert(sight.Visible(edge) && !sight.Visible(beyond) && !m.vision[1].Visible(edge));
+	assert(!NeedsRadar(m,0,site,budget));
+	game.selectedBuilding = index;
+	game.Draw();
+	m.DamageBuilding(index,49);
+	m.UpdateVision();
+	assert(sight.Visible(edge) && radar.health==1);
+	m.DamageBuilding(index,1);
+	m.UpdateVision();
+	assert(!sight.Visible(edge) && m.map.remains.back().partCount==4);
+	ledger.Check(m);
+}
+
 static void Tents(Game& game)
 {
 	auto& m = game.mission;
@@ -2378,6 +2447,10 @@ static void Machinery(Game& game)
 	// Five sections preserve the random launch sequence for later wrecks.
 	assert(m.map.structures[unsigned(Structure::Airfield)].islands==5);
 	assert(PoseDelta(radar[4],radar[2])<.001f && PoseDelta(radar[3],{})<.001f);
+	const auto sweep = pose(Structure::Radar,{.seconds=1.25f});
+	assert(sweep[1].values[0]<-.99f && PoseDelta(sweep[3],sweep[1])<.001f);
+	assert(PoseDelta(sweep[0],{})<.001f && PoseDelta(sweep[2],{})<.001f);
+	assert(PoseDelta(pose(Structure::Radar,{.seconds=2.5f})[1],{})<.001f);
 	const auto aa = pose(Structure::Turret,{.fire=.32f});
 	assert(aa[2].values[14]>.4f && aa[3].values[14]>.4f && PoseDelta(aa[1],{})<.001f);
 
@@ -4926,6 +4999,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="teams") DebugTeams(game);
 	else if (name=="boarding") AutoBoard(game);
 	else if (name=="clinic") ClinicPulse(game);
+	else if (name=="radar") Radar(game);
 	else if (name=="tents") Tents(game);
 	else if (name=="retreat") Retreat(game);
 	else if (name=="ammo") AmmoRuns(game);

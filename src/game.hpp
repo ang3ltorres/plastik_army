@@ -104,7 +104,7 @@ public:
 	bool ChartVisible() const;
 	void ChartPan(simplegl::Vec2 p);
 	void ChartOrder(simplegl::Vec2 p);
-	void DrawMinimap(bool collecting);
+	void DrawMinimap(bool collecting, std::optional<simplegl::Vec3> radar);
 	int First() const { return int(mission.Side())*Mission::teamSize; }
 	void SelectGroup(unsigned group, bool save);
 	enum class RepairMode { Off, On, Mixed };
@@ -140,7 +140,7 @@ public:
 	simplegl::Vec2 dragStart{}, mouse{};
 	StrategyCamera strategy;
 	CameraFlight flight;
-	enum class Placement { None, Depot, Clinic, AmmoTent, Wall, Door, Turret, Tower, Pillbox, Garage, Airfield, Barracks };
+	enum class Placement { None, Depot, Clinic, AmmoTent, Wall, Door, Turret, Tower, Pillbox, Radar, Garage, Airfield, Barracks };
 	int selectedProject{};
 	std::vector<const ProductionSite*> factories;
 	// Received building IDs are independent of the local player's selection.

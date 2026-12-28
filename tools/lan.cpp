@@ -604,6 +604,17 @@ int main(int argc,char** argv)
 		{
 			if (range)
 			{
+				// A remote player orders a real radar through the host. All
+				// eight peers must resolve the same structure ID and sight.
+				if (m.localSlot==2 && m.ticks==20)
+					game.Submit({Action::Train,int(VehicleKind::Bulldozer),int(m.armies[2].Headquarters().building)});
+				if (m.localSlot==2 && m.ticks==850)
+				{
+					game.SelectGroup(64,false);
+					const auto point = game.map.Home(2)+Front(game.map.Facing(2,0))*20;
+					assert(m.Build(2,point,Structure::Radar,true));
+					game.Submit({Action::Build,int(Structure::Radar),0,0,point.x,point.z});
+				}
 				if (m.ticks==120 && m.localSlot<4)
 				{
 					game.SelectGroup(1,false);
@@ -625,6 +636,9 @@ int main(int argc,char** argv)
 	if (range)
 	{
 		assert(game.map.yard.extent==400 && lan.seed==100);
+		const auto& radar = m.buildings.back();
+		assert(radar.side==2 && radar.type==Structure::Radar && radar.Ready());
+		assert(std::ranges::count(m.vision[2].previous,Building::radarSight,&Vision::Source::radius)==1);
 		for (auto i : probes) assert(m.roster[Mission::teamSize+i].order.commanded);
 		assert(!m.roster[Mission::teamSize+126].order.commanded && !m.roster[2*Mission::teamSize].order.commanded);
 		for (unsigned i=0;i<4;++i)

@@ -497,6 +497,7 @@ void Game::CommandAction(int button)
 	case 12: placement = Placement::Pillbox; break;
 	case 13: placement = Placement::Wall; break;
 	case 17: placement = Placement::Door; break;
+	case 18: placement = Placement::Radar; break;
 	case 10:
 		SelectGroup(64,false);
 		if (!mission.armies[mission.Side()].builders) mission.Notify("Select HQ and train a bulldozer");
@@ -703,6 +704,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 	case SDL_SCANCODE_E: CommandAction(15); break;
 	case SDL_SCANCODE_U: CommandAction(9); break;
 	case SDL_SCANCODE_I: CommandAction(11); break;
+	case SDL_SCANCODE_K: CommandAction(18); break;
 	case SDL_SCANCODE_O: CommandAction(12); break;
 	case SDL_SCANCODE_G: CommandAction(0); break;
 	case SDL_SCANCODE_P: CommandAction(4); break;
@@ -771,7 +773,11 @@ bool Game::MissionEvent(const SDL_Event& event)
 			minimap.dragging = true;
 			ChartPan(mouse);
 		}
-		else if (event.button.button==SDL_BUTTON_RIGHT && !spectating) ChartOrder(mouse);
+		else if (event.button.button==SDL_BUTTON_RIGHT && !spectating)
+		{
+			if (placement!=Placement::None) placement = Placement::None;
+			else ChartOrder(mouse);
+		}
 		return true;
 	}
 	if (event.button.button==SDL_BUTTON_MIDDLE)
@@ -904,7 +910,9 @@ bool Game::MissionEvent(const SDL_Event& event)
 		else
 		{
 			constexpr int actions[]{4,5,10};
-			if (!button && selectedBuilding && Defense(m.buildings[*selectedBuilding].type))
+			if (button<2 && selectedBuilding && !Defense(m.buildings[*selectedBuilding].type))
+				SelectGroup(button ? 256 : 0,false);
+			else if (!button && selectedBuilding && Defense(m.buildings[*selectedBuilding].type))
 				Submit({Action::FocusDefense,int(*selectedBuilding)});
 			else CommandAction(actions[button]);
 		}

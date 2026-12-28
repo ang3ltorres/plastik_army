@@ -103,7 +103,7 @@ static int RaidTarget(const Mission& m, unsigned side, Vec3 destination, Vec3 co
 		// Knock out the exposed guns and supply line before driving through
 		// them to reach HQ. Re-evaluate after every demolition.
 		const float priority = b.type==Structure::Depot ? 25.f : b.type==Structure::HQ ? 30.f :
-			Defense(b.type) ? 12.f : b.Production() ? 5.f : 0.f;
+			Defense(b.type) ? 12.f : b.type==Structure::Radar ? 8.f : b.Production() ? 5.f : 0.f;
 		const float score = GroundDistance(corner,b.point)-priority;
 		if (score<best) { best = score; target = int(i); }
 	}

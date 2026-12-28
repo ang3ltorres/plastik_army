@@ -142,9 +142,21 @@ def factories(art, output):
     # impulses of subsequent casualties and the locations of their salvage.
     rig = Machine('Platform Tower Dish Bearing Feed')
     rig.add(garage,{'Platform':[2]},stretch=np.array([.39,.04,.39])/.34)
-    rig.add(tower,{'Tower':[6],'Dish':[26],'Bearing':[0],'Feed':[42]},shells=True)
+    parts = {'Tower':[6],'Dish':[26],'Bearing':[0],'Feed':[42]}
+    rig.add(tower,parts,shells=True)
     rig.drive(tower,Dish='RADAR_DISH',Feed='RADAR_DISH')
     rig.save(output/'airfield.glb',.34)
+
+    # Stand the same radar on the ground without the airfield deck. Use
+    # the static foot as the origin so the dish keeps its authored pivot.
+    tower.components()
+    mast = tower.v[tower.group==6]
+    center = (mast.min(0)+mast.max(0))*.5
+    center[1] = mast[:,1].min()
+    rig = Machine('Tower Dish Bearing Feed',center)
+    rig.add(tower,parts,shells=True)
+    rig.drive(tower,Dish='RADAR_DISH',Feed='RADAR_DISH')
+    rig.save(output/'radar.glb',.39)
 
     # Fit the original stroke, overshoot and bounce to our taller vehicles.
     # Extend both guides to stay inside the pillars at full lift.
