@@ -311,11 +311,16 @@ static void ForwardBase(Game& game, bool wrecks, bool power)
 		m.map.Spill(game.session.level==Battlefield::Hose ? Vec3{12,0,144} : Vec3{96,0,94},Tank::capacity,{});
 		m.UpdateVision();
 	}
-	const int target = m.buildings[depot].Unloaded()+100;
-	m.Dispatch(0,1ULL<<3,0,-1);
-	for (int t=0;t<7200 && m.buildings[depot].Unloaded()<target;++t) step();
-	assert(m.buildings[depot].Unloaded()>=target);
-	if (power) assert(m.buildings[depot].deliveredEnergy>=target);
+	// Automatic hauling switches to PLASTIK above the energy reserve.
+	// Keep the battery order explicit and count only the requested load.
+	const auto received = [&] {
+		const auto& b = m.buildings[depot];
+		return power ? b.deliveredEnergy : b.delivered;
+	};
+	const int target = received()+100;
+	m.Dispatch(0,1ULL<<3,power ? 6 : 0,-1);
+	for (int t=0;t<7200 && received()<target;++t) step();
+	assert(received()>=target);
 	game.Draw();
 }
 

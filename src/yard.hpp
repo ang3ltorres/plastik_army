@@ -15,8 +15,6 @@
 
 namespace simplegl { struct GltfScene; }
 
-struct NavigationGrid;
-
 struct Obstacle
 {
 	simplegl::Vec3 center, half;
@@ -66,7 +64,6 @@ struct Yard
 	void LoadResources(simplegl::Renderer3D& renderer, const AssetPaths& assets, Battlefield level);
 	void AddColliders(simplegl::PhysicsWorld& physics);
 	void Draw(const DrawContext& context) const;
-	void Block(NavigationGrid& grid, float margin, unsigned char mask = 1) const;
 	simplegl::Vec3 Surface(simplegl::Vec3 p) const { return {p.x,field.height(p.x,p.z),p.z}; }
 
 	std::vector<Obstacle> scenery;

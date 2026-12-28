@@ -88,7 +88,7 @@ public:
 	std::vector<Remains> remains;
 	std::vector<MeshGroup> salvageGroups;
 	std::vector<Deposit> deposits;
-	std::vector<unsigned char> salvageBlocked;
+	std::vector<NavigationGrid::Mask> salvageBlocked;
 	std::vector<FlyingClump> clumps;
 	std::minstd_rand clumpRandom;
 	void StepClumps();
@@ -110,7 +110,8 @@ public:
 	SoldierModel soldier;
 	TankModel tank;
 	std::array<std::optional<TankModel>,std::size(fleet)-1> models;
-	float workerTurnRadius{};
+	std::array<float,std::size(fleet)> turningRadius{};
+	[[nodiscard]] NavigationGrid::Mask RoadMask(float clearance) const;
 	std::vector<std::unique_ptr<WorldEntity>> entities;
 
 	// Non-owning views into entities, grouped once when the map is populated.

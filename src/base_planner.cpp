@@ -127,7 +127,7 @@ static bool LeavesStockOpen(Mission& m, NavigationGrid& preview, const Building&
 	if (!lane) return true;
 	const auto proposed = DepotLane(preview,m.map.navigation,depot,yard);
 	if (!proposed || (lane->entry!=lane->exit && proposed->entry==proposed->exit)) return false;
-	const auto pass = WorkerAccess(Team(depot.side));
+	const auto pass = TruckAccess(Team(depot.side));
 	bool open = true;
 	ForEachPickup(m,unsigned(depot.side),[&](Pickup source) {
 		if (!open || source.Distance(depot.point)>68) return;

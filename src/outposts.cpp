@@ -80,7 +80,9 @@ static void SurveyOutpost(Mission& m, unsigned index, const ArmyReport& report,
 		}
 		if (u.tank && u.tank->Builder())
 		{
-			if (u.work || u.order.repair>=0 || u.pilot || u.clinicGoal || u.order.Yielding() || u.soldier->facility>=0) continue;
+			// An idle worker stepping aside for a recruit can take the
+			// next local job. Keep active construction exits protected.
+			if (u.work || u.order.repair>=0 || u.pilot || u.clinicGoal || u.order.clearing || u.soldier->facility>=0) continue;
 			if (range<trip) { trip = range; worker = i; }
 		}
 		else if (u.tank && u.tank->Collector())
@@ -104,7 +106,7 @@ static void SurveyOutpost(Mission& m, unsigned index, const ArmyReport& report,
 	int stock = 0;
 	ForEachPickup(m,side,[&](Pickup source) {
 		if (stock<500 && source.Distance(at)<68 &&
-			LoadingBay(m.tracks,lane->entry,source,WorkerAccess(Team(side)),int(90/m.tracks.step))) stock += source.amount;
+			LoadingBay(m.tracks,lane->entry,source,TruckAccess(Team(side)),int(90/m.tracks.step))) stock += source.amount;
 	});
 	if (stock<Tank::capacity && !line && !(tower && traffic>=3 && delivered>=300)) return;
 	const float value = float(std::min(stock,500)+std::min(delivered,300)+30*std::min(traffic,6))-trip;

@@ -55,7 +55,7 @@ static bool NearRival(const Mission& m, unsigned side, Vec3 point)
 static bool CanDeliver(const Mission& m, NavigationGrid& roads, const Building& depot,
 	Vec3 crew, int minimum)
 {
-	const auto pass = WorkerAccess(Team(depot.side));
+	const auto pass = TruckAccess(Team(depot.side));
 	roads.Block(depot.point,{},depot.TrackRadius());
 	roads.fields.clear();
 	const auto lane = DepotLane(roads,m.map.navigation,depot,crew);
@@ -82,7 +82,7 @@ static bool CanDeliver(const Mission& m, NavigationGrid& roads, const Building& 
 static bool BuildNear(Mission& m, unsigned side, SquadMember& crew, Vec3 center, int minimum)
 {
 	constexpr auto depot = Structure::Depot;
-	const auto pass = WorkerAccess(Team(side));
+	const auto pass = TruckAccess(Team(side));
 	const auto start = crew.Position();
 	const unsigned first = m.map.Facing(side,0);
 	auto& roads = RecoveryRoads(m,Team(side));
@@ -146,7 +146,7 @@ bool ExpandSupply(Mission& m, unsigned side, const ArmyReport& report)
 	// A large stain behind a wall looks abundant on the map. Count it
 	// only if a truck can get from a working ramp to a loading position.
 	// Cache the ramp once per depot and reuse its field across all pickups.
-	const auto pass = WorkerAccess(Team(side));
+	const auto pass = TruckAccess(Team(side));
 	const auto from = report.collector>=0 ? m.roster[unsigned(report.collector)].Position() : crew->Position();
 	std::vector<std::pair<Vec3,Vec3>> ramps;
 	for (const auto& b : m.buildings)

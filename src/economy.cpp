@@ -133,7 +133,7 @@ std::optional<DepotRoute> DepotLane(NavigationGrid& grid, const NavigationGrid& 
 {
 	const auto center = depot.point+Front(depot.facing)*4;
 	const auto right = Front(depot.facing+1);
-	const auto pass = WorkerAccess(Team(depot.side));
+	const auto pass = TruckAccess(Team(depot.side));
 	const auto& routes = grid.Distances(grid.Index(grid.NearestOpen(from,pass)),pass);
 	const auto gate = [&](float sign) -> std::optional<Vec3> {
 		// The truck grid includes the depot's own turning clearance.
@@ -196,6 +196,10 @@ static int NearestDepot(Mission& mission, const Tank& truck, bool manual, std::o
 NavigationGrid& RecoveryRoads(Mission& m, Team team)
 {
 	auto& roads = m.PreviewTracks();
+	// The threat check tests the actual segment, including its bends.
+	// Allow for the truck nose, the last half-cell and the distance at
+	// which the driver starts steering toward the next waypoint.
+	const auto margin = m.map.turningRadius[unsigned(VehicleKind::Truck)]+roads.step*.5f+1.5f;
 	const auto avoid = [&](Vec3 at, float radius) {
 		const Vec3 pad{radius,0,radius};
 		const int a = roads.Index(at-pad), b = roads.Index(at+pad);
@@ -212,11 +216,11 @@ NavigationGrid& RecoveryRoads(Mission& m, Team team)
 	{
 		if (!m.Spotted(unsigned(team),u) || (u.tank && !u.tank->Combat())) continue;
 		const float reach = u.tank ? Shot::vehicleReach : Spec(u.Actor().rank).reach;
-		avoid(u.Position(),reach+3);
+		avoid(u.Position(),reach+margin);
 	}
 	for (const auto& b : m.buildings)
 		if (const auto* gun = Defense(b.type); gun && b.Ready() && b.type!=Structure::Turret && m.Spotted(unsigned(team),b))
-			avoid(b.point,gun->range+3);
+			avoid(b.point,gun->range+margin);
 	return roads;
 }
 
@@ -561,7 +565,7 @@ void Mission::Haul(SquadMember& driver)
 			h.outpost = false;
 			h.course.clear();
 			h.lastArmor = truck.armor;
-			driver.order = {Ground(map.Home(side),true)};
+			driver.order = {Ground(map.Home(side),true,truck.RoutePass())};
 			truck.patrol.target = here;
 			return;
 		}
@@ -668,7 +672,7 @@ void Mission::Haul(SquadMember& driver)
 			{
 				// A broke team may have no infantry left to scout. Its
 				// empty automatic truck can still search beyond the gate.
-				auto goal = h.escort ? Ground(map.Home(side),true) : here;
+				auto goal = h.escort ? Ground(map.Home(side),true,truck.RoutePass()) : here;
 				if (!Human(side) && !h.escort && armies[side].depotsBuilt)
 					goal = ScoutGoal(side,here,true).value_or(here);
 				driver.order = {goal};

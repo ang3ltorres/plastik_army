@@ -14,18 +14,19 @@ struct NavigationGrid
 	using Point = simplegl::Vec3;
 	NavigationGrid(const simplegl::HeightField& field, Point corner, int columns, int rows, float spacing);
 	using Distance = std::uint16_t;
+	using Mask = std::uint16_t;
 
-	void Block(Point center, Point half, float margin, unsigned char mask = 1);
-	// Solid cells use bit zero. A door adds its owner's bit, so a route
-	// through it belongs only to agents carrying the corresponding pass.
+	void Block(Point center, Point half, float margin, Mask mask = 1);
+	// Bit zero always blocks movement. The next four bits restrict access
+	// by team. Higher bits block individual chassis sizes on vehicle roads.
 	unsigned passes{};
 	bool Blocked(unsigned cell, unsigned pass = 0) const { return blocked[cell] & ~pass; }
 	bool ClearSegment(Point start, Point goal, unsigned pass = 0) const;
 	Point Waypoint(Point start, Point goal, int approach = -1, unsigned pass = 0);
 	Point RouteGoal(Point goal, int approach, unsigned pass = 0) const;
 	Point NearestOpen(Point point, unsigned pass = 0) const;
-	Point NearestOpen(Point point, unsigned pass, const std::vector<unsigned char>& mask) const;
-	// A worker can use several sides of a site. Costs include any extra
+	Point NearestOpen(Point point, unsigned pass, const std::vector<Mask>& mask) const;
+	// A vehicle can use several sides of a site. Costs include any extra
 	// distance for lining up on a ramp or avoiding an occupied work spot.
 	struct Stop { Point point; float extra{}; };
 	struct Trip { Point goal; float length; };
@@ -47,14 +48,14 @@ struct NavigationGrid
 	int width, height;
 	float step;
 	std::vector<float> elevation;
-	std::vector<unsigned char> blocked;
+	std::vector<Mask> blocked;
 	struct Field
 	{
 		std::vector<Distance> distance;
 		std::uint64_t used{};
 	};
-	std::unordered_map<int, Field> fields;
-	std::vector<unsigned char> visited;
+	std::unordered_map<std::uint64_t, Field> fields;
+	std::vector<Mask> visited;
 	std::vector<unsigned> queue;
 	struct RoadCell
 	{

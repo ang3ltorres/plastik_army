@@ -215,7 +215,7 @@ void Game::ExecuteProduction(unsigned slot, Command command)
 	{
 		if (!selected(site) || !site.Offers(order)) continue;
 		if (!cancel && order.upgrade && site.Upgrading()) continue;
-		if (!cancel && order.vehicle && m.tracks.blocked[unsigned(m.tracks.Index(site.rally))]) continue;
+		if (!cancel && order.vehicle && m.tracks.Blocked(unsigned(m.tracks.Index(site.rally)),VehicleAccess(Team(side),*order.vehicle))) continue;
 		if (command.action==Action::TrainEach)
 		{
 			placed += m.Train(side,site,order);

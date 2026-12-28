@@ -36,6 +36,25 @@ static SquadMember& TrainBuilder(Game& game)
 	return *worker;
 }
 
+// Project both footprints independently of the navigation masks and bumper
+// solver. At least one of the four axes must separate the printed parts.
+static void CheckClear(const Tank& vehicle, const Obstacle& box, Vec3 width = {1,0,0})
+{
+	const auto& path = vehicle.patrol;
+	const Vec3 forward{std::sin(path.heading),0,std::cos(path.heading)};
+	const Vec3 right{forward.z,0,-forward.x}, depth{-width.z,0,width.x};
+	const auto& model = vehicle.parts.chassis;
+	const auto offset = (model.min+model.max)*.5f, half = (model.max-model.min)*.5f;
+	const auto delta = path.position-right*offset.x-forward*offset.z-box.center;
+	for (const auto axis : {right,forward,width,depth})
+	{
+		const float chassis = std::abs(dot(axis,right))*half.x+std::abs(dot(axis,forward))*half.z;
+		const float obstacle = std::abs(dot(axis,width))*box.half.x+std::abs(dot(axis,depth))*box.half.z;
+		if (std::abs(dot(axis,delta))+.0005f>=chassis+obstacle) return;
+	}
+	assert(false && "vehicle overlaps a solid object");
+}
+
 // West base on Hill. Tank clearance closes both the lane through the
 // towers and the gap beside the barracks. A worker fits through both.
 static void WorkerLanes(Game& game)
@@ -68,7 +87,7 @@ static void WorkerLanes(Game& game)
 	m.RefreshRoutes();
 	const auto gap = unsigned(m.tracks.Index({-108,0,-10}));
 	assert(m.tracks.Blocked(gap,Access(Team::Blue)));
-	assert(!m.tracks.Blocked(gap,WorkerAccess(Team::Blue)));
+	assert(!m.tracks.Blocked(gap,TruckAccess(Team::Blue)));
 	const auto at = yard.Surface({-104,0,-62});
 	auto& worker = *m.Deploy(side,{VehicleKind::Bulldozer},at,at);
 	const auto field = yard.Surface({-80,0,-30});
@@ -91,12 +110,11 @@ static void WorkerLanes(Game& game)
 			for (const auto& b : m.buildings)
 			{
 				if (!b.health) continue;
-				const auto& box = m.map.structures[unsigned(b.type)].platform;
-				const auto local = p-b.point;
-				const float x = dot(local,Front(b.facing+1)), z = -dot(local,Front(b.facing));
-				const float dx = x-std::clamp(x,box.min.x,box.max.x);
-				const float dz = z-std::clamp(z,box.min.z,box.max.z);
-				assert(std::hypot(dx,dz) >= (member.tank->Builder() ? 3.02f : 3.33f));
+				if (b.type==Structure::Depot)
+				{
+					for (const auto& piece : b.DepotParts()) CheckClear(*member.tank,piece);
+				}
+				else CheckClear(*member.tank,b.footprint);
 			}
 		}
 		assert(arrived());
@@ -120,20 +138,21 @@ static void WorkerLanes(Game& game)
 	std::printf("Hill worker lanes passed, dozer %.1f m, truck %.1f m to the ramp\n",move,haul);
 }
 
+static void Sandbag(Mission& m, int x, int z)
+{
+	m.Construct(0,Structure::Wall,{float(x),0,float(z)});
+	m.armies[0].plastik -= Cost(Structure::Wall);
+}
+
 // South base on Hill. The red robot and the inner sandbags leave a
 // narrow route that used to disappear on the automatic driving grid.
-static void WorkerGap(Game& game)
+static void RobotLane(Mission& m)
 {
-	auto& m = game.mission;
 	for (auto& u : m.roster)
 		if (u.tank) u.tank->haul.automatic = false;
 
-	Plastik balance(m);
 	auto& green = m.armies[0];
-	const auto wall = [&](int x, int z) {
-		m.Construct(0,Structure::Wall,{float(x),0,float(z)});
-		green.plastik -= Cost(Structure::Wall);
-	};
+	const auto wall = [&](int x, int z) { Sandbag(m,x,z); };
 	green.plastik -= Cost(Structure::AmmoTent);
 	green.energy -= BlueprintFor(Structure::AmmoTent).energy;
 	green.spentEnergy += BlueprintFor(Structure::AmmoTent).energy;
@@ -156,9 +175,18 @@ static void WorkerGap(Game& game)
 	const auto& toy = m.map.yard.resources.at(11);
 	assert(toy.point.x==-14 && toy.point.z==160);
 	const auto gap = unsigned(m.tracks.Index({-18,0,152}));
-	assert(m.tracks.Blocked(gap,Access(Team::Green)));
-	assert(!m.tracks.Blocked(gap,WorkerAccess(Team::Green)));
-	assert(m.tracks.Blocked(unsigned(m.tracks.Index({-18,0,154})),WorkerAccess(Team::Green)));
+	assert(!m.tracks.Blocked(gap,Access(Team::Green)));
+	assert(!m.tracks.Blocked(gap,TruckAccess(Team::Green)));
+	assert(m.tracks.Blocked(unsigned(m.tracks.Index({-18,0,154})),TruckAccess(Team::Green)));
+}
+
+static void WorkerGap(Game& game)
+{
+	auto& m = game.mission;
+	Plastik balance(m);
+	RobotLane(m);
+	auto& green = m.armies[0];
+	const auto& toy = m.map.yard.resources[11];
 	const auto start = m.map.yard.Surface({-2,0,156});
 	const auto goal = m.map.yard.Surface({-30,0,152});
 	auto& driver = m.roster[3];
@@ -232,11 +260,12 @@ static void WorkerGap(Game& game)
 	const auto drive = march(dozer);
 	assert(drive<36);
 
-	// Seal the end against the toy. An actual obstruction must still stop
-	// the worker, even when all the sandbags are friendly.
+	// Close both paths around the toy. A dozer fits around the far side
+	// even though a truck needs more turning room there.
 	const auto barrier = m.buildings.size();
-	wall(-18,150);
-	wall(-18,154);
+	Sandbag(m,-18,150);
+	Sandbag(m,-18,154);
+	for (int z=166;z<178;z+=4) Sandbag(m,-18,z);
 	m.RefreshRoutes();
 	balance.Check(m);
 	assert(!DepotLane(m.tracks,m.map.navigation,m.buildings[0],goal));
@@ -252,6 +281,73 @@ static void WorkerGap(Game& game)
 	balance.Check(m);
 	assert(std::hypot(dozer.Position().x-parked.x,dozer.Position().z-parked.z)<1);
 	std::printf("Resource gap, truck %.2f m, dozer %.2f m, delivered %d PLASTIK\n",outbound,drive,m.buildings[0].delivered);
+}
+
+static void UnitGaps(Game& game)
+{
+	auto& m = game.mission;
+	RobotLane(m);
+	const auto& toy = m.map.yard.resources[11].shape;
+	const auto start = m.map.yard.Surface({-4,0,156});
+	const auto goal = m.map.yard.Surface({-30,0,152});
+	// Drive each unit through the same gap without another vehicle
+	// influencing its turn. Leave the starting truck at home.
+	const auto march = [&](SquadMember& u) {
+		const auto slot = unsigned(&u-m.roster.data());
+		const auto at = u.Position();
+		game.Formation(0,{Action::Move,-1,-1,UnitMask::One(slot),goal.x,goal.z});
+		assert(u.order.goal==goal);
+		float length = 0;
+		for (int i=0;i<720;++i)
+		{
+			const auto before = u.Position();
+			Step(game,1);
+			const auto p = u.Position();
+			length += std::hypot(p.x-before.x,p.z-before.z);
+			if (u.tank)
+			{
+				CheckClear(*u.tank,toy);
+				for (const auto& b : m.buildings)
+					if (b.type==Structure::Wall && b.health)
+					{
+						const WallLayout shape(m.map.yard,b.point,b.wall);
+						for (unsigned j=0;j<shape.count;++j)
+						{
+							const auto& [transform,half] = shape.parts[j];
+							const auto& v = transform.values;
+							const float scale = std::hypot(v[0],v[2]);
+							const auto center = b.point+Vec3{v[12],0,v[14]};
+							CheckClear(*u.tank,{center,{scale*half.x,0,half.z}},{v[0]/scale,0,v[2]/scale});
+						}
+					}
+			}
+			if (std::hypot(p.x-goal.x,p.z-goal.z)<1)
+			{
+				assert(length<std::hypot(at.x-goal.x,at.z-goal.z)+10);
+				std::printf("%s through the toy lane in %.2f s, %.2f m\n",
+					u.tank ? u.tank->spec.name : "Infantry",double(i+1)/60,length);
+				return;
+			}
+		}
+		assert(false && "move through the toy lane stalled");
+	};
+	auto& grunt = m.roster[1];
+	const auto post = grunt.Position();
+	grunt.soldier->character.respawn(start);
+	march(grunt);
+	grunt.soldier->character.respawn(post);
+	grunt.order = {post};
+	for (auto kind : groundVehicles)
+	{
+		auto& u = *m.Deploy(0,{kind},start,start);
+		auto& path = u.tank->patrol;
+		path.heading = path.previous_heading = .05f; // The tank must reverse before turning.
+		march(u);
+		const auto park = m.Ground({float(unsigned(kind))*12-50,0,86},true);
+		path.position = path.previous = path.target = park;
+		u.order = {park};
+		Step(game,2);
+	}
 }
 
 static void Pursuit(Game& game)
@@ -365,7 +461,7 @@ static void WorkerRoads(const simplegl::HeightField& flat)
 	std::vector<Vec3> bends;
 	for (unsigned trial=0;trial<512;++trial)
 	{
-		const auto pass = WorkerAccess(Team(trial%4));
+		const auto pass = TruckAccess(Team(trial%4));
 		grid.blocked = border;
 		for (auto& mask : grid.blocked)
 			if (!mask && random()%100<trial%55)
@@ -2244,7 +2340,8 @@ static void Foundations(Game& game)
 	auto shoot = [&](Team team,Weapon gun) {
 		// Cross the very top of the finished hitbox, well above the stain.
 		Shot shot{at+Vec3{8,12.9f,0},{-1,0,0},team,false,gun};
-		assert(std::abs(shot.AimPoint(m).x-at.x-5.5f)<.01f);
+		const auto blender = m.buildings[index].DepotParts()[0];
+		assert(std::abs(shot.AimPoint(m).x-blender.center.x-blender.half.x)<.01f);
 		game.shot_effects.Add(shot);
 		for (int i=0;i<12;++i) game.shot_effects.Update(m,1.f/60);
 	};
@@ -5965,6 +6062,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="routes") Routes(game);
 	else if (name=="workerlanes") WorkerLanes(game);
 	else if (name=="workergap") WorkerGap(game);
+	else if (name=="unitgaps") UnitGaps(game);
 	else if (name=="minimap") Chart(game);
 	else if (name=="wires") Wires(game);
 	else if (name=="walls") Walls(game);

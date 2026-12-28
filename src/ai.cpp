@@ -7,10 +7,10 @@
 
 using simplegl::Vec3;
 
-// The cache key combines an index with the door access bits.
+// Cell IDs and the offsets to their neighbours must fit in an int.
 static unsigned CellCount(int columns, int rows)
 {
-	constexpr int limit = std::numeric_limits<int>::max()/256;
+	constexpr int limit = std::numeric_limits<int>::max()/2;
 	if (columns<3 || rows<3 || rows>limit/columns)
 		throw std::invalid_argument("Invalid navigation grid size");
 	return unsigned(columns*rows);
@@ -34,7 +34,7 @@ NavigationGrid::NavigationGrid(const simplegl::HeightField& field, Point corner,
 	}
 }
 
-void NavigationGrid::Block(Point center, Point half, float margin, unsigned char mask)
+void NavigationGrid::Block(Point center, Point half, float margin, Mask mask)
 {
 	const auto radius = half+Point{margin,0,margin};
 	const int first = Index(center-radius), last = Index(center+radius);
@@ -64,7 +64,7 @@ Vec3 NavigationGrid::NearestOpen(Point point, unsigned pass) const
 	return NearestOpen(point,pass,blocked);
 }
 
-Vec3 NavigationGrid::NearestOpen(Point point, unsigned pass, const std::vector<unsigned char>& mask) const
+Vec3 NavigationGrid::NearestOpen(Point point, unsigned pass, const std::vector<Mask>& mask) const
 {
 	const int center = Index(point);
 	if (!(mask[unsigned(center)] & ~pass)) return Position(center);
@@ -102,7 +102,7 @@ const std::vector<NavigationGrid::Distance>& NavigationGrid::Distances(int desti
 {
 	// Flood out from the goal once. A whole squad can then follow the gradient.
 	// Teams with no doors still share a single cached field.
-	const int key = destination+int((pass&passes)*blocked.size());
+	const auto key = (std::uint64_t(pass&passes)<<32) | unsigned(destination);
 	auto [it, fresh] = fields.try_emplace(key);
 	it->second.used = ++lookups;
 	auto& distance = it->second.distance;

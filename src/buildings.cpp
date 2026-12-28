@@ -101,7 +101,7 @@ static WorkSpots SiteStops(const Mission& m, const Construction& job, bool previ
 	const auto face = map.Facing(job.side,job.turns);
 	const bool door = job.type==Structure::Door;
 	const float reach = door ? 11.f : HalfFootprint(job.type)+6;
-	const auto pass = WorkerAccess(Team(job.side));
+	const auto pass = VehicleAccess(Team(job.side),VehicleKind::Bulldozer);
 	WorkSpots result;
 	constexpr float occupied = 3*Yard::maxExtent; // More than the diagonal of the map.
 	// A worker repairing the front face can soak up the next rocket.
@@ -461,7 +461,7 @@ void Mission::NextSection(int id)
 static std::optional<Vec3> StepAside(Mission& mission, const SquadMember& unit, const Construction& job)
 {
 	auto& grid = unit.tank ? mission.tracks : mission.map.navigation;
-	const auto pass = unit.tank ? unit.tank->RoutePass() : Access(unit.soldier->team);
+	const auto pass = unit.RoutePass();
 	const auto from = unit.Position();
 	const float size = unit.tank ? unit.tank->spec.clearance : .4f;
 	const float edge = HalfFootprint(job.type)+size+1.5f;
@@ -559,7 +559,7 @@ void Mission::ClearFootprint(int id, Construction& job)
 		if (unit.order.clearing)
 		{
 			const auto& grid = vehicle ? tracks : map.navigation;
-			const auto pass = vehicle ? vehicle->RoutePass() : Access(unit.soldier->team);
+			const auto pass = unit.RoutePass();
 			if (!grid.Blocked(unsigned(grid.Index(unit.order.yieldPoint)),pass)) continue;
 		}
 		if (const auto exit = StepAside(*this,unit,job))
@@ -690,12 +690,26 @@ void Mission::Construct(unsigned side, Structure type, Vec3 p, unsigned turns)
 	Activate(Place(side,type,map.yard.Surface(Snap(p,type)),turns));
 }
 
+// Buildings rotate in quarter turns, so the world-space collision box
+// is still axis aligned even when its center is offset from the pivot.
+static Obstacle Platform(const Building& b, float x, float z, float width, float depth, float h)
+{
+	const auto center = b.point+Front(b.facing+1)*x+Front(b.facing)*z+Vec3{0,h,0};
+	return {center,b.facing%2 ? Vec3{width,h,depth} : Vec3{depth,h,width}};
+}
+
+std::array<Obstacle,3> Building::DepotParts() const
+{
+	// Blender and support posts. The strip below the chute stays drivable.
+	return {Platform(*this,-.13f,-1.66f,3.16f,3.02f,Height()*.5f),
+		Platform(*this,-5.1f,1.4f,.22f,.27f,3.5f),Platform(*this,5.14f,1.4f,.22f,.27f,3.5f)};
+}
+
 int Mission::Place(unsigned side, Structure type, Vec3 p, unsigned turns)
 {
 	auto& building = buildings.emplace_back(p,int(side),type,map.Facing(side,turns));
 	building.health = building.MaxHealth();
-	const float h = building.Height()/2, r = building.Radius();
-	Vec3 half{r,h,r};
+	const float h = building.Height()/2;
 	if (type==Structure::Wall)
 	{
 		walls.Add(p,side);
@@ -703,16 +717,20 @@ int Mission::Place(unsigned side, Structure type, Vec3 p, unsigned turns)
 		UpdateWall(building);
 		return int(buildings.size())-1;
 	}
-	// The tent entrances follow local -Z. Rotate the narrow side with the ghost.
-	if (type==Structure::Clinic) (building.facing%2 ? half.x : half.z) = 2.7f;
-	if (type==Structure::AmmoTent) (building.facing%2 ? half.x : half.z) = 1.6f;
-	// Keep the truck lane in front of the blender open to incoming fire.
+	const auto& platform = map.structures[unsigned(type)].platform;
+	const auto center = (platform.min+platform.max)*.5f;
+	const auto half = (platform.max-platform.min)*.5f;
+	building.footprint = Platform(building,center.x,-center.z,half.x,half.z,h);
 	if (type==Structure::Depot)
 	{
-		(building.facing%2 ? half.z : half.x) = 3.5f;
-		p = p-Front(building.facing)*2;
+		const auto pieces = building.DepotParts();
+		building.body = map.physics.add_kinematic_box(p,pieces[0].half);
+		std::array<simplegl::ColliderBox,3> parts;
+		for (unsigned i=0;i<parts.size();++i)
+			parts[i] = {simplegl::translation(pieces[i].center-p),pieces[i].half};
+		map.physics.set_kinematic_boxes(building.body,parts);
 	}
-	building.body = map.physics.add_kinematic_box(p+Vec3{0,h,0},half);
+	else building.body = map.physics.add_kinematic_box(building.footprint.center,building.footprint.half);
 	return int(buildings.size())-1;
 }
 
@@ -730,15 +748,9 @@ void Mission::Activate(int index)
 	// The foundation already changed the navigation grid. Completion
 	// adds a supply destination even though its collision stays the same.
 	if (type==Structure::AmmoTent)
-	{
-		force.footAmmo.version.reset();
-		force.groundAmmo.version.reset();
-	}
+		for (auto& field : force.ammoRoutes) field.version.reset();
 	if (type==Structure::Clinic)
-	{
-		force.footClinic.version.reset();
-		force.groundClinic.version.reset();
-	}
+		for (auto& field : force.clinicRoutes) field.version.reset();
 	if (type==Structure::Depot) ++force.depotsBuilt;
 	if (!building.Production()) return;
 	auto& site = force.OpenSite(SiteType(type));
@@ -748,85 +760,6 @@ void Mission::Activate(int index)
 	const auto direction = Front(building.facing);
 	site.yard = p+direction*14;
 	site.rally = Ground(site.yard+direction*19,true);
-}
-
-// Start with terrain only. Removing one building must preserve overlapping clearances.
-void Mission::RefreshRoutes()
-{
-	map.navigation.blocked = terrainCells;
-	tracks.blocked = vehicleCells;
-	map.yard.Block(map.navigation,1.1f);
-	// A short turn beside a toy can use the outer part of a tank's margin.
-	// Keep half a cell beyond the turning circle because a smoothed leg
-	// can graze the edge of any cell it crosses.
-	map.yard.Block(tracks,5.1f,workerPass);
-	map.yard.Block(tracks,map.workerTurnRadius+tracks.step*.5f);
-	// Driver probes use terrain and resources only. Building contacts
-	// are resolved against the actual model footprint in DrivingGrid.
-	drivingCells = map.navigation.blocked;
-	map.navigation.passes = 0;
-	tracks.passes = workerPass;
-	driving.Clear();
-	for (auto& building : buildings)
-	{
-		if (!building.health) continue;
-		const bool wall = building.type==Structure::Wall;
-		Vec3 low{}, high{};
-		if (wall)
-		{
-			UpdateWall(building);
-			// A wall cell is two infantry steps wide. Block its central
-			// stack and the midpoint of each actual arm. A square margin
-			// can wipe out the entire walkable strip inside a close fence.
-			auto& foot = map.navigation;
-			foot.blocked[unsigned(foot.Index(building.point))] = 1;
-			for (unsigned d=0;d<WallGrid::step.size();++d)
-				if (building.wall & (1u<<d))
-				{
-					const auto arm = WallGrid::step[d]*(cellSize*.5f);
-					foot.blocked[unsigned(foot.Index(building.point+arm))] = 1;
-					low.x = std::min(low.x,arm.x);
-					low.z = std::min(low.z,arm.z);
-					high.x = std::max(high.x,arm.x);
-					high.z = std::max(high.z,arm.z);
-				}
-		}
-		driving.Add(unsigned(&building-buildings.data()),building);
-		if (building.door)
-		{
-			RouteDoor(building);
-			continue;
-		}
-		const float radius = building.Radius()+.9f, trackRadius = building.TrackRadius();
-		// A straight wall is much thinner than its construction cell.
-		// Expand its actual arms so a worker can drive along either face.
-		const auto& box = map.structures[unsigned(building.type)].platform;
-		const float margin = wall ? WallLayout::halfWidth+map.workerTurnRadius :
-			std::max({box.max.x,-box.min.x,box.max.z,-box.min.z})+fleet[unsigned(VehicleKind::Truck)].clearance;
-		low = low-Vec3{margin,0,margin};
-		high = high+Vec3{margin,0,margin};
-		const int center = tracks.Index(building.point);
-		const int span = int(std::ceil(trackRadius/tracks.step));
-		for (int z=-span; z<=span; ++z)
-			for (int x=-span; x<=span; ++x)
-			{
-				const unsigned cell = unsigned(center+x+z*tracks.width);
-				if (cell>=tracks.blocked.size()) continue;
-				const auto offset = tracks.Position(int(cell))-building.point;
-				const float d = std::max(std::abs(offset.x),std::abs(offset.z));
-				if (!wall && d<radius) map.navigation.blocked[cell]=1;
-				if (offset.x>low.x && offset.x<high.x && offset.z>low.z && offset.z<high.z) tracks.blocked[cell]=1;
-				else if (d<trackRadius) tracks.blocked[cell] |= workerPass;
-			}
-	}
-	RefreshWire();
-	++map.navigation.version;
-	++tracks.version;
-	map.navigation.fields.clear();
-	tracks.fields.clear();
-	for (auto& army : armies)
-		for (auto& site : army.sites)
-			if (site.built) site.rally = Ground(site.rally,true);
 }
 
 void Mission::DamageBuilding(std::size_t index, int damage, std::optional<Vec3> impact)

@@ -566,7 +566,7 @@ static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy
 			if (building>=0) target = m.buildings[unsigned(building)].point;
 			else if (focus>=0) target = m.Position(focus);
 		}
-		const auto pass = Access(Team(side));
+		const auto pass = u.RoutePass();
 		const auto goal = m.Ground(target,vehicle,pass);
 		const auto& grid = vehicle ? m.tracks : m.map.navigation;
 		if (u.order.goal!=goal || u.order.structure!=building || u.order.focus!=focus || u.order.escort>=0)

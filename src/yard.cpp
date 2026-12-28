@@ -1,5 +1,4 @@
 #include "yard.hpp"
-#include "ai.hpp"
 
 #include <simplegl/gltf_scene.hpp>
 
@@ -149,13 +148,6 @@ void Yard::AddColliders(simplegl::PhysicsWorld& physics)
 		(void)physics.add_kinematic_box({end,5,0},{1,20,extent});
 		(void)physics.add_kinematic_box({0,5,end},{extent,20,1});
 	}
-}
-
-void Yard::Block(NavigationGrid& grid, float margin, unsigned char mask) const
-{
-	for (const auto& site : decorations) grid.Block(site.shape.center,site.shape.half,margin,mask);
-	for (const auto& site : resources)
-		if (site.remaining) grid.Block(site.shape.center,site.shape.half,margin,mask);
 }
 
 static bool ClipTerrain(simplegl::Rect& area, const DrawContext& context, float lowest, float highest)

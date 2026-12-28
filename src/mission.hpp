@@ -126,6 +126,8 @@ struct Building
 	// A raider must have witnessed a truck unloading. Returning to view
 	// never reveals whether a depot was busy while it was unobserved.
 	std::array<int,4> lastDelivery{};
+	Obstacle footprint{}; // World-space platform, shared by navigation, Jolt and drivers.
+	std::array<Obstacle,3> DepotParts() const;
 	bool Ready() const { return health>0 && !project; }
 	// Round up the intact fraction so small hits accumulate before a drop.
 	int ValueAt(int hp) const
@@ -319,7 +321,9 @@ struct TentField
 struct Force
 {
 	FieldSupplies supplies;
-	TentField footAmmo, groundAmmo, footClinic, groundClinic;
+	// Slot zero is infantry. Allocate each destination field only when
+	// the first unit of that class needs a tent on the current map.
+	std::array<TentField,1+std::size(fleet)> ammoRoutes, clinicRoutes;
 	int plastik{}, energy{}, spentEnergy{}, kills{}, delivered{}, deliveredEnergy{}, recycled{}, trips{};
 	int lastPlastikDelivery{};
 	bool eliminated{};
@@ -441,6 +445,7 @@ struct SquadMember
 	Player* pilot{};
 	ArmyMen& Actor() const { return pilot ? static_cast<ArmyMen&>(*pilot) : *soldier; }
 	Tank* tank{};
+	unsigned RoutePass() const { return tank ? tank->RoutePass() : Access(Actor().team); }
 	Order order;
 	// Only IDs cross orders or frames. A completed site cannot alias a later one.
 	int work{};
@@ -531,11 +536,12 @@ struct Mission
 	void ReportFire(const Shot& shot, simplegl::Vec3 point, unsigned units, unsigned sites);
 	unsigned Splash(Team side, simplegl::Vec3 point, float radius, int damage, int armorDamage,
 		std::span<const std::size_t> groundSource = {});
-	std::vector<unsigned char> terrainCells, vehicleCells, drivingCells;
+	std::vector<NavigationGrid::Mask> terrainCells, vehicleCells;
 	DrivingGrid driving{map.yard.extent};
 	int Place(unsigned side, Structure type, simplegl::Vec3 point, unsigned turns);
 	void Activate(int index);
 	void Construct(unsigned side, Structure type, simplegl::Vec3 point, unsigned turns = 0);
+	void PrepareRoads();
 	void RefreshRoutes();
 	void DamageBuilding(std::size_t index, int damage, std::optional<simplegl::Vec3> hit = {});
 	[[nodiscard]] std::optional<MeltOffer> MeltValue(unsigned side, std::size_t index);

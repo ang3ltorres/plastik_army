@@ -81,7 +81,7 @@ static void Populate(Game& game, std::string_view scene)
 		}
 		for (int i=0;i<Mission::squadLimit;++i)
 		{
-			const auto point = mission.Ground({-150.f+float(i/8)*8,0,float(i%8)*8-28},true,WorkerAccess(Team::Green));
+			const auto point = mission.Ground({-150.f+float(i/8)*8,0,float(i%8)*8-28},true,VehicleAccess(Team::Green,VehicleKind::Bulldozer));
 			if (!mission.Deploy(0,{VehicleKind::Bulldozer},point,point))
 				throw std::runtime_error("benchmark worker deployment failed");
 		}

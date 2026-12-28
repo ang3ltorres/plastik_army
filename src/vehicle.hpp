@@ -20,10 +20,22 @@ public:
 
 enum class VehicleKind { Tank, Jeep, Huey, Plane, Bulldozer, Truck, Medic, Halftrack, Dumdum };
 
-// The grid's low bits encode solids and team gates. This extra bit marks
-// turning space needed by armor that a smaller work vehicle can use.
-inline constexpr unsigned workerPass = 1u<<5;
-constexpr unsigned WorkerAccess(Team team) { return Access(team) | workerPass; }
+// One vehicle grid serves all chassis. Ignore only the bits for other
+// models. A team pass can open a door but never override a size restriction.
+inline constexpr std::array groundVehicles{VehicleKind::Tank,VehicleKind::Jeep,VehicleKind::Bulldozer,
+	VehicleKind::Truck,VehicleKind::Medic,VehicleKind::Halftrack,VehicleKind::Dumdum};
+constexpr unsigned ChassisBit(VehicleKind kind) { return 1u<<(5+unsigned(kind)); }
+inline constexpr unsigned chassisBits = [] {
+	unsigned bits = 0;
+	for (auto kind : groundVehicles) bits |= ChassisBit(kind);
+	return bits;
+}();
+constexpr unsigned VehicleAccess(Team team, VehicleKind kind)
+{
+	const auto bit = ChassisBit(kind);
+	return Access(team) | ((bit & chassisBits) ? (chassisBits ^ bit) : 0u);
+}
+constexpr unsigned TruckAccess(Team team) { return VehicleAccess(team,VehicleKind::Truck); }
 
 struct TankModel
 {
@@ -47,7 +59,7 @@ struct TankModel
 	simplegl::Vec3 turret_pivot;
 	simplegl::Vec3 cannon_pivot, muzzle;
 	std::array<simplegl::Bounds3D,3> bounds;
-	// The same footprint drives manual contacts and worker route clearance.
+	// The same footprint drives manual contacts and automatic navigation.
 	simplegl::Bounds3D chassis;
 	[[nodiscard]] float TurnRadius() const;
 };
@@ -139,7 +151,7 @@ public:
 	bool Combat() const { return Armed() || Robot(); }
 	bool Collector() const { return kind==VehicleKind::Truck; }
 	bool Worker() const { return Builder() || Collector(); }
-	unsigned RoutePass() const { return Worker() ? WorkerAccess(team) : Access(team); }
+	unsigned RoutePass() const { return Airborne() ? Access(team) : VehicleAccess(team,kind); }
 	unsigned roadVersion{};
 	std::vector<simplegl::Vec3> bends;
 	bool Medic() const { return kind==VehicleKind::Medic; }

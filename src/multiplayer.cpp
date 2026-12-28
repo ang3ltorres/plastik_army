@@ -377,7 +377,7 @@ unsigned Multiplayer::Checksum(const Game& game)
 			add(unsigned(unit.tank->nextMine)); add(unsigned(unit.tank->glue.ticks));
 			add(unsigned(unit.tank->fuse));
 			add(unsigned(unit.tank->haul.source));
-			if (unit.tank->Worker())
+			if (!unit.tank->Airborne())
 			{
 				add(unit.tank->roadVersion);
 				point(unit.tank->patrol.routeGoal);

@@ -15,7 +15,7 @@ bool SquadMember::OutOfAmmo() const
 // Leave a metre inside the ring for the movement stop tolerance. These
 // are valid stopping points for vehicles, infantry and landing aircraft.
 template<class Visit>
-static void VisitTentCells(const Mission& mission, int side, Structure type, const NavigationGrid& grid, Visit visit)
+static void VisitTentCells(const Mission& mission, int side, Structure type, const NavigationGrid& grid, unsigned pass, Visit visit)
 {
 	constexpr float radius = ringRadius-1.f;
 	const Vec3 span{radius,0,radius};
@@ -27,7 +27,7 @@ static void VisitTentCells(const Mission& mission, int side, Structure type, con
 			for (int x=lo%grid.width;x<=hi%grid.width;++x)
 			{
 				const unsigned cell = unsigned(z*grid.width+x);
-				if (grid.blocked[cell]) continue;
+				if (grid.Blocked(cell,pass)) continue;
 				const auto d = grid.Position(int(cell))-tent.point;
 				if (d.x*d.x+d.z*d.z<=radius*radius) visit(cell);
 			}
@@ -36,14 +36,14 @@ static void VisitTentCells(const Mission& mission, int side, Structure type, con
 
 // Spread destinations outward in route order. An empty field also caches
 // the absence of a usable tent until construction or destruction changes it.
-static void RefreshTentField(const Mission& mission, int side, Structure type, NavigationGrid& grid, TentField& field)
+static void RefreshTentField(const Mission& mission, int side, Structure type, NavigationGrid& grid, unsigned pass, TentField& field)
 {
 	constexpr auto unreachable = std::numeric_limits<unsigned>::max();
 	field.version = grid.version;
 	auto& dest = field.destination;
 	dest.clear();
 	unsigned tail = 0;
-	VisitTentCells(mission,side,type,grid,[&](unsigned cell) {
+	VisitTentCells(mission,side,type,grid,pass,[&](unsigned cell) {
 		if (dest.empty()) dest.assign(grid.blocked.size(),unreachable);
 		if (dest[cell]!=unreachable) return;
 		dest[cell] = cell;
@@ -56,7 +56,7 @@ static void RefreshTentField(const Mission& mission, int side, Structure type, N
 		const unsigned cell = grid.queue[head];
 		for (unsigned next : {cell-1,cell+1,cell-stride,cell+stride})
 		{
-			if (grid.Blocked(next,Access(Team(side))) || dest[next]!=unreachable) continue;
+			if (grid.Blocked(next,pass) || dest[next]!=unreachable) continue;
 			dest[next] = dest[cell];
 			grid.queue[tail++] = next;
 		}
@@ -68,11 +68,12 @@ static std::optional<Vec3> GroundGoal(Mission& m, SquadMember& member, Structure
 	const auto side = unsigned(member.soldier->team);
 	auto& force = m.armies[side];
 	auto& grid = member.tank ? m.tracks : m.map.navigation;
-	auto& field = type==Structure::Clinic ? (member.tank ? force.groundClinic : force.footClinic) :
-		(member.tank ? force.groundAmmo : force.footAmmo);
-	if (field.version!=grid.version) RefreshTentField(m,int(side),type,grid,field);
+	const auto pass = member.RoutePass();
+	auto& fields = type==Structure::Clinic ? force.clinicRoutes : force.ammoRoutes;
+	auto& field = fields[member.tank ? 1+unsigned(member.tank->kind) : 0];
+	if (field.version!=grid.version) RefreshTentField(m,int(side),type,grid,pass,field);
 	if (field.destination.empty()) return {};
-	const auto from = grid.Index(grid.NearestOpen(member.Position(),Access(Team(side))));
+	const auto from = grid.Index(grid.NearestOpen(member.Position(),pass));
 	const auto goal = field.destination[unsigned(from)];
 	if (goal>=grid.blocked.size()) return {};
 	return grid.Position(int(goal));
@@ -86,7 +87,7 @@ static std::optional<Vec3> LandingSpot(const Mission& m, const SquadMember& memb
 	const auto& grid = m.tracks;
 	std::optional<Vec3> spot;
 	float best = std::numeric_limits<float>::max();
-	VisitTentCells(m,int(member.soldier->team),Structure::Clinic,grid,[&](unsigned cell) {
+	VisitTentCells(m,int(member.soldier->team),Structure::Clinic,grid,0,[&](unsigned cell) {
 		const auto p = grid.Position(int(cell));
 		const auto delta = p-here;
 		const float distance = delta.x*delta.x+delta.z*delta.z;
@@ -248,7 +249,7 @@ bool Mission::Escort(unsigned side, UnitMask mask, int leader)
 		const float radius = u.tank ? 9.f+ring*6.f : (guard.tank ? 7.f : 4.f)+ring*2.f;
 		const float angle = float(place)*2.3999632f;
 		const Vec3 offset{radius*std::cos(angle),0,radius*std::sin(angle)};
-		u.order = {Ground(guard.Position()+offset,u.tank!=nullptr),offset};
+		u.order = {Ground(guard.Position()+offset,u.tank!=nullptr,u.RoutePass()),offset};
 		u.order.escort = leader;
 		u.order.escortSlot = std::uint8_t(place);
 		u.order.commanded = true;

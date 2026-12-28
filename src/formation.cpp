@@ -16,7 +16,7 @@ struct FormationRoutes
 	int Add(const NavigationGrid& grid, simplegl::Vec3 point, unsigned pass)
 	{
 		for (unsigned i=0;i<count;++i)
-			if (grid.ClearSegment(grid.Position(cells[i]),point,pass)) return cells[i];
+			if (!grid.Blocked(unsigned(cells[i]),pass) && grid.ClearSegment(grid.Position(cells[i]),point,pass)) return cells[i];
 		return cells[count++] = grid.Index(point);
 	}
 };
@@ -233,23 +233,21 @@ void Game::Formation(int side, Command command)
 	}
 	unsigned queued = 0;
 	FormationRoutes outbound[2], inbound[2];
-	const auto pass = Access(Team(side));
 	FreeSlots spaces[]{{map.navigation},{m.tracks}};
 	for (unsigned i=0;i<n;++i)
 	{
 		auto& slot = slots[i];
 		auto& u = *slot.unit;
 		const bool tank = u.tank!=nullptr;
-		const bool worker = tank && u.tank->Worker();
-		const unsigned access = worker ? WorkerAccess(Team(side)) : pass;
+		const unsigned access = u.RoutePass();
 		const bool contact = tank && u.tank->Robot() && (structure>=0 || focus>=0);
 		const auto& grid = tank ? m.tracks : map.navigation;
 		const float flightLimit = tank && u.tank->Airborne() ? u.tank->flightLimit : 0;
-		const auto goal = contact ? m.Ground(structure>=0 ? m.buildings[unsigned(structure)].point : point,true,pass) :
+		const auto goal = contact ? m.Ground(structure>=0 ? m.buildings[unsigned(structure)].point : point,true,access) :
 			spaces[tank].Find(point+slot.offset,slot.radius,flightLimit,access,group.first(i));
 		slot.goal = goal;
-		const bool shared = n>1 && !worker && (!tank || !u.tank->Airborne());
-		const int approach = shared ? outbound[tank].Add(grid,goal,pass) : -1;
+		const bool shared = n>1 && !(tank && (u.tank->Worker() || u.tank->Airborne()));
+		const int approach = shared ? outbound[tank].Add(grid,goal,access) : -1;
 		if (append && u.order.Marching())
 		{
 			auto& route = u.order.waypoints;
@@ -263,7 +261,7 @@ void Game::Formation(int side, Command command)
 		// Preserve the formation while chasing a moving focus target.
 		if (focus>=0 && !patrol && !contact) u.order.anchor = slot.offset;
 		u.order.approach = approach;
-		if (patrol && shared) u.order.returnApproach = inbound[tank].Add(grid,u.order.anchor,pass);
+		if (patrol && shared) u.order.returnApproach = inbound[tank].Add(grid,u.order.anchor,access);
 		u.breach = {};
 		u.order.structure = structure;
 		u.order.attackMove = advance;

@@ -67,7 +67,6 @@ Map::Map(simplegl::Renderer3D& renderer, const AssetPaths& assets, Battlefield l
 			{.load_normals=true,.load_textures=true,.root_node="blob"+std::to_string(i+2)});
 		blobs[i] = CreateTeamMesh(renderer,data);
 	}
-	for (auto& box : yard.scenery) navigation.Block(box.center,box.half,1.1f);
 	ring = renderer.create_mesh(RangeRing());
 	puddle = renderer.create_mesh(Puddle());
 	for (unsigned i=0;i<mineModels.size();++i)
@@ -93,12 +92,16 @@ Map::Map(simplegl::Renderer3D& renderer, const AssetPaths& assets, Battlefield l
 	// bounding box around the three blades would be offset from the hub.
 	plane.turret_center.x = 0;
 	plane.turret_half_extent.x = plane.turret_half_extent.y = plane.bounds[1].max.x;
-	const auto& dozer = models[3].emplace(renderer,(assets.models+"bulldozer.glb").c_str(),VehicleKind::Bulldozer);
-	const auto& truck = models[4].emplace(renderer,(assets.models+"dumptruck.glb").c_str(),VehicleKind::Truck);
-	workerTurnRadius = std::max(dozer.TurnRadius(),truck.TurnRadius());
+	models[3].emplace(renderer,(assets.models+"bulldozer.glb").c_str(),VehicleKind::Bulldozer);
+	models[4].emplace(renderer,(assets.models+"dumptruck.glb").c_str(),VehicleKind::Truck);
 	models[5].emplace(renderer,(assets.models+"medic.glb").c_str(),VehicleKind::Medic);
 	models[6].emplace(renderer,(assets.models+"halftrack.glb").c_str(),VehicleKind::Halftrack);
 	auto& robot = models[7].emplace(renderer,(assets.models+"dumdum.glb").c_str(),VehicleKind::Dumdum);
+	for (auto kind : groundVehicles)
+	{
+		const auto& model = kind==VehicleKind::Tank ? tank : *models[unsigned(kind)-1];
+		turningRadius[unsigned(kind)] = model.TurnRadius();
+	}
 	// Its hull begins at the hips. Include the boots in the collision volume.
 	const float leg = robot.bounds[0].min.y*.5f;
 	robot.hull_center.y -= leg;

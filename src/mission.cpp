@@ -98,26 +98,7 @@ static Vec3 DepotPad(const Map& map, unsigned side)
 Mission::Mission(Map& world, unsigned count) :
 	map(world), tracks(map.navigation), routePreview(map.navigation)
 {
-	// A tank needs clearance to turn at every waypoint. Inflate static obstacles once.
-	for (int i = 0; i < tracks.width*tracks.height; ++i)
-		for (int z = -2; z <= 2; ++z)
-			for (int x = -2; x <= 2; ++x)
-			{
-				const auto p = tracks.Position(i) + Vec3{float(x)*2,0,float(z)*2};
-				// Infantry can wade. Vehicles need a dry lane across a ford.
-				const auto cell = unsigned(tracks.Index(p));
-				if (map.navigation.blocked[cell] || tracks.elevation[cell]<map.yard.waterline)
-					tracks.blocked[unsigned(i)] = 1;
-			}
-	terrainCells = map.navigation.blocked;
-	vehicleCells = tracks.blocked;
-	// Cache permanent truck access once. Temporary walls and buildings
-	// must not move salvage across a player's defences.
-	const auto road = tracks.NearestOpen(map.Home(0));
-	const auto& routes = tracks.Distances(tracks.Index(road));
-	map.salvageBlocked.resize(routes.size());
-	for (unsigned i=0;i<routes.size();++i)
-		map.salvageBlocked[i] = routes[i]==std::numeric_limits<NavigationGrid::Distance>::max();
+	PrepareRoads();
 	for (auto team : default_teams)
 	{
 		auto& army = armies[unsigned(team)];
@@ -156,7 +137,7 @@ Mission::Mission(Map& world, unsigned count) :
 	// All sides get one piloted truck, so the economy is working at launch.
 	for (unsigned side=0;side<armies.size();++side)
 	{
-		const auto start = Ground(map.Home(side)-Front(map.Facing(side,1))*8,true);
+		const auto start = Ground(map.Home(side)-Front(map.Facing(side,1))*8,true,TruckAccess(Team(side)));
 		Deploy(side,{VehicleKind::Truck},start,start);
 	}
 	for (auto& sight : vision) sight.Initialize(int(map.yard.extent));
@@ -355,10 +336,9 @@ void Mission::Release(Player& player)
 		if (!member.Passenger()) member.tank->patrol.target = point;
 	}
 	else unit.parked = false;
-	// A manually parked worker may be inside a tank's turning margin.
-	// Hold this exact spot until the next job or haul.
-	if (Captain(controlled) || (member.tank && member.tank->Worker())) member.order = {point};
-	else if (unit.health) member.order = {Ground(point,member.tank != nullptr)};
+	// Possession can end between navigation cells. Never move a unit just
+	// to align it with the grid when control returns to the commander.
+	if (unit.health) member.order = {point};
 	player.mounted = true;
 	player.character.set_external_position({0,-120,0});
 	player.ClearInput();
@@ -424,7 +404,7 @@ void Mission::RecruitDrivers()
 		if (!order.commanded && !order.patrol && order.escort<0 && order.focus<0 && order.structure<0)
 			order.goal = point;
 		else if (!vehicle.Airborne())
-			order.goal = Ground(order.goal,true,pass);
+			order.goal = Ground(order.goal,true,vehicle.RoutePass());
 		order.approach = order.returnApproach = -1;
 		if (vehicle.Collector()) vehicle.haul = {.returning=vehicle.cargo==Tank::capacity};
 	}
@@ -586,7 +566,7 @@ bool Mission::Purchase(int side, VehicleKind kind, Vec3 point, bool preview)
 	if (line==force.sites.end() || !force.HasSlot() || force.plastik < spec.price) return false;
 	if (force.energy<spec.energy || force.Requirement({kind})) return false;
 
-	if (!map.yard.Contains(point) || tracks.blocked[unsigned(tracks.Index(point))]) return false;
+	if (!map.yard.Contains(point) || tracks.Blocked(unsigned(tracks.Index(point)),VehicleAccess(Team(side),kind))) return false;
 	if (preview) return true;
 	line->rally = tracks.Position(tracks.Index(point));
 	return Train(unsigned(side),*line,{kind});
@@ -609,6 +589,8 @@ std::optional<Vec3> Mission::ExitPoint(const ProductionSite& site, std::optional
 	auto& grid = vehicle ? tracks : map.navigation;
 	const float clearance = vehicle ? fleet[unsigned(*vehicle)].clearance : 1.f;
 	const bool flying = vehicle && fleet[unsigned(*vehicle)].altitude>0;
+	const auto team = Team(building.side);
+	const auto pass = vehicle && !flying ? VehicleAccess(team,*vehicle) : Access(team);
 	const float reach = vehicle ? 14.f : 8.f;
 	std::array<float,13> offsets{0,2,-2,4,-4,6,-6,8,-8,10,-10,12,-12};
 	if (building.type==Structure::Barracks) offsets[0] = -3.f;
@@ -624,11 +606,11 @@ std::optional<Vec3> Mission::ExitPoint(const ProductionSite& site, std::optional
 			const auto door = site.point+front*8+right*std::clamp(offset,-4.f,4.f);
 			const auto pad = map.yard.Surface(site.point+front*reach+right*offset);
 			const auto cell = unsigned(grid.Index(pad));
-			if (!map.yard.Contains(pad) || grid.blocked[cell] || map.navigation.blocked[unsigned(map.navigation.Index(door))] ||
+			if (!map.yard.Contains(pad) || grid.Blocked(cell,pass) || map.navigation.blocked[unsigned(map.navigation.Index(door))] ||
 				!map.navigation.ClearSegment(door,pad) || !YardClear(pad,clearance)) continue;
-			if (!flying && !grid.ClearSegment(pad,site.rally,Access(Team(building.side))))
+			if (!flying && !grid.ClearSegment(pad,site.rally,pass))
 			{
-				if (!routes) routes = &grid.Distances(grid.Index(site.rally),Access(Team(building.side)));
+				if (!routes) routes = &grid.Distances(grid.Index(site.rally),pass);
 				if ((*routes)[cell]==std::numeric_limits<NavigationGrid::Distance>::max()) continue;
 			}
 			if (!vehicle) return pad+Vec3{0,.05f,0};
@@ -710,7 +692,7 @@ bool Mission::Train(unsigned side, ProductionSite& site, Recruitment order)
 	else
 	{
 		if (!force.HasSlot()) return false;
-		if (order.vehicle && tracks.blocked[unsigned(tracks.Index(site.rally))]) return false;
+		if (order.vehicle && tracks.Blocked(unsigned(tracks.Index(site.rally)),VehicleAccess(Team(side),*order.vehicle))) return false;
 	}
 	force.Enqueue(site,order);
 	if (side==Side()) Notify(std::string(order.Name())+(order.upgrade ? " upgrade queued" : " ordered"));
@@ -794,9 +776,8 @@ bool Mission::ClearLane(int index, Vec3 travel)
 			auto ray = forward*4.f;
 			if (passing)
 			{
-				float half = 0;
-				for (const auto& part : mover.tank->parts.bounds)
-					half = std::max({half,-part.min.x,part.max.x});
+				const auto& box = mover.tank->parts.chassis;
+				const float half = std::max(-box.min.x,box.max.x);
 				probe = probe+side*std::clamp(across,-half,half);
 				ray = forward*ahead;
 				ray.y = delta.y;
@@ -806,7 +787,7 @@ bool Mission::ClearLane(int index, Vec3 travel)
 			if (hit != hull && hit != turret) continue;
 		}
 		const auto& grid = ally.tank ? tracks : map.navigation;
-		const auto pass = ally.tank ? ally.tank->RoutePass() : Access(ally.soldier->team);
+		const auto pass = ally.RoutePass();
 		const auto makeRoom = [&](Vec3 point) {
 			const auto goal = grid.Position(grid.Index(point));
 			if (Range(point,goal)>1.5f || !grid.ClearSegment(at,goal,pass)) return false;
@@ -977,7 +958,7 @@ static void PassAlly(Mission& mission, Marksman& unit, Vec3 feet, unsigned pass)
 	}
 }
 
-static void DriveWorker(Tank& tank, NavigationGrid& roads, Vec3 goal)
+static void DriveGround(Tank& tank, NavigationGrid& roads, Vec3 goal)
 {
 	auto& path = tank.patrol;
 	const auto from = path.position;
@@ -1018,6 +999,7 @@ void Mission::Act(int index, Targets& targets)
 	unit.brain.aiming = false;
 	auto* tank = member.tank;
 	const auto feet = member.Position();
+	const auto pass = member.RoutePass();
 	if (!tank && CloseCombat(index,targets)) return;
 	// Keep patrol, escort and attack orders intact through the supply trip.
 	// A construction clearance or a short traffic detour still takes priority.
@@ -1054,7 +1036,6 @@ void Mission::Act(int index, Targets& targets)
 	if (!order.waypoints.empty() && !order.Yielding())
 	{
 		const float radius = !tank ? 1.6f : tank->kind==VehicleKind::Plane ? 17.f : 3.f;
-		const unsigned pass = tank ? tank->RoutePass() : Access(unit.team);
 		const auto& grid = tank ? tracks : map.navigation;
 		const bool flying = tank && tank->Airborne();
 		if (!flying && grid.Blocked(unsigned(grid.Index(order.goal)),pass))
@@ -1107,7 +1088,7 @@ void Mission::Act(int index, Targets& targets)
 		else
 		{
 			const auto destination = leader.Position()+order.anchor;
-			if (Range(destination,order.goal)>3.f) order.goal = Ground(destination,tank!=nullptr);
+			if (Range(destination,order.goal)>3.f) order.goal = Ground(destination,tank!=nullptr,pass);
 		}
 	}
 	const auto& goal = order.Yielding() ? order.yieldPoint : order.goal;
@@ -1219,8 +1200,8 @@ void Mission::Act(int index, Targets& targets)
 		const auto slot = enemy+order.anchor;
 		if (Range(slot,order.goal)>3.f)
 		{
-			order.goal = Ground(slot,tank!=nullptr);
-			order.approach = (tank ? tracks : map.navigation).Index(Ground(enemy,tank!=nullptr));
+			order.goal = Ground(slot,tank!=nullptr,pass);
+			order.approach = (tank ? tracks : map.navigation).Index(Ground(enemy,tank!=nullptr,pass));
 		}
 	}
 	// A wide rank can leave short-range weapons guarding an empty spot
@@ -1232,7 +1213,7 @@ void Mission::Act(int index, Targets& targets)
 		if (Range(enemy,goal)>3)
 		{
 			order.anchor = {};
-			order.goal = Ground(enemy,tank!=nullptr,Access(unit.team));
+			order.goal = Ground(enemy,tank!=nullptr,pass);
 			order.approach = -1;
 		}
 	}
@@ -1282,21 +1263,13 @@ void Mission::Act(int index, Targets& targets)
 	const int approach = order.Yielding() ? -1 : order.approach;
 	if (Captain(index) && !engaged && !order.patrol && order.escort<0 && order.focus<0 && order.structure<0 && distance<.9f && !(tank && tank->Airborne()))
 		order.commanded = false;
-	const auto pass = tank ? tank->RoutePass() : Access(unit.team);
 	if (tank)
 	{
 		auto& path = tank->patrol;
 		if (tank->kind==VehicleKind::Plane) path.target = goal;
 		else if (distance < (order.yieldUntil ? .2f : 1.f)) path.target = feet;
 		else if (tank->Airborne()) path.target = goal;
-		else if (tank->Worker()) DriveWorker(*tank,tracks,goal);
-		else if (Range(path.target,feet) < 0.2f || goal!=path.routeGoal || !tracks.ClearSegment(feet,path.target,pass))
-		{
-			// A human driver can park closer to the wall than AI turn clearance.
-			path.target = tracks.Blocked(unsigned(tracks.Index(feet)),pass) ?
-				tracks.NearestOpen(feet,pass) : tracks.Waypoint(feet,goal,approach,pass);
-			path.routeGoal = goal;
-		}
+		else DriveGround(*tank,tracks,goal);
 		if (!tank->Airborne() && !order.Yielding() && distance>=1 && !ClearLane(index,path.target-feet))
 			path.target = feet;
 	}
@@ -1579,8 +1552,7 @@ void Mission::Tick(float dt)
 				order.clearing = 0;
 				if (Captain(i)) order.commanded = true;
 				const auto& grid = tank ? tracks : map.navigation;
-				const auto pass = tank ? tank->RoutePass() : Access(unit.team);
-				if (!member.work && grid.Blocked(unsigned(grid.Index(order.goal)),pass))
+				if (!member.work && grid.Blocked(unsigned(grid.Index(order.goal)),member.RoutePass()))
 					order.goal = order.yieldPoint;
 			}
 		}
@@ -1624,9 +1596,7 @@ void Mission::Tick(float dt)
 					commanders[side].contact.units.Contains(unsigned(i%teamSize));
 				const float seconds = dt*tank->glue.Speed()*tank->rates.move;
 				const float cruise = detouring ? 1.f : order.throttle;
-				if (tank->Worker()) driving.MoveWorker(*this,*tank,seconds,cruise);
-				else tank->patrol.Update(seconds,cruise);
-				tank->patrol.position = map.yard.Surface(tank->patrol.position);
+				driving.MoveVehicle(*this,*tank,seconds,cruise);
 			}
 		}
 	}

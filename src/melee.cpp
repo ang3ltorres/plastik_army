@@ -240,7 +240,7 @@ static SquadMember::BreachPlan FindOpening(Mission& m, const SquadMember& member
 	const auto feet = member.Position();
 	const auto start = grid.Index(grid.NearestOpen(feet,pass));
 	SquadMember::BreachPlan plan{.retry=m.ticks+60,.version=grid.version};
-	const auto& ammo = m.armies[side].footAmmo.destination;
+	const auto& ammo = m.armies[side].ammoRoutes[0].destination;
 	const bool supply = member.OutOfAmmo() && !ammo.empty();
 	// No tent on this map yet? A route back to friendly ground is a
 	// useful fallback. A dry soldier in the open should keep its orders.
