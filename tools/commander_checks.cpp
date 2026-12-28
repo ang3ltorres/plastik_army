@@ -289,6 +289,55 @@ static void ForwardBase(Game& game, bool wrecks)
 // Losing the last three links of the supply chain costs 200 + 500 + 150.
 // Reclaim a waiting factory card and a reserved site only if the whole
 // replacement can be funded. Do not gift the losing side any PLASTIK.
+static void SellOff(Game& game)
+{
+	auto& m = game.mission;
+	auto& army = m.armies[0];
+	m.ticks = 240*60;
+	m.participants = 14;
+	for (auto& bot : m.commanders) bot.nextThink = 300*60;
+	m.Construct(0,Structure::Barracks,{22,0,118});
+	m.Construct(0,Structure::Barracks,{-26,0,94});
+	m.RefreshRoutes();
+	auto& school = army.Site(Facility::Barracks);
+	school.level = 2;
+	const auto spare = m.buildings.size()-1;
+	assert(school.building!=spare);
+	army.Site(Facility::HQ).level = 3;
+	auto& radio = PaidUnit(m,0,{.rank=Rank::Radio},{4,0,94});
+	const int id = int(&radio-m.roster.data());
+	army.plastik = 500;
+	Plastik ledger(m);
+
+	assert(!m.PrepareCall(id,RadioPower::Paratroopers));
+	assert(!RecoverBudget(m,0,651,1,true));
+	assert(army.PendingCall(id) && army.plastik==0 && m.buildings[spare].Ready());
+	assert(RecoverBudget(m,0,500,1,true));
+	assert(!army.PendingCall(id) && army.plastik==500 && army.energy==1000);
+	ledger.Check(m);
+
+	// No sale for a routine purchase. With no working truck, the spare
+	// basic line alone gets the convoy moving again. Protect the Super line.
+	m.armies[1].plastik += army.plastik;
+	army.plastik = 0;
+	assert(!RecoverBudget(m,0,150,1) && m.buildings[spare].Ready());
+	m.KillSelected(0,UnitMask::One(3));
+	game.MissionStep(1.f/60);
+	assert(!ArmyReport(m,0).trucks);
+	m.commanders[0].Update(m,0);
+	assert(!m.buildings[spare].health && school.built && school.Upgraded());
+	const auto& queue = army.Headquarters().queue;
+	assert(!army.plastik && army.calls.empty() && queue.size()==1 && queue.front().vehicle==VehicleKind::Truck);
+	ledger.Check(m);
+	const int start = m.ticks;
+	while (!army.delivered && m.ticks<start+120*60)
+	{
+		game.MissionStep(1.f/60);
+		ledger.Check(m);
+	}
+	assert(army.delivered && army.depotsBuilt && school.built && school.Upgraded());
+}
+
 static void Blackout(Game& game)
 {
 	auto& m = game.mission;
@@ -1681,6 +1730,7 @@ bool CommanderCheck(Game& game, std::string_view name)
 	else if (name=="sealedstock") SealedStock(game);
 	else if (name=="twocrews") TwoCrews(game);
 	else if (name=="blackout") Blackout(game);
+	else if (name=="selloff") SellOff(game);
 	else if (name=="damageddepot") DamagedDepot(game);
 	else if (name=="reserve" || name=="dualloss" || name=="lostroute" ||
 		name=="lostconvoy" || name=="lostcolumn") Reserve(game,name);

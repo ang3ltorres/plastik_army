@@ -1012,3 +1012,9 @@ The PC manual describes returning half the resources when a player melts an obso
 On a half-damaged 200 P / 150 E radar the owner received 50 P and 37 E and a truck could recover the other 50 P left in the structure. A Super garage returned 400 P plus the 200 P and 250 E from an unshipped tank. Checked the reverse pour in rendered frames. All eight peers finished 9,901 ticks with an enemy sale attempt and competing requests for the same Tan factory. Protocol now uses `0x434e514a`.
 
 The model converter now accepts an optional staging directory. Rebuilt 57 outputs under the ignored build tree while keeping the supplied archives and extraction tree untouched. The three previous factory and AA exports differ only by an unused constant rest clip. They still load the named operating clips.
+
+### Emergency funding
+
+A prepared paratrooper drop reserves five roster slots and 500 P, enough for a new depot. The commander can now refund pending support in an emergency and melt spare lines as a last resort. It protects the best working line of each type, checks the whole replacement budget before dismantling anything and holds back the emergency reserve before ordering new support. A launched strike remains independent.
+
+The selloff exercise offered a 650 P recovery against a 651 P need. The team kept both the upgrade and its pending request. It then recovered the 500 P reservation when that alone sufficed. With its only truck destroyed and both banks set up for a shortage, a spare barracks funded a new truck and a real delivery while the Super barracks stayed operational. All 13 selected recovery and support exercises passed.

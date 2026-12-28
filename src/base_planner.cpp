@@ -480,10 +480,20 @@ bool RecoverBudget(Mission& m, unsigned side, int need, int slots, bool releaseS
 			space += !order.upgrade;
 		}
 	}
+	// An unlaunched drop can tie up the entire cost of a replacement
+	// depot and five roster slots. A plane in flight cannot be recalled.
+	std::vector<int> support;
+	if (releaseSites && (funds<need || space<slots))
+		for (const auto& call : army.calls)
+			if (call.Pending())
+			{
+				support.push_back(call.caller);
+				funds += call.Material();
+				space += call.Slots();
+			}
 	if (space<slots) return false;
-	// A last-resort refund can come from a paid site. Keep the supply
-	// line itself and any door needed to reach it. Never dismantle a
-	// completed building, and charge for damage already dealt to a site.
+	// Protect depots and doors. A damaged foundation only returns the
+	// material that has not already fallen onto the ground.
 	std::vector<std::pair<float,int>> sites;
 	if (releaseSites && funds<need)
 		for (const auto& [id,job] : m.projects)
@@ -492,6 +502,29 @@ bool RecoverBudget(Mission& m, unsigned side, int need, int slots, bool releaseS
 			sites.emplace_back(job.Fraction(),id);
 			funds += job.Value();
 		}
+	// As a last resort sell spare lines, preserving the best factory of
+	// each kind and all defenses. Never start a sale that cannot restore
+	// the full chain, including the crew, ramp and first delivery truck.
+	std::vector<MeltOffer> spare;
+	if (releaseSites && funds<need)
+	{
+		std::array<const ProductionSite*,std::size(siteNames)> keep{};
+		for (const auto& site : army.sites)
+		{
+			if (!site.built) continue;
+			auto& best = keep[unsigned(site.type)];
+			if (!best || site.level>best->level) best = &site;
+		}
+		for (const auto& site : army.sites)
+		{
+			if (!site.built || keep[unsigned(site.type)]==&site) continue;
+			if (const auto offer = m.MeltValue(side,site.building); offer && offer->plastik)
+			{
+				spare.push_back(*offer);
+				funds += offer->plastik;
+			}
+		}
+	}
 	if (funds<need) return false;
 	std::stable_sort(options.begin(),options.end(),[](const auto& a, const auto& b) { return a.work<b.work; });
 	for (const auto& item : options)
@@ -500,11 +533,28 @@ bool RecoverBudget(Mission& m, unsigned side, int need, int slots, bool releaseS
 		if (army.plastik>=need && item.order.upgrade) continue;
 		if (army.Cancel(*item.site,item.order)) available += !item.order.upgrade;
 	}
+	for (int caller : support)
+	{
+		if (army.plastik>=need && available>=slots) break;
+		m.CancelCall(caller);
+		available = army.FreeSlots();
+	}
 	std::ranges::sort(sites);
 	for (const auto& [progress,id] : sites)
 	{
 		if (army.plastik>=need) break;
 		m.EndProject(id,Mission::ProjectEnd::Cancelled);
+	}
+	// Use the smallest single refund that covers the shortfall. If one
+	// line is insufficient, take the largest and re-evaluate the gap.
+	while (army.plastik<need && !spare.empty())
+	{
+		const int gap = need-army.plastik;
+		const auto best = std::ranges::min_element(spare,{},[gap](MeltOffer sale) {
+			return std::pair{sale.plastik<gap,sale.plastik<gap ? -sale.plastik : sale.plastik};
+		});
+		m.MeltBuilding(side,best->building);
+		spare.erase(best);
 	}
 	return army.plastik>=need && available>=slots;
 }

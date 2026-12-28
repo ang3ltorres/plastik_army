@@ -142,10 +142,13 @@ void Commander::UnderAttack(int ticks, unsigned flank, bool aircraft)
 static void RequestSupport(Mission& m, unsigned side, const ArmyReport& report)
 {
 	auto& force = m.armies[side];
+	const bool supplied = force.depotsBuilt && report.trucks;
+	const int reserve = m.commanders[side].supplyReserve;
 	if (!report.roles[unsigned(Rank::Radio)])
 	{
 		if (force.HQLevel()==3 && force.Headquarters().queue.empty() && report.fighters>=7 &&
-			report.trucks && report.dozers && force.plastik>=900 && force.energy>=200 && !report.invaders)
+			supplied && report.dozers && force.plastik>=900 && force.plastik-reserve>=Spec(Rank::Radio).price &&
+			force.energy>=200 && !report.invaders)
 			m.Recruit(int(side),Rank::Radio);
 		return;
 	}
@@ -155,12 +158,17 @@ static void RequestSupport(Mission& m, unsigned side, const ArmyReport& report)
 		const auto* call = force.PendingCall(i);
 		if (!call)
 		{
-			const bool drop = force.FreeSlots()>=5 && force.plastik>=700 &&
+			if (!supplied) continue;
+			const auto afford = [&](RadioPower power) {
+				const auto& spec = Spec(power);
+				return force.plastik-reserve>=spec.plastik && force.energy>=spec.energy;
+			};
+			const bool drop = force.FreeSlots()>=5 && force.plastik>=700 && afford(RadioPower::Paratroopers) &&
 				(report.invaders || report.fighters<9 || force.energy<400);
 			if (drop) m.PrepareCall(i,RadioPower::Paratroopers);
-			else if (force.plastik>=450 && force.energy>=400)
+			else if (force.plastik>=450 && afford(RadioPower::BombingRun))
 				m.PrepareCall(i,RadioPower::BombingRun);
-			else if (force.plastik>=300 && force.energy>=300) m.PrepareCall(i,RadioPower::Magnifier);
+			else if (force.plastik>=300 && afford(RadioPower::Magnifier)) m.PrepareCall(i,RadioPower::Magnifier);
 			continue;
 		}
 		if (call->ready>m.ticks) continue;
