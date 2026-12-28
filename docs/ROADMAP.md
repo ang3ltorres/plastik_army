@@ -14,7 +14,7 @@ Conquest on King of the Hill, A Hose Too Far or Test Range. Team starts shuffle 
 
 Commanders survey toys and wreck clusters for forward depots. They check the loading route before paying, then transfer an automatic truck. After successful deliveries, the AI can fortify the outpost and train reinforcements there. Select a depot to check deliveries. Melt a spare factory to help pay for a new supply route. A stranded AI can do the same if the refund will cover its missing equipment.
 
-Recruits and vehicles now leave their production buildings in play. Each 3 × 3 depot serves one truck at a time. Both ramps accept deliveries. Ground vehicles can drive on the platform. Defensive guns attack buildings and accept designated targets, and guard towers outrange tanks. Attacking a facility while it is occupied can destroy both the building and the unit.
+Recruits and vehicles now leave their production buildings in play. Each 3 × 3 depot serves one truck at a time. Both ramps accept deliveries. [Work vehicles](GAME_DESIGN.md#planning-a-route) compare drivable approaches, pass through gaps beside buildings and ask idle guards to move aside. Ground vehicles can drive on the platform. Defensive guns attack buildings and accept designated targets, and guard towers outrange tanks. Attacking a facility while it is occupied can destroy both the building and the unit.
 
 Five-layer walls support diagonal joins and owner-only sliding doors. Commanders can retrofit a sealed perimeter, focus fire on hostile walls and build cover beside their guns. Ground vehicle contacts follow the visible structures. The rebuilt plane fires splash missiles and the flamethrower reaches a wider group. Team paint preserves the original fixed details.
 

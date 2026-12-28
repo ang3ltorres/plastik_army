@@ -21,6 +21,7 @@ cmake -S . -B build/release -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release \
 cmake --build build/release --parallel 6 --target plastik_army
 export PLASTIK_BUILD_DIR="$PWD/build/release"
 SDL_VIDEO_DRIVER=x11 python3 tools/benchmark.py sim orders redirect full combat loss battle
+SDL_VIDEO_DRIVER=x11 python3 tools/benchmark.py sim workers --map range -n 1800
 SDL_VIDEO_DRIVER=x11 python3 tools/benchmark.py draw fleet walls fort blueprint bursts fp
 SDL_VIDEO_DRIVER=x11 python3 tools/benchmark.py play fleet combat --orbit -n 240
 SDL_VIDEO_DRIVER=x11 python3 tools/benchmark.py play melee --map range -n 240
@@ -69,7 +70,7 @@ Use the gameplay checks below for queue cancellation, damage, interrupted constr
 
 ## Simulation
 
-The `all` run covers 189 cases. The harness links a replacement main against the actual game objects in a Unix Makefiles build. It requires a working OpenGL ES display. On a headless Debian desktop the following commands use Mesa and Xvfb. Assertions stay enabled in the harness for Release runs too.
+The `all` run covers 192 cases. The harness links a replacement main against the actual game objects in a Unix Makefiles build. It requires a working OpenGL ES display. On a headless Debian desktop the following commands use Mesa and Xvfb. Assertions stay enabled in the harness for Release runs too.
 
 ```sh
 export SDL_VIDEO_DRIVER=x11 LP_NUM_THREADS=2
@@ -150,6 +151,9 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | producers | Ctrl-click nearby factories, add off-screen lines by keyboard, issue a mixed order, lose a factory, return to HQ and recount both resources |
 | muster | Ctrl-click an on-screen role, extend across vehicles, preserve an overflow selection, double-tap a squad to frame it and cycle a larger group |
 | ranks, armoredcolumn | Verify unique open footprints on 480 mixed-squad orders per map, bring a 32-tank and 32-jeep column to rest on Test Range and redirect a helicopter from the rim |
+| workerlanes | Recreate the west Hill base after collecting the water pistol. Move the bulldozer through the guard towers, drive a loaded truck to the depot and verify that all 150 PLASTIK arrive. Check both model clearance and the resource ledger every tick on approach |
+| workertraffic | A parked tank and infantryman move aside. Repeat with a tank partly in the truck lane between towers, with only 8 m available to pull over. Check that the guard resumes its post |
+| worksites | Close a route without covering the destination. Switch work faces, finish a tower, repair it, open a shortcut, choose an AI crew by driving cost and respect an explicit crew selection |
 | formation, pursuit, traffic, limits, full | Shared routing, moving focus, blocked lanes, roster reservations and simultaneous losses across 512 slots |
 | bounds | Launch a ragdoll and a clump over the boundary. Test all edges and corners, verify truck routes and bank 100 plastik from a recovered pile. Repeat with `python3 tools/check_mission.py bounds --map hose` for the creek and `--map range` for the larger boundary. |
 | blast | Kill a grunt, tank and barracks with one rocket each. At six seconds fire again at the landed soldier, turret and press. Check movement and release on tick 600. |
@@ -200,9 +204,9 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | recall | Put the sole dozer on a paid garage project, fire seven rockets down the road and verify a temporary reassignment to HQ. The same project must resume, finish and balance the PLASTIK ledger. Repeat with `recall 2 731 --map hose`. |
 | reports, overwatch | Confirm distant reports, protect a raid, clear a casualty and hand control to a human. Check battery delay, visibility, cover, relocation and expiry. Unrelated hits must never refresh an existing alert. |
 | missiles, sights, colors | Airborne fire, moving targets, cover, projected impact and all four armies' paint masks |
-| starts, range | Check distinct starts, inward facing, HQ placement, opening camera, six shared toys, 84,000 PLASTIK and 32,000 energy in sources, 96 Test Range loading routes, loaded uphill deliveries, construction on the plateaus, helicopter and plane takeoff, and the extended grid. |
+| starts, range | Check distinct starts, inward facing, HQ placement, both depot ramps, clearance from resources, opening camera, six shared toys, 84,000 PLASTIK and 32,000 energy in sources, 96 Test Range loading routes, loaded uphill deliveries, construction on the plateaus, helicopter and plane takeoff, and the extended grid. |
 | hose | Exercise preview allocation, map and label clicks, Back, arrow keys, all 56 start-to-deposit routes, HQ positions, infantry access, dry construction, both fords, depot ramps and two minutes of deliveries with 60 Hz accounting. |
-| conquest, draw, routes, minimap, walls | Initial ramp access, HQ commands, matches beyond 20 minutes, solo defeat and simultaneous losses, reference BFS, map clicks and sandbag lines |
+| conquest, draw, routes, minimap, walls | Initial ramp access, HQ commands, matches beyond 20 minutes, solo defeat and simultaneous losses, reference BFS, 512 randomized road searches against Dijkstra, map clicks and sandbag lines |
 | towercover | All four bases, ground fire blocked and tower sight clear, center and flank routes, one 25-PLASTIK replacement after a breach and a full material recount |
 | wallpatterns | On one site, pay for and refund 64 layouts twice. Verify repeatability, varied bends and starts, contiguous cells, a work lane, no duplicate purchases, and a change of facing only for a confirmed active report. |
 | guncover | Build both sides of a low pillbox with separate budgets. Test a lean budget, an active attack, duplicate prevention and actual sight lines toward infantry ahead and on either side. |
@@ -302,7 +306,7 @@ PLASTIK_TEST_RANGE=1 SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_lan.py
 
 The Test Range LAN exercise also fills a remote commander’s roster and issues an order across slots 31, 32, 63, 64, 95, 96 and 127. Every peer checks the affected slots and untouched neighbors. A second remote commander trains a dozer and builds a radar. Each peer verifies one completed radar and its matching team sight source. The same commander deploys thumbtacks and connects two wire posts. Gray cancels a magnifying glass, launches a drop, lands all five Paratroopers and spends exactly 200 energy.
 
-The first two checks each run eight independent muted processes on loopback using protocol `0x434e5155`. Each team queues a diagonal wall, upgrades it to a door and checks the surviving doors after the first army loses its HQ. The 9,901-tick match verifies that teammates can change Auto-Repair without dropping a build queue. It includes possession and squad follow/hold orders, order ownership, cancellation, competing requests, combat, shared dozer sites, simulated fire against four unfinished barracks, enemy cancellation rejection, queued wall refunds, automatic completion of an unqueued wall after the Green barracks, a teammate training from the second barracks, a shared ground rally across two barracks and HQ, separate escort and attack flags on the two lines, rapid grouped orders and cancellation, defense control and elimination of the host team. An opposing commander also tries to sell Tan’s factory, then both owners try to sell it in the same window. Only one refund can succeed. The 7,201-tick crew test covers Scorch, a pair of dueling pillboxes, a Half-track and a Dumdum. It uses two helicopters with four occupants each. It rejects a duplicate Super garage upgrade and an early Dumdum order while accepting the following Half-track. It verifies that both factions also route a wounded soldier into clinic range and restore full HP. It checks that both teams combine piles worth 12 and 138 into one load, with cargo checks at 12, 83 and 150. It also covers crew and helicopter refills, an empty infantryman running to a tent on each side, and door grunts firing rifles after requesting bazookas. Test physical machines independently. Late join cost grows with the length of command history.
+The first two checks each run eight independent muted processes on loopback using protocol `0x434e5156`. Each team queues a diagonal wall, upgrades it to a door and checks the surviving doors after the first army loses its HQ. The 9,901-tick match verifies that teammates can change Auto-Repair without dropping a build queue. It includes possession and squad follow/hold orders, order ownership, cancellation, competing requests, combat, shared dozer sites, simulated fire against four unfinished barracks, enemy cancellation rejection, queued wall refunds, automatic completion of an unqueued wall after the Green barracks, a teammate training from the second barracks, a shared ground rally across two barracks and HQ, separate escort and attack flags on the two lines, rapid grouped orders and cancellation, defense control and elimination of the host team. An opposing commander also tries to sell Tan’s factory, then both owners try to sell it in the same window. Only one refund can succeed. The 7,201-tick crew test covers Scorch, a pair of dueling pillboxes, a Half-track and a Dumdum. It uses two helicopters with four occupants each. It rejects a duplicate Super garage upgrade and an early Dumdum order while accepting the following Half-track. It verifies that both factions also route a wounded soldier into clinic range and restore full HP. It checks that both teams combine piles worth 12 and 138 into one load, with cargo checks at 12, 83 and 150. It also covers crew and helicopter refills, an empty infantryman running to a tent on each side, and door grunts firing rifles after requesting bazookas. Test physical machines independently. Late join cost grows with the length of command history.
 
 The Test Range check runs eight peers for 3,601 ticks with shuffled starts. A remote commander possesses Tan’s captain, taps V, uses the held button, then returns to command. Each peer checks the four points of damage to Green’s captain. It verifies that commands reach the right army beyond the old boundary and that every truck delivers.
 
@@ -321,6 +325,28 @@ The `march` check runs on Test Range. A jeep and a plane advance with five rifle
 ## Squad routes
 
 Run `waypoints` and `flightplan`. Try Shift-right-clicks on the minimap and in the field. Confirm that mixed move and attack-move legs retain their own colors, that a soldier who stops to fire keeps the current marker and that H clears the queue. The aircraft check uses the plane's normal orbit. The Range LAN test orders two more stops across all four words of a remote squad's selection.
+
+### Worker routes
+
+Build first, then link once and run each check on the same virtual display.
+
+```sh
+export SDL_VIDEO_DRIVER=x11 LP_NUM_THREADS=1
+xvfb-run -a sh -ec '
+  python3 tools/check_mission.py workerlanes
+  cd "${PLASTIK_BUILD_DIR:-build}"
+  for test in workertraffic worksites routes ramps autobuild fieldworks savequeue
+  do
+    ./mission_check "$test"
+  done
+'
+```
+
+The west-base check recreates the old depot at (−134, −18) after harvesting its overlapping toy. Both comparisons use the same positions. Fresh matches place the depot farther forward. The bulldozer starts at (−104, −62), moves between towers and ends within 1.1 m of (−106, 10). Its trip must stay below 76 m. The truck starts at (−80, −30) and must enter the ramp in under 83 m. Distances end on arrival, before the scripted platform crossing. The HUD line points to the objective and can differ from the route around cover.
+
+In `routes`, a separate eight-neighbor Dijkstra search checks possible and impossible paths across 512 generated grids with gates, solid obstacles and different stop costs. Each diagonal must clear both adjoining cells. Test the grid cost of the chosen endpoint before smoothing and check every returned segment and the final length. A straight, unobstructed approach can beat the discrete grid path.
+
+For a manual traffic check, park a tank between two towers 32 m apart on Test Range. Leave it unselected. Send a bulldozer or loaded truck through the middle, then try offsetting the tank by half a cell. Check its original post after the pass. Leave room for the tank to pull clear. A possessed driver keeps control.
 
 ## Solo saves
 

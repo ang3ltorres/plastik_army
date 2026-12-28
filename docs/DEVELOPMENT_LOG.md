@@ -1264,3 +1264,24 @@ All five ENet exercises passed on protocol `0x434e5155`. The eight-peer runs rea
 ## 2026-12-28 · Marking the ground from first person
 
 The real Gray solo run on Hose lost an advance order while looking down along a shared edge at Z = −108. From (−108.72, 1.65, −108), the physics ray missed the ground across five downward pitches. The squad command now tests the height field and checks for visible objects in front of that ground. Weapon simulation remains unchanged. Replaying the captured save accepted the mark at (−100.902, −108). A second save still accepted (130.318, 107.361). Both executable builds were refreshed. Repeat by facing east along the edge with a squad selected and pressing F at pitch −0.208. Recheck sky rejection and a target behind fog.
+
+## 2026-12-28 · Worker routes through crowded bases
+
+Rebuilt the west Hill base from the screenshots. The detour around the bat also occurred with no moving blockers. A tank's extra turning margin sealed two gaps that a worker could use. The old depot approach compared four-direction grid hops. A parked tank could also miss the request to move aside when the ray hit the moving vehicle itself, when only the blade reached the tank or when a 10 m sidestep did not fit.
+
+Measured the same layout on `0058ffc` and `c0e443d` after harvesting the water pistol. The original west depot, towers, barracks, clinic and ammo tent were in the same locations. These are reconstructed positions. No player save was used.
+
+| Trip | Previous distance | New distance | Previous time | New time |
+| --- | ---: | ---: | ---: | ---: |
+| Bulldozer to the far side of the medical tent | 181.99 m | 71.80 m | 1,024 ticks (17.07 s) | 403 ticks (6.72 s) |
+| Truck carrying 150 PLASTIK to ramp entry | 176.20 m | 72.32 m | 1,320 ticks (22.00 s) | 571 ticks (9.52 s) |
+
+The truck approached from the south, delivered the full load and left the platform. The permanent [worker checks](TESTING.md#worker-routes) check platform clearance, unloading, nearby traffic, alternate work faces, repair access, explicit crew orders and automatic crew selection. A separate check compared the projected vehicle hulls to the platforms on both trips. The minimum separations along a separating axis were 1.48 m and 1.45 m respectively.
+
+Bulldozers and trucks now share a pass for the space left free around building platforms. Combat vehicles retain their wider turns. A reverse search compares reachable approaches, allows diagonals with two open flanks, skips long stretches and preserves only clear bends. The reference search in `routes` covers 512 layouts. A separate generated-grid comparison with seed 6 passed 997,170 queries, including 141,268 unreachable ones. The AI can still pay extra to avoid a recent line of fire or a reserved work spot.
+
+Two starting depots on Hill overlapped toys. The new deployment clears both without moving any supplies or changing the HQs. Tested all 24 team permutations on each map. Both ramps were usable and the opening PLASTIK and energy ledgers matched. Another 2,464 synthetic passes varied starting distance, lane angle, tank heading and offset. All workers arrived, the tank returned to its post and the projected hulls stayed separate. These trials used one parked tank with an available pull-off.
+
+Ran four Normal commanders for seven minutes on each map with seeds 123, 333 and 731. Recounted both resources on every tick. For completed construction and repair approaches, the total distance driven plus the final arrival gap exceeded direct distance by 52.3% on the old build (1,150 legs) and 23.9% on the new build (1,161 legs). The matches diverge as building and combat timings change. The nine new runs repeated with identical route traces and final checksums. See the [64-worker benchmark](PERFORMANCE.md#worker-routing--28-december-2026) for simulation cost.
+
+All 192 mission checks passed in GCC Release and again with AddressSanitizer and UndefinedBehaviorSanitizer on the game and harness. Dependencies used their normal builds. Leak detection was off. The Debug executable passed the nine focused checks and a separate muted SDL run with F6 placement, 7 selection, a right-click move and normal exit. Five ENet loopback tests passed. Eight peers reached ticks 9,901, 7,201 and 3,601. The other two matches replayed 7,200 ticks for a late join and ended at ticks 33,904 and 42,872. Protocol `0x434e5156` includes worker route state in checksums. Older quick saves need their original executable. All captures and benchmark artifacts remain private.
