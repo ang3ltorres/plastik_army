@@ -17,6 +17,7 @@ constexpr unsigned Access(Team team) { return 2u<<unsigned(team); }
 using BaseTeams = std::array<Team, 4>;
 inline constexpr BaseTeams default_teams{Team::Green, Team::Tan, Team::Blue, Team::Gray};
 inline constexpr simplegl::Color energyColor{96,228,255};
+inline constexpr std::array teamNames{"Green","Tan","Blue","Gray"};
 inline constexpr std::array hudTeams{
 	simplegl::Color{143,240,126}, simplegl::Color{255,155,83},
 	simplegl::Color{114,190,255}, simplegl::Color{212,209,217}

@@ -48,6 +48,7 @@ struct GameSession
 	unsigned slot{};
 	bool launch{};
 	VolumeSettings volume;
+	Team startingTeam = Team::Green; // Solo choice. LAN assigns colors by slot.
 	Battlefield level = Battlefield::Hill;
 	Difficulty difficulty = Difficulty::Normal;
 	simplegl::Renderer renderer;

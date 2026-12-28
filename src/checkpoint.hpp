@@ -45,7 +45,7 @@ struct Checkpoint
 	struct Header
 	{
 		unsigned magic{}, version{}, rules{}, debug{};
-		unsigned level{}, difficulty{}, seed{}, tick{};
+		unsigned level{}, difficulty{}, startingTeam{}, seed{}, tick{};
 		unsigned count{}, sites{}, state{}, check{};
 		float x{}, z{}, yaw{}, pitch{}, zoom{};
 		unsigned speed{}, minimap{};

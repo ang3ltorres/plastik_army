@@ -144,13 +144,15 @@ Mission::Mission(Map& world, unsigned count) :
 	noticeTime = 0;
 }
 
-void Mission::ConfigureTeams(bool grouped)
+void Mission::ConfigureTeams(bool grouped, Team startingTeam)
 {
 	coop = grouped;
+	const bool solo = pilots.size()==1;
+	if (solo) participants = 1u<<unsigned(startingTeam);
 	for (unsigned i=0;i<pilots.size();++i)
 	{
 		auto& player = *pilots[i];
-		player.team = Team(coop ? i/4 : i%4);
+		player.team = solo ? startingTeam : Team(coop ? i/4 : i%4);
 		player.character.set_collision_groups(Access(player.team));
 	}
 }

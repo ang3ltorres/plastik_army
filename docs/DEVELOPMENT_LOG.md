@@ -1136,3 +1136,9 @@ Reviewed six matched GLES captures of a 64-unit column before and after grouping
 Direct assault orders now let an outer rank close on a visible enemy when it reaches its formation slot without a shot. An infantryman about to hop after three stalled decisions first tests a local step around an allied chassis or another soldier. The original route, target and ability to jump at terrain edges remain. Tested the alternative of compressing attack ranks and kept the reactive approach. In the [measured stress scene](PERFORMANCE.md#fire-team-movement-on-28-december-2026) more than twice as many Scorch troops found a shot at the barracks.
 
 All 179 Release cases passed. The independent moving-target check with a hold order on another flank saw 56 of 56 attackers fire. Five LAN matches passed on protocol `0x434e5152`, including late joins on Hill and Hose. Both AI matches ended with a single standing HQ.
+
+## 2026-12-28 · Choose a solo army
+
+The local PC manual's pregame color choice fits solo Conquest. The briefing now assigns a command team while the match seed assigns the four starts. Checkpoint format 3 remembers the initial choice, so switching to a different team in debug still replays from the same opening.
+
+Verified all four hotkeys, mouse selection, visible HQ ownership, Sarge possession, AI participation, loaded orders and five more simulated seconds for Green, Blue and a Gray sandbox that changed to Tan. A muted X11 game selected Gray on Hose, saved in first person, restored from the pause panel and continued from the briefing after a disconnect. Rechecked randomized starts, shared seats, both larger maps and debug switching.

@@ -20,7 +20,7 @@ static float MenuScale(float width, float height)
 	return std::min(width/660.f,height/640.f);
 }
 
-static constexpr float mapTop = 163, difficultyTop = 379, startTop = 429;
+static constexpr float mapTop = 163, teamTop = 291, difficultyTop = 379, startTop = 429;
 static constexpr float rowWidth = 580, rowHeight = 39, startWidth = 390;
 static constexpr float saveRow = 473, saveHeight = 40;
 
@@ -151,6 +151,8 @@ bool GameSession::MenuEvent(const SDL_Event& event)
 			return true;
 		}
 		if (multiplayer.Client() || launch) return true;
+		if (solo && code>=SDL_SCANCODE_1 && code<=SDL_SCANCODE_4)
+			startingTeam = Team(code-SDL_SCANCODE_1);
 		if (code==SDL_SCANCODE_UP || code==SDL_SCANCODE_DOWN)
 		{
 			const auto n = unsigned(std::size(battlefields));
@@ -190,6 +192,8 @@ bool GameSession::MenuEvent(const SDL_Event& event)
 		{
 			const float fraction = (x+rowWidth/2)/rowWidth;
 			if (y>=mapTop && y<mapTop+rowHeight) level = Battlefield(unsigned(fraction*std::size(battlefields)));
+			if (solo && y>=teamTop && y<teamTop+rowHeight)
+				startingTeam = Team(unsigned(fraction*teamNames.size()));
 			if (y>=difficultyTop && y<difficultyTop+rowHeight) difficulty = Difficulty(unsigned(fraction*std::size(difficulties)));
 		}
 		if (y>=startTop && y<startTop+44 && std::abs(x)<startWidth/2) launch = true;
@@ -276,7 +280,7 @@ void GameSession::DrawMenu(std::optional<unsigned> loaded)
 		renderer.end();
 		return;
 	}
-	text(label,0,131,multiplayer.Online() ? "LAN   /   CONQUEST" : "CONQUEST   /   SELECT MAP",paper);
+	text(label,0,131,multiplayer.Online() ? "LAN   /   CONQUEST" : "CONQUEST   /   DESTROY ALL ENEMY HQS",paper);
 
 	const auto row = [&](float y, unsigned count, unsigned selected, Color highlight, auto name) {
 		const float width = rowWidth/float(count);
@@ -288,12 +292,27 @@ void GameSession::DrawMenu(std::optional<unsigned> loaded)
 		}
 	};
 	row(mapTop,std::size(battlefields),unsigned(level),lime,[](unsigned i){return battlefields[i].title;});
-	text(label,0,217,battlefields[unsigned(level)].hint,muted);
-	text(label,0,263,"Destroy every enemy HQ. Keep yours standing.",gold);
-	text(label,0,288,"Train a bulldozer, build a barracks and upgrade your HQ.",paper);
 	const auto& map = battlefields[unsigned(level)];
+	text(label,0,209,map.hint,muted);
 	const auto bank = std::to_string(map.plastik)+" PLASTIK   /   "+std::to_string(map.energy)+" energy";
-	text(label,0,314,bank+"   /   Trucks haul both to depots",gold);
+	text(label,0,233,bank+"   /   Trucks haul both to depots",gold);
+	if (multiplayer.Online())
+	{
+		text(label,0,276,"Destroy every enemy HQ. Keep yours standing.",gold);
+		text(label,0,304,"Train a bulldozer, build a barracks and upgrade your HQ.",paper);
+	}
+	else
+	{
+		text(label,0,262,"Your army   /   1 - 4",muted);
+		const float width = rowWidth/float(teamNames.size());
+		for (unsigned i=0;i<teamNames.size();++i)
+		{
+			const float x = -rowWidth/2+float(i)*width;
+			const bool chosen = i==unsigned(startingTeam);
+			box(x+1,teamTop,width-2,rowHeight,chosen ? hudTeams[i] : tile);
+			text(label,x+width/2,teamTop+8,teamNames[i],chosen ? ink : hudTeams[i]);
+		}
+	}
 	text(label,0,344,"AI DIFFICULTY",muted);
 	row(difficultyTop,std::size(difficulties),unsigned(difficulty),gold,[](unsigned i){return difficulties[i];});
 
@@ -304,8 +323,7 @@ void GameSession::DrawMenu(std::optional<unsigned> loaded)
 	text(label,0,startTop+10,action,waiting ? paper : ink);
 	if (multiplayer.Online() && (!multiplayer.Client() || multiplayer.welcomed))
 	{
-		constexpr const char* teams[]{"Green","Tan","Blue","Gray"};
-		const auto info = std::string(teams[coop ? slot/4 : slot%4])+"   /   "+
+		const auto info = std::string(teamNames[coop ? slot/4 : slot%4])+"   /   "+
 			std::to_string(std::popcount(multiplayer.connected))+" of 8 players";
 		text(label,0,523,info,paper);
 	}
@@ -364,6 +382,7 @@ bool GameSession::Menu()
 	{
 		const auto& info = save.pending->info;
 		multiplayer.seed = info.seed;
+		startingTeam = Team(info.startingTeam);
 		level = Battlefield(info.level);
 		difficulty = Difficulty(info.difficulty);
 		loadingTicks = info.tick;

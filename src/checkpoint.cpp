@@ -10,9 +10,9 @@
 
 using Header = Checkpoint::Header;
 static constexpr unsigned signature = 0x53514150; // PAQS
-static constexpr unsigned format = 2;
+static constexpr unsigned format = 3;
 static constexpr unsigned maxEvents = 1u<<20;
-static_assert(sizeof(Header)==21*4+sizeof(UnitMask)+8*Mission::teamSize);
+static_assert(sizeof(Header)==22*4+sizeof(UnitMask)+8*Mission::teamSize);
 static_assert(sizeof(SoloEvent)==44 && sizeof(Command)==sizeof(SandboxEdit));
 
 bool SoloEvent::Valid(bool debug) const
@@ -122,8 +122,8 @@ static unsigned FileCheck(Header header, std::span<const SoloEvent> events, std:
 static std::string Description(const Header& h)
 {
 	char caption[120];
-	std::snprintf(caption,sizeof caption,"%s   /   %s   /   %u:%02u",
-		battlefields[h.level].title,difficulties[h.difficulty],h.tick/3600,h.tick/60%60);
+	std::snprintf(caption,sizeof caption,"%s  /  %s  /  %s  /  %u:%02u",
+		battlefields[h.level].title,teamNames[h.startingTeam],difficulties[h.difficulty],h.tick/3600,h.tick/60%60);
 	return caption;
 }
 
@@ -146,7 +146,7 @@ static bool ReadHeader(const File& file, bool debug, Header& h)
 	if (size<long(sizeof(Header)) || std::fseek(file.get(),0,SEEK_SET)!=0 ||
 		std::fread(&h,sizeof h,1,file.get())!=1) return false;
 	return h.magic==signature && h.version==format && h.rules==Multiplayer::protocol && h.debug==unsigned(debug) &&
-		h.level<std::size(battlefields) && h.difficulty<std::size(difficulties) &&
+		h.startingTeam<teamNames.size() && h.level<std::size(battlefields) && h.difficulty<std::size(difficulties) &&
 		h.speed<std::size(DebugMenu::rates) && h.minimap<=1 &&
 		h.count<=maxEvents && h.sites<=WallGrid::maxWidth*WallGrid::maxWidth &&
 		h.tick<=60*60*60*8 && h.selected.Count()<=Mission::squadLimit &&
@@ -193,7 +193,7 @@ bool SaveSlot::Write(const Game& game)
 		game.journal.size()>maxEvents || m.ticks>60*60*60*8) return false;
 	const auto& camera = game.strategy;
 	Header h{signature,format,Multiplayer::protocol,unsigned(debug),
-		unsigned(game.session.level),unsigned(m.difficulty),game.multiplayer.seed,unsigned(m.ticks),
+		unsigned(game.session.level),unsigned(m.difficulty),unsigned(game.session.startingTeam),game.multiplayer.seed,unsigned(m.ticks),
 		unsigned(game.journal.size()),unsigned(game.factories.size()),Multiplayer::Checksum(game),0,
 		camera.center.x,camera.center.z,camera.yaw,camera.pitch,camera.zoom,game.debug.speed,unsigned(game.minimap.enabled),
 		game.selectedBuilding ? int(*game.selectedBuilding) : -1,game.selectedProject,game.Selection()};
@@ -266,7 +266,7 @@ bool Game::Restore()
 	journal = std::move(data.events);
 	saveNotice = "Save does not match this build";
 	if (unsigned(DebugAllowed())!=h.debug || unsigned(session.level)!=h.level ||
-		unsigned(mission.difficulty)!=h.difficulty || multiplayer.seed!=h.seed) return false;
+		mission.Side()!=h.startingTeam || unsigned(mission.difficulty)!=h.difficulty || multiplayer.seed!=h.seed) return false;
 
 	// A command issued immediately before F9 is already effective even
 	// though no physics tick has elapsed. Apply the final tick's inputs

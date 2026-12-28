@@ -591,7 +591,7 @@ struct Mission
 	Player& Local() const { return *pilots[localSlot]; }
 	bool coop{}, debugMode{};
 	bool Observing() const { return debugMode && !participants; }
-	void ConfigureTeams(bool grouped);
+	void ConfigureTeams(bool grouped, Team startingTeam = Team::Green);
 	unsigned Slots(unsigned side) const { return coop ? (side<2 ? 15u<<(side*4) : 0u) : 17u<<side; }
 	unsigned Side() const { return unsigned(Local().team); }
 	bool Human(unsigned side) const { return participants & Slots(side); }

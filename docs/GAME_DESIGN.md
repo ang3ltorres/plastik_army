@@ -4,7 +4,7 @@ Four armies fight to keep the last HQ standing. Choose King of the Hill, A Hose 
 
 ## The first match
 
-1. Select Singleplayer or host from Multiplayer. Click a map and difficulty or use Up/Down for the map and Left/Right for difficulty. Enter starts the match. The LAN host chooses both. The minimap keeps north at the top.
+1. Select Singleplayer or host from Multiplayer. Click a map and difficulty or use Up/Down for the map and Left/Right for difficulty. In single player choose your color by clicking Green, Tan, Blue or Gray or pressing 1 through 4. Enter starts the match. All four starting corners still shuffle. The LAN host chooses the map and difficulty, and the lobby assigns colors. The minimap keeps north at the top.
 2. Each army starts with 2,000 PLASTIK, a home HQ, a resource depot, Sarge, two Grunts and a crewed dump truck. Hill and Test Range give you 1,000 energy. Hose gives you 800. The truck starts looking for supplies immediately. Train a bulldozer at HQ for 200 PLASTIK. A second truck costs 150.
 3. Press **7** for your bulldozer, then **N** to place a barracks. When it opens, train troops there and order the first HQ upgrade. At level 2 you can place a garage for tanks, Minelayers, Half-tracks and Medics. Keep a clear lane for the trucks and a free factory exit.
 4. Clear a supply route. Press **M** to center the camera. Send a unit ahead to scout. On Hill the four ramps lead to watches you can drain for energy and four garden gnomes that provide cover. On Hose watch the two creek crossings. Infantry can wade through the water. Ground vehicles need a dry route and buildings need dry foundations.

@@ -737,8 +737,7 @@ void Game::SwitchTeam(unsigned side)
 	m.SetParticipants(observe ? 0u : 1u<<side);
 	if (!m.Human(previous)) m.commanders[previous].nextThink = m.ticks;
 	if (!observe) SelectGroup(1,false);
-	constexpr const char* names[]{"Green","Tan","Blue","Gray"};
-	m.Notify(observe ? "All teams under AI control" : std::string("Commanding ")+names[side]);
+	m.Notify(observe ? "All teams under AI control" : std::string("Commanding ")+teamNames[side]);
 }
 
 bool Game::MissionEvent(const SDL_Event& event)

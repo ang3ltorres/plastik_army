@@ -496,7 +496,7 @@ void Game::DrawPanel(const DrawContext& context)
 		return !m.Observing() && side==int(m.Side()) && current<maximum;
 	};
 	constexpr auto& colors = hudTeams;
-	const char* teams[]{"GREEN","TAN","BLUE","GRAY"};
+	constexpr auto& teams = teamNames;
 	const float width = Width(), mid = width/2;
 	const float s = label.scale;
 	renderer.set_blend(simplegl::Blend::alpha);
@@ -1046,7 +1046,7 @@ void Game::DrawPanel(const DrawContext& context)
 				const auto delta = map.Headquarters(Team(nearest))-here;
 				const float angle = std::remainder(std::atan2(delta.x,-delta.z)-player.yaw,6.2831853f);
 				std::snprintf(buf,sizeof buf,"%s  %s HQ  %.0f m  %s",angle<-.3f ? "<<<" : "",
-					teams[nearest],double(distance),angle>.3f ? ">>>" : "");
+					teams[unsigned(nearest)],double(distance),angle>.3f ? ">>>" : "");
 				rect(mid-105,523,210,30,ink);
 				text(mid,525,buf,colors[unsigned(nearest)]);
 			}

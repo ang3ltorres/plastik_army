@@ -35,9 +35,10 @@ Game::Game(GameSession& host) :
 {
 	mission.difficulty = host.difficulty;
 	mission.debugMode = host.save.debug && !multiplayer.Online();
-	mission.ConfigureTeams(host.coop);
+	mission.ConfigureTeams(host.coop,host.startingTeam);
 	mission.localSlot = host.slot;
-	if (host.slot)
+	debug.side = mission.Side();
+	if (host.slot || mission.Side())
 	{
 		for (auto& unit : mission.roster) unit.selected = false;
 		SelectGroup(1,false);

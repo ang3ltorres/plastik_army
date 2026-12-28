@@ -783,8 +783,9 @@ static void Press(Game& game, SDL_Scancode key)
 // newly constructed lobby. Never write the actual player's files.
 bool SaveCheck(std::string_view name)
 {
-	if (name!="savegame" && name!="sandboxsave") return false;
+	if (name!="savegame" && name!="colorsave" && name!="sandboxsave") return false;
 	const bool sandbox = name=="sandboxsave";
+	const Team start = sandbox ? Team::Gray : name=="colorsave" ? Team::Blue : Team::Green;
 	char folder[] = "/tmp/plastik-checkpoint-XXXXXX";
 	assert(mkdtemp(folder));
 	assert(SDL_setenv_unsafe("XDG_DATA_HOME",folder,1)==0);
@@ -795,9 +796,32 @@ bool SaveCheck(std::string_view name)
 		lobby.level = sandbox ? Battlefield::Range : Battlefield::Hose;
 		lobby.difficulty = Difficulty::Hard;
 		lobby.multiplayer.seed = 100;
+		lobby.Show(GameSession::Page::Briefing);
+		SDL_Event choose{};
+		choose.type = SDL_EVENT_KEY_DOWN;
+		for (unsigned i=0;i<4;++i)
+		{
+			choose.key.scancode = SDL_Scancode(SDL_SCANCODE_1+i);
+			assert(lobby.MenuEvent(choose) && unsigned(lobby.startingTeam)==i && !lobby.launch);
+		}
+		int w,h;
+		SDL_GetWindowSize(lobby.window,&w,&h);
+		const float scale = std::min(float(w)/660,float(h)/640);
+		choose = {};
+		choose.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+		choose.button.button = SDL_BUTTON_LEFT;
+		choose.button.x = float(w)/2+(float(unsigned(start))-1.5f)*145*scale;
+		choose.button.y = float(h)/2-10*scale;
+		assert(lobby.MenuEvent(choose) && lobby.startingTeam==start && !lobby.launch);
+		lobby.DrawMenu();
 		Game game(lobby);
 		assert(game.Start(100));
 		auto& m = game.mission;
+		assert(m.Local().team==start && m.Human(unsigned(start)) && m.participants==1u<<unsigned(start));
+		assert(game.Selection().Count()==2 && m.roster[unsigned(game.First()+1)].selected);
+		assert(game.debug.side==unsigned(start));
+		for (unsigned i=0;i<m.roster.size();++i)
+			if (m.roster[i].selected) assert(i/Mission::teamSize==m.Side());
 		auto& slot = lobby.save;
 		assert(slot.path.starts_with(folder) && slot.description.empty());
 		assert(!game.Load() && !game.disconnect);
@@ -904,7 +928,9 @@ bool SaveCheck(std::string_view name)
 		damaged.back() ^= 1;
 		auto old = bytes;
 		old[offsetof(Checkpoint::Header,rules)] ^= 1;
-		for (const auto& bad : {old,damaged,bytes.substr(0,size-1),bytes.substr(0,12)})
+		auto badTeam = bytes;
+		badTeam[offsetof(Checkpoint::Header,startingTeam)] = 4;
+		for (const auto& bad : {old,badTeam,damaged,bytes.substr(0,size-1),bytes.substr(0,12)})
 		{
 			replace(bad);
 			Press(game,SDL_SCANCODE_F10);
@@ -931,7 +957,9 @@ bool SaveCheck(std::string_view name)
 		assert(lobby.Menu() && lobby.multiplayer.seed==100 && lobby.difficulty==Difficulty::Hard);
 		Game game(lobby);
 		auto& m = game.mission;
+		assert(lobby.startingTeam==start && m.Local().team==start);
 		assert(game.Start(100) && game.Restore());
+		assert(m.Local().team==(sandbox ? Team::Tan : start));
 		assert(!lobby.save.pending && game.pauseOpen && unsigned(m.ticks)==tick);
 		assert(Multiplayer::Checksum(game)==state && game.journal.size()==count);
 		assert(m.Local().controlled==game.First() && m.Local().trigger);
