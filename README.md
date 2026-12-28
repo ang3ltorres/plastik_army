@@ -36,7 +36,7 @@ Press **F6** in command view and click a speed along the bottom of the panel. **
 
 Choose **Singleplayer** for a local mission. For LAN, choose **Multiplayer** and create a game or join using the host’s IPv4 address. Both players must use the same UDP port (default 24680). Use **127.0.0.1** for two copies on the same computer. Choose **Create co-op game** to host two crews of four.
 
-Each army has 128 slots. Select up to 64 units at once. **Q** selects combat troops and cycles to the rest on a second press. **Ctrl+1** through **Ctrl+6** save a squad. Press the number to recall it. Support vehicles keep working when you press **Q**.
+Each army has 128 slots. Select up to 64 units at once. **Q** selects combat troops and cycles to the rest on a second press. **Ctrl-click** selects units of the same type on screen. Add **Shift** to extend the selection. **Ctrl+1** through **Ctrl+9** save a squad. Press the number to recall it or double-tap to frame it. Support vehicles keep working when you press **Q**.
 
 For a fighting advance press **F** and right-click a destination on the ground or minimap. The squad stops to engage and resumes the march when the way clears. A plain right-click keeps troops moving through a fight. **H** holds position. With bulldozers selected **F** toggles auto-repair.
 

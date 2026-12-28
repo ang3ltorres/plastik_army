@@ -606,6 +606,92 @@ static void ArmoredColumn(Game& game)
 	assert(helo->order.waypoints.empty() && helo->Position().x<338);
 }
 
+static void Muster(Game& game)
+{
+	auto& m = game.mission;
+	auto& camera = game.strategy;
+	camera.center = {0,0,100};
+	camera.zoom = camera.targetZoom = 150;
+	camera.Clamp();
+	const auto deploy = [&](Recruitment role, float x, float z, unsigned side = 0u) {
+		const Vec3 p = game.map.yard.Surface({x,0,z});
+		auto* member = m.Deploy(side,role,p,p);
+		assert(member);
+		return member;
+	};
+	auto* scout = deploy({.rank=Rank::Sniper},-37,70);
+	auto* partner = deploy({.rank=Rank::Sniper},34,135);
+	auto* distant = deploy({.rank=Rank::Sniper},-290,75);
+	auto* tank = deploy({VehicleKind::Tank},22,110);
+	auto* second = deploy({VehicleKind::Tank},14,82);
+	auto* jeep = deploy({VehicleKind::Jeep},-27,85);
+	auto* other = deploy({.rank=Rank::Sniper},0,94,1);
+	const auto click = [&](const SquadMember* unit, bool add, int clicks = 1) {
+		const auto p = game.Project(unit->Position());
+		assert(game.Pick(p,0)==int(unit-m.roster.data()));
+		int w,h;
+		SDL_GetWindowSize(game.window,&w,&h);
+		SDL_SetModState(add ? SDL_KMOD_LCTRL|SDL_KMOD_LSHIFT : SDL_KMOD_LCTRL);
+		SDL_Event event{};
+		event.button.button = SDL_BUTTON_LEFT;
+		event.button.clicks = Uint8(clicks);
+		event.button.x = p.x*float(w)/game.Width();
+		event.button.y = p.y*float(h)/640;
+		event.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+		game.MissionEvent(event);
+		event.type = SDL_EVENT_MOUSE_BUTTON_UP;
+		game.MissionEvent(event);
+		SDL_SetModState(SDL_KMOD_NONE);
+	};
+	const auto group = [&](SDL_Scancode key, bool save = false) {
+		SDL_Event event{};
+		event.type = SDL_EVENT_KEY_DOWN;
+		event.key.scancode = key;
+		event.key.mod = save ? SDL_KMOD_CTRL : SDL_KMOD_NONE;
+		assert(game.MissionEvent(event));
+	};
+	click(scout,false);
+	assert(game.Selection().Count()==2 && scout->selected && partner->selected && !other->selected && !distant->selected);
+	click(tank,true,2);
+	assert(m.Strategic() && tank->selected && second->selected && !jeep->selected && game.Selection().Count()==4);
+	click(tank,true);
+	assert(game.Selection().Count()==4);
+	group(SDL_SCANCODE_5,true);
+	click(jeep,false);
+	assert(game.Selection().Count()==1 && jeep->selected);
+	camera.center = {150,0,170};
+	group(SDL_SCANCODE_5);
+	assert(game.Selection().Count()==4 && camera.center.x==150);
+	group(SDL_SCANCODE_5);
+	assert(std::abs(camera.center.x)<20 && camera.targetZoom>65);
+	camera.zoom = camera.targetZoom;
+	for (auto* unit : {tank,second,scout,partner})
+	{
+		const auto p = game.Project(unit->Position());
+		assert(p.x>0 && p.x<game.Width() && p.y>57 && p.y<536);
+	}
+
+	// Ctrl-clicking a high slot in a crowd must include the clicked unit.
+	SquadMember* last = nullptr;
+	for (int i=0;i<72;++i)
+		last = deploy({.rank=Rank::Grenadier},float(-24+5*(i%9)),float(80+5*(i/9)));
+	camera.center = {0,0,100};
+	camera.Clamp();
+	camera.zoom = camera.targetZoom = 90;
+	click(last,false);
+	assert(game.Selection().Count()==64 && last->selected);
+	const auto full = game.Selection();
+	click(tank,true);
+	assert(game.Selection()==full && !tank->selected);
+	group(SDL_SCANCODE_2);
+	const auto first = game.Selection();
+	assert(first.Count()==64);
+	const auto center = camera.center;
+	group(SDL_SCANCODE_2);
+	assert(game.Selection()!=first && camera.center==center);
+	game.Draw();
+}
+
 bool FieldCheck(Game& game, std::string_view name)
 {
 	if (name=="drops") DropSites(game);
@@ -614,6 +700,7 @@ bool FieldCheck(Game& game, std::string_view name)
 	else if (name=="kitconvoy") Convoy(game);
 	else if (name=="advance") AttackMove(game);
 	else if (name=="ranks") Ranks(game);
+	else if (name=="muster") Muster(game);
 	else if (name=="armoredcolumn") ArmoredColumn(game);
 	else if (name=="waypoints") Waypoints(game);
 	else if (name=="flightplan") FlightPlan(game);

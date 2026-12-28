@@ -131,6 +131,9 @@ public:
 	void DrawRoute(const Order& order, bool chart);
 	int First() const { return int(mission.Side())*Mission::teamSize; }
 	void SelectGroup(unsigned group, bool save);
+	void SelectType(int exemplar, bool extend);
+	unsigned recalledGroup{};
+	Uint64 recallUntil{};
 	enum class RepairMode { Off, On, Mixed };
 	RepairMode SelectedRepairMode() const;
 	void CommandAction(int button);

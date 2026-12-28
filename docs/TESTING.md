@@ -69,7 +69,7 @@ Use the gameplay checks below for queue cancellation, damage, interrupted constr
 
 ## Simulation
 
-The `all` run covers 177 cases. The harness links a replacement main against the actual game objects in a Unix Makefiles build. It requires a working OpenGL ES display. On a headless Debian desktop the following commands use Mesa and Xvfb. Assertions stay enabled in the harness for Release runs too.
+The `all` run covers 178 cases. The harness links a replacement main against the actual game objects in a Unix Makefiles build. It requires a working OpenGL ES display. On a headless Debian desktop the following commands use Mesa and Xvfb. Assertions stay enabled in the harness for Release runs too.
 
 ```sh
 export SDL_VIDEO_DRIVER=x11 LP_NUM_THREADS=2
@@ -139,6 +139,7 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | clinic | Check infantry health and vehicle armor on ticks 179, 180, 359 and 360 |
 | speed | All seven F6 speeds over 60 input frames each, pausing between ticks, shortcut limits, possession, HUD rendering, normal mode and the host and join restrictions |
 | crew, shop, manual, sights, defenses, arsenal | Deployment, boarding, sight alignment, automatic and manual defenses, weapons and flight |
+| muster | Ctrl-click an on-screen role, extend across vehicles, preserve an overflow selection, double-tap a squad to frame it and cycle a larger group |
 | ranks, armoredcolumn | Verify unique open footprints on 480 mixed-squad orders per map, bring a 32-tank and 32-jeep column to rest on Test Range and redirect a helicopter from the rim |
 | formation, pursuit, traffic, limits, full | Shared routing, moving focus, blocked lanes, roster reservations and simultaneous losses across 512 slots |
 | bounds | Launch a ragdoll and a clump over the boundary. Test all edges and corners, verify truck routes and bank 100 plastik from a recovered pile. Repeat with `python3 tools/check_mission.py bounds --map hose` for the creek and `--map range` for the larger boundary. |

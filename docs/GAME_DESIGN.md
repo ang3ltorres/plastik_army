@@ -48,6 +48,7 @@ Click an idle Grunt, Sarge or Scorch with their usual weapon to see them acknowl
 | F2 | Locate the last attack on your base, bulldozer or collector. A flashing square lasts eight seconds. Use Tab first when in direct control |
 | F4 | Toggle minimap. Click or drag to look, wheel to zoom, right-click to order |
 | Left click or drag, Shift | Pick a unit or building. Shift-click toggles individual units or factories |
+| Ctrl + click, Ctrl + Shift + click | Select matching infantry roles or matching vehicles on screen. Hold Shift to add them to the current squad |
 | Ctrl + drag | Select completed friendly factories even among troops. Shift-drag adds to a factory selection |
 | Q | Select infantry and combat vehicles in groups of up to 64. Press again to cycle. Support vehicles and Radio Operators keep working. |
 | Z | Cycle through available Radio Operators. |
@@ -57,7 +58,7 @@ Click an idle Grunt, Sarge or Scorch with their usual weapon to see them acknowl
 | Shift + right click on ground | Add a stop to a march, up to eight more. Press F first for an attack-move stop |
 | F then right click | Attack-move to a point on the field or minimap. Stop to fight visible threats and carry on when the way clears. F again or Esc cancels targeting |
 | F with bulldozers | Toggle Auto-Repair for selected bulldozers |
-| Ctrl + 1 through 9 | Replace the corresponding selection group |
+| Ctrl + 1 through 9 | Save the current squad. Tap the number once to recall it, twice within 400 ms to center and fit it. Larger automatic groups still cycle |
 | Right click ground | Move in formation, then guard. Set one rally point for all selected factories on the field or minimap |
 | Right click enemy | Attack. Pursue moving targets and stop with a clear shot. Amber lines mark attacks |
 | Right click unselected friend | Escort the moving ally with a squad or medic |
@@ -75,7 +76,7 @@ An advance across hostile wire can break a post before the squad moves through. 
 
 ### Planning a route
 
-Mixed formations face the approach, with vehicles in front and foot soldiers behind. A click near the edge moves the ranks inward together. The middle of a group gets the first open spots, including a ground unit at a field kit.
+Mixed formations face the approach, with vehicles in front and foot soldiers behind. A click near the edge moves the ranks inward together. The middle of a group gets the first open spots, including a ground unit at a field kit. With more than eight selected, units that share an approach also share a direction arrow. The small dots show their individual destinations. Separate medical trips and similar detours retain their own lines.
 
 Send a squad to the near bank, Shift-right-click the crossing and use F then Shift-right-click on the far bank. Each unit runs its own stops. A soldier who visits a clinic or ammo tent rejoins the route afterward. The command view numbers the longest remaining route in the selection, starting at 1. Green means move and orange means attack-move. The minimap carries the same colors. H or a new ordinary move cancels the queue.
 

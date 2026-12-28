@@ -124,8 +124,7 @@ void StrategyCamera::Wheel(float steps, Vec2 cursor)
 	anchor = Ray(cursor).y>-.08f*focal ? Vec2{} : cursor;
 	// Keep the existing zoom on the original yards. Fit the distant
 	// corners above the command bar when inspecting the larger field.
-	const float overview = extent>200 ? 3.05f*extent : 420.f;
-	targetZoom = std::clamp(targetZoom*std::pow(.83f,steps),16.f,overview);
+	targetZoom = std::clamp(targetZoom*std::pow(.83f,steps),16.f,Overview());
 }
 
 void StrategyCamera::Stop()

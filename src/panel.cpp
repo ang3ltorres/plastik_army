@@ -331,6 +331,79 @@ Vec3 Game::OrderTarget(const SquadMember& unit) const
 	return order.goal;
 }
 
+// A large formation can otherwise obscure both the ground and its own
+// ranks. Reuse its shared approaches, leaving independent orders visible.
+static const Order* DrawOrders(Game& game, std::span<const SquadMember> units, float width, bool compact)
+{
+	const auto& camera = game.strategy;
+	auto& renderer = game.renderer;
+	const float s = game.label.scale;
+	const auto line = [&](Vec2 origin, float length, float thickness, float angle, Color tint) {
+		renderer.fill_rect({origin.x*s,origin.y*s,length*s,thickness*s},tint,{.rotation=angle});
+	};
+	const auto box = [&](Vec2 p,float radius,Color color) {
+		renderer.fill_rect({(p.x-radius)*s,(p.y-radius)*s,2*radius*s,2*radius*s},color);
+	};
+	const Order* route = nullptr;
+	struct Column
+	{
+		int cell;
+		bool attack;
+		Vec2 start{}, goal{};
+		int count{};
+	};
+	std::array<Column,Mission::squadLimit> columns;
+	unsigned count = 0;
+	for (const auto& unit : units)
+	{
+		if (!unit.selected || !unit.Alive() || unit.Passenger()) continue;
+		const auto& order = unit.order;
+		if (!order.waypoints.empty() && (!route || route->waypoints.size()<order.waypoints.size()))
+			route = &order;
+		const auto start = unit.Position(), destination = game.OrderTarget(unit);
+		if (!camera.Scale(start) || !camera.Scale(destination)) continue;
+		const auto p = camera.Project(start,width), goal = camera.Project(destination,width);
+		const float dx = goal.x-p.x, dy = goal.y-p.y;
+		if (dx*dx+dy*dy<=144) continue;
+		const bool attack = order.attackMove || order.focus>=0 || order.structure>=0 || unit.breach.barrier>=0;
+		constexpr Color medical{118,250,255};
+		const auto tint = unit.clinicGoal ? medical : unit.ammoGoal ? gold : attack ? amber : lime;
+		if (compact && order.approach>=0 && !unit.ServiceGoal() && !unit.boardGoal &&
+			unit.breach.barrier<0 && !unit.work && order.repair<0)
+		{
+			unsigned i = 0;
+			while (i<count && (columns[i].cell!=order.approach || columns[i].attack!=attack)) ++i;
+			if (i==count) columns[count++] = {order.approach,attack};
+			auto& c = columns[i];
+			c.start.x += p.x;
+			c.start.y += p.y;
+			c.goal.x += goal.x;
+			c.goal.y += goal.y;
+			++c.count;
+			box(goal,1.5f,tint);
+			continue;
+		}
+		const Color path = unit.clinicGoal ? medical : unit.ammoGoal ? gold : attack ? Color{255,109,56,145} : Color{205,255,203,140};
+		line(p,std::hypot(dx,dy),1.5f,std::atan2(dy,dx),path);
+		box(goal,4,tint);
+		box(goal,2,ink);
+	}
+	for (const auto& column : std::span(columns).first(count))
+	{
+		const float scale = 1.f/float(column.count);
+		const Vec2 start{column.start.x*scale,column.start.y*scale}, goal{column.goal.x*scale,column.goal.y*scale};
+		const float dx = goal.x-start.x, dy = goal.y-start.y;
+		const float length = std::hypot(dx,dy);
+		if (length<=12) continue;
+		const float angle = std::atan2(dy,dx);
+		const auto color = column.attack ? amber : lime;
+		line(start,length,2,angle,color);
+		line(goal,10,2,angle+2.55f,color);
+		line(goal,10,2,angle-2.55f,color);
+	}
+	return route;
+}
+
 void Game::DrawPanel(const DrawContext& context)
 {
 	auto& m = mission;
@@ -444,25 +517,8 @@ void Game::DrawPanel(const DrawContext& context)
 	{
 		if (preview) DrawGrid(plan,previewColor);
 		const float zoom = strategy.zoom;
-		const Order* route = nullptr;
-		// Draw under the stock amounts and construction progress bars.
-		for (const auto& u : units)
-		{
-			if (!u.selected || !u.Alive() || u.Passenger()) continue;
-			if (!u.order.waypoints.empty() && (!route || route->waypoints.size()<u.order.waypoints.size()))
-				route = &u.order;
-			const auto start = u.Position(), destination = OrderTarget(u);
-			if (!strategy.Scale(start) || !strategy.Scale(destination)) continue;
-			const auto p = strategy.Project(start,width), goal = strategy.Project(destination,width);
-			const float length = std::hypot(goal.x-p.x,goal.y-p.y);
-			if (length<=12) continue;
-			const bool attack = u.order.attackMove || u.order.focus>=0 || u.order.structure>=0 || u.breach.barrier>=0;
-			const float angle = std::atan2(goal.y-p.y,goal.x-p.x);
-			constexpr Color medical{118,250,255};
-			const Color line = u.clinicGoal ? medical : u.ammoGoal ? gold : attack ? Color{255,109,56,145} : Color{205,255,203,140};
-			renderer.fill_rect({p.x*s,p.y*s,length*s,1.5f*s},line,{.rotation=angle});
-			outline(goal.x-4,goal.y-4,8,8,u.clinicGoal ? medical : u.ammoGoal ? gold : attack ? amber : lime);
-		}
+		const bool compact = std::ranges::count(units,true,&SquadMember::selected)>8;
+		const auto* route = DrawOrders(*this,units,width,compact);
 		if (route) DrawRoute(*route,false);
 		const auto worker = std::ranges::find_if(units,[](const auto& u){ return u.selected && u.work; });
 		for (const auto& [id,job] : m.projects)
@@ -604,12 +660,25 @@ void Game::DrawPanel(const DrawContext& context)
 			if (u.selected)
 			{
 				++selected;
-				// Corner brackets leave the model visible at low orbit angles.
-				const float cap = std::min(10.f,r*.66f);
+				// Tiny projected infantry need only the lower corners. Four thick
+				// brackets per soldier merge into a solid block from far away.
+				const float size = scale*(u.tank ? u.tank->spec.clearance : .75f);
+				const bool smallMark = compact && size<6;
+				const float radius = smallMark ? std::clamp(size,3.f,6.f) : r;
+				const float cap = std::min(10.f,radius*.66f);
 				for (float sx : {-1.f,1.f}) for (float sy : {-1.f,1.f})
 				{
-					const float x = p.x+sx*r, y = p.y-4+sy*r;
+					if (smallMark && sy<0) continue;
+					const float x = p.x+sx*radius, y = p.y-(smallMark ? 1.f : 4.f)+sy*radius;
 					const float a = x-(sx>0 ? cap : 0), b = y-(sy>0 ? cap : 0);
+					if (smallMark)
+					{
+						rect(a-.5f,y-1,cap+1,2.5f,ink);
+						rect(x-1,b-.5f,2.5f,cap+1,ink);
+						rect(a,y-.5f,cap,1.5f,paper);
+						rect(x-.5f,b,1.5f,cap,paper);
+						continue;
+					}
 					rect(a-1,y-2,cap+2,4,ink);
 					rect(x-2,b-1,4,cap+2,ink);
 					rect(a,y-1,cap,2,paper);
@@ -706,6 +775,8 @@ void Game::DrawPanel(const DrawContext& context)
 			if (route)
 				std::snprintf(buf,sizeof buf,"%d selected   /   %zu stops   /   Shift right click to add   /   H stop",
 					selected,route->waypoints.size()+1);
+			else if (selected==1)
+				std::snprintf(buf,sizeof buf,"Ctrl click same type   /   Ctrl 1-6 save   /   Tap twice to focus   /   Shift queue");
 			else if (fighters>Mission::squadLimit)
 				std::snprintf(buf,sizeof buf,"Squad %d/%d   /   Q cycle   /   1-6 groups   /   7 build   /   8 trucks   /   C Sarge   /   Right click order",
 					selected,Mission::squadLimit);
@@ -1144,7 +1215,7 @@ void Game::DrawPanel(const DrawContext& context)
 			"Mouse aim   R reload   E exit after landing   Tab command") :
 			seat==1 ? "Right sight   Left fire   R reload   E exit   Tab command" :
 			vehicle && vehicle->Collector() ? "WASD drive   /   Stop by a resource or ramp   /   E exit   /   Tab auto" :
-			vehicle && vehicle->Medic() ? "WASD drive   /   Heal friendly troops or buildings   /   E exit   /   Tab command" :
+			vehicle && vehicle->Medic() ? "WASD drive   /   Heal allied troops and vehicles   /   E exit   /   Tab command" :
 			vehicle && vehicle->Remote() ? "Remote control   /   WASD drive   /   Tab command" :
 			vehicle && vehicle->kind==VehicleKind::Jeep ? "X Mine 50P   Shift X Glue 100P   Ctrl X Tacks 100P 200E   E exit" :
 			driverOnly && !vehicle->Airborne() ? "W/S drive   A/D turn   E dismount   Tab command" :

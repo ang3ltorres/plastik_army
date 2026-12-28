@@ -26,6 +26,7 @@ struct StrategyCamera
 	StrategyCamera();
 	void Orbit(float horizontal, float vertical);
 	void UpdateTilt();
+	float Overview() const { return extent>200 ? 3.05f*extent : 420.f; }
 	void Wheel(float steps, Vec2 cursor);
 	void Update(float seconds, Vec2 movement);
 	void Stop();

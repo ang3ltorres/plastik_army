@@ -1124,3 +1124,9 @@ All 175 Release checks and all five LAN exercises passed on protocol `0x434e5150
 Large mixed formations used to stretch beyond the click, particularly with vehicles in the squad. Ordered ranks now follow the approach, reserve distinct positions and fit inside the edge. The previous stop sets the orientation of each queued leg. Tested a helicopter turnaround at the flight limit and a full armored column. The existing shared-field test uses a longer obstacle so the centered approach still requires pathfinding.
 
 All 177 Release cases and five LAN exercises passed on protocol `0x434e5151`. Repeated the new `ranks` case on Hose and Test Range. Reviewed squad movement in six GLES captures. See [measurements](PERFORMANCE.md#formation-spacing-on-28-december-2026) for the 12,000-click stress test.
+
+## 2026-12-28 · Squad controls and command view
+
+Ctrl-click selects the same infantry role or vehicle type on screen. Ctrl-Shift-click keeps the rest of the current squad. Double-tapping its number or pressing Space fits the selected points into the usable camera area, up to the overview limit. Oversized groups keep the original paging action. The controls test includes a high-index pick, a full squad, other teams, off-screen units, vehicles and two pages of grenadiers.
+
+Reviewed six matched GLES captures of a 64-unit column before and after grouping movement lines by shared path cell. Zoomed-out selections now leave tiny soldiers visible, while large vehicle silhouettes keep four corners. The medic jeep hint now lists only its actual patients. Passed the input, camera, combat, traffic, restoration, selection, minimap and fog checks. All changes use existing orders.

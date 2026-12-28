@@ -27,25 +27,36 @@ Vec3 Game::Unproject(Vec2 p) const
 
 void Game::FocusSelection()
 {
+	// Keep the center of a squad visible when a second tap finds it
+	// spread along a road. Fit the points between the two HUD strips.
+	const auto visit = [&](auto each) {
+		if (selectedProject) each(mission.projects.at(selectedProject).point);
+		else if (!factories.empty())
+		{
+			for (const auto* site : factories) each(site->point);
+		}
+		else if (selectedBuilding) each(mission.buildings[*selectedBuilding].point);
+		else
+			for (const auto& unit : std::span(mission.roster).subspan(unsigned(First()),Mission::teamSize))
+				if (unit.selected && unit.Alive()) each(unit.Position());
+	};
 	Vec3 sum{};
-	int count = 0;
-	if (selectedProject) sum = mission.projects.at(selectedProject).point;
-	else if (!factories.empty())
-	{
-		for (const auto* site : factories) sum = sum+site->point;
-		count = int(factories.size());
-	}
-	else if (selectedBuilding) sum = mission.buildings[*selectedBuilding].point;
-	else
-	{
-		for (const auto& u : mission.roster)
-			if (u.selected && u.Alive()) { sum = sum+u.Position(); ++count; }
-		if (!count) return;
-	}
+	unsigned count = 0;
+	visit([&](Vec3 point){ sum = sum+point; ++count; });
+	if (!count) return;
 	strategy.Stop();
-	strategy.center = count ? sum*(1.f/float(count)) : sum;
+	strategy.center = sum*(1.f/float(count));
 	strategy.Clamp();
-	strategy.targetZoom = std::min(65.f,strategy.zoom);
+	float zoom = std::min(65.f,strategy.zoom);
+	const float halfWidth = Width()*.45f;
+	visit([&](Vec3 point) {
+		const auto offset = point-strategy.center;
+		const float horizontal = std::abs(dot(offset,strategy.right))/halfWidth;
+		const float vertical = std::abs(dot(offset,strategy.up))/190;
+		const float depth = StrategyCamera::focal*std::max(horizontal,vertical)-dot(offset,strategy.direction);
+		zoom = std::max(zoom,2*depth/StrategyCamera::lens);
+	});
+	strategy.targetZoom = std::min(zoom,strategy.Overview());
 	strategy.anchor = {};
 }
 
@@ -221,6 +232,45 @@ void Game::SelectGroup(unsigned group, bool save)
 	const auto chosen = second ? rest : first;
 	for (unsigned i=0;i<team.size();++i) team[i].selected = chosen.Contains(i);
 	if (rest) mission.Notify(second ? "Squad 2 of 2   /   Press again to switch" : "Squad 1 of 2   /   Press again to switch");
+}
+
+// Ctrl-click selects by role in the viewport. Keep the clicked member
+// even if its roster index is beyond a full squad of lower slots.
+void Game::SelectType(int exemplar, bool extend)
+{
+	ClearBuildingSelection();
+	auto team = std::span(mission.roster).subspan(unsigned(First()),Mission::teamSize);
+	auto& source = mission.roster[unsigned(exemplar)];
+	int count = 0;
+	for (auto& u : team)
+	{
+		u.selected = extend && u.selected && u.Alive() && !u.Passenger();
+		count += u.selected;
+	}
+	const float width = Width();
+	bool full = false;
+	const auto include = [&](SquadMember& unit) {
+		if (unit.selected) return;
+		if (count==Mission::squadLimit) { full = true; return; }
+		unit.selected = true;
+		++count;
+	};
+	include(source);
+	for (auto& unit : team)
+	{
+		if (!unit.Alive() || unit.Passenger() || unit.selected || bool(source.tank)!=bool(unit.tank)) continue;
+		if (source.tank ? source.tank->kind!=unit.tank->kind : source.Actor().rank!=unit.Actor().rank) continue;
+		const auto at = strategy.Project(unit.Position(),width);
+		if (at.x<0 || at.x>=width || at.y<57 || at.y>=536 || (ChartVisible() && Minimap::Contains(at))) continue;
+		include(unit);
+	}
+	if (full) mission.Notify("Squad full   /   64 units");
+	else
+	{
+		const auto name = source.tank ? source.tank->spec.name : Spec(source.Actor().rank).name;
+		mission.Notify(std::string(name)+"   /   "+std::to_string(count)+" selected");
+	}
+	if (source.selected && !source.pilot && !source.tank) source.soldier->Respond(double(mission.ticks)/60);
 }
 
 void Game::DebugSpawn(Vec3 point)
@@ -808,8 +858,21 @@ bool Game::MissionEvent(const SDL_Event& event)
 	if (debug.open && key && code!=SDL_SCANCODE_HOME && code!=SDL_SCANCODE_SPACE &&
 		!(debug.Building() && code==SDL_SCANCODE_R)) return true;
 	const auto mods = key ? event.key.mod : SDL_GetModState();
-	if (code >= SDL_SCANCODE_1 && code <= SDL_SCANCODE_7)
-		SelectGroup(1u << unsigned(code-SDL_SCANCODE_1),mods & SDL_KMOD_CTRL);
+	if (code>=SDL_SCANCODE_1 && code<=SDL_SCANCODE_9)
+	{
+		const unsigned group = 1u << unsigned(code-SDL_SCANCODE_1+(code>=SDL_SCANCODE_8)); // Skip Sarge.
+		const bool save = mods & SDL_KMOD_CTRL;
+		const auto now = SDL_GetTicks();
+		const bool twice = !save && recalledGroup==group && now<=recallUntil;
+		const auto previous = twice ? Selection() : UnitMask{};
+		SelectGroup(group,save);
+		// Oversized automatic groups still page on a second press.
+		if (twice && previous && previous==Selection()) FocusSelection();
+		recalledGroup = save || twice ? 0 : group;
+		recallUntil = now+400;
+		return true;
+	}
+	if (click || key) recalledGroup = 0;
 	switch (code)
 	{
 	case SDL_SCANCODE_DELETE:
@@ -856,8 +919,6 @@ bool Game::MissionEvent(const SDL_Event& event)
 		if (m.roster[unsigned(First())].Alive()) ToggleControl(First());
 		else m.Notify("Sarge returns at HQ");
 		break;
-	case SDL_SCANCODE_8: SelectGroup(256,mods & SDL_KMOD_CTRL); break;
-	case SDL_SCANCODE_9: SelectGroup(512,mods & SDL_KMOD_CTRL); break;
 	case SDL_SCANCODE_F:
 		if (m.Builder(m.Side())) CommandAction(repairButton);
 		else ChooseTactic(Tactic::Advance);
@@ -1189,10 +1250,11 @@ bool Game::MissionEvent(const SDL_Event& event)
 	if (click)
 	{
 		const int id = Pick(mouse,0);
-		const auto building = event.button.clicks>=2 ? PickBuilding(mouse) : std::nullopt;
+		const bool possess = event.button.clicks>=2 && !(mods & SDL_KMOD_CTRL);
+		const auto building = possess ? PickBuilding(mouse) : std::nullopt;
 		if (building && Defense(m.buildings[*building].type))
 			Submit({Action::TakeDefense,int(*building)});
-		else if (event.button.clicks>=2 && id>=0 && !PickSite(mouse) && !building) ToggleControl(id);
+		else if (possess && id>=0 && !PickSite(mouse) && !building) ToggleControl(id);
 		else { strategy.Stop(); dragStart = mouse; dragging = true; }
 	}
 	else if (dragging)
@@ -1202,6 +1264,12 @@ bool Game::MissionEvent(const SDL_Event& event)
 		const auto inside = [&](Vec2 p) {
 			return (p.x-mouse.x)*(p.x-dragStart.x)<=0 && (p.y-mouse.y)*(p.y-dragStart.y)<=0;
 		};
+		const int id = box ? -1 : Pick(mouse,0);
+		if (id>=0 && (mods & SDL_KMOD_CTRL))
+		{
+			SelectType(id,mods & SDL_KMOD_SHIFT);
+			return true;
+		}
 		const bool forceFactories = box && (mods & SDL_KMOD_CTRL);
 		bool troops = false;
 		if (box && !forceFactories && !((mods & SDL_KMOD_SHIFT) && !factories.empty()))
@@ -1222,7 +1290,6 @@ bool Game::MissionEvent(const SDL_Event& event)
 			m.noticeTime = 0;
 			return true;
 		}
-		const int id = Pick(mouse,0);
 		auto team = std::span(m.roster).subspan(unsigned(First()),Mission::teamSize);
 		const bool shift = mods & SDL_KMOD_SHIFT;
 		// Resolve Shift removals before adding newcomers. A full squad
