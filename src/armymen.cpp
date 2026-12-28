@@ -220,9 +220,14 @@ void Uniform::UpperBody(std::span<simplegl::Mat4> stride, const simplegl::Animat
 
 static void BlendFrom(std::span<simplegl::Mat4> pose, std::span<const simplegl::Mat4> from, float weight)
 {
+	// The joint matrices are finite and the weight is clamped. Match
+	// the clip sampler's arithmetic so GCC can blend a column at once.
 	for (unsigned i=0;i<pose.size();++i)
 		for (unsigned j=0;j<16;++j)
-			pose[i].values[j] = std::lerp(from[i].values[j],pose[i].values[j],weight);
+		{
+			const float start = from[i].values[j];
+			pose[i].values[j] = start+weight*(pose[i].values[j]-start);
+		}
 }
 
 void SoldierAnimation::Sample(const Uniform& uniform, std::span<simplegl::Mat4> target, double now,
@@ -340,20 +345,27 @@ void SoldierAnimation::Draw(const DrawContext& context, const SoldierModel& mode
 	const auto& uniform = model.uniforms[swap ? SoldierModel::Equipment(rank,equipped) : unsigned(rank)];
 	std::array<Mat4,max_skin_joints> palette;
 	auto pose = std::span(palette).first(uniform.rest.joint_count);
-	shotAge = std::max(0.f,shotAge-(1-context.interpolation)/simplegl::PhysicsWorld::ticks_per_second);
-	Sample(uniform,pose,context.seconds,current,shotAge,view,equipped);
-	const float blend = std::clamp(float((context.seconds-changed)/.14),0.f,1.f);
-	if (blend<1 && previous!=current)
+	const float t = swing.Busy() && !local ? swing.Time(context.interpolation) : 0.f;
+	const float weight = t>0 ? Swing::Blend(t) : 0.f;
+	// During the middle of a standing attack the action supplies every
+	// joint. Skip sampling a second pose that would have zero influence.
+	const bool fullStrike = weight==1 && current==Motion::Standing;
+	if (!fullStrike)
 	{
-		std::array<Mat4,max_skin_joints> from;
-		Sample(uniform,std::span(from).first(pose.size()),context.seconds,previous,shotAge,view,equipped);
-		BlendFrom(pose,from,blend);
+		shotAge = std::max(0.f,shotAge-(1-context.interpolation)/simplegl::PhysicsWorld::ticks_per_second);
+		Sample(uniform,pose,context.seconds,current,shotAge,view,equipped);
+		const float blend = std::clamp(float((context.seconds-changed)/.14),0.f,1.f);
+		if (blend<1 && previous!=current)
+		{
+			std::array<Mat4,max_skin_joints> from;
+			Sample(uniform,std::span(from).first(pose.size()),context.seconds,previous,shotAge,view,equipped);
+			BlendFrom(pose,from,blend);
+		}
 	}
-	if (swing.Busy() && !local)
+	if (fullStrike) uniform.Strike(equipped,swing.second).sample_clamped(t,pose);
+	else if (weight>0)
 	{
 		const auto& action = uniform.Strike(equipped,swing.second);
-		const float t = swing.Time(context.interpolation);
-		const float weight = Swing::Blend(t);
 		if (current==Motion::Walking || current==Motion::Running)
 			uniform.UpperBody(pose,action,t,weight);
 		else

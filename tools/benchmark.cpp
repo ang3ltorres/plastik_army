@@ -69,6 +69,27 @@ static void Populate(Game& game, std::string_view scene)
 	for (auto& tank : game.map.tanks) tank.actor->haul.automatic = false;
 	game.strategy.center = {};
 	game.strategy.targetZoom = game.strategy.zoom = 300;
+	if (scene=="melee")
+	{
+		// Test Range has an open center. Put the four full rosters in
+		// 248 facing pairs, cycling through every rank except Sarge.
+		constexpr int pairs = Mission::teamSize-4;
+		game.strategy.targetZoom = game.strategy.zoom = 112;
+		for (unsigned side=0;side<4;++side)
+		for (int i=0;i<pairs;++i)
+		{
+			const int id = int(side/2)*pairs+i;
+			const float dx = side%2 ? .64f : -.64f;
+			const int kit = id%int(std::size(infantry)-1);
+			const auto rank = Rank(kit+(kit>=int(Rank::Sarge)));
+			const auto point = game.map.yard.Surface({(id%16-7.5f)*4+dx,0,(id/16-7.5f)*3.4f});
+			auto* member = mission.Deploy(side,{.rank=rank},point,point);
+			if (!member) throw std::runtime_error("benchmark melee deployment failed");
+			member->Actor().rounds = member->Actor().magazines = 0;
+		}
+		mission.UpdateVision();
+		return;
+	}
 	if (scene=="bursts")
 	{
 		game.strategy.center = {0,0,90};
@@ -175,6 +196,15 @@ static void Tick(Game& game, std::string_view scene)
 		}
 	}
 	game.MissionStep(1.f/simplegl::PhysicsWorld::ticks_per_second);
+	// Restore only the sparring partners. Otherwise the first few blows
+	// turn this sustained animation benchmark into a ragdoll benchmark.
+	if (scene=="melee")
+		for (const auto& blow : game.mission.blows)
+			if (blow.victim>=0)
+			{
+				auto& actor = game.mission.roster[unsigned(blow.victim)].Actor();
+				actor.health = actor.MaxHealth();
+			}
 }
 
 // Queue both timestamps on the GL stream. Read results only after the final
@@ -193,7 +223,7 @@ static void Run(Game& game, std::string_view mode, std::string_view scene, int c
 	GLint disjoint = 0;
 	if (draw)
 	{
-		const int settle = simulate ? 0 : scene=="battle" ? 13500 : scene=="combat" ? 55 : 10;
+		const int settle = simulate ? 0 : scene=="battle" ? 13500 : scene=="combat" ? 55 : scene=="melee" ? 26 : 10;
 		for (int i=0;i<settle;++i) Tick(game,scene);
 		game.accumulated = 1./simplegl::PhysicsWorld::ticks_per_second;
 		game.frame_start = 1000000000;
@@ -211,6 +241,7 @@ static void Run(Game& game, std::string_view mode, std::string_view scene, int c
 	std::uint64_t calls = 0, triangles = 0;
 	const double process = Milliseconds(CLOCK_PROCESS_CPUTIME_ID);
 	const double start = Milliseconds(CLOCK_MONOTONIC);
+	unsigned contacts = 0;
 	int frames = 0;
 	for (;frames<count && (!simulate || !game.mission.Finished());++frames)
 	{
@@ -219,6 +250,7 @@ static void Run(Game& game, std::string_view mode, std::string_view scene, int c
 			const double at = Milliseconds(CLOCK_MONOTONIC);
 			Tick(game,scene);
 			tick.values.push_back(Milliseconds(CLOCK_MONOTONIC)-at);
+			contacts += unsigned(game.mission.blows.size());
 		}
 		if (!draw) continue;
 		game.frame_start = Uint64{1000000000}+Uint64(frames)*Uint64{16666667};
@@ -262,6 +294,7 @@ static void Run(Game& game, std::string_view mode, std::string_view scene, int c
 		std::printf("  Slowest tick %td  ticks over %.3f ms %td/%zu\n",
 			worst-tick.values.begin()+1,budget,late,tick.values.size());
 	}
+	if (scene=="melee" && simulate) std::printf("  %u melee contacts\n",contacts);
 	tick.Print("Tick wall");
 	submit.Print("Draw CPU");
 	gpu.Print("GPU elapsed");
