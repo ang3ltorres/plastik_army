@@ -74,6 +74,27 @@ void Mission::SetCrew(SquadMember& member, Tank* tank)
 	Park(*member.soldier);
 }
 
+// Two of Hill's toys occupy the default depot pad. Slide the pad toward
+// the field in whole cells, one column in from the base's wall line.
+static Vec3 DepotPad(const Map& map, unsigned side)
+{
+	const auto forward = Front(map.Facing(side,0)), right = Front(map.Facing(side,1));
+	const auto pad = map.Home(side)-forward*4-right*18;
+	constexpr float clearance = HalfFootprint(Structure::Depot)+fleet[unsigned(VehicleKind::Truck)].clearance;
+	const auto& yard = map.yard;
+	for (int i=0;i<=8;++i)
+	{
+		const auto p = i ? pad+(forward*float(i)+right)*cellSize : pad;
+		if (!yard.Contains(p,clearance)) break;
+		const auto blocks = [&](const Resource& site) {
+			const auto d = site.shape.center-p;
+			return std::abs(d.x)<site.shape.half.x+clearance && std::abs(d.z)<site.shape.half.z+clearance;
+		};
+		if (std::ranges::none_of(yard.resources,blocks)) return p;
+	}
+	return pad;
+}
+
 Mission::Mission(Map& world, unsigned count) :
 	map(world), tracks(map.navigation), routePreview(map.navigation)
 {
@@ -102,8 +123,7 @@ Mission::Mission(Map& world, unsigned count) :
 		auto& army = armies[unsigned(team)];
 		army.plastik = map.yard.rules.plastik;
 		army.energy = map.yard.rules.energy;
-		const auto home = map.Home(unsigned(team));
-		Construct(unsigned(team),Structure::Depot,home-Front(map.Facing(unsigned(team),0))*4-Front(map.Facing(unsigned(team),1))*18);
+		Construct(unsigned(team),Structure::Depot,DepotPad(map,unsigned(team)));
 	}
 	for (auto team : default_teams) Construct(unsigned(team),Structure::HQ,map.Headquarters(team));
 	RefreshRoutes();

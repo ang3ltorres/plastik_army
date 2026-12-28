@@ -47,6 +47,16 @@ static void WorkerLanes(Game& game)
 	for (auto& u : m.roster)
 		if (u.tank) u.tank->haul.automatic = false;
 	auto& yard = m.map.yard;
+	// Recreate the reported depot location after the water pistol is
+	// harvested. A fresh match keeps its depot clear of that resource.
+	auto& toy = yard.resources[1];
+	assert(toy.remaining && toy.kind==ResourceKind::Plastik);
+	m.armies[side].plastik += toy.remaining;
+	toy.remaining = 0;
+	m.map.physics.remove_kinematic_box(toy.body);
+	assert(m.MeltBuilding(side,side));
+	const auto depot = unsigned(m.buildings.size());
+	m.Construct(side,Structure::Depot,{-134,0,-18});
 	m.Construct(side,Structure::Tower,{-124,0,-32});
 	m.Construct(side,Structure::Tower,{-104,0,-36});
 	m.Construct(side,Structure::Tower,{-100,0,-28});
@@ -80,6 +90,7 @@ static void WorkerLanes(Game& game)
 			// Check the model platforms independently of the route mask.
 			for (const auto& b : m.buildings)
 			{
+				if (!b.health) continue;
 				const auto& box = m.map.structures[unsigned(b.type)].platform;
 				const auto local = p-b.point;
 				const float x = dot(local,Front(b.facing+1)), z = -dot(local,Front(b.facing));
@@ -100,12 +111,12 @@ static void WorkerLanes(Game& game)
 	});
 	assert(move<76);
 	const auto slot = unsigned(&driver-m.roster.data())%Mission::teamSize;
-	m.Dispatch(side,UnitMask::One(slot),0,side);
+	m.Dispatch(side,UnitMask::One(slot),0,int(depot));
 	const auto haul = distance(driver,[&] { return driver.soldier->facility>=0; });
-	assert(haul<83 && driver.soldier->facility==int(side));
+	assert(haul<83 && driver.soldier->facility==int(depot));
 	Step(game,Passage::approach+Passage::unload+Passage::departure);
 	ledger.Check(m);
-	assert(driver.soldier->facility<0 && !truck.cargo && m.buildings[side].delivered==Tank::capacity);
+	assert(driver.soldier->facility<0 && !truck.cargo && m.buildings[depot].delivered==Tank::capacity);
 	std::printf("Hill worker lanes passed, dozer %.1f m, truck %.1f m to the ramp\n",move,haul);
 }
 
@@ -5689,8 +5700,15 @@ static void Starts(Game& game)
 		assert(hq.point==map.Headquarters(Team(side)) && hq.facing==map.Facing(side,0));
 		const auto& depot = m.buildings[side];
 		assert(depot.side==int(side) && depot.facing==hq.facing);
+		for (const auto& source : map.yard.resources)
+		{
+			const auto d = depot.point-source.shape.center;
+			const auto gap = std::max(std::abs(d.x)-source.shape.half.x,std::abs(d.z)-source.shape.half.z);
+			assert(gap>=HalfFootprint(Structure::Depot)+fleet[unsigned(VehicleKind::Truck)].clearance);
+		}
 		const int first = int(side)*Mission::teamSize;
-		assert(DepotLane(m.tracks,map.navigation,depot,m.Position(first+3)));
+		const auto lane = DepotLane(m.tracks,map.navigation,depot,m.Position(first+3));
+		assert(lane && lane->entry!=lane->exit);
 		for (int i=0;i<4;++i)
 			assert(GroundDistance(m.Position(first+i),home)<20);
 		if (side==m.Side()) assert(GroundDistance(game.strategy.center,home+front*8)<.1f);
