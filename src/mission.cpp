@@ -355,7 +355,9 @@ void Mission::Release(Player& player)
 		if (!member.Passenger()) member.tank->patrol.target = point;
 	}
 	else unit.parked = false;
-	if (Captain(controlled)) member.order = {point};
+	// A manually parked worker may be inside a tank's turning margin.
+	// Hold this exact spot until the next job or haul.
+	if (Captain(controlled) || (member.tank && member.tank->Worker())) member.order = {point};
 	else if (unit.health) member.order = {Ground(point,member.tank != nullptr)};
 	player.mounted = true;
 	player.character.set_external_position({0,-120,0});

@@ -219,11 +219,18 @@ static void WorkerGap(Game& game)
 	assert(m.buildings[0].delivered==2*Tank::capacity && before-toy.remaining==2*Tank::capacity);
 
 	truck.haul.automatic = false;
-	auto& dozer = *m.Deploy(0,{VehicleKind::Bulldozer},start,start);
+	const auto parked = m.map.yard.Surface({-2,0,160});
+	auto& dozer = *m.Deploy(0,{VehicleKind::Bulldozer},parked,parked);
 	green.plastik -= dozer.tank->spec.price;
+	game.ToggleControl(int(&dozer-m.roster.data()));
+	assert(game.vehicle==dozer.tank);
+	game.ToggleControl();
+	Step(game,90);
+	balance.Check(m);
+	assert(dozer.order.goal==parked && dozer.Position()==parked);
 	game.SelectGroup(7);
 	const auto drive = march(dozer);
-	assert(drive<32);
+	assert(drive<36);
 
 	// Seal the end against the toy. An actual obstruction must still stop
 	// the worker, even when all the sandbags are friendly.
