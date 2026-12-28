@@ -10,6 +10,8 @@ bool Command::Valid() const
 	if (!std::isfinite(x) || !std::isfinite(z) || std::abs(x)>512 || std::abs(z)>512) return false;
 	switch (action)
 	{
+	case Action::QueueMove:
+	case Action::QueueAttackMove:
 	case Action::AttackMove: return arg==-1 && target==-1;
 	case Action::PrepareCall:
 	case Action::LaunchCall:
@@ -86,22 +88,44 @@ void Game::Formation(int side, Command command)
 	auto& m = mission;
 	const int focus = command.arg, structure = command.target;
 	const bool patrol = command.action==Action::Patrol;
+	const bool append = command.action==Action::QueueMove || command.action==Action::QueueAttackMove;
+	const bool advance = command.action==Action::AttackMove || command.action==Action::QueueAttackMove;
+	const bool local = unsigned(side)==m.Side();
 	if (focus>=0 && (focus>=int(m.roster.size()) || !m.Spotted(unsigned(side),m.roster[unsigned(focus)]))) return;
 	if (structure>=0 && (unsigned(structure)>=m.buildings.size() || !m.Spotted(unsigned(side),m.buildings[unsigned(structure)]))) return;
 	auto point = focus>=0 ? m.Position(focus) : simplegl::Vec3{command.x,0,command.z};
-	const auto* drop = command.action==Action::Move && focus<0 && structure<0 ? m.DropAt(unsigned(side),point) : nullptr;
+	const auto* drop = !patrol && !advance && focus<0 && structure<0 ? m.DropAt(unsigned(side),point) : nullptr;
 	if (drop) point = drop->point;
 	int n = 0;
+	bool full = false, busy = false;
 	const auto chosen = [&](int i) {
 		const auto& u = m.roster[unsigned(i)];
-		return command.selection.Contains(unsigned(i%Mission::teamSize)) && u.Alive() && !u.pilot && !u.Passenger() && u.soldier->facility<0;
+		if (!command.selection.Contains(unsigned(i%Mission::teamSize)) || !u.Alive() || u.pilot ||
+			u.Passenger() || u.soldier->facility>=0) return false;
+		if (append)
+		{
+			if (u.order.waypoints.size()==Order::maxWaypoints) { full = true; return false; }
+			// A queue click must never cancel paid work or pull a truck
+			// off automatic haul. A normal order can still take it over.
+			if (u.work || u.order.repair>=0 || (u.tank && u.tank->Collector() && u.tank->haul.automatic))
+			{
+				busy = true;
+				return false;
+			}
+		}
+		return true;
 	};
 	for (int i=side*Mission::teamSize;i<(side+1)*Mission::teamSize;++i)
 		if (chosen(i)) ++n;
-	if (!n) { m.Notify("Select troops first"); return; }
+	if (!n)
+	{
+		if (local) m.Notify(full ? "Route full   /   8 stops queued" : busy ? "Workers busy   /   Move first" : "Select troops first");
+		return;
+	}
 	if (n>Mission::squadLimit) return;
 	int slot = 0, vehicleSlot = 0;
 	bool needRunner = drop;
+	unsigned queued = 0;
 	FormationRoutes outbound[2], inbound[2];
 	const auto pass = Access(Team(side));
 	for (int i=side*Mission::teamSize; i<(side+1)*Mission::teamSize; ++i)
@@ -124,8 +148,6 @@ void Game::Formation(int side, Command command)
 				++slot;
 			}
 		}
-		u.LeaveWork();
-		if (u.tank && u.tank->Collector()) u.tank->haul = {.automatic=false};
 		const bool tank = u.tank != nullptr;
 		const bool contact = tank && u.tank->Robot() && (structure>=0 || focus>=0);
 		// A vehicle formation leaves the center empty. Put one eligible
@@ -137,22 +159,34 @@ void Game::Formation(int side, Command command)
 		}
 		if (contact) offset = {};
 		const auto target = contact && structure>=0 ? m.buildings[unsigned(structure)].point : point+offset;
-		u.order = {m.Ground(target,tank,pass),patrol ? m.Ground(u.Position(),tank,pass) : u.Position(),focus,patrol,true};
+		const auto goal = m.Ground(target,tank,pass);
+		const auto& grid = tank ? m.tracks : map.navigation;
+		const bool shared = n>1 && (!tank || !u.tank->Airborne());
+		const int approach = shared ? outbound[tank].Add(grid,goal,pass) : -1;
+		if (append && u.order.Marching())
+		{
+			auto& route = u.order.waypoints;
+			route.push_back({goal,approach,advance});
+			queued = std::max(queued,unsigned(route.size()));
+			continue;
+		}
+		u.LeaveWork();
+		if (u.tank && u.tank->Collector()) u.tank->haul = {.automatic=false};
+		u.order = {goal,patrol ? m.Ground(u.Position(),tank,pass) : u.Position(),focus,patrol,true};
 		// Preserve the formation while chasing a moving focus target.
 		if (focus>=0 && !patrol) u.order.anchor = offset;
-		if (n>1 && (!tank || !u.tank->Airborne()))
-		{
-			const auto& grid = tank ? m.tracks : map.navigation;
-			u.order.approach = outbound[tank].Add(grid,u.order.goal,pass);
-			if (patrol) u.order.returnApproach = inbound[tank].Add(grid,u.order.anchor,pass);
-		}
+		u.order.approach = approach;
+		if (patrol && shared) u.order.returnApproach = inbound[tank].Add(grid,u.order.anchor,pass);
 		u.breach = {};
 		u.order.structure = structure;
-		u.order.attackMove = command.action==Action::AttackMove;
+		u.order.attackMove = advance;
 		if (tank) u.tank->patrol.target = u.Position();
 	}
-	if (drop && !needRunner) m.Notify(std::string("Collect   /   ")+Spec(drop->kind).name);
-	else if (command.action==Action::AttackMove) m.Notify("Advancing   /   Engage on sight");
+	if (!local) return;
+	if (full) m.Notify("Some routes full   /   8 stops queued");
+	else if (queued) m.Notify(std::string(advance ? "Attack move" : "Move")+" queued   /   "+std::to_string(queued)+" of 8");
+	else if (drop && !needRunner) m.Notify(std::string("Collect   /   ")+Spec(drop->kind).name);
+	else if (advance) m.Notify("Advancing   /   Engage on sight");
 	else m.Notify(patrol ? "Patrolling route" : structure>=0 ? "Attack building" : focus >= 0 ? "Focus fire" : "Moving to guard");
 }
 
@@ -165,6 +199,8 @@ static void StrategicOrder(Game& game, int side, Command command)
 	{
 	case Action::Move:
 	case Action::AttackMove:
+	case Action::QueueMove:
+	case Action::QueueAttackMove:
 	case Action::Patrol: game.Formation(side,command); break;
 	case Action::Hold:
 		for (int i=0;i<Mission::teamSize;++i)

@@ -249,6 +249,53 @@ void Game::DrawMission(const DrawContext& context)
 		}
 }
 
+// A selected formation may have dozens of offsets. Draw its longest
+// remaining route once, so the path stays legible when zoomed out.
+void Game::DrawRoute(const Order& order, bool chart)
+{
+	const auto s = label.scale;
+	const auto width = Width();
+	const auto box = [&](Vec2 p,float radius,Color color) {
+		renderer.fill_rect({(p.x-radius)*s,(p.y-radius)*s,2*radius*s,2*radius*s},color);
+	};
+	static_assert(Order::maxWaypoints<=8); // One digit including the active leg.
+	struct Pin { Vec2 at; Color color; };
+	std::array<std::optional<Pin>,Order::maxWaypoints+1> pins{};
+	const unsigned count = unsigned(order.waypoints.size())+1;
+	for (unsigned i=0;i<count;++i)
+	{
+		const auto goal = i ? order.waypoints[i-1].goal : order.goal;
+		if (!chart && !strategy.Scale(goal)) continue;
+		const auto point = chart ? minimap.Plot(goal) : strategy.Project(goal,width);
+		const bool attack = i ? order.waypoints[i-1].attackMove : order.attackMove;
+		const auto color = attack ? amber : lime;
+		pins[i] = Pin{point,color};
+		if (!i || !pins[i-1]) continue;
+		const auto start = pins[i-1]->at;
+		const float dx = point.x-start.x, dy = point.y-start.y;
+		const float length = std::hypot(dx,dy);
+		const float thickness = chart ? 1.f : 2.f;
+		if (length>1) renderer.fill_rect({start.x*s,start.y*s,length*s,thickness*s},color,{.rotation=std::atan2(dy,dx)});
+	}
+	// Draw the current stop on top when the player doubles back.
+	for (unsigned n=count;n>0;--n)
+	{
+		if (!pins[n-1]) continue;
+		const auto [point,color] = *pins[n-1];
+		if (chart)
+		{
+			box(point,3,ink);
+			box(point,2,color);
+			continue;
+		}
+		box(point,11,color);
+		box(point,9,ink);
+		const char digit = char('0'+n);
+		const std::string_view name(&digit,1);
+		small.draw(renderer,name,{point.x-small.Width(name)/2,point.y-8},color);
+	}
+}
+
 // Workers drive to a clear spot beside the object. The order line should
 // stay anchored to the object, even when the vehicle stops to work.
 Vec3 Game::OrderTarget(const SquadMember& unit) const
@@ -397,10 +444,13 @@ void Game::DrawPanel(const DrawContext& context)
 	{
 		if (preview) DrawGrid(plan,previewColor);
 		const float zoom = strategy.zoom;
+		const Order* route = nullptr;
 		// Draw under the stock amounts and construction progress bars.
 		for (const auto& u : units)
 		{
 			if (!u.selected || !u.Alive() || u.Passenger()) continue;
+			if (!u.order.waypoints.empty() && (!route || route->waypoints.size()<u.order.waypoints.size()))
+				route = &u.order;
 			const auto start = u.Position(), destination = OrderTarget(u);
 			if (!strategy.Scale(start) || !strategy.Scale(destination)) continue;
 			const auto p = strategy.Project(start,width), goal = strategy.Project(destination,width);
@@ -413,6 +463,7 @@ void Game::DrawPanel(const DrawContext& context)
 			renderer.fill_rect({p.x*s,p.y*s,length*s,1.5f*s},line,{.rotation=angle});
 			outline(goal.x-4,goal.y-4,8,8,u.clinicGoal ? medical : u.ammoGoal ? gold : attack ? amber : lime);
 		}
+		if (route) DrawRoute(*route,false);
 		const auto worker = std::ranges::find_if(units,[](const auto& u){ return u.selected && u.work; });
 		for (const auto& [id,job] : m.projects)
 		{
@@ -588,7 +639,7 @@ void Game::DrawPanel(const DrawContext& context)
 			rect(x,y,w,h,{100,240,165,42});
 			outline(x,y,w,h,lime);
 		}
-		if (ChartVisible() && !dragging) DrawMinimap(driver!=units.end(),radar);
+		if (ChartVisible() && !dragging) DrawMinimap(driver!=units.end(),radar,route);
 		if (const auto refund = SelectedMelt())
 		{
 			const auto [x,y,w,h] = MeltButton();
@@ -652,11 +703,14 @@ void Game::DrawPanel(const DrawContext& context)
 		}
 		else
 		{
-			if (fighters>Mission::squadLimit)
+			if (route)
+				std::snprintf(buf,sizeof buf,"%d selected   /   %zu stops   /   Shift right click to add   /   H stop",
+					selected,route->waypoints.size()+1);
+			else if (fighters>Mission::squadLimit)
 				std::snprintf(buf,sizeof buf,"Squad %d/%d   /   Q cycle   /   1-6 groups   /   7 build   /   8 trucks   /   C Sarge   /   Right click order",
 					selected,Mission::squadLimit);
 			else
-				std::snprintf(buf,sizeof buf,"%d selected   /   Q army   /   1-6 squads   /   7 build   /   8 trucks   /   C Sarge   /   Right click order",
+				std::snprintf(buf,sizeof buf,"%d selected   /   Q army   /   1-6 squads   /   C Sarge   /   Right click move   /   Shift queue",
 					selected);
 			const int hovered = m.Builder(m.Side()) ? PickAction(int(std::size(buildMenu)),mouse,width) : -1;
 			if (hovered>=0 && buildMenu[hovered].type)
@@ -817,7 +871,7 @@ void Game::DrawPanel(const DrawContext& context)
 					text(mid,539,buf,gold);
 				}
 			}
-			else if (groundOrder==Action::AttackMove) text(mid,539,"Attack move   /   Right click destination   /   Esc cancel",gold);
+			else if (groundOrder==Action::AttackMove) text(mid,539,"Attack move   /   Right click destination   /   Shift queue   /   Esc cancel",gold);
 			else if (groundOrder==Action::Patrol) text(mid,539,"Patrol   /   Right click destination   /   Esc cancel",gold);
 			else text(mid,539,buf,paper);
 			const auto cards = Tactics();

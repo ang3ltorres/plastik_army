@@ -238,7 +238,7 @@ void Mission::Repair(SquadMember& worker)
 	}
 
 	// Wait for the current move (including a factory rally) to finish.
-	if (order.hold || order.patrol || order.focus>=0 || order.structure>=0 ||
+	if (order.hold || order.patrol || !order.waypoints.empty() || order.focus>=0 || order.structure>=0 ||
 		order.escort>=0 || Range(here,order.goal)>1.1f) return;
 	constexpr float radius = 8*cellSize;
 	std::vector<std::pair<float,int>> candidates;

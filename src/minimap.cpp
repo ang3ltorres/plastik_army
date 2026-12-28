@@ -91,7 +91,7 @@ void Game::ChartOrder(Vec2 cursor)
 	else OrderAt(point,-1,-1,true);
 }
 
-void Game::DrawMinimap(bool collecting, std::optional<Vec3> radar)
+void Game::DrawMinimap(bool collecting, std::optional<Vec3> radar, const Order* route)
 {
 	constexpr auto x = Minimap::left, y = Minimap::top, d = Minimap::size;
 	const auto plot = [&](Vec3 point) { return minimap.Plot(point); };
@@ -115,6 +115,7 @@ void Game::DrawMinimap(bool collecting, std::optional<Vec3> radar)
 		renderer.draw_region(fogLayer.mask,{FogLayer::border,FogLayer::border,n,n},{x*s,y*s,d*s,d*s},{.tint=FogLayer::dark});
 	}
 	renderer.set_clip(simplegl::PixelRect{int(x*s),int(y*s),int(d*s),int(d*s)});
+	if (route) DrawRoute(*route,true);
 	// A flat world-space ring would cut through hills. Draw only the
 	// outline over the clipped chart so placement never reveals terrain.
 	if (radar)

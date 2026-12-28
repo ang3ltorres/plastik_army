@@ -402,6 +402,116 @@ static void FireLane(Game& game)
 	assert(!unit.brain.aiming && unit.brain.velocity.x>0);
 }
 
+static void Waypoints(Game& game)
+{
+	auto& m = game.mission;
+	const auto select = [&](int index) {
+		for (auto& u : m.roster) u.selected = false;
+		m.roster[unsigned(index)].selected = true;
+	};
+	assert(!(Command{Action::QueueMove,1}.Valid()));
+	assert(!(Command{Action::QueueAttackMove,-1,0}.Valid()));
+	Stand(m,1,{0,0,100});
+	select(1);
+	auto& runner = m.roster[1];
+	const auto& order = runner.order;
+	game.OrderAt({20,0,100});
+	SDL_SetModState(SDL_KMOD_LSHIFT);
+	game.ChooseTactic(Game::Tactic::Advance);
+	game.ChartOrder(game.minimap.Plot({20,0,158}));
+	game.OrderAt({-15,0,158});
+	SDL_SetModState(SDL_KMOD_NONE);
+	assert(order.waypoints.size()==2 && !order.attackMove && order.waypoints[0].attackMove && !order.waypoints[1].attackMove);
+	const auto last = order.waypoints.back().goal;
+	game.strategy.center = {0,0,130};
+	game.strategy.zoom = game.strategy.targetZoom = 110;
+	game.strategy.Clamp();
+	game.Draw();
+	for (int i=0;i<600 && order.waypoints.size()==2;++i) Advance(game,1);
+	assert(order.attackMove && order.waypoints.size()==1 && runner.Position().x>17);
+	Stand(m,tanStart,{20,0,122});
+	m.UpdateVision();
+	Advance(game,18);
+	assert(runner.soldier->brain.aiming && order.attackMove && order.waypoints.size()==1);
+	Stand(m,tanStart,m.map.Home(1));
+	// A detour has its own goal. Making a stop for medical care cannot
+	// consume the next waypoint, even if it temporarily coincides.
+	runner.clinicGoal = runner.Position();
+	m.Act(1);
+	assert(order.waypoints.size()==1);
+	runner.clinicGoal.reset();
+	m.UpdateVision();
+	bool turned = false;
+	for (int i=0;i<1800;++i)
+	{
+		Advance(game,1);
+		if (order.waypoints.empty() && !turned)
+		{
+			assert(runner.Position().z>155 && std::abs(runner.Position().x-20)<2);
+			turned = true;
+		}
+	}
+	assert(turned && !order.attackMove && order.goal==last && simplegl::dot(runner.Position()-last,runner.Position()-last)<1);
+	// Overflow does not erase the front of the route. H and a plain
+	// ground order each discard every future stop.
+	for (int i=0;i<12;++i) game.Submit({Action::QueueMove,-1,-1,{},float(i*4),110});
+	assert(order.waypoints.size()==Order::maxWaypoints && order.waypoints.front().goal.x==0);
+	game.Submit({Action::Hold});
+	assert(order.waypoints.empty() && order.hold);
+	game.Submit({Action::QueueMove,-1,-1,{},20,120});
+	game.Submit({Action::QueueAttackMove,-1,-1,{},30,152});
+	assert(order.waypoints.size()==1 && order.waypoints.front().attackMove);
+	game.OrderAt({24,0,120});
+	assert(order.waypoints.empty() && !order.hold);
+	// A friendly obstacle placed after the order was issued must not
+	// trap a captain inside a blocked waypoint.
+	Stand(m,0,{-40,0,110});
+	select(0);
+	game.OrderAt({-20,0,110});
+	game.Submit({Action::QueueMove,-1,-1,{},0,110});
+	auto& sarge = m.roster[0];
+	m.Construct(0,Structure::Clinic,sarge.order.goal);
+	m.RefreshRoutes();
+	assert(m.map.navigation.Blocked(unsigned(m.map.navigation.Index(sarge.order.goal))));
+	Advance(game,1100);
+	assert(!sarge.order.commanded && sarge.order.waypoints.empty() && sarge.Position().x>-1);
+}
+
+static void FlightPlan(Game& game)
+{
+	auto& m = game.mission;
+	for (auto& member : m.roster) member.selected = false;
+	constexpr VehicleKind fleetTest[]{VehicleKind::Tank,VehicleKind::Jeep,VehicleKind::Plane,
+		VehicleKind::Huey,VehicleKind::Bulldozer,VehicleKind::Truck,VehicleKind::Halftrack};
+	auto& worker = m.roster[3];
+	worker.selected = true;
+	game.Submit({Action::QueueMove,-1,-1,{},70,100});
+	assert(worker.tank->haul.automatic && worker.order.waypoints.empty());
+	worker.selected = false;
+	for (unsigned i=0;i<std::size(fleetTest);++i)
+	{
+		const float x = -102+float(i)*34;
+		const auto from = m.Ground({x,0,80},true);
+		assert(m.Deploy(0,{fleetTest[i]},from,from));
+		auto& unit = m.roster[4+i];
+		unit.selected = true;
+		game.OrderAt({x,0,140});
+		game.Submit({Action::QueueMove,-1,-1,{},x+12,170});
+		assert(unit.order.waypoints.size()==1);
+		unit.selected = false;
+	}
+	Advance(game,1250);
+	for (unsigned i=0;i<std::size(fleetTest);++i)
+	{
+		auto& unit = m.roster[4+i];
+		const auto gap = unit.Position()-unit.order.goal;
+		assert(unit.order.waypoints.empty());
+		const bool plane = fleetTest[i]==VehicleKind::Plane;
+		std::printf("%s final stop gap %.2f\n",unit.tank->spec.name,std::hypot(gap.x,gap.z));
+		assert(std::hypot(gap.x,gap.z)<(plane ? 24.f : 1.5f));
+	}
+}
+
 bool FieldCheck(Game& game, std::string_view name)
 {
 	if (name=="drops") DropSites(game);
@@ -409,6 +519,8 @@ bool FieldCheck(Game& game, std::string_view name)
 	else if (name=="kitsignals") Signals(game);
 	else if (name=="kitconvoy") Convoy(game);
 	else if (name=="advance") AttackMove(game);
+	else if (name=="waypoints") Waypoints(game);
+	else if (name=="flightplan") FlightPlan(game);
 	else if (name=="firelane") FireLane(game);
 	else if (name=="runners") Runners(game);
 	else return false;
@@ -511,6 +623,7 @@ bool SaveCheck(std::string_view name)
 		game.Submit({Action::Train,int(VehicleKind::Bulldozer),int(m.armies[m.Side()].Headquarters().building)});
 		const auto p = m.map.Home(m.Side())*.72f;
 		game.Submit({Action::AttackMove,-1,-1,{},p.x,p.z});
+		game.Submit({Action::QueueMove,-1,-1,{},p.x*.9f,p.z*.9f});
 		Advance(game,1200);
 		game.Submit({Action::Take,first});
 		assert(m.Local().controlled==first);

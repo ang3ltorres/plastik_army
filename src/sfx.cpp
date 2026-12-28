@@ -208,7 +208,8 @@ void Game::Acknowledge(const Command& command)
 	if (!battlefield.enabled || !command.selection || mission.ticks<battlefield.nextResponse || Replaying()) return;
 	const bool build = command.action>=Action::Build && command.action<=Action::QueueAssist;
 	const bool haul = command.action==Action::Haul;
-	if (command.action!=Action::Move && command.action!=Action::AttackMove && command.action!=Action::Patrol && !build && !haul) return;
+	if (command.action!=Action::Move && command.action!=Action::AttackMove && command.action!=Action::QueueMove &&
+		command.action!=Action::QueueAttackMove && command.action!=Action::Patrol && !build && !haul) return;
 	const bool attack = command.arg>=0 || command.target>=0;
 	for (int i=0;i<Mission::teamSize;++i)
 	{

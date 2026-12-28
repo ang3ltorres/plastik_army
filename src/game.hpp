@@ -127,7 +127,8 @@ public:
 	bool ChartVisible() const;
 	void ChartPan(simplegl::Vec2 p);
 	void ChartOrder(simplegl::Vec2 p);
-	void DrawMinimap(bool collecting, std::optional<simplegl::Vec3> radar);
+	void DrawMinimap(bool collecting, std::optional<simplegl::Vec3> radar, const Order* route = nullptr);
+	void DrawRoute(const Order& order, bool chart);
 	int First() const { return int(mission.Side())*Mission::teamSize; }
 	void SelectGroup(unsigned group, bool save);
 	enum class RepairMode { Off, On, Mixed };

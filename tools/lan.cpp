@@ -660,8 +660,10 @@ int main(int argc,char** argv)
 					{
 						UnitMask squad;
 						for (auto i : probes) squad.Add(i);
-						const auto to = game.map.Home(1)*.55f;
+						const auto to = game.map.Home(1)*-.55f;
 						game.Submit({Action::AttackMove,-1,-1,squad,to.x,to.z});
+						game.Submit({Action::QueueMove,-1,-1,squad,to.x*.6f,to.z*.6f});
+						game.Submit({Action::QueueAttackMove,-1,-1,squad,0,0});
 					}
 				}
 				// A remote player orders a real radar through the host. All
@@ -737,6 +739,7 @@ int main(int argc,char** argv)
 		{
 			const auto& order = m.roster[Mission::teamSize+i].order;
 			assert(order.commanded && order.attackMove && order.focus<0);
+			assert(order.waypoints.size()==2 && !order.waypoints[0].attackMove && order.waypoints[1].attackMove);
 		}
 		assert(!m.roster[Mission::teamSize+126].order.commanded && !m.roster[2*Mission::teamSize].order.commanded);
 		for (unsigned i=0;i<4;++i)

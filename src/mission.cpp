@@ -875,6 +875,24 @@ void Mission::Act(int index, Targets& targets)
 	const auto kit = guard || service || member.order.Yielding() ? std::nullopt : Detour(index);
 	if (kit) detour.goal = *kit;
 	auto& order = (guard || service || kit) && !member.order.Yielding() ? detour : member.order;
+	// Use physical arrival, never the zero steering distance used while
+	// firing. A fighter circles at 14 m and cannot reach its orbit center.
+	if (!order.waypoints.empty() && !order.Yielding())
+	{
+		const float radius = !tank ? 1.6f : tank->kind==VehicleKind::Plane ? 17.f : 3.f;
+		const unsigned pass = Access(unit.team);
+		const auto& grid = tank ? tracks : map.navigation;
+		if (grid.Blocked(unsigned(grid.Index(order.goal)),pass)) order.goal = Ground(order.goal,tank!=nullptr,pass);
+		if (Range(feet,order.goal)<=radius)
+		{
+			const auto next = order.waypoints.front();
+			order.waypoints.erase(order.waypoints.begin());
+			order.goal = Ground(next.goal,tank!=nullptr,pass);
+			order.approach = next.approach;
+			order.attackMove = next.attackMove;
+			member.breach = {};
+		}
+	}
 	auto eye = feet + Vec3{0,tank ? 3.4f : ArmyMen::StanceFor(unit.motion).eye_height,0};
 	if (tank && tank->kind==VehicleKind::Plane) eye.y = feet.y+tank->parts.turret_center.y;
 	if (tank && tank->kind==VehicleKind::Huey)

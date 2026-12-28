@@ -338,6 +338,11 @@ unsigned Multiplayer::Checksum(const Game& game)
 		const auto at = unit.Position();
 		add(unsigned(std::lround(at.x*100))); add(unsigned(std::lround(at.z*100)));
 		add(std::bit_cast<unsigned>(unit.order.throttle));
+		add(unsigned(unit.order.waypoints.size()));
+		for (const auto& stop : unit.order.waypoints)
+		{
+			point(stop.goal); add(unsigned(stop.approach)); add(stop.attackMove);
+		}
 		add(unit.autoRepair); add(unit.order.hold); add(unit.order.attackMove); add(unsigned(unit.order.repair));
 		add(unsigned(unit.work)); add(unsigned(unit.buildQueue.size()));
 		for (int id : unit.buildQueue) add(unsigned(id));

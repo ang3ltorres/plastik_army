@@ -124,9 +124,12 @@ void Game::OrderAt(Vec3 point, int focus, int structure, bool fromMap)
 {
 	// A tactical click fixes a destination, even on a moving enemy. Never
 	// turn an attack-move into a pursuit or a patrol into an escort.
+	const bool append = SDL_GetModState() & SDL_KMOD_SHIFT;
+	const auto move = append ? Action::QueueMove : Action::Move;
 	if (groundOrder!=Action::Move)
 	{
-		Submit({groundOrder,-1,-1,0,point.x,point.z});
+		const auto action = append && groundOrder==Action::AttackMove ? Action::QueueAttackMove : groundOrder;
+		Submit({action,-1,-1,0,point.x,point.z});
 		groundOrder = Action::Move;
 		return;
 	}
@@ -135,7 +138,7 @@ void Game::OrderAt(Vec3 point, int focus, int structure, bool fromMap)
 		const auto radius = fromMap ? 4/minimap.scale : FieldDrop::reach;
 		if (const auto* drop = mission.DropAt(mission.Side(),point,radius))
 		{
-			Submit({Action::Move,-1,-1,0,drop->point.x,drop->point.z});
+			Submit({move,-1,-1,0,drop->point.x,drop->point.z});
 			return;
 		}
 	}
@@ -163,14 +166,13 @@ void Game::OrderAt(Vec3 point, int focus, int structure, bool fromMap)
 	}
 	if (focus<0 && structure<0 && mission.Builder(mission.Side()))
 	{
-		const bool append = SDL_GetModState() & SDL_KMOD_SHIFT;
 		if (const int id = PickProject(point))
 		{
 			Submit({append ? Action::QueueAssist : Action::Assist,id});
 			return;
 		}
 	}
-	Submit({Action::Move,focus,structure,0,point.x,point.z});
+	Submit({focus<0 && structure<0 ? move : Action::Move,focus,structure,0,point.x,point.z});
 }
 
 int Game::SelectedOperator() const

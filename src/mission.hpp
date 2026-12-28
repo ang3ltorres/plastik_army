@@ -372,6 +372,18 @@ struct Order
 	float throttle = 1; // Pace ground vehicles on a long march.
 	int clearing{}; // Temporary detour for this active construction project.
 	bool Yielding() const { return yieldUntil || clearing; }
+
+	// No extra allocation for a unit with only its current order. A new
+	// order drops the remaining route, a clinic detour leaves it intact.
+	struct Waypoint
+	{
+		simplegl::Vec3 goal;
+		int approach;
+		bool attackMove;
+	};
+	static constexpr unsigned maxWaypoints = 8;
+	std::vector<Waypoint> waypoints{};
+	bool Marching() const { return commanded && !patrol && escort<0 && focus<0 && structure<0 && repair<0; }
 };
 
 struct Construction

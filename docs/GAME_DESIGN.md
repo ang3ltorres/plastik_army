@@ -54,6 +54,7 @@ Click an idle Grunt, Sarge or Scorch with their usual weapon to see them acknowl
 | 1, 2 | Starting grunts, new infantry |
 | 3, 4, 5, 6 | Tanks / jeeps, Half-tracks and Dumdums / helicopters / planes |
 | 7, 8, 9 | Bulldozers, dump trucks, medic jeeps |
+| Shift + right click on ground | Add a stop to a march, up to eight more. Press F first for an attack-move stop |
 | F then right click | Attack-move to a point on the field or minimap. Stop to fight visible threats and carry on when the way clears. F again or Esc cancels targeting |
 | F with bulldozers | Toggle Auto-Repair for selected bulldozers |
 | Ctrl + 1 through 9 | Replace the corresponding selection group |
@@ -71,6 +72,12 @@ Click an idle Grunt, Sarge or Scorch with their usual weapon to see them acknowl
 Sarge on a human team waits for your orders. Other infantry engage visible enemies on their own. Sarge returns 30 seconds after death if the home HQ is standing. If his usual spot is blocked, he uses a clear HQ exit or waits until one opens. A team can field **128 units** including queued units and a reserved slot for Sarge. An order or a control group can select up to **64 units**. When Q or a unit type key matches more, press the same key again for the rest. Shift-click preserves the other selected units when the squad is full.
 
 An advance across hostile wire can break a post before the squad moves through. Shooting is limited to visible targets. If the wire runs alongside the route, troops can continue past. Select a specific wall with a normal right-click to concentrate fire there.
+
+### Planning a route
+
+Send a squad to the near bank, Shift-right-click the crossing and use F then Shift-right-click on the far bank. Each unit runs its own stops. A soldier who visits a clinic or ammo tent rejoins the route afterward. The command view numbers the longest remaining route in the selection, starting at 1. Green means move and orange means attack-move. The minimap carries the same colors. H or a new ordinary move cancels the queue.
+
+Shift on a construction site still adds work. Active builders and automatic haulers keep working when a group queues ground stops. Give those units a normal move first to take them off duty. Patrol, escort and direct focus are separate orders.
 
 ## Saving a mission
 

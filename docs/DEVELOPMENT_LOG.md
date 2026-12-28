@@ -1112,3 +1112,9 @@ The [paired idle measurements](PERFORMANCE.md#idle-solo-menus-on-28-december-202
 ## 2026-12-28 · Solo traffic on restore
 
 Inspection of the traffic rule exposed a local input that can change movement even with no command. A selected soldier stays in place when another ally wants to pass. Format 2 records changes to the solo selection mask at tick boundaries. Reproduced a selected blocker holding position until deselection, then checked that the restored battle matched five seconds beyond the save. Repeated the two-minute shooting and movement test on all three maps with the additional selection event. All three files used 207,220 bytes and matched the subsequent simulation.
+
+## 2026-12-28 · Routes with mixed engagement orders
+
+Shift-right-click appends up to eight more destinations in the world or on the minimap. F before the click makes that leg a fighting advance. Numbered green and orange waypoints display the longest selected route. Reviewed six rendered stages and moved the pin drawing after the lines so the numbers stay readable.
+
+All 175 Release checks and all five LAN exercises passed on protocol `0x434e5150`. A Grunt turned twice, paused to fire and continued. A friendly clinic blocked Sarge's next point, so he found an open cell and moved on. Ground vehicles and the helicopter finished within a meter. The fighter settled into a 14.1 m orbit. The eight-peer Test Range checked both queued actions on remote slots up to 127.

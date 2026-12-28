@@ -40,6 +40,8 @@ Each army has 128 slots. Select up to 64 units at once. **Q** selects combat tro
 
 For a fighting advance press **F** and right-click a destination on the ground or minimap. The squad stops to engage and resumes the march when the way clears. A plain right-click keeps troops moving through a fight. **H** holds position. With bulldozers selected **F** toggles auto-repair.
 
+Hold **Shift** and right-click more points on the battlefield or minimap to queue up to eight additional stops. Press **F** before a Shift-right-click to add a fighting advance. Green markers mean movement and orange markers mean attack-move. A new plain order replaces the route.
+
 Press **Esc** during play to resume, adjust SFX and music, disconnect to map selection or exit. LAN matches keep running while this menu is open. Volume settings last until you quit.
 
 Click a map or press **↑ / ↓** to choose one. Use **← / →** for difficulty and **Enter** to start. The menu loads only the fonts. Starting a mission loads the selected map and gameplay assets. The LAN host chooses for everyone. Team colors shuffle across the four starts each match. Test Range is a 992 × 992 m field with four times the playable space. Each corner base sits 16 m above the valley. Press **M** to center the camera. Move a scout out of camp to reveal the map. Select HQ and order a bulldozer. Your dump truck is already collecting PLASTIK. Select the dozer with **7**, then press **N** to build barracks. Train a squad, right-click to send it toward the enemy and press **Tab** to take control. Tab again returns to command.
