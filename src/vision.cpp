@@ -42,6 +42,18 @@ static constexpr auto halfWidths = [] {
 	return widths;
 }();
 
+// Prefix n covers the first n metres in a four-word window. XOR of two
+// prefixes gives one interval with neither shifts nor per-word branches.
+static constexpr auto prefix = [] {
+	std::array<std::array<std::uint64_t,4>,257> table{};
+	for (unsigned i=0;i<256;++i)
+	{
+		table[i+1] = table[i];
+		table[i+1][i/64] |= std::uint64_t{1}<<(i%64);
+	}
+	return table;
+}();
+
 void Vision::Resolve()
 {
 	// Sources arrive in stable roster/building order. A stationary army
@@ -56,24 +68,51 @@ void Vision::Resolve()
 	std::ranges::fill(current,0);
 	for (const auto [x,z,r] : previous)
 	{
-		// Mirror each span above and below the source. All current sight
-		// radii fit in the lookup table, with a fallback for larger ones.
-		const auto* profile = unsigned(r)<halfWidths.size() ? halfWidths[unsigned(r)].data() : nullptr;
-		for (int dy=0;dy<=r;++dy)
+		// A diameter of 179 m fits in four consecutive words even with
+		// the worst possible alignment. GCC can combine the four ORs.
+		static_assert(2*(halfWidths.size()-1)+1+63<=256);
+		if (unsigned(r)<halfWidths.size() && stride>=4)
 		{
-			const int half = profile ? profile[dy] : int(std::sqrt(float(r*r-dy*dy)));
+			const auto first = std::min(unsigned(std::max(0,x-r))/64,stride-4);
+			const auto center = x-int(first*64);
+			const auto limit = std::min(256,int(width-first*64));
+			const auto& profile = halfWidths[unsigned(r)];
+			// Stamp both halves together until one reaches a map edge.
+			// Then continue only on the longer side of the disc.
+			const auto top = std::min(z,r), bottom = std::min(2*extent-z,r);
+			const auto both = std::min(top,bottom);
+			auto* base = current.data()+unsigned(z)*stride+first;
+			const auto stamp = [&](int dy, bool pair) {
+				const int half = profile[unsigned(dy)];
+				const auto& lower = prefix[unsigned(std::max(0,center-half))];
+				const auto& upper = prefix[unsigned(std::min(limit,center+half+1))];
+				const int offset = dy*int(stride);
+				auto* row = base+(top>bottom ? -offset : offset);
+				for (unsigned i=0;i<4;++i) row[i] |= lower[i]^upper[i];
+				if (pair)
+				{
+					auto* mirror = base+(top>bottom ? offset : -offset);
+					for (unsigned i=0;i<4;++i) mirror[i] |= lower[i]^upper[i];
+				}
+			};
+			for (int dy=0;dy<=both;++dy) stamp(dy,true);
+			for (int dy=both+1;dy<=std::max(top,bottom);++dy) stamp(dy,false);
+			continue;
+		}
+
+		// Small grids and custom radii may not fit the four-word window.
+		for (int y=std::max(0,z-r);y<=std::min(2*extent,z+r);++y)
+		{
+			const int dy = y-z;
+			const int half = int(std::sqrt(double(r)*r-double(dy)*dy));
 			const auto left = unsigned(std::max(0,x-half)), right = unsigned(std::min(2*extent,x+half));
 			const auto lo = ~std::uint64_t{}<<(left%64);
 			const auto hi = ~std::uint64_t{}>>(63-right%64);
-			const auto span = [&](unsigned y) {
-				auto* row = current.data()+y*stride;
-				if (left/64==right/64) { row[left/64] |= lo & hi; return; }
-				row[left/64] |= lo;
-				for (auto i=left/64+1;i<right/64;++i) row[i] = ~std::uint64_t{};
-				row[right/64] |= hi;
-			};
-			if (unsigned(z+dy)<width) span(unsigned(z+dy));
-			if (dy && z>=dy) span(unsigned(z-dy));
+			auto* row = current.data()+unsigned(y)*stride;
+			if (left/64==right/64) { row[left/64] |= lo & hi; continue; }
+			row[left/64] |= lo;
+			for (auto i=left/64+1;i<right/64;++i) row[i] = ~std::uint64_t{};
+			row[right/64] |= hi;
 		}
 	}
 	for (unsigned i=0;i<current.size();++i) explored[i] |= current[i];

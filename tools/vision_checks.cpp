@@ -16,6 +16,24 @@ using simplegl::Vec3;
 // 64-bit word boundaries, team switches and multiple ticks between draws.
 static void FogGrid(Game& game)
 {
+	// Isolate every possible X alignment, including discs clipped on
+	// both axes. Comparing the packed rows also checks unused tail bits.
+	Vision probe;
+	probe.Initialize(200);
+	std::vector<std::uint64_t> expected(probe.current.size());
+	for (const int r : {0,10,57,65,73,81,89,115}) for (int x=0;x<=400;++x)
+	{
+		const int z = (x*127)%401;
+		probe.Reveal({float(x-200),0,float(z-200)},r);
+		probe.Resolve();
+		std::ranges::fill(expected,0);
+		for (int j=std::max(0,z-r);j<=std::min(400,z+r);++j)
+			for (int i=std::max(0,x-r);i<=std::min(400,x+r);++i)
+				if ((i-x)*(i-x)+(j-z)*(j-z)<=r*r)
+					expected[unsigned(j)*probe.stride+unsigned(i/64)] |= std::uint64_t{1}<<(i%64);
+		assert(probe.current==expected);
+	}
+
 	auto& renderer = game.renderer;
 	auto& layer = game.fogLayer;
 	std::minstd_rand random(912);
