@@ -84,6 +84,9 @@ public:
 	bool Replaying() const { return restoring || unsigned(mission.ticks)<multiplayer.joinTick; }
 	bool restoring{};
 	std::vector<SoloEvent> journal;
+	SoloSelection lastSelection;
+	UnitMask Selection() const;
+	void RecordSelection();
 	void Record(SoloEvent event);
 	void RecordEdit(SandboxEdit edit);
 	void ApplyEdit(const SandboxEdit& edit);

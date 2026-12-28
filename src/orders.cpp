@@ -42,19 +42,26 @@ bool Command::Valid() const
 	}
 }
 
+UnitMask Game::Selection() const
+{
+	UnitMask selected;
+	const unsigned first = mission.Side()*Mission::teamSize;
+	for (unsigned i=0;i<Mission::teamSize;++i)
+		if (mission.roster[first+i].selected) selected.Add(i);
+	return selected;
+}
+
 void Game::Submit(Command command)
 {
 	if (mission.Observing()) return;
 	if (command.action<Action::Take && command.action!=Action::FactoryMask)
-		for (int i=0;i<Mission::teamSize;++i)
-			if (mission.roster[unsigned(First()+i)].selected)
-				command.selection.Add(unsigned(i));
+		command.selection |= Selection();
 	if (!command.Valid()) return;
 	Acknowledge(command);
 	if (multiplayer.Online()) multiplayer.Submit(command);
 	else
 	{
-		Record({unsigned(mission.ticks),0,std::bit_cast<std::array<unsigned,9>>(command)});
+		Record({unsigned(mission.ticks),SoloEvent::Order,std::bit_cast<std::array<unsigned,9>>(command)});
 		Execute(0,command);
 	}
 }

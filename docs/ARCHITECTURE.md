@@ -288,7 +288,7 @@ The RTS converter reads the team-paint flag from each source material. Mixed mes
 
 `SaveSlot` reads only a small header at startup. On request, it bounds lengths, checks the mode, protocol, format and file checksum, and validates each command before leaving a live game. The file limits are eight match hours and 1,048,576 events. Gameplay continues after an overflow. A failed save keeps the previous file. A temporary sibling file is flushed and synced before rename.
 
-A matching seed rebuilds the map, then `Game::Restore` replays actions and the fixed tick loop without playing past sounds. It applies actions at the save tick without taking an extra step. The LAN state checksum must match before control resumes. Camera, selection, minimap, group assignments and building selections are local state. Factories rebind by stable building ID. Esc cancels reconstruction. This is a same-build Linux convenience for local files, with corruption checks and no portable save guarantee.
+A matching seed rebuilds the map, then `Game::Restore` replays actions and the fixed tick loop without playing past sounds. It applies actions at the save tick without taking an extra step. The LAN state checksum must match before control resumes. Solo traffic lets a selected idle unit stay in place when another unit tries to pass. Save format 2 records the selection mask when it changes before a tick. In LAN the mask travels only with orders and local selection cannot affect traffic. Camera, minimap, group assignments and building selections are local state. Factories rebind by stable building ID. Esc cancels reconstruction. This is a same-build Linux convenience for local files, with corruption checks and no portable save guarantee.
 
 ## LAN
 

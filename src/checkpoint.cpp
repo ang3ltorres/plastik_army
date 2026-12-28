@@ -10,15 +10,20 @@
 
 using Header = Checkpoint::Header;
 static constexpr unsigned signature = 0x53514150; // PAQS
-static constexpr unsigned format = 1;
+static constexpr unsigned format = 2;
 static constexpr unsigned maxEvents = 1u<<20;
 static_assert(sizeof(Header)==21*4+sizeof(UnitMask)+8*Mission::teamSize);
 static_assert(sizeof(SoloEvent)==44 && sizeof(Command)==sizeof(SandboxEdit));
 
 bool SoloEvent::Valid(bool debug) const
 {
-	if (!sandbox) return std::bit_cast<Command>(payload).Valid();
-	if (!debug || sandbox!=1) return false;
+	if (kind==Order) return std::bit_cast<Command>(payload).Valid();
+	if (kind==Selection)
+	{
+		const auto selection = std::bit_cast<SoloSelection>(payload);
+		return selection.side<4 && selection.units.Count()<=Mission::squadLimit;
+	}
+	if (!debug || kind!=Edit) return false;
 	const auto edit = std::bit_cast<SandboxEdit>(payload);
 	if (edit.kind==SandboxEdit::Team) return edit.side<=4;
 	if (edit.side>=4 || edit.turns>=4 || edit.drag>1 ||
@@ -41,10 +46,19 @@ void Game::Record(SoloEvent event)
 	if (!restoring && journal.size()<=maxEvents) journal.push_back(event);
 }
 
+void Game::RecordSelection()
+{
+	if (multiplayer.Online() || restoring || mission.Observing()) return;
+	const auto selected = Selection();
+	if (mission.Side()==lastSelection.side && selected==lastSelection.units) return;
+	lastSelection = {mission.Side(),selected};
+	Record({unsigned(mission.ticks),SoloEvent::Selection,std::bit_cast<std::array<unsigned,9>>(lastSelection)});
+}
+
 void Game::RecordEdit(SandboxEdit edit)
 {
 	if (DebugAllowed() && !restoring)
-		Record({unsigned(mission.ticks),1,std::bit_cast<std::array<unsigned,9>>(edit)});
+		Record({unsigned(mission.ticks),SoloEvent::Edit,std::bit_cast<std::array<unsigned,9>>(edit)});
 }
 
 void Game::Grant(unsigned side, bool energy)
@@ -57,8 +71,15 @@ void Game::Grant(unsigned side, bool energy)
 
 void SoloEvent::Apply(Game& game) const
 {
-	if (sandbox) game.ApplyEdit(std::bit_cast<SandboxEdit>(payload));
-	else game.Execute(0,std::bit_cast<Command>(payload));
+	if (kind==Order) game.Execute(0,std::bit_cast<Command>(payload));
+	else if (kind==Edit) game.ApplyEdit(std::bit_cast<SandboxEdit>(payload));
+	else
+	{
+		const auto selection = std::bit_cast<SoloSelection>(payload);
+		if (selection.side!=game.mission.Side()) return;
+		for (unsigned i=0;i<Mission::teamSize;++i)
+			game.mission.roster[selection.side*Mission::teamSize+i].selected = selection.units.Contains(i);
+	}
 }
 
 void Game::ApplyEdit(const SandboxEdit& edit)
@@ -175,13 +196,8 @@ bool SaveSlot::Write(const Game& game)
 		unsigned(game.session.level),unsigned(m.difficulty),game.multiplayer.seed,unsigned(m.ticks),
 		unsigned(game.journal.size()),unsigned(game.factories.size()),Multiplayer::Checksum(game),0,
 		camera.center.x,camera.center.z,camera.yaw,camera.pitch,camera.zoom,game.debug.speed,unsigned(game.minimap.enabled),
-		game.selectedBuilding ? int(*game.selectedBuilding) : -1,game.selectedProject,{}};
-	for (unsigned i=0;i<m.roster.size();++i)
-	{
-		const auto& member = m.roster[i];
-		h.groups[i] = std::uint16_t(member.groups);
-		if (member.selected && i/Mission::teamSize==m.Side()) h.selected.Add(i%Mission::teamSize);
-	}
+		game.selectedBuilding ? int(*game.selectedBuilding) : -1,game.selectedProject,game.Selection()};
+	for (unsigned i=0;i<m.roster.size();++i) h.groups[i] = std::uint16_t(m.roster[i].groups);
 	std::vector<unsigned> factories;
 	for (const auto* site : game.factories) factories.push_back(unsigned(site->building));
 	h.check = FileCheck(h,game.journal,factories);

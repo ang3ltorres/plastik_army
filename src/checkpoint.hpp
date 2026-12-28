@@ -18,9 +18,20 @@ struct SandboxEdit
 	float x{}, z{}, startX{}, startZ{};
 };
 
+// Selection matters even without an order. An idle selected ally keeps
+// its place when a marching neighbor asks to pass in a solo mission.
+struct SoloSelection
+{
+	unsigned side = 4;
+	UnitMask units{};
+	unsigned reserved[4]{};
+};
+
 struct SoloEvent
 {
-	unsigned tick{}, sandbox{};
+	enum Kind : unsigned { Order, Edit, Selection };
+	unsigned tick{};
+	Kind kind{};
 	std::array<unsigned,9> payload;
 
 	[[nodiscard]] bool Valid(bool debug) const;

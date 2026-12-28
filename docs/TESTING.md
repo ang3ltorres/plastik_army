@@ -307,7 +307,7 @@ The `march` check runs on Test Range. A jeep and a plane advance with five rifle
 
 ## Solo saves
 
-Run `savegame` and `sandboxsave` via the [simulation harness](#simulation). Both redirect SDL preferences to temporary directories. They exercise a live shot at the save tick, possession, groups, a second save after continuing, factory selection, truncated and damaged data, a changed protocol and cross-mode rejection. The sandbox also switches teams, grants resources and deploys troops, a Jeep, a Super Barracks, a wall, a door and a wire run.
+Run `savegame` and `sandboxsave` via the [simulation harness](#simulation). Both redirect SDL preferences to temporary directories. They exercise a live shot at the save tick, possession, groups, a second save after continuing, factory selection, truncated and damaged data, a changed protocol and cross-mode rejection. The sandbox also switches teams, grants resources and deploys troops, a Jeep, a Super Barracks, a wall, a door and a wire run. An idle blocker holds its lane while selected and yields after deselection, including on replay.
 
 Use `XDG_DATA_HOME="$(mktemp -d)" ./build/plastik_army --mute` for a disposable profile. Press C, move, save with F9 and return with Tab. Open Esc and click Load. Resume with Esc and verify the first-person view. Save from the pause panel, disconnect and click Continue. For a long match, cancel during the load bar and retry. The normal path is `$XDG_DATA_HOME/PlastikArmy/Conquest/quick.sav` with a fallback under `~/.local/share`. The debug profile uses `debug.sav`. Never use a player's real slot for automated testing.
 

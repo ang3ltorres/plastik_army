@@ -663,6 +663,7 @@ void Game::SwitchTeam(unsigned side)
 	auto& player = m.Local();
 	m.Release(player);
 	const auto previous = m.Side();
+	lastSelection = {};
 	for (auto& member : m.roster) member.selected = false;
 	SyncControl();
 	flight = {};
@@ -1248,6 +1249,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 
 void Game::MissionStep(float dt)
 {
+	RecordSelection();
 	auto& m = mission;
 	auto& player = m.Local();
 	const bool direct = !m.Strategic();

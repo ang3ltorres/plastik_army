@@ -1108,3 +1108,7 @@ Both restore tests also passed an SDL cancellation and retry. The five LAN exerc
 The old loop froze time but still submitted the battlefield on every paused frame. A solo pause or finished match now waits for an SDL event after presenting the frame. Local menus wait the same way. Resetting the frame clock after the wait prevents elapsed pause time from entering the simulation. LAN continues polling.
 
 The [paired idle measurements](PERFORMANCE.md#idle-solo-menus-on-28-december-2026) showed process CPU of about 0.03% in the hidden GLES window. Muted regression checks covered both saves, the two large maps, core input, controls and a visible X11 run with slider drag, keyboard adjustment, window resizing, fullscreen and resume.
+
+## 2026-12-28 · Solo traffic on restore
+
+Inspection of the traffic rule exposed a local input that can change movement even with no command. A selected soldier stays in place when another ally wants to pass. Format 2 records changes to the solo selection mask at tick boundaries. Reproduced a selected blocker holding position until deselection, then checked that the restored battle matched five seconds beyond the save. Repeated the two-minute shooting and movement test on all three maps with the additional selection event. All three files used 207,220 bytes and matched the subsequent simulation.

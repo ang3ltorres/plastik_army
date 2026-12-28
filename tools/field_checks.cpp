@@ -2,6 +2,7 @@
 #include "plastik.hpp"
 
 #include <SDL3/SDL.h>
+#include <algorithm>
 #include <cassert>
 #include <filesystem>
 #include <fstream>
@@ -475,7 +476,32 @@ bool SaveCheck(std::string_view name)
 			game.debug.tab = DebugMenu::Tab::Troops;
 			game.debug.index = 0;
 			game.DebugSpawn({-20,0,120});
-			assert(game.journal.size()==10);
+			assert(std::ranges::count(game.journal,SoloEvent::Edit,&SoloEvent::kind)==10);
+			// Keep a selected ally in the lane. If selection changes are
+			// missing during replay it will take a four-second detour.
+			game.DebugSpawn({30,0,100});
+			game.DebugSpawn({32,0,100});
+			const unsigned start = unsigned(game.First());
+			unsigned runner = 0, blocker = 0;
+			for (unsigned i=start;i<start+Mission::teamSize;++i)
+			{
+				auto& unit = m.roster[i];
+				unit.selected = false;
+				if (!unit.Alive()) continue;
+				const auto at = unit.Position();
+				if (at.z==100 && at.x==30) runner = i;
+				if (at.z==100 && at.x==32) blocker = i;
+			}
+			assert(runner && blocker);
+			m.roster[runner].selected = true;
+			game.Submit({Action::Move,-1,-1,{},48,100});
+			m.roster[runner].selected = false;
+			m.roster[blocker].selected = true;
+			Advance(game,20);
+			assert(!m.roster[blocker].order.Yielding());
+			m.roster[blocker].selected = false;
+			Advance(game,12);
+			assert(m.roster[blocker].order.Yielding());
 			game.debug.open = false;
 		}
 		const int first = game.First();
