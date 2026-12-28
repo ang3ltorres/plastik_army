@@ -347,6 +347,62 @@ static void BlindRaid(Game& game)
 	assert(choose()==original);
 }
 
+// A stray can cross a scout's view on its way between two unseen armies.
+// Exercise real collision and interpolated draws at both edges of sight.
+static void FireAcrossFog(Game& game)
+{
+	using namespace simplegl;
+	auto& m = game.mission;
+	const Vec3 start{-94,1,-140}, end{94,0,-140};
+	auto* victim = m.Deploy(1,{},end,end);
+	assert(victim && victim->Alive());
+	const Shot aim{{0,1,-140},{1,0,0},Team::Green,false,Weapon::Sniper};
+	{
+		Spotter spot(m,0,end+Vec3{0,0,8});
+		assert(std::abs(aim.AimPoint(m).x-end.x)<.3f);
+	}
+	Spotter scout(m,0,{0,0,-132});
+	assert(!m.InView(start) && m.InView(aim.origin) && !m.InView(end));
+	assert(aim.AimPoint(m)==aim.origin+aim.direction*aim.Range());
+
+	const Vec3 eye{0,120,-60};
+	const auto vp = perspective(1.3f,1.5f,.2f,300)*look_at(eye,aim.origin);
+	const PhongLighting light{};
+	DrawContext context{game.scene,vp,eye,light,1,{},0};
+	context.sight = m.Viewer();
+	ShotEffects effects(m.map.yard.extent);
+	Shot stray{start,{1,0,0},Team::Gray,false,Weapon::Sniper};
+	stray.control = Shot::Control::Autonomous;
+	effects.Add(stray);
+	const auto drawn = [&] {
+		game.renderer.begin();
+		effects.Draw(context,m.map.ordnance);
+		game.renderer.end();
+		return game.renderer.stats().triangles>0;
+	};
+	assert(!drawn()); // Muzzle flash and tracer are hidden.
+	bool inside = false;
+	int crossings = 0;
+	for (int tick=0;tick<90 && !effects.projectiles.empty();++tick)
+	{
+		effects.Update(m,1.f/60);
+		if (effects.projectiles.empty()) break;
+		const auto& p = effects.projectiles.front();
+		// Draw when crossing a cell boundary or sampling the open center.
+		if (m.InView(p.previous)==m.InView(p.position) && tick%12) continue;
+		for (float alpha : {0.f,.25f,.5f,.75f,1.f})
+		{
+			context.interpolation = alpha;
+			const bool visible = m.InView(p.previous+(p.position-p.previous)*alpha);
+			assert(drawn()==visible);
+			if (visible!=inside) ++crossings;
+			inside = visible;
+		}
+	}
+	assert(crossings==2 && effects.projectiles.empty() && !victim->Alive());
+	assert(effects.impacts.size()==1 && effects.impacts.front().hurt && !drawn());
+}
+
 // The mortar's last three metres require someone else to call the target.
 // A long gun must not turn into a second sensor, even for the computer.
 static void FogCombat(Game& game)
@@ -423,6 +479,7 @@ static void FogCombat(Game& game)
 	m.UpdateVision();
 	m.Fuses();
 	assert(m.Spotted(0,barracks) && robot->tank->fuse);
+	FireAcrossFog(game);
 }
 
 // Compare the fast path against shading every in-frustum terrain range.
