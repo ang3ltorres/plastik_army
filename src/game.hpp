@@ -151,6 +151,7 @@ public:
 	[[nodiscard]] unsigned GroupAt(simplegl::Vec2 p) const;
 	void DrawGroups();
 	void SelectType(int exemplar, bool extend);
+	void SelectProducers(Facility type, bool extend, const ProductionSite* clicked = nullptr);
 	unsigned recalledGroup{};
 	Uint64 recallUntil{};
 	enum class RepairMode { Off, On, Mixed };
@@ -168,7 +169,7 @@ public:
 	void DrawProduction(const ProductionMenu& menu);
 	bool SelectFactories(bool box, SDL_Keymod mods);
 	bool Selected(const ProductionSite& site) const;
-	void ClearBuildingSelection();
+	void ClearBuildingSelection(bool keepFactories = false);
 	[[nodiscard]] std::optional<MeltOffer> SelectedMelt();
 	[[nodiscard]] simplegl::Rect MeltButton() const { return {Width()-212,482,206,50}; }
 	void RequestMelt();

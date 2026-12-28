@@ -201,8 +201,44 @@ int Game::SelectedOperator() const
 	return id;
 }
 
-// Ctrl-click selects by role in the viewport. Keep the clicked member
-// even if its roster index is beyond a full squad of lower slots.
+// Ctrl-click gathers visible peers between the HUD strips. Always include
+// the original target, even if only part of its model is visible.
+static bool OnField(const Game& game, Vec3 point, float width)
+{
+	const auto p = game.strategy.Project(point,width);
+	return p.x>=0 && p.x<width && p.y>=57 && p.y<536 &&
+		!(game.ChartVisible() && Minimap::Contains(p)) && !game.GroupAt(p);
+}
+
+void Game::SelectProducers(Facility type, bool extend, const ProductionSite* clicked)
+{
+	const auto& sites = mission.armies[mission.Side()].sites;
+	const auto matches = [type](const auto& site){ return site.type==type && site.built; };
+	if (!std::ranges::any_of(sites,matches))
+	{
+		// Keep the current squad or blueprint when that line is unavailable.
+		mission.Notify(std::string("No completed ")+siteNames[unsigned(type)]);
+		return;
+	}
+
+	ClearBuildingSelection(extend);
+	dragging = false;
+	wallStart.reset();
+	placement = Placement::None;
+	for (auto& u : mission.roster) u.selected = false;
+	mission.noticeTime = 0;
+
+	// Keyboard shortcuts reach every base. Orders still use the ordinary
+	// factory selection, including local upgrades and per-site queues.
+	const float width = Width();
+	for (const auto& site : sites)
+	{
+		if (!matches(site) || (clicked && &site!=clicked && !OnField(*this,site.point,width))) continue;
+		if (!extend || !Selected(site)) factories.push_back(&site);
+	}
+	if (!clicked && !extend && type==Facility::HQ) FocusSelection();
+}
+
 void Game::SelectType(int exemplar, bool extend)
 {
 	ClearBuildingSelection();
@@ -227,9 +263,7 @@ void Game::SelectType(int exemplar, bool extend)
 	{
 		if (!unit.Alive() || unit.Passenger() || unit.selected || bool(source.tank)!=bool(unit.tank)) continue;
 		if (source.tank ? source.tank->kind!=unit.tank->kind : source.Actor().rank!=unit.Actor().rank) continue;
-		const auto at = strategy.Project(unit.Position(),width);
-		if (at.x<0 || at.x>=width || at.y<57 || at.y>=536 || (ChartVisible() && Minimap::Contains(at)) || GroupAt(at)) continue;
-		include(unit);
+		if (OnField(*this,unit.Position(),width)) include(unit);
 	}
 	if (full) mission.Notify("Squad full   /   64 units");
 	else
@@ -327,12 +361,12 @@ void Game::RequestMelt()
 	else mission.Notify("Melt needs one unoccupied building other than HQ");
 }
 
-void Game::ClearBuildingSelection()
+void Game::ClearBuildingSelection(bool keepFactories)
 {
 	groundOrder = Action::Move;
 	targetingCall = -1;
 	selectedProject = 0;
-	factories.clear();
+	if (!keepFactories) factories.clear();
 	selectedBuilding.reset();
 }
 
@@ -871,6 +905,18 @@ bool Game::MissionEvent(const SDL_Event& event)
 		return true;
 	}
 	if (key) recalledGroup = 0;
+	if (key && (mods & SDL_KMOD_CTRL))
+	{
+		const bool extend = mods & SDL_KMOD_SHIFT;
+		switch (code)
+		{
+		case SDL_SCANCODE_H: SelectProducers(Facility::HQ,extend); return true;
+		case SDL_SCANCODE_N: SelectProducers(Facility::Barracks,extend); return true;
+		case SDL_SCANCODE_V: SelectProducers(Facility::Garage,extend); return true;
+		case SDL_SCANCODE_Y: SelectProducers(Facility::Airfield,extend); return true;
+		default: break;
+		}
+	}
 	switch (code)
 	{
 	case SDL_SCANCODE_DELETE:
@@ -1275,10 +1321,14 @@ bool Game::MissionEvent(const SDL_Event& event)
 			return (p.x-mouse.x)*(p.x-dragStart.x)<=0 && (p.y-mouse.y)*(p.y-dragStart.y)<=0;
 		};
 		const int id = box ? -1 : Pick(mouse,0);
-		if (id>=0 && (mods & SDL_KMOD_CTRL))
+		if (!box && (mods & SDL_KMOD_CTRL))
 		{
-			SelectType(id,mods & SDL_KMOD_SHIFT);
-			return true;
+			if (id>=0) { SelectType(id,mods & SDL_KMOD_SHIFT); return true; }
+			if (const auto* site = PickSite(mouse))
+			{
+				SelectProducers(site->type,mods & SDL_KMOD_SHIFT,site);
+				return true;
+			}
 		}
 		const bool forceFactories = box && (mods & SDL_KMOD_CTRL);
 		bool troops = false;

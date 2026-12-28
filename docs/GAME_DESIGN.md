@@ -54,7 +54,9 @@ Click an idle Grunt, Sarge or Scorch with their usual weapon to see them acknowl
 | F2 or click an attack report | Visit one front. Tap F2 repeatedly to cycle through recent hits. Use F7 in debug mode. Return with Tab first if driving or fighting |
 | F4 | Toggle minimap. Click or drag to look, wheel to zoom, right-click to order |
 | Left click or drag, Shift | Pick a unit or building. Shift-click toggles individual units or factories |
-| Ctrl + click, Ctrl + Shift + click | Select matching infantry roles or matching vehicles on screen. Hold Shift to add them to the current squad |
+| Ctrl + click, Ctrl + Shift + click | Select matching infantry roles, vehicles or factories on screen. Hold Shift to add to the current squad or factory selection |
+| Ctrl + N, V or Y | Select all completed barracks, garages or airfields respectively, including distant bases. Add Shift to combine lines |
+| Ctrl + H | Select HQ and go home. Ctrl + Shift + H adds HQ without moving the camera |
 | Ctrl + drag | Select completed friendly factories even among troops. Shift-drag adds to a factory selection |
 | Q | Select infantry and combat vehicles in groups of up to 64. Press again to cycle. Support vehicles and Radio Operators keep working. |
 | Z | Cycle through available Radio Operators. |
@@ -236,6 +238,8 @@ The buildings show what is happening on the production line. Watch the reservoir
 Multiple factories produce units in parallel. Each has its own rally point and queue. Any one factory can use all available team slots. An upgrade takes 40 seconds, occupies its factory queue, and uses no population slot. Watch the attachment rise and the name change when the upgrade completes. All buildings share the two banks and the 128-unit limit.
 
 Select a finished barracks, garage, airfield or home HQ, then Shift-click others to add or remove them. Dragging a box picks units first and picks factories when no units are inside. Ctrl-drag always targets factories. Press Space to center the camera on the group.
+
+To send a wave from every base, use **Ctrl+N** and then **Ctrl+Shift+Y** to pick every barracks and airfield. A shared rally applies to both. Ctrl-click one barracks to limit the selection to matching factories on screen. A shortcut for an unavailable line leaves your current orders and selection alone.
 
 The panel combines every available unit and upgrade into one set of cards. The summary counts buildings by type, busy factories and all queued orders including work in progress. Each card shows the total for that type and progress toward the next completion. Hover to see the price, training time and number of eligible and active factories. With a mix of regular and upgraded buildings, specialists go to eligible sites. You can upgrade the others while production continues.
 

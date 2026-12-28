@@ -766,6 +766,8 @@ void Game::DrawPanel(const DrawContext& context)
 			if (route)
 				std::snprintf(buf,sizeof buf,"%d selected   /   %zu stops   /   Shift right click to add   /   H stop",
 					selected,route->waypoints.size()+1);
+			else if (!selected)
+				std::snprintf(buf,sizeof buf,"Ctrl H home   /   Ctrl N barracks   /   Ctrl V garages   /   Ctrl Y airfields   /   Shift add");
 			else if (selected==1)
 				std::snprintf(buf,sizeof buf,"Ctrl click same type   /   Ctrl 1-9 save   /   Tap twice to focus   /   Shift queue");
 			else if (fighters>Mission::squadLimit)
@@ -1461,7 +1463,7 @@ void Game::DrawProduction(const ProductionMenu& menu)
 			std::snprintf(buf,sizeof buf,"%s   /   %s   %.1fs   /   %zu queued   /   Right click card to cancel",
 				name,site.queue.front().Name(),double(site.production),site.queue.size());
 		else if (site.type==Facility::HQ)
-			std::snprintf(buf,sizeof buf,"%s   /   Shift click to add   /   Ctrl drag factories   /   Right click rally",name);
+			std::snprintf(buf,sizeof buf,"%s   /   Ctrl H home   /   Shift click to add   /   Ctrl drag factories   /   Right click rally",name);
 		else if (site.rallyLeader>=0)
 		{
 			const auto& leader = mission.roster[unsigned(site.rallyLeader)];

@@ -665,6 +665,93 @@ static void CloseIn(Game& game)
 	ledger.Check(m);
 }
 
+static void CtrlClick(Game& game, simplegl::Vec2 p, bool add, int clicks = 1)
+{
+	int w,h;
+	SDL_GetWindowSize(game.window,&w,&h);
+	SDL_SetModState(add ? SDL_KMOD_LCTRL|SDL_KMOD_LSHIFT : SDL_KMOD_LCTRL);
+	SDL_Event event{};
+	event.button.button = SDL_BUTTON_LEFT;
+	event.button.clicks = Uint8(clicks);
+	event.button.x = p.x*float(w)/game.Width();
+	event.button.y = p.y*float(h)/640;
+	event.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+	game.MissionEvent(event);
+	event.type = SDL_EVENT_MOUSE_BUTTON_UP;
+	game.MissionEvent(event);
+	SDL_SetModState(SDL_KMOD_NONE);
+}
+
+static void Producers(Game& game)
+{
+	auto& m = game.mission;
+	auto& army = m.armies[0];
+	auto& camera = game.strategy;
+	m.SetParticipants(15);
+	game.SelectGroup(1);
+	const auto troops = game.Selection();
+	const auto select = [&](SDL_Scancode key, bool extend = false) {
+		SDL_Event event{};
+		event.type = SDL_EVENT_KEY_DOWN;
+		event.key.scancode = key;
+		event.key.mod = extend ? SDL_KMOD_LCTRL|SDL_KMOD_LSHIFT : SDL_KMOD_LCTRL;
+		assert(game.MissionEvent(event));
+	};
+	select(SDL_SCANCODE_N);
+	assert(troops && game.Selection()==troops && game.factories.empty());
+
+	m.Construct(0,Structure::Barracks,{-28,0,114});
+	auto& left = army.Site(Facility::Barracks);
+	m.Construct(0,Structure::Barracks,{28,0,114});
+	auto& right = army.sites.back();
+	m.Construct(0,Structure::Barracks,{-290,0,75});
+	auto& remote = army.sites.back();
+	m.Construct(0,Structure::Garage,{22,0,78});
+	m.Construct(0,Structure::Airfield,{202,0,112});
+	m.Construct(1,Structure::Barracks,{-29,0,77});
+	m.RefreshRoutes();
+	m.UpdateVision();
+	camera.center = {0,0,100};
+	camera.zoom = camera.targetZoom = 150;
+	camera.Clamp();
+	const auto front = camera.center;
+	const auto before = Multiplayer::Checksum(game);
+	const auto click = [&](const ProductionSite& site,bool add) {
+		const auto p = game.Project(site.point);
+		assert(game.PickSite(p)==&site);
+		CtrlClick(game,p,add);
+	};
+	click(left,false);
+	assert(!game.Selection() && game.factories.size()==2 && game.Selected(left) && game.Selected(right));
+	click(army.Site(Facility::Garage),true);
+	assert(game.factories.size()==3 && !game.Selected(remote));
+	select(SDL_SCANCODE_Y,true);
+	select(SDL_SCANCODE_V,true);
+	assert(game.factories.size()==4 && game.Selected(army.Site(Facility::Airfield)));
+	game.Draw();
+
+	// Remote selection can feed several fronts from a single order without
+	// interrupting a rally already assigned to another production line.
+	select(SDL_SCANCODE_N);
+	select(SDL_SCANCODE_N,true);
+	assert(game.factories.size()==3 && game.Selected(remote) && camera.center==front);
+	assert(Multiplayer::Checksum(game)==before);
+	Plastik budget(m);
+	game.Train({},true);
+	assert(left.queue.size()==1 && right.queue.size()==1 && remote.queue.size()==1);
+	assert(m.armies[1].Site(Facility::Barracks).queue.empty());
+	game.Submit({Action::Demolish,int(right.building)});
+	Advance(game,2);
+	select(SDL_SCANCODE_N);
+	assert(!right.built && game.factories.size()==2 && !game.Selected(right));
+	select(SDL_SCANCODE_H,true);
+	assert(game.factories.size()==3 && game.Selected(army.Headquarters()) && camera.center==front);
+	select(SDL_SCANCODE_H);
+	assert(game.factories.size()==1 && game.Selected(army.Headquarters()) && camera.center!=front);
+	game.Draw();
+	budget.Check(m);
+}
+
 static void Muster(Game& game)
 {
 	auto& m = game.mission;
@@ -688,19 +775,7 @@ static void Muster(Game& game)
 	const auto click = [&](const SquadMember* unit, bool add, int clicks = 1) {
 		const auto p = game.Project(unit->Position());
 		assert(game.Pick(p,0)==int(unit-m.roster.data()));
-		int w,h;
-		SDL_GetWindowSize(game.window,&w,&h);
-		SDL_SetModState(add ? SDL_KMOD_LCTRL|SDL_KMOD_LSHIFT : SDL_KMOD_LCTRL);
-		SDL_Event event{};
-		event.button.button = SDL_BUTTON_LEFT;
-		event.button.clicks = Uint8(clicks);
-		event.button.x = p.x*float(w)/game.Width();
-		event.button.y = p.y*float(h)/640;
-		event.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
-		game.MissionEvent(event);
-		event.type = SDL_EVENT_MOUSE_BUTTON_UP;
-		game.MissionEvent(event);
-		SDL_SetModState(SDL_KMOD_NONE);
+		CtrlClick(game,p,add,clicks);
 	};
 	const auto group = [&](SDL_Scancode key, bool save = false) {
 		SDL_Event event{};
@@ -1382,6 +1457,7 @@ bool FieldCheck(Game& game, std::string_view name)
 	else if (name=="advance") AttackMove(game);
 	else if (name=="ranks") Ranks(game);
 	else if (name=="muster") Muster(game);
+	else if (name=="producers") Producers(game);
 	else if (name=="squadbuttons") SquadButtons(game);
 	else if (name=="closein") CloseIn(game);
 	else if (name=="reinforce") Reinforcements(game);
