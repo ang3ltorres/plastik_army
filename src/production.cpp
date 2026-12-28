@@ -43,6 +43,7 @@ ProductionMenu::ProductionMenu(std::span<const ProductionSite* const> sites)
 	{
 		add(Recruitment::HQ(2));
 		add(Recruitment::HQ(3));
+		add({.rank=Rank::Radio});
 	}
 	if (buildings[unsigned(Facility::Garage)]) add({.upgrade=true,.upgradeSite=Facility::Garage});
 }

@@ -2340,6 +2340,194 @@ static void Progression(Game& game)
 	ledger.Check(m);
 }
 
+static void Radio(Game& game)
+{
+	auto& m = game.mission;
+	auto& army = m.armies[0];
+	auto& hq = army.Site(Facility::HQ);
+	const Recruitment radio{.rank=Rank::Radio};
+	assert(!m.Recruit(0,Rank::Radio));
+	hq.level = 2;
+	assert(!hq.Offers(radio));
+	hq.level = 3;
+	assert(hq.Offers(radio) && !hq.Offers({.rank=Rank::Paratrooper}));
+	assert(Recruitment::Decode(radio.Code()).rank==Rank::Radio && radio.Cost()==400 && radio.Seconds()==60);
+	assert(!(Command{Action::PrepareCall,3,0}).Valid());
+	assert(!(Command{Action::LaunchCall,0,4*Mission::teamSize}).Valid());
+	game.factories = {&hq};
+	army.plastik = 5000;
+	army.energy = 2000;
+	Plastik ledger(m);
+
+	const auto click = [&](int count, int index, Uint8 button=SDL_BUTTON_LEFT) {
+		int w,h;
+		SDL_GetWindowSize(game.window,&w,&h);
+		const auto box = ActionBox(count,index,game.Width());
+		SDL_Event event{};
+		event.button.button = button;
+		event.button.x = (box.x+box.width/2)*float(w)/game.Width();
+		event.button.y = (box.y+box.height/2)*float(h)/640;
+		event.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+		game.MissionEvent(event);
+		event.type = SDL_EVENT_MOUSE_BUTTON_UP;
+		game.MissionEvent(event);
+	};
+	const auto key = [&](SDL_Scancode code) {
+		SDL_Event event{};
+		event.type = SDL_EVENT_KEY_DOWN;
+		event.key.scancode = code;
+		game.MissionEvent(event);
+	};
+	const auto menu = ProductionMenu(game.factories);
+	assert(menu.count==3 && menu.cards[2].order.rank==Rank::Radio);
+	click(3,2);
+	assert(army.plastik==4600 && hq.queue.size()==1);
+	ledger.Check(m);
+	FastProduce(m,0,59);
+	assert(hq.queue.size()==1);
+	FastProduce(m,0,1);
+	assert(hq.queue.empty());
+	key(SDL_SCANCODE_Z);
+	const int id = game.SelectedOperator();
+	assert(id>0 && m.Operator(id));
+	ledger.Check(m);
+	const auto at = m.Ground({0,0,103});
+	m.roster[unsigned(id)].Actor().character.respawn(at);
+	m.UpdateVision();
+	game.strategy.center = at;
+	game.strategy.zoom = game.strategy.targetZoom = 60;
+	const int slots = army.FreeSlots();
+	constexpr auto drop = RadioPower::Paratroopers;
+	constexpr auto lens = RadioPower::Magnifier;
+	constexpr auto bombs = RadioPower::BombingRun;
+	const auto hidden = game.map.Home(2);
+	assert(!m.vision[0].Visible(hidden));
+
+	// Never reserve a sixth soldier or double-charge a repeated click.
+	army.strength += slots-4;
+	assert(m.PrepareCall(id,drop) && army.calls.empty());
+	army.strength -= slots-4;
+	click(4,0);
+	assert(army.FreeSlots()==slots-5 && army.plastik==4100 && army.energy==1800);
+	assert(m.PrepareCall(id,lens) && army.calls.size()==1);
+	click(4,0,SDL_BUTTON_RIGHT);
+	assert(army.calls.empty() && army.FreeSlots()==slots && army.plastik==4600 && army.energy==2000);
+	click(4,0);
+	ledger.Check(m);
+	assert(m.LaunchCall(id,drop,at));
+	m.ticks += 45*60;
+	assert(m.LaunchCall(id,drop,hidden) && m.LaunchCall(id,lens,at));
+	click(4,0);
+	assert(game.targetingCall==id);
+	game.Draw();
+	ClickAt(game,at);
+	assert(game.targetingCall==-1 && !army.PendingCall(id) && army.spentEnergy==200);
+	const int launched = m.ticks;
+	for (int t=1;t<=300;++t)
+	{
+		++m.ticks;
+		m.UpdateCalls(0);
+		const int landed = t<180 ? 0 : (t-180)/30+1;
+		assert(army.FreeSlots()==slots-5);
+		assert(std::ranges::count_if(m.roster,[](const auto& u) {
+			return u.Alive() && u.Actor().rank==Rank::Paratrooper;
+		})==landed);
+		if (t==155) game.Draw();
+		ledger.Check(m);
+	}
+	assert(army.calls.empty() && m.ticks==launched+300);
+
+	// Aiming on foot uses the same validation and material reservations.
+	m.Take(m.Local(),id);
+	game.SyncControl();
+	assert(m.Local().controlled==id && m.Local().rank==Rank::Radio);
+	key(SDL_SCANCODE_2);
+	assert(army.PendingCall(id)->power==lens);
+	key(SDL_SCANCODE_0);
+	assert(army.calls.empty());
+	key(SDL_SCANCODE_2);
+	m.ticks += 60*60;
+	m.Local().pitch = -.23f;
+	game.Fire(m.Local(),false);
+	assert(!army.PendingCall(id) && army.spentEnergy==500);
+	const auto focus = army.calls.front().target;
+	assert(GroundDistance(focus,at)>2 && GroundDistance(focus,at)<15);
+	game.Draw();
+	m.Release(m.Local());
+	game.SyncControl();
+	auto& enemy = m.roster[Mission::teamSize+1].Actor();
+	enemy.character.respawn(focus);
+	const int hp = enemy.health;
+	for (int t=1;t<=600;++t)
+	{
+		++m.ticks;
+		m.UpdateCalls(0);
+		if (t==119) assert(enemy.health==hp);
+		if (t==120) { assert(enemy.health<hp); game.Draw(); }
+	}
+	assert(!enemy.health && army.calls.empty());
+	ledger.Check(m);
+
+	assert(!m.PrepareCall(id,bombs));
+	m.ticks += 75*60;
+	assert(!m.LaunchCall(id,bombs,at));
+	const auto count = game.map.explosions.size();
+	for (int t=1;t<=264;++t)
+	{
+		++m.ticks;
+		m.UpdateCalls(0);
+		if (t==119) assert(game.map.explosions.size()==count);
+		if (t==155) game.Draw();
+	}
+	assert(army.spentEnergy==900 && army.calls.empty() && game.map.explosions.size()==count+18);
+	ledger.Check(m);
+
+	// An operator lost during preparation cannot give a recycled slot a free strike.
+	assert(!m.PrepareCall(id,drop));
+	m.roster[unsigned(id)].Actor().Kill();
+	Step(game,1);
+	assert(!m.Operator(id) && army.calls.empty() && army.energy==1100);
+	ledger.Check(m);
+}
+
+static void RadioAI(Game& game)
+{
+	auto& m = game.mission;
+	auto& army = m.armies[0];
+	army.Site(Facility::HQ).level = 3;
+	army.plastik = 6000;
+	army.energy = 4000;
+	const auto p = m.Ground({0,0,103});
+	auto* radio = m.Deploy(0,{.rank=Rank::Radio},p,p);
+	const int id = int(radio-m.roster.data());
+	const int enemy = Mission::teamSize;
+	game.Execute(0,{Action::PrepareCall,0,enemy});
+	assert(m.armies[1].calls.empty());
+	// A remembered base alone is not a valid target.
+	m.ticks = 18000;
+	m.UpdateVision();
+	assert(!m.vision[0].Visible(game.map.Home(1)));
+	m.commanders[0].Update(m,0);
+	assert(army.PendingCall(id));
+	const int ready = army.PendingCall(id)->ready;
+	m.ticks = ready;
+	m.commanders[0].Update(m,0);
+	assert(army.PendingCall(id));
+	m.roster[enemy+1].Actor().character.respawn(p+Vec3{4,0,0});
+	m.UpdateVision();
+	m.ticks += 31*60;
+	m.commanders[0].Update(m,0);
+	assert(!army.PendingCall(id) && !army.calls.empty());
+	assert(m.vision[0].Visible(army.calls.front().target));
+	assert(radio->order.focus<0);
+	assert(!m.PrepareCall(id,RadioPower::Magnifier));
+	Plastik ledger(m);
+	m.DamageBuilding(army.Headquarters().building,99999);
+	assert(army.eliminated && army.calls.empty());
+	Step(game,1);
+	ledger.Check(m);
+}
+
 // Switch a truck carrying a partial battery load to a PLASTIK order.
 // It must unload first and then resume the clicked order automatically.
 static void Energy(Game& game)
@@ -3510,7 +3698,7 @@ static void SoldierClips(Game& game)
 					if (std::abs(pose[j].values[k]-reference[j].values[k])>.0001f) return false;
 			return true;
 		};
-		assert(u.idles.size()>=3);
+		assert(u.idles.size()>=(Rank(i)==Rank::Paratrooper ? 1u : 3u));
 		for (unsigned j=0;j<u.idles.size();++j)
 		{
 			const auto& clip = u.idles[j];
@@ -3527,11 +3715,11 @@ static void SoldierClips(Game& game)
 		actor.Sample(u,pose,18,Motion::Standing,.1f,View::FirstPerson,weapon);
 		assert(matches(u.rest,float(std::fmod(18.,u.rest.duration))));
 		const auto rank = Rank(i);
-		if (rank!=Rank::Sarge && weapon!=Weapon::None)
+		if (rank<Rank::Sarge && weapon!=Weapon::None)
 			CaptainGrips(game.map.soldier.uniforms[unsigned(Rank::Sarge)],u);
 		else assert(u.captainFit.empty());
 		const bool responds = rank==Rank::Grunt || rank==Rank::Sarge || rank==Rank::Scorch;
-		assert(u.replies.size()==(responds ? 2u : 0u));
+		assert(u.replies.size()==(responds ? 2u : rank==Rank::Radio ? 1u : 0u));
 		for (unsigned j=0;j<u.replies.size();++j)
 		{
 			actor.reply = j;
@@ -3539,7 +3727,7 @@ static void SoldierClips(Game& game)
 			actor.Sample(u,pose,18.5,Motion::Standing,30,View::World,weapon);
 			assert(matches(u.replies[j],.5f));
 			actor.Sample(u,pose,18.5,Motion::Standing,.1f,View::World,weapon);
-			assert(matches(u.fire,.1f));
+			if (weapon!=Weapon::None) assert(matches(u.fire,.1f));
 			actor.Sample(u,pose,18.5,Motion::Standing,30,View::FirstPerson,weapon);
 			assert(matches(u.rest,float(std::fmod(18.5,u.rest.duration))));
 		}
@@ -3583,7 +3771,7 @@ static void SoldierClips(Game& game)
 			assert(leg>.03f);
 		}
 	}
-	assert(gestures==32);
+	assert(gestures==36);
 
 	// Only direct clicks acknowledge. Selecting the whole squad, issuing
 	// repeated clicks or taking control should never restart a gesture.
@@ -5155,6 +5343,8 @@ bool YardCheck(Game& game, std::string_view name)
 	if (name=="starts") Starts(game);
 	else if (name=="progression") Progression(game);
 	else if (name=="energy") Energy(game);
+	else if (name=="radio") Radio(game);
+	else if (name=="radioai") RadioAI(game);
 	else if (name=="range") TestRange(game);
 	else if (name=="hose") Hose(game);
 	else if (name=="conquest" || name=="draw") Conquest(game,name=="draw");

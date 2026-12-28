@@ -1,4 +1,4 @@
-"""Fit the nine different infantry skeletons to the jeep seats at conversion time."""
+"""Fit the infantry skeletons to the jeep seats at conversion time."""
 import numpy as np
 
 from rig import matrix

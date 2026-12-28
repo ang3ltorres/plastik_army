@@ -236,7 +236,7 @@ void Commander::Respond(Mission& m, unsigned side)
 		const auto bit = UnitMask::One(unsigned(i));
 		if (!u.Alive() || u.pilot || u.Passenger() || u.soldier->facility>=0 || u.ServiceGoal() || u.boardGoal ||
 			u.order.clearing || u.OutOfAmmo() || (raid.units & bit)) continue;
-		if (u.tank ? !u.tank->Armed() : u.Actor().rank==Rank::Sweeper) continue;
+		if (u.tank ? !u.tank->Armed() : Spec(u.Actor().rank).weapon==Weapon::None) continue;
 		if (clue.Air() && !u.tank && (Spec(u.Actor().equipped_weapon).gravity || u.Actor().equipped_weapon==Weapon::Flame)) continue;
 		const auto at = u.Position();
 		const float distance = GroundDistance(at,clue.origin);

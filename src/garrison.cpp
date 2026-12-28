@@ -56,7 +56,7 @@ static Station Survey(const Mission& m, unsigned side, unsigned index, UnitMask 
 	{
 		if (i/Mission::teamSize==side) continue;
 		const auto& u = m.roster[i];
-		if (!m.Spotted(side,u) || (u.tank ? !u.tank->Combat() : u.Actor().rank==Rank::Sweeper)) continue;
+		if (!m.Spotted(side,u) || (u.tank ? !u.tank->Combat() : Spec(u.Actor().rank).weapon==Weapon::None)) continue;
 		const float distance = GroundDistance(at,u.Position());
 		if (distance>56) continue;
 		pressure += u.tank ? 2 : 1;

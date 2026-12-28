@@ -24,7 +24,7 @@ struct MultiplayerOptions
 enum class Action : std::uint32_t
 {
 	Move, Patrol, Hold, Delete, Demolish, AutoRepair, Haul, Plant, Escort, FactoryMask, Train, TrainEach, Cancel, Rally, Build, Wall,
-	QueueBuild, QueueWall, Assist, QueueAssist, CancelSite, FocusDefense,
+	QueueBuild, QueueWall, Assist, QueueAssist, CancelSite, FocusDefense, PrepareCall, LaunchCall, CancelCall,
 	Take, TakeDefense, Release, Board, Equip, Jump, Crouch, Prone, Reload, Input, Shoot,
 	// Client finished loading. Never recorded in the simulation history.
 	Ready,

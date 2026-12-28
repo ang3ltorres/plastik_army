@@ -91,6 +91,9 @@ public:
 	bool MissionEvent(const SDL_Event& event);
 	void ToggleControl(int index = -1);
 	void DrawMission(const DrawContext& context);
+	void DrawCalls(const DrawContext& context);
+	int SelectedOperator() const;
+	int targetingCall = -1; // Local aiming mode only. The order travels at the click.
 	void DrawPanel(const DrawContext& context);
 	void DrawGrid(const Construction& plan, simplegl::Color color);
 	static Shot WindowAim(const Tank& tank, const Player& player, unsigned seat);

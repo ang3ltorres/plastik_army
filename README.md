@@ -42,7 +42,9 @@ Click a map or press **↑ / ↓** to choose one. Use **← / →** for difficul
 
 Select multiple bulldozers to build faster. Hold **Shift** while placing buildings to queue them, then right-click to leave placement. Redirecting a dozer preserves the site. Right-click the site with dozers selected to resume or assist. Damage knocks collectible PLASTIK off a site. Working dozers spend from the bank to replace it. Select the site and press **Delete** to refund the material still reserved.
 
-Finish a barracks and upgrade HQ to level 2. This opens garages, AA guns, pillboxes, radar and the Super barracks upgrade. With a barracks and garage, upgrade HQ to level 3 for Super garages and airfields. Super garages train helicopters and Dumdums. Shift-click several factories to share a rally or split production.
+Finish a barracks and upgrade HQ to level 2. This opens garages, AA guns, pillboxes, radar and the Super barracks upgrade. With a barracks and garage, upgrade HQ to level 3 for Super garages, airfields and Radio Operators. Super garages train helicopters and Dumdums. Shift-click several factories to share a rally or split production.
+
+Press **Z** to select a trained Radio Operator. Choose a support card, wait for it to become ready, click it again and designate visible ground. In first person use **1** for Paratroopers, **2** for a magnifying glass or **3** for a bombing run. Left-click to launch. Press **0** to refund a request before launch.
 
 Select trucks with **8** and right-click a source. A battery gives energy, a water gun gives PLASTIK. One truck carries 150 of either resource to a depot. **J** restores automatic collection. See [the complete tech tree, map totals and prices](docs/ECONOMY.md).
 

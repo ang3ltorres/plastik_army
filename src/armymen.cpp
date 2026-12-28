@@ -35,7 +35,7 @@ void Uniform::Load(simplegl::Renderer3D& renderer, simplegl::AnimatedMeshData& a
 		else if (name.ends_with("_ankle")) bone = leg+2;
 		else if (name.ends_with("_thigh") || name.ends_with("_hip")) bone = leg;
 		else if (name.ends_with("_cerv") || name.ends_with("_neck") || name=="leaf") bone = 2;
-		else if (name.ends_with("_mid") || name.ends_with("_chest")) bone = 1;
+		else if (name.ends_with("_mid") || name.ends_with("_chest") || name.starts_with("ra-anten") || name.starts_with("ra_anten")) bone = 1;
 		else if (name.ends_with("_root") || name.ends_with("_pelvis")) bone = 0;
 		else bone = 3;
 	}
@@ -115,6 +115,8 @@ SoldierModel::SoldierModel(simplegl::Renderer3D& renderer, const std::string& as
 		uniforms[unsigned(rank)].Load(renderer,rig,rank);
 		return rig;
 	};
+	load(Rank::Radio);
+	load(Rank::Paratrooper);
 	const auto captain = load(Rank::Sarge);
 	for (unsigned i=0;i<unsigned(Rank::Sarge);++i)
 	{

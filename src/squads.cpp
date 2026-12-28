@@ -388,6 +388,7 @@ static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy
 			continue;
 		}
 		const bool vehicle = u.tank;
+		if (!vehicle && u.soldier->rank==Rank::Radio) continue;
 		if (vehicle && u.tank->kind==VehicleKind::Jeep && m.difficulty>=Difficulty::Normal &&
 			m.ticks>=bot.nextTrap && m.armies[side].plastik>=plan.reserve+90)
 		{

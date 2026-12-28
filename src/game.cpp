@@ -227,6 +227,18 @@ void Game::Fire(Player& player, bool aiming)
 {
 	const auto eye = player.character.feet()+simplegl::Vec3{0,ArmyMen::StanceFor(player.motion).eye_height,0};
 	const auto aim = player.Forward()*std::cos(player.pitch)+simplegl::Vec3{0,std::sin(player.pitch),0};
+	if (player.rank==Rank::Radio)
+	{
+		// Direct control is simulated on every peer. Use the same view ray
+		// and the same visibility and cost checks as the overhead command.
+		const auto* call = mission.armies[unsigned(player.team)].PendingCall(player.controlled);
+		const auto reach = aim*(3*map.yard.extent);
+		const auto hit = map.physics.cast_ray(eye,reach);
+		const char* feedback = !call ? "Request support with 1, 2 or 3" : !hit ? "Aim at visible ground" :
+			mission.LaunchCall(player.controlled,call->power,eye+reach*(*hit));
+		if (&player==&mission.Local()) mission.Notify(feedback ? feedback : "Support inbound");
+		return;
+	}
 	const bool lob = aiming && Spec(player.equipped_weapon).gravity>0;
 	const auto target = lob ? player.ArcTarget(mission)-eye : aim*20.f;
 	if (auto shot = player.FireRifle(eye,target,aiming,random,lob)) AddShot(*shot);

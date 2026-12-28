@@ -550,6 +550,9 @@ int main(int argc,char** argv)
 	if (range)
 	{
 		m.armies[2].Site(Facility::HQ).level = 2;
+		m.armies[3].Site(Facility::HQ).level = 3;
+		const auto point = m.Ground(game.map.Home(3)*.88f);
+		assert(m.Deploy(3,{.rank=Rank::Radio},point,point));
 		for (int i=4;i<Mission::teamSize;++i)
 		{
 			const auto at = m.Ground(game.map.Home(1)*.35f+simplegl::Vec3{float(i%12)*3,0,float(i/12)*3});
@@ -622,6 +625,19 @@ int main(int argc,char** argv)
 			{
 				// A remote player orders a real radar through the host. All
 				// eight peers must resolve the same structure ID and sight.
+				if (m.localSlot==3)
+				{
+					// The request, refund, restart and target all cross the LAN.
+					constexpr int id = 3*Mission::teamSize+4;
+					if (m.ticks==20) game.Submit({Action::PrepareCall,int(RadioPower::Magnifier),id});
+					if (m.ticks==140) game.Submit({Action::CancelCall,int(RadioPower::Magnifier),id});
+					if (m.ticks==260) game.Submit({Action::PrepareCall,int(RadioPower::Paratroopers),id});
+					if (m.ticks==3140)
+					{
+						const auto at = m.Position(id);
+						game.Submit({Action::LaunchCall,int(RadioPower::Paratroopers),id,{},at.x,at.z});
+					}
+				}
 				if (m.localSlot==2 && m.ticks==20)
 					game.Submit({Action::Train,int(VehicleKind::Bulldozer),int(m.armies[2].Headquarters().building)});
 				if (m.localSlot==2 && m.ticks==1500)
@@ -652,6 +668,10 @@ int main(int argc,char** argv)
 	if (range)
 	{
 		assert(game.map.yard.extent==400 && lan.seed==100);
+		assert(m.armies[3].calls.empty() && m.armies[3].spentEnergy==200);
+		assert(std::ranges::count_if(m.roster,[](const SquadMember& u) {
+			return u.Alive() && u.Actor().rank==Rank::Paratrooper;
+		})==5);
 		const auto& radar = m.buildings.back();
 		assert(radar.side==2 && radar.type==Structure::Radar && radar.Ready());
 		assert(std::ranges::count(m.vision[2].previous,Building::radarSight,&Vision::Source::radius)==1);

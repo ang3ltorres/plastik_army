@@ -250,7 +250,9 @@ unsigned Mission::Splash(Team side, simplegl::Vec3 point, float radius, int dama
 		if (!unit.health || unit.team==side) return;
 		const auto delta = unit.character.feet()+simplegl::Vec3{0,.8f,0}-point;
 		const float d2 = dot(delta,delta);
-		if (d2>=radius*radius || map.physics.cast_ray(point,delta,nullptr,groundSource)) return;
+		// An air strike may be centered exactly on a target. With no
+		// distance to cover there is no intervening obstacle to test.
+		if (d2>=radius*radius || (d2>.000001f && map.physics.cast_ray(point,delta,nullptr,groundSource))) return;
 		const float d = std::sqrt(d2);
 		sides |= 1u<<unsigned(unit.team);
 		unit.attacker = side;
@@ -266,9 +268,10 @@ unsigned Mission::Splash(Team side, simplegl::Vec3 point, float radius, int dama
 		auto& actor = *vehicle.actor;
 		if (!actor.armor || actor.team==side || (!groundSource.empty() && actor.Airborne())) continue;
 		const auto delta = actor.patrol.position+simplegl::Vec3{0,1,0}-point;
-		if (dot(delta,delta)>radius*radius) continue;
+		const float d2 = dot(delta,delta);
+		if (d2>radius*radius) continue;
 		std::optional<std::size_t> blocker;
-		if (map.physics.cast_ray(point,delta,&blocker,groundSource) && blocker!=vehicle.hull && blocker!=vehicle.turret) continue;
+		if (d2>.000001f && map.physics.cast_ray(point,delta,&blocker,groundSource) && blocker!=vehicle.hull && blocker!=vehicle.turret) continue;
 		sides |= 1u<<unsigned(actor.team);
 		HitVehicle(actor,side,armorDamage);
 		if (actor.armor && armorDamage>4)

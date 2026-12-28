@@ -1,6 +1,7 @@
 #pragma once
 
 #include "map.hpp"
+#include "radio.hpp"
 #include "commander.hpp"
 #include "driving.hpp"
 #include "walls.hpp"
@@ -166,20 +167,28 @@ struct Recruitment
 	Facility upgradeSite = Facility::Barracks;
 	int hqLevel{}; // Absolute destination, so a delayed click cannot buy the next tier.
 	static Recruitment HQ(int level) { return {.upgrade=true,.upgradeSite=Facility::HQ,.hqLevel=level}; }
-	Facility Site() const { return upgrade ? upgradeSite : vehicle ? Factory(*vehicle) : Facility::Barracks; }
+	Facility Site() const
+	{
+		if (upgrade) return upgradeSite;
+		if (vehicle) return Factory(*vehicle);
+		return rank==Rank::Radio ? Facility::HQ : Facility::Barracks;
+	}
 	// Stable across the training and cancellation commands. Sarge has no
 	// production card, leaving the next negative code for the upgrade.
 	static constexpr int upgradeCode = -1-int(Rank::Sarge);
 	static constexpr int garageCode = upgradeCode-1;
 	static constexpr int hq2Code = garageCode-1, hq3Code = hq2Code-1;
+	static constexpr int radioCode = hq3Code-1;
 	int Code() const
 	{
 		if (hqLevel) return hqLevel==2 ? hq2Code : hq3Code;
 		if (upgrade) return upgradeSite==Facility::Garage ? garageCode : upgradeCode;
-		return vehicle ? int(*vehicle) : -1-int(rank);
+		if (vehicle) return int(*vehicle);
+		return rank==Rank::Radio ? radioCode : -1-int(rank);
 	}
 	static Recruitment Decode(int code)
 	{
+		if (code==radioCode) return {.rank=Rank::Radio};
 		if (code==hq2Code || code==hq3Code) return HQ(code==hq2Code ? 2 : 3);
 		if (code==garageCode) return {.upgrade=true,.upgradeSite=Facility::Garage};
 		if (code==upgradeCode) return {.upgrade=true};
@@ -230,6 +239,7 @@ struct ProductionSite
 			return !Upgraded() && (type==Facility::Barracks || type==Facility::Garage);
 		}
 		if (order.vehicle) return Upgraded() || (*order.vehicle!=VehicleKind::Dumdum && *order.vehicle!=VehicleKind::Huey);
+		if (type==Facility::HQ) return level==3 && order.rank==Rank::Radio;
 		return type==Facility::Barracks && order.rank<Rank::Sarge && (order.rank<Rank::Bazooka || Upgraded());
 	}
 	const char* Name() const
@@ -331,6 +341,8 @@ struct Force
 	{
 		return std::ranges::any_of(sites,[](const auto& site){ return site.built && site.type==Facility::Barracks; });
 	}
+	std::vector<RadioCall> calls;
+	const RadioCall* PendingCall(int caller) const;
 	int FreeSlots() const;
 	bool HasSlot() const;
 	void Enqueue(ProductionSite& site, Recruitment order);
@@ -442,6 +454,11 @@ struct Mission
 	void KillSelected(unsigned side, UnitMask mask);
 	std::vector<Building> buildings;
 	std::vector<Mine> mines;
+	bool Operator(int id) const;
+	const char* PrepareCall(int id, RadioPower power);
+	const char* LaunchCall(int id, RadioPower power, simplegl::Vec3 point);
+	bool CancelCall(int id, bool casualty = false);
+	void UpdateCalls(unsigned side);
 	bool Plant(SquadMember& driver);
 	void Sweep();
 	void Fuses();

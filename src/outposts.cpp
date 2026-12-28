@@ -74,7 +74,7 @@ static void SurveyOutpost(Mission& m, unsigned index, const ArmyReport& report,
 		if (i/Mission::teamSize!=side)
 		{
 			if (!m.vision[side].Visible(u.Position())) continue;
-			if (range<52 && (u.tank ? u.tank->Combat() : u.Actor().rank!=Rank::Sweeper)) return;
+			if (range<52 && (u.tank ? u.tank->Combat() : Spec(u.Actor().rank).weapon!=Weapon::None)) return;
 			aircraft |= range<115 && u.tank && u.tank->Airborne();
 			continue;
 		}

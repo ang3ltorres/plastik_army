@@ -54,6 +54,7 @@ Prices, production times and original prerequisites come from the supplied PC ed
 | --- | --- | ---: | ---: | ---: |
 | HQ | Bulldozer | 200 | 0 | 20 |
 | HQ | Dump truck | 150 | 0 | 20 |
+| HQ 3 | Radio Operator | 400 | 0 | 60 |
 | Barracks | Grunt | 50 | 0 | 10 |
 | Barracks | Grenadier | 75 | 0 | 15 |
 | Barracks | Mine sweeper | 50 | 0 | 10 |
@@ -69,6 +70,20 @@ Prices, production times and original prerequisites come from the supplied PC ed
 | Super garage | Helicopter | 150 | 250 | 40 |
 
 An ordinary mine costs 50 P and arms in two seconds. Super factories keep their basic production lines. Helicopters can also launch from an airfield with an operational Super garage.
+
+## Radio Operator
+
+Press **Z** to cycle through unoccupied operators on foot. They stay out of the **Q** army selection. Choose a request on the operator's command bar. When it is ready, click its card again, then left-click ground that your team can see. Right-click on the battlefield to stop aiming or right-click the card to refund an unlaunched request.
+
+Take direct control with **Tab**. Use **1**, **2** or **3** to request support, then left-click to designate a visible point through the reticle. **0** cancels the request. Both views use the same operator, countdown, bank and sight check.
+
+| Key | Request | P | E | Preparation | Result |
+| --- | --- | ---: | ---: | --- | --- |
+| 1 | Paratroopers | 500 | 200 | 45 s | Five machine gunners, starting after 3 s, half a second apart |
+| 2 | Magnifying glass | 100 | 300 | 60 s | A focused burn for 8 s after a 2 s warning |
+| 3 | Bombing run | 200 | 400 | 75 s | 18 impacts along a strip from the direction of your base, beginning after 2 s |
+
+Each operator can prepare one request. A drop reserves five of the team's 128 slots. Each successful landing transfers 60 P into a soldier and leaves a 40 P canopy deposit. A blocked landing returns the entire 100 P package as salvage. Spent strikes leave their PLASTIK at the target. Energy is consumed at launch. Losing an operator before launch leaves the reserved PLASTIK on the ground and releases the energy. A launched mission survives the operator. Losing HQ ends all outstanding calls and transfers their remaining material to the defeated base.
 
 ## Conquest additions
 

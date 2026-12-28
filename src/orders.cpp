@@ -9,13 +9,17 @@ bool Command::Valid() const
 	if (!std::isfinite(x) || !std::isfinite(z) || std::abs(x)>512 || std::abs(z)>512) return false;
 	switch (action)
 	{
+	case Action::PrepareCall:
+	case Action::LaunchCall:
+	case Action::CancelCall:
+		return unsigned(arg)<std::size(radioPowers) && unsigned(target)<4*Mission::teamSize;
 	case Action::FocusDefense: return arg>=0 && target>=-1;
 	case Action::AutoRepair: return arg==0 || arg==1;
 	case Action::Escort: return arg>=0 && arg<4*Mission::teamSize;
 	case Action::FactoryMask: return target>=0 && (arg==0 || arg==1) && bool(selection);
 	case Action::TrainEach:
 	case Action::Train:
-	case Action::Cancel: return target!=-1 && arg>=Recruitment::hq3Code && arg<int(std::size(fleet));
+	case Action::Cancel: return target!=-1 && arg>=Recruitment::radioCode && arg<int(std::size(fleet));
 	case Action::Assist:
 	case Action::QueueAssist:
 	case Action::CancelSite: return arg>0;
@@ -208,6 +212,25 @@ void Game::Execute(unsigned slot, Command command)
 	auto& player = *m.pilots[slot];
 	const unsigned side = unsigned(player.team);
 	if (m.armies[side].eliminated) return;
+	if (command.action==Action::PrepareCall || command.action==Action::LaunchCall || command.action==Action::CancelCall)
+	{
+		const int id = command.target;
+		if (unsigned(id)/Mission::teamSize!=side || !m.Operator(id)) return;
+		if (player.InControl() ? player.controlled!=id : m.roster[unsigned(id)].pilot!=nullptr) return;
+		const auto power = RadioPower(command.arg);
+		const char* error = nullptr;
+		if (command.action==Action::PrepareCall) error = m.PrepareCall(id,power);
+		else if (command.action==Action::LaunchCall) error = m.LaunchCall(id,power,{command.x,0,command.z});
+		else
+		{
+			const auto* request = m.armies[side].PendingCall(id);
+			if (!request || request->power!=power) return;
+			m.CancelCall(id);
+		}
+		if (local) m.Notify(error ? error : command.action==Action::CancelCall ? "Support refunded" :
+			command.action==Action::PrepareCall ? "Support requested" : "Support inbound");
+		return;
+	}
 	if (command.action==Action::Plant)
 	{
 		bool placed = false;

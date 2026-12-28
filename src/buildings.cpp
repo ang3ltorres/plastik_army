@@ -917,6 +917,12 @@ void Mission::Eliminate(unsigned side)
 		const auto* site = b.Production() ? force.FindSite(std::size_t(&b-buildings.data())) : nullptr;
 		map.Shatter(b.point,Team(side),b.type,b.facing,remaining,b.gun,time,site && site->Upgraded(),b.wall);
 	}
+	for (const auto& call : force.calls)
+	{
+		force.plastik += call.Material();
+		if (call.Pending()) force.energy += Spec(call.power).energy;
+	}
+	force.calls.clear();
 	// The bank and outstanding orders become neutral salvage, never an
 	// immediate payout to the attacker. The HQ site may already be gone.
 	map.Spill(map.Headquarters(Team(side)),force.plastik,tint);

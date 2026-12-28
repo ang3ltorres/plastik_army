@@ -974,3 +974,11 @@ Used the supplied PC skirmish configuration files for costs, prerequisites, cons
 The 142-case muted mission run passed in Release. All five loopback exercises passed, including the two AI games with late replay and departure. A direct comparison between the GCC tables and the PC configs checked 27 shared entries, eight starting banks and 34 supply objects. Rendered the three HQ levels, both local factory upgrades and a 960-pixel-wide construction menu. The dual ledger found a door conversion error under the new prices. The retrofit now preserves the value of the original walls. The shelter drill no longer depends on an early truck taking the final rocket. Both crews have to repair at least 100 HP during the volley and finish restoring HQ afterwards.
 
 See [prices, unlocks and map totals](ECONOMY.md). Private converted assets were staged locally. No game media is tracked.
+
+### HQ 3 and support orders
+
+The PC manual and the radio constructor configuration place the Radio Operator in the final HQ tier. Added the operator and the five-soldier drop, magnifying glass and bombing run. The LAN test exercises the purchase, cancellation, targeting and five landings. Gray spent 200 energy on all eight peers. Prices and timers now match 31 PC entries. The new tests cover direct aim, visibility, early launch, resource recovery and cleanup. A centered strike uncovered a zero-length physics ray in splash damage, now skipped.
+
+The Paratrooper's default pose exactly matches its bind pose. Retaining a constant channel keeps the rest clip in the converted GLB. Checked the first-person grips, landing, support HUD and aerial effects in muted GLES captures.
+
+Nine seeded four-AI runs across the three maps, with a limit of 25 simulated minutes per run, reached HQ 3 on 35 of 36 teams. Seventeen teams trained an operator and requested support. Five teams landed Paratroopers. The resource recount stayed balanced on every tick. The broader mission checks needed one fixture update because the new radio command occupied the previous first invalid training code.

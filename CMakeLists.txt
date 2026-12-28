@@ -52,6 +52,8 @@ add_executable(plastik_army
     src/command.cpp
     src/orders.cpp
     src/production.cpp
+    src/radio.cpp
+    src/radio_view.cpp
     src/panel.cpp
     src/minimap.cpp
     src/armymen.cpp
@@ -109,6 +111,7 @@ endforeach()
 set(models
     watergun.glb megarobo.glb walkietalkie.glb dogbowl.glb battery.glb
     watch.glb watchdigital.glb gnome.glb lamp.glb
+    unit_radio.glb unit_paratroop.glb parachute.glb air_support.glb
     unit_grunt.glb unit_grenadier.glb unit_minesweeper.glb unit_bazooka.glb
     unit_machinegunner.glb unit_sniper.glb unit_mortar.glb unit_sarge.glb unit_scorch.glb
     tank.glb bulldozer.glb dumptruck.glb medic.glb huey.glb plane.glb jeep.glb

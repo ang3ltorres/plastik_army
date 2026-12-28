@@ -157,6 +157,20 @@ void Game::OrderAt(Vec3 point, int focus, int structure, bool fromMap)
 	patrolOrder = false;
 }
 
+int Game::SelectedOperator() const
+{
+	if (mission.Observing() || !mission.Strategic() || !factories.empty() || selectedBuilding || selectedProject) return -1;
+	int id = -1;
+	for (int i=First();i<First()+Mission::teamSize;++i)
+	{
+		const auto& u = mission.roster[unsigned(i)];
+		if (!u.selected || !u.Alive()) continue;
+		if (id>=0 || u.pilot || !mission.Operator(i)) return -1;
+		id = i;
+	}
+	return id;
+}
+
 void Game::SelectGroup(unsigned group, bool save)
 {
 	auto team = std::span(mission.roster).subspan(unsigned(First()),Mission::teamSize);
@@ -182,7 +196,7 @@ void Game::SelectGroup(unsigned group, bool save)
 		const auto& u = team[i];
 		if (u.selected) current.Add(i);
 		if (!u.Alive() || u.Passenger()) continue;
-		if (group ? !(u.groups & group) : u.tank && !u.tank->Combat()) continue;
+		if (group ? !(u.groups & group) : u.tank ? !u.tank->Combat() : u.Actor().rank==Rank::Radio) continue;
 		(count++<Mission::squadLimit ? first : rest).Add(i);
 	}
 	const bool second = rest && current==first;
@@ -257,6 +271,7 @@ void Game::SyncControl()
 
 void Game::ClearBuildingSelection()
 {
+	targetingCall = -1;
 	selectedProject = 0;
 	factories.clear();
 	selectedBuilding.reset();
@@ -613,6 +628,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 		return true;
 	}
 	if (debug.open && code==SDL_SCANCODE_ESCAPE) { debug.open=false; wallStart.reset(); return true; }
+	if (code==SDL_SCANCODE_ESCAPE && targetingCall>=0) { targetingCall = -1; return true; }
 	if (code == SDL_SCANCODE_ESCAPE)
 	{
 		OpenPause();
@@ -637,7 +653,17 @@ bool Game::MissionEvent(const SDL_Event& event)
 	{
 		if (code == SDL_SCANCODE_0 || (code >= SDL_SCANCODE_1 && code <= SDL_SCANCODE_9))
 		{
-			if (m.Local().rank==Rank::Sarge && (!vehicle || m.roster[unsigned(m.Local().controlled)].Seat()>=2))
+			if (!vehicle && m.Operator(m.Local().controlled))
+			{
+				const int id = m.Local().controlled;
+				if (code==SDL_SCANCODE_0)
+				{
+					if (const auto* call = m.armies[m.Side()].PendingCall(id))
+						Submit({Action::CancelCall,int(call->power),id});
+				}
+				else if (code<=SDL_SCANCODE_3) Submit({Action::PrepareCall,code-SDL_SCANCODE_1,id});
+			}
+			else if (m.Local().rank==Rank::Sarge && (!vehicle || m.roster[unsigned(m.Local().controlled)].Seat()>=2))
 				Submit({Action::Equip,code==SDL_SCANCODE_0 ? 0 : 1+code-SDL_SCANCODE_1});
 			return true;
 		}
@@ -703,6 +729,22 @@ bool Game::MissionEvent(const SDL_Event& event)
 	case SDL_SCANCODE_9: SelectGroup(512,mods & SDL_KMOD_CTRL); break;
 	case SDL_SCANCODE_F: CommandAction(repairButton); break;
 	case SDL_SCANCODE_J: Submit({Action::Haul,0}); break;
+	case SDL_SCANCODE_Z:
+	{
+		const int previous = SelectedOperator();
+		for (int n=0;n<Mission::teamSize;++n)
+		{
+			const int next = First()+((previous<0 ? 0 : previous-First()+1)+n)%Mission::teamSize;
+			if (!m.Operator(next) || m.roster[unsigned(next)].pilot) continue;
+			ClearBuildingSelection();
+			placement = Placement::None;
+			for (int i=First();i<First()+Mission::teamSize;++i) m.roster[unsigned(i)].selected = i==next;
+			FocusSelection();
+			return true;
+		}
+		m.Notify("Train a radio operator at HQ 3");
+		break;
+	}
 	case SDL_SCANCODE_Q: SelectGroup(0,false); break;
 	case SDL_SCANCODE_HOME: strategy = {}; strategy.field = &map.yard.field; strategy.Clamp(); dragging = false; break;
 	case SDL_SCANCODE_SPACE: FocusSelection(); break;
@@ -908,6 +950,23 @@ bool Game::MissionEvent(const SDL_Event& event)
 			else if (event.button.button==SDL_BUTTON_LEFT) Train(order,mods & SDL_KMOD_SHIFT);
 			return true;
 		}
+		if (const int id = SelectedOperator(); id>=0)
+		{
+			const int choice = PickAction(4,mouse,Width());
+			if (choice<0) return true;
+			if (choice==3) { if (!right) ToggleControl(id); return true; }
+			const auto* call = m.armies[m.Side()].PendingCall(id);
+			if (right)
+			{
+				if (call && int(call->power)==choice) Submit({Action::CancelCall,choice,id});
+				targetingCall = -1;
+			}
+			else if (!call) Submit({Action::PrepareCall,choice,id});
+			else if (int(call->power)!=choice) m.Notify("Right click your request to cancel it");
+			else if (m.ticks<call->ready) m.Notify("Support is still preparing");
+			else targetingCall = id;
+			return true;
+		}
 		if (right) { ClearBuildingSelection(); placement = Placement::None; return true; }
 		const int count = ActionCount();
 		const int button = PickAction(count,mouse,Width());
@@ -926,6 +985,22 @@ bool Game::MissionEvent(const SDL_Event& event)
 				Submit({Action::FocusDefense,int(*selectedBuilding)});
 			else CommandAction(actions[button]);
 		}
+		return true;
+	}
+	if (activate && targetingCall>=0)
+	{
+		const auto* call = m.armies[m.Side()].PendingCall(targetingCall);
+		if (!right && call && SelectedOperator()==targetingCall)
+		{
+			const auto at = Unproject(mouse);
+			if (!map.yard.Contains(at,1) || !m.vision[m.Side()].Visible(at))
+			{
+				m.Notify("Target visible ground");
+				return true;
+			}
+			Submit({Action::LaunchCall,int(call->power),targetingCall,{},at.x,at.z});
+		}
+		targetingCall = -1;
 		return true;
 	}
 	if (activate && placement != Placement::None)
@@ -1056,6 +1131,8 @@ void Game::MissionStep(float dt)
 	for (auto& body : map.tanks) body.actor->RememberPose();
 	shot_effects.Update(m,dt);
 	if (selectedBuilding && !m.buildings[*selectedBuilding].health) ClearBuildingSelection();
+	if (targetingCall>=0 && (SelectedOperator()!=targetingCall || !m.armies[m.Side()].PendingCall(targetingCall)))
+		targetingCall = -1;
 	if (direct && health()<hp) damageFlash = 0.3f;
 	for (auto& impact : shot_effects.impacts)
 	{

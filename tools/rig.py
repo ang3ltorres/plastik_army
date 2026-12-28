@@ -169,5 +169,11 @@ def write_skin(doc, accessor, scale, names, parents, bind, inverse, clips, joint
                     continue
                 channels.append(dict(sampler=len(samplers),target=dict(node=joint+first,path=path)))
                 samplers.append(dict(input=time,output=accessor(values,kind)))
+        # A held rest pose can exactly equal the bind pose on every joint
+        # (the paratrooper). Keep one translation so glTF retains the clip.
+        if not channels and name=='default':
+            rest = np.tile(doc['nodes'][first]['translation'], (len(times),1))
+            channels.append(dict(sampler=0,target=dict(node=first,path='translation')))
+            samplers.append(dict(input=time,output=accessor(rest,'VEC3')))
         if channels:
             doc['animations'].append(dict(name=name,samplers=samplers,channels=channels))

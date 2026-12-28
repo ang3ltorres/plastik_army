@@ -60,7 +60,7 @@ struct ArmyReport
 		else if (card.vehicle) Count(*card.vehicle);
 		else
 		{
-			++fighters;
+			if (card.rank!=Rank::Radio) ++fighters;
 			++roles[unsigned(card.rank)];
 			if (card.rank==Rank::Bazooka || card.rank==Rank::Mortar) ++heavy;
 		}

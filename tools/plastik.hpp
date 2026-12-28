@@ -22,6 +22,11 @@ struct Plastik
 			banks += army.plastik;
 			energyBanks += army.energy;
 			spent += army.spentEnergy;
+			for (const auto& call : army.calls)
+			{
+				orders += call.Material();
+				if (call.Pending()) energyOrders += Spec(call.power).energy;
+			}
 			for (const auto& site : army.sites)
 			{
 				upgrades += site.Investment();

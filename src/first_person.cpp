@@ -39,7 +39,8 @@ void Uniform::Split(Renderer3D& renderer, const MeshData& source, std::span<cons
 		const auto& name = joints[i];
 		if (!counts[i]) continue;
 		const auto center = centers[i]*(1.f/float(counts[i]));
-		if (name.ends_with("_mid"))
+		// Some compact rigs attach the chest directly to the pelvis.
+		if (name.ends_with("_mid") || (waistJoint==max_skin_joints && name.ends_with("_chest")))
 		{
 			waistJoint = i;
 			waistCenter = center;
@@ -137,7 +138,9 @@ static constexpr Grip grips[]{
 	{{ .19f, .95f,-.16f},-.374f,.55f,.165f}, // Sniper
 	{{ .14f, .45f,-.22f},-.435f,.99f,.018f}, // Mortar
 	{{ .21f,1.08f, .36f},-.225f,.54f,.19f}, // Scorch
-	{{ .27f,1.57f,-.73f},-.14f,.50f,.19f}   // Sarge
+	{{ .27f,1.57f,-.73f},-.14f,.50f,.19f}, // Sarge
+	{{-.04f, .84f, .05f},-.19f,.52f,.01f}, // Radio operator
+	{{ .27f, .85f,-.15f},-.24f,.53f,.17f}  // Paratrooper
 };
 static_assert(std::size(grips)==std::size(infantry));
 
@@ -168,12 +171,12 @@ void Player::DrawFirstPerson(const SoldierModel& model, Renderer& renderer, Rend
 	const float loading = reload>0 ? std::sin(std::numbers::pi_v<float>*reload/1.8f) : 0;
 	const Vec3 sway{.004f*std::sin(breath)+bob*std::sin(stride),
 		.005f*std::cos(breath)+bob*.6f*std::sin(2*stride),0};
-	const float x = empty ? 0 : aiming ? .018f : .225f;
+	const float x = empty || rank==Rank::Radio ? 0 : aiming ? .018f : .225f;
 	const float y = empty ? -.23f : (aiming ? 1.02f : 1.f)*grip.lift;
 	const auto hand = empty ? Vec3{0,1.06f,0} : grip.hand;
 	const auto root = translation(sway*(aiming ? .16f : 1.f)+Vec3{x,y-.26f*loading,-grip.distance+.08f*recoil})
 		* rotation_y((aiming ? .01f : grip.yaw)+.34f*loading)
-		* rotation_x(.024f+.065f*recoil-.26f*loading)*translation(hand*-1);
+		* rotation_x(rank==Rank::Radio ? .88f : .024f+.065f*recoil-.26f*loading)*translation(hand*-1);
 	for (auto& matrix : joints) matrix = root*matrix;
 	for (const auto& anchor : uniform.anchors)
 	{

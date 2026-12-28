@@ -53,7 +53,7 @@ ArmyReport::ArmyReport(const Mission& m, unsigned side)
 		if (i/Mission::teamSize!=side)
 		{
 			if (!m.vision[side].Visible(at)) continue;
-			if (u.tank ? !u.tank->Combat() : u.Actor().rank==Rank::Sweeper) continue;
+			if (u.tank ? !u.tank->Combat() : Spec(u.Actor().rank).weapon==Weapon::None) continue;
 			const float range = GroundDistance(at,home);
 			if (u.tank && u.tank->Airborne())
 			{
@@ -84,7 +84,7 @@ ArmyReport::ArmyReport(const Mission& m, unsigned side)
 		}
 		else Count({.rank=u.Actor().rank});
 		if (u.pilot || u.ServiceGoal() || u.order.clearing || u.soldier->facility>=0 || u.OutOfAmmo() ||
-			(!u.tank && u.Actor().rank==Rank::Sweeper)) continue;
+			(!u.tank && Spec(u.Actor().rank).weapon==Weapon::None)) continue;
 		if (GroundDistance(at,home)<60) ++defenders;
 		const auto bit = UnitMask::One(i%Mission::teamSize);
 		if (m.commanders[side].contact.units & bit) continue;
@@ -137,6 +137,63 @@ void Commander::UnderAttack(int ticks, unsigned flank, bool aircraft)
 	watch = {ticks+12*60,ticks+60*60,flank,aircraft};
 }
 
+// Keep the operator with the HQ. A strike needs live sight when ordered
+// even when an older raid still remembers the enemy's base.
+static void RequestSupport(Mission& m, unsigned side, const ArmyReport& report)
+{
+	auto& force = m.armies[side];
+	if (!report.roles[unsigned(Rank::Radio)])
+	{
+		if (force.HQLevel()==3 && force.Headquarters().queue.empty() && report.fighters>=7 &&
+			report.trucks && report.dozers && force.plastik>=900 && force.energy>=200 && !report.invaders)
+			m.Recruit(int(side),Rank::Radio);
+		return;
+	}
+	for (int i=int(side)*Mission::teamSize;i<int(side+1)*Mission::teamSize;++i)
+	{
+		if (!m.Operator(i) || m.roster[unsigned(i)].pilot) continue;
+		const auto* call = force.PendingCall(i);
+		if (!call)
+		{
+			const bool drop = force.FreeSlots()>=5 && force.plastik>=700 &&
+				(report.invaders || report.fighters<9 || force.energy<400);
+			if (drop) m.PrepareCall(i,RadioPower::Paratroopers);
+			else if (force.plastik>=450 && force.energy>=400)
+				m.PrepareCall(i,RadioPower::BombingRun);
+			else if (force.plastik>=300 && force.energy>=300) m.PrepareCall(i,RadioPower::Magnifier);
+			continue;
+		}
+		if (call->ready>m.ticks) continue;
+		const bool drop = call->power==RadioPower::Paratroopers;
+		const auto home = m.map.Home(side);
+		int best = 0;
+		Vec3 target{};
+		for (const auto& b : m.buildings)
+		{
+			if (!m.Spotted(side,b) || b.type==Structure::Wall || b.type==Structure::Door) continue;
+			const int value = b.type==Structure::HQ ? 10 : Defense(b.type) ? 8 : b.Production() ? 6 : 4;
+			if (value>best) { best = value; target = b.point; }
+		}
+		for (const auto& u : m.roster)
+		{
+			if (!m.Spotted(side,u) || (u.tank && u.tank->Airborne())) continue;
+			const bool invading = GroundDistance(home,u.Position())<55;
+			const int value = (invading ? 9 : 1)+(u.tank ? 3 : 0);
+			if (value>best) { best = value; target = u.Position(); }
+		}
+		if (!best) continue;
+		if (drop)
+		{
+			// Land on our side of the fight, outside the target footprint.
+			const auto direction = home-target;
+			const auto at = target+direction*(14/std::max(15.f,GroundDistance(home,target)));
+			if (m.vision[side].Visible(at)) target = at;
+		}
+		else if (best<4 && m.ticks-call->ready<30*60) continue;
+		m.LaunchCall(i,call->power,target);
+	}
+}
+
 void Commander::Update(Mission& m, unsigned side)
 {
 	const auto& plan = plans[unsigned(m.difficulty)];
@@ -153,6 +210,7 @@ void Commander::Update(Mission& m, unsigned side)
 	}
 	ExitPlan exit;
 	if (!RestoreExit(m,side,report,exit)) ProduceArmy(m,*this,side,plan,report,age);
+	RequestSupport(m,side,report);
 	SendRepairCrews(m,side);
 	CommandSquads(m,*this,side,plan,report,exit,age);
 }

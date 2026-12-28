@@ -72,6 +72,7 @@ Map::Map(simplegl::Renderer3D& renderer, const AssetPaths& assets, Battlefield l
 	puddle = renderer.create_mesh(Puddle());
 	auto trap = simplegl::load_gltf((assets.models+"mine.glb").c_str(),{.load_normals=true,.load_textures=true});
 	mine = CreateTeamMesh(renderer,trap);
+	LoadSupport(renderer,assets.models);
 	auto& jeep = models[0].emplace(renderer,(assets.models+"jeep.glb").c_str(),VehicleKind::Jeep);
 	const auto helicopter = assets.models+"huey.glb";
 	auto& huey = models[1].emplace(renderer,helicopter.c_str(),VehicleKind::Huey);

@@ -45,12 +45,12 @@ struct DebugMenu
 	unsigned Count() const
 	{
 		if (tab==Tab::Buildings) return std::size(buildings);
-		return tab==Tab::Fleet ? std::size(fleet) : unsigned(Rank::Sarge);
+		return tab==Tab::Fleet ? std::size(fleet) : std::size(infantry)-1;
 	}
 	Recruitment Order(unsigned i) const
 	{
 		if (tab==Tab::Fleet) return {VehicleKind(i)};
-		return {.rank=Rank(i)};
+		return {.rank=Rank(i+(i>=unsigned(Rank::Sarge)))};
 	}
 	const char* Name(unsigned i) const
 	{

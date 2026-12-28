@@ -79,6 +79,7 @@ static void Flow(const DrawContext& context, const simplegl::Mesh3D& cube,
 void Game::DrawMission(const DrawContext& context)
 {
 	auto& m = mission;
+	DrawCalls(context);
 	std::optional<WallGrid> planned;
 	for (const auto& [id,job] : m.projects)
 	{
@@ -542,6 +543,37 @@ void Game::DrawPanel(const DrawContext& context)
 				"F1 - F4 teams   /   F5 all AI   /   F6 close",paper);
 		}
 		else if (!factories.empty()) DrawProduction(ProductionMenu(factories));
+		else if (const int id = SelectedOperator(); id>=0)
+		{
+			const auto* call = army.PendingCall(id);
+			const bool ready = call && call->ready<=m.ticks;
+			text(mid,539,targetingCall>=0 ? "Left click visible ground   /   Right click to stop aiming" :
+				ready ? "Click the ready card to aim   /   Right click to refund" :
+				call ? "Preparing support   /   Right click card to refund" :
+				"Radio operator   /   Choose support   /   Z next operator",ready ? lime : gold);
+			for (int i=0;i<4;++i)
+			{
+				const auto [x,y,w,h] = ActionBox(4,i,width);
+				const bool current = call && i==int(call->power);
+				const bool hover = PickAction(4,mouse,width)==i;
+				rect(x+3,y+1,w-6,h-2,hover ? Color{63,89,99} : Color{34,54,63});
+				rect(x+3,y+1,w-6,3,i==3 || (current && ready) ? lime : gold);
+				if (i==3)
+				{
+					text(x+w/2,y+11,"Tab    Possess");
+					text(x+w/2,y+39,"Aim on foot",lime);
+					continue;
+				}
+				const auto& spec = radioPowers[i];
+				const bool blocked = call || army.plastik<spec.plastik || army.energy<spec.energy || (!i && army.FreeSlots()<5);
+				const Color color = current ? lime : blocked ? Color{170,176,177} : paper;
+				text(x+w/2,y+11,spec.name,color);
+				if (current && ready) std::snprintf(buf,sizeof buf,"Ready   /   Aim");
+				else if (current) std::snprintf(buf,sizeof buf,"Ready in %ds",(call->ready-m.ticks+59)/60);
+				else std::snprintf(buf,sizeof buf,"%dP  %dE  %ds",spec.plastik,spec.energy,spec.seconds);
+				text(x+w/2,y+39,buf,current ? lime : blocked ? color : gold);
+			}
+		}
 		else
 		{
 			if (fighters>Mission::squadLimit)
@@ -942,6 +974,13 @@ void Game::DrawPanel(const DrawContext& context)
 				seat>=2 ? player.rounds : vehicle->shells,seat>=2 ? Spec(player.equipped_weapon).capacity : vehicle->spec.capacity,
 				seat>=2 ? player.magazines : vehicle->magazines,(seat>=2 ? player.reload : vehicle->reload)>0 ? "RELOAD" : "");
 		}
+		else if (player.rank==Rank::Radio)
+		{
+			const auto* call = army.PendingCall(player.controlled);
+			if (!call) std::snprintf(buf,sizeof buf,"Radio operator   HP %d/%d",player.health,player.MaxHealth());
+			else if (call->ready<=m.ticks) std::snprintf(buf,sizeof buf,"HP %d   /   %s ready   /   Left click to target",player.health,Spec(call->power).name);
+			else std::snprintf(buf,sizeof buf,"HP %d   /   %s   /   Ready in %ds",player.health,Spec(call->power).name,(call->ready-m.ticks+59)/60);
+		}
 		else if (player.rank==Rank::Sweeper)
 			std::snprintf(buf,sizeof buf,"Mine sweeper   HP %d/%d   /   Detector",player.health,player.MaxHealth());
 		else std::snprintf(buf,sizeof buf,"%s  HP %d/%d    /    %s   %d/%d    MAGS %d   %s",Spec(player.rank).name,player.health,player.MaxHealth(),
@@ -959,6 +998,7 @@ void Game::DrawPanel(const DrawContext& context)
 			vehicle ? (vehicle->Airborne() ? "WASD fly   Right sight   Space climb   Ctrl land   E exit" :
 			"W/S drive    A/D turn    Right sight    E dismount    Tab command") :
 			Spec(player.equipped_weapon).gravity ? "Right aim at landing point   Left launch   R reload   Tab command" :
+			player.rank==Rank::Radio ? "1 Paratroopers   2 Glass   3 Bombs   0 Cancel   Tab command" :
 			player.rank==Rank::Sweeper ? "Detect within 21 m   Approach within 7 m to disarm   Tab command" :
 			player.rank==Rank::Sarge ? "9 pistol   1-8 weapons   Shift run   R reload   E board   Tab command" :
 			"Shift run   R reload   Right aim   E board   Tab command");
@@ -1129,6 +1169,7 @@ static const char* RoleHint(Recruitment order)
 		"Heavy cannon", "Fast scout   X mines", "Four seats", "Air support", "Build and repair",
 		"Haul 150 PLASTIK or energy", "Heal nearby units", "Prioritizes aircraft", "Remote bomb   0.3s fuse"};
 	static_assert(std::size(troops)==unsigned(Rank::Sarge) && std::size(vehicles)==std::size(fleet));
+	if (order.rank==Rank::Radio) return "Call paratroopers, a heat ray or a bombing run";
 	return order.vehicle ? vehicles[unsigned(*order.vehicle)] : troops[unsigned(order.rank)];
 }
 
@@ -1207,7 +1248,7 @@ void Game::DrawProduction(const ProductionMenu& menu)
 			static constexpr const char* vehicles[]{"Tank","Jeep","Heli","Plane","Dozer","Truck","Medic","Halftrack","Dumdum"};
 			static_assert(std::size(troops)==unsigned(Rank::Sarge) && std::size(vehicles)==std::size(fleet));
 			const char* shortName = order.hqLevel ? (order.hqLevel==2 ? "HQ 2" : "HQ 3") : order.upgrade ? (order.Site()==Facility::Garage ? "Garage +" : "Bks +") :
-				order.vehicle ? vehicles[unsigned(*order.vehicle)] : troops[unsigned(order.rank)];
+				order.rank==Rank::Radio ? "Radio" : order.vehicle ? vehicles[unsigned(*order.vehicle)] : troops[unsigned(order.rank)];
 			std::snprintf(buf,sizeof buf,"%s  x%u",shortName,card.queued);
 			name = card.queued ? buf : shortName;
 		}

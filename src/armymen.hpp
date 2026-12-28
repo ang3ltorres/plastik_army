@@ -11,7 +11,7 @@
 
 class Tank;
 
-enum class Rank { Grunt, Grenadier, Sweeper, Bazooka, Gunner, Sniper, Mortar, Scorch, Sarge };
+enum class Rank { Grunt, Grenadier, Sweeper, Bazooka, Gunner, Sniper, Mortar, Scorch, Sarge, Radio, Paratrooper };
 
 struct InfantrySpec
 {
@@ -32,10 +32,12 @@ inline constexpr InfantrySpec infantry[]{
 	{"Sniper",         "sniper",        Weapon::Sniper,250, 40,  3, 76, 89},
 	{"Mortar man",     "mortar",        Weapon::Mortar,150, 30,  4, 68, 65},
 	{"Scorch",         "scorch",        Weapon::Flame, 150, 25,  7, 13, 65},
-	{"Sarge",          "sarge",         Weapon::Sidearm, 0,  0, 12, 43, 73}
+	{"Sarge",          "sarge",         Weapon::Sidearm, 0,  0, 12, 43, 73},
+	{"Radio operator", "radio",         Weapon::None,  400, 60,  4,  0, 65},
+	{"Paratrooper",    "paratroop",     Weapon::M60,    60,  0,  5, 38, 57}
 };
 constexpr const InfantrySpec& Spec(Rank rank) { return infantry[unsigned(rank)]; }
-static_assert(std::size(infantry)==unsigned(Rank::Sarge)+1);
+static_assert(std::size(infantry)==unsigned(Rank::Paratrooper)+1);
 
 // Each original model carries its own equipment, skeleton and action clips.
 // Drivers and fallen soldiers follow the same compact ten-body physics rig.

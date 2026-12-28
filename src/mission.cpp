@@ -476,6 +476,7 @@ ProductionSite* Force::FindSite(std::size_t building)
 int Force::FreeSlots() const
 {
 	int reserved = strength + (sargeWait>0);
+	for (const auto& call : calls) reserved += call.Slots();
 	for (const auto& site : sites) reserved += int(site.queue.size()) - site.Upgrading();
 	return eliminated ? 0 : Map::teamSize-reserved;
 }
@@ -502,6 +503,7 @@ const char* Force::Requirement(Recruitment order) const
 		if (order.upgradeSite==Facility::Garage && HQLevel()<3) return "Requires HQ level 3";
 		if (order.upgradeSite==Facility::Barracks && HQLevel()<2) return "Requires HQ level 2";
 	}
+	if (order.rank==Rank::Radio && HQLevel()<3) return "Requires HQ level 3";
 	if (order.vehicle==VehicleKind::Huey && !SuperGarage()) return "Requires Super garage";
 	return nullptr;
 }
@@ -620,7 +622,7 @@ void Mission::Deliver(unsigned side, ProductionSite& site, float dt)
 		++site.level;
 		sounds.push_back({SoundEvent::Complete,site.point});
 		if (side==Side()) Notify(order.hqLevel==2 ? "Super HQ   /   Garage, AA, pillbox, radar and Super barracks unlocked" :
-			order.hqLevel==3 ? "Super-Duper HQ   /   Super garage and airfield unlocked" :
+			order.hqLevel==3 ? "HQ 3   /   Radio operator, Super garage and airfield unlocked" :
 			site.type==Facility::Garage ?
 			"Super garage ready   /   Dumdum and helicopters unlocked" :
 			"Super barracks ready   /   Specialists unlocked");
@@ -673,7 +675,8 @@ bool Mission::Train(unsigned side, ProductionSite& site, Recruitment order)
 
 bool Mission::Recruit(int side, Rank rank)
 {
-	return Train(unsigned(side),armies[unsigned(side)].Site(Facility::Barracks),{.rank=rank});
+	const Recruitment order{.rank=rank};
+	return Train(unsigned(side),armies[unsigned(side)].Site(order.Site()),order);
 }
 
 bool Mission::Upgrade(unsigned side)
@@ -1216,6 +1219,8 @@ void Mission::Tick(float dt)
 	noticeTime -= dt;
 	map.shots.clear();
 	UpdateVision();
+	for (unsigned side=0;side<armies.size();++side)
+		if (!armies[side].calls.empty()) UpdateCalls(side);
 	UpdateDoors();
 	for (auto& building : buildings)
 	{
@@ -1373,6 +1378,7 @@ void Mission::Casualty(unsigned id)
 	Leave(member);
 	const bool passenger = member.Passenger();
 	const auto attacker = tank ? tank->attacker : member.Actor().attacker;
+	if (unit.rank==Rank::Radio) CancelCall(int(id),true);
 	member.LeaveWork();
 	if (member.pilot) Release(*member.pilot);
 	if (!passenger && attacker!=unit.team && !armies[unsigned(attacker)].eliminated)
@@ -1416,7 +1422,7 @@ SquadMember* Mission::Deploy(unsigned side, Recruitment order, Vec3 point, Vec3 
 	unit.brain = {};
 	unit.animation.phase_offset = double(free-roster.begin())*1.367;
 	unit.heading = std::atan2(Front(map.Facing(side,0)).x,Front(map.Facing(side,0)).z);
-	member.groups = 2u;
+	member.groups = order.rank==Rank::Radio ? 0u : 2u;
 	member.refillUntil = 0;
 	if (order.vehicle)
 	{
@@ -1438,7 +1444,9 @@ SquadMember* Mission::Deploy(unsigned side, Recruitment order, Vec3 point, Vec3 
 	{
 		unit.parked = false;
 		member.order = {rally};
-		if (unsigned(side)==Side()) Notify(std::string(order.Name())+" ready   /   Group 2");
+		if (unsigned(side)==Side() && order.rank!=Rank::Paratrooper)
+			Notify(order.rank==Rank::Radio ? "Radio operator ready   /   Z to select" :
+				std::string(order.Name())+" ready   /   Group 2");
 	}
 	member.enlisted = true;
 	++force.strength;

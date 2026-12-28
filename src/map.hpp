@@ -59,6 +59,9 @@ public:
 
 	Yard yard;
 	simplegl::Mesh3D ring, puddle, mine;
+	void LoadSupport(simplegl::Renderer3D& renderer, const std::string& path);
+	simplegl::Mesh3D parachute, lens, bomb;
+	simplegl::AnimationClip descent;
 	std::array<BuildingModel,unsigned(Structure::HQ)+1> structures;
 	std::array<BuildingModel,2> upgradedHQ;
 	const BuildingModel& Model(Structure type, int level = 1) const
