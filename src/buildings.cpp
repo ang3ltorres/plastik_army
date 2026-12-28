@@ -821,7 +821,7 @@ void Mission::DamageBuilding(std::size_t index, int damage, std::optional<Vec3> 
 	}
 	RefreshRoutes();
 	if (unsigned(b.side)==Side()) Notify(b.type==Structure::Depot && !force.depotsBuilt ?
-		"Last depot lost   /   Build a depot to unload PLASTIK" : "Building lost");
+		"Last depot lost   /   Build a depot to unload cargo" : "Building lost");
 }
 
 void Mission::Warn(unsigned side, Alarm::Kind kind, Vec3 point)

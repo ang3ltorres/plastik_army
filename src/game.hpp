@@ -132,8 +132,9 @@ public:
 	[[nodiscard]] float Width() const;
 	void FocusSelection();
 	void UpdateCamera(float dt);
-	[[nodiscard]] simplegl::Rect BuildingBox(const Building& building) const;
-	[[nodiscard]] simplegl::Rect SiteLabel(const ProductionSite& site) const;
+	[[nodiscard]] simplegl::Rect BuildingBox(const Building& building, const ProductionSite* site = nullptr) const;
+	[[nodiscard]] bool ShowSiteLabel(const ProductionSite& site) const;
+	[[nodiscard]] simplegl::Rect SiteLabel(const ProductionSite& site, simplegl::Rect box) const;
 	bool restart{}, dragging{}, patrolOrder{};
 	void SwitchTeam(unsigned side);
 	DebugMenu debug;

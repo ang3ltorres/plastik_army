@@ -278,14 +278,23 @@ void Game::ClearBuildingSelection()
 }
 
 // Project all eight corners so the highlight includes the roof at shallow angles.
-simplegl::Rect Game::BuildingBox(const Building& b) const
+simplegl::Rect Game::BuildingBox(const Building& b, const ProductionSite* site) const
 {
+	// The factory's label should clear the pump, press or radar dish.
+	// Keep the compact damage volume for combat and placement queries.
+	float height = b.Height();
+	if (site)
+	{
+		const auto& model = map.Model(b.type,site->level);
+		height = std::max(height,model.platform.max.y);
+		if (site->Upgraded()) height = std::max(height,model.upgradeBounds.max.y);
+	}
 	const float r = b.Radius();
 	const float width = Width();
 	Vec2 low{1e6f,1e6f}, high{-1e6f,-1e6f};
 	const auto axis = b.type==Structure::Door ? WallGrid::Direction(b.facing) : Vec3{1,0,0};
 	const float depth = b.type==Structure::Door ? .85f : r;
-	for (float x : {-r,r}) for (float z : {-depth,depth}) for (float y : {0.f,b.Height()})
+	for (float x : {-r,r}) for (float z : {-depth,depth}) for (float y : {0.f,height})
 	{
 		const auto p = b.point+Vec3{x*axis.x-z*axis.z,y,x*axis.z+z*axis.x};
 		if (strategy.Depth(p)<1) return {};
@@ -362,32 +371,43 @@ std::optional<std::size_t> Game::PickBuilding(Vec2 cursor, bool enemy) const
 	return picked;
 }
 
-simplegl::Rect Game::SiteLabel(const ProductionSite& site) const
+bool Game::ShowSiteLabel(const ProductionSite& site) const
 {
-	const auto box = BuildingBox(mission.buildings[site.building]);
+	if (site.type==Facility::HQ && !mission.armies[mission.Side()].HasBarracks()) return true;
+	return strategy.zoom<100 && (strategy.pitch>.4f || Selected(site));
+}
+
+simplegl::Rect Game::SiteLabel(const ProductionSite& site, simplegl::Rect box) const
+{
 	if (!box.width) return {};
 	const float shift = strategy.zoom<100 ? 0.f : site.type==Facility::HQ ? -42.f : 50.f;
-	const float width = site.Upgraded() ? 174.f : 110.f;
-	return {box.x+box.width*.5f+shift-width*.5f,box.y-29,width,24};
+	// Picking is valid before the first frame has baked its font atlas.
+	// Fixed label widths also keep the hit area stable as DPI changes.
+	const float width = site.type==Facility::HQ && site.level==1 ? 72.f : site.Upgraded() ? 168.f : 108.f;
+	const float y = box.y<86 && box.y+box.height<506 ? box.y+box.height+4 : box.y-29;
+	return {box.x+box.width*.5f+shift-width*.5f,y,width,24};
 }
 
 const ProductionSite* Game::PickSite(Vec2 cursor) const
 {
 	const auto& army = mission.armies[mission.Side()];
 	const ProductionSite* closest = nullptr;
+	const ProductionSite* tag = nullptr;
 	float best = 1e6f;
 	for (const auto& site : army.sites)
 	{
-		if (!site.built || !Contains(BuildingBox(mission.buildings[site.building]),cursor)) continue;
+		if (!site.built) continue;
+		const auto box = BuildingBox(mission.buildings[site.building],&site);
+		if (!Contains(box,cursor))
+		{
+			if (!closest && Contains(SiteLabel(site,box),cursor) && ShowSiteLabel(site)) tag = &site;
+			continue;
+		}
 		const auto p = Project(site.point);
 		const float d = std::hypot(cursor.x-p.x,cursor.y-p.y);
 		if (d<best) { closest = &site; best = d; }
 	}
-	if (closest) return closest;
-	for (const auto& site : army.sites)
-		if (site.built && (strategy.zoom<100 || (site.type==Facility::HQ && !army.HasBarracks())) &&
-			Contains(SiteLabel(site),cursor)) return &site;
-	return nullptr;
+	return closest ? closest : tag;
 }
 
 Construction Game::WallPlan(Vec3 end) const

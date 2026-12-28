@@ -438,7 +438,7 @@ void Game::DrawPanel(const DrawContext& context)
 		{
 			if (m.Observing() || !site.built) continue;
 			const auto base = Project(site.point);
-			const auto box = BuildingBox(m.buildings[site.building]);
+			const auto box = BuildingBox(m.buildings[site.building],&site);
 			if (!box.width) continue;
 			const bool active = Selected(site);
 			outline(box.x,box.y,box.width,box.height,active ? lime : Color{230,230,190,120});
@@ -458,9 +458,9 @@ void Game::DrawPanel(const DrawContext& context)
 				rect(box.x,box.y-5,box.width,4,ink);
 				rect(box.x,box.y-5,box.width*(1-site.production/total),4,lime);
 			}
-			if (hoverSite==&site || zoom<100 || (site.type==Facility::HQ && !army.HasBarracks()))
+			if (hoverSite==&site || ShowSiteLabel(site))
 			{
-				const auto tag = SiteLabel(site);
+				const auto tag = SiteLabel(site,box);
 				rect(tag.x,tag.y,tag.width,tag.height,ink);
 				text(tag.x+tag.width*.5f,tag.y+1,site.Name(),gold);
 			}
@@ -1213,10 +1213,10 @@ static const char* RoleHint(Recruitment order)
 		"Rifle infantry", "Lob grenades over cover", "Detect and disarm mines", "Anti armor",
 		"Automatic fire", "Long range", "High arc siege", "Flamethrower   14 m"};
 	static constexpr const char* vehicles[]{
-		"Heavy cannon", "Fast scout   X mines", "Four seats", "Air support", "Build and repair",
+		"Heavy cannon", "Minelayer   Mines, glue bombs and tacks", "Four seats", "Air support", "Build and repair",
 		"Haul 150 PLASTIK or energy", "Heal nearby units", "Prioritizes aircraft", "Remote bomb   0.3s fuse"};
 	static_assert(std::size(troops)==unsigned(Rank::Sarge) && std::size(vehicles)==std::size(fleet));
-	if (order.rank==Rank::Radio) return "Call paratroopers, a heat ray or a bombing run";
+	if (order.rank==Rank::Radio) return "Call Paratroopers, a magnifying glass or bombers";
 	return order.vehicle ? vehicles[unsigned(*order.vehicle)] : troops[unsigned(order.rank)];
 }
 
@@ -1239,7 +1239,7 @@ void Game::DrawProduction(const ProductionMenu& menu)
 		const auto* lock = army.Requirement(order);
 		const char* detail = lock ? lock :
 			order.hqLevel==2 ? "Garage, AA, pillbox, radar and Super barracks" :
-			order.hqLevel==3 ? "Super garage and airfield" :
+			order.hqLevel==3 ? "Super garage, airfield and Radio Operator" :
 			order.upgrade ? (order.Site()==Facility::Garage ? "Dumdum and helicopter" : "Unlocks specialist infantry") :
 			RoleHint(order);
 		std::snprintf(buf,sizeof buf,"%s   %d PLASTIK   %d energy   %ds   /   %s   /   %u eligible   %u active   %u queued",

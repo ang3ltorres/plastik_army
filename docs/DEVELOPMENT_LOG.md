@@ -1000,3 +1000,7 @@ Replayed the four long matches through to a win. The longest took 259,526 ticks 
 ### Repeatable PC comparison
 
 Added an offline audit of the compiled game against the supplied PC data. All 35 prices match, including the 60 P that belongs to each Paratrooper. Twenty-eight independent gates matched across 27 combinations of factory levels. Both original maps matched all four starting banks and 38 placement records, including the four Hill gnomes. Test Range passed its rotation and total checks. Deliberately changing only a temporary copy of Hill's first battery to PLASTIK caused the audit to reject row 13.
+
+### Upgrade and cargo readability
+
+A close camera put the old HQ label across the level-three dish. Factory selection now uses the current GLB height and completed attachments while damage and construction retain their own volumes. Labels can move below tall factories. The shared picker works before the first font bake. The truck's existing load mesh takes the same cyan tint as the energy beam. Verified all three HQ levels, both factory upgrades, a mixed selection and side-by-side truck loads in muted GLES. Twelve focused cases passed, including the added low-angle click checks.

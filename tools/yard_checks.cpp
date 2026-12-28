@@ -2363,6 +2363,29 @@ static void Progression(Game& game)
 	const Recruitment school{.upgrade=true}, motor{.upgrade=true,.upgradeSite=Facility::Garage};
 	const Recruitment mortar{.rank=Rank::Mortar}, tank{VehicleKind::Tank}, heli{VehicleKind::Huey};
 	const int slots = army.FreeSlots();
+	// Click labels before the font atlas exists, at two angles. The top
+	// of each new model must remain inside its own selection rectangle.
+	const auto inspect = [&](const ProductionSite& site) {
+		const auto saved = game.strategy;
+		game.factories = {&site};
+		game.strategy.center = site.point;
+		game.strategy.zoom = game.strategy.targetZoom = 30;
+		const auto& b = m.buildings[site.building];
+		const auto& model = m.map.Model(b.type,site.level);
+		const float top = std::max(model.platform.max.y,site.Upgraded() ? model.upgradeBounds.max.y : 0.f);
+		for (float pitch : {.23f,.64f})
+		{
+			game.strategy.Orbit(2.5f-game.strategy.yaw,pitch-game.strategy.pitch);
+			const auto box = game.BuildingBox(b,&site);
+			const auto tag = game.SiteLabel(site,box);
+			assert(box.y<game.Project(site.point+Vec3{0,top,0}).y);
+			assert(tag.y+tag.height<=box.y || tag.y>=box.y+box.height);
+			assert(game.PickSite({tag.x+tag.width/2,tag.y+tag.height/2})==&site);
+		}
+		game.factories.clear();
+		game.strategy = saved;
+	};
+	inspect(hq);
 	assert(army.plastik==2000 && army.energy==1000 && army.HQLevel()==1);
 	assert(!m.Train(0,hq,hq2) && !m.Train(0,hq,hq3));
 	assert(army.Requirement(Structure::Garage) && army.Requirement(Structure::Radar));
@@ -2388,6 +2411,7 @@ static void Progression(Game& game)
 	assert(army.Cancel(hq,hq2) && army.plastik==5700);
 	assert(m.Train(0,hq,hq2));
 	m.Deliver(0,hq,40);
+	inspect(hq);
 	assert(hq.level==2 && !m.Train(0,hq,hq2) && !m.Train(0,hq,hq3));
 	assert(!army.Requirement(Structure::Garage) && !army.Requirement(Structure::Turret));
 	assert(army.Requirement(Structure::Airfield) && !army.Requirement(Structure::Pillbox));
@@ -2403,10 +2427,12 @@ static void Progression(Game& game)
 	assert(m.Train(0,hq,hq3) && army.plastik==price-600);
 	assert(!m.Train(0,garage,motor));
 	m.Deliver(0,hq,40);
+	inspect(hq);
 	assert(hq.level==3 && hq.Investment()==1000 && !army.Requirement(Structure::Airfield));
 	assert(!m.Train(0,hq,hq3) && !m.Train(0,hq,hq2));
 	assert(m.Train(0,garage,motor) && !m.Train(0,garage,heli));
 	m.Deliver(0,garage,40);
+	inspect(garage);
 	assert(army.SuperGarage() && m.Train(0,garage,heli) && army.Cancel(garage,heli));
 	m.RefreshRoutes();
 	ledger.Check(m);

@@ -507,7 +507,7 @@ void Tank::Draw(const DrawContext& context) const
 			const float scale = CargoScale();
 			if (scale<=0) return;
 			context.DrawMesh(parts.load,matrices[1]*simplegl::translation({0,2.3f*(1-scale),0})
-				*simplegl::scaling({1,scale,1}),{},false);
+				*simplegl::scaling({1,scale,1}),cargoKind==ResourceKind::Energy ? energyColor : simplegl::Color{},false);
 		}
 	}
 	if (parts.tracks)
