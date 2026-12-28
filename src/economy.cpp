@@ -83,8 +83,18 @@ std::optional<Vec3> LoadingBay(NavigationGrid& grid, Vec3 from, Pickup target, u
 static int Danger(const Mission& m, const Tank& truck, const Pickup& target)
 {
 	const auto start = truck.patrol.position;
-	const auto road = target.point-start;
+	auto road = target.point-start;
+	road.y = 0;
 	const float inv = 1.f/std::max(simplegl::dot(road,road),1.f);
+	// A pickup is only a rough bearing. An active convoy bend (id zero)
+	// is an actual drive segment, so check the full firing radius along it.
+	const auto threatened = [&](Vec3 point, float range) {
+		if (target.id && target.Distance(point)<range+3.f) return true;
+		const float t = std::clamp(simplegl::dot(point-start,road)*inv,0.f,1.f);
+		const auto delta = start+road*t-point;
+		const float limit = target.id ? range*range*.6f : (range+3.f)*(range+3.f);
+		return delta.x*delta.x+delta.z*delta.z<limit;
+	};
 	int danger = 0, guards = 0;
 	for (const auto& u : m.roster)
 	{
@@ -97,18 +107,13 @@ static int Danger(const Mission& m, const Tank& truck, const Pickup& target)
 			continue;
 		}
 		if (!m.vision[unsigned(truck.team)].Visible(point)) continue;
-		const float range = u.tank ? 48.f : Spec(u.Actor().rank).reach;
-		if (target.Distance(point)<range+3.f) danger += power;
-		else
-		{
-			const float t = std::clamp(simplegl::dot(point-start,road)*inv,0.f,1.f);
-			const auto delta = start+road*t-point;
-			if (dot(delta,delta)<range*range*.6f) danger += power;
-		}
+		const float range = u.tank ? Shot::vehicleReach : Spec(u.Actor().rank).reach;
+		if (threatened(point,range)) danger += power;
 	}
 	for (const auto& b : m.buildings)
 		if (const auto* spec = Defense(b.type); spec && b.Ready() && b.type!=Structure::Turret &&
-			(Team(b.side)==truck.team || m.vision[unsigned(truck.team)].Visible(b.point)) && target.Distance(b.point)<spec->range+4.f)
+			(Team(b.side)==truck.team || m.vision[unsigned(truck.team)].Visible(b.point)) &&
+			(target.id || Team(b.side)==truck.team ? target.Distance(b.point)<spec->range+4.f : threatened(b.point,spec->range)))
 			(Team(b.side)==truck.team ? guards : danger) += 2;
 	return std::max(0,danger-guards);
 }
@@ -149,19 +154,14 @@ std::optional<DepotRoute> DepotLane(NavigationGrid& grid, const NavigationGrid& 
 	const auto positive = gate(1), negative = gate(-1);
 	if (!positive && !negative) return {};
 
-	// A clear diagonal is cheaper than a staircase of grid hops. Include
-	// the final alignment with the deck when a gate is offset by cover.
-	const auto length = [&](Vec3 p) {
-		const auto road = from-p, deck = center-p;
-		const float approach = grid.ClearSegment(from,p,pass) ? std::hypot(road.x,road.z) :
-			float(routes[unsigned(grid.Index(p))])*grid.step;
-		return approach+std::hypot(deck.x,deck.z);
-	};
-	if (!positive) return DepotRoute{*negative,*negative,length(*negative)};
-	if (!negative) return DepotRoute{*positive,*positive,length(*positive)};
-	const float leftCost = length(*negative), rightCost = length(*positive);
-	if (leftCost<rightCost) return DepotRoute{*negative,*positive,leftCost};
-	return DepotRoute{*positive,*negative,rightCost};
+	std::array<NavigationGrid::Stop,2> ramps;
+	unsigned count = 0;
+	for (const auto& p : {positive,negative})
+		if (p) ramps[count++] = {*p,std::hypot(center.x-p->x,center.z-p->z)};
+	const auto trip = grid.PlanRoad(from,std::span(ramps).first(count),pass);
+	if (!trip) return {};
+	const auto exit = trip->goal==ramps[0].point ? ramps[count-1].point : ramps[0].point;
+	return DepotRoute{trip->goal,exit,trip->length};
 }
 
 static int NearestDepot(Mission& mission, const Tank& truck, bool manual, std::optional<DepotRoute>* delivery = nullptr)
@@ -227,18 +227,10 @@ static bool PlotCourse(Tank& truck, NavigationGrid& roads, Vec3 goal)
 	auto& path = truck.haul.course;
 	path.clear();
 	const auto pass = truck.RoutePass();
-	auto from = truck.patrol.position;
+	const auto from = truck.patrol.position;
 	if (roads.Blocked(unsigned(roads.Index(from)),pass)) return false;
-	while (!roads.ClearSegment(from,goal,pass))
-	{
-		const auto next = roads.Waypoint(from,goal,-1,pass);
-		if (next==from) { path.clear(); return false; }
-		path.push_back(next);
-		from = next;
-	}
-	path.push_back(goal);
-	std::ranges::reverse(path);
-	return true;
+	const NavigationGrid::Stop stop{goal};
+	return roads.PlanRoad(from,{&stop,1},pass,&path).has_value();
 }
 
 static void FollowCourse(SquadMember& driver)

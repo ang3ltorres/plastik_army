@@ -137,6 +137,8 @@ public:
 	bool Collector() const { return kind==VehicleKind::Truck; }
 	bool Worker() const { return Builder() || Collector(); }
 	unsigned RoutePass() const { return Worker() ? WorkerAccess(team) : Access(team); }
+	unsigned roadVersion{};
+	std::vector<simplegl::Vec3> bends;
 	bool Medic() const { return kind==VehicleKind::Medic; }
 	static constexpr float serviceRadius = 15;
 	simplegl::Vec3 aidPoint{};

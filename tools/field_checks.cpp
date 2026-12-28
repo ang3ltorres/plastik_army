@@ -55,6 +55,67 @@ static void WorkerTraffic(Game& game)
 	assert(std::hypot(guard.Position().x,guard.Position().z)<1);
 }
 
+static void WorkSites(Game& game)
+{
+	auto& m = game.mission;
+	const Vec3 start{-12,0,-38}, site{};
+	auto& u = *m.Deploy(0,{VehicleKind::Bulldozer},start,start);
+	auto& dozer = *u.tank;
+	game.SelectGroup(7);
+	m.UpdateVision();
+	assert(m.Build(0,site,Structure::Tower));
+	const int project = u.work;
+	const auto approach = u.order.goal;
+	assert(approach.x==0 && approach.z<0);
+
+	// A second crew closes the way to the north face. The spot itself is
+	// still free. Driving to the west face costs much less than circling.
+	const auto first = m.buildings.size();
+	for (int z=-62;z<=-6;z+=4) m.Construct(0,Structure::Wall,{-6,0,float(z)});
+	m.RefreshRoutes();
+	const unsigned pass = dozer.RoutePass();
+	assert(!m.tracks.Blocked(unsigned(m.tracks.Index(approach)),pass));
+	assert(!m.tracks.ClearSegment(start,approach,pass));
+	Plastik ledger(m);
+	Advance(game,6);
+	assert(u.work==project && u.order.goal.x<-6 && u.order.goal.z>=0);
+	for (int i=0;i<260 && !m.projects.at(project).progress;++i)
+	{
+		assert(u.Position().x<-6);
+		Advance(game,1);
+	}
+	const auto& job = m.projects.at(project);
+	assert(job.progress && job.building>=0);
+	const int tower = job.building;
+	Advance(game,job.Duration());
+	assert(!u.work && m.buildings[unsigned(tower)].Ready());
+	ledger.Check(m);
+
+	game.SelectGroup(7);
+	game.OrderAt(start);
+	Advance(game,300);
+	assert(std::hypot(u.Position().x-start.x,u.Position().z-start.z)<1);
+	m.DamageBuilding(unsigned(tower),3);
+	assert(m.SendToRepair(u,tower) && u.order.goal.x<-6);
+	Advance(game,300);
+	assert(m.buildings[unsigned(tower)].health==m.buildings[unsigned(tower)].MaxHealth());
+	ledger.Check(m);
+
+	// Open a direct road after the first turn has already been chosen.
+	game.OrderAt(start);
+	Advance(game,300);
+	const Vec3 across{16,0,-38};
+	game.OrderAt(across);
+	Advance(game,6);
+	assert(dozer.patrol.target!=across);
+	for (unsigned i=4;i<=8;++i) m.DamageBuilding(unsigned(first+i),1000);
+	Advance(game,6);
+	assert(dozer.patrol.target==across);
+	Advance(game,240);
+	assert(std::hypot(u.Position().x-across.x,u.Position().z-across.z)<1);
+	ledger.Check(m);
+}
+
 static void DropSites(Game& game)
 {
 	auto& m = game.mission;
@@ -1518,6 +1579,7 @@ bool FieldCheck(Game& game, std::string_view name)
 {
 	if (name=="drops") DropSites(game);
 	else if (name=="workertraffic") WorkerTraffic(game);
+	else if (name=="worksites") WorkSites(game);
 	else if (name=="kits") Pickups(game);
 	else if (name=="kitsignals") Signals(game);
 	else if (name=="kitconvoy") Convoy(game);

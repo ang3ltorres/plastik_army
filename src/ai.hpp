@@ -2,6 +2,8 @@
 
 #include <simplegl/height_field.hpp>
 #include <cstdint>
+#include <optional>
+#include <span>
 #include <vector>
 #include <unordered_map>
 
@@ -23,6 +25,12 @@ struct NavigationGrid
 	Point RouteGoal(Point goal, int approach, unsigned pass = 0) const;
 	Point NearestOpen(Point point, unsigned pass = 0) const;
 	Point NearestOpen(Point point, unsigned pass, const std::vector<unsigned char>& mask) const;
+	// A worker can use several sides of a site. Costs include any extra
+	// distance for lining up on a ramp or avoiding an occupied work spot.
+	struct Stop { Point point; float extra{}; };
+	struct Trip { Point goal; float length; };
+	std::optional<Trip> PlanRoad(Point start, std::span<const Stop> stops, unsigned pass,
+		std::vector<Point>* bends = nullptr);
 	const std::vector<Distance>& Distances(int destination, unsigned pass = 0);
 	// Short probes leave shared orders cached. True means the entire
 	// connected area was visited before reaching the search limit.
@@ -48,6 +56,13 @@ struct NavigationGrid
 	std::unordered_map<int, Field> fields;
 	std::vector<unsigned char> visited;
 	std::vector<unsigned> queue;
+	struct RoadCell
+	{
+		unsigned estimate, remaining;
+		int cell;
+		auto operator<=>(const RoadCell&) const = default;
+	};
+	std::vector<RoadCell> frontier;
 	std::uint64_t lookups{};
 	unsigned version{};
 };

@@ -81,7 +81,11 @@ void Mission::ReportFire(const Shot& shot, Vec3 point, unsigned units, unsigned 
 		const bool recent = clue.enemy>=0 && ticks-clue.last<8*60;
 		// A round already in flight when the scout finds its shooter is
 		// still part of the same volley. Do not recall the patrol on impact.
-		const bool sameLane = recent && !observed && clue.enemy!=Commander::Contact::unknown &&
+		// New cover can move an impact up to 20 m upstream. Keep the same
+		// bearing when a hidden shooter starts hitting the crew's sandbags.
+		const bool onScreen = clue.screened && clue.directLine && building && direct &&
+			GroundDistance(point,clue.impact)<=6*cellSize;
+		const bool sameLane = recent && !observed && (clue.enemy!=Commander::Contact::unknown || onScreen) &&
 			clue.InFiringLane(source) && clue.InFiringLane(point+back*40.f);
 		const bool repeated = recent && (sameLane || (clue.enemy==enemy && GroundDistance(source,clue.origin)<=16) ||
 			(observed && clue.enemy==Commander::Contact::unknown && clue.Near(enemy,source)));

@@ -190,6 +190,99 @@ bool NavigationGrid::ClearSegment(Point start, Point goal, unsigned pass) const
 	return true;
 }
 
+// Reverse A* from all usable work spots. Diagonal steps cost about sqrt(2)
+// times a straight step. Integer priorities and cell IDs break ties on LAN.
+std::optional<NavigationGrid::Trip> NavigationGrid::PlanRoad(Point start, std::span<const Stop> stops,
+	unsigned pass, std::vector<Point>* bends)
+{
+	if (bends) bends->clear();
+	if (Blocked(unsigned(Index(start)),pass)) start = NearestOpen(start,pass);
+	const auto range = [](Point a, Point b) { return std::hypot(a.x-b.x,a.z-b.z); };
+	const Stop* closest = nullptr;
+	float best = std::numeric_limits<float>::max();
+	for (const auto& stop : stops)
+	{
+		if (Blocked(unsigned(Index(stop.point)),pass)) continue;
+		const float cost = range(start,stop.point)+stop.extra;
+		if (cost<best) { closest = &stop; best = cost; }
+	}
+	if (!closest) return {};
+	// An unobstructed straight line to the cheapest candidate is optimal.
+	if (ClearSegment(start,closest->point,pass))
+	{
+		if (bends) bends->push_back(closest->point);
+		return Trip{closest->point,best};
+	}
+
+	// Reuse the flood scratch buffers. During a road query queue holds
+	// costs and visited holds the step back towards the chosen destination.
+	const int originCell = Index(start);
+	const int offset[]{1,-1,width,-width,1+width,-1+width,1-width,-1-width};
+	constexpr unsigned char terminal = 9;
+	visited.assign(blocked.size(),0);
+	frontier.clear();
+	const auto offer = [&](int cell, unsigned cost, unsigned char direction) {
+		const auto i = unsigned(cell);
+		if (visited[i] && cost>=queue[i]) return;
+		queue[i] = cost;
+		visited[i] = direction;
+		const auto dx = unsigned(std::abs(cell%width-originCell%width));
+		const auto dz = unsigned(std::abs(cell/width-originCell/width));
+		const auto lower = 100*std::max(dx,dz)+41*std::min(dx,dz);
+		frontier.push_back({cost+lower,lower,cell});
+		std::push_heap(frontier.begin(),frontier.end(),std::greater{});
+	};
+	for (const auto& stop : stops)
+	{
+		const int cell = Index(stop.point);
+		if (!Blocked(unsigned(cell),pass)) offer(cell,unsigned(std::round(stop.extra*100/step)),terminal);
+	}
+	for (;;)
+	{
+		if (frontier.empty()) return {};
+		std::pop_heap(frontier.begin(),frontier.end(),std::greater{});
+		const auto [estimate,remaining,cell] = frontier.back();
+		frontier.pop_back();
+		const auto cost = queue[unsigned(cell)];
+		if (cost!=estimate-remaining) continue;
+		if (cell==originCell) break;
+		// The same solid border as Flood protects all eight neighbours.
+		// Require both flanks on a diagonal, just like ClearSegment.
+		for (unsigned i=0;i<std::size(offset);++i)
+		{
+			const int next = cell+offset[i];
+			if (Blocked(unsigned(next),pass)) continue;
+			if (i>=4 && (Blocked(unsigned(cell+offset[i%2]),pass) ||
+				Blocked(unsigned(cell+offset[i/2]),pass))) continue;
+			offer(next,cost+(i<4 ? 100u : 141u),static_cast<unsigned char>(i+1));
+		}
+	}
+
+	// Keep only line-of-sight bends. Store the next one at the back so
+	// the driver can consume it without shifting or replanning the route.
+	float length = 0;
+	auto anchor = start;
+	const auto append = [&](Point point) {
+		length += range(anchor,point);
+		anchor = point;
+		if (bends) bends->push_back(point);
+	};
+	int cell = originCell;
+	while (visited[unsigned(cell)]!=terminal)
+	{
+		const int next = cell-offset[visited[unsigned(cell)]-1];
+		if (!ClearSegment(anchor,Position(next),pass)) append(Position(cell));
+		cell = next;
+	}
+	const Stop* end = nullptr;
+	for (const auto& stop : stops)
+		if (Index(stop.point)==cell && (!end || stop.extra<end->extra)) end = &stop;
+	if (!ClearSegment(anchor,end->point,pass)) append(Position(cell));
+	append(end->point);
+	if (bends) std::ranges::reverse(*bends);
+	return Trip{end->point,length+end->extra};
+}
+
 Vec3 NavigationGrid::RouteGoal(Point goal, int approach, unsigned pass) const
 {
 	// Construction can close the last stretch after a move order was issued.

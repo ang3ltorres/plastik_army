@@ -377,6 +377,13 @@ unsigned Multiplayer::Checksum(const Game& game)
 			add(unsigned(unit.tank->nextMine)); add(unsigned(unit.tank->glue.ticks));
 			add(unsigned(unit.tank->fuse));
 			add(unsigned(unit.tank->haul.source));
+			if (unit.tank->Worker())
+			{
+				add(unit.tank->roadVersion);
+				point(unit.tank->patrol.routeGoal);
+				add(unsigned(unit.tank->bends.size()));
+				for (auto p : unit.tank->bends) point(p);
+			}
 			if (unit.tank->Collector())
 			{
 				const auto& haul = unit.tank->haul;

@@ -132,50 +132,62 @@ bool Mission::ApproachSite(SquadMember& worker, const Construction& job, bool pr
 	const bool door = job.type==Structure::Door;
 	const float reach = door ? 11.f : HalfFootprint(job.type)+6;
 	const auto pass = WorkerAccess(Team(job.side));
-	Vec3 approach{};
-	float shortest = 1e6f;
+	std::array<NavigationGrid::Stop,12> stops;
+	unsigned count = 0;
 	constexpr float occupied = 3*Yard::maxExtent; // More than the diagonal of the map.
 	// A worker repairing the front face can soak up the next rocket.
 	// Prefer a reachable side or rear position under direct fire.
 	const auto& clue = commanders[job.side].contact;
 	const bool exposed = !preview && !Human(job.side) && (repair>=0 || job.type==Structure::Wall) &&
 		clue.ThreatensSite(ticks,job.point);
-	bool sharing = false;
-	// Prefer distinct positions along the nearest face. Keep a fallback for
-	// tight spaces where only one side is accessible.
-	for (float offset : {0.f,6.f,-6.f})
+	// End a defensive wall beside the gun's lane. A dozer parked in
+	// front of the last section can block its own tower after completion.
+	const Building* gun = nullptr;
+	if (!preview && job.type==Structure::Wall)
 	{
-		if (offset && !sharing && !exposed && shortest<occupied) break;
+		float nearest = 24;
+		for (const auto& b : buildings)
+		{
+			if (b.side!=int(job.side) || !b.Ready() || !Defense(b.type)) continue;
+			const float distance = Range(b.point,job.point);
+			if (distance<nearest) { nearest = distance; gun = &b; }
+		}
+	}
+	// Compare reachable faces and flanks in a single route search. A nearby
+	// midpoint can be on the other side of a long fence or a river.
+	for (float offset : {0.f,6.f,-6.f})
 		for (unsigned turn : {0u,2u,1u,3u})
 		{
-			if (turn%2 && job.type==Structure::Wall && job.sections>1 && shortest<occupied) continue;
 			if (door && turn%2) continue;
 			const auto outward = door ? WallGrid::Direction((job.turns+2+turn*2)%8) : Front(face+turn);
 			const auto cell = tracks.Index(job.point+outward*reach+Vec3{-outward.z,0,outward.x}*offset);
 			const auto at = tracks.Position(cell);
 			if (tracks.Blocked(unsigned(cell),pass) || Range(at,job.point)<reach-1.5f) continue;
 			if (preview) return true;
-			float distance = Range(start,at);
-			if (exposed && clue.InFiringLane(at)) distance += 60;
+			float extra = offset ? tracks.step : 0;
+			if (exposed && clue.InFiringLane(at)) extra += 60;
+			if (gun && dot(at-gun->point,Front(gun->facing))>0 &&
+				std::abs(dot(at-gun->point,Front(gun->facing+1)))<5) extra += 12;
+			// Prefer working alongside a run over parking on the next pour.
+			if (job.sections>1 && Range(at,job.Section(map,1))<reach) extra += reach;
 			for (unsigned i=job.side*teamSize;i<(job.side+1)*teamSize;++i)
 			{
 				const auto& other = roster[i];
 				if (&other==&worker || other.work!=id || other.order.repair!=repair) continue;
-				sharing = true;
-				if (Range(other.order.goal,at)<5.9f) distance += occupied;
+				if (Range(other.order.goal,at)<5.9f) { extra += occupied; break; }
 			}
-			if (distance>=shortest) continue;
-			if (!tracks.ClearSegment(start,at,pass) &&
-				tracks.Distances(tracks.Index(tracks.NearestOpen(start,pass)),pass)[unsigned(cell)]>10000) continue;
-			approach = at;
-			shortest = distance;
+			stops[count++] = {at,extra};
 		}
-	}
-	if (shortest==1e6f) return false;
+	if (preview) return false;
+	auto& tank = *worker.tank;
+	const auto route = tracks.PlanRoad(start,std::span(stops).first(count),pass,&tank.bends);
+	if (!route) return false;
 	worker.work = id;
-	worker.order = {approach};
+	worker.order = {route->goal};
 	worker.order.repair = repair;
-	worker.tank->patrol.target = start;
+	tank.patrol.target = start;
+	tank.patrol.routeGoal = route->goal;
+	tank.roadVersion = tracks.version;
 	return true;
 }
 

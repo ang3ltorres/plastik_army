@@ -933,6 +933,34 @@ static void PassAlly(Mission& mission, Marksman& unit, Vec3 feet, unsigned pass)
 	}
 }
 
+static void DriveWorker(Tank& tank, NavigationGrid& roads, Vec3 goal)
+{
+	auto& path = tank.patrol;
+	const auto from = path.position;
+	const auto pass = tank.RoutePass();
+	if (roads.Blocked(unsigned(roads.Index(from)),pass))
+	{
+		// Direct control can park inside the AI's turning allowance.
+		path.target = roads.NearestOpen(from,pass);
+		tank.roadVersion = 0;
+		return;
+	}
+	auto& bends = tank.bends;
+	if (path.routeGoal!=goal || tank.roadVersion!=roads.version ||
+		(!bends.empty() && !roads.ClearSegment(from,bends.back(),pass)))
+	{
+		path.routeGoal = goal;
+		tank.roadVersion = roads.version;
+		if (roads.Blocked(unsigned(roads.Index(goal)),pass)) goal = roads.NearestOpen(goal,pass);
+		const NavigationGrid::Stop stop{goal};
+		roads.PlanRoad(from,{&stop,1},pass,&bends);
+	}
+	// Straighten a turn as soon as the next leg is visible. An unreachable
+	// order waits for a road change instead of searching again every tick.
+	while (bends.size()>1 && roads.ClearSegment(from,bends[bends.size()-2],pass)) bends.pop_back();
+	path.target = bends.empty() ? from : bends.back();
+}
+
 void Mission::Act(int index)
 {
 	Targets targets;
@@ -965,6 +993,18 @@ void Mission::Act(int index, Targets& targets)
 	const auto kit = guard || service || member.order.Yielding() ? std::nullopt : Detour(index);
 	if (kit) detour.goal = *kit;
 	auto& order = (guard || service || kit) && !member.order.Yielding() ? detour : member.order;
+	// Another crew may have closed the path while leaving the actual work
+	// spot open. Reconsider the other faces before circling the new wall.
+	if (tank && tank->Builder() && &order==&member.order && !order.Yielding() &&
+		(member.work || order.repair>=0) && tank->roadVersion!=tracks.version &&
+		Range(feet,order.goal)>1.1f && !tracks.ClearSegment(feet,order.goal,tank->RoutePass()))
+	{
+		if (member.work)
+		{
+			if (!ApproachSite(member,projects.at(member.work),false,member.work)) AdvanceQueue(member);
+		}
+		else if (!SendToRepair(member,order.repair)) member.StopRepair();
+	}
 	// Use physical arrival, never the zero steering distance used while
 	// firing. A fighter circles at 14 m and cannot reach its orbit center.
 	if (!order.waypoints.empty() && !order.Yielding())
@@ -1205,6 +1245,7 @@ void Mission::Act(int index, Targets& targets)
 		if (tank->kind==VehicleKind::Plane) path.target = goal;
 		else if (distance < 1) path.target = feet;
 		else if (tank->Airborne()) path.target = goal;
+		else if (tank->Worker()) DriveWorker(*tank,tracks,goal);
 		else if (Range(path.target,feet) < 0.2f || goal!=path.routeGoal || !tracks.ClearSegment(feet,path.target,pass))
 		{
 			// A human driver can park closer to the wall than AI turn clearance.
