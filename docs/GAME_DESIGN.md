@@ -58,7 +58,10 @@ Click an idle Grunt, Sarge or Scorch with their usual weapon to see them acknowl
 | Shift + right click on ground | Add a stop to a march, up to eight more. Press F first for an attack-move stop |
 | F then right click | Attack-move to a point on the field or minimap. Stop to fight visible threats and carry on when the way clears. F again or Esc cancels targeting |
 | F with bulldozers | Toggle Auto-Repair for selected bulldozers |
-| Ctrl + 1 through 9 | Save the current squad. Tap the number once to recall it, twice within 400 ms to center and fit it. Larger automatic groups still cycle |
+| Ctrl + 1 through 9, Ctrl + click a squad | Save the selected units. Press or click the number again to recall it |
+| Shift + number or Shift + click a squad | Add the squad to your selection, up to 64 units |
+| Right click a squad, double tap its key | Center and fit the squad. Oversized automatic groups cycle through two pages |
+| Ctrl + right click a squad | Restore that button's default role |
 | Right click ground | Move in formation, then guard. Set one rally point for all selected factories on the field or minimap |
 | Right click enemy | Attack. Pursue moving targets and stop with a clear shot. Amber lines mark attacks. If the assigned spot is too far away to fire, the attacker closes on the visible target |
 | Right click unselected friend | Escort the moving ally with a squad or medic |
@@ -73,6 +76,12 @@ Click an idle Grunt, Sarge or Scorch with their usual weapon to see them acknowl
 Sarge on a human team waits for your orders. Other infantry engage visible enemies on their own. Sarge returns 30 seconds after death if the home HQ is standing. If his usual spot is blocked, he uses a clear HQ exit or waits until one opens. A team can field **128 units** including queued units and a reserved slot for Sarge. An order or a control group can select up to **64 units**. When Q or a unit type key matches more, press the same key again for the rest. Shift-click preserves the other selected units when the squad is full.
 
 An advance across hostile wire can break a post before the squad moves through. Shooting is limited to visible targets. If the wire runs alongside the route, troops can continue past. Select a specific wall with a normal right-click to concentrate fire there.
+
+### Squad buttons
+
+The nine buttons above the minimap count available units. A team-colored underline shows the portion selected. A gold edge marks a saved squad. Hide both panels with the minimap shortcut.
+
+For example, save your two starting soldiers as squad 3 with **Ctrl+3**. A tank you train later stays out of that group. **Ctrl + right click** on 3 to restore all tanks. The Builders and Trucks action cards still find their workers if you reuse 7 or 8. Your bindings stay with each team in a solo save and never change another player's choices on LAN.
 
 ### Planning a route
 

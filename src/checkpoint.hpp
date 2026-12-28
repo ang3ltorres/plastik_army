@@ -51,6 +51,7 @@ struct Checkpoint
 		unsigned speed{}, minimap{};
 		int building = -1, project{};
 		UnitMask selected;
+		std::array<unsigned,4> savedGroups{};
 		std::array<std::uint16_t,4*UnitMask::capacity> groups{};
 	};
 	Header info;

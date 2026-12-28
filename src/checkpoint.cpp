@@ -10,9 +10,9 @@
 
 using Header = Checkpoint::Header;
 static constexpr unsigned signature = 0x53514150; // PAQS
-static constexpr unsigned format = 3;
+static constexpr unsigned format = 4;
 static constexpr unsigned maxEvents = 1u<<20;
-static_assert(sizeof(Header)==22*4+sizeof(UnitMask)+8*Mission::teamSize);
+static_assert(sizeof(Header)==26*4+sizeof(UnitMask)+8*Mission::teamSize);
 static_assert(sizeof(SoloEvent)==44 && sizeof(Command)==sizeof(SandboxEdit));
 
 bool SoloEvent::Valid(bool debug) const
@@ -175,6 +175,10 @@ bool SaveSlot::Read()
 	if ((h.count && std::fread(data.events.data(),sizeof(SoloEvent),h.count,file.get())!=h.count) ||
 		(h.sites && std::fread(data.factories.data(),sizeof(unsigned),h.sites,file.get())!=h.sites) ||
 		h.check!=FileCheck(h,data.events,data.factories)) return false;
+	for (const auto mask : h.savedGroups)
+		if (mask & ~numberedGroups) return false;
+	for (const auto mask : h.groups)
+		if (mask & ~(numberedGroups | 128u)) return false;
 	unsigned previous = 0;
 	for (const auto& event : data.events)
 	{
@@ -196,7 +200,7 @@ bool SaveSlot::Write(const Game& game)
 		unsigned(game.session.level),unsigned(m.difficulty),unsigned(game.session.startingTeam),game.multiplayer.seed,unsigned(m.ticks),
 		unsigned(game.journal.size()),unsigned(game.factories.size()),Multiplayer::Checksum(game),0,
 		camera.center.x,camera.center.z,camera.yaw,camera.pitch,camera.zoom,game.debug.speed,unsigned(game.minimap.enabled),
-		game.selectedBuilding ? int(*game.selectedBuilding) : -1,game.selectedProject,game.Selection()};
+		game.selectedBuilding ? int(*game.selectedBuilding) : -1,game.selectedProject,game.Selection(),m.savedGroups};
 	for (unsigned i=0;i<m.roster.size();++i) h.groups[i] = std::uint16_t(m.roster[i].groups);
 	std::vector<unsigned> factories;
 	for (const auto* site : game.factories) factories.push_back(unsigned(site->building));
@@ -303,6 +307,7 @@ bool Game::Restore()
 	// UI state is local, never part of the simulated command stream.
 	// Rebind building selections by stable ID after the replay.
 	SyncControl();
+	mission.savedGroups = h.savedGroups;
 	for (unsigned i=0;i<mission.roster.size();++i)
 	{
 		auto& member = mission.roster[i];

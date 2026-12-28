@@ -74,7 +74,7 @@ static void checks(Game& game)
 	for (int i=0;i<12;++i) game.MissionStep(1.f/60);
 	assert(m.roster[0].soldier->equipped_weapon==Weapon::None);
 	assert(m.roster[0].soldier->health==11);
-	game.SelectGroup(1,false);
+	game.SelectGroup(1);
 	game.OrderAt({0,0,82});
 	auto& unit = *m.roster[1].soldier;
 	auto& other = *m.roster[2].soldier;
@@ -379,7 +379,7 @@ static void defenses(Game& game)
 	auto& worker = m.roster[4];
 	for (auto type : {Structure::Turret,Structure::Tower,Structure::Pillbox})
 	{
-		game.SelectGroup(64,false);
+		game.SelectGroup(7);
 		assert(worker.selected && game.ActionCount()==int(std::size(buildMenu)));
 		ClickBlueprint(game,type);
 		assert(game.PlacementType()==type && Cells(type)==2);
@@ -1271,7 +1271,7 @@ static void barracksControls(Game& game)
 	assert(hq.queue.empty() && !hq.production && green.plastik==2000 && game.factories.front()==&green.Site(Facility::HQ));
 	click({game.Width()/4,600});
 	for (int t=0;t<1320;++t) game.MissionStep(1.f/60);
-	game.SelectGroup(64,false);
+	game.SelectGroup(7);
 	auto& dozer = m.roster[4];
 	assert(dozer.selected && dozer.tank && dozer.tank->Builder());
 	assert(!dozer.tank->crew[0] && dozer.soldier->parked);
@@ -1338,13 +1338,13 @@ static void barracksControls(Game& game)
 	assert((!Command{Action::Cancel,int(std::size(fleet)),0}.Valid()));
 	game.MissionEvent(r);
 	assert(barracks.production==10);
-	game.SelectGroup(1,false);
+	game.SelectGroup(1);
 	FastProduce(m,0,13);
 	assert(m.roster[5].order.goal==m.tracks.Position(m.tracks.Index(rally)));
 	for (int i=0;i<6;++i) m.Recruit(0);
 	assert(barracks.queue.size()==6);
 
-	game.SelectGroup(64,false);
+	game.SelectGroup(7);
 	green.plastik=500;
 	game.CommandAction(6);
 	game.MissionEvent(r);
@@ -1922,7 +1922,7 @@ static void formation(Game& game)
 		if (i>=4) m.Deploy(0,{},p,p);
 		else m.roster[unsigned(i)].soldier->character.respawn(p);
 	}
-	game.SelectGroup(0,false);
+	game.SelectGroup(0);
 	game.OrderAt({-12,0,86});
 	game.Draw();
 	for (int tick=0;tick<6;++tick) game.MissionStep(1.f/60);
@@ -1989,9 +1989,9 @@ static void limits(Game& game)
 	FastProduce(m,0,13);
 	assert(green.strength==Mission::teamSize && !green.HasSlot());
 	const auto selected = [&] { return std::ranges::count(m.roster,true,&SquadMember::selected); };
-	game.SelectGroup(0,false);
+	game.SelectGroup(0);
 	assert(selected()==Mission::squadLimit && m.roster[0].selected && !m.roster[last].selected);
-	game.SelectGroup(0,false);
+	game.SelectGroup(0);
 	assert(selected()==Mission::teamSize-Mission::squadLimit-1 && !m.roster[0].selected && m.roster[last].selected);
 	game.OrderAt({-90,0,0});
 	assert(m.roster[last].order.commanded && !m.roster[Mission::teamSize].order.commanded);
@@ -2214,7 +2214,7 @@ int main(int argc, char** argv)
 	if (scenario.starts_with("kit") || scenario=="runners" || scenario=="melee" || scenario=="stepin" || scenario=="layers" || scenario=="knifeedge" ||
 		scenario=="pockets" || scenario=="cutwire" || scenario=="bashgate" ||
 		scenario=="closecontrols" || scenario=="meleesfx" || scenario=="disengage" || scenario=="brawl" || scenario=="meleerigs" ||
-		scenario=="fogcombat" || scenario=="interdict" || scenario=="firelane" || scenario=="armoredcolumn" || scenario=="muster" || scenario=="closein" || scenario=="waypoints" || scenario=="flightplan" || scenario=="advance" || scenario=="breachhead" || scenario=="siegecrew" || scenario=="march" || scenario=="garrison" || scenario=="fieldworks" || scenario=="squads") session.level = Battlefield::Range;
+		scenario=="fogcombat" || scenario=="interdict" || scenario=="firelane" || scenario=="armoredcolumn" || scenario=="muster" || scenario=="squadbuttons" || scenario=="closein" || scenario=="waypoints" || scenario=="flightplan" || scenario=="advance" || scenario=="breachhead" || scenario=="siegecrew" || scenario=="march" || scenario=="garrison" || scenario=="fieldworks" || scenario=="squads") session.level = Battlefield::Range;
 	if (scenario=="hose" || scenario=="range")
 	{
 		session.level = Battlefield::Hill;
@@ -2289,7 +2289,7 @@ int main(int argc, char** argv)
 		// Keep combat away from the route so casualties cannot mask a blockage.
 		for (unsigned i=Mission::teamSize; i<m.roster.size(); ++i)
 			m.roster[i].order = {m.roster[i].Position()};
-		game.SelectGroup(1,false);
+		game.SelectGroup(1);
 		for (int i=1; i<=2; ++i)
 			m.roster[unsigned(i)].soldier->character.respawn({-20,0,90+float(i)*2});
 		game.OrderAt({16,0,94});
@@ -2321,7 +2321,7 @@ int main(int argc, char** argv)
 		blocker.selected = false;
 		m.ClearLane(1,{1,0,0});
 		assert(blocker.order.yieldUntil>m.ticks);
-		game.SelectGroup(2,false);
+		game.SelectGroup(2);
 		game.OrderAt({-36,0,0});
 		assert(!blocker.order.yieldUntil);
 		std::puts("squad passage, tank return, infantry yield, selection and command priority passed");
@@ -2363,13 +2363,13 @@ int main(int argc, char** argv)
 				m.Purchase(0,VehicleKind::Bulldozer,army.sites[3].rally);
 			else if (!army.sites[0].built)
 			{
-				game.SelectGroup(64,false);
+				game.SelectGroup(7);
 				m.Build(0,{-10,0,118},Structure::Barracks);
 			}
 			else
 			{
 				if (army.strength<18 && !army.sites[0].production) m.Recruit(0);
-				game.SelectGroup(1,false);
+				game.SelectGroup(1);
 				for (unsigned side : {2u,3u,1u})
 				{
 					const auto& hq = m.armies[side].Headquarters();

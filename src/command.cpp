@@ -3,6 +3,7 @@
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <cmath>
+#include <string_view>
 
 using simplegl::Vec2;
 using simplegl::Vec3;
@@ -200,40 +201,6 @@ int Game::SelectedOperator() const
 	return id;
 }
 
-void Game::SelectGroup(unsigned group, bool save)
-{
-	auto team = std::span(mission.roster).subspan(unsigned(First()),Mission::teamSize);
-	if (save)
-	{
-		for (auto& u : team)
-		{
-			if (u.selected) u.groups |= group;
-			else u.groups &= ~group;
-		}
-		mission.Notify("Group saved");
-		return;
-	}
-
-	ClearBuildingSelection();
-	placement = Placement::None;
-	// Q and the automatic type groups can cover more than one squad.
-	// Press the key again to select the remainder in stable roster order.
-	UnitMask current, first, rest;
-	int count = 0;
-	for (unsigned i=0;i<team.size();++i)
-	{
-		const auto& u = team[i];
-		if (u.selected) current.Add(i);
-		if (!u.Alive() || u.Passenger()) continue;
-		if (group ? !(u.groups & group) : u.tank ? !u.tank->Combat() : u.Actor().rank==Rank::Radio) continue;
-		(count++<Mission::squadLimit ? first : rest).Add(i);
-	}
-	const bool second = rest && current==first;
-	const auto chosen = second ? rest : first;
-	for (unsigned i=0;i<team.size();++i) team[i].selected = chosen.Contains(i);
-	if (rest) mission.Notify(second ? "Squad 2 of 2   /   Press again to switch" : "Squad 1 of 2   /   Press again to switch");
-}
-
 // Ctrl-click selects by role in the viewport. Keep the clicked member
 // even if its roster index is beyond a full squad of lower slots.
 void Game::SelectType(int exemplar, bool extend)
@@ -261,7 +228,7 @@ void Game::SelectType(int exemplar, bool extend)
 		if (!unit.Alive() || unit.Passenger() || unit.selected || bool(source.tank)!=bool(unit.tank)) continue;
 		if (source.tank ? source.tank->kind!=unit.tank->kind : source.Actor().rank!=unit.Actor().rank) continue;
 		const auto at = strategy.Project(unit.Position(),width);
-		if (at.x<0 || at.x>=width || at.y<57 || at.y>=536 || (ChartVisible() && Minimap::Contains(at))) continue;
+		if (at.x<0 || at.x>=width || at.y<57 || at.y>=536 || (ChartVisible() && Minimap::Contains(at)) || GroupAt(at)) continue;
 		include(unit);
 	}
 	if (full) mission.Notify("Squad full   /   64 units");
@@ -650,8 +617,8 @@ void Game::ChooseTactic(Tactic tactic)
 		break;
 	case Tactic::Possess: ToggleControl(); break;
 	case Tactic::Builders: CommandAction(10); break;
-	case Tactic::Army: SelectGroup(0,false); break;
-	case Tactic::Trucks: SelectGroup(256,false); break;
+	case Tactic::Army: SelectGroup(0); break;
+	case Tactic::Trucks: SelectGroup(8,GroupAction::Automatic); break;
 	}
 }
 
@@ -685,7 +652,7 @@ void Game::CommandAction(int button)
 	case 18: placement = Placement::Radar; break;
 	case 19: placement = Placement::WirePost; break;
 	case 10:
-		SelectGroup(64,false);
+		SelectGroup(7,GroupAction::Automatic);
 		if (!mission.armies[mission.Side()].builders) mission.Notify("Select HQ and train a bulldozer");
 		break;
 	}
@@ -736,7 +703,7 @@ void Game::SwitchTeam(unsigned side)
 	}
 	m.SetParticipants(observe ? 0u : 1u<<side);
 	if (!m.Human(previous)) m.commanders[previous].nextThink = m.ticks;
-	if (!observe) SelectGroup(1,false);
+	if (!observe) SelectGroup(1);
 	m.Notify(observe ? "All teams under AI control" : std::string("Commanding ")+teamNames[side]);
 }
 
@@ -748,6 +715,28 @@ bool Game::MissionEvent(const SDL_Event& event)
 	const auto code = key ? event.key.scancode : SDL_SCANCODE_UNKNOWN;
 	if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED || code == SDL_SCANCODE_F11)
 		return false;
+	if (event.type==SDL_EVENT_WINDOW_MOVED || event.type==SDL_EVENT_WINDOW_RESIZED ||
+		event.type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED)
+	{
+		// A fullscreen change can move a stationary pointer across the HUD
+		// without a motion event. SDL's cached X11 position can still be
+		// relative to the old window until the pointer moves again.
+		int w,h;
+		if (!SDL_GetWindowRelativeMouseMode(window) && SDL_GetWindowSize(window,&w,&h) && h>0)
+		{
+			float x,y;
+			int sx,sy;
+			if (std::string_view(SDL_GetCurrentVideoDriver())=="x11" && SDL_GetWindowPosition(window,&sx,&sy))
+			{
+				SDL_GetGlobalMouseState(&x,&y);
+				x -= float(sx);
+				y -= float(sy);
+			}
+			else SDL_GetMouseState(&x,&y);
+			mouse = {x*640/float(h),y*640/float(h)};
+		}
+		return true;
+	}
 	if (DebugAllowed() && !m.Finished() && code>=SDL_SCANCODE_F1 && code<=SDL_SCANCODE_F5)
 	{
 		const unsigned side = unsigned(code-SDL_SCANCODE_F1);
@@ -857,19 +846,10 @@ bool Game::MissionEvent(const SDL_Event& event)
 	const auto mods = key ? event.key.mod : SDL_GetModState();
 	if (code>=SDL_SCANCODE_1 && code<=SDL_SCANCODE_9)
 	{
-		const unsigned group = 1u << unsigned(code-SDL_SCANCODE_1+(code>=SDL_SCANCODE_8)); // Skip Sarge.
-		const bool save = mods & SDL_KMOD_CTRL;
-		const auto now = SDL_GetTicks();
-		const bool twice = !save && recalledGroup==group && now<=recallUntil;
-		const auto previous = twice ? Selection() : UnitMask{};
-		SelectGroup(group,save);
-		// Oversized automatic groups still page on a second press.
-		if (twice && previous && previous==Selection()) FocusSelection();
-		recalledGroup = save || twice ? 0 : group;
-		recallUntil = now+400;
+		GroupShortcut(1+unsigned(code-SDL_SCANCODE_1),mods);
 		return true;
 	}
-	if (click || key) recalledGroup = 0;
+	if (key) recalledGroup = 0;
 	switch (code)
 	{
 	case SDL_SCANCODE_DELETE:
@@ -937,7 +917,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 		m.Notify("Train a radio operator at HQ 3");
 		break;
 	}
-	case SDL_SCANCODE_Q: SelectGroup(0,false); break;
+	case SDL_SCANCODE_Q: SelectGroup(0); break;
 	case SDL_SCANCODE_HOME: strategy = {}; strategy.field = &map.yard.field; strategy.Clamp(); dragging = false; break;
 	case SDL_SCANCODE_SPACE: FocusSelection(); break;
 	case SDL_SCANCODE_R:
@@ -988,6 +968,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 	{
 		mouse = {event.wheel.mouse_x*Width()/float(w),event.wheel.mouse_y*640/float(h)};
 		const float steps = event.wheel.direction==SDL_MOUSEWHEEL_FLIPPED ? -event.wheel.y : event.wheel.y;
+		if (GroupAt(mouse)) return true;
 		if (ChartVisible() && Minimap::Contains(mouse))
 		{
 			ChartPan(mouse);
@@ -1004,8 +985,18 @@ bool Game::MissionEvent(const SDL_Event& event)
 		if (!click && event.button.button==SDL_BUTTON_LEFT) minimap.dragging = false;
 		return true;
 	}
-	if (click && ChartVisible() && !dragging && strategy.drag==Drag::None &&
-		!strategy.rightDown && Minimap::Contains(cursor))
+	const bool press = click && !dragging && strategy.drag==Drag::None && !strategy.rightDown;
+	if (press && (event.button.button==SDL_BUTTON_LEFT || event.button.button==SDL_BUTTON_RIGHT))
+	{
+		if (const auto number = GroupAt(cursor))
+		{
+			mouse = cursor;
+			GroupShortcut(number,mods,event.button.button==SDL_BUTTON_RIGHT);
+			return true;
+		}
+	}
+	if (click) recalledGroup = 0;
+	if (press && ChartVisible() && Minimap::Contains(cursor))
 	{
 		mouse = cursor;
 		if (event.button.button==SDL_BUTTON_LEFT)

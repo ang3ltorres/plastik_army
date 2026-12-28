@@ -130,7 +130,7 @@ Mission::Mission(Map& world, unsigned count) :
 		}
 		unit.heading = std::atan2(Front(map.Facing(side,0)).x,Front(map.Facing(side,0)).z);
 		member.order.goal = member.Position();
-		member.groups = slot==0 ? 128u : slot <= 2 ? 1u : 2u;
+		member.groups = member.automaticGroup = slot==0 ? 128u : slot <= 2 ? 1u : 2u;
 		member.selected = !side && member.enlisted && unit.rank!=Rank::Sarge;
 	}
 	// All sides get one piloted truck, so the economy is working at launch.
@@ -1402,7 +1402,7 @@ void Mission::Tick(float dt)
 				unit.ResetAt(*point,double(ticks)/60);
 				unit.parked = false;
 				captain.enlisted = true;
-				captain.groups = 128;
+				captain.groups = captain.automaticGroup = 128;
 				captain.order = {*point};
 				++force.strength;
 				if (side==Side()) Notify("Sarge is back at HQ");
@@ -1586,7 +1586,7 @@ SquadMember* Mission::Deploy(unsigned side, Recruitment order, Vec3 point, Vec3 
 	unit.brain = {};
 	unit.animation.phase_offset = double(free-roster.begin())*1.367;
 	unit.heading = std::atan2(Front(map.Facing(side,0)).x,Front(map.Facing(side,0)).z);
-	member.groups = order.rank==Rank::Radio ? 0u : 2u;
+	unsigned group = order.rank==Rank::Radio ? 0u : 2u;
 	member.refillUntil = 0;
 	if (order.vehicle)
 	{
@@ -1595,22 +1595,25 @@ SquadMember* Mission::Deploy(unsigned side, Recruitment order, Vec3 point, Vec3 
 		// Remote vehicles use a roster slot for orders, without a dismountable driver.
 		if (vehicle.Remote()) { member.tank = &vehicle; Park(unit); }
 		else SetCrew(member,&vehicle);
-		const int group = vehicle.Medic() ? 9 : vehicle.Collector() ? 8 :
-			kind==VehicleKind::Halftrack || vehicle.Robot() ? 4 : 3+int(kind);
-		// Bit seven is Sarge's dedicated shortcut.
-		member.groups = 1u << (group>=8 ? group : group-1);
+		group = vehicle.Medic() ? 9 : vehicle.Collector() ? 8 :
+			kind==VehicleKind::Halftrack || vehicle.Robot() ? 4 : 3+unsigned(kind);
 		member.order = {rally};
 		if (vehicle.Builder()) ++force.builders;
 		else if (vehicle.Combat()) ++force.purchases;
-		if (unsigned(side)==Side()) Notify(std::string(vehicle.spec.name)+" ready   /   Group "+std::to_string(group));
 	}
 	else
 	{
 		unit.parked = false;
 		member.order = {rally};
-		if (unsigned(side)==Side() && order.rank!=Rank::Paratrooper)
-			Notify(order.rank==Rank::Radio ? "Radio operator ready   /   Z to select" :
-				std::string(order.Name())+" ready   /   Group 2");
+	}
+	member.automaticGroup = GroupBit(group);
+	member.groups = member.automaticGroup & ~savedGroups[side];
+	if (side==Side() && order.rank!=Rank::Paratrooper)
+	{
+		auto message = std::string(order.Name())+" ready";
+		if (member.groups) message += "   /   Group "+std::to_string(group);
+		else if (order.rank==Rank::Radio) message += "   /   Z to select";
+		Notify(message);
 	}
 	member.enlisted = true;
 	++force.strength;

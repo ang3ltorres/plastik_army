@@ -17,7 +17,7 @@ static void Commands(Game& game)
 	const auto forward = Front(game.map.Facing(m.Side(),0));
 	const auto right = Front(game.map.Facing(m.Side(),1));
 	const auto construct = [&](Structure type, Action action=Action::Build) {
-		game.SelectGroup(64,false);
+		game.SelectGroup(7);
 		for (float z : {12.f,20.f,4.f,-20.f})
 			for (float x : {-12.f,12.f,-8.f,8.f})
 			{
@@ -83,7 +83,7 @@ static void Commands(Game& game)
 		assert(m.projects.size()==4 && !m.roster[unsigned(first+4)].work);
 		if (!leader)
 		{
-			game.SelectGroup(64,false);
+			game.SelectGroup(7);
 			for (const auto& [id,job] : m.projects)
 				if (job.side==m.Side()) game.Submit({Action::Assist,id});
 			construct(Structure::Wall,Action::QueueBuild);
@@ -175,7 +175,7 @@ static void Commands(Game& game)
 		{
 			// Queue a diagonal behind the defense under construction. In
 			// the four home frames this exercises all signed drag deltas.
-			game.SelectGroup(64,false);
+			game.SelectGroup(7);
 			const auto delta = (right+forward)*2;
 			for (float x : {24.f,-24.f,32.f,-32.f})
 			{
@@ -204,7 +204,7 @@ static void Commands(Game& game)
 		assert(wall!=m.buildings.end());
 		if (leader)
 		{
-			game.SelectGroup(64,false);
+			game.SelectGroup(7);
 			assert(m.Build(int(m.Side()),wall->point,Structure::Door,true));
 			game.Submit({Action::Build,int(Structure::Door),0,0,wall->point.x,wall->point.z});
 		}
@@ -259,7 +259,7 @@ static void Commands(Game& game)
 		assert(m.armies[m.Side()].strength==6 && m.armies[m.Side()].delivered>0);
 		if (leader)
 		{
-			game.SelectGroup(1,false);
+			game.SelectGroup(1);
 			game.OrderAt(home+forward*48);
 		}
 		break;
@@ -687,14 +687,14 @@ int main(int argc,char** argv)
 					game.Submit({Action::Train,int(VehicleKind::Bulldozer),int(m.armies[2].Headquarters().building)});
 				if (m.localSlot==2 && m.ticks==1500)
 				{
-					game.SelectGroup(64,false);
+					game.SelectGroup(7);
 					const auto point = game.map.Home(2)+Front(game.map.Facing(2,0))*20;
 					assert(m.Build(2,point,Structure::Radar,true));
 					game.Submit({Action::Build,int(Structure::Radar),0,0,point.x,point.z});
 				}
 				if (m.localSlot==2 && m.ticks==1690)
 				{
-					game.SelectGroup(64,false);
+					game.SelectGroup(7);
 					const auto at = game.map.Home(2)+Front(game.map.Facing(2,0))*28;
 					const auto start = Snap(at,Structure::WirePost);
 					const auto delta = Front(game.map.Facing(2,1))*16;
@@ -704,7 +704,7 @@ int main(int argc,char** argv)
 				}
 				if (m.ticks==120 && m.localSlot<4)
 				{
-					game.SelectGroup(1,false);
+					game.SelectGroup(1);
 					if (m.Side()==1)
 						for (auto i : probes) m.roster[Mission::teamSize+i].selected = true;
 					game.OrderAt(game.map.Home(m.Side())*.6f);

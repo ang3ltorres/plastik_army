@@ -69,7 +69,7 @@ Use the gameplay checks below for queue cancellation, damage, interrupted constr
 
 ## Simulation
 
-The `all` run covers 182 cases. The harness links a replacement main against the actual game objects in a Unix Makefiles build. It requires a working OpenGL ES display. On a headless Debian desktop the following commands use Mesa and Xvfb. Assertions stay enabled in the harness for Release runs too.
+The `all` run covers 183 cases. The harness links a replacement main against the actual game objects in a Unix Makefiles build. It requires a working OpenGL ES display. On a headless Debian desktop the following commands use Mesa and Xvfb. Assertions stay enabled in the harness for Release runs too.
 
 ```sh
 export SDL_VIDEO_DRIVER=x11 LP_NUM_THREADS=2
@@ -141,6 +141,7 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | crew, shop, manual, sights, defenses, arsenal | Deployment, boarding, sight alignment, automatic and manual defenses, weapons and flight |
 | debrief | Eight hours of graph samples, an early defeat, tab clicks, inspection, rematch, return to briefing, disconnect and exit |
 | closein | A short-range attacker closes the last gap at a barracks, a double line of tanks keeps firing and the rear infantry pass it to engage a moving target |
+| squadbuttons | Combine two groups via the minimap panel. Assign a worker shortcut to fighters, select trucks from the action card, restore defaults, replace a casualty in the same slot and hit the selection cap. Check that spectator and placement hide the panel |
 | muster | Ctrl-click an on-screen role, extend across vehicles, preserve an overflow selection, double-tap a squad to frame it and cycle a larger group |
 | ranks, armoredcolumn | Verify unique open footprints on 480 mixed-squad orders per map, bring a 32-tank and 32-jeep column to rest on Test Range and redirect a helicopter from the rim |
 | formation, pursuit, traffic, limits, full | Shared routing, moving focus, blocked lanes, roster reservations and simultaneous losses across 512 slots |

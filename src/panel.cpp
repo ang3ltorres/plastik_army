@@ -709,6 +709,7 @@ void Game::DrawPanel(const DrawContext& context)
 			outline(x,y,w,h,lime);
 		}
 		if (ChartVisible() && !dragging) DrawMinimap(driver!=units.end(),radar,route);
+		if (ShowGroups()) DrawGroups();
 		if (const auto refund = SelectedMelt())
 		{
 			const auto [x,y,w,h] = MeltButton();
@@ -776,12 +777,12 @@ void Game::DrawPanel(const DrawContext& context)
 				std::snprintf(buf,sizeof buf,"%d selected   /   %zu stops   /   Shift right click to add   /   H stop",
 					selected,route->waypoints.size()+1);
 			else if (selected==1)
-				std::snprintf(buf,sizeof buf,"Ctrl click same type   /   Ctrl 1-6 save   /   Tap twice to focus   /   Shift queue");
+				std::snprintf(buf,sizeof buf,"Ctrl click same type   /   Ctrl 1-9 save   /   Tap twice to focus   /   Shift queue");
 			else if (fighters>Mission::squadLimit)
-				std::snprintf(buf,sizeof buf,"Squad %d/%d   /   Q cycle   /   1-6 groups   /   7 build   /   8 trucks   /   C Sarge   /   Right click order",
+				std::snprintf(buf,sizeof buf,"Squad %d/%d   /   Q cycle   /   1-9 squads   /   Shift add   /   C Sarge   /   Right click order",
 					selected,Mission::squadLimit);
 			else
-				std::snprintf(buf,sizeof buf,"%d selected   /   Q army   /   1-6 squads   /   C Sarge   /   Right click move   /   Shift queue",
+				std::snprintf(buf,sizeof buf,"%d selected   /   Q army   /   1-9 squads   /   C Sarge   /   Right click move   /   Shift queue",
 					selected);
 			const int hovered = m.Builder(m.Side()) ? PickAction(int(std::size(buildMenu)),mouse,width) : -1;
 			if (hovered>=0 && buildMenu[hovered].type)
@@ -989,7 +990,10 @@ void Game::DrawPanel(const DrawContext& context)
 				const Color color = armed || card.tactic==Tactic::Possess ? lime : gold;
 				rect(x+3,566,w-6,69,armed ? Color{37,85,69} : hover ? Color{63,89,99} : Color{34,54,63});
 				rect(x+3,566,w-6,3,color);
-				text(x+w/2,576,card.title);
+				const auto saved = m.savedGroups[m.Side()];
+				const auto caption = card.tactic==Tactic::Builders && (saved & GroupBit(7)) ? "Builders" :
+					card.tactic==Tactic::Trucks && (saved & GroupBit(8)) ? "Trucks" : card.title;
+				text(x+w/2,576,caption);
 				text(x+w/2,603,armed ? "Pick target" : card.hint,color);
 			}
 		}

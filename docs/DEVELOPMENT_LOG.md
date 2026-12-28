@@ -1166,3 +1166,11 @@ Ran matched four-AI missions from the camera-independent mission loop with a res
 Twenty games ended sooner, four took longer and nine reached the cutoff on both builds. Range remains the hardest map to finish. These counts measure autonomous pacing with finite supplies and ordinary fog. Human opposition and real-network latency need separate playtests.
 
 Confirmed the 182 muted mission checks and all five loopback exercises on protocol `0x434e5153`. The AI matches with takeover finished in 77,309 and 135,425 ticks. `siegecrew` covers a tank intercept, tower bombardment, two fence angles and team takeover. `breachhead` also verifies that a closer depot does not distract the rifle escort.
+
+## 2026-12-28 · Squad controls
+
+The original PC manual describes four clickable squads. Added a compact panel for all nine existing shortcuts. Its numbers and the keyboard share one action. Default groups page through a large army. Shift merges selections up to 64. A saved squad no longer silently acquires recruits. A released slot loses its assignments. Ctrl + right click restores the role including new arrivals. The command code and fixtures now name actual hotkeys instead of internal bits. Quick save format 4 records which keys are manual per team.
+
+Ran 183 muted cases including mouse, keyboard, casualty, panel visibility, solo saves and group overflow. A Gray Hose X11 test saved, added a truck, restored the role, loaded and focused the saved group. The first F11 capture showed a stale tooltip after the window moved under a stationary cursor. Window changes now refresh HUD coordinates. The second run tracked the building under the pointer immediately.
+
+The first LAN rerun was interrupted at the crew stage. A fresh complete five-exercise sequence passed with the same takeover checksums. Squad bindings have no wire fields. A player command sends only the chosen members.

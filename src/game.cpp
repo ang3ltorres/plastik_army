@@ -41,7 +41,7 @@ Game::Game(GameSession& host) :
 	if (host.slot || mission.Side())
 	{
 		for (auto& unit : mission.roster) unit.selected = false;
-		SelectGroup(1,false);
+		SelectGroup(1);
 	}
 	debrief.Record(mission);
 	strategy.extent = map.yard.extent;

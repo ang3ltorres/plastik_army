@@ -155,12 +155,12 @@ static void Populate(Game& game, std::string_view scene)
 		if (!mission.Deploy(0,{.vehicle=VehicleKind::Bulldozer},point,point))
 			throw std::runtime_error("benchmark builder deployment failed");
 		mission.armies[0].plastik = 2000;
-		game.SelectGroup(64,false);
+		game.SelectGroup(7);
 		game.placement = Game::Placement::Wall;
 		game.wallStart = Snap({-146,0,-70},Structure::Wall);
 		game.mouse = game.Project(game.map.yard.Surface({146,0,70}));
 	}
-	if (scene=="orders" || scene=="redirect") game.SelectGroup(0,false);
+	if (scene=="orders" || scene=="redirect") game.SelectGroup(0);
 	if (scene=="fort")
 	{
 		game.strategy.targetZoom = game.strategy.zoom = 52;

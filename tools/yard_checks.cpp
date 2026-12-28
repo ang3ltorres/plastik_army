@@ -28,7 +28,7 @@ static SquadMember& TrainBuilder(Game& game)
 	game.factories = {&game.mission.armies[0].Site(Facility::HQ)};
 	game.Train({VehicleKind::Bulldozer});
 	Step(game,60*Recruitment{VehicleKind::Bulldozer}.Seconds()+Passage::vehicle);
-	game.SelectGroup(64,false);
+	game.SelectGroup(7);
 	auto* worker = game.mission.Builder(0);
 	assert(worker);
 	return *worker;
@@ -41,7 +41,7 @@ static void Pursuit(Game& game)
 	auto& target = m.roster[Mission::teamSize+1];
 	unit.soldier->character.respawn({-12,0,93});
 	target.soldier->character.respawn({12,0,93});
-	game.SelectGroup(1,false);
+	game.SelectGroup(1);
 	game.OrderAt(target.Position(),Mission::teamSize+1);
 	m.Act(1);
 	assert(unit.order.focus==Mission::teamSize+1 && unit.soldier->brain.velocity==Vec3{});
@@ -92,7 +92,7 @@ static void Conquest(Game& game, bool mutual)
 		e.type = SDL_EVENT_MOUSE_BUTTON_UP;
 		game.MissionEvent(e);
 	};
-	game.SelectGroup(1,false);
+	game.SelectGroup(1);
 	const auto enemy = m.armies[2].Headquarters().building;
 	const auto old = game.strategy.center;
 	click(2,SDL_BUTTON_LEFT);
@@ -217,7 +217,7 @@ static void Chart(Game& game)
 	Spotter scout(m,0,m.map.Home(1));
 	command(m.buildings[target].point);
 	assert(m.roster[1].order.structure==int(target));
-	game.SelectGroup(256,false);
+	game.SelectGroup(8);
 	const auto& site = game.map.yard.resources.front();
 	command(site.shape.center);
 	assert(m.roster[3].tank->haul.assigned==1);
@@ -686,7 +686,7 @@ static void Doors(Game& game)
 
 	// A destroyed support releases all three reservations. Only the upgrade
 	// is refunded. The missing wall itself must become recoverable PLASTIK.
-	game.SelectGroup(64,false);
+	game.SelectGroup(7);
 	const int remaining = budget;
 	assert(m.Build(0,{14,0,98},Structure::Door,false));
 	m.DamageBuilding(before+7,100);
@@ -881,7 +881,7 @@ static void Tents(Game& game)
 	m.roster[3].tank->haul.automatic = false;
 	const Vec3 site{-6,0,106}, clinic{12,0,108}, yard{-16,0,94};
 	m.Deploy(0,{VehicleKind::Bulldozer},yard,yard);
-	game.SelectGroup(64,false);
+	game.SelectGroup(7);
 	game.strategy.center = {0,0,106};
 	game.strategy.zoom = game.strategy.targetZoom = 48;
 	game.strategy.Clamp();
@@ -1168,7 +1168,7 @@ static void OpenGrid(Game& game)
 	m.roster[3].tank->haul.automatic = false;
 	const Vec3 yard{-16,0,100}, site{-10,0,90};
 	m.Deploy(0,{VehicleKind::Bulldozer},yard,yard);
-	game.SelectGroup(64,false);
+	game.SelectGroup(7);
 	game.strategy.center = site;
 	game.strategy.zoom = game.strategy.targetZoom = 48;
 	game.strategy.Clamp();
@@ -1224,7 +1224,7 @@ static void Builders(Game& game)
 	auto& force = m.armies[0];
 	m.roster[3].tank->haul.automatic = false;
 	for (float x : {-16.f,16.f}) m.Deploy(0,{VehicleKind::Bulldozer},{x,0,90},{x,0,90});
-	game.SelectGroup(64,false);
+	game.SelectGroup(7);
 	auto& first = m.roster[4];
 	auto& second = m.roster[5];
 	assert(first.selected && second.selected);
@@ -1267,7 +1267,7 @@ static void Builders(Game& game)
 	Step(game,30);
 	const int paused = m.projects.at(id).progress;
 	assert(paused==together+120*m.projects.at(id).MaxHealth());
-	game.SelectGroup(64,false);
+	game.SelectGroup(7);
 	game.Submit({Action::Hold});
 	Step(game,60);
 	assert(m.projects.at(id).progress==paused && !first.work && !second.work);
@@ -1316,7 +1316,7 @@ static void Builders(Game& game)
 	assert(force.plastik==75 && std::ranges::any_of(m.buildings,[](const Building& b) {
 		return b.Ready() && b.type==Structure::Wall;
 	}));
-	game.SelectGroup(64,false);
+	game.SelectGroup(7);
 	game.Submit({Action::Hold});
 	assert(!first.work && !second.work);
 	m.Construct(0,Structure::Wall,{6,0,106});
@@ -1341,7 +1341,7 @@ static void AutoRepair(Game& game)
 	auto& a = m.roster[4];
 	auto& b = m.roster[5];
 	auto& plant = m.buildings[id];
-	game.SelectGroup(64,false);
+	game.SelectGroup(7);
 	game.strategy.center = center;
 	game.strategy.zoom = game.strategy.targetZoom = 49;
 	game.strategy.Clamp();
@@ -1447,7 +1447,7 @@ static void AutoBuild(Game& game)
 	m.roster[3].tank->haul.automatic = false;
 	const Vec3 start{-14,0,90};
 	m.Deploy(0,{VehicleKind::Bulldozer},start,start);
-	game.SelectGroup(64,false);
+	game.SelectGroup(7);
 	auto& worker = m.roster[4];
 	auto wall = [&](Vec3 point,bool append=false) {
 		assert(m.Build(0,point,Structure::Wall,false,{},0,1,append));
@@ -1521,7 +1521,7 @@ static void Clearance(Game& game)
 	m.Deploy(0,{VehicleKind::Jeep},parked,parked);
 	stand(sarge,{-17,0,104});
 	stand(grunt,{-16,0,106});
-	game.SelectGroup(64,false);
+	game.SelectGroup(7);
 	game.strategy.center = site;
 	game.strategy.zoom = game.strategy.targetZoom = 54;
 	game.strategy.Clamp();
@@ -1604,7 +1604,7 @@ static void Clearance(Game& game)
 	// dozer also overlaps the edge and must clear it without joining in.
 	m.Deploy(0,{VehicleKind::Bulldozer},later,later);
 	m.Deploy(0,{VehicleKind::Bulldozer},{28,0,102},{28,0,102});
-	game.SelectGroup(64,false);
+	game.SelectGroup(7);
 	const Vec3 edge = later+Vec3{4,0,0};
 	m.Deploy(0,{VehicleKind::Bulldozer},edge,edge);
 	auto& idle = m.roster[9];
@@ -1634,7 +1634,7 @@ static void Factories(Game& game)
 	m.RefreshRoutes();
 	auto& first = army.Site(Facility::Barracks);
 	m.Deploy(0,{VehicleKind::Bulldozer},start,start);
-	game.SelectGroup(64,false);
+	game.SelectGroup(7);
 	assert(m.Build(0,point,Structure::Barracks,true,{},2));
 	assert(!m.CanBuild(0,{-10,0,154},Structure::Barracks));
 	for (auto& toy : m.map.yard.resources)
@@ -1911,7 +1911,7 @@ static void Exits(Game& game)
 
 	// One drag can reserve a continuous 20-cell wall.
 	m.Deploy(0,{VehicleKind::Bulldozer},{-30,0,76},{-30,0,76});
-	game.SelectGroup(64,false);
+	game.SelectGroup(7);
 	game.wallStart = Vec3{-38,0,90};
 	const auto line = game.WallPlan({38,0,90});
 	assert(line.sections==20);
@@ -1926,7 +1926,7 @@ static void Foundations(Game& game)
 	auto& force = m.armies[0];
 	const Vec3 start{-16,0,90}, site{-14,0,106};
 	m.Deploy(0,{VehicleKind::Bulldozer},start,start);
-	game.SelectGroup(64,false);
+	game.SelectGroup(7);
 	auto& worker = m.roster[4];
 	auto work = [&](int ticks) {
 		worker.tank->patrol.position = worker.order.goal;
@@ -2254,7 +2254,7 @@ static void Salvage(Game& game)
 	const auto pile = map.deposits[0];
 	map.Shatter(pile.origin,Team::Tan,Structure::Barracks,0,Cost(Structure::Barracks));
 	Step(game,Remains::freeze-2);
-	game.SelectGroup(256,false);
+	game.SelectGroup(8);
 	game.OrderAt(pile.origin);
 	assert(truck.haul.assigned==pile.scrapId);
 	Step(game,2);
@@ -2321,7 +2321,7 @@ static void OrderLines(Game& game)
 	auto& m = game.mission;
 	auto& driver = m.roster[3];
 	const auto& haul = driver.tank->haul;
-	game.SelectGroup(256,false);
+	game.SelectGroup(8);
 	const auto toy = std::ranges::find_if(m.map.yard.resources,[](const auto& site) {
 		return site.point.x==-14 && site.point.z==160;
 	});
@@ -2830,7 +2830,7 @@ static void Extraction(Game& game)
 	const int shared = piles.back().scrapId;
 	m.Dispatch(0,8,shared,-1);
 	Step(game,3*rate);
-	game.SelectGroup(256,false);
+	game.SelectGroup(8);
 	game.Submit({Action::Hold});
 	Step(game,30);
 	assert(truck.cargo==15 && m.Stock(shared).amount==17);
@@ -3548,7 +3548,7 @@ static void Depots(Game& game)
 	const auto home = m.buildings[hq].point;
 	const auto depot = m.buildings[0].point;
 	truck.cargo = 15;
-	game.SelectGroup(256,false);
+	game.SelectGroup(8);
 	game.OrderAt(home);
 	assert(truck.haul.stop<0 && truck.haul.automatic);
 	game.Submit({Action::Haul,0,int(hq)});
@@ -3993,7 +3993,7 @@ static void SoldierClips(Game& game)
 	sarge.character.respawn(point);
 	game.strategy.center = point;
 	game.strategy.zoom = game.strategy.targetZoom = 45;
-	game.SelectGroup(0,false);
+	game.SelectGroup(0);
 	assert(sarge.animation.replyAt<0);
 	m.ticks = 60;
 	ClickAt(game,point);
@@ -5157,7 +5157,7 @@ static void Medic(Game& game)
 	m.Assist(jeep);
 	assert(hq.health==hq.MaxHealth()-7 && !jeep.aidUntil);
 	balance.Check(m);
-	game.SelectGroup(512,false);
+	game.SelectGroup(9);
 	assert(u.selected);
 	game.ToggleControl();
 	assert(game.vehicle==&jeep && !game.HasGunControl());
@@ -5170,10 +5170,10 @@ static void Medic(Game& game)
 	u.order = {u.Position()};
 	m.roster[3].order = {truck.patrol.position};
 	truck.haul.automatic = false;
-	game.SelectGroup(512,false);
+	game.SelectGroup(9);
 	game.Submit({Action::Escort,3});
 	assert(u.order.escort==3 && !m.Escort(0,16,Mission::teamSize));
-	game.SelectGroup(256,false);
+	game.SelectGroup(8);
 	game.OrderAt({-18,0,90});
 	Step(game,600);
 	assert(u.order.escort==3 && u.Position().x<0 && truck.armor==truck.spec.armor);
@@ -5278,7 +5278,7 @@ static void Mines(Game& game)
 	auto& force = m.armies[0];
 	const Vec3 start{0,0,92};
 	m.Deploy(0,{VehicleKind::Jeep},start,start);
-	game.SelectGroup(8,false);
+	game.SelectGroup(4);
 	assert(m.roster[4].selected);
 	SDL_Event key{.type=SDL_EVENT_KEY_DOWN};
 	key.key.scancode = SDL_SCANCODE_X;
@@ -5338,7 +5338,7 @@ static void SpecialTraps(Game& game)
 		event.key.mod = mod;
 		game.MissionEvent(event);
 	};
-	game.SelectGroup(8,false);
+	game.SelectGroup(4);
 	assert(layer.selected && !(Command{Action::Plant,3}).Valid());
 	key(SDL_KMOD_SHIFT);
 	assert(m.mines.size()==1 && m.mines.front().kind==Trap::Glue && force.plastik==1900);

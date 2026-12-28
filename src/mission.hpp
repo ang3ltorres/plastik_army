@@ -7,6 +7,7 @@
 #include "walls.hpp"
 #include "vision.hpp"
 #include <algorithm>
+#include <cassert>
 #include <cstdint>
 #include <deque>
 #include <map>
@@ -421,6 +422,14 @@ struct Construction
 	}
 };
 
+// Keys 1-9 address user groups. The intervening bit belongs to Sarge.
+constexpr unsigned GroupBit(unsigned key)
+{
+	assert(key<=9);
+	return key ? 1u<<(key<=7 ? key-1 : key) : 0;
+}
+constexpr unsigned numberedGroups = ((GroupBit(9)<<1)-1) & ~128u;
+
 struct SquadMember
 {
 	Marksman* soldier{};
@@ -451,7 +460,8 @@ struct SquadMember
 	bool enlisted{}, selected{};
 	unsigned Seat() const;
 	bool Passenger() const { return tank && tank->Seats() && tank->crew[0]!=this; }
-	unsigned groups{};
+	// Local shortcuts follow this recruit until its roster slot is freed.
+	unsigned groups{}, automaticGroup{};
 	[[nodiscard]] bool Alive() const;
 	[[nodiscard]] simplegl::Vec3 Position() const;
 	simplegl::Vec3 Chest() const;
@@ -608,6 +618,7 @@ struct Mission
 	float noticeTime{};
 	std::string notice;
 	Alarm alarm;
+	std::array<unsigned,4> savedGroups{};
 	void Warn(unsigned side, Alarm::Kind kind, simplegl::Vec3 point);
 	void HitVehicle(Tank& vehicle, Team attacker, int damage);
 

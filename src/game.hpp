@@ -133,7 +133,12 @@ public:
 	void DrawMinimap(bool collecting, std::optional<simplegl::Vec3> radar, const Order* route = nullptr);
 	void DrawRoute(const Order& order, bool chart);
 	int First() const { return int(mission.Side())*Mission::teamSize; }
-	void SelectGroup(unsigned group, bool save);
+	enum class GroupAction { Recall, Extend, Save, Reset, Automatic };
+	void SelectGroup(unsigned key, GroupAction action = GroupAction::Recall);
+	void GroupShortcut(unsigned key, SDL_Keymod mods, bool right = false);
+	[[nodiscard]] bool ShowGroups() const;
+	[[nodiscard]] unsigned GroupAt(simplegl::Vec2 p) const;
+	void DrawGroups();
 	void SelectType(int exemplar, bool extend);
 	unsigned recalledGroup{};
 	Uint64 recallUntil{};

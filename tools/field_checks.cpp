@@ -751,6 +751,87 @@ static void Muster(Game& game)
 	game.Draw();
 }
 
+// Use the same squad buttons as the command view. Number keys and
+// mouse clicks must keep one assignment across production and losses.
+static void SquadButtons(Game& game)
+{
+	auto& m = game.mission;
+	m.SetParticipants(15);
+	const auto initial = game.Selection();
+	assert(initial.Count()==2 && game.ShowGroups());
+	const auto click = [&](unsigned key, SDL_Keymod mods = SDL_KMOD_NONE, bool right = false) {
+		const simplegl::Vec2 at{30+54*float((key-1)%3),302+24*float((key-1)/3)};
+		assert(game.GroupAt(at)==key);
+		int w,h;
+		SDL_GetWindowSize(game.window,&w,&h);
+		SDL_SetModState(mods);
+		SDL_Event e{};
+		e.button.button = right ? SDL_BUTTON_RIGHT : SDL_BUTTON_LEFT;
+		e.button.x = at.x*float(w)/game.Width();
+		e.button.y = at.y*float(h)/640;
+		e.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+		assert(game.MissionEvent(e));
+		e.type = SDL_EVENT_MOUSE_BUTTON_UP;
+		assert(game.MissionEvent(e));
+		SDL_SetModState(SDL_KMOD_NONE);
+		assert(!game.dragging && !game.strategy.rightDown && !game.minimap.dragging);
+	};
+	const auto deploy = [&](Recruitment role) {
+		const auto p = m.Ground({0,0,90});
+		auto* u = m.Deploy(0,role,p,p);
+		assert(u);
+		return unsigned(u-m.roster.data());
+	};
+	const auto hash = Multiplayer::Checksum(game);
+	click(2,SDL_KMOD_CTRL);
+	assert(m.savedGroups[0]==GroupBit(2));
+	assert(Multiplayer::Checksum(game)==hash);
+	const auto later = deploy({});
+	assert(!m.roster[later].groups && m.roster[later].automaticGroup==GroupBit(2));
+	assert(m.notice.find("Group 2")==std::string::npos);
+	click(8);
+	assert(game.Selection().Count()==1 && m.roster[game.Selection().First()].tank->Collector());
+	const auto truck = game.Selection();
+	click(2,SDL_KMOD_SHIFT);
+	assert(game.Selection()==(initial|truck));
+	game.strategy.center = {};
+	click(2,SDL_KMOD_NONE,true);
+	assert(game.Selection()==initial && game.strategy.center!=Vec3{});
+	game.GroupShortcut(8,SDL_KMOD_CTRL);
+	game.ChooseTactic(Game::Tactic::Trucks);
+	assert(game.Selection()==truck);
+	click(8);
+	assert(game.Selection()==initial);
+	click(8,SDL_KMOD_CTRL,true);
+	click(8);
+	assert(game.Selection()==truck);
+
+	// A death frees a slot, not a place in the hand-picked squad.
+	m.KillSelected(0,UnitMask::One(initial.First()));
+	Advance(game,3);
+	assert(deploy({})==initial.First());
+	click(2);
+	assert(game.Selection().Count()==1 && !game.Selection().Contains(initial.First()));
+	click(2,SDL_KMOD_CTRL,true);
+	click(2);
+	assert(game.Selection().Count()==2 && game.Selection().Contains(initial.First()) &&
+		game.Selection().Contains(later));
+	for (int i=0;i<65;++i) deploy({});
+	click(8);
+	click(2,SDL_KMOD_SHIFT);
+	assert(game.Selection().Count()==Mission::squadLimit && (game.Selection() & truck));
+	game.Draw();
+	game.minimap.enabled = false;
+	assert(!game.GroupAt({30,302}));
+	game.minimap.enabled = true;
+	game.placement = Game::Placement::Wall;
+	assert(!game.ShowGroups());
+	game.placement = Game::Placement::None;
+	m.debugMode = true;
+	m.SetParticipants(0);
+	assert(m.Observing() && !game.ShowGroups());
+}
+
 static void Results(Game& game)
 {
 	auto& report = game.debrief;
@@ -838,6 +919,7 @@ bool FieldCheck(Game& game, std::string_view name)
 	else if (name=="advance") AttackMove(game);
 	else if (name=="ranks") Ranks(game);
 	else if (name=="muster") Muster(game);
+	else if (name=="squadbuttons") SquadButtons(game);
 	else if (name=="closein") CloseIn(game);
 	else if (name=="debrief") Results(game);
 	else if (name=="armoredcolumn") ArmoredColumn(game);
@@ -964,8 +1046,8 @@ bool SaveCheck(std::string_view name)
 			game.debug.open = false;
 		}
 		const int first = game.First();
-		game.SelectGroup(0,false);
-		game.SelectGroup(16,true);
+		game.SelectGroup(0);
+		game.SelectGroup(5,Game::GroupAction::Save);
 		assert(m.roster[unsigned(first)].groups&16);
 		game.Submit({Action::Train,int(VehicleKind::Bulldozer),int(m.armies[m.Side()].Headquarters().building)});
 		const auto p = m.map.Home(m.Side())*.72f;
@@ -1046,7 +1128,8 @@ bool SaveCheck(std::string_view name)
 		assert(game.debrief.samples==history);
 		assert(m.Local().controlled==game.First() && m.Local().trigger);
 		assert(!game.minimap.enabled && std::abs(game.strategy.center.x-25)<.001f);
-		assert(m.roster[unsigned(game.First())].groups&16);
+		assert(m.roster[unsigned(game.First())].groups&GroupBit(5));
+		assert(m.savedGroups[m.Side()] & GroupBit(5));
 		assert(game.GameSpeed()==(sandbox ? 5. : 1.));
 		Press(game,SDL_SCANCODE_ESCAPE);
 		Advance(game,300);
