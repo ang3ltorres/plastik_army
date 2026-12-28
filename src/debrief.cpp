@@ -20,16 +20,21 @@ static float Scale(float width, float height)
 
 void Debrief::Record(const Mission& m)
 {
+	// A simulation may keep running after the local army falls. Close the
+	// graph at the first result so subsequent ticks cannot add more finals.
+	if (finalized) return;
+	finalized = m.Finished();
 	for (unsigned i=0;i<m.armies.size();++i)
 		if (m.armies[i].eliminated && !lostAt[i]) lostAt[i] = m.ticks;
-	if (!m.Finished() && m.ticks%interval) return;
+	if (!finalized && m.ticks%interval) return;
+	if (!samples.empty() && samples.back().tick==m.ticks) samples.pop_back();
 	// Keep a bounded series even in very long matches. Always retain
 	// the opening sample and take an exact final reading.
 	if (samples.size()>=512)
 	{
 		interval *= 2;
 		std::erase_if(samples,[&](const auto& s){ return s.tick%interval; });
-		if (!m.Finished() && m.ticks%interval) return;
+		if (!finalized && m.ticks%interval) return;
 	}
 	auto& sample = samples.emplace_back();
 	sample.tick = m.ticks;

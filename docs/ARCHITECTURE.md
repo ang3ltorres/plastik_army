@@ -306,7 +306,7 @@ The RTS converter reads the team-paint flag from each source material. Mixed mes
 
 ## Match report
 
-`Debrief::Record` samples all four army sizes and bank balances at the opening, every 300 ticks and the end. Each elimination also records its exact tick. The interval doubles when the series reaches 512 samples, preserving the initial point. The full series uses about 26 KiB. The report is visible only after gameplay ends. It is rebuilt by ordinary replay during a load or late join. Neither the journal nor the LAN packets carry graph data. Solo rematches create a new world and seed with the current settings. LAN hosts return to the network menu.
+`Debrief::Record` samples all four army sizes and bank balances at the opening, every 300 ticks and the end. Each elimination also records its exact tick. The interval doubles when the series reaches 512 samples, preserving the initial point. The first final sample closes the series. A long autonomous run can keep advancing after a local defeat without adding samples. The full series uses about 26 KiB. The report is visible only after gameplay ends. It is rebuilt by ordinary replay during a load or late join. Neither the journal nor the LAN packets carry graph data. Solo rematches create a new world and seed with the current settings. LAN hosts return to the network menu.
 
 ## Solo checkpoints
 

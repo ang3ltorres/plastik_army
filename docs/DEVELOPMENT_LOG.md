@@ -1210,3 +1210,9 @@ Ran the guided opening in all twelve map and color combinations against live AI 
 Adapted the PC manual's return-to-HQ shortcut to Ctrl+H so H still holds position. Ctrl+N, Ctrl+V and Ctrl+Y recall completed production buildings across the map. Ctrl-click follows the viewport rule for troops. Shift extends either selection. The shortcuts feed the existing grouped order path. All sites keep their own upgrade requirements and queues.
 
 The muted Test Range exercise combined a garage, an airfield and two barracks, then selected a third distant barracks by keyboard. Three friendly lines each received one Grunt, the enemy received none, and demolition removed only the lost factory. Both resource totals balanced. Inspected the production cards, rally flags, shortcut hints and return camera in GLES. The muster, squads, reinforcements, grouped production and Boot camp regressions passed.
+
+## 2026-12-28 · End the graph on the first result
+
+GCC UndefinedBehaviorSanitizer found an overflow in the graph interval during the seven-minute expansion exercise. The harness keeps stepping after Green loses its HQ to measure Gray’s economy. The old recorder appended a final sample on every later tick. Those extra samples kept triggering interval doubling. Ordinary play already stops stepping at the result.
+
+The first terminal sample now closes the graph. Repeating a live sample at an existing tick refreshes that point. The debrief exercise verifies a 3,600-update continuation after defeat and the existing eight-hour thinning case. Both the Release and instrumented runs of the original expansion case passed. Gray still trained 73 units and made 58 deliveries.

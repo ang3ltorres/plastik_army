@@ -23,6 +23,7 @@ struct Debrief
 	std::array<int,4> lostAt{};
 	Metric metric = Strength;
 	int inspected = -1;
+	bool finalized{};
 
 	void Record(const Mission& mission);
 	void Handle(Game& game, const SDL_Event& event);

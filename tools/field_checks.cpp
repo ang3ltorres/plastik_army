@@ -1288,6 +1288,16 @@ static void Results(Game& game)
 	game.MissionStep(1.f/60);
 	assert(m.phase==Mission::Phase::Defeat && report.lostAt[0]==616 && report.samples.back().tick==616);
 	assert(report.samples.back().values[Debrief::Strength][0]==0);
+	// The expansion exercise deliberately continues after the local defeat.
+	// Neither repeated frames nor new ticks can resample the final result.
+	const auto frozen = report.samples;
+	for (int i=0;i<3600;++i)
+	{
+		m.ticks = 616+i;
+		report.Record(m);
+	}
+	m.ticks = 616;
+	assert(report.samples==frozen && report.interval==300);
 	const auto endState = Multiplayer::Checksum(game);
 	const auto mouse = [&](int x,int y, bool hover = false) {
 		int w,h;
