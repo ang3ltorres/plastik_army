@@ -4153,8 +4153,10 @@ static void Scorch(Game& game)
 	const Recruitment observer{.rank=Rank::Sweeper};
 	auto& opponent = *m.Deploy(1,observer,end,end);
 	auto& neighbor = *m.Deploy(1,observer,end+Vec3{0,0,1},end+Vec3{0,0,1});
-	// Stand directly in the stream, just outside the enemy's melee reach.
+	// Keep the sweepers two metres apart and on Hold. Otherwise they
+	// can step into melee and finish the fight before the flame arrives.
 	auto& ally = *m.Deploy(0,observer,end-Vec3{2,0,0},end-Vec3{2,0,0});
+	ally.order.hold = opponent.order.hold = neighbor.order.hold = true;
 	Plastik total(m);
 	Step(game,30);
 	assert(unit.rounds==Spec(Weapon::Flame).capacity);
@@ -4164,6 +4166,7 @@ static void Scorch(Game& game)
 	for (int i=0;i<270 && (opponent.Alive() || neighbor.Alive());++i)
 	{
 		Step(game,1);
+		assert(m.blows.empty());
 		total.Check(m);
 	}
 	assert(!opponent.Alive() && !neighbor.Alive() && ally.Alive() && ally.soldier->health==ally.soldier->MaxHealth());
