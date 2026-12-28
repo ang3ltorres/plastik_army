@@ -14,7 +14,7 @@ Four armies fight to keep the last HQ standing. Choose King of the Hill, A Hose 
 
 ## Fog of war
 
-Every team has its own map. In command view, the sky and all ground outside current sight are black, even on the minimap. Your team still remembers discoveries. Possessing a unit fades the sky and fog to light blue and brings back the outlines of previously explored terrain. Panning, zooming, switching seats and taking direct control do not reveal ground.
+Every team has its own map. In command view, the sky and all ground outside current sight are black, even on the minimap. Possessing a unit fades the sky and fog to light blue. Ground outside sight looks the same whether or not anyone has visited it. HQ locations and last reported PLASTIK remain available for orders. Panning, zooming, switching seats and taking direct control do not reveal ground.
 
 | Sight radius | Sources |
 | ---: | --- |

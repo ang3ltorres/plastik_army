@@ -18,7 +18,6 @@ void Vision::Initialize(int halfWidth)
 	sources.clear();
 	previous.clear();
 	current.assign(stride*width,0);
-	explored.assign(stride*width,0);
 	++revision;
 }
 
@@ -76,9 +75,11 @@ void Vision::Resolve()
 	sources.swap(previous);
 	sources.clear();
 	std::ranges::fill(current,0);
+	// A departing scout also gives back the terrain draw budget.
+	minX = minZ = extent;
+	maxX = maxZ = -extent;
 	for (const auto [x,z,r] : previous)
 	{
-		// Exploration is permanent until the next mission.
 		minX = std::min(minX,x-extent-r);
 		maxX = std::max(maxX,x-extent+r);
 		minZ = std::min(minZ,z-extent-r);
@@ -130,8 +131,19 @@ void Vision::Resolve()
 			row[right/64] |= hi;
 		}
 	}
-	for (unsigned i=0;i<current.size();++i) explored[i] |= current[i];
 	++revision;
+}
+
+void TeamVision::Initialize(int halfWidth)
+{
+	Vision::Initialize(halfWidth);
+	// Keep only the potential waypoint centers used by ScoutGoal. Stable
+	// row order breaks equal route costs the same way on every peer.
+	constexpr int step = 24;
+	scoutStops.clear();
+	for (int z=step/2-extent;z<extent;z+=step)
+		for (int x=step/2-extent;x<extent;x+=step)
+			scoutStops.push_back({float(x),0,float(z)});
 }
 
 void TeamVision::Observe(const Map& map)
@@ -196,7 +208,10 @@ void Mission::UpdateVision()
 		if (ticks>=mine.armed) vision[mine.side].Reveal(mine.point,Mine::sight);
 	for (auto& sight : vision)
 	{
+		const auto before = sight.revision;
 		sight.Resolve();
+		if (sight.revision!=before)
+			std::erase_if(sight.scoutStops,[&](Vec3 p) { return sight.Visible(p); });
 		sight.Observe(map);
 		for (unsigned team=0;team<armies.size();++team)
 		{
@@ -242,23 +257,20 @@ std::optional<Vec3> Mission::ScoutGoal(unsigned side, Vec3 from, bool vehicle)
 	auto& grid = vehicle ? tracks : map.navigation;
 	const auto pass = Access(Team(side));
 	const auto& sight = vision[side];
+	if (sight.scoutStops.empty()) return std::nullopt;
 	const auto home = map.Home(side);
 	const auto& paths = grid.Distances(grid.Index(grid.NearestOpen(from,pass)),pass);
-	constexpr int step = 24;
 	std::optional<Vec3> choice;
 	float best = std::numeric_limits<float>::max();
-	for (int z=step/2-sight.extent;z<sight.extent;z+=step)
-		for (int x=step/2-sight.extent;x<sight.extent;x+=step)
-		{
-			const Vec3 p{float(x),0,float(z)};
-			if (sight.Explored(p)) continue;
-			const auto cell = grid.Index(p);
-			const auto hops = paths[unsigned(cell)];
-			if (hops==std::numeric_limits<NavigationGrid::Distance>::max()) continue;
-			const auto delta = p-home;
-			const float cost = float(hops)*grid.step+.5f*std::sqrt(delta.x*delta.x+delta.z*delta.z);
-			if (cost<best) { best = cost; choice = grid.Position(cell); }
-		}
+	for (const auto p : sight.scoutStops)
+	{
+		const auto cell = grid.Index(p);
+		const auto hops = paths[unsigned(cell)];
+		if (hops==std::numeric_limits<NavigationGrid::Distance>::max()) continue;
+		const auto delta = p-home;
+		const float cost = float(hops)*grid.step+.5f*std::sqrt(delta.x*delta.x+delta.z*delta.z);
+		if (cost<best) { best = cost; choice = grid.Position(cell); }
+	}
 	return choice;
 }
 
@@ -271,14 +283,9 @@ static void FilterRow(std::uint8_t* out, int width, const std::uint8_t* a, const
 		out[x] = std::uint8_t((a[x]+4*b[x]+6*c[x]+4*d[x]+e[x]+8)/16);
 }
 
-void FogLayer::Update(simplegl::Renderer& renderer, const Vision& sight, float directView)
+void FogLayer::Update(simplegl::Renderer& renderer, const Vision& sight)
 {
-	// Command covers all unseen ground. Fade remembered terrain back in
-	// during possession, even if no unit has moved since the last frame.
-	const auto opacity = std::uint8_t(std::lerp(255.f,151.f,directView));
-	const bool fading = opacity!=memoryOpacity;
-	if (!fading && displayed==&sight && revision==sight.revision) return;
-	memoryOpacity = opacity;
+	if (displayed==&sight && revision==sight.revision) return;
 	displayed = &sight;
 	revision = sight.revision;
 
@@ -304,17 +311,15 @@ void FogLayer::Update(simplegl::Renderer& renderer, const Vision& sight, float d
 		bool dirty = false;
 		for (unsigned w=0;w<sight.stride;++w)
 		{
-			const auto seen = sight.current[at+w], known = sight.explored[at+w];
-			auto changed = (seen^last[w].visible) | (known^last[w].explored);
-			if (fading) changed |= known & ~seen;
-			changed &= 0xaaaaaaaaaaaaaaaaULL;
+			const auto seen = sight.current[at+w];
+			auto changed = (seen^last[w]) & 0xaaaaaaaaaaaaaaaaULL;
 			if (!changed) continue;
-			last[w] = {seen,known};
+			last[w] = seen;
 			dirty = true;
 			for (;changed;changed &= changed-1)
 			{
 				const auto bit = std::countr_zero(changed);
-				row[border+w*32+unsigned(bit)/2] = (seen>>bit)&1 ? 0 : (known>>bit)&1 ? opacity : 255;
+				row[border+w*32+unsigned(bit)/2] = (seen>>bit)&1 ? 0 : 255;
 			}
 		}
 		if (!dirty) continue;

@@ -2202,10 +2202,12 @@ int main(int argc, char** argv)
 		event.key.scancode = SDL_SCANCODE_RETURN;
 		assert(session.MenuEvent(event) && session.launch && !session.multiplayer.started);
 	}
-	// Coordinate-based fixtures use the canonical layout. Full matches
-	// exercise the same shuffled starts as the interactive game.
+	// Keep coordinate fixtures stable. A supplied vision-test seed also
+	// shuffles the starts so every corner can exercise sight and culling.
 	const unsigned seed = argc>=4 ? unsigned(std::strtoul(argv[3],nullptr,10)) : 100;
-	session.multiplayer.seed = scenario=="battle" || scenario=="starts" || scenario=="range" ? seed : 6;
+	const bool visionSeed = argc>=4 && (scenario=="sight" || scenario=="intel" ||
+		scenario=="blindraid" || scenario=="fogdraw");
+	session.multiplayer.seed = scenario=="battle" || scenario=="starts" || scenario=="range" || visionSeed ? seed : 6;
 	Game game(session);
 	assert(!game.music && !game.battlefield.enabled && game.impacts[0].clear.empty());
 	auto& m = game.mission;

@@ -12,7 +12,7 @@
 #include <stdexcept>
 
 using Event = simplegl::NetworkEvent;
-static constexpr unsigned protocol = 0x434e5143;
+static constexpr unsigned protocol = 0x434e5144;
 static constexpr unsigned maxTick = std::numeric_limits<int>::max()-60*60;
 
 // Same-build Linux LAN. Fixed-width, padding-free records, never pointers,
@@ -230,8 +230,9 @@ static unsigned Checksum(const Game& game)
 	// change a squad order or send a truck to a different deposit.
 	for (const auto& sight : m.vision)
 	{
-		for (const auto* grid : {&sight.current,&sight.explored})
-			for (const auto bits : *grid) { add(unsigned(bits)); add(unsigned(bits>>32)); }
+		for (const auto bits : sight.current) { add(unsigned(bits)); add(unsigned(bits>>32)); }
+		add(unsigned(sight.scoutStops.size()));
+		for (auto stop : sight.scoutStops) point(stop);
 		for (const auto& base : sight.bases)
 		{
 			add(unsigned(base.team)); add(unsigned(base.health)); add(unsigned(base.tower));

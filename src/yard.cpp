@@ -157,8 +157,8 @@ void Yard::Block(NavigationGrid& grid, float margin) const
 
 static bool ClipTerrain(simplegl::Rect& area, const DrawContext& context, float lowest, float highest)
 {
-	// Far into uncharted territory even very broad material batches may
-	// overlap the view. Reject the whole explored area if even an aircraft
+	// Far outside sight even very broad material batches may
+	// overlap the view. Reject the whole visible area if even an aircraft
 	// or a high projectile over it would be off screen.
 	if (!area.width) return false;
 	const float right = area.x+area.width, bottom = area.y+area.height;
@@ -167,7 +167,7 @@ static bool ClipTerrain(simplegl::Rect& area, const DrawContext& context, float 
 		if (n.y>0) continue;
 		if (dot(n,{n.x>0 ? right : area.x,lowest,n.z>0 ? bottom : area.y})+offset < -1) return false;
 	}
-	// Keep hills between the eye and every explored surface for depth.
+	// Keep hills between the eye and every visible surface for depth.
 	// Above the tallest prop only the lower part of a ray can hit the map.
 	const auto eye = context.eye;
 	const float t = eye.y>highest ? (highest-lowest)/(eye.y-lowest) : 1.f;

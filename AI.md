@@ -14,7 +14,7 @@ The [difficulty table](docs/GAME_DESIGN.md#opponents-and-sandbox) describes the 
 
 The four commanders use the same [sight radii](docs/GAME_DESIGN.md#fog-of-war) on every difficulty. Switching to F5 changes only what the spectator can see. Use F1 through F4 to take over an army and inspect its own map. At the start of a match a commander knows the possible starting locations. The shuffle that assigns colors stays hidden until a scout finds a base.
 
-A spare Grunt can scout an unexplored patch. An automatic truck without a known source can look for one. Commanders remember scouted HQs, towers and last-known PLASTIK. A new delivery counts as enemy traffic only if someone saw it. Guards need a current sighting to aim. Losing the target leaves a ground destination, so withdrawing a scout can make a whole assault lose its focus.
+A spare Grunt can check the next reachable scouting waypoint. When any unit sees that waypoint, the commander crosses it off the list. An automatic truck without a known source can look for one. Commanders remember scouted HQs, towers and last-known PLASTIK. A new delivery counts as enemy traffic only if someone saw it. Guards need a current sighting to aim. Losing the target leaves a ground destination, so withdrawing a scout can make a whole assault lose its focus.
 
 ## Drawing fire
 

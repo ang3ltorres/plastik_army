@@ -718,7 +718,7 @@ void Game::DrawPanel(const DrawContext& context)
 		{
 			if (m.armies[i].eliminated || optic || (player.buttons&Player::Aim)) continue;
 			const auto point = map.Headquarters(Team(i))+Vec3{0,8,0};
-			if (context.sight && !context.sight->Explored(point)) continue;
+			if (!m.KnowsHQ(i)) continue;
 			const auto project = [&](unsigned row) {
 				return matrix[row]*point.x+matrix[row+4]*point.y+matrix[row+8]*point.z+matrix[row+12];
 			};
@@ -746,7 +746,7 @@ void Game::DrawPanel(const DrawContext& context)
 			for (unsigned i=0;i<m.armies.size();++i)
 			{
 				if (i==m.Side() || m.armies[i].eliminated) continue;
-				if (context.sight && !context.sight->Explored(map.Headquarters(Team(i)))) continue;
+				if (!m.KnowsHQ(i)) continue;
 				const auto delta = map.Headquarters(Team(i))-here;
 				const float d = std::hypot(delta.x,delta.z);
 				if (d<distance) { nearest = int(i); distance = d; }

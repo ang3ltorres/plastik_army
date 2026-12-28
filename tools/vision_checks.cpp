@@ -37,25 +37,30 @@ static void FogGrid(Game& game)
 	auto& renderer = game.renderer;
 	auto& layer = game.fogLayer;
 
-	// A reversible camera switch must recolor the same snapshot even
-	// when the explored and current sight grids are both unchanged.
-	Vision still;
-	still.Initialize(32);
-	still.Reveal({-17,0,1},10);
-	still.Resolve();
-	still.Reveal({17,0,1},10);
-	still.Resolve();
-	assert((FogLayer::dark==simplegl::Color{0,0,0}));
-	const auto sample = [&](int x) {
-		const int n = still.extent+2*FogLayer::border;
-		return layer.pixels[unsigned((n/2)*n+(n+x)/2)];
-	};
-	for (const auto [blend,opacity] : {std::pair{0.f,255},{.5f,203},{1.f,151},{.5f,203},{0.f,255}})
+	// After the scout leaves, the sampled mask and render bounds must
+	// match a team that never went there, including across team switches.
+	Vision patrol, fresh;
+	patrol.Initialize(64);
+	fresh.Initialize(64);
+	patrol.Reveal({-35,0,1},12);
+	patrol.Resolve();
+	layer.Update(renderer,patrol);
+	const auto first = layer.pixels;
+	for (auto* sight : {&patrol,&fresh})
 	{
-		layer.Update(renderer,still,blend);
-		assert(sample(-17)==opacity && sample(17)==0 && sample(1)==255);
+		sight->Reveal({35,0,1},12);
+		sight->Resolve();
+		assert(sight->DrawBounds().x>0);
 	}
-	assert(still.Explored({-17,0,1}) && !still.Visible({-17,0,1}));
+	layer.Update(renderer,patrol);
+	const auto after = layer.pixels;
+	assert(first!=after);
+	layer.Update(renderer,fresh);
+	assert(after==layer.pixels);
+	patrol.Resolve();
+	layer.Update(renderer,patrol);
+	assert(!patrol.DrawBounds().width);
+	assert(std::ranges::all_of(layer.pixels,[](auto pixel) { return pixel==255; }));
 
 	std::minstd_rand random(912);
 	std::array<Vision,2> teams;
@@ -79,7 +84,6 @@ static void FogGrid(Game& game)
 				for (const auto [x,z,r] : discs) sight.Reveal({float(x-n),9,float(z-n)},r);
 				sight.Resolve();
 			};
-			const auto previous = sight.explored;
 			refresh();
 			const auto revision = sight.revision;
 			refresh();
@@ -93,17 +97,16 @@ static void FogGrid(Game& game)
 				});
 				const Vec3 point{float(x-n),0,float(z-n)};
 				assert(sight.Visible(point)==visible);
-				assert(sight.Explored(point)==(visible || sight.Test(previous,point)));
 			}
 			if (tick%4==2) continue;
-			layer.Update(renderer,sight,1.f);
+			layer.Update(renderer,sight);
 			const int width = n+2*FogLayer::border;
 			assert(layer.mask.size().width==width);
 			std::vector<int> raw(unsigned(width*width)), temp(unsigned(width*width));
 			for (int z=0;z<width;++z) for (int x=0;x<width;++x)
 			{
 				const Vec3 point{float(2*x+1-width),0,float(2*z+1-width)};
-				raw[unsigned(z*width+x)] = sight.Visible(point) ? 0 : sight.Explored(point) ? 151 : 255;
+				raw[unsigned(z*width+x)] = sight.Visible(point) ? 0 : 255;
 			}
 			const auto filter = [&](auto sample) {
 				int sum = 8;
@@ -138,58 +141,68 @@ static void SharedSight(Game& game)
 	const auto& tan = m.vision[1];
 	const auto home = m.map.Home(0);
 	const auto away = m.map.Home(1);
-	assert(green.Visible(home) && !green.Explored(away) && !tan.Explored(home));
-	assert(green.bases[m.map.starts[1]].team<0);
-	// Test an isolated set of sources, away from all four starting bases.
+	assert(green.Visible(home) && !green.Visible(away) && !tan.Visible(home));
+	assert(m.KnowsHQ(0) && !m.KnowsHQ(1));
+	// Probe away from Green so its starting HQ and depot cannot
+	// extend the test unit's sight on a shuffled map.
 	const Vec3 center{};
-	const Vec3 probe{74,0,0};
+	const auto offset = [&](float distance) {
+		return Vec3{home.x>0 ? -distance : distance,0,0};
+	};
+	const auto probe = offset(74);
 	assert(!green.Visible(center) && !green.Visible(probe));
+	const auto stops = green.scoutStops.size();
 	auto& rifleman = m.roster[1];
 	auto& scout = m.roster[2];
 	rifleman.Actor().character.respawn(center);
 	m.UpdateVision();
-	assert(green.Visible({65,0,0}) && !green.Visible({66,0,0}));
-	assert(green.Covers({56,0,0},8) && !green.Covers({60,0,0},8));
-	assert(std::string_view(m.FootprintError(0,{60,0,0},Structure::Garage))=="Scout the whole footprint first");
+	assert(green.Visible(offset(65)) && !green.Visible(offset(66)));
+	assert(green.Covers(offset(56),8) && !green.Covers(offset(60),8));
+	// Use a snapped garage center on either side of the origin. The
+	// center is in sight, but the outside corners are beyond 65 m.
+	const auto site = Snap(offset(62),Structure::Garage);
+	assert(green.Visible(site) && !green.Covers(site,HalfFootprint(Structure::Garage)));
+	const auto* error = m.FootprintError(0,site,Structure::Garage);
+	assert(error && std::string_view(error)=="Scout the whole footprint first");
 	assert(!tan.Visible(center));
 	scout.Actor().rank = Rank::Sniper;
 	scout.Actor().character.respawn(center);
 	m.UpdateVision();
-	assert(green.Visible({89,0,0}) && !green.Visible({90,0,0}));
+	assert(green.Visible(offset(89)) && !green.Visible(offset(90)));
 	assert(green.Visible(probe));
 	auto* tank = m.Deploy(0,{VehicleKind::Tank},center,center);
 	assert(tank && tank->tank);
 	m.SetCrew(scout,tank->tank);
 	m.UpdateVision();
-	assert(scout.Passenger() && !green.Visible(probe) && green.Explored(probe));
-	assert(green.Visible(center) && !green.Visible({66,0,0}));
+	assert(scout.Passenger() && !green.Visible(probe));
+	assert(green.Visible(center) && !green.Visible(offset(66)));
 	rifleman.Actor().health = 0;
 	tank->tank->armor = 0;
 	m.UpdateVision();
-	assert(!green.Visible(center) && green.Explored(center));
+	assert(!green.Visible(center) && green.scoutStops.size()<stops);
 	m.Construct(0,Structure::Tower,center);
 	const auto tower = m.buildings.back().point;
 	m.UpdateVision();
-	assert(green.Visible(tower+Vec3{81,0,0}) && !green.Visible(tower+Vec3{82,0,0}));
+	assert(green.Visible(tower+offset(81)) && !green.Visible(tower+offset(82)));
 	m.buildings.back().health = 0;
 	m.UpdateVision();
 	assert(!green.Visible(tower));
 	// A lone armed mine can cover a road after the jeep has left.
 	// Seeing the road does not tell the passing infantry about the mine.
 	auto& visitor = m.roster[Mission::teamSize+1];
-	visitor.Actor().character.respawn({24,0,0});
+	visitor.Actor().character.respawn(offset(24));
 	m.mines.push_back({center,0,1,m.ticks+Mine::armTicks});
 	m.UpdateVision();
 	assert(!green.Visible(center) && tan.Visible(center) && !m.mines[0].Visible(1));
 	m.ticks += Mine::armTicks;
 	m.UpdateVision();
 	m.Sweep();
-	assert(m.Spotted(0,visitor) && !green.Visible({25,0,0}) && !m.mines[0].Visible(1));
+	assert(m.Spotted(0,visitor) && !green.Visible(offset(25)) && !m.mines[0].Visible(1));
 	visitor.Actor().rank = Rank::Sweeper;
-	visitor.Actor().character.respawn({6,0,0});
+	visitor.Actor().character.respawn(offset(6));
 	m.Sweep();
 	m.UpdateVision();
-	assert(m.mines.empty() && !m.Spotted(0,visitor) && green.Explored(center));
+	assert(m.mines.empty() && !m.Spotted(0,visitor) && !green.Visible(center));
 	// F5 observes the whole map without granting any commander extra sight.
 	m.debugMode = true;
 	m.participants = 0;
@@ -230,7 +243,7 @@ static void Intelligence(Game& game)
 	m.roster[unsigned(tan)].Actor().character.respawn(enemy+Vec3{18,0,0});
 	m.Tick(1.f/60);
 	assert(unit.order.focus<0 && unit.order.goal==last);
-	assert(report.health==target.MaxHealth());
+	assert(m.KnowsHQ(1) && !green.Visible(target.point) && report.health==target.MaxHealth());
 	{
 		Spotter spot(m,0,enemy);
 		assert(report.health==target.health);
@@ -241,7 +254,7 @@ static void Intelligence(Game& game)
 	// A remote deposit is neither known nor dispatchable at the start.
 	int id = 0;
 	for (unsigned i=0;i<m.map.yard.resources.size();++i)
-		if (!green.Explored(m.Stock(int(i+1)).point)) { id=int(i+1); break; }
+		if (!m.KnownStock(0,int(i+1)).amount) { id=int(i+1); break; }
 	assert(id && !m.KnownStock(0,id).amount);
 	const auto toy = m.Stock(id);
 	{ Spotter spot(m,0,toy.point); }
@@ -260,7 +273,7 @@ static void Intelligence(Game& game)
 	{ Spotter spot(m,0,scrap.origin); }
 	const auto chart = [&](bool collecting) {
 		auto& renderer = game.renderer;
-		game.fogLayer.Update(renderer,green,0.f);
+		game.fogLayer.Update(renderer,green);
 		const auto size = renderer.framebuffer_size();
 		std::vector<simplegl::Color> pixels(std::size_t(size.width)*size.height);
 		renderer.begin({0,0,0});
@@ -369,7 +382,7 @@ static void BlindRaid(Game& game)
 	const auto at = m.map.Home(strong);
 	assert(m.Deploy(strong,{VehicleKind::Jeep},at,at));
 	assert(choose()==original);
-	assert(!ArmyReport(m,0).enemyJeep && !green.Explored(hq.point));
+	assert(!ArmyReport(m,0).enemyJeep && green.bases[m.map.starts[weak]].team<0);
 	{
 		Spotter scout(m,0,at);
 		assert(ArmyReport(m,0).enemyJeep);
@@ -530,7 +543,7 @@ static void FogTerrain(Game& game)
 	const auto& m = game.mission;
 	const auto& yard = m.map.yard;
 	const auto& sight = m.vision[0];
-	game.fogLayer.Update(renderer,sight,0.f);
+	game.fogLayer.Update(renderer,sight);
 	const float r = yard.extent+2*FogLayer::border;
 	const PhongLighting sun{};
 	const auto compare = [&](Vec3 at, float yaw, float pitch, float zoom, bool blank = false) {
@@ -626,7 +639,8 @@ static void FogDraw(Game& game)
 		check(true);
 	}
 	check(false);
-	assert(m.vision[0].Explored(center));
+	assert(!m.vision[0].Visible(center));
+	FogTerrain(game);
 	// With hidden units beneath the cursor, the minimap issues a ground
 	// move, never a lock on an invisible building or a moving target.
 	game.ChartOrder(game.minimap.Plot(center));

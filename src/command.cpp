@@ -857,7 +857,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 		{
 			if (!Contains(HQBox(side,Width()),mouse)) continue;
 			const auto& hq = m.armies[side].Headquarters();
-			if (m.Viewer() && !m.Viewer()->Explored(hq.point))
+			if (!m.KnowsHQ(side))
 			{
 				m.Notify("Scout this HQ first");
 				return true;

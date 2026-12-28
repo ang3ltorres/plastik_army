@@ -220,6 +220,9 @@ struct TeamVision : Vision
 		int tower = -1; // Last confirmed tower near this start.
 		bool Vacant() const { return health==0; }
 	};
+	// Remaining destinations for automatic scouts, independent of the terrain mask.
+	std::vector<simplegl::Vec3> scoutStops;
+	void Initialize(int halfWidth);
 	std::array<Base,4> bases{};
 	std::vector<int> stock;
 	std::vector<Deposit> salvage, scratch;
@@ -455,6 +458,11 @@ struct Mission
 		return enemy.health && unsigned(enemy.side)!=side && vision[side].Visible(enemy.point);
 	}
 	const TeamVision* Viewer() const { return Observing() || armies[Side()].eliminated ? nullptr : &vision[Side()]; }
+	bool KnowsHQ(unsigned team) const
+	{
+		const auto* viewer = Viewer();
+		return !viewer || viewer->bases[map.starts[team]].team==int(team);
+	}
 	bool InView(simplegl::Vec3 point) const { return !Viewer() || Viewer()->Visible(point); }
 	std::array<SquadMember,teamSize*4> roster{};
 	bool Build(int side, simplegl::Vec3 point, Structure type = Structure::Depot, bool preview = false,

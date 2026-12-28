@@ -21,8 +21,6 @@ struct Vision
 	void Reveal(simplegl::Vec3 point, int radius);
 	void Resolve();
 	simplegl::Rect DrawBounds() const;
-	bool Visible(simplegl::Vec3 point) const { return Test(current,point); }
-	bool Explored(simplegl::Vec3 point) const { return Test(explored,point); }
 	bool Covers(simplegl::Vec3 center, float half) const
 	{
 		if (!Visible(center)) return false;
@@ -31,10 +29,10 @@ struct Vision
 		return true;
 	}
 
-	bool Test(const std::vector<std::uint64_t>& bits, simplegl::Vec3 p) const
+	bool Visible(simplegl::Vec3 p) const
 	{
 		const auto x = Cell(p.x), z = Cell(p.z);
-		return x<width && z<width && ((bits[z*stride+x/64]>>(x%64))&1);
+		return x<width && z<width && ((current[z*stride+x/64]>>(x%64))&1);
 	}
 	unsigned Cell(float x) const
 	{
@@ -46,23 +44,20 @@ struct Vision
 	int minX{}, maxX{}, minZ{}, maxZ{};
 	unsigned width{}, stride{}, revision{};
 	std::vector<Source> sources, previous;
-	std::vector<std::uint64_t> current, explored;
+	std::vector<std::uint64_t> current;
 };
 
-// The minimap and the landscape use one single-channel texture. Switching
-// teams replaces its contents, never the other teams' exploration history.
+// The minimap and landscape share one texture of current team sight.
 struct FogLayer
 {
-	void Update(simplegl::Renderer& renderer, const Vision& sight, float directView);
+	void Update(simplegl::Renderer& renderer, const Vision& sight);
 	static constexpr simplegl::Color dark{0,0,0};
 	// Two texels for the blur and one solid dark texel so the sampler
 	// cannot repeat a bright edge over scenery outside the playable yard.
 	static constexpr int border = 3;
 	simplegl::Texture mask;
-	struct Samples { std::uint64_t visible{}, explored{}; };
-	std::vector<Samples> previous;
+	std::vector<std::uint64_t> previous;
 	std::vector<std::uint8_t> values, horizontal, pixels;
 	const Vision* displayed{};
-	std::uint8_t memoryOpacity{};
 	unsigned revision{};
 };

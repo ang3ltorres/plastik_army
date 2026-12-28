@@ -948,3 +948,11 @@ The nine games ended naturally. On Test Range, the Normal match extended from 10
 The command camera now clears to black at every pitch. The same black covers all unseen terrain and the minimap, including places the team remembers. Direct control keeps the original light blue sky and fog. Possession blends both color and remembered terrain opacity using the camera curve. No sight, AI or LAN state changed.
 
 GCC Debug and Release built. All 18 focused vision, camera, controls, debug and minimap checks passed under muted Xvfb. The stationary mask check exercises both directions of the switch. On all three maps, the low orbit returned to the same image after possession, the two halfway images matched and the first-person frames matched the previous build pixel for pixel. Unseen shots and blasts produced the same black frame as an empty location.
+
+## 2026-12-27 — Terrain follows current sight only
+
+Removed the explored grid, the intermediate opacity for visited ground and the matching texture history. The terrain draw bounds contract when the last scout leaves. Both cameras and the minimap use the same current sight mask. Direct control keeps the light blue background and command keeps black. HQ shortcuts now use confirmed base reports. Scouts check off the same 24 m destinations in the same order. LAN protocol `0x434e5144` checks remaining destinations instead of a second terrain grid.
+
+Muted captures on all three maps matched pixel for pixel before and after a second scout visited, in first person, low orbit and overhead. In the Hill first-person check, the scout raised the frame from 35,524 to 60,826 triangles and withdrawing it returned the count to 35,524. The full 139-case Release suite and all five loopback LAN checks passed. Normal four-AI matches on seed 123 reproduced every per-second CSV row from the previous Hill, Hose and Range runs.
+
+The old focused checks always used the fixed spawn layout even with an explicit seed. Corrected the harness and tested all 24 permutations. Six Hill layouts put the HQ near the original range probe. Moving the probe away from home exposed an asymmetric garage snap at minus 60 m. The fixture now uses a snapped 62 m center on either side and checks the outside corners separately. All 288 combinations of sight, intelligence, blind raids and rendered fog across three maps passed.
