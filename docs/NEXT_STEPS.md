@@ -2,6 +2,10 @@
 
 ## Start here
 
+Read the [field command report](SHIFT_REPORT.md) for the last verified build, controls and paired results. Print the [one-page card](COMMAND_CARD.html) for a new player.
+
+Prioritize a Test Range comparison of losses en route against losses after contact. Start with the [siege seeds](DEVELOPMENT_LOG.md#2026-12-28--siege-crews-and-assault-objectives) and record escort size, mortar ammo and the time from reaching 65 m to the first HQ hit. Check whether an arriving wave can still see the target. Keep the 25-minute test cutoff separate from match rules. Wide flanks, chasing reserves and an extra mortar failed to increase finishes on those seeds.
+
 Use Plastik Army branch `feat/field-command` and the sibling simplegl `main` at `711f76e` or newer. Check status, recent history, the project instructions and the last [development log](DEVELOPMENT_LOG.md) entries in both working trees. Keep local prototype media and the old fixture branches private.
 
 1. Follow [the muted GCC build instructions](TESTING.md) and use the [updated runtime models and maps](TESTING.md#local-prototype-media). Use the eleven infantry GLBs with 26 melee clips and the four new `rts_melee_*.wav` files along with the three HQ variants and typed layouts. `python3 tools/check_economy.py` compares the compiled game to the private PC configuration. Check the [order and price guide](ECONOMY.md) before changing balance.
@@ -16,7 +20,7 @@ Try [field orders](GAME_DESIGN.md#leading-from-the-field) from a helicopter door
 
 Test [rally flags](GAME_DESIGN.md#rally-flags) with a friend on LAN. Have one player drive a jeep and the other set both factories to reinforce that jeep. Try it across the creek with mixed air and ground production. Check leader loss and keep an eye on crowding at the bridges.
 
-Try a [solo save](TESTING.md#solo-saves) in a disposable profile first. Save at the moment a bulldozer starts its next queued building. Resume and compare completion time. Use a matched rules build. Re-run the solo restore and LAN checks when changing the command format.
+Run [savequeue](TESTING.md#solo-saves) for the exact tick between barracks and tower construction. Next try a damaged first structure and a second builder joining just before the handoff. Compare the completion tick, both balances and the final checksum in a disposable profile. Use a matched rules build. Re-run the solo restore and LAN checks when changing the command format.
 
 For [field kits](TESTING.md#field-kits), visit the first two frontiers at 1:30 and 2:45. Try claiming a kit beside an opponent and issuing a group order from the minimap. Compare the timer in direct control and command view.
 

@@ -84,4 +84,4 @@ In command view, ground outside your team’s sight turns black on the battlefie
 
 The last team with a standing HQ wins. After discovering a base, click its team at the top to visit it. Right-click to attack a visible HQ or to send your squad to its last known location. **M** centers the view on the Hill patio, Hose creek or Test Range crosshair. Infantry can wade through the creek. Ground vehicles use the two dry crossings. Build depots near rich PLASTIK sources to shorten return trips. You can also reclaim destroyed armies, including their spilled bank balances.
 
-[Controls and rules](docs/GAME_DESIGN.md) · [Build, local media and LAN tests](docs/TESTING.md) · [Architecture](docs/ARCHITECTURE.md) · [Development log](docs/DEVELOPMENT_LOG.md) · [Roadmap](docs/ROADMAP.md) · [Next steps](docs/NEXT_STEPS.md)
+[Field command playtest](docs/SHIFT_REPORT.md) · [Controls and rules](docs/GAME_DESIGN.md) · [Build, local media and LAN tests](docs/TESTING.md) · [Architecture](docs/ARCHITECTURE.md) · [Development log](docs/DEVELOPMENT_LOG.md) · [Roadmap](docs/ROADMAP.md) · [Next steps](docs/NEXT_STEPS.md)
