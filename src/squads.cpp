@@ -106,10 +106,11 @@ static int RaidTarget(const Mission& m, unsigned side, Vec3 destination, Vec3 co
 	for (unsigned i=0;i<m.buildings.size();++i)
 	{
 		const auto& b = m.buildings[i];
-		if (!m.Spotted(side,b) || b.type==Structure::Wall || b.door || GroundDistance(destination,b.point)>70) continue;
-		if (b.type==Structure::HQ && b.health<=30) return int(i);
-		// Knock out the exposed guns and supply line before driving through
-		// them to reach HQ. Re-evaluate after every demolition.
+		// The march already handles fences that actually block the road.
+		if (!m.Spotted(side,b) || b.type==Structure::Wall || b.type==Structure::WirePost ||
+			b.door || GroundDistance(destination,b.point)>70) continue;
+		if (b.type==Structure::HQ && (b.health<=30 || m.difficulty>=Difficulty::Normal)) return int(i);
+		// Strike at the guns and supply line until scouts reveal HQ.
 		const float priority = b.type==Structure::Depot ? 25.f : b.type==Structure::HQ ? 30.f :
 			Defense(b.type) ? 12.f : b.type==Structure::Radar ? 8.f : b.Production() ? 5.f : 0.f;
 		const float score = GroundDistance(corner,b.point)-priority;
@@ -533,14 +534,15 @@ static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy
 		}
 		else
 			anchor = home+f*((guard ? 22.f : 32.f)+float(count/8)*5);
-		// Heavy weapons keep hitting the objective while small arms screen
-		// them against defenders.
+		// Small arms screen the heavy weapons until HQ is in sight.
+		// Every crew still needs its own firing solution to hit it.
 		if (!strike && building>=0 && m.difficulty>=Difficulty::Normal)
 		{
 			const auto rank = u.soldier->rank;
 			const bool siege = vehicle ? u.tank->Robot() || u.tank->kind==VehicleKind::Tank :
 				rank==Rank::Mortar || rank==Rank::Bazooka || rank==Rank::Grenadier;
-			if (!siege && m.buildings[unsigned(building)].health>30) building = -1;
+			const auto& objective = m.buildings[unsigned(building)];
+			if (!siege && objective.type!=Structure::HQ && objective.health>30) building = -1;
 		}
 		// Scorch must get within hose range. Keep him close to the
 		// contested structure while ranged specialists cover the approach.

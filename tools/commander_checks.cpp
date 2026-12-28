@@ -1905,9 +1905,15 @@ static void Breachhead(Game& game)
 		CommandSquads(m,bot,0,plan,ArmyReport(m,0),{},m.ticks/60);
 		ledger.Check(m);
 	};
+	// A healthy HQ takes precedence over the extra depot in front of it.
+	m.Construct(1,Structure::Depot,home+front*17-right*15);
+	m.armies[1].plastik -= Cost(Structure::Depot);
 	const auto survivors = raid.units;
 	decide();
 	assert(m.vision[0].Visible(home) && raid.units==survivors);
+	assert(m.Spotted(0,m.buildings.back()));
+	for (auto bits=survivors;bits;bits.DropFirst())
+		assert(m.roster[bits.First()].order.structure==int(m.armies[1].Headquarters().building));
 	assert(!bot.rally.Active(m.ticks));
 	m.Construct(1,Structure::Tower,home+front*21+right*12);
 	m.armies[1].plastik -= Cost(Structure::Tower);
@@ -1923,6 +1929,85 @@ static void Breachhead(Game& game)
 	assert(!m.vision[0].Visible(home) && !raid.units);
 }
 
+// The escort deals with infantry en route. The bazooka may interrupt
+// its march for enemy armor, and the mortar fires on a spotted objective.
+static void SiegeCrew(Game& game)
+{
+	auto& m = game.mission;
+	Plastik ledger(m);
+	m.SetParticipants(14);
+	m.difficulty = Difficulty::Normal;
+	const auto at = [&](float x, float z) { return m.map.yard.Surface({x,0,z}); };
+	auto& crew = PaidUnit(m,0,{.rank=Rank::Mortar},at(-17,2));
+	auto& rocket = PaidUnit(m,0,{.rank=Rank::Bazooka},at(-14,5));
+	auto& escort = PaidUnit(m,0,{},at(-11,-2));
+	auto& enemy = PaidUnit(m,1,{},at(11,2));
+	const auto index = [&](const SquadMember& u) { return int(&u-m.roster.data()); };
+	auto& raid = m.commanders[0].raid;
+	raid.start = int(m.map.starts[1]);
+	for (auto* member : {&crew,&rocket,&escort})
+	{
+		raid.units.Add(unsigned(index(*member)));
+		member->order = {at(60,2)};
+		member->order.attackMove = true;
+	}
+	rocket.Actor().magazines = 2;
+	m.UpdateVision();
+	assert(m.Spotted(0,enemy));
+	m.Act(index(crew));
+	m.Act(index(rocket));
+	assert(m.map.shots.empty());
+	m.Act(index(escort));
+	assert(m.map.shots.size()==1 && m.map.shots.back().weapon==Weapon::Rifle);
+
+	auto& tank = PaidUnit(m,1,{VehicleKind::Tank},at(19,14));
+	m.UpdateVision();
+	assert(m.Spotted(0,tank));
+	m.Act(index(rocket));
+	assert(m.map.shots.size()==2 && m.map.shots.back().weapon==Weapon::Bazooka);
+	assert(m.map.shots.back().direction.z>.14f);
+	const auto target = int(m.buildings.size());
+	m.Construct(1,Structure::Tower,at(28,-8));
+	m.armies[1].plastik -= Cost(Structure::Tower);
+	m.RefreshRoutes();
+	m.UpdateVision();
+	crew.order.structure = target;
+	m.Act(index(crew));
+	assert(m.map.shots.size()==3 && m.map.shots.back().weapon==Weapon::Mortar);
+	const Trajectory arc(m,m.map.shots.back());
+	assert(arc.count && GroundDistance(arc.points[arc.count-1],m.buildings.back().point)<7);
+	// Test a lone mortar against two walls. Only the second one
+	// crosses the path. Let the actual flight prove which it chose.
+	raid.units = UnitMask::One(unsigned(index(crew)));
+	const auto reload = [&] {
+		crew.Actor().reload = crew.Actor().cooldown = crew.soldier->brain.cooldown = 0;
+		crew.Actor().rounds = 1;
+	};
+	const auto wall = [&](Vec3 point) {
+		m.Construct(1,Structure::Wall,point);
+		m.armies[1].plastik -= Cost(Structure::Wall);
+		m.RefreshRoutes();
+		m.UpdateVision();
+	};
+	reload();
+	crew.order.structure = -1;
+	wall(at(-5,-9));
+	m.Act(index(crew));
+	assert(m.map.shots.size()==3);
+	wall(at(-3,2));
+	m.Act(index(crew));
+	assert(m.map.shots.size()==4 && m.map.shots.back().weapon==Weapon::Mortar);
+	const Trajectory opening(m,m.map.shots.back());
+	assert(opening.count && GroundDistance(opening.points[opening.count-1],m.buildings.back().point)<4);
+	// A team takeover clears the restriction immediately.
+	m.SetParticipants(15);
+	reload();
+	crew.order = {crew.Position()};
+	m.Act(index(crew));
+	assert(m.map.shots.size()==5 && m.map.shots.back().weapon==Weapon::Mortar);
+	ledger.Check(m);
+}
+
 bool CommanderCheck(Game& game, std::string_view name)
 {
 	if (name=="ambush" || name=="relocate") Ambush(game,name=="relocate");
@@ -1935,6 +2020,7 @@ bool CommanderCheck(Game& game, std::string_view name)
 	else if (name=="overwatch") Overwatch(game);
 	else if (name=="march") March(game);
 	else if (name=="breachhead") Breachhead(game);
+	else if (name=="siegecrew") SiegeCrew(game);
 	else if (name=="squads") LargeSquads(game);
 	else if (name=="fieldworks") FieldWorks(game);
 	else if (name=="interdict") Interdict(game);

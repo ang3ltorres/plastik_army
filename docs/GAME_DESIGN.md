@@ -287,6 +287,8 @@ A missed round from a distant firefight can damage a truck without sending a squ
 
 Commanders can run multiple production lines and attack from the perimeter or across the middle. Their first raid needs enough available troops and an unthreatened base. A rally at the bend helps keep the faster vehicles with their infantry. Guards respond to local threats. If a wave loses over half its fighters, the survivors fall back, leaving a guard while they build a larger force. An opponent close to finishing your HQ can press the attack. After a failed attack through the middle, watch the sides of the yard. An opponent can march through a fallen base to reach your weaker flank. Repeated losses to towers make a mortar crew a priority. Order a mortar crew to attack a building to lob shells over cover. High obstacles can still stop the projectile. The crew needs a clear view to pick targets on its own. A commander with too little income to reach the larger target eventually tries a smaller group again.
 
+A raiding column on Normal or above concentrates on a spotted HQ. Riflemen cover the march. Mortars save their five bombs for designated buildings, and bazooka crews save their last three rockets for armor and buildings. A fence in the way can still draw a shot. Move a scout out of sight or cut off the escort to disrupt the assault.
+
 | Difficulty | Planning interval | Earliest raid | First assault size before reserves | Ordinary truck target |
 | --- | ---: | ---: | ---: | ---: |
 | Very easy | 9 s | 3:30 | 4 | 1 |

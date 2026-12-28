@@ -1123,22 +1123,34 @@ void Mission::Act(int index, Targets& targets)
 	const bool canEngage = !service && reach && (advance || !Captain(index) || order.focus>=0 || firing);
 	if (canEngage && !firing && !focused && !spotted && (advance || !Captain(index)))
 	{
+		// A raiding mortar carries five bombs. Save those for designated
+		// buildings. The last three rockets can also stop hostile armor.
+		const bool raiding = commanders[side].raid.units.Contains(unsigned(index%teamSize));
+		const bool mortarCrew = raiding && !tank && unit.rank==Rank::Mortar;
+		const bool antiArmor = raiding && !tank && unit.rank==Rank::Bazooka && unit.magazines<=2;
 		// A Half-track screens the column against aircraft before ground
 		// troops. Check contacts here once so the same shot drives movement.
 		if (tank && tank->kind==VehicleKind::Halftrack)
 			for (const auto& [i,chest] : targets.For(*this,index/teamSize))
 				if (const auto* aircraft=roster[unsigned(i)].tank; aircraft && aircraft->Airborne()) visible(i,chest);
-		if (aim==Vec3{})
+		if (!mortarCrew && aim==Vec3{})
 			for (const auto& [i,chest] : targets.For(*this,index/teamSize))
-				if (i!=order.focus) visible(i,chest);
+			{
+				if (i==order.focus) continue;
+				const auto* enemy = roster[unsigned(i)].tank;
+				if (!antiArmor || (enemy && enemy->Combat())) visible(i,chest);
+			}
 		if (aim==Vec3{})
 			for (const auto& building : buildings)
 			{
-				if (advance && (building.type==Structure::Wall || building.door || building.type==Structure::WirePost))
+				if ((advance || raiding) && (building.type==Structure::Wall || building.door || building.type==Structure::WirePost))
 				{
 					if ((tank && tank->Airborne()) || !building.health || unsigned(building.side)==side ||
 						!CutsRoute(*this,building,feet,goal)) continue;
 				}
+				// A siege crew can spend a reserved shell cutting its way
+				// through the fence, even if no riflemen remain.
+				else if (mortarCrew || antiArmor) continue;
 				sight(building);
 			}
 	}

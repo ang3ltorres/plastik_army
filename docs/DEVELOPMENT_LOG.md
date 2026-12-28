@@ -1148,3 +1148,21 @@ Verified all four hotkeys, mouse selection, visible HQ ownership, Sarge possessi
 Replaced the click-anywhere restart overlay with a team comparison, three inspectable graphs and explicit buttons. Enter starts a fresh solo game with the same map, difficulty and color. The host can return to Multiplayer. Clients can disconnect. The report captures its own small sample series, including during replay.
 
 Watched the end of a four-AI Very Hard Hill game at tick 53,493 with 180 samples. Blue won after Tan, Gray and Green lost their HQs. Checked a second renderer run with the pointer over all three curves. An early Tan defeat showed an artificial slope from the start to the last tick. The graph now drops vertically at elimination. Two separate X11 games went through defeat, graph inspection, a live rematch, another defeat and back to the briefing. Verified `core`, `conquest`, `draw`, `debrief` and identical graph samples after restoring all three checkpoint cases.
+
+## 2026-12-28 · Siege crews and assault objectives
+
+A Hard Hose game with seed 109 saw 22 raids enter the last 65 m by minute 25 and all four HQs get back to full health. In six baseline matches, raiding mortar crews fired 166 of 323 bombs at troops or vehicles while still more than 80 m from the destination. Four bombs were aimed at the designated HQ. In the same six games with the final changes, 32 of 181 were aimed at HQs, 77 at guns and 72 at other designated structures. Simply sending everyone after HQ changed four finishes to two in the first nine trials. Keeping rifle screens until sight, ignoring unrelated fences and saving scarce ammunition worked better. The original PC manual describes mortar men as structure attackers. We use that role on AI raids while keeping direct fire orders, defensive reactions and emergency breaches.
+
+Ran matched four-AI missions from the camera-independent mission loop with a resource recount each tick. The 25 minute limit is a test cutoff. Normal 471 and Very Hard 100 ran on Hill, Normal 471 and 731 and Hard 109 on Hose, and all four pairs on Test Range. Added Normal 145 and 211, Hard 862 and Very Hard 672 across the three maps for 21 tuning runs per build. The separate 12 held-out runs used Normal 283, Hard 357 and 1986 and Very Hard 1083 on all maps.
+
+| Matches finished by 25 minutes | Before | After |
+| --- | ---: | ---: |
+| Tuning set | 7/21 | 12/21 |
+| Fresh seeds | 5/12 | 10/12 |
+| Hill, both sets | 6/10 | 9/10 |
+| Hose, both sets | 4/11 | 10/11 |
+| Range, both sets | 2/12 | 3/12 |
+
+Twenty games ended sooner, four took longer and nine reached the cutoff on both builds. Range remains the hardest map to finish. These counts measure autonomous pacing with finite supplies and ordinary fog. Human opposition and real-network latency need separate playtests.
+
+Confirmed the 182 muted mission checks and all five loopback exercises on protocol `0x434e5153`. The AI matches with takeover finished in 77,309 and 135,425 ticks. `siegecrew` covers a tank intercept, tower bombardment, two fence angles and team takeover. `breachhead` also verifies that a closer depot does not distract the rifle escort.
