@@ -158,6 +158,27 @@ void Mission::AdvancePassage(SquadMember& member)
 		auto& path = tank->patrol;
 		path.previous = path.position;
 		path.previous_heading = path.heading;
+		// Pause the exit animation with the actual vehicle. A driver
+		// crossing a ramp has the same solid hull as a free driver.
+		if (!tank->Airborne() && (path.position!=at || path.heading!=heading) &&
+			driving.Occupied(map,*tank,at,heading))
+		{
+			// A truck entirely outside the ramp can steer around a
+			// blocked entrance or exit marker under normal control.
+			if (depot && (tick<=Passage::approach || tick>Passage::approach+Passage::unload))
+			{
+				const auto& box = tank->parts.chassis;
+				const float along = std::abs(dot(path.position-b.point,Front(b.facing+1)));
+				if (along>HalfFootprint(b.type)+std::max(-box.min.z,box.max.z) &&
+					!tracks.Blocked(unsigned(tracks.Index(path.position)),tank->RoutePass()))
+				{
+					Leave(member);
+					return;
+				}
+			}
+			--p.tick;
+			return;
+		}
 		path.heading = heading;
 		path.position = path.target = at;
 	}

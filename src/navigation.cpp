@@ -92,20 +92,46 @@ void Mission::PrepareRoads()
 static void OpenLanes(Mission& m)
 {
 	auto& grid = m.tracks;
+	// Keep the original turning masks in flood scratch for the few
+	// cells we open. A neighbouring straight lane is not turning room.
+	const auto turns = [&](unsigned cell) {
+		return grid.blocked[cell]&narrowRoad ? grid.queue[cell] : unsigned(grid.blocked[cell]);
+	};
+	const auto open = [&](unsigned cell, unsigned mask) {
+		grid.queue[cell] = turns(cell);
+		grid.blocked[cell] = NavigationGrid::Mask((grid.blocked[cell]&~mask)|narrowRoad);
+	};
 	const auto solid = [&](unsigned cell) {
 		return grid.blocked[cell]&1 ? chassisBits : unsigned(grid.visited[cell]);
 	};
 	const auto row = unsigned(grid.width);
 	for (unsigned i=row+1;i+row+1<grid.blocked.size();++i)
 	{
-		const unsigned candidates = grid.blocked[i] & chassisBits & ~solid(i);
+		const unsigned candidates = turns(i) & chassisBits & ~solid(i);
 		if (!candidates) continue;
 		const auto left = solid(i-1), right = solid(i+1), top = solid(i-row), bottom = solid(i+row);
 		const auto x = candidates & top & bottom & ~(left | right);
 		const auto z = candidates & left & right & ~(top | bottom);
 		if (!(x | z)) continue;
-		grid.blocked[i] = NavigationGrid::Mask((grid.blocked[i] & ~(x | z)) | narrowRoad);
+		open(i,x | z);
 		m.driving.Add(DrivingGrid::Opening{grid.Position(int(i)),x,z});
+		// At the mouth of a long lane the shoulder cells can open one
+		// step before the turning margin ends. Keep the aligned exit
+		// connected to open ground, without removing a solid obstacle.
+		const auto exit = [&](unsigned at, unsigned beyond, unsigned mask) {
+			const unsigned fit = mask & turns(at) & ~solid(at) & ~turns(beyond);
+			if (fit && !(grid.blocked[beyond]&1)) open(at,fit);
+		};
+		if (x && i%row>=2 && i%row+2<row)
+		{
+			exit(i-1,i-2,x);
+			exit(i+1,i+2,x);
+		}
+		if (z && i>=row*2 && i+row*2<grid.blocked.size())
+		{
+			exit(i-row,i-row*2,z);
+			exit(i+row,i+row*2,z);
+		}
 	}
 }
 

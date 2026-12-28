@@ -19,6 +19,7 @@ std::optional<simplegl::Vec3> LoadingBay(NavigationGrid& grid, simplegl::Vec3 fr
 	Pickup target, unsigned pass, int hops = anyRoute);
 std::optional<DepotRoute> DepotLane(NavigationGrid& grid, const NavigationGrid& ground,
 	const Building& depot, simplegl::Vec3 from);
+bool GiveWayAtRamp(Mission& mission, SquadMember& driver, const Building& depot);
 
 // Positive IDs index map props. Wrecks have stable negative IDs even while
 // neighboring stains merge. Iterate in the same order for tied choices.

@@ -281,6 +281,8 @@ void Mission::Take(Player& player, int index)
 	{
 		member.tank->ArrangeCrew();
 		member.tank->haul = {};
+		member.tank->bends.clear();
+		member.tank->roadVersion = 0;
 	}
 	player.buttons = 0;
 	player.trigger = player.reloadRequested = false;
@@ -721,100 +723,6 @@ void Mission::Plan()
 	}
 }
 
-// Look down the next stretch of a route, not toward the final destination.
-// A stationary ally can vacate the lane without replacing its guard order.
-bool Mission::ClearLane(int index, Vec3 travel)
-{
-	const float length = std::hypot(travel.x,travel.z);
-	if (length < 0.01f) return true;
-	const auto& mover = roster[unsigned(index)];
-	const bool worker = mover.tank && mover.tank->Worker();
-	bool clearAhead = true;
-	const auto from = mover.Position();
-	const float remaining = Range(from,mover.ServiceGoal().value_or(mover.order.goal));
-	const Vec3 forward{travel.x/length,0,travel.z/length};
-	const Vec3 side{-forward.z,0,forward.x};
-	const int first = index/teamSize*teamSize;
-	for (int i = first; i < first+teamSize; ++i)
-	{
-		auto& ally = roster[unsigned(i)];
-		auto& order = ally.order;
-		// A parked aircraft must wait for a flight order. Otherwise a
-		// passenger walking up to board can make it take off to yield.
-		if (ally.tank && ally.tank->Airborne()) continue;
-		if (ally.Passenger() || ally.work || ally.order.repair>=0 || (Captain(i) && !mover.tank) || i == index || ally.pilot || !ally.Alive() || (pilots.size()==1 && ally.selected) ||
-			order.patrol || order.clearing || ally.soldier->facility>=0) continue;
-		const bool passing = worker && ally.tank;
-		if (order.yieldUntil && !passing) continue;
-		const auto at = ally.Position();
-		const auto delta = at-from;
-		const float ahead = simplegl::dot(delta,forward);
-		const float across = simplegl::dot(delta,side);
-		const bool large = ally.tank || mover.tank;
-		// A parked tank needs time to turn before it can pull clear. Look
-		// only along the current leg, and wait if it is already very close.
-		if (order.yieldUntil)
-		{
-			// The last half-second is also used for return-to-post retries.
-			// A blocked return must never hold the passing worker forever.
-			if (order.yieldUntil>ticks+30 && ahead>0 && ahead<=length+3 && ahead<9 && std::abs(across)<7.5f)
-				clearAhead = false;
-			continue;
-		}
-		const float lookAhead = passing ? std::min(22.f,length+3.f) : large ? 10.f : 2.f;
-		if (ahead <= 0 || ahead > lookAhead || ahead > remaining + (large ? 5.5f : 0.6f) ||
-			std::abs(across) > (ally.tank ? 6.f : mover.tank ? 3.f : 0.85f) || Range(at,order.goal) > 1.f) continue;
-
-		// Test the oriented hull, so troops walking alongside it leave it alone.
-		if (ally.tank)
-		{
-			const auto& [hull,turret] = ally.tank->colliders;
-			std::optional<std::size_t> hit;
-			// A tank can clip the blade or bed without touching the center
-			// line. Probe the nearest part of the worker's swept width.
-			auto probe = from+Vec3{0,.85f,0};
-			auto ray = forward*4.f;
-			if (passing)
-			{
-				const auto& box = mover.tank->parts.chassis;
-				const float half = std::max(-box.min.x,box.max.x);
-				probe = probe+side*std::clamp(across,-half,half);
-				ray = forward*ahead;
-				ray.y = delta.y;
-			}
-			const std::span<const std::size_t> own = mover.tank ? mover.tank->colliders : std::span<const std::size_t>{};
-			(void)map.physics.cast_ray(probe,ray,&hit,own);
-			if (hit != hull && hit != turret) continue;
-		}
-		const auto& grid = ally.tank ? tracks : map.navigation;
-		const auto pass = ally.RoutePass();
-		const auto makeRoom = [&](Vec3 point) {
-			const auto goal = grid.Position(grid.Index(point));
-			if (Range(point,goal)>1.5f || !grid.ClearSegment(at,goal,pass)) return false;
-			order.yieldPoint = goal;
-			order.yieldUntil = ticks + (large ? 240 : 90);
-			if (passing && ahead<9) clearAhead = false;
-			return true;
-		};
-		const auto preferred = across>=0 ? side : side*(-1.f);
-		if (passing)
-		{
-			// Measure clearance from the lane, not from the parked tank.
-			// Prefer its own side and try the shoulder past a narrow gap.
-			const auto lane = at-side*across;
-			for (const auto verge : {preferred,preferred*(-1.f)})
-				if (makeRoom(lane+verge*10) || makeRoom(lane+verge*8) ||
-					makeRoom(lane+verge*8+forward*14)) break;
-		}
-		else
-		{
-			const auto offset = preferred*(large ? 10.f : 2.f);
-			if (!makeRoom(at+offset)) makeRoom(at-offset);
-		}
-	}
-	return clearAhead;
-}
-
 static Vec3 BuildingAim(Vec3 eye, const Building& target)
 {
 	auto delta = target.point+Vec3{0,target.Height()*.6f,0}-eye;
@@ -966,8 +874,10 @@ static void DriveGround(Tank& tank, NavigationGrid& roads, Vec3 goal)
 	if (roads.Blocked(unsigned(roads.Index(from)),pass))
 	{
 		// Direct control can park inside the AI's turning allowance.
-		path.target = roads.NearestOpen(from,pass);
+		path.routeGoal = goal;
+		path.target = roads.ClearSegment(from,goal,pass) ? goal : roads.NearestOpen(from,pass);
 		tank.roadVersion = 0;
+		tank.bends.clear();
 		return;
 	}
 	auto& bends = tank.bends;
@@ -1069,17 +979,27 @@ void Mission::Act(int index, Targets& targets)
 	{
 		order.yieldUntil = 0;
 		// Wait for the last squad member before pulling back into the lane.
+		// A collector has a new pickup or ramp to reach after yielding.
+		// Waiting for an entire queue to leave the ramp would deadlock it.
 		const int first = index/teamSize*teamSize;
-		for (int i = first; i < first+teamSize; ++i)
+		const bool busy = member.work || order.repair>=0 || (tank && tank->Collector() && tank->haul.automatic) ||
+			(tank && (order.Marching() || Range(feet,order.goal)>14.f));
+		bool occupied = !busy && tank && driving.Occupied(map,*tank,order.goal,tank->patrol.heading);
+		for (int i = first; !busy && i < first+teamSize; ++i)
 		{
 			const auto& other = roster[unsigned(i)];
-			if (i == index || !other.Alive()) continue;
-			if (Range(Position(i),order.goal) < (tank || other.tank ? 7.f : 1.f))
-			{
-				order.yieldUntil = ticks+30;
-				break;
-			}
+			if (i==index || (tank && other.tank) || !other.Alive() || other.Passenger()) continue;
+			const float radius = (tank ? tank->spec.clearance : .5f)+(other.tank ? other.tank->spec.clearance : .5f);
+			if (Range(Position(i),order.goal)<radius) { occupied = true; break; }
 		}
+		if (occupied)
+		{
+			if (!order.clearing) order.yieldPoint = feet;
+			order.yieldUntil = ticks+30;
+		}
+		// A human captain skips AI updates while idle. Keep steering
+		// through the return trip so the last walking input can stop.
+		else if (Captain(index)) order.commanded = true;
 	}
 	if (order.escort>=0)
 	{
@@ -1261,7 +1181,8 @@ void Mission::Act(int index, Targets& targets)
 		std::swap(order.approach,order.returnApproach);
 	}
 	const int approach = order.Yielding() ? -1 : order.approach;
-	if (Captain(index) && !engaged && !order.patrol && order.escort<0 && order.focus<0 && order.structure<0 && distance<.9f && !(tank && tank->Airborne()))
+	if (Captain(index) && !order.Yielding() && !engaged && !order.patrol && order.escort<0 &&
+		order.focus<0 && order.structure<0 && distance<.9f && !(tank && tank->Airborne()))
 		order.commanded = false;
 	if (tank)
 	{
@@ -1271,11 +1192,11 @@ void Mission::Act(int index, Targets& targets)
 		else if (tank->Airborne()) path.target = goal;
 		else
 		{
+			const auto previousTarget = path.target;
 			DriveGround(*tank,tracks,goal);
-			driving.Align(*this,*tank);
+			if (!order.Yielding() && !ClearLane(index,path.target-feet)) path.target = feet;
+			else driving.Steer(*this,*tank,previousTarget);
 		}
-		if (!tank->Airborne() && !order.Yielding() && distance>=1 && !ClearLane(index,path.target-feet))
-			path.target = feet;
 	}
 	else
 	{
@@ -1526,6 +1447,7 @@ void Mission::Tick(float dt)
 		pilot->rates = rates[unsigned(pilot->team)];
 		pilot->Tick(dt);
 	}
+	driving.IndexVehicles(map);
 	Targets targets;
 	for (int i = 0; i < int(roster.size()); ++i)
 	{
@@ -1571,9 +1493,10 @@ void Mission::Tick(float dt)
 				unit.motion = Motion::Standing;
 			}
 		}
-		if (!member.clinicGoal && unit.facility<0 && tank && tank->Collector() && !order.clearing) Haul(member);
+		if (!member.clinicGoal && unit.facility<0 && tank && tank->Collector() && !order.Yielding()) Haul(member);
 		if (unit.facility>=0)
 		{
+			if (tank && !tank->Airborne() && (ticks+i)%12==0) ClearTraffic(i);
 			AdvancePassage(member);
 			continue;
 		}
@@ -1600,7 +1523,8 @@ void Mission::Tick(float dt)
 					commanders[side].contact.units.Contains(unsigned(i%teamSize));
 				const float seconds = dt*tank->glue.Speed()*tank->rates.move;
 				const float cruise = detouring ? 1.f : order.throttle;
-				driving.MoveVehicle(*this,*tank,seconds,cruise);
+				driving.MoveVehicle(*this,*tank,seconds,cruise,order.Yielding());
+				if ((ticks+i)%30==0) ClearTraffic(i);
 			}
 		}
 	}

@@ -159,6 +159,8 @@ Only a completed friendly resource depot can accept cargo. Select it to see both
 
 Leave room at both ends of the striped platform. A loaded truck compares the drive to each entrance, including the last stretch to the nozzle. On King of the Hill the west and east starting depots sit farther forward so the nearby toys leave both ramps clear. The truck lines up under the suction head, tips its bed and drives down the far ramp. Opposing arrivals wait for the crossing to clear. With one open end they back out. When driving, stop at either open ramp or on the lane beneath the nozzle to let the depot take over. The whole crossing takes 5.3 seconds. The bank receives the load when the pump finishes, before the truck leaves.
 
+On a crowded road, friendly drivers can pull over, reverse out of a narrow lane or wait for a vehicle nearer the turn to pass. Their original orders resume automatically. A driver under direct player control stays in charge. Leave room to pass at the ends of long walled roads.
+
 One truck holds **150 units of one material**. It extracts 30 units per second, so a full load takes five seconds in position. A right-click on a different resource sends the current load to a depot before switching. Use **J** to restore automatic collection.
 
 Automatic collectors account for incoming loads. They favor PLASTIK below a 500 P reserve. With that reserve covered they seek energy when it drops below the target of 500–1,000 E, depending on available PLASTIK. Within the preferred material, they choose the nearest safe, reachable source to the unloading depot. An empty truck can fall back to the other material. A player can always assign a specific source.

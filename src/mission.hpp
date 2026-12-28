@@ -688,6 +688,7 @@ struct Mission
 	bool CloseCombat(int index, Targets& targets);
 	bool Breach(int index);
 	bool ClearLane(int index, simplegl::Vec3 travel);
+	void ClearTraffic(int index);
 	void Notify(std::string message);
 	bool Train(unsigned side, ProductionSite& site, Recruitment order);
 	bool Recruit(int side, Rank rank = Rank::Grunt);

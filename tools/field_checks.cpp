@@ -33,13 +33,15 @@ static void WorkerTraffic(Game& game)
 	const Vec3 start{0,0,-8}, goal{0,0,48}, post{};
 	auto& dozer = *m.Deploy(0,{VehicleKind::Bulldozer},start,start);
 	auto& guard = *m.Deploy(0,{VehicleKind::Tank},post,post);
+	const Vec3 station{0,0,12};
+	Stand(m,0,station);
 	Stand(m,1,{0,0,24});
 	game.map.UpdateCollisions();
 	game.SelectGroup(7);
 	game.OrderAt(goal);
 	assert(dozer.order.goal==goal);
 	float gap = 100, swing = 0;
-	bool yielding = false;
+	bool yielding = false, captainMoved = false;
 	for (int tick=0;tick<780;++tick)
 	{
 		Advance(game,1);
@@ -49,10 +51,17 @@ static void WorkerTraffic(Game& game)
 		gap = std::min(gap,std::hypot(delta.x,delta.z));
 		swing = std::max(swing,std::abs(guard.Position().x));
 		yielding |= m.roster[1].order.Yielding();
+		captainMoved |= std::abs(m.roster[0].Position().x)>3;
 	}
 	assert(dozer.Position().z>47 && gap>=7.5f && swing>8 && yielding);
 	assert(!guard.order.Yielding() && guard.order.goal==post);
 	assert(std::hypot(guard.Position().x,guard.Position().z)<1);
+	// An idle human captain normally skips AI movement. The return to
+	// his station still needs steering until he actually stops.
+	const auto& captain = m.roster[0];
+	assert(captainMoved && !captain.order.Yielding() && !captain.order.commanded);
+	assert(captain.soldier->brain.velocity==Vec3{});
+	assert(std::hypot(captain.Position().x,captain.Position().z-station.z)<1);
 
 	// The towers leave an 8 m pull-off on either side. A fixed 10 m
 	// sidestep fails here. The truck's center ray also misses the tank.
@@ -687,7 +696,9 @@ static void Ranks(Game& game)
 				const auto goal = u.order.goal;
 				assert(u.order.commanded && grid.Contains(goal));
 				assert(!grid.Blocked(unsigned(grid.Index(goal)),Access(Team::Green)));
-				assert(u.order.approach>=0 && grid.ClearSegment(grid.Position(u.order.approach),goal,Access(Team::Green)));
+				// A shared approach may go through a narrow opening. The
+				// final parking slot above still needs room to turn around.
+				assert(u.order.approach>=0 && grid.ClearSegment(grid.Position(u.order.approach),goal,u.RoutePass()));
 				auto rest = bits;
 				rest.DropFirst();
 				for (;rest;rest.DropFirst())

@@ -47,20 +47,58 @@ void DrivingGrid::Add(Opening opening)
 			openings[z*width+x].push_back(opening);
 }
 
+// Rebuild just the occupied tiles once per tick. The margin covers the
+// longest look-ahead and a full step. Read live poses in spawn order so
+// later drivers also see the vehicles that have already moved this tick.
+void DrivingGrid::IndexVehicles(const Map& map)
+{
+	for (auto i : active) traffic[i].clear();
+	active.clear();
+	indexed = 0;
+	if (map.tanks.size()<12) return;
+	indexed = map.tanks.size();
+	for (unsigned i=0;i<indexed;++i)
+	{
+		const auto& tank = *map.tanks[i].actor;
+		if (tank.Airborne() || !tank.armor) continue;
+		const auto p = tank.patrol.position;
+		for (auto z=Tile(p.z-17);z<=Tile(p.z+17);++z)
+			for (auto x=Tile(p.x-17);x<=Tile(p.x+17);++x)
+			{
+				const auto cell = z*width+x;
+				if (traffic[cell].empty()) active.push_back(cell);
+				traffic[cell].push_back(i);
+			}
+	}
+}
+
+static void EachVehicle(const DrivingGrid& grid, const Map& map, const Tank& driver, Vec3 at, auto visit)
+{
+	const auto check = [&](const Tank& tank) {
+		if (&tank!=&driver && tank.armor && !tank.Airborne()) visit(tank);
+	};
+	if (grid.indexed!=map.tanks.size())
+	{
+		// Small fleets and direct driving outside a mission tick.
+		for (const auto& body : map.tanks) check(*body.actor);
+	}
+	else
+		for (auto i : grid.traffic[grid.Tile(at.z)*grid.width+grid.Tile(at.x)]) check(*map.tanks[i].actor);
+}
+
 // Line up before the front bumper enters a tight opening. Keep the hull
 // parallel to the lane until its rear has passed the end of the wall.
-void DrivingGrid::Align(const Mission& m, Tank& tank) const
+static bool Align(const Mission& m, Tank& tank, Vec3 previousTarget, std::span<const DrivingGrid::Opening> nearby)
 {
 	auto& path = tank.patrol;
 	const auto p = path.position;
-	const auto& nearby = openings[Tile(p.z)*width+Tile(p.x)];
-	if (nearby.empty()) return;
 	const auto travel = path.target-p;
 	const auto bit = ChassisBit(tank.kind);
 	// Integrating the patrol's cosine throttle over a quarter turn
 	// gives an approach distance of speed / turn_speed.
 	const auto& box = tank.parts.chassis;
-	const float lead = std::max(-box.min.z,box.max.z)+path.speed/path.turn_speed+m.tracks.step;
+	const float rear = std::max(-box.min.z,box.max.z)+m.tracks.step*.5f;
+	const float lead = std::round((rear+path.speed/path.turn_speed)/m.tracks.step)*m.tracks.step;
 	float nearest = 11.f;
 	for (const auto& opening : nearby)
 	{
@@ -71,20 +109,36 @@ void DrivingGrid::Align(const Mission& m, Tank& tank) const
 		const auto delta = opening.center-p;
 		const float distance = dot(travel,axis);
 		const float ahead = dot(delta,axis), across = dot(delta,right);
-		if (distance<.01f || ahead<=-lead || ahead>nearest || ahead>distance+lead) continue;
+		if (distance<.01f || ahead<=-rear || ahead>nearest || ahead>distance+m.tracks.step*.5f) continue;
 		const float along = std::clamp(ahead/distance,0.f,1.f);
 		if (std::abs(across-dot(travel,right)*along)>m.tracks.step*.5f) continue;
 		// On a diagonal approach the driver may already be beside the
 		// opening. Pull back to the center line before committing to it.
-		const bool entering = ahead>lead+.01f || (ahead>=0 && std::abs(across)>.015f);
+		// Keep going once the driver has lined up. A corner touching
+		// cover can nudge it off centre while it finishes the turn.
+		const auto prior = previousTarget-opening.center;
+		const auto approach = prior+axis*lead;
+		// At a corner the centre of the approach cell can be just
+		// inside the turning hull. Start turning once the bumper stops.
+		const auto moved = p-path.previous;
+		const bool stopped = dot(moved,moved)<.00001f && std::abs(path.heading-path.previous_heading)<.001f &&
+			std::abs(dot(approach,axis))<.015f && std::abs(dot(approach,right))<.015f &&
+			std::abs(across)<.25f && std::abs(ahead-lead)<.25f;
+		const bool crossing = dot(prior,axis)>=0 && std::abs(dot(prior,right))<.015f;
+		const bool entering = !stopped && (ahead>lead+.01f || (ahead>=0 && !crossing && std::abs(across)>.015f));
 		const float stop = entering ? ahead-lead : std::min(std::max(distance,ahead),ahead+lead);
-		const auto target = m.map.yard.Surface(p+axis*stop+right*across);
+		auto target = m.map.yard.Surface(p+axis*stop+right*across);
+		// A driver already nose-to-nose on the deck cannot pull back
+		// through the other vehicle. Straighten toward the opening.
+		if (entering && stop<0 && m.driving.Occupied(m.map,tank,target,path.heading))
+			target = opening.center;
 		if (m.tracks.ClearSegment(p,target,tank.RoutePass()))
 		{
 			nearest = ahead;
 			path.target = target;
 		}
 	}
+	return nearest<11.f;
 }
 
 std::span<const unsigned> DrivingGrid::Nearby(Vec3 p) const
@@ -200,9 +254,102 @@ static void CheckBuilding(Contact& hit, const Chassis& hull, Vec3 next, const Bu
 	CheckBox(hit,hull,next,b.footprint);
 }
 
-static bool FitChassis(const Mission& mission, Team team, const Chassis& hull,
+static void CheckVehicle(Contact& hit, const Chassis& hull, Vec3 next, const Tank& other)
+{
+	const auto& path = other.patrol;
+	const auto delta = next-path.position;
+	if (delta.x*delta.x+delta.z*delta.z>=100) return;
+	const Chassis body(other,{std::sin(path.heading),0,std::cos(path.heading)});
+	hull.Check(hit,next,path.position+body.offset,body.right,body.half.x,body.half.z);
+}
+
+bool DrivingGrid::Occupied(const Map& map, const Tank& driver, Vec3 point, float heading) const
+{
+	const Chassis hull(driver,{std::sin(heading),0,std::cos(heading)});
+	Contact hit;
+	EachVehicle(*this,map,driver,point,[&](const Tank& other){ CheckVehicle(hit,hull,point,other); });
+	return hit.depth>0;
+}
+
+void DrivingGrid::Steer(const Mission& m, Tank& tank, Vec3 previousTarget) const
+{
+	auto& path = tank.patrol;
+	const auto from = path.position;
+	const float turn = m.map.turningRadius[unsigned(tank.kind)];
+	// Merge before the turn. Closing on the same corner from two sides
+	// can force both bumpers into the opening at once. Nearest goes first.
+	if (tank.bends.size()>1 && !(tank.crew[0] && tank.crew[0]->order.Yielding()))
+	{
+		const auto to = tank.bends.back()-from;
+		const float distance = dot(to,to);
+		bool wait = false;
+		EachVehicle(*this,m.map,tank,from,[&](const Tank& other) {
+			if (wait || tank.team!=other.team || other.bends.empty()) return;
+			if (!other.Remote() && (!other.crew[0] || other.crew[0]->pilot || other.crew[0]->soldier->facility>=0)) return;
+			const bool merging = other.bends.back()==tank.bends.back();
+			const auto d = other.patrol.position-from;
+			const float limit = turn+m.map.turningRadius[unsigned(other.kind)]+2+path.speed/path.turn_speed;
+			if (dot(d,d)>limit*limit) return;
+			const auto next = tank.bends.back()-other.patrol.position;
+			const float ahead = dot(next,next);
+			if (!merging)
+			{
+				if (ahead>64 || other.bends.size()!=1 || other.patrol.target==other.patrol.position ||
+					dot(to,d)<=0 || dot(to,other.patrol.routeGoal-other.patrol.position)<=0) return;
+				wait = true;
+			}
+			else wait = ahead<distance || (ahead==distance && other.colliders[0]<tank.colliders[0]);
+		});
+		if (wait) { path.target = from; return; }
+	}
+	const auto& nearby = openings[Tile(from.z)*width+Tile(from.x)];
+	if (!nearby.empty() && Align(m,tank,previousTarget,nearby)) return;
+	const auto leg = path.target-from;
+	const float length = std::hypot(leg.x,leg.z);
+	if (length<.1f) return;
+	const Vec3 axis{leg.x/length,0,leg.z/length}, right{axis.z,0,-axis.x};
+	const float half = m.map.halfWidth[unsigned(tank.kind)];
+	float nearest = std::min(length+turn,turn+10.f);
+	EachVehicle(*this,m.map,tank,from,[&](const Tank& other) {
+		if (other.crew[0] && other.crew[0]->order.Yielding()) return;
+		const auto& p = other.patrol;
+		const auto delta = p.position-from;
+		const float ahead = dot(delta,axis);
+		if (ahead<.05f || ahead>=nearest) return;
+		const float across = dot(delta,right);
+		const float radius = m.map.turningRadius[unsigned(other.kind)];
+		if (std::abs(across)>radius+half+.25f) return;
+		const Chassis box(other,{std::sin(p.heading),0,std::cos(p.heading)});
+		const float clear = std::abs(dot(box.right,right))*box.half.x+std::abs(dot(box.front,right))*box.half.z+half+.25f;
+		if (std::abs(across)>=clear) return;
+		const auto v = p.target-p.position;
+		const float moving = std::hypot(v.x,v.z);
+		if (moving>.1f)
+		{
+			if (dot(axis,v)>.8f*moving || across*dot(v,right)>.25f*moving) return;
+			if (std::abs(dot(v,right))>.5f*moving && across>.1f && dot(delta,v)<0) return;
+		}
+		if (tank.Robot() && tank.team!=other.team) return;
+		if (tank.Collector() && other.Collector() && tank.haul.returning && other.team==tank.team) return;
+		// A passing driver only changes the next short steering target.
+		// Keep the original bends and the player's actual order intact.
+		const float side = across>.1f ? -1.f : 1.f;
+		for (float offset : {side,-side})
+		{
+			const auto lateral = right*(across+offset*(clear+.5f));
+			const auto goal = from+axis*std::max(0.f,ahead-turn)+lateral;
+			if (!m.tracks.ClearSegment(from,goal,tank.RoutePass())) continue;
+			path.target = m.map.yard.Surface(goal);
+			nearest = ahead;
+			break;
+		}
+	});
+}
+
+static bool FitChassis(const Mission& mission, const Tank& tank, const Chassis& hull,
 	std::span<const unsigned> nearby, std::span<const Obstacle> props, Vec3& next)
 {
+	const auto team = tank.team;
 	// Bounded retries handle corners. If the vehicle cannot fit while
 	// steering between two obstacles, retain the last valid pose.
 	for (int pass=0;;++pass)
@@ -220,11 +367,10 @@ static bool FitChassis(const Mission& mission, Team team, const Chassis& hull,
 			hull.Check(hit,next,link.center,link.axis,link.half,.18f);
 		}
 		for (const auto& box : props) CheckBox(hit,hull,next,box);
+		EachVehicle(mission.driving,mission.map,tank,next,[&](const Tank& other){ CheckVehicle(hit,hull,next,other); });
 		if (!hit.depth) break;
 		if (pass==3) return false;
 		next = next+hit.normal*(hit.depth+.001f);
-		if (props.empty() && mission.wires.empty() && nearby.size()==1 && mission.buildings[nearby[0]].type!=Structure::Wall &&
-			mission.buildings[nearby[0]].type!=Structure::Depot && !mission.buildings[nearby[0]].door) break;
 	}
 	return true;
 }
@@ -237,10 +383,20 @@ static void RideDeck(const Building& depot, Vec3& next)
 		next.y = std::lerp(next.y,depot.point.y+.59f,std::min(1.f,(5.92f-x)/3.94f));
 }
 
-void DrivingGrid::MoveVehicle(const Mission& mission, Tank& tank, float seconds, float cruise) const
+void DrivingGrid::MoveVehicle(const Mission& mission, Tank& tank, float seconds, float cruise, bool pullingOff) const
 {
 	auto& path = tank.patrol;
-	path.Update(seconds,cruise);
+	// Back up for short pull-offs and in tight passages. A U-turn can
+	// wedge a truck diagonally between walls that it cleared on the way in.
+	const auto delta = path.target-path.position;
+	const auto cell = unsigned(mission.tracks.Index(path.position));
+	bool reverse = false;
+	if (pullingOff || (mission.tracks.blocked[cell] & narrowRoad))
+	{
+		const float behind = -std::sin(path.heading)*delta.x-std::cos(path.heading)*delta.z;
+		reverse = behind>0 && behind*behind>.25f*(delta.x*delta.x+delta.z*delta.z);
+	}
+	path.Update(seconds,cruise,reverse);
 	if (path.position==path.previous && path.heading==path.previous_heading) return;
 
 	// A smoothed leg can pass closer to a corner than a cell center.
@@ -248,10 +404,10 @@ void DrivingGrid::MoveVehicle(const Mission& mission, Tank& tank, float seconds,
 	const unsigned tileIndex = Tile(path.position.z)*width+Tile(path.position.x);
 	const auto& nearby = cells[tileIndex];
 	const auto& boxes = props[tileIndex];
-	if (!nearby.empty() || !boxes.empty() || !mission.wires.empty())
+	if (!nearby.empty() || !boxes.empty() || !mission.wires.empty() || mission.map.tanks.size()>1)
 	{
 		const Chassis hull(tank,{std::sin(path.heading),0,std::cos(path.heading)});
-		if (!FitChassis(mission,tank.team,hull,nearby,boxes,path.position))
+		if (!FitChassis(mission,tank,hull,nearby,boxes,path.position))
 		{
 			// A driver may have parked in a slot too narrow for a U-turn.
 			// Keep the last heading and back out until a turn fits again.
@@ -260,8 +416,18 @@ void DrivingGrid::MoveVehicle(const Mission& mission, Tank& tank, float seconds,
 			const float step = path.speed*seconds*cruise;
 			const float along = dot(path.target-path.previous,axis);
 			path.position = path.previous+axis*std::clamp(along,-step,step);
-			if (!FitChassis(mission,tank.team,Chassis(tank,axis),nearby,boxes,path.position))
+			if (!FitChassis(mission,tank,Chassis(tank,axis),nearby,boxes,path.position))
 				path.position = path.previous;
+			// Pinned between a moving hull and a corner, let the driver
+			// slide along the contact with its last legal orientation.
+			const auto moved = path.position-path.previous;
+			if (dot(moved,moved)<.00001f)
+			{
+				const Vec3 side{axis.z,0,-axis.x};
+				auto slide = path.previous+side*std::clamp(dot(delta,side),-step*.2f,step*.2f);
+				if (FitChassis(mission,tank,Chassis(tank,axis),nearby,boxes,slide))
+					path.position = slide;
+			}
 		}
 	}
 	path.position = mission.map.yard.Surface(path.position);
@@ -297,13 +463,13 @@ void DrivingGrid::Drive(const Mission& mission, Tank& tank, unsigned keys, float
 	const Chassis hull(tank,axis);
 	const auto nearby = Nearby(next);
 	const auto& boxes = props[Tile(next.z)*width+Tile(next.x)];
-	if (!FitChassis(mission,tank.team,hull,nearby,boxes,next)) return;
+	if (!FitChassis(mission,tank,hull,nearby,boxes,next)) return;
 	if (!steering && std::abs(next.x-path.position.x)+std::abs(next.z-path.position.z)<.00002f) return;
 	next = map.yard.Surface(next);
 	for (auto index : nearby)
 		if (mission.buildings[index].type==Structure::Depot) RideDeck(mission.buildings[index],next);
 
-	// Terrain and other vehicles still block motion. Buildings and props
+	// Terrain and raised colliders still block motion. Buildings and props
 	// have already been checked against the entire oriented chassis.
 	for (float end : {-1.f,1.f})
 	{

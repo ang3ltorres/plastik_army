@@ -130,7 +130,7 @@ bool NavigationGrid::Flood(int destination, unsigned pass, std::vector<Distance>
 	limit = std::min(limit,unsigned(unreachable)-1);
 	// Copy the obstacle mask into reusable scratch space.
 	// Marking an enqueued cell solid folds both neighbour tests into one
-	// byte load. A door pass can never bypass a solid or visited cell.
+	// mask load. A door pass can never bypass a solid or visited cell.
 	visited = blocked;
 	visited[unsigned(destination)] = 1;
 	const unsigned stop = ~pass | 1u;

@@ -206,7 +206,8 @@ void Game::Formation(int side, Command command)
 		const auto& route = u.order.waypoints;
 		const auto start = append && u.order.Marching() ?
 			(route.empty() ? u.order.goal : route.back().goal) : u.Position();
-		slots[n++] = {&u,start,{},{},u.tank ? u.tank->spec.clearance : 1.f};
+		const float radius = u.tank ? std::max(u.tank->spec.clearance,map.turningRadius[unsigned(u.tank->kind)]) : 1.f;
+		slots[n++] = {&u,start,{},{},radius};
 	}
 	if (!n)
 	{

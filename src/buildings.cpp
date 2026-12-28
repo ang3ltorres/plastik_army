@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <ranges>
 
 using simplegl::Vec3;
 
@@ -94,7 +95,7 @@ struct WorkSpots
 };
 
 static WorkSpots SiteStops(const Mission& m, const Construction& job, bool preview,
-	const SquadMember* worker = nullptr, int id = 0, int repair = -1)
+	const SquadMember* worker = nullptr, int repair = -1)
 {
 	const auto& map = m.map;
 	const auto& tracks = m.tracks;
@@ -144,8 +145,12 @@ static WorkSpots SiteStops(const Mission& m, const Construction& job, bool previ
 				const auto team = std::span(m.roster).subspan(job.side*Mission::teamSize,Mission::teamSize);
 				for (const auto& other : team)
 				{
-					if (&other==worker || other.work!=id || other.order.repair!=repair) continue;
-					if (Range(other.order.goal,at)<5.9f) { extra += occupied; break; }
+					// Adjacent projects can share a work face. Reserve it for
+					// the first crew even if the two project IDs differ.
+					if (&other==worker || !other.tank) continue;
+					if (!other.order.clearing && !other.work && other.order.repair<0) continue;
+					const auto reserved = other.order.clearing ? other.order.yieldPoint : other.order.goal;
+					if (Range(reserved,at)<3+other.tank->spec.clearance) { extra += occupied; break; }
 				}
 			}
 			result.spots[result.count++] = {at,extra};
@@ -213,7 +218,7 @@ UnitMask Mission::BuildCrew(const Construction& job, std::optional<UnitMask> mas
 bool Mission::ApproachSite(SquadMember& worker, const Construction& job, int id, int repair)
 {
 	const auto start = worker.Position();
-	const auto spots = SiteStops(*this,job,false,&worker,id,repair);
+	const auto spots = SiteStops(*this,job,false,&worker,repair);
 	auto& tank = *worker.tank;
 	const auto route = tracks.PlanRoad(start,spots.Points(),tank.RoutePass(),&tank.bends);
 	if (!route)
@@ -456,6 +461,21 @@ void Mission::NextSection(int id)
 		if (u.work==id && u.Alive() && !ApproachSite(u,job,id)) AdvanceQueue(u);
 }
 
+// A truck that stops outside the footprint can still block the only way
+// in. Check the dozer's planned approach, including the last corner.
+static bool BlocksBuilder(const SquadMember& builder, Vec3 point, float radius)
+{
+	auto from = builder.Position();
+	for (const auto& end : std::views::reverse(builder.tank->bends))
+	{
+		const auto leg = end-from;
+		const auto fraction = std::clamp(dot(point-from,leg)/std::max(.01f,dot(leg,leg)),0.f,1.f);
+		if (Range(point,from+leg*fraction)<radius) return true;
+		from = end;
+	}
+	return false;
+}
+
 // Pick a nearby open cell beyond the footprint. Prefer a straight walk and
 // keep separate destinations for a group leaving together.
 static std::optional<Vec3> StepAside(Mission& mission, const SquadMember& unit, const Construction& job)
@@ -481,6 +501,7 @@ static std::optional<Vec3> StepAside(Mission& mission, const SquadMember& unit, 
 					if (Overlap(point,size+1.f,job.point,HalfFootprint(job.type))) continue;
 					const auto delta = point-from;
 					float cost = simplegl::dot(delta,delta);
+					if (grid.blocked[unsigned(cell)] & narrowRoad) cost += 1000;
 					if (cost>=score) continue;
 					if (routes.empty())
 					{
@@ -497,7 +518,8 @@ static std::optional<Vec3> StepAside(Mission& mission, const SquadMember& unit, 
 						if (&other==&unit || !other.Alive() || other.Passenger()) continue;
 						const auto at = other.order.clearing ? other.order.yieldPoint :
 							other.work ? other.order.goal : other.Position();
-						if (Overlap(at,other.tank ? other.tank->spec.clearance : .6f,point,size+.6f))
+						if (Overlap(at,other.tank ? other.tank->spec.clearance : .6f,point,size+.6f) ||
+							(unit.tank && other.work && BlocksBuilder(other,point,size+other.tank->spec.clearance)))
 							cost += 1000;
 					}
 					if (cost<score) { best = point; score = cost; }

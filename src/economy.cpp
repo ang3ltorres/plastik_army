@@ -643,7 +643,8 @@ void Mission::Haul(SquadMember& driver)
 			std::abs(dot(offset,Front(b.facing+1)))<=9.f;
 		if (!onRamp && delta.x*delta.x+delta.z*delta.z>(manual ? 20.f : 4.f)) return;
 		truck.patrol.target = here;
-		if (b.passage.slot<0) Enter(driver,unsigned(h.stop),here,h.exit);
+		if (b.passage.slot<0 && (manual || !GiveWayAtRamp(*this,driver,b)))
+			Enter(driver,unsigned(h.stop),here,h.exit);
 		return;
 	}
 

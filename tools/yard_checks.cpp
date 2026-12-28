@@ -302,6 +302,68 @@ static void CheckWalls(const Mission& m, const Tank& vehicle)
 	}
 }
 
+static void CheckPair(const Tank& a, const Tank& b)
+{
+	const auto& path = b.patrol;
+	const Vec3 front{std::sin(path.heading),0,std::cos(path.heading)};
+	const Vec3 across{front.z,0,-front.x};
+	const auto& box = b.parts.chassis;
+	const auto center = (box.min+box.max)*.5f;
+	const auto at = path.position-across*center.x-front*center.z;
+	CheckClear(a,{at,(box.max-box.min)*.5f},across);
+}
+
+// Three collectors meet head-on between the ramp, the tent and the toy.
+// A bank total alone can't detect trucks driving through one another.
+static void TruckQueue(Game& game)
+{
+	auto& m = game.mission;
+	Plastik balance(m);
+	RobotLane(m);
+	auto& green = m.armies[0];
+	auto& toy = m.map.yard.resources[11];
+	auto& first = m.roster[3];
+	auto& path = first.tank->patrol;
+	path.position = path.previous = path.target = m.map.yard.Surface({-2,0,156});
+	path.heading = path.previous_heading = 2.4f;
+	first.order = {path.position};
+	constexpr int stock = 30*Tank::capacity;
+	green.plastik += toy.remaining-stock;
+	toy.remaining = stock;
+	std::array<Tank*,3> trucks{first.tank};
+	for (unsigned i=1;i<trucks.size();++i)
+	{
+		const auto p = m.map.yard.Surface({-30,0,i==1 ? 150.f : 157.f});
+		auto* u = m.Deploy(0,{VehicleKind::Truck},p,p);
+		assert(u && u->tank);
+		trucks[i] = u->tank;
+		green.plastik -= u->tank->spec.price;
+	}
+	m.UpdateVision();
+	balance.Check(m);
+	game.SelectGroup(8);
+	game.OrderAt(toy.point);
+	const auto& depot = m.buildings[0];
+	std::array<unsigned,3> loads{};
+	for (int tick=0;tick<48000 && depot.delivered<stock;++tick)
+	{
+		Step(game,1);
+		balance.Check(m);
+		for (unsigned i=0;i<trucks.size();++i)
+		{
+			const auto& truck = *trucks[i];
+			for (unsigned j=0;j<i;++j) CheckPair(truck,*trucks[j]);
+			if (toy.remaining) CheckClear(truck,toy.shape);
+			for (const auto& box : depot.DepotParts()) CheckClear(truck,box);
+			if (depot.passage.slot>=0 && m.roster[unsigned(depot.passage.slot)].tank==&truck &&
+				depot.passage.tick==Passage::approach+Passage::unload) ++loads[i];
+		}
+	}
+	assert(!toy.remaining && depot.delivered==stock);
+	for (auto n : loads) assert(n>=2);
+	std::printf("Three trucks banked %d PLASTIK in %u, %u and %u trips\n",stock,loads[0],loads[1],loads[2]);
+}
+
 static void UnitGaps(Game& game)
 {
 	auto& m = game.mission;
@@ -399,6 +461,147 @@ static void WallSlots(Game& game)
 		u.order = {park};
 		Step(game,2);
 	}
+}
+
+// The gaps on either side of this Test Range base meet at a blind
+// corner. The dozer and half-track can enter but cannot turn there.
+static void Junction(Game& game)
+{
+	auto& m = game.mission;
+	const auto facing = (4-m.map.Facing(0,0))%4;
+	for (int z : {-6,-10}) Sandbag(m,2,z);
+	for (int z : {-14,-18}) Sandbag(m,6,z);
+	m.Construct(0,Structure::Barracks,{-10,0,-2},facing);
+	m.Construct(0,Structure::Tower,{-8,0,-12},facing);
+	m.Construct(0,Structure::AmmoTent,{2,0,2},facing);
+	m.RefreshRoutes();
+	const auto start = m.map.yard.Surface({14,0,-10});
+	const auto goal = m.map.yard.Surface({-24,0,-2});
+	for (auto kind : {VehicleKind::Bulldozer,VehicleKind::Halftrack})
+	{
+		auto& u = *m.Deploy(0,{kind},start,start);
+		auto& path = u.tank->patrol;
+		path.heading = path.previous_heading = -1.56f;
+		game.Formation(0,{Action::Move,-1,-1,UnitMask::One(unsigned(&u-m.roster.data())),goal.x,goal.z});
+		assert(u.order.goal==goal);
+		const auto arrived = [&] { return dot(u.Position()-goal,u.Position()-goal)<1; };
+		for (int tick=0;tick<750 && !arrived();++tick)
+		{
+			Step(game,1);
+			CheckWalls(m,*u.tank);
+			for (const auto& b : m.buildings)
+				if (b.type==Structure::Barracks || b.type==Structure::Tower || b.type==Structure::AmmoTent)
+					CheckClear(*u.tank,b.footprint);
+		}
+		assert(arrived());
+		path.position = path.target = path.previous = m.Ground({float(unsigned(kind))*12-50,0,86},true);
+		u.order = {path.position};
+		Step(game,2);
+	}
+}
+
+// Neither driver has room to turn around here. Stop bumper-to-bumper
+// manually, then give them orders to swap ends of the single-file lane.
+static void Passing(Game& game)
+{
+	auto& m = game.mission;
+	for (int z=-22;z<=26;z+=4)
+	{
+		Sandbag(m,-6,z);
+		Sandbag(m,2,z);
+	}
+	m.RefreshRoutes();
+	const auto add = [&](VehicleKind kind, float z, float heading) -> SquadMember& {
+		const auto point = m.map.yard.Surface({-2,0,z});
+		auto& unit = *m.Deploy(0,{kind},point,point);
+		auto& path = unit.tank->patrol;
+		path.position = path.previous = path.target = point;
+		path.heading = path.previous_heading = heading;
+		unit.order = {point};
+		return unit;
+	};
+	auto& tank = add(VehicleKind::Tank,-12,0);
+	auto& halftrack = add(VehicleKind::Halftrack,16,std::numbers::pi_v<float>);
+	const auto check = [&] {
+		CheckPair(*tank.tank,*halftrack.tank);
+		CheckWalls(m,*tank.tank);
+		CheckWalls(m,*halftrack.tank);
+	};
+	Step(game,2);
+	const auto slot = [&](const auto& u) { return unsigned(&u-m.roster.data()); };
+	game.ToggleControl(int(slot(tank)));
+	assert(game.vehicle==tank.tank);
+	for (int tick=0;tick<360;++tick)
+	{
+		m.driving.Drive(m,*tank.tank,Player::ForwardKey,1.f/60);
+		check();
+	}
+	const float clearance = halftrack.Position().z-tank.Position().z+
+		tank.tank->parts.chassis.min.z+halftrack.tank->parts.chassis.min.z;
+	assert(clearance<.05f);
+	game.ToggleControl();
+	game.Formation(0,{Action::Move,-1,-1,UnitMask::One(slot(tank)),-2,40});
+	game.Formation(0,{Action::Move,-1,-1,UnitMask::One(slot(halftrack)),-2,-38});
+	bool yielded = false;
+	for (int tick=0;tick<1500;++tick)
+	{
+		Step(game,1);
+		check();
+		yielded |= tank.order.Yielding() || halftrack.order.Yielding();
+		if (tank.Position().z>39 && halftrack.Position().z<-37)
+		{
+			assert(yielded && tank.order.goal.z==40 && halftrack.order.goal.z==-38);
+			std::printf("Passing clearance %.3f m, both through in %.2f s\n",clearance,(tick+1)/60.);
+			return;
+		}
+	}
+	assert(false && "blocked drivers must still complete their original orders");
+}
+
+// Four ranks converge from both sides of the same bend. The second
+// driver must wait for the lead tank to line up, even if it backs up.
+static void NarrowColumn(Game& game)
+{
+	auto& m = game.mission;
+	for (auto& u : m.roster)
+		if (u.tank) u.tank->haul.automatic = false;
+	for (int x=-110;x<=110;x+=4)
+		if (std::abs(x)>2) Sandbag(m,x,2);
+	m.RefreshRoutes();
+
+	UnitMask column;
+	std::array<SquadMember*,16> units;
+	for (unsigned i=0;i<units.size();++i)
+	{
+		const auto start = m.map.yard.Surface({float(i%4)*12-18,0,-65-float(i/4)*12});
+		auto& u = *m.Deploy(0,{VehicleKind::Tank},start,start);
+		u.selected = true;
+		u.tank->patrol.heading = u.tank->patrol.previous_heading = 0;
+		units[i] = &u;
+		column.Add(unsigned(&u-m.roster.data()));
+	}
+	game.Formation(0,{Action::Move,-1,-1,column,0,110});
+	for (int tick=0;tick<7200;++tick)
+	{
+		Step(game,1);
+		bool arrived = true;
+		for (unsigned i=0;i<units.size();++i)
+		{
+			const auto& u = *units[i];
+			const auto& path = u.tank->patrol;
+			if (path.previous.z<2 && path.position.z>=2) assert(std::abs(path.position.x)<2);
+			CheckWalls(m,*u.tank);
+			for (unsigned j=0;j<i;++j) CheckPair(*u.tank,*units[j]->tank);
+			const auto d = path.position-u.order.goal;
+			if (std::hypot(d.x,d.z)>1.4f || u.order.Yielding()) arrived = false;
+		}
+		if (arrived)
+		{
+			std::printf("All %zu tanks through in %.2f s\n",units.size(),(tick+1)/60.);
+			return;
+		}
+	}
+	assert(false && "tanks must merge and reach their formation without overlap");
 }
 
 static void Pursuit(Game& game)
@@ -3753,6 +3956,7 @@ static void DriveThroughDoor(Mission& m, const Building& gate, const std::vector
 					m.driving.Drive(m,*vehicle,Player::ForwardKey,1.f/60);
 				const auto progress = dot(path.position-p,direction);
 				assert(team==Team::Green ? progress>=9 : progress<-1 && progress>-6);
+				path.position = path.start;
 			}
 }
 
@@ -3825,6 +4029,9 @@ static void BuildingContacts(Game& game)
 						assert(path.position==stopped);
 						m.driving.Drive(m,*tank,reverse ? Player::ForwardKey : Player::Back,1.f/60);
 						assert(dot(path.position-stopped,normal)>.05f);
+						// Keep this isolated as a vehicle vs building measurement.
+						// Another driver will use the same approach on the next run.
+						path.position = path.start;
 						++runs;
 					}
 			if (b.door) DriveThroughDoor(m,b,vehicles);
@@ -3859,6 +4066,7 @@ static void BuildingContacts(Game& game)
 						}
 						m.driving.Drive(m,jeep,Player::Back,1.f/60);
 						assert(dot(path.position-path.previous,normal)>.1f);
+						path.position = path.start;
 					}
 			}
 			m.RemoveFoundation(index);
@@ -6114,7 +6322,11 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="workerlanes") WorkerLanes(game);
 	else if (name=="workergap") WorkerGap(game);
 	else if (name=="unitgaps") UnitGaps(game);
+	else if (name=="truckqueue") TruckQueue(game);
 	else if (name=="wallslots") WallSlots(game);
+	else if (name=="junction") Junction(game);
+	else if (name=="passing") Passing(game);
+	else if (name=="narrowcolumn") NarrowColumn(game);
 	else if (name=="minimap") Chart(game);
 	else if (name=="wires") Wires(game);
 	else if (name=="walls") Walls(game);

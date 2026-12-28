@@ -347,6 +347,8 @@ unsigned Multiplayer::Checksum(const Game& game)
 		add(unsigned(unit.work)); add(unsigned(unit.buildQueue.size()));
 		for (int id : unit.buildQueue) add(unsigned(id));
 		add(unsigned(unit.order.escort)); add(unit.order.escortSlot); add(unsigned(unit.order.clearing));
+		add(unsigned(unit.order.yieldUntil));
+		if (unit.order.Yielding()) point(unit.order.yieldPoint);
 		add(unsigned(unit.Actor().glue.ticks)); add(unsigned(unit.Actor().swing.age));
 		add(unsigned(unit.breach.barrier)); add(unsigned(unit.breach.approach));
 		add(unsigned(unit.Actor().equipped_weapon)); add(unsigned(unit.Actor().rank)); add(unsigned(unit.Actor().health)); add(unsigned(unit.Actor().rounds));
@@ -380,6 +382,8 @@ unsigned Multiplayer::Checksum(const Game& game)
 			if (!unit.tank->Airborne())
 			{
 				add(unit.tank->roadVersion);
+				add(std::bit_cast<unsigned>(unit.tank->patrol.heading));
+				point(unit.tank->patrol.target);
 				point(unit.tank->patrol.routeGoal);
 				add(unsigned(unit.tank->bends.size()));
 				for (auto p : unit.tank->bends) point(p);
