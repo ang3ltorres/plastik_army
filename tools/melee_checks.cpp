@@ -209,6 +209,60 @@ static void CutWire(Game& game)
 	std::puts("Trapped dry soldier broke the weak post, rearmed and returned to guard.");
 }
 
+static void Pockets(Game& game)
+{
+	auto& m = game.mission;
+	// One free infantry node between four corner stacks, a small yard
+	// with equal-cost corners and sides, and a diagonal wire enclosure.
+	const Vec3 narrow{-60,0,100}, square{2,0,98}, diamond{62,0,98};
+	for (float x : {-2.f,2.f}) for (float z : {-2.f,2.f})
+		m.Construct(1,Structure::Wall,narrow+Vec3{x,0,z});
+	for (auto d : WallGrid::step) m.Construct(1,Structure::Wall,square+d*4);
+	for (int i=0;i<8;i+=2) m.Construct(1,Structure::WirePost,diamond+WallGrid::step[unsigned(i)]*8);
+	m.RefreshRoutes();
+	const auto green = Access(Team::Green);
+	assert(!m.map.navigation.Blocked(unsigned(m.map.navigation.Index(narrow)),green));
+	assert(m.tracks.Blocked(unsigned(m.tracks.Index(narrow)),green) && m.wires.size()==4);
+	auto& lone = m.roster[1];
+	auto& guard = m.roster[2];
+	Stand(m,1,narrow);
+	Stand(m,2,square);
+	for (auto* member : {&lone,&guard})
+	{
+		member->Actor().rounds = member->Actor().magazines = 0;
+		member->order.goal.x += 20;
+	}
+	std::array<SquadMember*,4> squad;
+	for (unsigned i=0;i<squad.size();++i)
+	{
+		const auto p = diamond+WallGrid::step[2*i];
+		auto* member = m.Deploy(0,{},p,p+Vec3{0,0,-22});
+		assert(member);
+		member->Actor().rounds = member->Actor().magazines = 0;
+		squad[i] = member;
+	}
+	m.UpdateVision();
+	Plastik balance(m);
+	Step(game,12);
+	assert(lone.breach.barrier>=0 && guard.breach.barrier>=0);
+	const auto opening = m.buildings[unsigned(guard.breach.barrier)].point-square;
+	assert(!opening.x || !opening.z);
+	int hits = 0;
+	for (int i=0;i<1700;++i)
+	{
+		Step(game,1);
+		hits += int(m.blows.size());
+	}
+	// One hole is enough. A squadmate still winding up must not keep
+	// battering a second post once the original move is reachable.
+	assert(lone.Position().x>narrow.x+17 && guard.Position().x>square.x+17);
+	for (auto* member : squad)
+		assert(!member->Actor().rounds && member->Position().z<diamond.z-18);
+	assert(m.wires.size()==2 && hits<2*16+4*10);
+	balance.Check(m);
+	std::puts("Narrow, straight and diagonal squad escapes passed.");
+}
+
 static void BashGate(Game& game)
 {
 	auto& m = game.mission;
@@ -395,6 +449,7 @@ bool MeleeCheck(Game& game, std::string_view name)
 	else if (name=="meleesfx") MeleeFeedback(game);
 	else if (name=="meleerigs") MeleeRigs(game);
 	else if (name=="knifeedge") KnifeEdge(game);
+	else if (name=="pockets") Pockets(game);
 	else if (name=="cutwire") CutWire(game);
 	else if (name=="bashgate") BashGate(game);
 	else if (name=="disengage") Disengage(game);

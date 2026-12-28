@@ -709,7 +709,22 @@ void Mission::RefreshRoutes()
 	for (auto& building : buildings)
 	{
 		if (!building.health) continue;
-		if (building.type==Structure::Wall) UpdateWall(building);
+		const bool wall = building.type==Structure::Wall;
+		if (wall)
+		{
+			UpdateWall(building);
+			// A wall cell is two infantry steps wide. Block its central
+			// stack and the midpoint of each actual arm. A square margin
+			// can wipe out the entire walkable strip inside a close fence.
+			auto& foot = map.navigation;
+			foot.blocked[unsigned(foot.Index(building.point))] = 1;
+			for (unsigned d=0;d<WallGrid::step.size();++d)
+				if (building.wall & (1u<<d))
+				{
+					const auto p = building.point+WallGrid::step[d]*(cellSize*.5f);
+					foot.blocked[unsigned(foot.Index(p))] = 1;
+				}
+		}
 		driving.Add(unsigned(&building-buildings.data()),building);
 		if (building.door)
 		{
@@ -726,7 +741,7 @@ void Mission::RefreshRoutes()
 				if (cell>=tracks.blocked.size()) continue;
 				const auto offset = tracks.Position(int(cell))-building.point;
 				const float d = std::max(std::abs(offset.x),std::abs(offset.z));
-				if (d<radius) map.navigation.blocked[cell]=1;
+				if (!wall && d<radius) map.navigation.blocked[cell]=1;
 				if (d<trackRadius) tracks.blocked[cell]=1;
 			}
 	}

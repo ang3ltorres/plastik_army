@@ -1,8 +1,10 @@
 #include "mission.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <limits>
+#include <tuple>
 
 using simplegl::Vec3;
 
@@ -229,7 +231,7 @@ static SquadMember::BreachPlan FindOpening(Mission& m, const SquadMember& member
 	// search. Check a pair of cells straddling each visible section. One
 	// side must be reachable here and the other must lead out of the trap.
 	std::vector<NavigationGrid::Distance> local;
-	std::pair best{std::numeric_limits<int>::max(),0};
+	std::tuple best{std::numeric_limits<int>::max(),false,0};
 	for (const auto& b : m.buildings)
 	{
 		const int id = int(&b-m.buildings.data());
@@ -241,6 +243,9 @@ static SquadMember::BreachPlan FindOpening(Mission& m, const SquadMember& member
 		if (requested<0 && dot(offset,offset)>radius*radius) continue;
 		if (local.empty()) grid.Flood(start,pass,local,requested<0 ? unsigned(radius/grid.step)+8 : unreachable);
 		const int hits = (b.health+damage-1)/damage;
+		// A missing corner can leave the two neighboring arms touching
+		// diagonally on the walk grid. At equal health prefer a straight gap.
+		const bool corner = b.wall && !(b.wall & std::rotl(b.wall,4));
 		for (const auto& direction : WallGrid::step)
 		for (const float gap : {grid.step,float(cellSize)})
 		{
@@ -250,8 +255,7 @@ static SquadMember::BreachPlan FindOpening(Mission& m, const SquadMember& member
 			if (walk==unreachable) continue;
 			const auto far = unsigned(grid.Index(b.point-span));
 			if (requested<0 && (supply ? ammo[far]>=ammo.size() : (*home)[far]==unreachable)) continue;
-			// Prefer an already cracked post. Break ties by path length.
-			const std::pair cost{hits,walk};
+			const std::tuple cost{hits,corner,walk};
 			if (cost>=best) continue;
 			const auto stand = grid.Position(near)+Vec3{0,1,0};
 			if (!ToBarrier(m,side,b,stand)) continue;
