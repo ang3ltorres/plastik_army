@@ -1232,8 +1232,11 @@ void Game::MissionStep(float dt)
 			pilot.Move(float(bool(keys&Player::ForwardKey))-float(bool(keys&Player::Back)),
 				float(bool(keys&Player::Right))-float(bool(keys&Player::Left)), keys&Player::Sprint);
 			pilot.Update(dt);
-			if (keys&Player::Melee) m.BeginSwing(pilot.controlled);
-			if (pilot.trigger || ((keys&Player::Fire) && Spec(pilot.equipped_weapon).automatic))
+			// A fresh dry click can bash. Holding an automatic weapon
+			// through its final round must not start a surprise swing.
+			if ((keys&Player::Melee) || (pilot.trigger && pilot.MeleePrimary()))
+				m.BeginSwing(pilot.controlled);
+			else if (pilot.trigger || ((keys&Player::Fire) && Spec(pilot.equipped_weapon).automatic))
 				Fire(pilot,keys&Player::Aim);
 		}
 	}

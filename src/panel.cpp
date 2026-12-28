@@ -1099,9 +1099,10 @@ void Game::DrawPanel(const DrawContext& context)
 			driverOnly && !vehicle->Airborne() ? "W/S drive   A/D turn   E dismount   Tab command" :
 			vehicle ? (vehicle->Airborne() ? "WASD fly   Right sight   Space climb   Ctrl land   E exit" :
 			"W/S drive    A/D turn    Right sight    E dismount    Tab command") :
-			Spec(player.equipped_weapon).gravity ? "Right aim   Left launch   V melee   R reload   Tab command" :
 			player.rank==Rank::Radio ? "1 Paras   2 Glass   3 Bombs   0 Cancel   V melee   Tab command" :
-			player.rank==Rank::Sweeper ? "Detect 21 m   Disarm 7 m   V melee   Tab command" :
+			player.rank==Rank::Sweeper ? "Detect 21 m   Disarm 7 m   Left or V melee   Tab command" :
+			player.MeleePrimary() ? "Left or hold V melee   Shift run   E board   Tab command" :
+			Spec(player.equipped_weapon).gravity ? "Right aim   Left launch   V melee   R reload   Tab command" :
 			player.rank==Rank::Sarge ? "1-9 weapons   V melee   Shift run   R reload   E board   Tab command" :
 			"Shift run   V melee   R reload   Right aim   E board   Tab command");
 	}

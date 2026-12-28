@@ -58,7 +58,13 @@ static int CloseEnemy(const Mission& m, Mission::Targets& targets, int index, Ve
 		const auto d = point-chest;
 		const float distance = d.x*d.x+d.z*d.z;
 		if (distance>best || std::abs(d.y)>1.15f || !OnFoot(m.roster[unsigned(i)])) continue;
-		if (facing!=Vec3{} && dot(facing,d)<.65f*std::sqrt(distance)) continue;
+		if (facing!=Vec3{})
+		{
+			// Troops steer horizontally. A player can also look up or
+			// down, for instance to strike a prone soldier at their feet.
+			const auto aim = m.roster[unsigned(index)].pilot ? d : Vec3{d.x,0,d.z};
+			if (dot(facing,aim)<.65f*std::sqrt(dot(aim,aim))) continue;
+		}
 		if (m.map.physics.cast_ray(chest,d) || CrossesWire(m,unsigned(side),chest,d)) continue;
 		target = i;
 		best = distance;
@@ -107,7 +113,8 @@ static std::optional<Mission::Blow> Contact(const Mission& m, Mission::Targets& 
 	const auto& member = m.roster[unsigned(index)];
 	const auto heading = member.soldier->heading;
 	const Vec3 axis = member.pilot ? member.pilot->Forward() : Vec3{std::sin(heading),0,std::cos(heading)};
-	const int enemy = CloseEnemy(m,targets,index,axis);
+	const auto view = member.pilot ? member.pilot->View(1) : PlayerView{{},member.Chest(),axis};
+	const int enemy = CloseEnemy(m,targets,index,view.direction);
 	if (enemy>=0)
 	{
 		const auto& target = m.roster[unsigned(enemy)];
@@ -116,9 +123,9 @@ static std::optional<Mission::Blow> Contact(const Mission& m, Mission::Targets& 
 		return Mission::Blow{index,enemy,-1,point,axis};
 	}
 
-	const auto start = member.Chest();
+	const auto start = view.eye;
 	std::optional<std::size_t> body;
-	const auto step = axis*Swing::surface;
+	const auto step = view.direction*Swing::surface;
 	const auto hit = m.map.physics.cast_ray(start,step,&body);
 	const auto side = unsigned(index/Mission::teamSize);
 	if (!hit || !body || CrossesWire(m,side,start,step*(*hit))) return {};

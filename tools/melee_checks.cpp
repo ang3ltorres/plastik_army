@@ -76,6 +76,57 @@ static void Contact(Game& game)
 	std::puts("Melee contact, whiffs, reload, friendly fire and transfer passed.");
 }
 
+static void CloseControls(Game& game)
+{
+	auto& m = game.mission;
+	Stand(m,0,{0,0,106});
+	Stand(m,tanBase,{0,0,104.8f});
+	game.Execute(0,{Action::Take,0});
+	auto& player = m.Local();
+	auto& rival = m.roster[tanBase].Actor();
+	const auto hp = rival.health;
+	player.Equip(Weapon::Auto);
+	player.rounds = player.magazines = 0;
+	// Running out during a burst is different from clicking once dry.
+	game.Execute(0,{Action::Input,Player::Fire});
+	Step(game,10);
+	assert(player.swing.Ready() && game.shot_effects.projectiles.empty());
+	game.Execute(0,{Action::Input,0,-1,{},0,1.25f});
+	game.Execute(0,{Action::Shoot});
+	Step(game,1);
+	assert(player.swing.Busy());
+	Step(game,Swing::interval);
+	assert(rival.health==hp && player.swing.Ready());
+	game.Execute(0,{Action::Input,0});
+	game.Execute(0,{Action::Shoot});
+	Step(game,Swing::contact+1);
+	assert(player.swing.hit && rival.health==hp-2 && !player.rounds && !player.magazines);
+	Step(game,Swing::interval-Swing::contact);
+	player.Equip(Weapon::None);
+	game.Execute(0,{Action::Shoot});
+	Step(game,Swing::interval+1);
+	assert(rival.health==hp-4 && player.swing.Ready());
+	// V repeats, including with a loaded weapon. Left click still fires
+	// a real projectile when the soldier has ammunition.
+	player.Equip(Weapon::Rifle);
+	const int rounds = player.rounds;
+	game.Execute(0,{Action::Input,Player::Melee});
+	Step(game,2*Swing::interval);
+	game.Execute(0,{Action::Input,0});
+	assert(rival.health==hp-8 && player.rounds==rounds);
+	Step(game,1);
+	game.Execute(0,{Action::Shoot});
+	Step(game,1);
+	assert(player.rounds==rounds-1 && game.shot_effects.projectiles.size()==1);
+	game.Execute(0,{Action::Release});
+	game.Execute(0,{Action::Take,3});
+	assert(player.mounted && player.controlled==3);
+	game.Execute(0,{Action::Melee});
+	Step(game,2);
+	assert(player.swing.Ready() && !m.swinging[0]);
+	std::puts("Dry and unarmed clicks, vertical aim, held V, firearm and vehicle controls passed.");
+}
+
 static void MeleeFeedback(Game& game)
 {
 	// Mix an actual attack at 48 kHz, in 60 Hz steps. No playback device.
@@ -446,6 +497,7 @@ static void MeleeRigs(Game& game)
 bool MeleeCheck(Game& game, std::string_view name)
 {
 	if (name=="melee") Contact(game);
+	else if (name=="closecontrols") CloseControls(game);
 	else if (name=="meleesfx") MeleeFeedback(game);
 	else if (name=="meleerigs") MeleeRigs(game);
 	else if (name=="knifeedge") KnifeEdge(game);

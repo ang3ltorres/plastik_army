@@ -2207,7 +2207,7 @@ int main(int argc, char** argv)
 	session.level = level;
 	const std::string_view scenario = argc>1 ? argv[1] : "core";
 	if (scenario=="melee" || scenario=="knifeedge" || scenario=="pockets" || scenario=="cutwire" || scenario=="bashgate" ||
-		scenario=="meleesfx" || scenario=="disengage" || scenario=="brawl" || scenario=="meleerigs" ||
+		scenario=="closecontrols" || scenario=="meleesfx" || scenario=="disengage" || scenario=="brawl" || scenario=="meleerigs" ||
 		scenario=="fogcombat" || scenario=="interdict" || scenario=="garrison" || scenario=="fieldworks" || scenario=="squads") session.level = Battlefield::Range;
 	if (scenario=="hose" || scenario=="range")
 	{

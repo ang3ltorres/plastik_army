@@ -172,6 +172,7 @@ public:
 	static constexpr int full_health = 4, capacity = 30, reserves = 4;
 	int health = full_health, rounds = capacity, magazines = reserves;
 	float reload{}, cooldown{}, recoil{};
+	bool OutOfAmmo() const { return equipped_weapon!=Weapon::None && !rounds && !magazines && reload<=0; }
 	bool jump_requested{};
 	// Bundled drivers are included in their vehicle's price. A passenger
 	// trained separately keeps their own material through seat changes.
@@ -223,6 +224,7 @@ public:
 	// Keep a building index because new construction can move the vector.
 	std::optional<std::size_t> defense;
 	bool InControl() const { return controlled>=0 || defense.has_value(); }
+	bool MeleePrimary() const { return rank!=Rank::Radio && (equipped_weapon==Weapon::None || OutOfAmmo()); }
 	enum Button : unsigned { ForwardKey=1, Back=2, Left=4, Right=8, Sprint=16, Aim=32, Fire=64, Climb=128, Land=256, Melee=512 };
 	unsigned buttons{};
 	bool trigger{}, reloadRequested{};

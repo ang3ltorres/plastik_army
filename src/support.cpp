@@ -9,8 +9,7 @@ using simplegl::Vec3;
 bool SquadMember::OutOfAmmo() const
 {
 	if (tank) return tank->Armed() && !tank->shells && !tank->magazines && tank->reload<=0;
-	const auto& unit = Actor();
-	return unit.equipped_weapon!=Weapon::None && !unit.rounds && !unit.magazines && unit.reload<=0;
+	return Actor().OutOfAmmo();
 }
 
 // Leave a metre inside the ring for the movement stop tolerance. These
