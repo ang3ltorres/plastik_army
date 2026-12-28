@@ -217,6 +217,71 @@ static void KnifeEdge(Game& game)
 	std::puts("Loaded and dry close combat, simultaneous KOs and material passed.");
 }
 
+static void StepIn(Game& game)
+{
+	auto& m = game.mission;
+	const Vec3 start{0,0,106};
+	// Keep the other Grunt from shooting the target during the wind-up.
+	m.roster[2].Actor().rounds = m.roster[2].Actor().magazines = 0;
+	Stand(m,1,start);
+	Stand(m,tanBase,{0,0,103.88f});
+	auto& guard = m.roster[1];
+	auto& a = guard.Actor();
+	auto& b = m.roster[tanBase].Actor();
+	const auto hp = b.health;
+	m.UpdateVision();
+	m.Act(1);
+	assert(a.swing.Busy() && a.motion==Motion::Walking);
+	Step(game,Swing::contact-1);
+	assert(b.health==hp && a.rounds==ArmyMen::capacity && m.map.shots.empty());
+	Step(game,1);
+	const auto foot = guard.Position();
+	assert(start.z-foot.z>.57f && start.z-foot.z<.7f);
+	assert(b.health==hp-2 && a.swing.hit && a.motion==Motion::Standing);
+	assert(a.rounds==ArmyMen::capacity && guard.order.goal.z==start.z);
+	// A fast escape during wind-up misses. The short step ends at
+	// contact even when the opponent is no longer in front of us.
+	Stand(m,tanBase,{0,0,60});
+	Step(game,Swing::interval-Swing::contact);
+	Stand(m,1,start);
+	Stand(m,tanBase,{0,0,104});
+	m.UpdateVision();
+	m.Act(1);
+	assert(a.swing.Busy());
+	Step(game,8);
+	Stand(m,tanBase,{0,0,100});
+	Step(game,Swing::contact-8);
+	assert(!a.swing.hit && b.health==hp-2 && guard.Position().z>105.30f);
+	assert(guard.soldier->brain.velocity==Vec3{});
+	Stand(m,tanBase,{0,0,60});
+	Step(game,Swing::interval-Swing::contact);
+	// Hold still allows close defense but never walks the guard off post.
+	Stand(m,1,start);
+	Stand(m,tanBase,{0,0,104});
+	guard.order.hold = true;
+	a.rounds = a.magazines = 0;
+	m.UpdateVision();
+	Step(game,30);
+	assert(a.swing.Ready() && guard.Position().z==start.z);
+	Stand(m,tanBase,{0,0,104.7f});
+	Step(game,Swing::contact+6);
+	assert(a.swing.hit && guard.Position().z==start.z && b.health==hp-4);
+	// Two opponents meeting in the middle need just one short step.
+	Stand(m,tanBase,{0,0,60});
+	Step(game,Swing::interval);
+	Stand(m,1,{-22,0,106});
+	Stand(m,tanBase+1,{-22,0,104});
+	auto& enemy = m.roster[tanBase+1];
+	m.UpdateVision();
+	m.Act(1);
+	m.Act(tanBase+1);
+	assert(a.swing.Busy() && enemy.Actor().swing.Busy());
+	Step(game,Swing::contact);
+	const float gap = guard.Position().z-enemy.Position().z;
+	assert(gap>1.25f && gap<=Swing::reach && a.swing.hit && enemy.Actor().swing.hit);
+	std::puts("One-step melee approach, dodge, hold and physical reach passed.");
+}
+
 static void CutWire(Game& game)
 {
 	auto& m = game.mission;
@@ -506,6 +571,7 @@ bool MeleeCheck(Game& game, std::string_view name)
 	else if (name=="meleesfx") MeleeFeedback(game);
 	else if (name=="meleerigs") MeleeRigs(game);
 	else if (name=="knifeedge") KnifeEdge(game);
+	else if (name=="stepin") StepIn(game);
 	else if (name=="pockets") Pockets(game);
 	else if (name=="cutwire") CutWire(game);
 	else if (name=="bashgate") BashGate(game);

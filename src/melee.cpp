@@ -49,11 +49,11 @@ static bool CrossesWire(const Mission& m, unsigned side, Vec3 start, Vec3 delta)
 
 // Before wind-up a soldier may turn to meet a threat. On the contact tick
 // we check the actual positions again, this time inside the forward arc.
-static int CloseEnemy(const Mission& m, Mission::Targets& targets, int index, Vec3 facing = {})
+static int CloseEnemy(const Mission& m, Mission::Targets& targets, int index, float range, Vec3 facing = {})
 {
 	const auto chest = m.roster[unsigned(index)].Chest();
 	const int side = index/Mission::teamSize;
-	float best = Swing::reach*Swing::reach;
+	float best = range*range;
 	int target = -1;
 	for (const auto& [i,point] : targets.For(m,side))
 	{
@@ -74,13 +74,18 @@ static int CloseEnemy(const Mission& m, Mission::Targets& targets, int index, Ve
 	return target;
 }
 
-static void Brace(Marksman& unit, Vec3 towards)
+static void PlantFeet(Marksman& unit)
 {
 	unit.brain.moving = unit.brain.velocity = {};
 	unit.brain.jump = false;
+	if (ArmyMen::StanceFor(unit.motion).upright) unit.motion = Motion::Standing;
+}
+
+static void Brace(Marksman& unit, Vec3 towards)
+{
+	PlantFeet(unit);
 	unit.brain.facing = std::atan2(towards.x,towards.z);
 	unit.brain.turning = true;
-	if (ArmyMen::StanceFor(unit.motion).upright) unit.motion = Motion::Standing;
 }
 
 bool Mission::CloseCombat(int index, Targets& targets)
@@ -90,10 +95,26 @@ bool Mission::CloseCombat(int index, Targets& targets)
 	if (unit.swing.Busy()) return true;
 	const auto& order = member.order;
 	if (order.Yielding() || unit.glue.Stuck() || (Captain(index) && order.focus<0)) return false;
-	const int target = CloseEnemy(*this,targets,index);
+	// A mobile soldier can take one step during the wind-up. Commit to
+	// that direction once. A retreating opponent can still dodge the hit.
+	const bool step = !order.hold && !member.ServiceGoal() && ArmyMen::StanceFor(unit.motion).upright;
+	const int target = CloseEnemy(*this,targets,index,Swing::reach+(step ? .6f : 0.f));
 	if (target<0) return false;
-	Brace(unit,Position(target)-member.Position());
-	BeginSwing(index);
+	auto delta = Position(target)-member.Position();
+	delta.y = 0;
+	Brace(unit,delta);
+	if (!BeginSwing(index) || dot(delta,delta)<=Swing::reach*Swing::reach) return true;
+
+	// If the other soldier already committed to a step towards us, meet
+	// them on the spot. Two full strides would put the rigs inside each other.
+	const auto& rival = roster[unsigned(target)];
+	if (!rival.pilot && rival.soldier->swing.age<Swing::contact &&
+		dot(rival.soldier->brain.velocity,delta)<0) return true;
+	constexpr float windup = float(Swing::contact)/simplegl::PhysicsWorld::ticks_per_second;
+	const float distance = std::sqrt(dot(delta,delta));
+	unit.motion = Motion::Walking;
+	const float speed = std::min(ArmyMen::StanceFor(unit.motion).move_speed,(distance-Swing::surface)/windup);
+	unit.brain.velocity = delta*(speed/distance);
 	return true;
 }
 
@@ -116,7 +137,7 @@ static std::optional<Mission::Blow> Contact(const Mission& m, Mission::Targets& 
 	const auto heading = member.soldier->heading;
 	const Vec3 axis = member.pilot ? member.pilot->Forward() : Vec3{std::sin(heading),0,std::cos(heading)};
 	const auto view = member.pilot ? member.pilot->View(1) : PlayerView{{},member.Chest(),axis};
-	const int enemy = CloseEnemy(m,targets,index,view.direction);
+	const int enemy = CloseEnemy(m,targets,index,Swing::reach,view.direction);
 	if (enemy>=0)
 	{
 		const auto& target = m.roster[unsigned(enemy)];
@@ -161,6 +182,7 @@ void Mission::AdvanceSwings()
 			// The air movement peaks 7 ticks into the clip, even on a miss.
 			if (swing.age==Swing::contact-7) sounds.push_back({SoundEvent::Swish,member.Position()});
 			if (swing.age!=Swing::contact) continue;
+			if (!member.pilot) PlantFeet(*member.soldier);
 			// A teammate may have opened the enclosure during wind-up.
 			auto& plan = member.breach;
 			if (plan.barrier>=0 && plan.version!=map.navigation.version && member.order.structure<0)
