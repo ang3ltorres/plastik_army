@@ -2704,6 +2704,9 @@ static void RadioAI(Game& game)
 	army.Site(Facility::HQ).level = 3;
 	army.plastik = 6000;
 	army.energy = 4000;
+	// A commander protects its supply chain before paying for air support.
+	assert(m.Purchase(0,VehicleKind::Bulldozer,army.Headquarters().rally));
+	FastProduce(m,0,20);
 	const auto p = m.Ground({0,0,103});
 	auto* radio = m.Deploy(0,{.rank=Rank::Radio},p,p);
 	const int id = int(radio-m.roster.data());

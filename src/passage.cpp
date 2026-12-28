@@ -119,6 +119,7 @@ void Mission::AdvancePassage(SquadMember& member)
 					b.delivered += truck.cargo;
 					force.plastik += truck.cargo;
 					force.delivered += truck.cargo;
+					force.lastPlastikDelivery = ticks;
 				}
 				for (unsigned side=0;side<vision.size();++side)
 					if (side==unsigned(b.side) || (vision[side].Visible(b.point) && vision[side].Visible(at)))

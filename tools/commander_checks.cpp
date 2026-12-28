@@ -319,6 +319,79 @@ static void ForwardBase(Game& game, bool wrecks, bool power)
 	game.Draw();
 }
 
+// A truck one load away from paying for an operator or a landing
+// party can justify postponing ordinary purchases for one trip.
+static void RadioBudget(Game& game)
+{
+	auto& m = game.mission;
+	auto& force = m.armies[0];
+	auto& hq = force.Site(Facility::HQ);
+	hq.level = 3;
+	m.Construct(0,Structure::Barracks,{22,0,118});
+	PaidUnit(m,0,{VehicleKind::Bulldozer},{-14,0,100});
+	for (int i=0;i<4;++i) PaidUnit(m,0,{},m.Ground({float(2*i),0,105}));
+	for (auto& vehicle : game.map.tanks) vehicle.actor->haul.automatic = false;
+	auto& truck = *m.roster[3].tank;
+	// Keep a real load in transit. The other line must wait for the
+	// last 150 P, and clearing the ramp must release exactly one order.
+	force.plastik = 950;
+	const Strategy plan{4,4,14,18,48,114,3,20,3,80,6};
+	const auto shop = [&] {
+		ArmyReport report(m,0);
+		TrainForces(m,m.commanders[0],0,plan,report,300,700);
+		assert(force.Site(Facility::Barracks).queue.empty());
+	};
+	Plastik ledger(m);
+	for (bool support : {false,true})
+	{
+		const int budget = support ? 1050 : 950;
+		m.armies[1].plastik -= budget-force.plastik+Tank::capacity;
+		force.plastik = budget;
+		truck.cargo = Tank::capacity;
+		m.Dispatch(0,UnitMask::One(3),0,0);
+		assert(ArmyReport(m,0).incomingPlastik==Tank::capacity);
+		shop();
+		assert(force.plastik==budget && hq.queue.empty() && force.calls.empty());
+		for (int t=0;t<1800 && (truck.cargo || m.roster[3].soldier->facility>=0);++t)
+			game.MissionStep(1.f/60);
+		assert(!truck.cargo && force.plastik==budget+Tank::capacity);
+		truck.haul.automatic = false;
+		shop();
+		assert(force.plastik==700);
+		if (!support)
+		{
+			assert(hq.queue.size()==1 && hq.queue.front().rank==Rank::Radio);
+			FastProduce(m,0,60);
+		}
+		else assert(force.calls.size()==1 && force.calls[0].power==RadioPower::Paratroopers && force.energy==800);
+		ledger.Check(m);
+	}
+
+	// A second truck and steady deliveries let an airborne commander
+	// save longer. Energy alone must not extend the wait indefinitely.
+	assert(m.CancelCall(force.calls[0].caller));
+	PaidUnit(m,0,{VehicleKind::Truck},{-17,0,88}).tank->haul.automatic = false;
+	m.commanders[0].doctrine = 1;
+	m.armies[1].plastik += force.plastik-800;
+	force.plastik = 800;
+	const int delivery = force.lastPlastikDelivery;
+	assert(delivery && m.ticks-delivery<20*60);
+	shop();
+	assert(force.calls.empty());
+	m.ticks = delivery+19*60;
+	truck.cargo = Tank::capacity;
+	truck.cargoKind = ResourceKind::Energy;
+	m.armies[1].energy -= Tank::capacity;
+	m.Dispatch(0,UnitMask::One(3),0,0);
+	for (int t=0;t<1800 && (truck.cargo || m.roster[3].soldier->facility>=0);++t)
+		game.MissionStep(1.f/60);
+	assert(!truck.cargo && force.deliveredEnergy==Tank::capacity);
+	assert(m.ticks>=delivery+20*60 && force.lastPlastikDelivery==delivery);
+	shop();
+	assert(force.calls.size()==1 && force.calls.front().power==RadioPower::Magnifier && force.plastik==700);
+	ledger.Check(m);
+}
+
 // Losing the last three links of the supply chain costs 200 + 500 + 150.
 // Reclaim a waiting factory card and a reserved site only if the whole
 // replacement can be funded. Do not gift the losing side any PLASTIK.
@@ -1764,6 +1837,7 @@ bool CommanderCheck(Game& game, std::string_view name)
 	else if (name=="twocrews") TwoCrews(game);
 	else if (name=="blackout") Blackout(game);
 	else if (name=="selloff") SellOff(game);
+	else if (name=="radiobudget") RadioBudget(game);
 	else if (name=="damageddepot") DamagedDepot(game);
 	else if (name=="reserve" || name=="dualloss" || name=="lostroute" ||
 		name=="lostconvoy" || name=="lostcolumn") Reserve(game,name);

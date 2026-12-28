@@ -78,11 +78,19 @@ ArmyReport::ArmyReport(const Mission& m, unsigned side)
 				// Getting hit on the road says nothing about the deposit.
 				// Send a squad only for a contested pickup the truck can visit.
 				if (haul.escort && !haul.Avoids(haul.escort,m.ticks)) escort = haul.escort;
-				if (haul.automatic && !u.pilot) collector = int(i);
+				if (haul.automatic && !u.pilot)
+				{
+					collector = int(i);
+					if (haul.returning && u.tank->cargoKind==ResourceKind::Plastik) incomingPlastik += u.tank->cargo;
+				}
 			}
 			if (!u.tank->Combat()) continue;
 		}
-		else Count({.rank=u.Actor().rank});
+		else
+		{
+			Count({.rank=u.Actor().rank});
+			if (u.Actor().rank==Rank::Radio && !u.pilot && operatorId<0) operatorId = int(i);
+		}
 		if (u.pilot || u.ServiceGoal() || u.order.clearing || u.soldier->facility>=0 || u.OutOfAmmo() ||
 			(!u.tank && Spec(u.Actor().rank).weapon==Weapon::None)) continue;
 		if (GroundDistance(at,home)<60) ++defenders;
@@ -139,40 +147,13 @@ void Commander::UnderAttack(int ticks, unsigned flank, bool aircraft)
 
 // Keep the operator with the HQ. A strike needs live sight when ordered
 // even when an older raid still remembers the enemy's base.
-static void RequestSupport(Mission& m, unsigned side, const ArmyReport& report)
+static void DirectSupport(Mission& m, unsigned side)
 {
-	auto& force = m.armies[side];
-	const bool supplied = force.depotsBuilt && report.trucks;
-	const int reserve = m.commanders[side].supplyReserve;
-	if (!report.roles[unsigned(Rank::Radio)])
+	for (const auto& call : m.armies[side].calls)
 	{
-		if (force.HQLevel()==3 && force.Headquarters().queue.empty() && report.fighters>=7 &&
-			supplied && report.dozers && force.plastik>=900 && force.plastik-reserve>=Spec(Rank::Radio).price &&
-			force.energy>=200 && !report.invaders)
-			m.Recruit(int(side),Rank::Radio);
-		return;
-	}
-	for (int i=int(side)*Mission::teamSize;i<int(side+1)*Mission::teamSize;++i)
-	{
-		if (!m.Operator(i) || m.roster[unsigned(i)].pilot) continue;
-		const auto* call = force.PendingCall(i);
-		if (!call)
-		{
-			if (!supplied) continue;
-			const auto afford = [&](RadioPower power) {
-				const auto& spec = Spec(power);
-				return force.plastik-reserve>=spec.plastik && force.energy>=spec.energy;
-			};
-			const bool drop = force.FreeSlots()>=5 && force.plastik>=700 && afford(RadioPower::Paratroopers) &&
-				(report.invaders || report.fighters<9 || force.energy<400);
-			if (drop) m.PrepareCall(i,RadioPower::Paratroopers);
-			else if (force.plastik>=450 && afford(RadioPower::BombingRun))
-				m.PrepareCall(i,RadioPower::BombingRun);
-			else if (force.plastik>=300 && afford(RadioPower::Magnifier)) m.PrepareCall(i,RadioPower::Magnifier);
-			continue;
-		}
-		if (call->ready>m.ticks) continue;
-		const bool drop = call->power==RadioPower::Paratroopers;
+		const int i = call.caller;
+		if (!call.Pending() || call.ready>m.ticks || !m.Operator(i) || m.roster[unsigned(i)].pilot) continue;
+		const bool drop = call.power==RadioPower::Paratroopers;
 		const auto home = m.map.Home(side);
 		int best = 0;
 		Vec3 target{};
@@ -197,8 +178,8 @@ static void RequestSupport(Mission& m, unsigned side, const ArmyReport& report)
 			const auto at = target+direction*(14/std::max(15.f,GroundDistance(home,target)));
 			if (m.vision[side].Visible(at)) target = at;
 		}
-		else if (best<4 && m.ticks-call->ready<30*60) continue;
-		m.LaunchCall(i,call->power,target);
+		else if (best<4 && m.ticks-call.ready<30*60) continue;
+		m.LaunchCall(i,call.power,target);
 	}
 }
 
@@ -218,7 +199,7 @@ void Commander::Update(Mission& m, unsigned side)
 	}
 	ExitPlan exit;
 	if (!RestoreExit(m,side,report,exit)) ProduceArmy(m,*this,side,plan,report,age);
-	RequestSupport(m,side,report);
+	DirectSupport(m,side);
 	SendRepairCrews(m,side);
 	CommandSquads(m,*this,side,plan,report,exit,age);
 }

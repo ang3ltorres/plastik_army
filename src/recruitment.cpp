@@ -32,9 +32,57 @@ static bool FacingTowers(const Mission& m, const Commander& bot, unsigned side, 
 	return m.vision[side].bases[unsigned(enemy)].tower>=0;
 }
 
+// Place support between urgent construction and ordinary recruitment.
+// Save across several deliveries while the base is safe. After 20 s
+// without a PLASTIK delivery, only count a load already on its way
+// home. Energy-only traffic must never hold back recruitment.
+static int ReserveSupport(Mission& m, unsigned side, const ArmyReport& report, int reserve)
+{
+	auto& force = m.armies[side];
+	if (force.HQLevel()<3 || !force.depotsBuilt || !report.trucks || !force.calls.empty()) return 0;
+	const auto drop = RadioPower::Paratroopers;
+	if (force.energy<Spec(drop).energy) return 0;
+	const int available = force.plastik-reserve;
+	const bool steady = !report.invaders && report.fighters>=7 && force.lastPlastikDelivery &&
+		m.ticks-force.lastPlastikDelivery<20*60;
+	const int incoming = steady ? 2*Tank::capacity : std::min(report.incomingPlastik,Tank::capacity);
+	if (!report.roles[unsigned(Rank::Radio)])
+	{
+		if (report.invaders || !report.dozers || report.fighters<7 || !force.Headquarters().queue.empty() ||
+			!force.HasSlot()) return 0;
+		const int price = Spec(Rank::Radio).price;
+		// Even on a multi-depot route keep two truck replacements safe.
+		const int budget = price+std::max(reserve,2*fleet[unsigned(VehicleKind::Truck)].price);
+		if (force.plastik>=budget) m.Recruit(int(side),Rank::Radio);
+		else if (force.plastik+incoming>=budget) return budget-reserve;
+		return 0;
+	}
+	const int i = report.operatorId;
+	if (i<0) return 0;
+	// Airborne commanders with multiple trucks can wait one extra load
+	// for a landing party instead of spending it on a cheaper strike.
+	const bool airborne = !report.roles[unsigned(Rank::Paratrooper)] && m.commanders[side].doctrine%2;
+	const bool reinforce = airborne || report.invaders || report.fighters<9 || force.energy<Spec(RadioPower::BombingRun).energy;
+	const int budget = Spec(drop).plastik+std::max(reserve,fleet[unsigned(VehicleKind::Bulldozer)].price);
+	const int saving = incoming+(steady && airborne && report.trucks>=2 ? Tank::capacity : 0);
+	if (reinforce && force.FreeSlots()>=Spec(drop).count && force.plastik+saving>=budget)
+	{
+		if (force.plastik<budget) return budget-reserve;
+		m.PrepareCall(i,drop);
+	}
+	else if (available>=Spec(RadioPower::BombingRun).plastik && force.plastik>=450 &&
+		force.energy>=Spec(RadioPower::BombingRun).energy)
+		m.PrepareCall(i,RadioPower::BombingRun);
+	else if (available>=Spec(RadioPower::Magnifier).plastik && force.plastik>=300 &&
+		force.energy>=Spec(RadioPower::Magnifier).energy)
+		m.PrepareCall(i,RadioPower::Magnifier);
+	return 0;
+}
+
 void TrainForces(Mission& m, Commander& bot, unsigned side, const Strategy& plan, ArmyReport& report, int age, int reserve)
 {
 	auto& force = m.armies[side];
+	reserve += ReserveSupport(m,side,report,reserve);
 	const bool attacking = age>=plan.advance && !report.invaders;
 	const bool rebuilding = bot.rally.Active(m.ticks) && report.fighters<bot.rally.minimum+plan.garrison;
 	const auto spare = [&] { return force.plastik-reserve; };

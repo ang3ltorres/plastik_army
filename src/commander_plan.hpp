@@ -23,6 +23,7 @@ struct ArmyReport
 {
 	UnitMask ready{}, mortars{};
 	int robots{}, halftracks{}, superGarages{};
+	int incomingPlastik{}, operatorId = -1;
 	int trucks{}, dozers{}, medics{}, guns{}, fighters{}, air{}, heavy{}, empty{}, wounded{};
 	int invaders{}, defenders{}, threat = -1, upgrades{}, escort{}, collector = -1;
 	struct Flank

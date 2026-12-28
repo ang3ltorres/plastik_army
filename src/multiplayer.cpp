@@ -296,7 +296,7 @@ static unsigned Checksum(const Game& game)
 	{
 		add(army.eliminated); add(unsigned(army.sargeWait*60));
 		add(unsigned(army.energy)); add(unsigned(army.spentEnergy)); add(unsigned(army.deliveredEnergy));
-		add(unsigned(army.plastik)); add(unsigned(army.strength));
+		add(unsigned(army.plastik)); add(unsigned(army.lastPlastikDelivery)); add(unsigned(army.strength));
 		add(army.deployments); add(unsigned(army.trained));
 		add(unsigned(army.calls.size()));
 		for (const auto& call : army.calls)

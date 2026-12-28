@@ -315,6 +315,7 @@ struct Force
 {
 	TentField footAmmo, groundAmmo, footClinic, groundClinic;
 	int plastik{}, energy{}, spentEnergy{}, kills{}, delivered{}, deliveredEnergy{}, recycled{}, trips{};
+	int lastPlastikDelivery{};
 	bool eliminated{};
 	int trained{}, mineAlert{};
 	unsigned deployments{}; // Varies the exit lane, including free and debug units.
