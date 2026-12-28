@@ -466,7 +466,10 @@ def deposits(source, output):
 def fieldworks(art, output):
     # One sandbag emplacement spans the width of a four-unit building cell.
     for source, name, size in [('props/army_sandbag_wall_straight','wall',(4.12,1.65,1.95)),
-                               ('army_mine','mine',(1.24,.33,1.08))]:
+                               ('army_mine','mine',(1.24,.33,1.08)),
+                               ('army_gluemine','gluemine',(.58,1.66,.82)),
+                               ('army_tackmine','tackmine',(1.95,1.14,2.45)),
+                               ('army_barbwirepost','wirepost',(2.74,3.95,3.14))]:
         model = Model(art/(source+'.god'))
         low, high = model.v.min(0), model.v.max(0)
         origin = (low+high)*.5

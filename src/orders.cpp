@@ -14,6 +14,7 @@ bool Command::Valid() const
 	case Action::CancelCall:
 		return unsigned(arg)<std::size(radioPowers) && unsigned(target)<4*Mission::teamSize;
 	case Action::FocusDefense: return arg>=0 && target>=-1;
+	case Action::Plant: return unsigned(arg)<std::size(traps);
 	case Action::AutoRepair: return arg==0 || arg==1;
 	case Action::Escort: return arg>=0 && arg<4*Mission::teamSize;
 	case Action::FactoryMask: return target>=0 && (arg==0 || arg==1) && bool(selection);
@@ -234,14 +235,22 @@ void Game::Execute(unsigned slot, Command command)
 	if (command.action==Action::Plant)
 	{
 		bool placed = false;
-		if (player.controlled>=0) placed = m.Plant(m.roster[unsigned(player.controlled)]);
+		const auto kind = Trap(command.arg);
+		if (player.controlled>=0) placed = m.Plant(m.roster[unsigned(player.controlled)],kind);
 		else if (!player.InControl())
 			for (unsigned i=0;i<Mission::teamSize;++i)
 			{
 				auto& member = m.roster[side*Mission::teamSize+i];
-				if (command.selection.Contains(unsigned(i)) && !member.pilot) placed |= m.Plant(member);
+				if (command.selection.Contains(unsigned(i)) && !member.pilot) placed |= m.Plant(member,kind);
 			}
-		if (local) m.Notify(placed ? "Mine planted   /   Arms in 2s" : "Jeep needs clear ground, 50 PLASTIK and 8s to reload");
+		if (local)
+		{
+			const auto& spec = Spec(kind);
+			const auto& force = m.armies[side];
+			if (placed) m.Notify(std::string(spec.name)+" deployed   /   Arms in 2s");
+			else if (force.plastik<spec.plastik || force.energy<spec.energy) m.Notify("Check PLASTIK and energy");
+			else m.Notify("Jeep needs clear ground and 8s to reload");
+		}
 		return;
 	}
 	if (command.action==Action::TakeDefense)

@@ -982,3 +982,7 @@ The PC manual and the radio constructor configuration place the Radio Operator i
 The Paratrooper's default pose exactly matches its bind pose. Retaining a constant channel keeps the rest clip in the converted GLB. Checked the first-person grips, landing, support HUD and aerial effects in muted GLES captures.
 
 Nine seeded four-AI runs across the three maps, with a limit of 25 simulated minutes per run, reached HQ 3 on 35 of 36 teams. Seventeen teams trained an operator and requested support. Five teams landed Paratroopers. The resource recount stayed balanced on every tick. The broader mission checks needed one fixture update because the new radio command occupied the previous first invalid training code.
+
+### Minelayer production
+
+Added the two remaining traps in the supplied skirmish configuration, with the local glue bottle and thumbtack art. Both use the existing placement cooldown, detection and disarm process. Ground units shed glue over 15 seconds. A sweeper can prevent activation on the same tick. The special trap test checks the two resource balances, fire restrictions, possession, slowing, target filters and sweeper clearance. Checked all three models and the glue effect in a muted GLES session. Thirty-three price and timer entries match the original data.

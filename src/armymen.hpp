@@ -1,5 +1,6 @@
 #pragma once
 
+#include "mines.hpp"
 #include "world.hpp"
 #include "ai.hpp"
 
@@ -125,6 +126,7 @@ public:
 	Rank rank{};
 	float shotAge = 10;
 	mutable SoldierAnimation animation;
+	Glue glue;
 	float pace = 1;
 	int MaxHealth() const { return Spec(rank).health; }
 	struct Ammo { int rounds = -1, magazines = 4; };

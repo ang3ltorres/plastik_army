@@ -46,6 +46,8 @@ Finish a barracks and upgrade HQ to level 2. This opens garages, AA guns, pillbo
 
 Press **Z** to select a trained Radio Operator. Choose a support card, wait for it to become ready, click it again and designate visible ground. In first person use **1** for Paratroopers, **2** for a magnifying glass or **3** for a bombing run. Left-click to launch. Press **0** to refund a request before launch.
 
+Select or drive a Jeep to deploy mines with **X**, glue bombs with **Shift+X**, or anti-vehicle thumbtacks with **Ctrl+X**. A mine sweeper clears all three.
+
 Select trucks with **8** and right-click a source. A battery gives energy, a water gun gives PLASTIK. One truck carries 150 of either resource to a depot. **J** restores automatic collection. See [the complete tech tree, map totals and prices](docs/ECONOMY.md).
 
 To give your troops a way through a wall, select a dozer and use **L** to drag a line. Once it is built, press **B** and click the middle of three aligned sections. The door costs 50 PLASTIK and opens automatically for your team, including vehicles.

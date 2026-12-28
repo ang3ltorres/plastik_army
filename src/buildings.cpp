@@ -884,7 +884,7 @@ void Mission::Eliminate(unsigned side)
 	});
 	std::erase_if(mines,[&](const Mine& mine) {
 		if (mine.side!=side) return false;
-		map.Spill(mine.point,Mine::price,tint);
+		map.Spill(mine.point,Spec(mine.kind).plastik,tint);
 		return true;
 	});
 	for (auto& body : map.tanks)

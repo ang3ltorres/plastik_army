@@ -117,6 +117,17 @@ void Game::DrawMission(const DrawContext& context)
 	}
 	for (const auto& member : m.roster)
 	{
+		if (member.enlisted && !member.Passenger())
+		{
+			const auto& glue = member.tank ? member.tank->glue : member.Actor().glue;
+			if (glue.ticks && member.Alive() && context.Seen(member.Position()))
+			{
+				const float radius = (member.tank ? 3.f : 1.35f)*(1-glue.Speed());
+				const auto floor = map.yard.Surface(member.Position());
+				context.DrawMesh(map.puddle,simplegl::translation(floor+Vec3{0,.08f,0})*
+					simplegl::scaling({radius,1,radius}),{222,234,251},false);
+			}
+		}
 		if (member.clinicGoal) continue;
 		if (member.order.repair>=0 && member.Alive() && !member.order.Yielding())
 		{
@@ -166,7 +177,7 @@ void Game::DrawMission(const DrawContext& context)
 	{
 		if (context.sight && (!mine.Visible(m.Side()) || !context.Seen(mine.point))) continue;
 		const auto model = simplegl::translation(mine.point+Vec3{0,.05f,0});
-		context.DrawMesh(map.mine,model,TeamColor(Team(mine.side)),false);
+		context.DrawMesh(map.mineModels[unsigned(mine.kind)],model,TeamColor(Team(mine.side)),false);
 		if (m.Strategic() || mine.side!=m.Side())
 		{
 			const float radius = .17f+.02f*std::sin(float(m.ticks)*.1f);
@@ -630,7 +641,7 @@ void Game::DrawPanel(const DrawContext& context)
 			else if (placement==Placement::None && selected==1 && std::ranges::any_of(units,[](const auto& u){
 				return u.selected && u.tank && u.tank->kind==VehicleKind::Jeep;
 			}))
-				text(mid,539,"Jeep   /   X mine   /   50 PLASTIK   /   24 m sight after 2s   /   Tab drive",gold);
+				text(mid,539,"X Mine 50P   /   Shift X Glue 100P   /   Ctrl X Tacks 100P 200E   /   Tab drive",gold);
 			else if (placement==Placement::None && selected==1 && std::ranges::any_of(units,[](const auto& u){
 				return u.selected && !u.tank && u.soldier->rank==Rank::Sweeper;
 			}))
@@ -986,6 +997,13 @@ void Game::DrawPanel(const DrawContext& context)
 		else std::snprintf(buf,sizeof buf,"%s  HP %d/%d    /    %s   %d/%d    MAGS %d   %s",Spec(player.rank).name,player.health,player.MaxHealth(),
 			Spec(player.equipped_weapon).name,player.rounds,Spec(player.equipped_weapon).capacity,player.magazines,player.reload>0?"RELOAD":"");
 		title(mid,570,buf,lime);
+		const auto& glue = vehicle ? vehicle->glue : player.glue;
+		if (!defense && glue.ticks)
+		{
+			std::snprintf(buf,sizeof buf,"Glue   %ds",(glue.ticks+59)/60);
+			rect(mid-72,458,144,31,ink);
+			text(mid,461,buf,amber);
+		}
 		text(mid,607,defense ? "Mouse aim   Left fire   Right sight   Tab command" : seat>=2 ?
 			(player.rank==Rank::Sarge ? "1-9 weapons   Mouse aim   R reload   E exit after landing" :
 			"Mouse aim   R reload   E exit after landing   Tab command") :
@@ -993,7 +1011,7 @@ void Game::DrawPanel(const DrawContext& context)
 			vehicle && vehicle->Collector() ? "WASD drive   /   Stop by a resource or ramp   /   E exit   /   Tab auto" :
 			vehicle && vehicle->Medic() ? "WASD drive   /   Heal friendly troops or buildings   /   E exit   /   Tab command" :
 			vehicle && vehicle->Remote() ? "Remote control   /   WASD drive   /   Tab command" :
-			vehicle && vehicle->kind==VehicleKind::Jeep ? "WASD drive   X drop mine 50 PLASTIK   E exit   Tab command" :
+			vehicle && vehicle->kind==VehicleKind::Jeep ? "X Mine 50P   Shift X Glue 100P   Ctrl X Tacks 100P 200E   E exit" :
 			driverOnly && !vehicle->Airborne() ? "W/S drive   A/D turn   E dismount   Tab command" :
 			vehicle ? (vehicle->Airborne() ? "WASD fly   Right sight   Space climb   Ctrl land   E exit" :
 			"W/S drive    A/D turn    Right sight    E dismount    Tab command") :

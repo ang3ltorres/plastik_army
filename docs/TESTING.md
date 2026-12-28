@@ -195,7 +195,7 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | interdict | On Test Range, send twelve attackers past a recently used depot. Check obstruction, stale deliveries, mortar retention, real damage from three attackers, orders after recall, strong guards and destruction. |
 | forwardbase, scrapbase | Expand both types of working depot. Verify worker and budget constraints, a paid tower, a barracks, both ramps, recruiting from a small delivery, a real factory exit and a local guard order. Build the ammo tent, one radar and sandbags, then require 100 more PLASTIK delivered automatically. |
 | salvageai | A poor Gray commander crosses past 14 guards, recovers a full load at Blue and banks it intact. Also checks a sealed road, explicit collection, player priority, adequate funds and all 54,600 PLASTIK every tick |
-| hauling, recovery, mines | Finite collection, danger and replacement, upgrades and mine detection |
+| hauling, recovery, mines, traps | Finite collection, danger and replacement, upgrades and mine detection |
 | motors | Exercise forward, reverse and stalled movement on five vehicle rigs, front-wheel steering, the tipping bed, a complete rotor cycle and intermediate propeller angles. Check both the physical chassis and the visible cab pose when a vehicle breaks apart. |
 | recoil, arcs, effects, audio | Jolt impulse response, forward and broadside recoil across frame boundaries, muzzle alignment, return to rest, impact lifetime, effect cleanup and offline sample mixing |
 
@@ -320,6 +320,8 @@ cmake --build build --parallel 8 --target plastik_army
 - The refill cue comes from the private Sarge’s Heroes N64 extraction. Copy `assets/ripp/extracted/sfx/sfx_019.wav` to `assets/sound/sfx_019.wav` before rebuilding. It is a mono 11,025 Hz PCM sample.
 - Stage the reviewed unit and building GLBs in `assets/models/` and the `rts_*.wav` files in `assets/sound/`. The CMake asset list is authoritative. Keep `attack.flac` in `assets/music/`, the gunshot, three impacts and three hurt sounds in `assets/sound/`, and the TTF files in `assets/fonts/`. All infantry and personal weapons come from the nine RTS models, including `unit_sarge.glb`.
 - [Army Rust](https://www.dafont.com/army-rust.font) is staged as `army_rust.ttf`. `comic.ttf` covers missing glyphs. Obtain rights or replace all restricted models, art, music, voices, fonts and sounds before distribution. Never commit game archives or derivative media.
+
+Run `mines` and `traps` to check the three Minelayer charges, sweeper priority, control changes, movement recovery, energy reservations and reusable thumbtacks. Use the model converter's `fieldworks` function to stage `mine.glb`, `gluemine.glb` and `tackmine.glb` in `assets/models/`.
 
 Run `radio` and `radioai` to exercise HQ production, hotkeys, possession, sight, cancellation, unit reservations, blast timing, casualties and resource conservation. The eight-player Range exercise has Gray request a magnifying glass, refund it and call five Paratroopers through the LAN host. The battle CSV records operators, paratroopers and pending or active calls per team.
 

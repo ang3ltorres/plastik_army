@@ -70,8 +70,11 @@ Map::Map(simplegl::Renderer3D& renderer, const AssetPaths& assets, Battlefield l
 	for (auto& box : yard.scenery) navigation.Block(box.center,box.half,1.1f);
 	ring = renderer.create_mesh(RangeRing());
 	puddle = renderer.create_mesh(Puddle());
-	auto trap = simplegl::load_gltf((assets.models+"mine.glb").c_str(),{.load_normals=true,.load_textures=true});
-	mine = CreateTeamMesh(renderer,trap);
+	for (unsigned i=0;i<mineModels.size();++i)
+	{
+		auto trap = simplegl::load_gltf((assets.models+traps[i].asset+".glb").c_str(),{.load_normals=true,.load_textures=true});
+		mineModels[i] = CreateTeamMesh(renderer,trap);
+	}
 	LoadSupport(renderer,assets.models);
 	auto& jeep = models[0].emplace(renderer,(assets.models+"jeep.glb").c_str(),VehicleKind::Jeep);
 	const auto helicopter = assets.models+"huey.glb";

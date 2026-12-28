@@ -12,7 +12,7 @@
 #include <stdexcept>
 
 using Event = simplegl::NetworkEvent;
-static constexpr unsigned protocol = 0x434e5147;
+static constexpr unsigned protocol = 0x434e5148;
 static constexpr unsigned maxTick = std::numeric_limits<int>::max()-60*60;
 
 // Same-build Linux LAN. Fixed-width, padding-free records, never pointers,
@@ -334,6 +334,7 @@ static unsigned Checksum(const Game& game)
 		add(unsigned(unit.work)); add(unsigned(unit.buildQueue.size()));
 		for (int id : unit.buildQueue) add(unsigned(id));
 		add(unsigned(unit.order.escort)); add(unsigned(unit.order.clearing));
+		add(unsigned(unit.Actor().glue.ticks));
 		add(unsigned(unit.Actor().equipped_weapon)); add(unsigned(unit.Actor().rank)); add(unsigned(unit.Actor().health)); add(unsigned(unit.Actor().rounds));
 		add(unsigned(unit.Actor().magazines)); add(unsigned(unit.Actor().material));
 		if (unit.Actor().rank==Rank::Sarge)
@@ -359,7 +360,7 @@ static unsigned Checksum(const Game& game)
 			add(unit.Seat());
 			add(unsigned(unit.tank->shells)); add(unsigned(unit.tank->magazines));
 			add(unsigned(unit.tank->cargo)); add(unsigned(unit.tank->cargoKind));
-			add(unsigned(unit.tank->nextMine));
+			add(unsigned(unit.tank->nextMine)); add(unsigned(unit.tank->glue.ticks));
 			add(unsigned(unit.tank->fuse));
 			add(unsigned(unit.tank->haul.source));
 			if (unit.tank->Collector())
@@ -400,7 +401,7 @@ static unsigned Checksum(const Game& game)
 	for (const auto& pilot : m.pilots) add(unsigned(pilot->defense.value_or(m.buildings.size())));
 	for (const auto& mine : m.mines)
 	{
-		add(mine.side); add(mine.seen); add(unsigned(mine.armed));
+		add(unsigned(mine.kind)); add(mine.side); add(mine.seen); add(unsigned(mine.armed));
 		add(unsigned(std::lround(mine.point.x*100))); add(unsigned(std::lround(mine.point.z*100)));
 	}
 	for (const auto& model : m.map.yard.resourceModels)

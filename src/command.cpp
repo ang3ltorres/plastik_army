@@ -645,7 +645,9 @@ bool Game::MissionEvent(const SDL_Event& event)
 		!(debug.open && debug.Building() && code==SDL_SCANCODE_R)) return true;
 	if (code==SDL_SCANCODE_X && !debug.open && !flight.Active())
 	{
-		Submit({Action::Plant});
+		const auto kind = (event.key.mod & SDL_KMOD_CTRL) ? Trap::Tacks :
+			(event.key.mod & SDL_KMOD_SHIFT) ? Trap::Glue : Trap::Mine;
+		Submit({Action::Plant,int(kind)});
 		return true;
 	}
 	if (code == SDL_SCANCODE_TAB) { debug.open=false; wallStart.reset(); ToggleControl(); return true; }

@@ -390,6 +390,7 @@ void ArmyMen::Kill()
 void ArmyMen::ResetAt(simplegl::Vec3 point, double now)
 {
 	spawn = point;
+	glue = {};
 	health = MaxHealth();
 	inventory = {};
 	equipped_weapon = Spec(rank).weapon;
@@ -408,6 +409,7 @@ void ArmyMen::ResetAt(simplegl::Vec3 point, double now)
 
 void ArmyMen::Tick(float seconds)
 {
+	glue.Step();
 	if (reload > 0 && (reload -= seconds) <= 0)
 	{
 		reload = 0;
@@ -462,7 +464,7 @@ std::optional<Shot> ArmyMen::Launch(simplegl::Vec3 eye, simplegl::Vec3 aim, bool
 std::optional<Shot> ArmyMen::FireRifle(simplegl::Vec3 eye, simplegl::Vec3 aim,
 	bool aiming, std::minstd_rand& random, bool solveArc)
 {
-	if (!health || equipped_weapon == Weapon::None || reload > 0 || !rounds || cooldown > 0.0001f)
+	if (!health || glue.Stuck() || equipped_weapon == Weapon::None || reload > 0 || !rounds || cooldown > 0.0001f)
 		return {};
 	// Sample a disk around the sight line. Prior shots lift the next round.
 	const float movement = motion == Motion::Running ? 3.f : motion == Motion::Walking ? 1.6f : 1.f;
@@ -544,7 +546,7 @@ void Player::Update(float seconds)
 	if (simplegl::dot(walk_velocity,walk_velocity) > 0)
 		stride = std::fmod(stride + seconds*(motion == Motion::Running ? 10.f : 6.7f),cycle);
 	// Consume the queued jump once, even when a frame needs several physics ticks.
-	character.move(walk_velocity, jump_requested);
+	character.move(walk_velocity*glue.Speed(),jump_requested && !glue.Stuck());
 	jump_requested = false;
 }
 
@@ -621,7 +623,7 @@ void Marksman::Update(float seconds)
 		heading += std::clamp(angle,-12.f*seconds,12.f*seconds);
 		if (std::abs(angle)<.01f) { heading = brain.facing; brain.turning = false; }
 	}
-	character.move(brain.moving, jump_requested);
+	character.move(brain.moving*glue.Speed(),jump_requested && !glue.Stuck());
 	jump_requested = false;
 	brain.jump = false;
 }

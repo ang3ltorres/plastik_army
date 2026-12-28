@@ -58,7 +58,8 @@ public:
 	void UpdateCollisions();
 
 	Yard yard;
-	simplegl::Mesh3D ring, puddle, mine;
+	simplegl::Mesh3D ring, puddle;
+	std::array<simplegl::Mesh3D,std::size(traps)> mineModels;
 	void LoadSupport(simplegl::Renderer3D& renderer, const std::string& path);
 	simplegl::Mesh3D parachute, lens, bomb;
 	simplegl::AnimationClip descent;

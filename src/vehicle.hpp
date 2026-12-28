@@ -1,5 +1,6 @@
 #pragma once
 
+#include "mines.hpp"
 #include "resources.hpp"
 #include "world.hpp"
 #include <simplegl/physics.hpp>
@@ -94,6 +95,7 @@ public:
 	// Ground rigs cycle with travel. Aircraft use elapsed time for their
 	// rotors and propellers, including while hovering or parked with crew.
 	float phase{}, previousPhase{}, moving{}, previousMoving{};
+	Glue glue;
 	int cargo{}, nextMine{}, fuse{};
 	ResourceKind cargoKind{};
 	static constexpr int capacity = 150;

@@ -118,7 +118,7 @@ set(models
     halftrack.glb dumdum.glb
     clinic.glb ammo_tent.glb wall.glb door.glb hq.glb hq2.glb hq3.glb turret.glb pillbox.glb
     guard_tower.glb radar.glb generator.glb barracks.glb garage.glb airfield.glb upgrades.glb
-    ordnance.glb mine.glb salvage.glb)
+    ordnance.glb mine.glb gluemine.glb tackmine.glb salvage.glb)
 list(TRANSFORM models PREPEND "models/")
 set(game_assets ${models}
     maps/hill.glb maps/hose.glb maps/hill.txt maps/hose.txt maps/range.txt

@@ -69,7 +69,19 @@ Prices, production times and original prerequisites come from the supplied PC ed
 | Super garage | Dumdum | 50 | 150 | 15 |
 | Super garage | Helicopter | 150 | 250 | 40 |
 
-An ordinary mine costs 50 P and arms in two seconds. Super factories keep their basic production lines. Helicopters can also launch from an airfield with an operational Super garage.
+Super factories keep their basic production lines. Helicopters can also launch from an airfield with an operational Super garage.
+
+## Minelayer
+
+Select a Jeep or drive it directly. The jeep places a trap behind its rear wheels on clear ground. All three arm after 2 seconds, grant 24 m of sight, and require 8 seconds between deployments.
+
+| Key | Trap | P | E | Effect |
+| --- | --- | ---: | ---: | --- |
+| X | Mine | 50 | 0 | Blasts enemy ground troops and vehicles |
+| Shift+X | Glue bomb | 100 | 0 | Traps enemy ground units in a 20 m area, releasing them over the last 3 of 15 seconds |
+| Ctrl+X | Thumbtacks | 100 | 200 | Destroys enemy ground vehicles that drive within 6 m and remains in place |
+
+Move a mine sweeper within 21 m to detect an enemy trap and within 7 m to clear it. Swept or consumed traps leave their PLASTIK on the ground. Energy is spent on placement.
 
 ## Radio Operator
 

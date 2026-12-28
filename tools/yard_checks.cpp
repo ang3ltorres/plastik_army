@@ -5051,7 +5051,7 @@ static void Mines(Game& game)
 	key.key.scancode = SDL_SCANCODE_X;
 	game.MissionEvent(key);
 	game.MissionEvent(key);
-	assert(m.mines.size()==1 && force.plastik==2000-Mine::price);
+	assert(m.mines.size()==1 && force.plastik==2000-Spec(Trap::Mine).plastik);
 	const auto target = m.mines[0].point;
 	assert(m.mines[0].Visible(0) && !m.mines[0].Visible(1));
 	auto& enemy = *m.roster[Mission::teamSize+1].soldier;
@@ -5068,12 +5068,12 @@ static void Mines(Game& game)
 	scout.character.respawn(target+Vec3{6,0,0});
 	m.Sweep();
 	assert(m.mines.empty() && enemy.health==4);
-	assert(Plastik(m).clumps==Mine::price);
+	assert(Plastik(m).clumps==Spec(Trap::Mine).plastik);
 	scout.character.respawn(target+Vec3{50,0,0});
 	m.ticks = 480;
 	game.ToggleControl(4);
 	game.MissionEvent(key);
-	assert(m.mines.size()==1 && force.plastik==2000-Mine::price*2);
+	assert(m.mines.size()==1 && force.plastik==2000-Spec(Trap::Mine).plastik*2);
 	m.ticks += Mine::armTicks;
 	m.roster[1].soldier->character.respawn(target+Vec3{0,0,1});
 	enemy.character.respawn(target+Vec3{10,0,0});
@@ -5082,11 +5082,83 @@ static void Mines(Game& game)
 	enemy.character.respawn(target);
 	m.Sweep();
 	assert(m.mines.empty() && !enemy.health && m.roster[1].Actor().health==4);
-	assert(Plastik(m).clumps==2*Mine::price);
+	assert(Plastik(m).clumps==2*Spec(Trap::Mine).plastik);
 	assert(m.armies[1].mineAlert>m.ticks && m.map.explosions.size()==1);
 	Step(game,1);
-	assert(game.shot_effects.nextBurst==1 && force.plastik==2000-Mine::price*2);
+	assert(game.shot_effects.nextBurst==1 && force.plastik==2000-Spec(Trap::Mine).plastik*2);
 	game.Draw();
+}
+
+static void SpecialTraps(Game& game)
+{
+	auto& m = game.mission;
+	auto& force = m.armies[0];
+	const auto at = m.Ground({0,0,100});
+	auto& layer = *m.Deploy(0,{VehicleKind::Jeep},at,at);
+	auto& armor = *m.Deploy(1,{VehicleKind::Tank},at+Vec3{11,0,0},at);
+	auto& sky = *m.Deploy(1,{VehicleKind::Huey},at+Vec3{0,12,0},at);
+	auto& victim = m.roster[Mission::teamSize+1].Actor();
+	Plastik ledger(m);
+	const auto key = [&](SDL_Keymod mod) {
+		SDL_Event event{.type=SDL_EVENT_KEY_DOWN};
+		event.key.scancode = SDL_SCANCODE_X;
+		event.key.mod = mod;
+		game.MissionEvent(event);
+	};
+	game.SelectGroup(8,false);
+	assert(layer.selected && !(Command{Action::Plant,3}).Valid());
+	key(SDL_KMOD_SHIFT);
+	assert(m.mines.size()==1 && m.mines.front().kind==Trap::Glue && force.plastik==1900);
+	const auto target = m.mines.front().point;
+	victim.character.respawn(target);
+	m.ticks = Mine::armTicks;
+	game.strategy.center = target;
+	m.UpdateVision();
+	game.Draw();
+	m.Sweep();
+	assert(m.mines.empty() && victim.glue.Stuck() && armor.tank->glue.Stuck());
+	assert(!layer.tank->glue.ticks && !sky.tank->glue.ticks);
+	assert(!armor.tank->AimCannon(0,0,true,false));
+	const auto old = armor.tank->patrol.position;
+	m.driving.Drive(m,*armor.tank,Player::ForwardKey,.1f);
+	assert(old==armor.tank->patrol.position);
+	game.Draw();
+	Player player(game.map.physics,Team::Tan);
+	m.Take(player,Mission::teamSize+1);
+	assert(player.controlled==Mission::teamSize+1 && player.glue.Stuck());
+	assert(!player.FireRifle(target,{1,0,0},false,game.random));
+	m.Release(player);
+	assert(victim.glue.Stuck());
+	for (int i=0;i<Glue::duration;++i)
+	{
+		victim.Tick(1.f/60);
+		armor.tank->Update(1.f/60);
+		if (i==Glue::duration-91) assert(std::abs(victim.glue.Speed()-.5f)<.01f);
+	}
+	assert(victim.glue.Speed()==1 && !armor.tank->glue.ticks);
+	ledger.Check(m);
+
+	m.ticks += Glue::duration;
+	force.energy -= 801;
+	assert(!m.Plant(layer,Trap::Tacks) && force.plastik==1900);
+	force.energy += 801;
+	game.ToggleControl(4);
+	key(SDL_KMOD_CTRL);
+	assert(m.mines.size()==1 && m.mines.front().kind==Trap::Tacks);
+	assert(force.plastik==1800 && force.energy==800 && force.spentEnergy==200);
+	m.ticks += Mine::armTicks;
+	m.Sweep();
+	assert(victim.health==victim.MaxHealth() && armor.tank->armor==armor.tank->spec.armor);
+	armor.tank->patrol.position = target;
+	m.Sweep();
+	assert(!armor.tank->armor && m.mines.size()==1 && m.mines.front().Visible(1));
+	assert(layer.tank->armor && sky.tank->armor);
+	auto* sweeper = m.Deploy(1,{.rank=Rank::Sweeper},target+Vec3{5,0,0},at);
+	assert(sweeper);
+	ledger = Plastik(m);
+	m.Sweep();
+	assert(m.mines.empty());
+	ledger.Check(m);
 }
 
 static void Audio(Game& game)
@@ -5395,6 +5467,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="specialists") Specialists(game);
 	else if (name=="scorch") Scorch(game);
 	else if (name=="mines") Mines(game);
+	else if (name=="traps") SpecialTraps(game);
 	else if (name=="workshop") Workshop(game);
 	else if (name=="dumdum") DemolitionRobot(game);
 	else if (name=="motors") VehicleMotion(game);

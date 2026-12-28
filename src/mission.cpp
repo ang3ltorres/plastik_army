@@ -233,6 +233,7 @@ static void Transfer(ArmyMen& from, ArmyMen& to, Vec3 point)
 	to.animation = from.animation;
 	to.animation.replyAt = -1;
 	to.pace = from.pace;
+	to.glue = from.glue;
 	to.health = from.health;
 	to.attacker = from.attacker;
 	to.inventory = from.inventory;
@@ -360,7 +361,7 @@ void Mission::RecruitDrivers()
 			auto& member = roster[i];
 			if (!member.enlisted || member.tank || member.pilot || member.boardGoal ||
 				commanders[unsigned(vehicle.team)].contact.Assigned(int(i-first)) ||
-				member.soldier->rank!=Rank::Grunt || !member.soldier->Active() ||
+				member.soldier->rank!=Rank::Grunt || !member.soldier->Active() || member.soldier->glue.Stuck() ||
 				member.soldier->facility>=0 || member.ServiceGoal() ||
 				member.order.hold || member.order.Yielding()) continue;
 			const auto feet = member.Position();
@@ -404,7 +405,7 @@ void Mission::Board(Player& player)
 	const int controlled = player.controlled;
 	if (controlled<0) return;
 	auto& member = roster[unsigned(controlled)];
-	if (member.soldier->facility>=0) return;
+	if (member.soldier->facility>=0 || player.glue.Stuck()) return;
 	auto* tank = member.tank;
 	if (tank && tank->Remote()) { Notify("Remote control   /   Tab returns to command"); return; }
 	if (!tank)
@@ -1339,7 +1340,7 @@ void Mission::Tick(float dt)
 			}
 			else
 			{
-				tank->patrol.Update(dt);
+				tank->patrol.Update(dt*tank->glue.Speed());
 				tank->patrol.position = map.yard.Surface(tank->patrol.position);
 			}
 		}

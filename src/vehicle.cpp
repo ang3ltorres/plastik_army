@@ -203,6 +203,7 @@ void Tank::RememberPose()
 
 void Tank::Update(float seconds)
 {
+	glue.Step();
 	if (patrol.position!=patrol.previous || patrol.previous_heading!=patrol.heading || previousSlope!=slope)
 		FollowTerrain();
 	if (mount)
@@ -301,7 +302,7 @@ std::optional<Shot> Tank::AimCannon(float yaw, float elevation, bool fire, bool 
 	}
 	pitch = std::clamp(elevation,MinPitch(),MaxPitch());
 	if (!shells || reload_requested) Reload();
-	if (!fire || cooldown > 0 || !shells) return {};
+	if (!fire || glue.Stuck() || cooldown > 0 || !shells) return {};
 	--shells;
 	const auto shot = Shell();
 	// The half-track clip contains two distinct kicks. Alternate halves

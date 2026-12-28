@@ -287,18 +287,6 @@ struct TeamVision : Vision
 	void Observe(const Map& map);
 };
 
-struct Mine
-{
-	static constexpr int price = 50;
-	static constexpr int armTicks = 120;
-	static constexpr int sight = 24;
-	static constexpr float detection = 21.f, sweep = 7.f;
-	simplegl::Vec3 point;
-	unsigned side, seen;
-	int armed;
-	bool Visible(unsigned viewer) const { return seen & (1u<<viewer); }
-};
-
 // Share the closest reachable tent across a team and movement class.
 struct TentField
 {
@@ -459,7 +447,7 @@ struct Mission
 	const char* LaunchCall(int id, RadioPower power, simplegl::Vec3 point);
 	bool CancelCall(int id, bool casualty = false);
 	void UpdateCalls(unsigned side);
-	bool Plant(SquadMember& driver);
+	bool Plant(SquadMember& driver, Trap kind = Trap::Mine);
 	void Sweep();
 	void Fuses();
 	void Assist(Tank& jeep);

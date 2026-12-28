@@ -50,7 +50,7 @@ struct Plastik
 			projects += job.Value();
 			energyOrders += BlueprintFor(job.type).energy;
 		}
-		mines = int(m.mines.size())*Mine::price;
+		for (const auto& mine : m.mines) mines += Spec(mine.kind).plastik;
 		for (const auto& effect : m.map.remains)
 		{
 			debris += effect.worth;

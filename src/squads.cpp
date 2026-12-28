@@ -394,8 +394,15 @@ static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy
 		{
 			const auto at = u.Position();
 			const auto radius = GroundDistance(at,home);
-			if (radius>36 && radius<66 && m.Plant(u))
-				bot.nextTrap = m.ticks+60*30;
+			if (radius>36 && radius<66)
+			{
+				const auto& force = m.armies[side];
+				const bool armor = report.invaders && report.threat>=0 && m.roster[unsigned(report.threat)].tank;
+				const bool funded = force.plastik>=plan.reserve+250;
+				const auto kind = funded && armor && force.energy>=500 ? Trap::Tacks :
+					funded && report.invaders>=2 ? Trap::Glue : Trap::Mine;
+				if (m.Plant(u,kind)) bot.nextTrap = m.ticks+60*30;
+			}
 		}
 		if (!vehicle && u.soldier->rank==Rank::Sweeper)
 		{
