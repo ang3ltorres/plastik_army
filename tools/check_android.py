@@ -1,14 +1,15 @@
 """Exercise the installed Android game on a disposable, unlocked emulator.
 
-Launch a muted solo match, check rendering after surface replacement and
-measure the SDL game thread directly. No benchmark instrumentation, root,
-device setting changes or access to app storage are needed.
+By default, launch a muted solo match and check rendering after surface
+replacement. Use --sample to measure a match already in progress.
 """
 
 import argparse
 from io import BytesIO
+from math import ceil
 from pathlib import Path
 import re
+import shlex
 import subprocess
 from time import monotonic, sleep
 
@@ -47,8 +48,8 @@ class Emulator:
         self.scale = min(self.width / 940, self.height / 640)
         return image
 
-    # The menu uses a centered canvas, with the left column moving outward
-    # on wider phones. In-game touch coordinates use 640 units vertically.
+    # The surface is centered in tall windows and uses the full width on
+    # wider phones. Touch coordinates within it use 640 units vertically.
     def point(self, x, y):
         return round(self.width / 2 + x * self.scale), round(self.height / 2 + (y - 320) * self.scale)
 
@@ -70,7 +71,7 @@ class Emulator:
         deadline = monotonic() + 35
         while True:
             image = self.screenshot()
-            if self.width >= self.height * 1.47 and ready(image):
+            if ready(image):
                 break
             if monotonic() > deadline:
                 self.save(image, "unexpected-" + name)
@@ -101,6 +102,69 @@ class Emulator:
         print(f"{label} used {elapsed * 1000:.0f} ms of game-thread CPU in 2 s")
         if elapsed > .06:
             raise SystemExit(f"{label} did not go idle")
+
+    def presentations(self, surface):
+        # The second timestamp is the actual presentation time. Skip empty
+        # slots and the sentinel for buffers still waiting on a fence.
+        rows = self.shell("dumpsys", "SurfaceFlinger", "--latency", shlex.quote(surface))
+        stamps = set()
+        for row in rows.splitlines()[1:]:
+            fields = row.split()
+            if len(fields) == 3 and fields[1].isdigit():
+                stamp = int(fields[1])
+                if 0 < stamp < 2**63 - 1:
+                    stamps.add(stamp)
+        if not stamps:
+            raise SystemExit("No frame timestamps. Keep a running match in the foreground")
+        return stamps
+
+    def sample_match(self, seconds):
+        # Attach without restarting the game so a LAN host can be measured.
+        pid = self.shell("pidof", PACKAGE)
+        if not pid.isdigit():
+            raise SystemExit("Start a muted match before sampling")
+        self.pid = int(pid)
+        layers = self.shell("dumpsys", "SurfaceFlinger", "--list")
+        surfaces = [row.split("{")[-1].split(" parentId=")[0] for row in layers.splitlines()
+                    if f"SurfaceView[{PACKAGE}/" in row and "(BLAST)" in row]
+        if len(surfaces) != 1:
+            raise SystemExit("Expected one active game surface. Finish switching apps and retry")
+
+        surface = surfaces[0]
+        latest = max(self.presentations(surface))
+        stamps = [latest]
+        cpu_start = self.thread_ticks()
+        start = monotonic()
+        last_change = start
+        stalled = False
+        while monotonic() - start < seconds:
+            # Sample faster than SurfaceFlinger's history wraps. Refuse
+            # incomplete data instead of counting missing frames as stalls.
+            sleep(.5)
+            history = self.presentations(surface)
+            if latest not in history:
+                raise SystemExit("Lost part of the presentation history. Repeat the sample")
+            if max(history) > latest:
+                stamps.extend(sorted(t for t in history if t > latest))
+                latest = stamps[-1]
+                last_change = monotonic()
+            elif monotonic() - last_change >= 1:
+                stalled = True
+        cpu = (self.thread_ticks() - cpu_start) / self.hz
+        elapsed = monotonic() - start
+        frames = len(stamps) - 1
+        if not frames:
+            raise SystemExit("No new frames. Resume the match and retry")
+        if stalled:
+            print("No frame for at least one second. Check for a pause or an end-of-match screen.")
+        gaps = sorted((b - a) / 1e6 for a, b in zip(stamps, stamps[1:]))
+        print(f"{frames} presentations in {elapsed:.2f} s, {frames / elapsed:.1f} FPS")
+        print(f"SDLThread used {100 * cpu / elapsed:.1f}% of one CPU, {1000 * cpu / frames:.2f} ms/frame")
+        print("Frame intervals in ms, " + ", ".join(
+            f"p{p} {gaps[ceil(frames * p / 100) - 1]:.2f}" for p in (50, 95, 99, 100)))
+        if self.capture:
+            self.capture.mkdir(exist_ok=True, parents=True)
+            (self.capture / "presentations.txt").write_text("".join(f"{t}\n" for t in stamps))
 
     def restore(self, name, ready):
         self.shell("input", "keyevent", "KEYCODE_HOME")
@@ -164,6 +228,17 @@ class Emulator:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("serial", help="emulator serial, for example emulator-5554")
-    parser.add_argument("--capture", type=Path, help="optional folder for PNGs of the tested screens")
+    parser.add_argument("--capture", type=Path, help="optional folder for screenshots or frame timestamps")
+    parser.add_argument("--sample", type=int, metavar="SECONDS",
+                        help="measure a running match without restarting or sending input")
     options = parser.parse_args()
-    Emulator(options.serial, options.capture).exercise()
+    if options.sample is not None and options.sample <= 0:
+        parser.error("--sample must be positive")
+    try:
+        emulator = Emulator(options.serial, options.capture)
+        if options.sample:
+            emulator.sample_match(options.sample)
+        else:
+            emulator.exercise()
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+        raise SystemExit(f"ADB command failed on {options.serial}. Check the emulator and retry") from error

@@ -64,7 +64,7 @@ for production distribution.
 ### Emulator controls and idle CPU
 
 Use an unlocked, disposable Android emulator with the signed game already
-installed, a landscape aspect of at least 1.47, and Python with Pillow.
+installed and Python with Pillow.
 The check stops any existing game on that emulator and starts a muted solo
 match. It refuses physical devices. It leaves the game on the main menu.
 
@@ -72,8 +72,10 @@ match. It refuses physical devices. It leaves the game on the main menu.
 python3 tools/check_android.py emulator-5554 --capture build/check-android
 ```
 
-Run it at both 16:9 and a wide phone resolution such as 2400 × 1080. On wide
-screens Start can overlap the Possess card in the next frame. Check that the
+Run it at 16:9, a wide phone resolution such as 2400 × 1080 and a tall
+tablet size. In a window narrower than the 940 × 640 layout the surface is
+centered with space above and below. Tapping Possess, Menu and Resume
+should still hit the visible buttons. On wide screens Start can overlap the Possess card in the next frame. Check that the
 mission opens in command view and that one Android Back action pauses it.
 The test also covers Home from three screens, the same process surviving,
 possession, returning to command and disconnecting. Each idle check reads
@@ -84,6 +86,28 @@ capture directory includes the unexpected frame if screen detection times out.
 The muted `touch` simulation case checks the SDL event handoff directly,
 then covers selection, orders, dragging a box, pinching, steering, firing
 and cancellation. It can run on Linux without an Android emulator.
+
+### Live Android frame timing
+
+Start a muted match on an emulator. Wait for deployment to finish and keep
+the game in the foreground. This command attaches without sending input or
+restarting the app. It works on a guest or host in a LAN match.
+
+```sh
+python3 tools/check_android.py emulator-5554 --sample 90 --capture build/android-frames
+```
+
+The tool reads presentation timestamps from SurfaceFlinger and CPU ticks
+from `SDLThread`. It samples overlapping histories twice a second and
+rejects gaps in the history. A pause or the results screen stops
+presenting. The tool flags a second of inactivity and includes the idle
+time in the average. Use a continuous gameplay segment for comparisons.
+`--capture` saves the ordered timestamps in
+nanoseconds in `presentations.txt`, including the frame just before sampling.
+A long interval can include work outside the game. Use the [benchmark](#android-benchmarks)
+to isolate simulation or draw submission. The live check requires an
+emulator that exposes the game's BLAST surface and timing history. It ran
+on Android 16 and 17 with the signed APK.
 
 ## WebAssembly
 
