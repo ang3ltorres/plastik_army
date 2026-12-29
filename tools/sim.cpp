@@ -436,6 +436,33 @@ static void defenses(Game& game)
 		}
 		auto& soldier = m.roster[Mission::teamSize+4].Actor();
 		auto& aircraft = *m.roster[Mission::teamSize+5].tank;
+		if (type==Structure::Turret)
+		{
+			// Both points are visible. Acquisition uses horizontal range,
+			// while the lead accounts for altitude and muzzle offset.
+			auto& path = aircraft.patrol;
+			const auto original = path;
+			path.position = path.previous = site+Vec3{73,16,0};
+			game.map.UpdateCollisions();
+			m.UpdateVision();
+			assert(m.Spotted(0,m.roster[Mission::teamSize+5]));
+			m.Defend(b);
+			assert(m.map.shots.empty());
+			path.position.x -= 1;
+			path.previous = path.position-Vec3{0,0,.1f};
+			game.map.UpdateCollisions();
+			m.Defend(b);
+			assert(m.map.shots.size()==1);
+			const auto& shot = m.map.shots.front();
+			const auto target = path.position+Vec3{0,aircraft.parts.hull_center.y,0};
+			const float flight = (target.x-shot.origin.x)/(shot.direction.x*120);
+			const auto miss = shot.origin+shot.direction*(120*flight)-target-Vec3{0,0,6*flight};
+			assert(simplegl::dot(miss,miss)<.001f);
+			m.map.shots.clear();
+			path = original;
+			game.map.UpdateCollisions();
+			b.nextShot = 0;
+		}
 		const int hp = soldier.health, armor = aircraft.armor;
 		const auto wall = game.map.physics.add_kinematic_box({0,6,88},{4,6,1});
 		m.Defend(b);
@@ -451,7 +478,12 @@ static void defenses(Game& game)
 		assert(round->CrossesYard());
 		ShotEffects test;
 		test.Add(*round);
-		for (int t=0;t<40 && test.impacts.empty();++t) test.Update(m,1.f/60);
+		test.Update(m,1.f/60);
+		assert(test.projectiles.size()==1);
+		const auto step = test.projectiles.front().position-round->origin;
+		const float speed = type==Structure::Turret ? 120.f : 80.f;
+		assert(std::abs(std::sqrt(simplegl::dot(step,step))*60-speed)<.001f);
+		for (int t=1;t<40 && test.impacts.empty();++t) test.Update(m,1.f/60);
 		assert(!test.impacts.empty());
 		assert(aircraft.armor==armor-(type==Structure::Turret));
 		assert(soldier.health==hp-(type!=Structure::Turret));
@@ -486,24 +518,31 @@ static void manualDefenses(Game& game)
 		assert(!m.TakeDefense(ally,index) && m.armies[0].strength==original);
 		assert(game.HasGunControl() && !game.UsingOptic());
 		game.Draw();
-		game.lookPitch = -.06f;
+		// Put the AA target beyond the former 80 m manual limit.
+		game.lookPitch = type==Structure::Turret ? .32f : -.06f;
 		game.lookYaw = .6f;
 		game.Execute(0,{Action::Input,Player::Aim|Player::Fire,-1,0,game.lookYaw,game.lookPitch});
 		const auto view = game.Camera(1);
 		assert(game.UsingOptic() && view.eye==b.SightOrigin());
-		const auto target = view.eye+view.direction*18.f;
+		const auto target = view.eye+view.direction*(type==Structure::Turret ? 110.f : 18.f);
+		// Beyond the gun's own sight, another unit must reveal the target
+		// before the twin barrels can converge at its exact depth.
+		std::optional<Spotter> scout;
+		if (type==Structure::Turret) scout.emplace(m,0,m.map.yard.Surface(target));
 		const auto box = m.map.physics.add_kinematic_box(target,{.6f,.6f,.6f});
 		game.MissionStep(1.f/60);
 		const auto round = std::ranges::find(m.map.shots,ShotSource(b.body),&Shot::source);
 		assert(round!=m.map.shots.end() && round->team==Team::Green);
 		assert(!round->CrossesYard());
 		assert(round->Range()==b.Sight(player.yaw,player.pitch).Range());
+		assert(round->Range()==(type==Structure::Turret ? 120 : type==Structure::Tower ? 320 : 80));
+		assert(Spec(round->weapon).speed==(type==Structure::Turret ? 120 : 80));
 		const auto next = b.nextShot;
 		assert(next==m.ticks+interval);
 		game.Draw();
 		ShotEffects test;
 		test.Add(*round);
-		for (int t=0;t<20 && test.impacts.empty();++t) test.Update(m,1.f/60);
+		for (int t=0;t<60 && test.impacts.empty();++t) test.Update(m,1.f/60);
 		assert(test.impacts.size()==1);
 		const auto contact = test.impacts[0].position;
 		const auto offset = simplegl::cross(contact-view.eye,view.direction);

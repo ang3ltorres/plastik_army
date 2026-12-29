@@ -19,7 +19,7 @@ Shot Building::Sight(float yaw, float pitch) const
 {
 	const float horizontal = sim::cos(pitch);
 	const Vec3 axis{sim::sin(yaw)*horizontal,sim::sin(pitch),-sim::cos(yaw)*horizontal};
-	return {SightOrigin(),axis,Team(side),false,Weapon::Auto,body,type==Structure::Tower};
+	return {SightOrigin(),axis,Team(side),false,Defense(type)->weapon,body,type==Structure::Tower};
 }
 
 // Converge both AA barrels onto the sight line. Shorten the muzzle offset
@@ -39,7 +39,7 @@ static Shot GunRound(Building& b, Vec3 aim, int ticks)
 	}
 	const auto line = eye+aim-muzzle;
 	b.nextShot = ticks+spec.interval;
-	return {muzzle,line*(1.f/std::sqrt(simplegl::dot(line,line))),Team(b.side),false,Weapon::Auto,b.body,b.gunner && b.type==Structure::Tower};
+	return {muzzle,line*(1.f/std::sqrt(simplegl::dot(line,line))),Team(b.side),false,spec.weapon,b.body,b.gunner && b.type==Structure::Tower};
 }
 
 void Mission::Operate(Building& b)
@@ -86,7 +86,7 @@ static Vec3 TrackMobileThreat(const Mission& mission, const Building& b, const C
 		const auto travel = position-previous;
 		if (simplegl::dot(travel,travel)<1.f)
 		{
-			const float seconds = std::max(0.f,std::sqrt(simplegl::dot(delta,delta))-spec.barrel)/Shot::speed;
+			const float seconds = std::max(0.f,std::sqrt(simplegl::dot(delta,delta))-spec.barrel)/Spec(spec.weapon).speed;
 			delta = delta+travel*(seconds*60);
 		}
 		best = distance;

@@ -31,12 +31,13 @@ struct DefenseSpec
 	const char* name;
 	int health, interval;
 	float range, height, muzzleHeight, barrel;
+	Weapon weapon = Weapon::Auto;
 };
 
 inline const DefenseSpec* Defense(Structure type)
 {
 	static constexpr DefenseSpec guns[]{
-		{StructureName(Structure::Turret),55,10,48,3.3f,2.83f,4.07f},
+		{StructureName(Structure::Turret),55,10,72,3.3f,2.83f,4.07f,Weapon::AntiAir},
 		{StructureName(Structure::Tower),40,30,Shot::towerReach,10,7.9f,2.59f},
 		{StructureName(Structure::Pillbox),85,16,26,2.4f,1.82f,3.6f}
 	};

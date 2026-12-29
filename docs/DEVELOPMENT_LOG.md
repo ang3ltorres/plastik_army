@@ -1662,3 +1662,22 @@ for all 14 structure types and a pending barracks. It verifies both the
 outline and the text. Android checks also select HQ and then clear it.
 All 44 distinct targeted mission cases passed, including production,
 construction, multi-selection, LAN roles, demolition and team switching.
+
+## 2026-12-29 — AA gun reach and speed
+
+Increased the AA battery's automatic radius from 48 to 72 m, direct
+reach from 80 to 120 m and projectile speed from 80 to 120 m/s.
+The twin barrels and the target lead calculation use the same mounted
+round. Damage, cooldown, vision and the flight of stray AI rounds retain
+their existing rules. Other automatic weapons still use their own profiles.
+
+The defense checks measured distance flown per tick, tracked a crossing
+helicopter at 72 m and ignored it at 73 m. A manual shot hit a target
+at 110 m with a scout revealing it. An AA round survived a snapshot
+round trip. The LAN handshake now requires matching ballistics on both
+sides, while the loader continues to accept the earlier snapshot rules.
+
+Built Linux, WebAssembly and both signed Android ABIs. Five loopback LAN
+exercises, save transfer, the browser map suite and a browser host and
+guest passed. The Android package passed signature and alignment checks.
+This balance pass did not use a physical device.

@@ -12,7 +12,7 @@
 struct DrawContext;
 struct Mission;
 
-enum class Weapon { None, Rifle, Auto, Bazooka, Frag, Flame, Mortar, M60, Sniper, Sidearm, Missile };
+enum class Weapon { None, Rifle, Auto, Bazooka, Frag, Flame, Mortar, M60, Sniper, Sidearm, Missile, AntiAir };
 
 struct WeaponSpec
 {
@@ -36,11 +36,13 @@ inline constexpr WeaponSpec arsenal[]{
 	{"Sarge pistol", 12, false, .23f, 96, 85}
 };
 
-// Plane ordnance is outside the handheld inventory and Equip command.
+// Mounted rounds stay outside the handheld inventory and Equip command.
 inline constexpr WeaponSpec planeMissile{"Missiles",12,true,.42f,96,110,0,3.6f};
+inline constexpr WeaponSpec antiAirRound{"AA gun",0,true,10.f/60,120,120};
 static_assert(unsigned(Weapon::Missile)==std::size(arsenal));
 constexpr const WeaponSpec& Spec(Weapon id)
 {
+	if (id==Weapon::AntiAir) return antiAirRound;
 	return id==Weapon::Missile ? planeMissile : arsenal[unsigned(id)];
 }
 
@@ -60,7 +62,6 @@ struct ShotSource
 struct Shot
 {
 	enum class Control : std::uint8_t { Direct, Autonomous };
-	static constexpr float speed = 80.0f;
 	// Acquisition and direct-control limits are independent of flight
 	// after an autonomous gunner has picked a target.
 	static constexpr float vehicleReach = 56.f, towerReach = vehicleReach+4.f;

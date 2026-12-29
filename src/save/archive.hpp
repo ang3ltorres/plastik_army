@@ -133,7 +133,7 @@ struct Archive
 	static unsigned Last(simplegl::CharacterMotion::Support) { return unsigned(simplegl::CharacterMotion::Support::air); }
 	static unsigned Last(Team) { return maxArmies-1; }
 	static unsigned Last(Motion) { return unsigned(Motion::Prone); }
-	static unsigned Last(Weapon) { return unsigned(Weapon::Missile); }
+	static unsigned Last(Weapon) { return unsigned(Weapon::AntiAir); }
 	static unsigned Last(Rank) { return unsigned(Rank::Paratrooper); }
 	static unsigned Last(VehicleKind) { return unsigned(VehicleKind::Dumdum); }
 	static unsigned Last(Structure) { return unsigned(Structure::HQ); }

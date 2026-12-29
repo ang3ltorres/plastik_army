@@ -196,7 +196,7 @@ void Game::AddShot(Shot shot)
 		shot.weapon==Weapon::Bazooka || shot.weapon==Weapon::Missile ? Bank::Rocket : shot.weapon==Weapon::Mortar ? Bank::Mortar :
 		shot.weapon==Weapon::Flame ? Bank::Flame : shot.weapon==Weapon::Sidearm ? Bank::Pistol :
 		shot.weapon==Weapon::Sniper ? Bank::Sniper : shot.weapon==Weapon::M60 ? Bank::MachineGun :
-		shot.weapon==Weapon::Auto ? Bank::Chopper : Bank::Rifle;
+		shot.weapon==Weapon::Auto || shot.weapon==Weapon::AntiAir ? Bank::Chopper : Bank::Rifle;
 	battlefield.Play(cue,map.Physics(),Listener(),shot.origin,mission.ticks);
 }
 

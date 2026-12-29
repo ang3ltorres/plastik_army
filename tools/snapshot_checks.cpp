@@ -30,10 +30,15 @@ void CheckSnapshot()
 	// Include a fresh, zero-value falling body even if the AI has no
 	// casualties at this tick in a future balance pass.
 	battle->map.Fall(battle->map.Home(0),0,Motion::Running,Team::Green,{1,1,0},Rank::Grunt,0);
+	// An AA tracer must retain its mounted weapon profile across a restore.
+	battle->shot_effects.Add({{0,50,0},{0,1,0},Team::Green,false,Weapon::AntiAir});
 	const auto before = Multiplayer::Checksum(*battle);
 	Checkpoint file;
 	assert(file.Capture(*battle) && file.Verified() && file.info.size<file.info.rawSize);
 	assert(file.info.tick==12000 && file.info.Valid() && !file.info.legacyDebug && !file.info.participants);
+	auto previous = file.info;
+	previous.rules = 0x434e5165;
+	assert(previous.Valid());
 	battle.reset();
 
 	const auto resume = [&] {
