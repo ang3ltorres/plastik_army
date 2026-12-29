@@ -5961,6 +5961,82 @@ static void ArcFire(Game& game)
 	}
 }
 
+// Draw only the effects pass. Check actual pixels so an invisible material,
+// a misplaced socket or a hidden source cannot pass on a draw count alone.
+static void IndustryEffects(Game& game)
+{
+	using namespace simplegl;
+	auto& m = game.mission;
+	auto& renderer = game.renderer;
+	const auto size = renderer.framebuffer_size();
+	auto cam = game.strategy;
+	const Vec3 center{0,0,96};
+	cam.center = center;
+	cam.zoom = 23;
+	cam.Orbit(-cam.yaw,.71f-cam.pitch);
+	const auto vp = cam.Projection(game.Width());
+	const PhongLighting sun{};
+	DrawContext view{game.scene,vp,cam.View().eye,sun,1,{},2.17};
+	const auto render = [&] {
+		std::vector<Color> pixels(unsigned(size.width*size.height));
+		renderer.begin({0,0,0});
+		game.map.industry.Draw(view,m);
+		renderer.read_pixels(pixels);
+		renderer.end();
+		return pixels;
+	};
+	const auto empty = render();
+	assert(std::ranges::none_of(empty,[](Color c){return c.r || c.g || c.b;}));
+	auto& dozer = *m.Deploy(0,{VehicleKind::Bulldozer},center,center)->tank;
+	const auto exhaust = render();
+	assert(exhaust!=empty && render()==exhaust);
+	view.seconds += .23;
+	assert(render()!=exhaust);
+	dozer.armor = 0;
+	assert(render()==empty);
+
+	auto& truck = *m.Deploy(0,{VehicleKind::Truck},center,center)->tank;
+	const auto idle = render();
+	assert(idle!=empty);
+	truck.cargo = 100;
+	const auto loaded = render();
+	assert(loaded!=idle);
+	truck.haul.progress = 65;
+	truck.haul.beam = center+Vec3{8,1,0};
+	const auto gathering = render();
+	assert(gathering!=loaded);
+	Vision sight;
+	sight.Initialize(200);
+	view.sight = &sight;
+	assert(render()==empty);
+	sight.Reveal(center,5);
+	sight.Resolve();
+	assert(render()==loaded);
+	view.sight = nullptr;
+	truck.cargoKind = ResourceKind::Energy;
+	const auto electricity = render();
+	assert(electricity!=gathering);
+	truck.haul.progress = 0;
+	assert(render()!=electricity);
+	truck.cargo = 0;
+	assert(render()==idle);
+	truck.armor = 0;
+
+	for (const auto kind : {Structure::Barracks,Structure::Garage})
+	{
+		m.Construct(0,kind,center);
+		const auto foam = render();
+		assert(foam!=empty);
+		view.seconds += .31;
+		assert(render()!=foam);
+		auto& b = m.buildings.back();
+		b.project = 1;
+		assert(render()==empty);
+		b.project = b.health = 0;
+		assert(render()==empty);
+	}
+}
+
 static void Effects(Game& game)
 {
 	auto& fx = game.shot_effects;
@@ -6469,6 +6545,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="medic") Medic(game);
 	else if (name=="arcs") ArcFire(game);
 	else if (name=="effects") Effects(game);
+	else if (name=="industry") IndustryEffects(game);
 	else if (name=="audio") Audio(game);
 	else return false;
 	std::printf("%.*s passed\n",int(name.size()),name.data());

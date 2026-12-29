@@ -4,10 +4,11 @@
 
 Both repositories are on `perf/android`. The debug-signed APK is
 `build/android/plastik_army.apk`. The latest signed release is
-`build/android/plastik_army-release.apk` (SHA-256 prefix `424edc7394c00f5f`).
+`build/android/plastik_army-release.apk` (SHA-256 prefix `fd37a01b21ec0939`).
 The same signed release is in `~/Downloads/plastik_army-release.apk`.
 The POCO last received the previous fullscreen fix (`3e31f3b5d12531de`).
 Use the same release package and signing key for updates.
+On the next phone check, compare truck beams against bright ground and check exhaust and vat bubbles at close zoom. The new effects have only been visually checked on desktop.
 Use matching builds for tank and AA ballistics. Check the tank optic and chase dot against a scouted target at 90 m. Check a moving aircraft
 near the 72 m boundary when testing across Android and Linux.
 Singleplayer always exposes Debug. Test edited and spectator saves

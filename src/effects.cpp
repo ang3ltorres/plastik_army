@@ -1,4 +1,4 @@
-#include "world.hpp"
+#include "particles.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -99,46 +99,6 @@ void ShotEffects::Explode(Explosion event)
 	nextBurst = (nextBurst+1)%bursts.size();
 }
 
-static Mat4 FacingAlong(Vec3 point, Vec3 forward)
-{
-	const auto back = forward*(-1.f/std::sqrt(std::max(dot(forward,forward),1.e-10f)));
-	auto right = cross(std::abs(back.y)<.99f ? Vec3{0,1,0} : Vec3{1,0,0},back);
-	right = right*(1.f/std::sqrt(std::max(dot(right,right),1.e-10f)));
-	const auto up = cross(back,right);
-	return {{right.x,right.y,right.z,0, up.x,up.y,up.z,0, back.x,back.y,back.z,0, point.x,point.y,point.z,1}};
-}
-
-static Color Opacity(Color color, float amount)
-{
-	color.a = std::uint8_t(255*std::clamp(amount,0.f,1.f));
-	return color;
-}
-
-// A bounded queue per frequently repeated mesh. Smoke stays in its sorted
-// order. Additive sparks can share a draw even when emitted by different hits.
-template<std::size_t size = 48>
-struct EffectBatch
-{
-	Renderer3D& scene;
-	const Mesh3D& mesh;
-	Blend blend;
-	bool cull{};
-	std::array<UnlitInstance,size> items{};
-	unsigned count{};
-
-	void Add(const Mat4& transform, Color tint = {})
-	{
-		items[count++] = {transform,tint};
-		if (count==items.size()) Flush();
-	}
-
-	void Flush()
-	{
-		if (count) scene.draw_instances(mesh,std::span(items).first(count),cull,blend);
-		count = 0;
-	}
-};
-
 void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 {
 	// During base construction and quiet stretches avoid preparing any
@@ -153,21 +113,12 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 	EffectBatch<> tracers{scene,art.tracer,Blend::opaque}, haze{scene,art.smoke,Blend::alpha};
 	EffectBatch<> flares{scene,art.flare,Blend::additive}, flames{scene,art.flame,Blend::additive};
 	EffectBatch<> embers{scene,art.ember,Blend::additive}, shocks{scene,art.shock,Blend::additive};
-	const auto billboard = [&](EffectBatch<>& batch, Vec3 point, float radius, Color tint) {
-		const auto axis = point-context.eye;
-		if (!tint.a || !context.Seen(point) || dot(axis,axis)<.16f) return;
-		auto frame = vp*FacingAlong(point,axis);
-		// Scale the right and up columns of the billboard in clip space.
-		for (unsigned i=0;i<8;++i) frame.values[i] *= radius;
-		batch.Add(frame,tint);
-	};
-
 	EffectBatch<> chips{scene,art.chip,Blend::opaque};
 	for (const auto& hit : clashes)
 	{
 		if (hit.life<=0 || !context.Seen(hit.point) || !context.bounds.Visible(hit.point,1)) continue;
 		const float t = Clash::duration-hit.life;
-		if (t<.085f) billboard(flares,hit.point,.22f,Opacity({255,226,147},.9f-10*t));
+		if (t<.085f) flares.Billboard(context,hit.point,.22f,Opacity({255,226,147},.9f-10*t));
 		const auto tint = TeamColor(hit.team);
 		const auto side = Vec3{hit.direction.z,0,-hit.direction.x};
 		for (int i=0;i<5;++i)
@@ -263,12 +214,12 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 	auto clouds = std::span(smoke).first(count);
 	std::ranges::sort(clouds,std::greater{},&Puff::distance);
 	for (const auto& cloud : clouds)
-		billboard(haze,cloud.point,cloud.size,cloud.tint);
+		haze.Billboard(context,cloud.point,cloud.size,cloud.tint);
 	haze.Flush();
 
 	// The remaining additive effects test depth but never write it.
 	for (const auto& f : flashes)
-		if (f.life>0) billboard(flares,f.point,f.size*(.5f+f.life*9),Opacity({255,197,90},f.life*18));
+		if (f.life>0) flares.Billboard(context,f.point,f.size*(.5f+f.life*9),Opacity({255,197,90},f.life*18));
 	for (const auto& p : projectiles)
 	{
 		const auto point = head(p);
@@ -300,12 +251,12 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 			const Mat4 model{{beam.x,beam.y,beam.z,0, side.x,side.y,side.z,0,
 				0,0,1,0, base.x,base.y,base.z,1}};
 			scene.draw(art.jet,vp*model,Opacity({},(close ? .62f : .95f)-.71f*p.age),false,Blend::additive);
-			billboard(flames,end,width*.46f,{255,188,77,178});
+			flames.Billboard(context,end,width*.46f,{255,188,77,178});
 		}
 		else if (p.shell || p.weapon==Weapon::Bazooka || p.weapon==Weapon::Missile)
-			billboard(flames,point-p.direction*(p.shell ? .32f : p.weapon==Weapon::Missile ? .44f : .61f),.48f,{255,174,84,237});
+			flames.Billboard(context,point-p.direction*(p.shell ? .32f : p.weapon==Weapon::Missile ? .44f : .61f),.48f,{255,174,84,237});
 		else if (p.weapon!=Weapon::Frag && p.weapon!=Weapon::Mortar)
-			billboard(flares,point,.10f+std::min(1.2f,std::sqrt(d2)*.009f),{255,196,114,236});
+			flares.Billboard(context,point,.10f+std::min(1.2f,std::sqrt(d2)*.009f),{255,196,114,236});
 	}
 	// The solid explosion shells keep their original backface culling.
 	// Small queues bound temporary storage even in a chain reaction.
@@ -330,7 +281,7 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 		if (impact && t<.36f)
 		{
 			const float wave = r*(.1f+std::sqrt(t*2.8f));
-			billboard(shocks,point,wave,Opacity({255,171,36},.75f-2.1f*t));
+			shocks.Billboard(context,point,wave,Opacity({255,171,36},.75f-2.1f*t));
 			expand(domes,wave*.8f,wave*.68f,Opacity({255,172,48},.77f-2.2f*t));
 		}
 		if (kind==Explosion::Vehicle && t<.75f)
@@ -366,8 +317,8 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 		if (t<.75f)
 		{
 			const auto core = point+Vec3{0,r*(.16f+t*.52f),0};
-			billboard(flames,core,r*(.2f+std::sqrt(t)*.74f),Opacity({255,149,44},1.1f-t*1.6f));
-			billboard(flares,core,r*(.9f+.5f*t),Opacity({255,226,150},1-t*2.35f));
+			flames.Billboard(context,core,r*(.2f+std::sqrt(t)*.74f),Opacity({255,149,44},1.1f-t*1.6f));
+			flares.Billboard(context,core,r*(.9f+.5f*t),Opacity({255,226,150},1-t*2.35f));
 		}
 		// Two interleaved sprays of hot embers. Evaluate their parabolic
 		// paths at draw time, independently of physics and match randomness.
@@ -381,7 +332,7 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 			if (y<0) continue;
 			const auto p = point+Vec3{std::cos(a)*speed*age,y,std::sin(a)*speed*age}*r;
 			const auto size = r*(1-age)*(impact ? .16f : .12f);
-			billboard(i%2 ? embers : flares,p,size,
+			(i%2 ? embers : flares).Billboard(context,p,size,
 				Opacity({255,std::uint8_t(255-173*age),std::uint8_t(i%2 ? 60 : 143)},1-age));
 		}
 	}

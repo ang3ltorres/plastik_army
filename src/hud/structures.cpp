@@ -160,12 +160,6 @@ void Game::DrawMission(const DrawContext& context)
 			const auto roof = (v.PartTransforms(context.interpolation)[1]*simplegl::translation({0,2.94f,.6f})).values;
 			Flow(context,map.cube,{roof[12],roof[13],roof[14]},v.aidPoint,{147,250,255},float(m.ticks)/60);
 		}
-		if (!v.Collector() || !v.haul.progress) continue;
-		const bool dump = v.haul.returning;
-		if (dump && v.haul.progress>Passage::suctionEnd) continue;
-		const auto bed = v.CargoPoint(context.interpolation);
-		Flow(context,map.cube,dump ? bed : v.haul.beam,dump ? v.haul.beam : bed,
-			v.cargoKind==ResourceKind::Energy ? energyColor : dump ? gold : lime,float(v.haul.progress)/60);
 	}
 	for (const auto& mine : m.mines)
 	{

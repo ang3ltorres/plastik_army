@@ -195,6 +195,8 @@ The bonus travels with your team when you switch between command and direct cont
 
 Gold **P** pays for material. Cyan **E** powers advanced equipment. Each team has a bank for each resource. Orders reserve their whole cost immediately. A completed vehicle, building or strike spends its energy. Its material remains recoverable. Cancel an unfinished order to recover both reservations, less any PLASTIK lost to damage. The [economy guide](ECONOMY.md) gives the exact cost and time of each purchase.
 
+Watch the truck bed to tell the loads apart. PLASTIK bubbles gold and flows through a straight yellow beam. Energy sparkles blue and travels in three electrical arcs. Both barracks vats and the garage press bubble in the army color. Smoke from the barracks stacks signals active training.
+
 Each army has an independent color and home. Choose Green, Tan, Blue, Gray, Red, Yellow, Olive, Teal or Purple. Clicking an occupied color swaps the two uniforms. The same rule applies to fixed locations. Random rows draw from the remaining pads when play starts. Hill uses compass directions and the other maps use corners.
 
 ### Shared armies

@@ -3,6 +3,7 @@
 
 #include "unit_mask.hpp"
 #include "field_kits.hpp"
+#include "industry.hpp"
 
 #include "armymen.hpp"
 #include "remains.hpp"
@@ -46,6 +47,7 @@ public:
 	std::vector<Shot> shots;
 	std::vector<Explosion> explosions;
 	Ordnance ordnance;
+	Industry industry;
 	std::minstd_rand rifle_random{std::random_device{}()};
 	std::vector<Marksman*> units;
 	// A start owns its position and orientation. Roster IDs, LAN slots and

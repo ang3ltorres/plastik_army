@@ -133,6 +133,7 @@ target_sources(plastik_army PRIVATE
     src/vehicle.cpp
     src/weapon.cpp
     src/effects.cpp
+    src/industry.cpp
     src/mines.cpp
     src/support.cpp
     src/multiplayer.cpp

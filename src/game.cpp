@@ -389,6 +389,7 @@ void Game::Draw()
 		pilot->animation.Draw(context,map.soldier,body,TeamColor(pilot->team),pilot->equipped_weapon,pilot->motion,pilot->rank,pilot->shotAge,pose,pilot->swing);
 	}
 	DrawMission(context);
+	map.industry.Draw(context,mission);
 	shot_effects.Draw(batched,map.ordnance);
 	if (!results && !flying) DrawMarker(context,view);
 	if (!flying && player.controlled>=0 && !vehicle && player.health)

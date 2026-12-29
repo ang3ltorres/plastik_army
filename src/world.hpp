@@ -15,6 +15,16 @@ enum class Paint { Materials, GreenCanvas };
 simplegl::Mesh3D CreateTeamMesh(simplegl::Renderer3D& renderer, simplegl::MeshData& data,
 	Paint paint = Paint::Materials);
 
+inline simplegl::Vec3 TransformPoint(const simplegl::Mat4& transform, simplegl::Vec3 point)
+{
+	const auto& m = transform.values;
+	return {
+		m[0] * point.x + m[4] * point.y + m[8] * point.z + m[12],
+		m[1] * point.x + m[5] * point.y + m[9] * point.z + m[13],
+		m[2] * point.x + m[6] * point.y + m[10] * point.z + m[14]
+	};
+}
+
 // Express a transform in a rigid parent's local coordinates.
 simplegl::Mat4 RelativePose(const simplegl::Mat4& parent, const simplegl::Mat4& child);
 

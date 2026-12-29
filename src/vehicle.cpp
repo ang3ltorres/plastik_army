@@ -10,16 +10,6 @@
 
 static constexpr float full_turn = 2.0f * std::numbers::pi_v<float>;
 
-static simplegl::Vec3 transform_point(const simplegl::Mat4& transform, simplegl::Vec3 point)
-{
-	const auto& m = transform.values;
-	return {
-		m[0] * point.x + m[4] * point.y + m[8] * point.z + m[12],
-		m[1] * point.x + m[5] * point.y + m[9] * point.z + m[13],
-		m[2] * point.x + m[6] * point.y + m[10] * point.z + m[14]
-	};
-}
-
 Vehicle::Vehicle(simplegl::Vec3 position, float speed, float turn_speed) :
 	patrol(position, speed, turn_speed)
 {
@@ -412,8 +402,8 @@ Shot Tank::Shell() const
 		return {eye+direction*.2f,direction,team,false,kind==VehicleKind::Plane ? Weapon::Missile : Weapon::Auto,colliders};
 	}
 	const auto transform = PartTransforms(1)[BarrelIndex()];
-	const auto tip = transform_point(transform, parts.muzzle);
-	const auto axis = tip - transform_point(transform, parts.cannon_pivot);
+	const auto tip = TransformPoint(transform, parts.muzzle);
+	const auto axis = tip - TransformPoint(transform, parts.cannon_pivot);
 	const auto direction = axis*(1.f/std::sqrt(simplegl::dot(axis,axis)));
 	return {tip,direction,team,kind==VehicleKind::Tank,kind==VehicleKind::Tank ? Weapon::Rifle : Weapon::Auto,colliders};
 }
@@ -498,7 +488,7 @@ float Tank::CargoScale() const
 simplegl::Vec3 Tank::CargoPoint(float interpolation) const
 {
 	const auto tray = PartTransforms(interpolation)[1];
-	return transform_point(tray,{0,2.3f+1.9f*CargoScale(),Passage::bedOffset});
+	return TransformPoint(tray,{0,2.3f+1.9f*CargoScale(),Passage::bedOffset});
 }
 
 void Tank::Draw(const DrawContext& context) const
@@ -527,7 +517,7 @@ void Tank::Draw(const DrawContext& context) const
 			const float scale = CargoScale();
 			if (scale<=0) return;
 			context.DrawMesh(parts.load,matrices[1]*simplegl::translation({0,2.3f*(1-scale),0})
-				*simplegl::scaling({1,scale,1}),cargoKind==ResourceKind::Energy ? energyColor : simplegl::Color{},false);
+				*simplegl::scaling({1,scale,1}),cargoKind==ResourceKind::Energy ? energyColor : simplegl::Color{255,235,118},false);
 		}
 	}
 	if (parts.tracks)

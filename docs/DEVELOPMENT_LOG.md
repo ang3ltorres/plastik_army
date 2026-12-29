@@ -1701,3 +1701,9 @@ All 27 targeted mission runs, five LAN loopback exercises, save transfer
 and browser tests passed. Rebuilt Linux, WebAssembly and signed Android
 arm64-v8a and x86_64. Verified APK signing and alignment without deploying
 to a phone. LAN peers need matching protocol 0x434e5167.
+
+## 2026-12-29 — Worker and factory effects
+
+The truck conversion had omitted the collector, and the HUD used the construction strips for both resources. Compared the supplied reference frames with the local rig attachment points and particle settings. Added a swiveling intake, a yellow PLASTIK stream, three energy arcs, cargo bubbles and sparks, depot suction, bulldozer exhaust and team-colored bubbles in both barracks vats and the garage press. The collector and translucent shapes are generated in code. This changes rendering only.
+
+Inspected muted desktop renders with a dog bowl, battery, barracks and garage. The new industry pixel check and 20 related desktop cases passed, including fog, hauling, machinery, destruction, save and snapshot checks. The browser suite passed all eleven maps, possession, resize, save restoration and host/guest commands. Built and verified the signed Android release for arm64-v8a and x86_64 with 16 KiB alignment. Phone rendering remains unverified.

@@ -60,6 +60,7 @@ void Map::ChooseStarts(unsigned seed, const MatchSetup& setup)
 
 Map::Map(simplegl::Renderer3D& renderer, const AssetPaths& assets, Battlefield level, unsigned seed, const MatchSetup& setup) :
 	ordnance(renderer,assets.models),
+	industry(renderer),
 	yard(renderer, simplegl::load_gltf_scene((assets.maps+battlefields[unsigned(level)].asset+".glb").c_str(),
 		{.load_normals=true,.load_textures=true}),level),
 	// Allow simultaneous ten-part ragdolls for all armies plus buildings.
