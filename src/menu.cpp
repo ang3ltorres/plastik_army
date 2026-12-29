@@ -55,6 +55,7 @@ void GameSession::Show(Page next)
 
 void GameSession::ResetLobby(bool rematch)
 {
+	volume.music = VolumeSettings{}.music;
 	const bool network = multiplayer.Online();
 	SDL_SetWindowRelativeMouseMode(window,false);
 	multiplayer = Multiplayer({});

@@ -1533,7 +1533,9 @@ static void Results(Game& game)
 	const auto map = session.level;
 	const auto setting = session.difficulty;
 	const auto team = session.startingTeam;
+	session.volume = {65,40};
 	session.ResetLobby(game.restart);
+	assert(session.volume.sfx==65 && session.volume.music==0);
 	assert(session.launch && session.Menu() && session.level==map && session.difficulty==setting &&
 		session.startingTeam==team && !session.multiplayer.started);
 }

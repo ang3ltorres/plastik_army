@@ -57,7 +57,7 @@ Lead the squad yourself with **C** for Sarge or **Tab** for a selected unit. In 
 
 Hold **Shift** and right-click more points on the battlefield or minimap to queue up to eight additional stops. Press **F** before a Shift-right-click to add a fighting advance. Green markers mean movement and orange markers mean attack-move. A new plain order replaces the route.
 
-Press **Esc** during play to resume, adjust SFX and music, disconnect to map selection or exit. LAN matches keep running while this menu is open. Volume settings last until you quit.
+Press **Esc** during play to resume, adjust SFX and music, disconnect to map selection or exit. LAN matches keep running while this menu is open. Music starts at 0% in every match. Your SFX setting lasts until you quit.
 
 Click a map or press **↑ / ↓** to choose one. Use **← / →** for difficulty. In solo play click your army or press **1–4** for Green, Tan, Blue or Gray. **Enter** starts the match. The home screen loads only the fonts. The briefing shows a terrain sketch for each playable area. The game loads the selected map and gameplay assets when you start. The LAN host chooses for everyone. Team colors shuffle across the four starts each match. Test Range is a 992 × 992 m field with four times the playable space. Each corner base sits 16 m above the valley. Press **M** to center the camera. Move a scout out of camp to reveal the map. Select HQ and order a bulldozer. Your dump truck is already collecting PLASTIK. Select the dozer with **7**, then press **N** to build barracks. Train a squad, right-click to send it toward the enemy and press **Tab** to take control. Tab again returns to command.
 

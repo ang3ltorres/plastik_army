@@ -1339,3 +1339,7 @@ The matching simplegl checkout at `5c697f7` includes the optional viewer and fon
 ## 2026-12-28 · Git LFS
 
 The first runtime asset commit uses Git LFS for 71 GLB files, 44 WAVs, two fonts and one FLAC file. The Hill and Hose layout files and the Test Range link stay in ordinary Git. A complete local bundle preserves the original pre-migration checkout. The parent commit and earlier history are unchanged.
+
+## 2026-12-28 · Music starts at zero
+
+The first match and each rematch start at 0% music. The SFX slider still carries over. The muted audio and debrief checks passed, including an offline mix at the initial gain and a rematch after adjusting both sliders.

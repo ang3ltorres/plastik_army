@@ -22,7 +22,7 @@
 
 struct VolumeSettings
 {
-	int sfx = 100, music = 35;
+	int sfx = 100, music = 0;
 };
 
 // The lobby owns only 2D assets and an optional connection. Game loads the world.

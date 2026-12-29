@@ -6130,6 +6130,9 @@ static void Audio(Game& game)
 	for (auto& track : bank.voices) check(track);
 	for (auto& track : game.impacts) check(track.clear[0]);
 	for (auto& track : game.hurts) check(track.clear[0]);
+	assert(game.session.volume.music==0 && game.session.volume.sfx==100);
+	game.ApplyVolume();
+	check(game.music,false);
 	for (int gain : {0,100})
 	{
 		game.session.volume = {gain,100-gain};
