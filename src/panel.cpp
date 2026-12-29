@@ -123,6 +123,10 @@ void Game::DrawMission(const DrawContext& context)
 	auto& m = mission;
 	DrawCalls(context);
 	map.DrawKits(context,m.drops,m.ticks);
+	// All wall sections share a mesh for a given number of joins. Keep the
+	// queued previews together and flush them before the active buildings.
+	auto plannedWalls = context;
+	plannedWalls.groups = &wallGroups;
 	std::optional<WallGrid> planned;
 	for (const auto& [id,job] : m.projects)
 	{
@@ -136,7 +140,7 @@ void Game::DrawMission(const DrawContext& context)
 			if (job.type==Structure::Wall)
 			{
 				const auto shape = ghost ? planned->Shape(at,facing) : m.buildings[unsigned(job.building)].wall;
-				map.DrawWall(context,at,color,shape,ghost,rise);
+				map.DrawWall(plannedWalls,at,color,shape,ghost,rise);
 			}
 			else if (job.type==Structure::Door) map.DrawDoor(context,at,color,job.turns,0,false,ghost,rise);
 			else if (ghost) DrawBuilding(context,map,job.type,at,color,facing,true);
@@ -153,6 +157,7 @@ void Game::DrawMission(const DrawContext& context)
 			if (rise>.001f) draw(job.point,false,rise);
 		}
 	}
+	plannedWalls.Flush();
 	for (const auto& member : m.roster)
 	{
 		if (member.enlisted && !member.Passenger())
@@ -618,20 +623,23 @@ void Game::DrawPanel(const DrawContext& context)
 		if (type==Structure::Wall)
 		{
 			auto previewWalls = m.PlannedWalls();
-			if (anchor) map.DrawWall(context,plan.point,gold,previewWalls.Shape(plan.point,facing),true);
+			auto previewPass = context;
+			previewPass.groups = &wallGroups;
+			if (anchor) map.DrawWall(previewPass,plan.point,gold,previewWalls.Shape(plan.point,facing),true);
 			for (unsigned i=0;i<plan.sections;++i) previewWalls.Add(plan.Section(map,i),plan.side);
 			for (unsigned i=0;i<plan.sections;++i)
 			{
 				const auto p = map.yard.Surface(plan.Section(map,i));
-				map.DrawWall(context,p,previewColor,previewWalls.Shape(p,facing),true);
+				map.DrawWall(previewPass,p,previewColor,previewWalls.Shape(p,facing),true);
 			}
 			// Show how placing the next section will turn a neighbouring end cap.
 			for (const auto& b : m.buildings)
 			{
 				if (!b.Ready() || b.type!=type || b.side!=int(plan.side)) continue;
 				const auto shape = previewWalls.Shape(b.point,b.facing);
-				if (shape!=b.wall) map.DrawWall(context,b.point,previewColor,shape,true);
+				if (shape!=b.wall) map.DrawWall(previewPass,b.point,previewColor,shape,true);
 			}
+			previewPass.Flush();
 		}
 		else if (type==Structure::WirePost)
 		{

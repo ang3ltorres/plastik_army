@@ -114,11 +114,10 @@ void Game::DrawGrid(const Construction& plan, Color color)
 	auto fill = color;
 	fill.a = 60;
 	if ((type==Structure::Wall || type==Structure::WirePost) && wallStart) grid(*wallStart,half,1,{255,206,91},3);
-	for (unsigned i=0;i<plan.sections;++i)
-	{
-		square(plan.Section(map,i),half,fill);
-		grid(plan.Section(map,i),half,Cells(type),color,2);
-	}
+	// The sections share one color. Draw the translucent interiors together
+	// and then the edges, avoiding two batch switches per wall section.
+	for (unsigned i=0;i<plan.sections;++i) square(plan.Section(map,i),half,fill);
+	for (unsigned i=0;i<plan.sections;++i) grid(plan.Section(map,i),half,Cells(type),color,2);
 	if (type==Structure::Wall || type==Structure::WirePost) return;
 	if (type==Structure::Door)
 	{

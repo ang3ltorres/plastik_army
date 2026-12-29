@@ -6,7 +6,7 @@ Open the [one-page command card](docs/COMMAND_CARD.html) in a browser to read or
 
 ## Launch
 
-Use matching checkouts in the same parent directory on Linux. This revision requires the simplegl application loop and platform backends from `4613978` or later. Use GCC, CMake 3.24 or newer and Python 3. Install [Git LFS](https://git-lfs.com/) before cloning to download the game’s runtime assets. CMake stages the files beside the executable and generates Test Range, six toys and the briefing previews.
+Use matching checkouts in the same parent directory on Linux. This revision requires the simplegl per-instance dissolve support from `4a44424` or later. Use GCC, CMake 3.24 or newer and Python 3. Install [Git LFS](https://git-lfs.com/) before cloning to download the game’s runtime assets. CMake stages the files beside the executable and generates Test Range, six toys and the briefing previews.
 
 ```sh
 git lfs install

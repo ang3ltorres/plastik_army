@@ -66,7 +66,7 @@ void DrawContext::DrawMesh(const simplegl::Mesh3D& mesh, const simplegl::Mat4& t
 	simplegl::Color tint, bool cull_back_faces, std::span<const simplegl::Mat4> pose,
 	simplegl::Vec2 offset, float dissolve) const
 {
-	if (!groups || dissolve!=0)
+	if (!groups)
 	{
 		renderer.draw_lit(mesh,transform,view_projection,eye,light,tint,cull_back_faces,fog,pose,dissolve,offset);
 		return;
@@ -79,7 +79,7 @@ void DrawContext::DrawMesh(const simplegl::Mesh3D& mesh, const simplegl::Mat4& t
 		groups->push_back({&mesh,cull_back_faces,{},{}});
 		group = std::prev(groups->end());
 	}
-	group->copies.push_back({transform,tint,offset});
+	group->copies.push_back({transform,tint,offset,dissolve});
 	group->poses.insert(group->poses.end(),pose.begin(),pose.end());
 }
 
