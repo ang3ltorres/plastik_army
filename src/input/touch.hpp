@@ -23,6 +23,13 @@ struct TouchControls
 		Uint64 began{};
 	};
 
+	static float Distance(Vec2 a, Vec2 b);
+	bool PressButton(Game& game, Finger& finger);
+	void Begin(Game& game, Finger& finger);
+	void Pinch(Game& game, const Finger& finger, Vec2 previous, bool released);
+	void Tap(Game& game, const Finger& finger, Uint64 now);
+	void Drag(Game& game, Finger& finger, Vec2 previous, Uint64 now, bool released);
+
 	Finger fingers[5]{};
 	Vec2 lastTap{};
 	Uint64 lastTapTime{};

@@ -32,6 +32,7 @@ set(input_sources
     src/input/select_pointer.cpp
     src/input/targets.cpp
     src/input/touch.cpp
+    src/input/touch_buttons.cpp
     src/input/tray.cpp
 )
 set(hud_sources

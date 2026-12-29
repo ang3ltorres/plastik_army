@@ -88,6 +88,8 @@ NODE_PATH="$PWD/build/web-check/node_modules" node tools/check_web.cjs http://12
 
 The driver starts fresh profiles, counts real WebGL mesh draws, checks every map, exercises pointer lock, resize and persistent saves, and plays a two-seat room. It uses software rendering. The full native LAN and simulation checks below still apply.
 
+The muted `touch` simulation case sends normalized SDL finger events through the real controls. It covers selection, orders, dragging a selection box, pinching with an extra contact, possession, simultaneous steering and fire, and cancellation before the next tick. Also try Home and resume during these interactions on an emulator because synthetic events bypass the Android activity.
+
 ## Android benchmarks
 
 Build `android` first. The benchmark driver links the same objects into a **separate** debuggable app, `com.plastikarmy.benchmark`. Its process, saves and asset cache are independent of the game. Always specify the test device. For an x86_64 emulator on port 5554, run
