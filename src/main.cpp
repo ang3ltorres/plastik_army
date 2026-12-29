@@ -74,6 +74,13 @@ struct PlastikArmy final : simplegl::Application
 		try
 		{
 			const auto next = Step();
+			// After the OS replaces the surface, the first swap can still
+			// target its old buffers. Present once more before going idle.
+			if (std::exchange(session.presentAgain,false))
+			{
+				session.redraw = true;
+				if (next==NextFrame::on_event) return NextFrame::animate;
+			}
 			if (next==NextFrame::quit) platform::OnExit();
 			return next;
 		}

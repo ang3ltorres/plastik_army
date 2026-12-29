@@ -55,6 +55,7 @@ struct GameSession
 	void ResetLobby(bool rematch = false);
 	void Show(Page next);
 	bool Choose();
+	bool PollEvent(SDL_Event& event);
 	bool MenuFrame();
 	bool MenuEvent(const SDL_Event& event);
 	void DrawMenu(std::optional<unsigned> loaded = {});
@@ -70,7 +71,7 @@ struct GameSession
 	simplegl::Texture backdrop, sockets, lamps;
 	std::array<simplegl::Texture,3> medals;
 	unsigned slot{};
-	bool launch{}, training{}, redraw = true;
+	bool launch{}, training{}, presentAgain{}, redraw = true;
 	VolumeSettings volume;
 	Team startingTeam = Team::Green; // Solo choice. LAN seats use setup.teams.
 	Battlefield level = Battlefield::Hill;

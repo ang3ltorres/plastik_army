@@ -845,7 +845,7 @@ bool GameSession::MenuFrame()
 			redraw = true;
 		}
 		SDL_Event event;
-		while (!launch && renderer.poll_event(event))
+		while (!launch && PollEvent(event))
 		{
 			const int previousChoice = choice;
 			if (!MenuEvent(event)) return false;

@@ -95,10 +95,18 @@ void Game::Look(float dx, float dy)
 	lookPitch = std::clamp(lookPitch-dy*speed,low,high);
 }
 
+bool GameSession::PollEvent(SDL_Event& event)
+{
+	if (!renderer.poll_event(event)) return false;
+	if (event.type==SDL_EVENT_WINDOW_RESTORED || event.type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED)
+		presentAgain = true;
+	return true;
+}
+
 bool Game::PollEvents()
 {
 	SDL_Event event;
-	while (renderer.poll_event(event))
+	while (session.PollEvent(event))
 	{
 		if (event.type==SDL_EVENT_KEY_DOWN && event.key.scancode==SDL_SCANCODE_AC_BACK)
 			event.key.scancode = SDL_SCANCODE_ESCAPE;
