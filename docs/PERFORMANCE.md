@@ -4,6 +4,42 @@ Earlier measurements use the same backyard map with the previous objective. Comp
 
 Measured on 23 December 2026, local time. The largest simulation spike was the Jolt solve after simultaneous casualties. On the rendering side a vehicle-heavy army cost the most in the fixed 1080p views. Repeated meshes, HUD state changes and overlapping explosion effects all contributed. Close cameras spent time on distant terrain and on preparing actors that were outside the view.
 
+## Android emulator · 29 December 2026
+
+An Android 17 x86_64 emulator used KVM and host graphics (Radeon RX 5500 XT) at 1120×640. The [muted benchmark](TESTING.md#android-benchmarks) runs without presentation or a frame cap. Use these numbers to compare CPU work and draw counts on the same setup. The emulator did not expose a usable GPU timer. Phone frame rate, battery use and thermal limits remain unmeasured.
+
+### Mission setup and simulation
+
+The median of three launches with assets already prepared fell from 829 ms to 326 ms on Hill with four armies, and from 1,331 ms to 375 ms on Doubles with eight. Reserve bodies used to overlap while Jolt registered the next soldier. Parking each one immediately cut setup to 366 and 413 ms, respectively. Sharing identical textures during world construction gave the remaining reduction. Hill avoided 75 uploads, or 5.50 MiB of decoded base-level pixels. Doubles avoided 81 uploads, or 5.87 MiB. These byte counts exclude mipmaps, driver overhead and the temporary lookup table.
+
+Mean wall time per tick for seed 123 in milliseconds, from the baseline at game `e80a116` and simplegl `4613978` through game `1b756f6` and simplegl `f2a49aa`. The harness adds checksum reporting. Use its default counts for each workload.
+
+| Scene | Ticks | Before | After |
+| --- | ---: | ---: | ---: |
+| Full stationary armies | 1,200 | 1.190 | 0.216 |
+| Repeated group orders | 1,200 | 2.014 | 1.555 |
+| Redirect every 15 ticks | 1,200 | 2.099 | 1.662 |
+| Vehicles | 1,200 | 1.000 | 0.967 |
+| Combat | 250 | 2.629 | 2.092 |
+| Paired melee | 1,200 | 1.068 | 0.335 |
+| Four bot battle | 22,000 | 0.281 | 0.244 |
+
+The nine individual simulation checksums matched their original values on each platform. Compare each build to the same platform. In an independent 22,000-tick battle the first difference between Linux and the emulator came from the resting place of a piece of debris, one centimetre apart. LAN distributes the host's landing records. Supplying the same records to both runs produced the same final checksum.
+
+### Rendering
+
+The table measures mean draw-thread CPU time in milliseconds through simplegl `3d5bcd2`. The first three runs freeze the world. The last two run a simulation tick and move the camera each frame. The wall test reveals its entire path and draws 219,480 triangles both times. Use the updated harness for both sides of a comparison, since the original preview fixture could be hidden by fog.
+
+| Scene | Frames | Draw calls before → after | CPU before → after |
+| --- | ---: | ---: | ---: |
+| 72-section blueprint | 180 | 385 → 129 | 21.021 → 2.734 |
+| Construction tools | 260 | 158 → 122 | 5.416 → 1.979 |
+| Production menu | 260 | 160 → 123 | 4.669 → 1.446 |
+| Fleet, orbit | 240 | 423.5 → 411.5 | 6.606 → 4.926 |
+| Combat, orbit | 240 | 184.9 → 167.0 | 3.427 → 2.576 |
+
+On Linux a separate count of GL calls in a frozen fleet frame showed 87 → 26 program binds, 792 → 355 scalar and small-vector uniform updates and 23,469 → 19,563 pose vectors. Ten matched pre/post frames per platform were pixel-identical after packing transforms and retaining lighting state. Alternating four runs per build on the desktop GPU put the fleet at 0.754 → 0.733 ms and first person at 0.133 → 0.135 ms. Treat these as small differences. The larger gains come from submitting less work to the driver.
+
 ## Worker routing · 28 December 2026
 
 `workers` sends 64 bulldozers to a changing formation on the opposite side of the map. The destination changes every 30 ticks. On Test Range the fixture also builds a 408 m sandbag barrier with both ends open. The worker decisions are staggered over six ticks. Each of the 60 orders in a 1,800-tick run forces the formation to reconsider the route.
