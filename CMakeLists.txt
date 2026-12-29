@@ -80,6 +80,7 @@ target_sources(plastik_army PRIVATE
     src/sfx.cpp
     src/crew.cpp
     src/driving.cpp
+    src/flight.cpp
     src/traffic.cpp
     src/world.cpp
     src/vision.cpp
@@ -159,7 +160,7 @@ endif()
 # Spend code size only on frequently sampled simulation and rendering loops.
 set_property(SOURCE
     src/ai.cpp ${mission_sources} src/navigation.cpp src/driving.cpp src/traffic.cpp src/weapon.cpp
-    src/armymen.cpp src/vehicle.cpp src/world.cpp src/walls.cpp
+    src/armymen.cpp src/flight.cpp src/vehicle.cpp src/world.cpp src/walls.cpp
     src/camera.cpp src/mission_step.cpp ${input_sources} src/control_groups.cpp src/formation.cpp ${hud_sources}
     APPEND PROPERTY COMPILE_OPTIONS $<$<CONFIG:Release>:-O2> $<$<CONFIG:Debug>:-Og>)
 # Vectorize the two short image filters used to soften fog boundaries.

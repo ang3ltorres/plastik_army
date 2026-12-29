@@ -79,10 +79,10 @@ static void Controls(Game& g, auto button)
 	}
 	if (player.defense) return;
 	button(Board,g.vehicle ? "Exit" : "Board",Rect{width-112,12,100,52});
-	if (air || !g.vehicle)
+	if ((air && !seat) || !g.vehicle)
 	{
-		button(Up,air ? "Up" : "Jump",Rect{width-229,405,86,61});
-		button(air ? Down : Hit,air ? "Down" : "Melee",Rect{width-229,477,86,52});
+		button(Up,air ? "Climb" : "Jump",Rect{width-229,405,86,61});
+		button(air ? Down : Hit,air ? "Land" : "Melee",Rect{width-229,477,86,52});
 	}
 	else if (!seat) button(Nitro,"Nitro",Rect{width-251,390,108,78});
 	if (personal && player.rank==Rank::Sarge) button(Weapon,"Weapon",Rect{width-220,12,100,52});

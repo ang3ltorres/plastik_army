@@ -80,8 +80,15 @@ PlayerView Game::Camera(float interpolation) const
 	}
 	const Vec3 ahead{sim::sin(yaw),0,-sim::cos(yaw)};
 	const bool air = vehicle->Airborne();
-	const float distance = air ? 19.f : vehicle->kind==VehicleKind::Jeep ? 11.f : 14.f;
-	const float tilt = air ? std::clamp(.32f-lookPitch*1.13f,-.16f,1.57f) : std::clamp(.24f-lookPitch*.76f,-.16f,1.28f);
+	const bool pilot = !seat && vehicle->kind==VehicleKind::Plane;
+	const auto attitude = vehicle->previousSlope+(vehicle->slope-vehicle->previousSlope)*interpolation;
+	// Follow a fraction of the bank and pitch. Fade the lean when looking
+	// straight down so the wing stays outside the aiming lane.
+	const float follow = pilot ? std::clamp(1.f+lookPitch*1.25f,0.f,1.f) : 0;
+	const float distance = pilot ? 17.f+.12f*vehicle->fighter.speed :
+		air ? 19.f : vehicle->kind==VehicleKind::Jeep ? 11.f : 14.f;
+	const float tilt = air ? std::clamp(.32f-lookPitch*1.13f-.26f*follow*attitude.x,-.16f,1.57f) :
+		std::clamp(.24f-lookPitch*.76f,-.16f,1.28f);
 	const auto direction = ahead*sim::cos(tilt)-Vec3{0,sim::sin(tilt),0};
 	const auto& rig = vehicle->parts;
 	const float roof = std::max(rig.hull_center.y+rig.half_extent.y,rig.turret_center.y+rig.turret_half_extent.y);
@@ -96,7 +103,8 @@ PlayerView Game::Camera(float interpolation) const
 		reach = std::max(.04f,*hit-.4f/distance);
 	// Frame the hull above the lower HUD while leaving room to aim.
 	const float pitch = std::lerp(1.42f,air ? tilt-.04f : tilt+.13f,std::min(1.f,reach*1.6f));
-	return {center,pivot+boom*reach,ahead*sim::cos(pitch)-Vec3{0,sim::sin(pitch),0},-side*reach/42.f};
+	return {center,pivot+boom*reach,ahead*sim::cos(pitch)-Vec3{0,sim::sin(pitch),0},
+		-side*reach/42.f,.24f*follow*attitude.z};
 }
 
 void Game::DriveTank(Player& pilot, Tank& tank, float dt)
@@ -113,7 +121,7 @@ void Game::DriveTank(Player& pilot, Tank& tank, float dt)
 		pilot.yaw += turnDelta;
 		if (&pilot==&mission.Local()) lookYaw += turnDelta;
 	}
-	if (tank.Airborne())
+	if (tank.kind==VehicleKind::Huey)
 	{
 		const auto p = tank.patrol.position;
 		const bool clear = !mission.tracks.blocked[unsigned(mission.tracks.Index(p))];

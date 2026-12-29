@@ -1,6 +1,8 @@
 #include "game.hpp"
 #include "plastik.hpp"
 #include "simulation.hpp"
+#include "spotter.hpp"
+#include <numbers>
 
 #include <SDL3/SDL.h>
 #include <algorithm>
@@ -661,6 +663,164 @@ static void Waypoints(Game& game)
 	assert(m.map.navigation.Blocked(unsigned(m.map.navigation.Index(sarge.order.goal))));
 	Advance(game,1100);
 	assert(!sarge.order.commanded && sarge.order.waypoints.empty() && sarge.Position().x>-1);
+}
+
+// Start off bearing. One target crosses the nose, while the other
+// is a durable structure that requires multiple attack passes.
+static void Sortie(Game& game, bool moving)
+{
+	auto& m = game.mission;
+	auto& map = m.map;
+	m.participants = 15;
+	for (auto& body : map.tanks) body.actor->haul.automatic = false;
+	auto& enemy = m.roster[tanStart+3];
+	auto& truck = *enemy.tank;
+	const auto point = moving ? Vec3{-24,0,83} : Vec3{-46,0,82};
+	if (moving)
+	{
+		truck.patrol.heading = truck.patrol.previous_heading = -1.5708f;
+		truck.patrol.position = truck.patrol.previous = map.yard.Surface(point);
+		truck.patrol.target = {-68,0,83};
+		enemy.order = {truck.patrol.target};
+		enemy.order.commanded = true;
+	}
+	else
+	{
+		Spotter scout(m,1,map.yard.Surface(point));
+		assert(m.CanBuild(1,point,Structure::Barracks));
+		m.Construct(1,Structure::Barracks,point);
+	}
+	const auto start = map.yard.Surface({-59,0,38})+Vec3{0,18,0};
+	auto& crew = *m.Deploy(0,{VehicleKind::Plane},start,start);
+	auto& plane = *crew.tank;
+	plane.patrol.heading = plane.patrol.previous_heading = -1.5708f;
+	crew.order = {point};
+	crew.order.commanded = true;
+	const int target = int(m.buildings.size())-1;
+	if (moving) crew.order.focus = tanStart+3;
+	else crew.order.structure = target;
+	m.RefreshRoutes();
+	map.UpdateCollisions();
+	m.UpdateVision();
+
+	const auto health = [&]{ return moving ? truck.armor : m.buildings[unsigned(target)].health; };
+	int launches = 0, hits = 0, passes = 0;
+	for (int i=0;i<45*60 && health()>0;++i)
+	{
+		const int hp = health();
+		const auto before = plane.patrol.heading;
+		const bool turningAway = plane.fighter.breakTicks>0;
+		Advance(game,1);
+		assert(plane.armor && plane.patrol.position.y>=map.yard.Surface(plane.patrol.position).y+7.9f);
+		if (plane.fighter.breakTicks && !turningAway) ++passes;
+		for (const auto& shot : map.shots)
+		{
+			if (shot.weapon!=Weapon::Missile) continue;
+			// The old pilot could fire directly through its own tail.
+			const auto d = shot.direction;
+			assert(d.x*std::sin(before)+d.z*std::cos(before)>.81f*std::hypot(d.x,d.z));
+			assert(!turningAway && plane.fighter.intercept);
+			++launches;
+		}
+		if (hp>health()) ++hits;
+	}
+	std::printf("Fighter vs %s, %d shots, %d hits, %d flyovers\n",
+		moving ? "moving truck" : "barracks",launches,hits,passes);
+	assert(!health() && hits>=3 && hits*4>=launches*3);
+	if (moving) assert(GroundDistance(truck.patrol.position,point)>10);
+	else assert(passes>=2);
+}
+
+static void Fighter(Game& game)
+{
+	auto& m = game.mission;
+	m.participants = 1;
+	const auto start = game.map.yard.Surface({-75,0,93});
+	auto& driver = *m.Deploy(0,{VehicleKind::Plane},start,start);
+	auto& plane = *driver.tank;
+	auto& path = plane.patrol;
+	auto& state = plane.fighter;
+	path.heading = path.previous_heading = std::numbers::pi_v<float>;
+	game.ToggleControl(int(&driver-m.roster.data()));
+	assert(game.vehicle==&plane);
+	auto& pilot = m.Local();
+	pilot.buttons = Player::ForwardKey;
+	Advance(game,130);
+	assert(state.speed>30 && path.position.y>=plane.spec.altitude);
+	pilot.buttons |= Player::Right;
+	Advance(game,1);
+	assert(plane.slope.z<0 && plane.slope.z>-.1f);
+	Advance(game,25);
+	assert(plane.slope.z<-.92f && game.Camera(1).bank<-.15f);
+	assert(game.Camera(0).bank>game.Camera(1).bank);
+	const float fastTurn = std::abs(path.heading-path.previous_heading);
+
+	// An in-flight snapshot keeps both the bank and speed. Restore it
+	// during a turn and continue with identical input in each instance.
+	Checkpoint file;
+	assert(file.Capture(game));
+	game.session.save.pending = file;
+	auto copy = std::make_unique<Game>(game.session);
+	assert(copy->Start(file.info.seed) && copy->Restore());
+	copy->mission.phase = Mission::Phase::Live;
+	assert(copy->vehicle && copy->vehicle->slope==plane.slope);
+	assert(copy->vehicle->fighter.speed==state.speed);
+	pilot.buttons = copy->mission.Local().buttons = Player::Right|Player::Back;
+	for (int tick=0;tick<65;++tick)
+	{
+		Advance(game,1);
+		Advance(*copy,1);
+		assert(path.position==copy->vehicle->patrol.position && plane.slope==copy->vehicle->slope);
+	}
+	const float slowTurn = std::abs(path.heading-path.previous_heading);
+	assert(state.speed<11 && slowTurn>1.5f*fastTurn);
+	assert(Multiplayer::Checksum(game)==Multiplayer::Checksum(*copy));
+
+	pilot.buttons = Player::Climb;
+	Advance(game,100);
+	assert(std::abs(plane.slope.z)<.002f && path.position.y>33);
+	pilot.buttons = 0;
+	Advance(game,36);
+	assert(std::abs(plane.slope.x)<.04f);
+	const float altitude = path.position.y;
+	pilot.buttons = Player::Land;
+	Advance(game,30);
+	assert(path.position.y<altitude-3 && plane.slope.x<-.4f);
+	game.Draw();
+
+	// Cross several boundaries without steering. A clamp alone leaves
+	// the plane pressed against the rim and moving sideways.
+	pilot.buttons = Player::ForwardKey;
+	int recoveries = 0;
+	for (int i=0;i<2700;++i)
+	{
+		const int previous = state.recovery;
+		Advance(game,1);
+		if (state.recovery && !previous) ++recoveries;
+		assert(std::abs(path.position.x)<=plane.flightLimit.x && std::abs(path.position.z)<=plane.flightLimit.y);
+		assert(GroundDistance(path.previous,path.position)>.25f);
+		assert(path.position.y-game.map.yard.Surface(path.position).y>=7.99f);
+	}
+	assert(recoveries>=2);
+	std::printf("Fighter fast turn %.2f, braking turn %.2f rad/s, %d edge recoveries\n",
+		double(fastTurn)*60,double(slowTurn)*60,recoveries);
+
+	// A service flight can turn toward the closest cell from any heading.
+	// Even a cell on the outside edge has to put the plane in the ring.
+	const Vec3 pad{24,0,98}, clinic{32,0,104};
+	for (float distance : {3.f,24.f,58.f})
+		for (int i=0;i<16;++i)
+		{
+			state = {};
+			state.speed = 33;
+			plane.slope = {};
+			path.position = pad+Vec3{-distance,18,0};
+			path.heading = float(i)*std::numbers::pi_v<float>/8;
+			for (int tick=0;tick<1200 && path.position.y>0;++tick)
+				plane.Approach(pad,1.f/60,0,false,true);
+			assert(GroundDistance(path.position,pad)<1 && path.position.y==0);
+			assert(GroundDistance(path.position,clinic)<=ringRadius);
+		}
 }
 
 static void FlightPlan(Game& game)
@@ -1777,6 +1937,9 @@ bool FieldCheck(Game& game, std::string_view name)
 	else if (name=="armoredcolumn") ArmoredColumn(game);
 	else if (name=="waypoints") Waypoints(game);
 	else if (name=="flightplan") FlightPlan(game);
+	else if (name=="fighter") Fighter(game);
+	else if (name=="sortie") Sortie(game,false);
+	else if (name=="airstrike") Sortie(game,true);
 	else if (name=="firelane") FireLane(game);
 	else if (name=="runners") Runners(game);
 	else return false;

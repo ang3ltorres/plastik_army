@@ -624,14 +624,18 @@ void DrivingGrid::Drive(const Mission& mission, Tank& tank, unsigned keys, float
 	const float pace = tank.glue.Speed()*tank.rates.move;
 	if (tank.Airborne())
 	{
+		if (tank.kind==VehicleKind::Plane)
+		{
+			const bool clear = !mission.tracks.blocked[unsigned(mission.tracks.Index(path.position))];
+			tank.PilotPlane(input,keys&Player::Climb,keys&Player::Land,clear,dt);
+			return;
+		}
 		const bool aloft = path.position.y-mission.map.yard.Surface(path.position).y>=8;
 		const float seconds = dt*pace;
 		path.heading = std::remainder(path.heading-input.x*path.turn_speed*seconds,2*std::numbers::pi_v<float>);
 		if (!aloft) return;
-		const float throttle = tank.kind==VehicleKind::Plane ?
-			.55f+input.y*(input.y<0 ? .30f : .45f) : input.y;
 		const Vec3 axis{sim::sin(path.heading),0,sim::cos(path.heading)};
-		path.position = path.position+axis*(throttle*path.speed*seconds);
+		path.position = path.position+axis*(input.y*path.speed*seconds);
 		return;
 	}
 

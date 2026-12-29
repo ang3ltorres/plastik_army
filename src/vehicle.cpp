@@ -26,8 +26,9 @@ Tank::Tank(simplegl::PhysicsWorld& world, const simplegl::HeightField& field, co
 // without turning the steering controller or the route into a 3D simulation.
 void Tank::FollowTerrain()
 {
+	if (Airborne()) return;
 	previousSlope = slope;
-	if (Airborne() || !armor) return;
+	if (!armor) return;
 	if (drive.flying)
 	{
 		// Ease the nose through the top of the arc. Do not lean into the
@@ -60,6 +61,13 @@ simplegl::Mat4 Tank::Tilt(float interpolation) const
 	const float s = sim::sin(tilt.z), c = sim::cos(tilt.z);
 	const simplegl::Mat4 bank{{c,s,0,0,-s,c,0,0,0,0,1,0,0,0,0,1}};
 	auto pose = simplegl::rotation_x(tilt.x)*bank;
+	// Bank about the fuselage, leaving the propeller centered in the nose.
+	if (kind==VehicleKind::Plane)
+	{
+		const auto& h = parts.hull_center;
+		const simplegl::Vec3 pivot{-h.x,h.y,-h.z};
+		return simplegl::translation(pivot)*pose*simplegl::translation(pivot*-1);
+	}
 	pose.values[13] = tilt.y;
 	return pose;
 }
@@ -104,6 +112,7 @@ simplegl::Mat4 Tank::Hull(float interpolation) const
 void Tank::RememberPose()
 {
 	drive.boosting = false;
+	if (Airborne()) previousSlope = slope;
 	previous_yaw = turret_yaw;
 	previousPitch = pitch;
 	previousTipping = tipping;
@@ -199,7 +208,7 @@ std::optional<Shot> Tank::AimCannon(float yaw, float elevation, bool fire, bool 
 {
 	if (!crew[0] || !armor || !Armed()) return {};
 	turret_yaw = std::remainder(yaw-patrol.heading,full_turn);
-	if (slope!=simplegl::Vec3{})
+	if (kind!=VehicleKind::Plane && slope!=simplegl::Vec3{})
 	{
 		// Stabilize the sight against terrain grade. Recoil still reaches the
 		// optic, barrel and reticle together through the common hull transform.
@@ -239,55 +248,6 @@ simplegl::Mat4 Tank::BarrelPose(const simplegl::Mat4& sweep, float interpolation
 	const float elevation = std::lerp(previousPitch,pitch,interpolation);
 	return sweep * parts.cannon_rest * simplegl::translation(parts.cannon_pivot)
 		* simplegl::rotation_x(elevation) * simplegl::translation(parts.cannon_pivot * -1.0f);
-}
-
-void Tank::Fly(float seconds, float climb, float floor)
-{
-	patrol.position.y = std::clamp(patrol.position.y+climb*seconds*10,floor,floor+26.f);
-	patrol.position.x = std::clamp(patrol.position.x,-flightLimit,flightLimit);
-	patrol.position.z = std::clamp(patrol.position.z,-flightLimit,flightLimit);
-}
-
-// A helicopter hovers at its order. A fighter keeps flying a circuit over it.
-void Tank::Approach(simplegl::Vec3 goal, float seconds, float floor, bool rearming, bool landing)
-{
-	if (!crew[0] || !armor) return;
-	auto& path = patrol;
-	goal.y = path.position.y;
-	const auto delta = goal-path.position;
-	const float distance = sim::hypot(delta.x,delta.z);
-	if (path.position.y<=floor && distance < 1) return;
-	path.previous = path.position;
-	path.previous_heading = path.heading;
-	if (landing && distance<1)
-	{
-		Fly(seconds,-1,floor);
-		return;
-	}
-	if (path.position.y-floor >= 8)
-	{
-		if (kind == VehicleKind::Plane && !landing)
-		{
-			const float bearing = sim::atan2(delta.x,delta.z);
-			// The normal 14 m orbit stays outside the 11 m resupply ring.
-			const float orbit = rearming ? 8.5f : 14.f;
-			const float desired = bearing + std::clamp(2-distance/orbit,0.f,1.f)*full_turn*.25f;
-			const float turn = std::remainder(desired-path.heading,full_turn);
-			const float step = 2.6f*seconds*rates.move;
-			path.heading = std::remainder(path.heading+std::clamp(turn,-step,step),full_turn);
-			const simplegl::Vec3 axis{sim::sin(path.heading),0,sim::cos(path.heading)};
-			path.position = path.position+axis*(path.speed*seconds*rates.move);
-		}
-		else
-		{
-			path.target = goal;
-			path.Update(seconds*rates.move);
-		}
-	}
-	// Cruise at the same clearance above a plateau and the valley floor.
-	const float climb = std::clamp(floor+spec.altitude-path.position.y,-seconds*10,seconds*10);
-	path.position.y += climb;
-	Fly(seconds,0,floor);
 }
 
 Shot Tank::Shell() const

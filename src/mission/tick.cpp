@@ -135,7 +135,8 @@ void Mission::UpdateUnits(float dt)
 		if (tank && tank->Medic() && (ticks+i)%90==0) Assist(*tank);
 		if (member.pilot || member.Passenger()) continue;
 		// The human captain keeps the player's stance and loadout while idle.
-		if (Captain(i) && !member.clinicGoal && !member.order.commanded && !member.order.Yielding() && !(tank && tank->Collector())) continue;
+		if (Captain(i) && !member.clinicGoal && !member.order.commanded && !member.order.Yielding() &&
+			!(tank && (tank->Collector() || tank->kind==VehicleKind::Plane))) continue;
 		unit.brain.cooldown -= dt*unit.rates.fire;
 		if (decide) Act(i,targets);
 		if (tank)

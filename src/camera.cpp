@@ -10,10 +10,16 @@ using simplegl::Vec3;
 simplegl::Mat4 PlayerView::Projection(float fov, float aspect, float farPlane) const
 {
 	auto lens = simplegl::perspective(fov,aspect,.1f,farPlane);
-	// An off-center lens keeps the horizon level and the controls aligned
-	// with the shot when the chase camera moves out beside the aircraft.
+	// Offset the lens as the camera moves out beside the aircraft.
 	lens.values[8] = lens.values[0]*horizontalShift;
-	return lens*simplegl::look_at(eye,eye+direction);
+	auto view = simplegl::look_at(eye,eye+direction);
+	if (bank!=0)
+	{
+		const float c = std::cos(bank), s = std::sin(bank);
+		const simplegl::Mat4 roll{{c,-s,0,0,s,c,0,0,0,0,1,0,0,0,0,1}};
+		view = roll*view;
+	}
+	return lens*view;
 }
 
 StrategyCamera::StrategyCamera()
@@ -216,7 +222,8 @@ PlayerView CameraFlight::View(const StrategyCamera& camera) const
 	const float pitch = std::lerp(std::asin(start.direction.y),
 		std::asin(std::clamp(destination.direction.y,-1.f,1.f)),t);
 	const Vec3 direction{std::sin(yaw)*std::cos(pitch),std::sin(pitch),-std::cos(yaw)*std::cos(pitch)};
-	return {start.feet+(destination.feet-start.feet)*t,eye,direction,std::lerp(start.horizontalShift,destination.horizontalShift,t)};
+	return {start.feet+(destination.feet-start.feet)*t,eye,direction,
+		std::lerp(start.horizontalShift,destination.horizontalShift,t),std::lerp(start.bank,destination.bank,t)};
 }
 
 float CameraFlight::Lens(float directFov) const

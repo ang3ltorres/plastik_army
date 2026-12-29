@@ -362,9 +362,13 @@ When you return to command, Sarge keeps his own uniform and uses the stance and 
 | 3, 4, 5 | M1 bazooka, frag grenade, flamethrower |
 | 6, 7, 8, 9 | Mortar, M-60, sniper rifle, Sarge pistol |
 
-**E** boards or exits a grounded friendly vehicle. **Tab** returns to command, leaving the soldier aboard. W/S drives, A/D steers and the mouse aims. Hold right mouse for the sight. Use Space to climb and left Ctrl to descend. Aircraft lift 8 m above the local ground before moving forward. Land before leaving an aircraft.
+**E** boards or exits a grounded friendly vehicle. **Tab** returns to command, leaving the soldier aboard. W/S drives, A/D steers and the mouse aims. Hold right mouse for the sight. Use Space to climb and left Ctrl to descend. Helicopters lift 8 m above the local ground before moving forward. Land before leaving an aircraft.
 
 On the ground, release W or S to coast or press the opposite direction to brake. Wheeled vehicles reverse their steering when backing up. Tracks can pivot in place. Hold **Shift + W** for a 2.5 second burst of nitro. The cyan gauge refills in 7.5 seconds. If emptied, it turns amber until one third has recharged. All seven ground chassis can jump a crest or drive off a ledge. Steering and braking resume at touchdown. You can return to command mid-jump.
+
+A plane takes off with W or Space. It accelerates through takeoff and holds cruise speed when the controls are released. Hold A or D to roll into a turn. Brake with S to cut inside a target, climb with Space or hold left Ctrl to descend and land on open ground. The chase view follows a fraction of the roll. The sight stays level. On Android, the left stick sets the throttle and bank. Climb and Land are pilot controls.
+
+AI pilots orbit a move order and fire on targets ahead. On combat orders they line up the shot, dive, fire, climb away and bank for another run. They circle closer to an ammo tent and land for medical care.
 
 The plane fires twelve small missiles per load. A missile travels at 96 m/s, splashes within 3.6 m and has a 110 m limit under direct control. Lead a moving target when firing manually. AI pilots lead at launch, and a sharp turn can dodge the missile.
 

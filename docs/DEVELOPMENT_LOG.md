@@ -1743,3 +1743,11 @@ All 213 muted GCC missions passed. Five LAN exercises and LAN-to-solo save trans
 Grouped static parts and attachment points in the nine vehicle models. Booster outlets, the dozer exhaust, truck intake, helicopter gun mount, Jeep and Dumdum height limits, and the fighter's three hull boxes and prop sweep now live in the GLBs. The static scene loader reads them together. The conversion retained each binary mesh, texture and animation buffer byte for byte. No new runtime files or engine dependencies.
 
 Compared the loaded bounds for all nine vehicles to the original dimensions at millimeter precision. All eleven focused vehicle checks passed, including shooting between the tail and wing, and the muted Jeep chase view shows both jets leaving the rear bumper.
+
+## 2026-12-29 — Banking flight and attack runs
+
+Shared the plane controller between direct control and AI. At full throttle the measured turn rate was 1.21 rad/s. Braking increased it to 2.44 rad/s. Pilots steer into a bank, level out, climb, descend onto clear ground and recover from map edges. The camera follows a fraction of the bank and the sight keeps the roll level.
+
+At corners a first version failed to allow for the second boundary. Comparing the left and right turning circles fixed all 80 runs across the ten fields. A separate regression showed that an aircraft could land 1.64 m before its clinic spot, outside the healing radius. Matching the navigation margin restored treatment and the previous order. Added 48 approaches from different distances and headings to the fighter check.
+
+All 216 muted mission cases passed. The attack scenarios recorded 17 hits across nine passes on a stationary building and three hits on a moving truck. Save, restore and LAN exercises include a moving aircraft. Use protocol `0x434e516b` for this change.

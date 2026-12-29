@@ -193,8 +193,15 @@ void HudFrame::DrawBearings(bool optic)
 	{
 		const auto p = game.vehicle->patrol.position;
 		const bool clear = !mission.tracks.blocked[unsigned(mission.tracks.Index(p))];
-		std::snprintf(buf,sizeof buf,"ALT %.0f m    /    %s",double(p.y-map.yard.Surface(p).y),clear ? "Clear below" : "Landing blocked");
-		Rect(mid-130,514,260,36,ink);
+		const double altitude = p.y-map.yard.Surface(p).y;
+		if (game.vehicle->kind==VehicleKind::Plane)
+		{
+			const auto& plane = game.vehicle->fighter;
+			std::snprintf(buf,sizeof buf,"%.0f m/s   /   ALT %.0f m   /   %s",double(plane.speed),altitude,
+				plane.recovery ? "Turning" : clear ? "Clear below" : "Blocked");
+		}
+		else std::snprintf(buf,sizeof buf,"ALT %.0f m    /    %s",altitude,clear ? "Clear below" : "Landing blocked");
+		Rect(mid-152,514,304,36,ink);
 		Text(mid,521,buf,clear ? lime : amber);
 	}
 	if (player.controlled>=0 && !optic && !(game.vehicle && game.vehicle->Airborne()))

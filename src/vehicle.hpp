@@ -117,7 +117,15 @@ public:
 	Tank(simplegl::PhysicsWorld& physics, const simplegl::HeightField& terrain, const TankModel& parts, simplegl::Vec3 position, VehicleKind type = VehicleKind::Tank);
 	simplegl::PhysicsWorld& physics;
 	const simplegl::HeightField& terrain;
-	float flightLimit = 192;
+	simplegl::Vec2 flightLimit{192,192};
+	struct Fighter
+	{
+		float speed{};
+		int breakTicks{};
+		int recovery{}; // Keep the turn direction until clear of a field edge.
+		// Refreshed from the pilot's visible firing solution every decision.
+		std::optional<simplegl::Vec3> intercept;
+	} fighter;
 	GroundDrive drive;
 	simplegl::Vec3 slope{}, previousSlope{}; // nose pitch, suspension height, side roll
 	void FollowTerrain();
@@ -190,6 +198,8 @@ public:
 	float MinPitch() const;
 	float MaxPitch() const { return kind==VehicleKind::Halftrack ? 1.38f : .95f; }
 	void Fly(float seconds, float climb, float floor);
+	void PilotPlane(simplegl::Vec2 stick, bool climb, bool descend, bool clear, float dt);
+	bool LineUp(simplegl::Vec3 aim, float range, bool attack);
 	void Approach(simplegl::Vec3 goal, float seconds, float floor = 0, bool rearming = false, bool landing = false);
 	void Update(float seconds) override;
 	void Draw(const DrawContext& context) const override;

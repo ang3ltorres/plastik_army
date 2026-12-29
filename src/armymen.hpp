@@ -203,6 +203,7 @@ struct PlayerView
 	simplegl::Vec3 eye;
 	simplegl::Vec3 direction;
 	float horizontalShift{};
+	float bank{};
 	[[nodiscard]] simplegl::Mat4 Projection(float fov, float aspect, float farPlane) const;
 };
 

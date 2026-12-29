@@ -553,7 +553,18 @@ unsigned Multiplayer::Checksum(const Game& game)
 			add(unsigned(unit.tank->nextMine)); add(unsigned(unit.tank->glue.ticks));
 			add(unsigned(unit.tank->fuse));
 			add(unsigned(unit.tank->haul.source));
-			if (!unit.tank->Airborne())
+			if (unit.tank->kind==VehicleKind::Plane)
+			{
+				const auto& f = unit.tank->fighter;
+				point({f.speed,unit.tank->patrol.heading,0});
+				point(unit.tank->slope);
+				point(unit.tank->patrol.target);
+				add(unsigned(f.breakTicks));
+				add(unsigned(f.recovery));
+				add(f.intercept.has_value());
+				if (f.intercept) point(*f.intercept);
+			}
+			else if (!unit.tank->Airborne())
 			{
 				const auto& d = unit.tank->drive;
 				point({d.speed,d.turn,d.vertical});

@@ -153,6 +153,8 @@ Press **Z** to select a trained Radio Operator. Choose a support card, wait for 
 
 Drive with **W/S** and steer with **A/D**. Hold **W + Shift** for nitro. On Android, steer and control speed with the left thumb and hold **Nitro** with the right. For a first jump, drive up a wooden ramp on King of the Hill. To drop back down, drive over the white rim beside a ramp.
 
+Take off in a plane with **W** or **Space**. Use **A/D** to bank, **S** for a tighter turn, **Space** to climb and **Left Ctrl** to descend and land. Release the controls to level out at cruising speed. On Android use the left stick, **Climb** and **Land**. Aim with the mouse or drag on the right.
+
 Select or drive a Jeep to deploy mines with **X**, glue bombs with **Shift+X**, or anti-vehicle thumbtacks with **Ctrl+X**. A mine sweeper clears all three.
 
 Select trucks with **8** and right-click a source. A battery gives energy, a water gun gives PLASTIK. One truck carries 150 of either resource to a depot. **J** restores automatic collection. See [the complete tech tree, map totals and prices](docs/ECONOMY.md).

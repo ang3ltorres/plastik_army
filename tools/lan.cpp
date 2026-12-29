@@ -585,6 +585,8 @@ int main(int argc,char** argv)
 		assert(m.Deploy(3,{.rank=Rank::Radio},point,point));
 		const auto minefield = m.Ground(game.map.Home(2)*.72f,true);
 		assert(m.Deploy(2,{VehicleKind::Jeep},minefield,minefield));
+		const auto field = m.map.yard.Surface(game.map.Home(2)*.91f);
+		assert(m.Deploy(2,{VehicleKind::Plane},field,field));
 		for (int i=4;i<Mission::teamSize;++i)
 		{
 			const auto at = m.Ground(game.map.Home(1)*.35f+simplegl::Vec3{float(i%12)*3,0,float(i/12)*3});
@@ -599,7 +601,7 @@ int main(int argc,char** argv)
 	}
 	const auto deadline = SDL_GetTicks()+60000;
 	const int finish = sandbox ? 3601 : crew ? 1201 : 9901;
-	bool boosted = false;
+	bool boosted = false, banked = false;
 	while (m.ticks<finish)
 	{
 		assert(SDL_GetTicks()<deadline);
@@ -669,6 +671,21 @@ int main(int argc,char** argv)
 					const auto& d = m.roster[jeep].tank->drive;
 					boosted |= d.boosting && d.turn<0 && d.charge<GroundDrive::full;
 				}
+				// Hand the same commander a fighter. Verify throttle, roll
+				// and control transfer with the real network input word.
+				constexpr int plane = 2*Mission::teamSize+5;
+				if (m.localSlot==2)
+				{
+					if (m.ticks==2400) game.Submit({Action::Take,plane});
+					if (m.ticks==2500) game.Submit({Action::Input,int(Player::Stick(-.55f,1))});
+					if (m.ticks==2710) game.Submit({Action::Input,0});
+					if (m.ticks==2820) game.Submit({Action::Release});
+				}
+				if (m.ticks>2500 && m.ticks<2710)
+				{
+					const auto& aircraft = *m.roster[plane].tank;
+					banked |= aircraft.fighter.speed>22 && aircraft.slope.z>.4f;
+				}
 				if (m.localSlot==2 && m.ticks==20)
 					game.Submit({Action::Train,int(VehicleKind::Bulldozer),int(m.armies[2].Headquarters().building)});
 				if (m.localSlot==2 && m.ticks==1500)
@@ -709,7 +726,7 @@ int main(int argc,char** argv)
 	if (sandbox)
 	{
 		assert(game.session.level==Battlefield::Sandbox && lan.seed==100);
-		assert(boosted);
+		assert(boosted && banked);
 		assert(m.roster[0].Actor().health==Spec(Rank::Sarge).health-4);
 		assert(m.roster[Mission::teamSize].Actor().rounds==Spec(Weapon::Sidearm).capacity);
 		assert(m.armies[3].calls.empty() && m.armies[3].spentEnergy==200);

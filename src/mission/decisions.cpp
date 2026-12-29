@@ -267,7 +267,7 @@ struct TargetSearch
 			}
 	}
 
-	void Fire()
+	void Fire(bool attack)
 	{
 		if (movingTarget && tank && tank->kind==VehicleKind::Plane)
 		{
@@ -276,6 +276,7 @@ struct TargetSearch
 		}
 		if (tank)
 		{
+			if (tank->kind==VehicleKind::Plane && !tank->LineUp(aim,best,attack)) return;
 			float horizontal = best;
 			if (tank->kind==VehicleKind::Tank)
 			{
@@ -395,5 +396,7 @@ void Mission::Act(int index, Targets& targets)
 	const bool covering = spotted && (guard==contact.guards.data() || search.best<=search.reach);
 	const bool hold = firing || (focused && chase) || covering || engaged;
 	FollowOrder(index,order,feet,hold ? 0.f : GroundDistance(feet,goal),engaged);
-	if (canEngage && search.aim!=Vec3{}) search.Fire();
+	if (tank && tank->kind==VehicleKind::Plane) tank->fighter.intercept.reset();
+	if (canEngage && search.aim!=Vec3{})
+		search.Fire(!order.commanded || advance || focused || firing || spotted);
 }

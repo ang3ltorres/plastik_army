@@ -36,7 +36,8 @@ struct FreeSlots
 {
 	NavigationGrid& grid;
 	unsigned pass{};
-	float radius{}, flightLimit{};
+	float radius{};
+	simplegl::Vec2 flightLimit{};
 	std::size_t reserved{};
 
 	void Exclude(const FormationSlot& other)
@@ -53,13 +54,13 @@ struct FreeSlots
 		}
 	}
 
-	Vec3 Find(Vec3 ideal, float size, float limit, unsigned access, std::span<const FormationSlot> used)
+	Vec3 Find(Vec3 ideal, float size, simplegl::Vec2 limit, unsigned access, std::span<const FormationSlot> used)
 	{
-		const bool airborne = limit!=0;
+		const bool airborne = limit.x>0;
 		if (airborne)
 		{
-			ideal.x = std::clamp(ideal.x,-limit,limit);
-			ideal.z = std::clamp(ideal.z,-limit,limit);
+			ideal.x = std::clamp(ideal.x,-limit.x,limit.x);
+			ideal.z = std::clamp(ideal.z,-limit.y,limit.y);
 		}
 		if (radius!=size || flightLimit!=limit || pass!=access)
 		{
@@ -79,7 +80,7 @@ struct FreeSlots
 			{
 				// Aircraft cross the river but turn inside the map rim.
 				grid.visited.assign(grid.blocked.size(),1);
-				const int first = grid.Index({-limit,0,-limit}), last = grid.Index({limit,0,limit});
+				const int first = grid.Index({-limit.x,0,-limit.y}), last = grid.Index({limit.x,0,limit.y});
 				const int width = last%grid.width-first%grid.width+1;
 				for (int i=first;i<=last;i+=grid.width) std::fill_n(grid.visited.begin()+i,width,0);
 			}
@@ -245,7 +246,7 @@ void Game::Formation(int side, Command command)
 		const unsigned access = u.RoutePass();
 		const bool contact = tank && u.tank->Robot() && (structure>=0 || focus>=0);
 		const auto& grid = tank ? m.tracks : map.navigation;
-		const float flightLimit = tank && u.tank->Airborne() ? u.tank->flightLimit : 0;
+		const auto flightLimit = tank && u.tank->Airborne() ? u.tank->flightLimit : simplegl::Vec2{};
 		const auto goal = contact ? m.Ground(structure>=0 ? m.buildings[unsigned(structure)].point : point,true,access) :
 			spaces[tank].Find(point+slot.offset,slot.radius,flightLimit,n>1 ? access & ~narrowRoad : access,group.first(i));
 		slot.goal = goal;

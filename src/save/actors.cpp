@@ -18,7 +18,14 @@ static void VehicleState(Archive& a, Tank& t)
 {
 	auto& p = t.patrol;
 	a(p.previous,p.position,p.target,p.start,p.routeGoal,p.speed,p.turn_speed,p.previous_heading,p.heading);
-	if (!t.Airborne())
+	if (t.kind==VehicleKind::Plane)
+	{
+		auto& f = t.fighter;
+		a(f.speed,f.breakTicks,f.recovery,f.intercept);
+		Require(f.speed>=0 && f.speed<=80 && f.breakTicks>=0 && f.breakTicks<=180 &&
+			f.recovery>=-1 && f.recovery<=1);
+	}
+	else if (!t.Airborne())
 	{
 		auto& d = t.drive;
 		a(d.speed,d.turn,d.vertical,d.charge,d.flying,d.boosting,d.depleted);

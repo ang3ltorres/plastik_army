@@ -7,6 +7,7 @@
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <cassert>
+#include <cmath>
 #include <cstdio>
 #include <set>
 
@@ -70,6 +71,35 @@ static void CheckStart(Mission& m, unsigned side)
 	reaches(m.tracks,VehicleAccess(team,VehicleKind::Tank));
 }
 
+// Fly toward every edge and corner at full throttle. Rectangular maps
+// have less room across than along the length of the battlefield.
+static void CheckAirspace(Map& map)
+{
+	const auto spawn = map.yard.Surface({})+simplegl::Vec3{0,18,0};
+	auto& plane = map.SpawnVehicle(Team::Green,VehicleKind::Plane,spawn);
+	auto& path = plane.patrol;
+	for (int bearing=0;bearing<8;++bearing)
+	{
+		path.position = spawn;
+		path.heading = float(bearing)*.785398163f;
+		plane.fighter = {};
+		plane.slope = {};
+		int turns = 0;
+		for (int tick=0;tick<1800;++tick)
+		{
+			const auto previous = path.position;
+			const auto reversing = plane.fighter.recovery;
+			plane.PilotPlane({0,1},false,false,false,1.f/60);
+			if (!reversing && plane.fighter.recovery) ++turns;
+			assert(map.yard.Contains(path.position,8));
+			assert(path.position.y-map.yard.Surface(path.position).y>=7.99f);
+			const auto step = path.position-previous;
+			if (tick>120) assert(std::hypot(step.x,step.z)>.24f);
+		}
+		assert(turns>0);
+	}
+}
+
 void CheckCatalog(GameSession& session)
 {
 	constexpr unsigned expected[]{4,4,2,2,2,4,4,6,8,8};
@@ -112,6 +142,7 @@ void CheckCatalog(GameSession& session)
 		for (unsigned tick=0;tick<600;++tick) game.MissionStep(1.f/60);
 		ledger.Check(m);
 		game.Draw();
+		CheckAirspace(map);
 		std::printf("%s   %u armies   %zu deposits   %d PLASTIK   %d energy\n",
 			field.title,count,map.yard.resources.size(),ledger.Total(),ledger.Energy());
 	}

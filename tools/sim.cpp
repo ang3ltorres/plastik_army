@@ -630,8 +630,11 @@ static void vehicleSights(Game& game)
 			const auto size = game.renderer.framebuffer_size();
 			std::vector<simplegl::Color> pixels(std::size_t(size.width)*size.height);
 			const simplegl::PhongLighting light{.ambient=1,.diffuse=0,.specular=0};
+			for (float bank : {0.f,-1.09f,1.09f})
 			for (float down : {.45f,.78f,1.2f,1.42f})
 			{
+				if (bank && kind!=VehicleKind::Plane) continue;
+				rig.previousSlope = rig.slope = {bank*.25f,0,bank};
 				game.lookYaw = 0;
 				game.lookPitch = -down;
 				(void)rig.AimCannon(3.14159265f,-down,false,false);
@@ -651,6 +654,7 @@ static void vehicleSights(Game& game)
 			}
 		}
 
+		rig.previousSlope = rig.slope = {};
 		// A downward sight must stop on the same terrain triangle as the shot.
 		if (kind==VehicleKind::Plane)
 		{
@@ -1853,6 +1857,12 @@ static void planeMissiles(Game& game)
 	map.UpdateCollisions();
 	plane.cooldown = 0;
 	pilot.order.focus = Mission::teamSize+3;
+	// The last propeller test left the plane pointing away from the
+	// truck. Acquire it, turn onto the attack line, then fire with lead.
+	m.Act(int(&pilot-m.roster.data()));
+	assert(map.shots.empty() && plane.fighter.intercept);
+	plane.patrol.heading = plane.patrol.previous_heading = 1.5707963f;
+	map.UpdateCollisions();
 	m.Act(int(&pilot-m.roster.data()));
 	assert(map.shots.size()==1 && map.shots[0].weapon==Weapon::Missile);
 	const auto& lead = map.shots.front();

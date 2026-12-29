@@ -43,7 +43,7 @@ Tank& Map::SpawnVehicle(Team team, VehicleKind kind, Vec3 start)
 	const auto& rig = kind == VehicleKind::Tank ? tank : *models[unsigned(kind)-1];
 	auto vehicle = std::make_unique<Tank>(physics,yard.field,rig,start,kind);
 	vehicle->team = team;
-	vehicle->flightLimit = yard.extent-8;
+	vehicle->flightLimit = {float(yard.rules.halfWidth)-8,yard.extent-8};
 	auto& path = vehicle->patrol;
 	const auto forward = Front(Facing(unsigned(team),0)), right = Front(Facing(unsigned(team),1));
 	path.previous_heading = path.heading = sim::atan2(forward.x,forward.z);

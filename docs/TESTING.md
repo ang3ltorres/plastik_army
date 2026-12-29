@@ -201,7 +201,7 @@ The exercise chooses every field through the picker, edits the last army, takes 
 
 ## Multiplayer maps and randomized starts
 
-The map catalog drives the briefing, terrain, starting pads and asset manifest. Verify all ten fields with the catalog check and compare repeated seeds for the same four-army start permutation.
+The map catalog drives the briefing, terrain, starting pads and asset manifest. Verify all ten fields with the catalog check and compare repeated seeds for the same four-army start permutation. The check also flies eight headings per field at full throttle, including corners and rectangular maps.
 
 ```sh
 SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_mission.py catalog
@@ -397,6 +397,8 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | topup | Three piles fill one truck, the remaining four return alone, and a closed ramp or depleted source ends a detour |
 | passages | Walk out of the mold, destroy it on the next recruit, destroy a garage during release and hit a loaded truck one tick before credit. Recount plastik after each loss |
 | machinery | Check three HQ levels, flag and pump periods, the five-part airfield and standalone four-part radar sweep, recoil, both factory exits, intake clearance over a full truck, beam alignment and the first pose of the wreck |
+| fighter | Roll, brake, climb, descend and restore a banked turn. Check boundary recovery and 48 approaches to a clinic landing cell |
+| sortie, airstrike | Turn toward a building and make multiple passes, then lead a moving truck in a separate battle. Check missile hits and the firing cone |
 | nitro | Run all seven ground chassis up the south ramp at normal and boosted speed, measure clearance and check charge, steering, coasting and reverse |
 | cliffs | On Hill, drive all seven chassis over four sides and four rounded corners in forward and reverse. Verify each uphill approach stays below the lip |
 | jumpsave | Save a jeep in flight, restore, hand control to the AI on one copy and check that both land at the same point with the suspension active |
@@ -493,7 +495,7 @@ PLASTIK_TEST_SANDBOX=1 SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_lan.
 
 The Sandbox LAN exercise also fills a remote commander’s roster and issues an order across slots 31, 32, 63, 64, 95, 96 and 127. Every peer checks the affected slots and untouched neighbors. A second remote commander trains a dozer and builds a radar. Each peer verifies one completed radar and its matching team sight source. The same commander deploys thumbtacks and connects two wire posts. Gray cancels a magnifying glass, launches a drop, lands all five Paratroopers and spends exactly 200 energy.
 
-The default test runs four solo commanders through 9,901 ticks of construction, production, possession, doors and elimination. CREW runs eight processes on one team with two distinct bots and one disabled army. The remote commander trains a dozer. Soldiers try forbidden commands, choose new bodies, board a four-seat helicopter, fire and change seats. The commander takes over infantry and the helicopter driver. A later casualty must transfer to the nearby reinforcement on every peer. At tick 900 the commander leaves and the host inherits command. Kill the new commander with a human one meter away and an available unit three meters away. Every peer must assign the free unit and leave the other player in control. Use matching protocol `0x434e516a`.
+The Sandbox check covers a remote driver using partial steering and nitro, then banking a plane. The default test runs four solo commanders through 9,901 ticks of construction, production, possession, doors and elimination. CREW runs eight processes on one team with two distinct bots and one disabled army. The remote commander trains a dozer. Soldiers try forbidden commands, choose new bodies, board a four-seat helicopter, fire and change seats. The commander takes over infantry and the helicopter driver. A later casualty must transfer to the nearby reinforcement on every peer. At tick 900 the commander leaves and the host inherits command. Kill the new commander with a human one meter away and an available unit three meters away. Every peer must assign the free unit and leave the other player in control. Use matching protocol `0x434e516b`.
 
 The Sandbox check runs four peers for 3,601 ticks with shuffled starts. A remote commander possesses Tan’s captain, taps V, uses the held button, then returns to command. Each peer checks the four points of damage to Green’s captain. It verifies that commands reach the right army beyond the old boundary and that every truck delivers.
 
