@@ -145,7 +145,11 @@ static bool ReadHeader(const File& file, bool debug, Header& h)
 	const auto size = std::ftell(file.get());
 	if (size<long(sizeof(Header)) || std::fseek(file.get(),0,SEEK_SET)!=0 ||
 		std::fread(&h,sizeof h,1,file.get())!=1) return false;
-	return h.magic==signature && h.version==format && h.rules==Multiplayer::protocol && h.debug==unsigned(debug) &&
+	// The possession update only changed shared armies. Solo replays
+	// from the preceding build still use identical events and checksums.
+	const bool compatible = h.rules==Multiplayer::protocol ||
+		(Multiplayer::protocol==0x434e515e && h.rules==0x434e515d);
+	return h.magic==signature && h.version==format && compatible && h.debug==unsigned(debug) &&
 		h.setup.Valid() && h.startingTeam<teamNames.size() && h.level<std::size(battlefields) && h.difficulty<std::size(difficulties) &&
 		h.speed<std::size(DebugMenu::rates) && h.minimap<=1 &&
 		h.count<=maxEvents && h.sites<=WallGrid::maxWidth*WallGrid::maxWidth &&

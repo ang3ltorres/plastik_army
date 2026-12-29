@@ -630,7 +630,9 @@ struct Mission
 	bool Observing() const { return debugMode && !participants; }
 	void ConfigureTeams(Team startingTeam = Team::Green);
 	Role PlayerRole(unsigned slot) const;
-	void AssignSoldiers();
+	void AssignSoldiers(bool opening = false);
+	bool CanReplace(const Player& player) const;
+	void LoseControl(Player& player, simplegl::Vec3 point);
 	Difficulty Skill(unsigned side) const
 	{
 		return setup.bots[side]<MatchSetup::closed ? Difficulty(setup.bots[side]) : difficulty;
@@ -715,7 +717,7 @@ struct Mission
 	bool TakeDefense(Player& player, std::size_t index);
 	const Building* LocalDefense() const { return Local().defense ? &buildings[*Local().defense] : nullptr; }
 	void Operate(Building& building);
-	void Release(Player& player);
+	void Release(Player& player, bool replacing = false);
 	void Board(Player& player);
 	void RecruitDrivers();
 	void SetCrew(SquadMember& member, Tank* tank);

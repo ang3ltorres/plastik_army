@@ -478,7 +478,14 @@ unsigned Multiplayer::Checksum(const Game& game)
 		point(link.from);
 		point(link.to);
 	}
-	for (const auto& pilot : m.pilots) add(unsigned(pilot->defense.value_or(m.buildings.size())));
+	for (const auto& pilot : m.pilots)
+	{
+		add(unsigned(pilot->defense.value_or(m.buildings.size())));
+		if (m.pilots.size()==1) continue; // Preserve the solo replay checksum.
+		add(unsigned(pilot->controlled));
+		add(pilot->redeployFrom.has_value());
+		if (pilot->redeployFrom) point(*pilot->redeployFrom);
+	}
 	for (const auto& mine : m.mines)
 	{
 		add(unsigned(mine.kind)); add(mine.side); add(mine.seen); add(unsigned(mine.armed));
@@ -547,7 +554,19 @@ void Multiplayer::Step(Game& game)
 			// A remote order must not replace this commander's feedback.
 			const float time = m.noticeTime;
 			auto notice = std::move(m.notice);
+			const bool direct = !m.Strategic();
 			game.Execute(item.slot,cmd);
+			if (direct && m.Strategic())
+			{
+				game.SyncControl();
+				if (cmd.action==Action::Take || cmd.action==Action::TakeDefense)
+				{
+					game.strategy.center = cmd.action==Action::Take ? m.Position(cmd.arg) : m.buildings[unsigned(cmd.arg)].point;
+					game.strategy.Clamp();
+					m.Notify("Commander took control   /   Choose another unit");
+					continue;
+				}
+			}
 			m.noticeTime = time;
 			m.notice = std::move(notice);
 		}

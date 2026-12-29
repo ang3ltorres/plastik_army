@@ -879,7 +879,7 @@ void Mission::RemoveBuilding(std::size_t index, int remaining, std::optional<Mel
 	auto& b = buildings[index];
 	const auto time = AnimationTime(index,1);
 	DestroyPassage(b);
-	if (b.gunner) Release(*b.gunner);
+	if (b.gunner) LoseControl(*b.gunner,b.point);
 	auto& force = armies[unsigned(b.side)];
 	map.physics.remove_kinematic_box(b.body);
 	if (b.type==Structure::Wall) walls.Remove(b.point);

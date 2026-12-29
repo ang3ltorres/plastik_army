@@ -731,6 +731,15 @@ void Game::DrawPanel(const DrawContext& context)
 			text(mid,606,wallStart ? "Release to place   /   Right click to cancel" :
 				"F1 - F4 teams   /   F5 all AI   /   F6 close",paper);
 		}
+		else if (localRole==Role::Soldier)
+		{
+			const bool target = selected || selectedBuilding;
+			text(mid,546,m.Local().redeployFrom ? "Waiting for reinforcements" :
+				"Soldier   /   Select a friendly unit or defense   /   Space to focus",paper);
+			rect(4,576,width-8,60,{34,54,63});
+			rect(4,576,width-8,3,target ? lime : gold);
+			title(mid,588,target ? "Tab   /   Possess" : "Double click a unit to possess",target ? lime : gold);
+		}
 		else if (!factories.empty()) DrawProduction(ProductionMenu(factories));
 		else if (const int id = SelectedOperator(); id>=0)
 		{
@@ -749,8 +758,8 @@ void Game::DrawPanel(const DrawContext& context)
 				rect(x+3,y+1,w-6,3,i==3 || (current && ready) ? lime : gold);
 				if (i==3)
 				{
-					text(x+w/2,y+11,commander ? "Commander" : "Tab    Possess");
-					text(x+w/2,y+39,commander ? "RTS only" : "Aim on foot",lime);
+					text(x+w/2,y+11,"Tab    Possess");
+					text(x+w/2,y+39,"Aim on foot",lime);
 					continue;
 				}
 				const auto& spec = radioPowers[i];
@@ -772,8 +781,6 @@ void Game::DrawPanel(const DrawContext& context)
 				std::snprintf(buf,sizeof buf,"Ctrl H home   /   Ctrl N barracks   /   Ctrl V garages   /   Ctrl Y airfields   /   Shift add");
 			else if (selected==1)
 				std::snprintf(buf,sizeof buf,"Ctrl click same type   /   Ctrl 1-9 save   /   Tap twice to focus   /   Shift queue");
-			else if (commander)
-				std::snprintf(buf,sizeof buf,"%d selected   /   Q army   /   1-9 squads   /   Right click move   /   Shift queue",selected);
 			else if (fighters>Mission::squadLimit)
 				std::snprintf(buf,sizeof buf,"Squad %d/%d   /   Q cycle   /   1-9 squads   /   Shift add   /   C Sarge   /   Right click order",
 					selected,Mission::squadLimit);
@@ -963,7 +970,7 @@ void Game::DrawPanel(const DrawContext& context)
 							mode==RepairMode::On ? lime : gold);
 						continue;
 					}
-					if (!card.type) text(left+cell/2,top+5,commander && card.action==5 ? "RTS only" : card.label,paper);
+					if (!card.type) text(left+cell/2,top+5,card.label,paper);
 					else
 					{
 						const auto costs = BlueprintFor(*card.type);
@@ -1181,7 +1188,8 @@ void Game::DrawPanel(const DrawContext& context)
 			vehicle->armor,vehicle->aidUntil>m.ticks ? "Repairing" : "Unit repair within 15 m");
 		else if (vehicle && vehicle->Robot()) std::snprintf(buf,sizeof buf,"Dumdum   /   HP %d   /   %s",vehicle->armor,
 			vehicle->fuse ? "Fuse lit!" : "Left click to detonate");
-		else if (vehicle && vehicle->Builder()) std::snprintf(buf,sizeof buf,"Bulldozer   /   HP %d   /   Tab to issue construction orders",vehicle->armor);
+		else if (vehicle && vehicle->Builder()) std::snprintf(buf,sizeof buf,"Bulldozer   /   HP %d   /   %s",vehicle->armor,
+			localRole==Role::Soldier ? "Commander assigns construction" : "Tab to issue construction orders");
 		else if (vehicle)
 		{
 			const char* role = !split ? "Drive + gun" : seat==0 ? "Driver" : seat==1 ? "Gunner" :
@@ -1212,8 +1220,10 @@ void Game::DrawPanel(const DrawContext& context)
 			text(mid,461,buf,amber);
 		}
 		text(mid,607,localRole==Role::Soldier ?
-			(vehicle ? "Soldier   /   E dismount   /   Mouse aim   /   Left fire" :
-				"Soldier   /   Shift run   /   R reload   /   V melee   /   E board") :
+			(defense ? "Mouse aim   /   Left fire   /   Tab change unit" :
+				vehicle && !vehicle->Armed() ? "WASD drive   /   Tab change unit" :
+				vehicle ? "Mouse aim   /   Left fire   /   E exit   /   Tab change unit" :
+				"Shift run   /   R reload   /   V melee   /   E board   /   Tab change unit") :
 			defense ? "Mouse aim   Left fire   Right sight   Tab command" : seat>=2 ?
 			(player.rank==Rank::Sarge ? "1-9 weapons   Mouse aim   R reload   E exit after landing" :
 			"Mouse aim   R reload   E exit after landing   Tab command") :
@@ -1348,11 +1358,6 @@ void Game::DrawPanel(const DrawContext& context)
 			text(x+w/2,y+3,DebugMenu::rates[i].label,current ? gold : paper);
 			if (current) rect(x,y+h-3,w,3,gold);
 		}
-	}
-	if (localRole==Role::Soldier && m.Strategic() && !army.eliminated)
-	{
-		rect(0,501,width,139,ink);
-		title(mid,546,"Waiting for infantry reinforcements",gold);
 	}
 	if (pauseOpen) DrawPause();
 	renderer.reset_view();

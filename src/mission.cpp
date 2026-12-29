@@ -158,7 +158,7 @@ Mission::Mission(Map& world, unsigned count, const MatchSetup& settings, unsigne
 		}
 	}
 	ConfigureTeams(start);
-	AssignSoldiers();
+	AssignSoldiers(true);
 	for (auto& sight : vision) sight.Initialize(int(map.yard.extent));
 	UpdateVision();
 	noticeTime = 0;
@@ -192,21 +192,52 @@ Role Mission::PlayerRole(unsigned slot) const
 	return setup.Leader(side,participants)==slot ? Role::Commander : Role::Soldier;
 }
 
-void Mission::AssignSoldiers()
+bool Mission::CanReplace(const Player& player) const
+{
+	const auto leader = setup.Leader(unsigned(player.team),participants);
+	return leader<pilots.size() && pilots[leader].get()==&player && PlayerRole(leader)==Role::Commander;
+}
+
+void Mission::LoseControl(Player& player, Vec3 point)
+{
+	Release(player);
+	if (pilots.size()>1) player.redeployFrom = point;
+}
+
+void Mission::AssignSoldiers(bool opening)
 {
 	if (pilots.size()==1) return;
 	for (unsigned slot=0;slot<pilots.size();++slot)
 	{
 		auto& player = *pilots[slot];
-		if (!(participants&(1u<<slot)) || player.InControl() || PlayerRole(slot)!=Role::Soldier) continue;
-		const auto base = setup.teams[slot]*teamSize;
+		if (!opening && !player.redeployFrom) continue;
+		const auto side = setup.teams[slot];
+		if (!(participants&(1u<<slot)) || player.InControl() || armies[side].eliminated || PlayerRole(slot)!=Role::Soldier)
+		{
+			player.redeployFrom.reset();
+			continue;
+		}
+
+		// Resolve simultaneous casualties in seat order. Roster order breaks
+		// distance ties and gives the opening infantry to the lobby seats.
+		const auto base = side*teamSize;
+		int next = -1;
+		float best = std::numeric_limits<float>::max();
 		for (unsigned i=base;i<base+teamSize;++i)
 		{
 			const auto& member = roster[i];
-			if (member.pilot || member.tank || !member.Alive() || member.soldier->facility>=0) continue;
-			Take(player,int(i));
-			break;
+			if (member.pilot || !member.Alive() || member.soldier->facility>=0 || member.Passenger()) continue;
+			if (opening)
+			{
+				if (member.tank) continue;
+				next = int(i);
+				break;
+			}
+			const auto delta = member.Position()-*player.redeployFrom;
+			const float distance = dot(delta,delta);
+			if (distance<best) { best = distance; next = int(i); }
 		}
+		if (next>=0) Take(player,next);
 	}
 }
 
@@ -216,7 +247,7 @@ void Mission::SetParticipants(unsigned mask)
 	participants = mask;
 	if (pilots.size()>1)
 		for (unsigned slot=0;slot<pilots.size();++slot)
-			if (!(mask&(1u<<slot)) || PlayerRole(slot)==Role::Commander) Release(*pilots[slot]);
+			if (!(mask&(1u<<slot))) Release(*pilots[slot]);
 	for (unsigned side=0;side<armies.size();++side)
 	{
 		const auto slots = Slots(side);
@@ -307,7 +338,10 @@ void Mission::Take(Player& player, int index)
 	if (player.InControl() || unsigned(index)>=roster.size() || index/teamSize!=int(player.team)) return;
 	// Tab can reclaim a seated soldier that returned to command mode.
 	auto& requested = roster[unsigned(index)];
-	if (requested.pilot && requested.tank)
+	if (!requested.Alive() || requested.soldier->facility>=0) return;
+	// Keep the exact vehicle seat during a takeover, even with a human gunner.
+	if (requested.pilot && CanReplace(player)) Release(*requested.pilot,true);
+	else if (requested.pilot && requested.tank)
 		for (auto* rider : requested.tank->crew)
 			if (rider && !rider->pilot) { index = int(rider-roster.data()); break; }
 	if (roster[unsigned(index)].pilot || !roster[unsigned(index)].Alive() || roster[unsigned(index)].soldier->facility>=0) return;
@@ -319,6 +353,7 @@ void Mission::Take(Player& player, int index)
 	member.LeaveWork();
 	member.ammoGoal.reset();
 	member.clinicGoal.reset();
+	player.redeployFrom.reset();
 	controlled = index;
 	member.breach = {};
 	// A former guard can lead their own squad during possession.
@@ -347,7 +382,13 @@ bool Mission::TakeDefense(Player& player, std::size_t index)
 {
 	if (player.InControl() || index>=buildings.size()) return false;
 	auto& b = buildings[index];
-	if (b.side!=int(player.team) || !b.Ready() || !Defense(b.type) || b.gunner) return false;
+	if (b.side!=int(player.team) || !b.Ready() || !Defense(b.type)) return false;
+	if (b.gunner)
+	{
+		if (!CanReplace(player)) return false;
+		Release(*b.gunner);
+	}
+	player.redeployFrom.reset();
 	b.gunner = &player;
 	player.defense = index;
 	player.buttons = 0;
@@ -358,7 +399,7 @@ bool Mission::TakeDefense(Player& player, std::size_t index)
 	return true;
 }
 
-void Mission::Release(Player& player)
+void Mission::Release(Player& player, bool replacing)
 {
 	if (player.defense)
 	{
@@ -375,12 +416,21 @@ void Mission::Release(Player& player)
 	const auto point = Position(controlled);
 	member.pilot = nullptr;
 	Transfer(player,unit,player.character.feet());
+	// Map::Step creates ragdolls after automatic possession. Leave the fall
+	// with this body so the next unit cannot change its rank or salvage.
+	if (pilots.size()>1 && player.fallen)
+	{
+		unit.fallen = player.fallen;
+		unit.lastHit = player.lastHit;
+		player.fallen.reset();
+		player.lastHit = {};
+	}
 	unit.heading = pi-player.yaw;
 	unit.brain = {};
 	if (member.tank)
 	{
 		Park(unit);
-		if (member.tank->armor) member.tank->ArrangeCrew();
+		if (!replacing && member.tank->armor) member.tank->ArrangeCrew();
 		if (member.tank->Collector() && unit.facility<0) member.tank->haul = {.returning=member.tank->cargo==Tank::capacity};
 		if (!member.Passenger()) member.tank->patrol.target = point;
 	}
@@ -1626,7 +1676,8 @@ void Mission::Casualty(unsigned id)
 	const auto attacker = tank ? tank->attacker : member.Actor().attacker;
 	if (unit.rank==Rank::Radio) CancelCall(int(id),true);
 	member.LeaveWork();
-	if (member.pilot) Release(*member.pilot);
+	if (auto* pilot = member.pilot)
+		LoseControl(*pilot,tank ? tank->patrol.position : pilot->fallen.value_or(member.Position()));
 	if (!passenger && attacker!=unit.team && !armies[unsigned(attacker)].eliminated)
 	{
 		auto& foe = armies[unsigned(attacker)];

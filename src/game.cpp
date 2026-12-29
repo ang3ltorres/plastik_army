@@ -38,7 +38,7 @@ Game::Game(GameSession& host) :
 	mission.localSlot = host.slot;
 	debug.side = mission.Side();
 	if (!mission.Strategic()) SyncControl();
-	if (host.slot || mission.Side())
+	if ((host.slot || mission.Side()) && mission.Strategic())
 	{
 		for (auto& unit : mission.roster) unit.selected = false;
 		SelectGroup(1);
@@ -316,7 +316,7 @@ void Game::Draw()
 	const float fov = optic ? .614f : !vehicle && aiming ? .86f : 1.13f;
 	if (flying)
 	{
-		const float lift = 1-flight.progress;
+		const float lift = 1-directView;
 		fog.start_distance += (5*strategy.extent-150)*lift*lift;
 		fog.end_distance += (5*strategy.extent-150)*lift*lift;
 	}

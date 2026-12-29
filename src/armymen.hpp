@@ -224,6 +224,8 @@ public:
 
 	bool mounted{};
 	int controlled = -1;
+	// Only a casualty requests automatic possession. Tab leaves this empty.
+	std::optional<simplegl::Vec3> redeployFrom;
 	// Keep a building index because new construction can move the vector.
 	std::optional<std::size_t> defense;
 	bool InControl() const { return controlled>=0 || defense.has_value(); }

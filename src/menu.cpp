@@ -568,7 +568,7 @@ void GameSession::DrawMenu(std::optional<unsigned> loaded)
 		text(label,148,472,"Set all active bots",muted);
 	}
 	text(label,0,528,!error.empty() ? error : !host ? "Waiting for the host to start" : lan ?
-		"One player on a team can switch roles   /   Shared teams have one commander" :
+		"Everyone can possess   /   Only commanders issue orders" :
 		"Click a value to change it   /   Right click to cycle back   /   F10 continue",error.empty() ? muted : gold);
 	box(-446,567,171,51,tile);
 	text(label,-360,581,lan ? "Leave" : "Back",paper);

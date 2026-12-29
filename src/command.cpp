@@ -333,6 +333,11 @@ void Game::SyncControl()
 {
 	auto& m = mission;
 	auto& player = m.Local();
+	if (m.PlayerRole(m.localSlot)==Role::Soldier)
+	{
+		for (auto& unit : m.roster) unit.selected = false;
+		blockFire = true;
+	}
 	vehicle = player.controlled<0 ? nullptr : m.roster[unsigned(player.controlled)].tank;
 	lookYaw = player.yaw;
 	lookPitch = player.pitch;
@@ -624,14 +629,6 @@ std::span<const Game::TacticalCard> Game::Tactics() const
 		{Tactic::Army,"Q   Army","Select units"},
 		{Tactic::Trucks,"8   Trucks","Select haulers"}, squad[4]
 	};
-	if (mission.PlayerRole(mission.localSlot)==Role::Commander)
-	{
-		static constexpr TacticalCard orders[]{squad[0],squad[1],squad[2],squad[4]};
-		static constexpr TacticalCard autoFire[]{gun[0],gun[2]};
-		if (!selectedBuilding) return orders;
-		if (Defense(mission.buildings[*selectedBuilding].type)) return autoFire;
-		return support;
-	}
 	if (!selectedBuilding) return squad;
 	if (Defense(mission.buildings[*selectedBuilding].type)) return gun;
 	return support;
@@ -849,7 +846,9 @@ bool Game::MissionEvent(const SDL_Event& event)
 		OpenPause();
 		return true;
 	}
-	const bool spectating = (m.Strategic() && m.PlayerRole(m.localSlot)==Role::Soldier) || m.Observing() || m.armies[m.Side()].eliminated;
+	const bool soldier = m.PlayerRole(m.localSlot)==Role::Soldier;
+	const bool browsing = soldier && m.Strategic();
+	const bool spectating = m.Observing() || m.armies[m.Side()].eliminated;
 	if (code==(DebugAllowed() ? SDL_SCANCODE_F8 : SDL_SCANCODE_F4) && m.Strategic())
 	{
 		minimap.enabled = !minimap.enabled;
@@ -858,6 +857,8 @@ bool Game::MissionEvent(const SDL_Event& event)
 	}
 	if (spectating && key && code!=SDL_SCANCODE_HOME && code!=SDL_SCANCODE_M &&
 		!(debug.open && debug.Building() && code==SDL_SCANCODE_R)) return true;
+	if (browsing && key && code!=SDL_SCANCODE_TAB && code!=SDL_SCANCODE_C &&
+		code!=SDL_SCANCODE_SPACE && code!=SDL_SCANCODE_HOME && code!=SDL_SCANCODE_M) return true;
 	if (code==SDL_SCANCODE_X && !debug.open && !flight.Active())
 	{
 		const auto kind = (event.key.mod & SDL_KMOD_CTRL) ? Trap::Tacks :
@@ -868,7 +869,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 	if (code == SDL_SCANCODE_TAB) { debug.open=false; wallStart.reset(); ToggleControl(); return true; }
 	if (!m.Strategic())
 	{
-		if (!m.Local().defense && key && !flight.Active())
+		if (!soldier && !m.Local().defense && key && !flight.Active())
 		{
 			if ((event.key.mod & SDL_KMOD_ALT) && code>=SDL_SCANCODE_1 && code<=SDL_SCANCODE_9)
 			{
@@ -1080,7 +1081,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 			minimap.dragging = true;
 			ChartPan(mouse);
 		}
-		else if (event.button.button==SDL_BUTTON_RIGHT && !spectating)
+		else if (event.button.button==SDL_BUTTON_RIGHT && !spectating && !browsing)
 		{
 			if (placement!=Placement::None) placement = Placement::None;
 			else ChartOrder(mouse);
@@ -1163,6 +1164,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 		if (right || event.button.button==SDL_BUTTON_LEFT) DebugClick(click,right);
 		return true;
 	}
+	if (browsing && right) return true;
 	if (spectating && (!click || event.button.button!=SDL_BUTTON_LEFT || mouse.y>=57)) return true;
 	if (activate && mouse.y<57)
 	{
@@ -1191,6 +1193,24 @@ bool Game::MissionEvent(const SDL_Event& event)
 			}
 			break;
 		}
+		return true;
+	}
+	if (browsing)
+	{
+		// Soldiers share camera controls but have a single possession target,
+		// never a production selection, placement tool or order cursor.
+		if (!click || event.button.button!=SDL_BUTTON_LEFT) return true;
+		if (mouse.y>=536)
+		{
+			if (mouse.y>=576 && (Selection() || selectedBuilding)) ToggleControl();
+			return true;
+		}
+		ClearBuildingSelection();
+		const int id = Pick(mouse,0);
+		for (auto& unit : m.roster) unit.selected = false;
+		if (id>=0) m.roster[unsigned(id)].selected = true;
+		else if (const auto b = PickBuilding(mouse); b && Defense(m.buildings[*b].type)) selectedBuilding = b;
+		if (event.button.clicks>=2 && (id>=0 || selectedBuilding)) ToggleControl(id);
 		return true;
 	}
 	if (click && event.button.button==SDL_BUTTON_LEFT && Contains(MeltButton(),mouse) && SelectedMelt())
@@ -1424,18 +1444,16 @@ void Game::MissionStep(float dt)
 		debug.open = dragging = false;
 		groundOrder = Action::Move;
 	}
-	if ((direct || vehicle) && m.Strategic())
+	// Resolve every casualty before binding the camera. A replacement on
+	// this tick must fly straight from the old view without releasing the mouse.
+	const bool released = m.Strategic() && (direct || vehicle);
+	if (!m.Finished() && multiplayer.Online()) m.AssignSoldiers();
+	if (released || (!direct && !m.Strategic())) SyncControl();
+	if (released && m.Strategic())
 	{
-		SyncControl();
 		if (!m.armies[m.Side()].eliminated && m.PlayerRole(m.localSlot)!=Role::Soldier)
 			m.Notify(defense ? "Defense lost  /  returning to command" : "Unit lost  /  returning to command");
 		SDL_SetWindowRelativeMouseMode(window,false);
-	}
-	if (!m.Finished() && multiplayer.Online())
-	{
-		const bool waiting = m.Strategic();
-		m.AssignSoldiers();
-		if (waiting && !m.Strategic()) SyncControl();
 	}
 	for (auto& shot : map.shots) AddShot(shot);
 	for (auto& ptr : m.pilots)

@@ -85,7 +85,7 @@ static constexpr float column = (Minimap::size+10)/3, row = 24;
 
 bool Game::ShowGroups() const
 {
-	return ChartVisible() && placement==Placement::None && !dragging && !flight.Active() &&
+	return ChartVisible() && mission.PlayerRole(mission.localSlot)!=Role::Soldier && placement==Placement::None && !dragging && !flight.Active() &&
 		targetingCall<0 && mission.Strategic() && !mission.Observing() && !mission.armies[mission.Side()].eliminated;
 }
 

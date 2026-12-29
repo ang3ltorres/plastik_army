@@ -154,7 +154,7 @@ void StrategyCamera::Update(float dt, Vec2 movement)
 }
 
 // Zero velocity and acceleration at both ends of the transition.
-float CameraFlight::Blend() const
+float CameraFlight::Ease() const
 {
 	const float t = std::clamp(progress,0.f,1.f);
 	return std::clamp(t*t*t*(10+t*(6*t-15)),0.f,1.f);
@@ -162,36 +162,61 @@ float CameraFlight::Blend() const
 
 void CameraFlight::Update(float dt, const StrategyCamera& camera, int controlled, PlayerView view, std::optional<std::size_t> emplacement)
 {
+	const auto yaw = [](const PlayerView& v) { return std::atan2(v.direction.x,-v.direction.z); };
+	constexpr float circle = 2*std::numbers::pi_v<float>;
 	if (controlled<0 && !emplacement)
 	{
+		if (origin)
+		{
+			// Tab during a handoff returns from the current eye position.
+			destination = View(camera);
+			origin.reset();
+			initialBlend = 0;
+			turn = std::remainder(yaw(destination)-camera.yaw,circle);
+			progress = 1;
+		}
 		progress = std::max(0.f,progress-dt/.9f);
 		return;
+	}
+	if (progress==0 || actor!=controlled || defense!=emplacement)
+	{
+		if (progress>0)
+		{
+			const auto current = View(camera);
+			initialBlend = Blend();
+			origin = current;
+		}
+		const auto delta = view.eye-(origin ? origin->eye : camera.View().eye);
+		const float distance = std::sqrt(dot(delta,delta));
+		// Measure once. Tracking a moving target must not stretch the flight.
+		duration = .18f+.97f*distance/(distance+55.f);
+		progress = turn = 0;
 	}
 	destination = view;
 	actor = controlled;
 	defense = emplacement;
-	// Unwrap mouse look across north while the camera is turning.
-	const auto yaw = std::atan2(view.direction.x,-view.direction.z);
-	if (progress==0 || progress==1) turn = 0;
-	turn += std::remainder(yaw-camera.yaw-turn,2*std::numbers::pi_v<float>);
-	progress = std::min(1.f,progress+dt/1.15f);
+	const float startYaw = origin ? yaw(*origin) : camera.yaw;
+	if (progress==1) turn = 0;
+	turn += std::remainder(yaw(view)-startYaw-turn,circle);
+	progress = std::min(1.f,progress+dt/duration);
 }
 
 PlayerView CameraFlight::View(const StrategyCamera& camera) const
 {
-	const auto start = camera.View();
-	const float t = Blend();
+	if (progress==1) return destination;
+	const auto start = origin ? *origin : camera.View();
+	const float t = Ease();
 	// Travel straight from the current orbit, tracking a moving destination.
 	// Only intervening terrain can lift the eye off that line.
 	auto eye = start.eye+(destination.eye-start.eye)*t;
 	if (camera.field && Active())
 		eye.y = std::max(eye.y,camera.field->height(eye.x,eye.z)+.35f);
 
-	const float yaw = camera.yaw+turn*t;
+	const float yaw = (origin ? std::atan2(start.direction.x,-start.direction.z) : camera.yaw)+turn*t;
 	const float pitch = std::lerp(std::asin(start.direction.y),
 		std::asin(std::clamp(destination.direction.y,-1.f,1.f)),t);
 	const Vec3 direction{std::sin(yaw)*std::cos(pitch),std::sin(pitch),-std::cos(yaw)*std::cos(pitch)};
-	return {start.feet+(destination.feet-start.feet)*t,eye,direction,destination.horizontalShift*t};
+	return {start.feet+(destination.feet-start.feet)*t,eye,direction,std::lerp(start.horizontalShift,destination.horizontalShift,t)};
 }
 
 float CameraFlight::Lens(float directFov) const

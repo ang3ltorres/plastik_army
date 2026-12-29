@@ -1002,6 +1002,128 @@ static void soldierMotion(GameSession& session)
 	std::puts("LAN soldier camera, burst pacing, stalls and bounded catch-up passed");
 }
 
+// Local soldier, remote commander. Replay the same orders through the host
+// queue as the LAN harness, but also drive the SDL picker and camera here.
+static void soldierRoles(GameSession& session)
+{
+	using simplegl::Vec3;
+	auto& lan = session.multiplayer;
+	lan.mode = Multiplayer::Mode::Host;
+	lan.connected = 3;
+	session.setup.teams[1] = 0;
+	session.setup.commanders[0] = 1;
+	Game game(session);
+	auto& m = game.mission;
+	m.phase = Mission::Phase::Live;
+	auto& player = m.Local();
+	auto& flight = game.flight;
+	auto& orbit = game.strategy;
+	const auto camera = [&](float dt) {
+		flight.Update(dt,orbit,player.controlled,game.Camera(1),player.defense);
+	};
+	const auto step = [&] {
+		lan.Step(game);
+		game.MissionStep(1.f/60);
+	};
+	const auto tab = [&] {
+		SDL_Event e{};
+		e.type = SDL_EVENT_KEY_DOWN;
+		e.key.scancode = SDL_SCANCODE_TAB;
+		assert(game.MissionEvent(e));
+		step();
+	};
+	assert(m.PlayerRole(0)==Role::Soldier && player.controlled==0);
+	orbit.zoom = orbit.targetZoom = 36;
+	camera(2);
+	tab();
+	camera(1);
+	for (int i=0;i<12;++i) step();
+	assert(m.Strategic() && !player.redeployFrom);
+	orbit.center = m.Position(1);
+	orbit.Clamp();
+	pointerClick(game,game.Project(m.Position(1)));
+	assert(game.Selection()==UnitMask::One(1));
+	pointerClick(game,{430,290},{},SDL_BUTTON_RIGHT);
+	game.Submit({Action::Delete});
+	assert(lan.pending.empty());
+	lan.Submit({Action::Delete,-1,-1,UnitMask::One(1)});
+	step();
+	assert(m.roster[1].Alive());
+	game.Draw();
+	tab();
+	assert(player.controlled==1);
+	camera(2);
+	const int rounds = player.rounds;
+	lan.pending.push_back({0,1,{Action::Take,1}});
+	step();
+	assert(m.Strategic() && !game.vehicle && !player.redeployFrom);
+	assert(m.pilots[1]->controlled==1 && m.pilots[1]->rounds==rounds);
+	camera(1);
+	game.ToggleControl(1);
+	step();
+	assert(m.Strategic());
+	lan.pending.push_back({0,1,{Action::Release}});
+	step();
+	game.ToggleControl(0);
+	step();
+	assert(player.controlled==0);
+
+	// The lower roster slot is farther away. Death parks the old capsule
+	// underground, so range must be measured from its actual last position.
+	const auto at = game.map.yard.Surface({0,0,90});
+	player.character.respawn(at);
+	m.roster[1].soldier->character.respawn(at+Vec3{12,0,0});
+	m.roster[2].soldier->character.respawn(at+Vec3{3,0,0});
+	camera(2);
+	const auto old = flight.View(orbit);
+	const int worth = player.material;
+	player.Kill();
+	step();
+	assert(player.controlled==2 && !player.redeployFrom);
+	assert(!m.map.remains.empty() && m.map.remains.back().rank==Rank::Sarge && m.map.remains.back().worth==worth);
+	camera(0);
+	assert(flight.View(orbit).eye==old.eye && flight.Blend()==1);
+	camera(flight.duration/2);
+	assert(flight.Active() && flight.Blend()==1 && flight.duration<.3f);
+	const auto midpoint = flight.View(orbit).eye;
+	assert(std::abs(midpoint.x-(old.eye.x+flight.destination.eye.x)*.5f)<.001f);
+	game.Draw();
+	camera(1);
+	assert(flight.View(orbit).eye==game.Camera(1).eye);
+	game.Draw();
+
+	// A surviving soldier must never usurp another pilot or be replaced by
+	// a new free unit after choosing the RTS camera voluntarily.
+	lan.pending.push_back({0,1,{Action::Take,1}});
+	step();
+	player.Kill();
+	step();
+	assert(player.controlled==3 && game.vehicle==m.roster[3].tank);
+	game.vehicle->Damage(game.vehicle->armor);
+	step();
+	assert(m.Strategic() && player.redeployFrom && !game.vehicle);
+	lan.pending.push_back({0,1,{Action::Release}});
+	step();
+	assert(player.controlled==1 && !player.redeployFrom);
+	tab();
+	m.Construct(0,Structure::Tower,{-28,0,92});
+	const auto tower = int(m.buildings.size()-1);
+	game.Submit({Action::TakeDefense,tower});
+	step();
+	assert(player.defense==unsigned(tower));
+	lan.pending.push_back({0,1,{Action::TakeDefense,tower}});
+	step();
+	assert(m.Strategic() && m.pilots[1]->defense==unsigned(tower));
+	lan.pending.push_back({0,1,{Action::Release}});
+	game.Submit({Action::TakeDefense,tower});
+	step();
+	assert(player.defense==unsigned(tower));
+	m.DamageBuilding(unsigned(tower),m.buildings.back().health);
+	step();
+	assert(player.controlled==1 && !player.defense);
+	std::puts("Soldier RTS selection, authority, takeover, nearest handoff and reinforcement wait passed");
+}
+
 static void speedControls(Game& game)
 {
 	const auto key = [&](SDL_Scancode code) {
@@ -1239,10 +1361,16 @@ static void cameraControls(Game& game)
 		const PlayerView unit{{5,0,12},{5,1.7f,12},{1,0,0}};
 		CameraFlight transition;
 		const auto path = unit.eye-start.eye;
+		transition.Update(0,orbit,0,unit);
+		CameraFlight far;
+		auto distant = unit;
+		distant.eye.x += 200;
+		far.Update(0,orbit,0,distant);
+		assert(transition.duration<far.duration && far.duration<=1.15f);
 		float previous = 0;
 		for (int i=0;i<=50;++i)
 		{
-			transition.Update(i ? 1.15f/50 : 0,orbit,0,unit);
+			transition.Update(i ? transition.duration/50 : 0,orbit,0,unit);
 			const auto view = transition.View(orbit);
 			const auto offset = view.eye-start.eye;
 			const float t = simplegl::dot(offset,path)/simplegl::dot(path,path);
@@ -2332,6 +2460,7 @@ int main(int argc, char** argv)
 	const bool visionSeed = argc>=4 && (scenario=="sight" || scenario=="intel" ||
 		scenario=="blindraid" || scenario=="fogdraw");
 	session.multiplayer.seed = scenario=="battle" || scenario=="starts" || scenario=="range" || visionSeed ? seed : 6;
+	if (scenario=="roles") { soldierRoles(session); return 0; }
 	if (scenario=="lanmotion") { soldierMotion(session); return 0; }
 	Game game(session);
 	assert(!game.music && !game.battlefield.enabled && game.impacts[0].clear.empty());

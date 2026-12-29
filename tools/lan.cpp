@@ -299,14 +299,32 @@ static void CrewCommands(Game& game)
 	{
 		if (slot==7)
 		{
-			lan.Submit({Action::Take,3});
 			game.Submit({Action::Train,int(VehicleKind::Bulldozer),int(m.armies[0].Headquarters().building)});
 		}
 		else
 		{
-			lan.Submit({Action::Release});
 			lan.Submit({Action::Demolish,int(m.armies[0].Headquarters().building)});
 		}
+	}
+	if (slot==7 && m.ticks==30) game.Submit({Action::Take,7});
+	// The commander can replace seat six. It stays in RTS and cannot
+	// steal the same unit back until the commander has released it.
+	if (m.ticks==100)
+	{
+		assert(m.pilots[7]->controlled==7 && !m.pilots[6]->InControl());
+		if (slot==6) game.Submit({Action::Take,7});
+	}
+	if (m.ticks==180)
+	{
+		assert(m.pilots[7]->controlled==7 && !m.pilots[6]->InControl());
+		if (slot==7) game.Submit({Action::Release});
+	}
+	if (slot==6 && m.ticks==270) game.Submit({Action::Take,7});
+	if (slot==5 && m.ticks==310) game.Submit({Action::Release});
+	if (m.ticks==410)
+	{
+		assert(!m.pilots[5]->InControl() && m.pilots[6]->controlled==7);
+		if (slot==5) game.Submit({Action::Take,6});
 	}
 	if (slot<4 && m.ticks==100+int(slot)*100) game.Submit({Action::Board});
 	if (m.ticks==520)
@@ -324,16 +342,32 @@ static void CrewCommands(Game& game)
 		assert(m.roster[0].tank->shells<m.roster[0].tank->spec.capacity);
 		if (slot==0) game.Submit({Action::Board});
 	}
-	if (m.ticks==920)
-	{
-		assert(m.participants==127 && m.PlayerRole(0)==Role::Commander);
-		assert(!m.pilots[0]->InControl() && m.pilots[1]->InControl());
-	}
 	if (m.ticks==800)
 	{
 		assert(!m.pilots[0]->mounted);
 		assert(m.roster[1].tank->crew[0]->pilot==m.pilots[1].get());
+		if (slot==7) game.Submit({Action::Take,1});
 	}
+	if (m.ticks==875)
+	{
+		const auto& seats = m.roster[1].tank->crew;
+		assert(!m.pilots[1]->InControl() && seats[0]->pilot==m.pilots[7].get());
+		assert(seats[1]->pilot==m.pilots[2].get());
+		if (slot==1) assert(!game.vehicle && m.Strategic());
+	}
+	if (m.ticks==920)
+	{
+		assert(m.participants==127 && m.PlayerRole(0)==Role::Commander);
+		assert(m.pilots[0]->InControl() && !m.pilots[1]->InControl());
+		assert(m.roster[1].tank->crew[0]->pilot==m.pilots[2].get());
+	}
+	if (m.ticks==960)
+	{
+		const auto at = m.pilots[6]->character.feet()+simplegl::Vec3{2,0,0};
+		assert(m.Deploy(0,{},at,at));
+		m.pilots[6]->Kill();
+	}
+	if (m.ticks==970) assert(m.pilots[6]->controlled==8);
 }
 
 // A long-range attack must provoke the same response on both peers.

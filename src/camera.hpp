@@ -46,7 +46,10 @@ struct StrategyCamera
 // A single reversible timeline keeps rapid Tab presses continuous.
 struct CameraFlight
 {
-	float progress{}, turn{};
+	float progress{}, turn{}, duration = 1.15f;
+	// Retarget a moving camera without detouring through the RTS orbit.
+	std::optional<PlayerView> origin;
+	float initialBlend{};
 	PlayerView destination{};
 	int actor = -1;
 	std::optional<std::size_t> defense;
@@ -54,6 +57,7 @@ struct CameraFlight
 	bool Active() const { return progress>0 && progress<1; }
 	void Update(float dt, const StrategyCamera& camera, int controlled, PlayerView view, std::optional<std::size_t> emplacement = {});
 	PlayerView View(const StrategyCamera& camera) const;
-	float Blend() const;
+	float Ease() const;
+	float Blend() const { return std::lerp(initialBlend,1.f,Ease()); }
 	float Lens(float directFov) const;
 };

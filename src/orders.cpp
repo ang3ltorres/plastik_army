@@ -66,8 +66,9 @@ static bool Allowed(const Mission& m, unsigned slot, Action action)
 	if (slot>=m.pilots.size() || !(m.participants&(1u<<slot))) return false;
 	switch (m.PlayerRole(slot))
 	{
-	case Role::Commander: return action<Action::Take;
+	case Role::Commander: return true;
 	case Role::Soldier:
+		if (action==Action::Take || action==Action::TakeDefense || action==Action::Release) return true;
 		return m.pilots[slot]->InControl() && ((action>=Action::Board && action<=Action::Shoot) ||
 			action==Action::Plant || (action>=Action::PrepareCall && action<=Action::CancelCall));
 	case Role::Solo: return true;
@@ -80,7 +81,7 @@ void Game::Submit(Command command)
 	if (mission.Observing()) return;
 	if (multiplayer.Online() && !Allowed(mission,mission.localSlot,command.action))
 	{
-		mission.Notify(mission.Strategic() ? "Commander seat   /   Direct control locked" : "Soldier seat   /   Orders belong to command");
+		mission.Notify("Only the commander can issue orders");
 		return;
 	}
 	if (command.action<Action::Take && command.action!=Action::FactoryMask)
@@ -273,17 +274,24 @@ void Game::Execute(unsigned slot, Command command)
 		switch (command.action)
 		{
 		case Action::Release:
-			if (local)
+		{
+			const int previous = player.controlled;
+			const auto defense = player.defense;
+			const bool soldier = m.PlayerRole(slot)==Role::Soldier;
+			if (local && flight.progress==1 && (strategy.zoom<245 || soldier))
 			{
-				if (flight.progress==1 && strategy.zoom<245)
-				{
-					strategy.center = player.defense ? m.buildings[*player.defense].point : m.Position(player.controlled);
-					strategy.Clamp();
-				}
+				strategy.center = defense ? m.buildings[*defense].point : m.Position(previous);
+				strategy.Clamp();
 			}
 			m.Release(player);
-			if (local) SyncControl();
+			if (local)
+			{
+				SyncControl();
+				if (soldier && previous>=0) m.roster[unsigned(previous)].selected = true;
+				if (soldier) selectedBuilding = defense;
+			}
 			break;
+		}
 		case Action::Board:
 			m.Board(player);
 			if (local) SyncControl();
