@@ -6,7 +6,7 @@ Open the [one-page command card](docs/COMMAND_CARD.html) in a browser to read or
 
 ## Launch
 
-Use matching checkouts in the same parent directory on Linux. This revision requires the simplegl application loop and platform backends from `03550d7` or later. Use GCC, CMake 3.24 or newer and Python 3. Install [Git LFS](https://git-lfs.com/) before cloning to download the game’s runtime assets. CMake stages the files beside the executable and generates Test Range, six toys and the briefing previews.
+Use matching checkouts in the same parent directory on Linux. This revision requires the simplegl application loop and platform backends from `4613978` or later. Use GCC, CMake 3.24 or newer and Python 3. Install [Git LFS](https://git-lfs.com/) before cloning to download the game’s runtime assets. CMake stages the files beside the executable and generates Test Range, six toys and the briefing previews.
 
 ```sh
 git lfs install
@@ -21,7 +21,7 @@ cd plastik_army
 | `assets/maps/` | Static battlefield GLBs, matching resource placements and generated relief maps |
 | `assets/sound/` | Sound effects and radio voices |
 | `assets/music/` | Soundtrack |
-| `assets/fonts/` | Interface and fallback fonts |
+| `assets/fonts/` | Interface and title fonts with license notices |
 | `assets/menu/` | Yard backdrop and color selector textures |
 
 If you cloned without Git LFS, install it and run `git lfs install` followed by `git lfs pull` in `plastik_army` before configuring. Git stores the map layout text files directly. The offline extraction directory `assets/ripp/` stays outside version control and the build.
@@ -40,9 +40,13 @@ The same Linux build tree has an optional Android target. Install the
 [Android prerequisites](docs/TESTING.md#android) and run
 
 ```sh
-cmake --build build --target android
-adb install -r build/android/plastik_army.apk
+cmake --build build --target android &&
+"${ANDROID_HOME:-$HOME/Android/Sdk}/platform-tools/adb" -d install -r build/android/plastik_army.apk
 ```
+
+Use a single USB phone with USB debugging enabled. Keep it unlocked and
+approve any installation prompt. `-d` chooses the USB device even with an
+emulator running. `-r` updates the installed game while keeping its data.
 
 The APK is signed with a local test key that stays in `~/.android/`.
 It includes ARM64 and x86-64, requires Android 8 or later and uses GLES 3.
@@ -58,6 +62,13 @@ Tap to select, drag to pan, hold and drag to select a group, or pinch to zoom.
 Tap Order and a destination, or hold on a target. Double-tap a friendly unit
 to take control. Drag on the left to move, on the right to look and use the
 on-screen action buttons. RTS returns to command mode. Back opens the pause menu.
+
+**Squads** above the minimap opens the group numbers. Tap a number to
+select that squad. Hold a number to assign your selection, or hold it
+with no selection to restore the automatic group. With a bulldozer selected,
+choose a building on the left, use **Rotate** or **Queue** if needed, then
+drag to position it and release to build. **Stop** interrupts the bulldozer
+and leaves unfinished work in place.
 
 ### Play in a browser
 

@@ -8,9 +8,12 @@
 // framebuffer pixels so fullscreen and high-density displays keep sharp edges.
 struct HudFont
 {
-	std::string folder;
+	HudFont(const std::string& folder, float size, const char* file = "BarlowCondensed-SemiBold.ttf")
+		: path(folder+file), designSize(size) {}
+
+	std::string path;
 	float designSize, scale = 1;
-	std::optional<simplegl::Font> face, symbols;
+	std::optional<simplegl::Font> face;
 
 	void Resize(simplegl::Renderer& renderer, float density);
 	float Width(std::string_view text) const;

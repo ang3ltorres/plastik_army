@@ -2,7 +2,7 @@
 
 ## Linux
 
-Use GCC, CMake 3.24 or newer and Unix Makefiles. Put simplegl `03550d7` or newer next to the game or set `-DSIMPLEGL_SOURCE_DIR=/path/to/simplegl`. The game asks simplegl for rendering, physics, networking, audio, LZ4 block compression and text. That project handles its dependencies through CMake. Install [Git LFS](https://git-lfs.com/) and run `git lfs install` before cloning. If LFS downloads were skipped, run `git lfs pull` in the game checkout before configuring. Use `git lfs fsck` to verify the local media. To use a different asset pack, configure with `-DPLASTIK_ASSET_DIR=/absolute/path/to/assets`.
+Use GCC, CMake 3.24 or newer and Unix Makefiles. Put simplegl `4613978` or newer next to the game or set `-DSIMPLEGL_SOURCE_DIR=/path/to/simplegl`. The game asks simplegl for rendering, physics, networking, audio, LZ4 block compression and text. That project handles its dependencies through CMake. Install [Git LFS](https://git-lfs.com/) and run `git lfs install` before cloning. If LFS downloads were skipped, run `git lfs pull` in the game checkout before configuring. Use `git lfs fsck` to verify the local media. To use a different asset pack, configure with `-DPLASTIK_ASSET_DIR=/absolute/path/to/assets`.
 
 ```sh
 cmake -S . -B build -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Debug \
@@ -43,6 +43,16 @@ denial and retry on Android 17+. A stock Android emulator uses `10.0.2.2`
 for a host on its development machine. Hosting inside that emulator may
 also require UDP source port translation. This is specific to its virtual
 network. Peers on Wi-Fi use ENet directly.
+
+Check the Android lifecycle on both the title screen and a solo match.
+Press Home and bring the app back without touching the game. In a match,
+repeat from command mode and while possessing a unit. Check for a visible
+pause panel, unchanged mission time and a responsive Resume button.
+Repeat with an already paused game. During a stationary screen the SDL
+thread should sleep. Also change the display size on an emulator and
+verify the same process stays alive. Test Squads by saving a selection
+with a hold, recalling it, then holding with no selection to reset it.
+Verify save and load from pause, then disconnect and return to the lobby.
 
 The build uses [zipalign](https://developer.android.com/tools/zipalign)
 before [apksigner](https://developer.android.com/tools/apksigner). It
@@ -530,7 +540,7 @@ python3 tools/check_economy.py
 - For explosion changes, regenerate `ordnance.glb`. The supplied `base.x/effects` files contain the spiked shell, geometric burst, fire, shock ring, crater, debris and beam textures. The timing references are `fx_dumdum.cfg`, `fx_tank_death.cfg`, `fx_barracks_death.cfg` and `fx_weapon_flame_particles.cfg`. Check a simultaneous robot and building explosion up close, then watch the smoke, scorch mark and salvage separately. Verify the jet from both cameras.
 - The refill cue comes from the private Sarge’s Heroes N64 extraction. Copy `assets/ripp/extracted/sfx/sfx_019.wav` to `assets/sound/sfx_019.wav` before rebuilding. It is a mono 11,025 Hz PCM sample.
 - Stage the reviewed unit and building GLBs in `assets/models/` and the `rts_*.wav` files in `assets/sound/`. The CMake asset list is authoritative. Keep `attack.flac` in `assets/music/`, the gunshot, three impacts and three hurt sounds in `assets/sound/`, and the TTF files in `assets/fonts/`. All infantry and personal weapons come from the eleven RTS models, including `unit_sarge.glb`.
-- [Army Rust](https://www.dafont.com/army-rust.font) is staged as `army_rust.ttf`. `comic.ttf` covers missing glyphs. The bundled media retains its own licensing terms. Verify permission for new third-party material. Keep game archives and raw extractions out of Git.
+- [Army Rust](https://www.dafont.com/army-rust.font) is staged as `army_rust.ttf` for the title. The controls use [Barlow Condensed SemiBold](https://github.com/jpt/barlow) from the local Google Fonts collection. Keep `Barlow-OFL.txt` alongside the TTF under the SIL Open Font License 1.1. The bundled media retains its own licensing terms. Verify permission for new third-party material. Keep game archives and raw extractions out of Git.
 
 The `fieldworks` conversion uses the local mine and post models and the original barbed wire texture. Keep `mine.glb`, `gluemine.glb`, `tackmine.glb`, `wire.glb` and `wirepost.glb` together on all peers.
 

@@ -1,4 +1,5 @@
 #include "../game.hpp"
+#include "../platform.hpp"
 
 #include <SDL3/SDL.h>
 #include <sys/stat.h>
@@ -115,7 +116,8 @@ void SaveBrowser::Event(GameSession& session, const SDL_Event& event, Game* game
 void SaveBrowser::Draw(GameSession& session) const
 {
 	using simplegl::Color;
-	constexpr Color gold{255,206,92}, paper{255,247,215}, muted{194,198,170}, ink{26,30,20}, lime{193,227,104};
+	constexpr Color gold = HudSkin::gold, paper = HudSkin::paper, muted = HudSkin::muted;
+	constexpr Color ink = HudSkin::ink, lime = HudSkin::lime;
 	auto& renderer = session.renderer;
 	const auto& label = session.label;
 	const auto& heading = session.heading;
@@ -148,14 +150,14 @@ void SaveBrowser::Draw(GameSession& session) const
 	}
 	const auto& row = rows[unsigned(selected)];
 	const bool ready = mode==Mode::Save || row.compatible;
-	std::string hint = "Select a slot   /   Enter to confirm";
+	std::string hint = platform::mobile ? "Tap a slot to select it" : "Select a slot    /    Enter to confirm";
 	if (!message.empty()) hint = message;
 	else if (confirm) hint = "Replace the existing save in this slot?";
 	else if (!ready && row.present && !row.detail.empty()) hint = "Load this file in solo and save again first";
 	else if (!ready) hint = "Choose a compatible saved mission";
 	text(label,0,508,hint,confirm || !message.empty() ? gold : muted);
 	plate(-306,actionY,220,46);
-	text(label,-196,actionY+11,"Esc   /   Back",paper);
+	text(label,-196,actionY+11,platform::mobile ? "Back" : "Esc    Back",paper);
 	plate(-76,actionY,382,46,ready);
 	text(label,115,actionY+11,confirm ? "Confirm overwrite" : title,ready ? ink : muted);
 }

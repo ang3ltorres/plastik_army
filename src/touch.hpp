@@ -26,5 +26,5 @@ struct TouchControls
 	Finger fingers[5]{};
 	Vec2 lastTap{};
 	Uint64 lastTapTime{};
-	bool aim{}, order{}, mouseFire{};
+	bool aim{}, order{}, queue{}, squads{}, mouseFire{};
 };

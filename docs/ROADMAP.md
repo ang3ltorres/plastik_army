@@ -2,6 +2,8 @@
 
 ## Playable now
 
+Linux and Android players can share a Conquest lobby over ENet. The signed Android test build has touch controls for command, possession, construction and squads. The WebAssembly build uses separate browser rooms. The three targets share the menu, briefing, command HUD and battle report.
+
 Solo and LAN share map setup, nine colors, fixed or random starts, resources and per-bot difficulty. The host assigns up to eight seats and seals the roster before loading. Solo offers optional [Boot camp tips](GAME_DESIGN.md#boot-camp). [Squad buttons](GAME_DESIGN.md#squad-buttons), [reinforcements](GAME_DESIGN.md#rally-flags), [attack reports](GAME_DESIGN.md#attack-reports), staggered formations, attack-move, queued stops and [field kits](GAME_DESIGN.md#field-kits) support multi-front play. [Field orders](GAME_DESIGN.md#leading-from-the-field) link the same squads to direct control. The end report compares troop counts and both banks over time, with a solo rematch on a new seed.
 
 [Mission saves](GAME_DESIGN.md#saving-a-mission) capture the live battlefield in five numbered slots and one quick slot per profile. A host can save during LAN play and start from a solo or LAN snapshot with different people, commanders and AI difficulties. The debug profile stays offline.

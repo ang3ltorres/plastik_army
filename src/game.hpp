@@ -68,8 +68,7 @@ struct GameSession
 	void SelectMap(Battlefield field);
 	void StartMatch();
 	void SetupClick(float x, float y, int step);
-	simplegl::Texture backdrop, sockets, lamps;
-	std::array<simplegl::Texture,3> medals;
+	simplegl::Texture backdrop, shade, sockets, lamps;
 	unsigned slot{};
 	bool launch{}, training{}, presentAgain{}, redraw = true;
 	VolumeSettings volume;
@@ -80,7 +79,7 @@ struct GameSession
 	SDL_Window* window;
 	const AssetPaths assets;
 	HudSkin skin;
-	HudFont label, heading;
+	HudFont label, heading, wordmark;
 	std::array<simplegl::Texture,std::size(battlefields)> previews;
 	SaveSlot save;
 	SaveBrowser browser;
@@ -149,6 +148,7 @@ public:
 	const FieldDrop* PickKit(simplegl::Vec2 cursor) const;
 	void KitBadge(Kit kind, simplegl::Vec2 at, float size);
 	void DrawSupplies();
+	void DrawDirectStatus();
 	void DrawAlerts();
 	[[nodiscard]] std::optional<int> AlertAt(simplegl::Vec2 p) const;
 	void LocateAttack(int slot = -1);
@@ -221,7 +221,7 @@ public:
 	{
 		Tactic tactic;
 		const char* title;
-		const char* hint;
+		const char* key;
 	};
 	[[nodiscard]] std::span<const TacticalCard> Tactics() const;
 	void ChooseTactic(Tactic tactic);

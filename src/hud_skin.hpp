@@ -8,7 +8,12 @@
 struct HudSkin
 {
 	simplegl::Renderer& renderer;
-	simplegl::Texture metal, backing, badges, portraits, commands;
+	simplegl::Texture badges, portraits, commands, thumbPad;
+
+	// Dark green surfaces leave team paint and yellow commands easy to distinguish.
+	static constexpr simplegl::Color ink{13,23,20}, panel{16,29,26,245}, tile{38,55,49},
+		paper{248,246,228}, muted{174,191,178}, gold{255,202,80}, lime{165,231,127};
+
 
 	HudSkin(simplegl::Renderer& renderer, const std::string& folder);
 	void Plate(float scale, simplegl::Rect box, bool lit = false) const;

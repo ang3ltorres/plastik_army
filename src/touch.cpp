@@ -11,47 +11,86 @@ using simplegl::Vec2;
 using Gesture = TouchControls::Gesture;
 using Placement = Game::Placement;
 
-enum class TouchAction { Menu, Order, Rotate, Cancel, Army, Control, Aim, Fire, Load, Hit, Up, Down, Board, Weapon };
+enum class TouchAction
+{
+	Menu, Order, Rotate, Cancel, Queue, Army, Squads, Stop, Control, Aim, Fire, Load, Hit, Up, Down,
+	Board, Weapon, Paras, Glass, Bombs, Refund, Mine, Glue, Tacks
+};
 
 // Drawing and hit testing use the same logical rectangles, independent of DPI.
 static void Controls(Game& g, auto button)
 {
 	using enum TouchAction;
 	const float width = g.Width();
-	button(Menu,"Menu",Rect{10,66,88,50});
-	if (g.mission.Strategic())
+	auto& m = g.mission;
+	if (m.Strategic())
 	{
-		if (g.mission.Observing() || g.mission.PlayerRole(g.mission.localSlot)==Role::Soldier) return;
+		const bool soldier = m.PlayerRole(m.localSlot)==Role::Soldier;
+		const bool builder = !m.Observing() && !soldier && g.factories.empty() && m.Builder(m.Side());
+		// Construction tools occupy the left edge. Put the touch actions on
+		// the bulldozer tray instead, leaving the entire grid accessible.
+		const float top = builder ? 572.f : 66.f;
+		const float left = builder ? 84.f : 10.f;
+		button(Menu,"Menu",Rect{left,top,86,52});
+		if (m.Observing() || soldier || m.armies[m.Side()].eliminated) return;
 		if (g.placement!=Placement::None)
 		{
-			button(Rotate,"Rotate",Rect{10,122,88,50});
-			button(Cancel,"Cancel",Rect{10,178,88,50});
+			button(Rotate,"Rotate",Rect{left+92,top,88,52});
+			button(Queue,"Queue",Rect{left+186,top,86,52});
+			button(Cancel,"Cancel",Rect{left+278,top,88,52});
 		}
 		else
 		{
-			button(Order,"Order",Rect{10,122,88,50});
-			button(Army,"Army",Rect{10,178,88,50});
+			button(Order,"Order",Rect{left+92,top,88,52});
+			button(Army,"Army",Rect{left+186,top,86,52});
+			if (builder) button(Stop,"Stop",Rect{left+278,top,88,52});
+			if (g.ShowGroups())
+				button(Squads,g.touch.squads ? "Close squads" : "Squads",{g.minimap.Left(),Minimap::top-62,Minimap::size,52});
 		}
 		return;
 	}
 
-	button(Control,"RTS",Rect{104,66,80,50});
+	button(Menu,"Menu",Rect{12,12,86,52});
+	button(Control,"RTS",Rect{106,12,74,52});
 	const auto& player = g.mission.Local();
 	const bool air = g.vehicle && g.vehicle->Airborne();
-	if (!g.vehicle || g.vehicle->Armed())
+	const bool passenger = g.vehicle && m.roster[unsigned(player.controlled)].Seat()>=2;
+	const bool personal = !player.defense && (!g.vehicle || passenger);
+	const bool radio = personal && player.rank==Rank::Radio;
+	if (personal || player.defense || g.HasGunControl() || (g.vehicle && g.vehicle->Robot()))
 	{
-		button(Fire,"Fire",Rect{width-125,365,108,94});
-		button(Aim,"Aim",Rect{width-111,294,94,62});
-		button(Load,"Reload",Rect{width-111,468,94,61});
+		button(Fire,"Fire",Rect{width-131,357,111,111});
+		if (player.defense || (personal && player.equipped_weapon!=Weapon::None) || g.HasGunControl())
+		{
+			button(Aim,"Aim",Rect{width-125,288,99,58});
+			if (!player.defense) button(Load,"Reload",Rect{width-125,477,99,52});
+		}
 	}
 	if (player.defense) return;
-	button(Board,g.vehicle ? "Exit" : "Board",Rect{width-110,66,100,50});
+	button(Board,g.vehicle ? "Exit" : "Board",Rect{width-112,12,100,52});
 	if (air || !g.vehicle)
 	{
-		button(Up,air ? "Up" : "Jump",Rect{width-218,398,86,61});
-		button(air ? Down : Hit,air ? "Down" : "Melee",Rect{width-218,468,86,61});
+		button(Up,air ? "Up" : "Jump",Rect{width-229,405,86,61});
+		button(air ? Down : Hit,air ? "Down" : "Melee",Rect{width-229,477,86,52});
 	}
-	if (!g.vehicle && player.rank==Rank::Sarge) button(Weapon,"Weapon",Rect{width-216,66,100,50});
+	if (personal && player.rank==Rank::Sarge) button(Weapon,"Weapon",Rect{width-220,12,100,52});
+	if (radio)
+	{
+		if (m.armies[m.Side()].PendingCall(player.controlled))
+			button(Refund,"Refund",Rect{width-112,72,100,52});
+		else
+		{
+			button(Paras,"Paras",Rect{width-112,72,100,52});
+			button(Glass,"Glass",Rect{width-112,130,100,52});
+			button(Bombs,"Bombs",Rect{width-112,188,100,52});
+		}
+	}
+	if (g.vehicle && g.vehicle->kind==VehicleKind::Jeep && g.vehicle->crew[0] && g.vehicle->crew[0]->pilot==&player)
+	{
+		button(Mine,"Mine",Rect{width-112,72,100,52});
+		button(Glue,"Glue",Rect{width-112,130,100,52});
+		button(Tacks,"Tacks",Rect{width-112,188,100,52});
+	}
 }
 
 // Reuse the same selection, placement and role checks as mouse commands.
@@ -77,12 +116,18 @@ static void Press(Game& g, TouchControls::Finger& finger, TouchAction action)
 	{
 	case TouchAction::Menu: g.OpenPause(); break;
 	case TouchAction::Army: g.SelectGroup(0); break;
-	case TouchAction::Order: g.touch.order = !g.touch.order; break;
+	case TouchAction::Squads: g.touch.squads = !g.touch.squads; break;
+	case TouchAction::Stop: g.ChooseTactic(Game::Tactic::Hold); break;
+	case TouchAction::Order:
+		g.touch.order = !g.touch.order;
+		g.groundOrder = Action::Move;
+		break;
+	case TouchAction::Queue: g.touch.queue = !g.touch.queue; break;
 	case TouchAction::Rotate: g.rotation = (g.rotation+1)%4; break;
 	case TouchAction::Cancel:
 		g.placement = Placement::None;
 		g.wallStart.reset();
-		g.touch.order = false;
+		g.touch.order = g.touch.queue = false;
 		break;
 	case TouchAction::Control: g.ToggleControl(); break;
 	case TouchAction::Aim: g.touch.aim = !g.touch.aim; break;
@@ -92,6 +137,23 @@ static void Press(Game& g, TouchControls::Finger& finger, TouchAction action)
 	case TouchAction::Hit: finger.gesture = Gesture::Hit; g.Submit({Action::Melee}); break;
 	case TouchAction::Up: finger.gesture = Gesture::Up; if (!g.vehicle) g.Submit({Action::Jump}); break;
 	case TouchAction::Down: finger.gesture = Gesture::Down; break;
+	case TouchAction::Paras:
+	case TouchAction::Glass:
+	case TouchAction::Bombs:
+		g.Submit({Action::PrepareCall,int(action)-int(TouchAction::Paras),g.mission.Local().controlled});
+		break;
+	case TouchAction::Refund:
+	{
+		const int id = g.mission.Local().controlled;
+		if (const auto* call = g.mission.armies[g.mission.Side()].PendingCall(id))
+			g.Submit({Action::CancelCall,int(call->power),id});
+		break;
+	}
+	case TouchAction::Mine:
+	case TouchAction::Glue:
+	case TouchAction::Tacks:
+		g.Submit({Action::Plant,int(action)-int(TouchAction::Mine)});
+		break;
 	case TouchAction::Weapon:
 		g.Submit({Action::Equip,1+int(g.mission.Local().equipped_weapon)%int(Weapon::Sidearm)});
 		break;
@@ -123,6 +185,8 @@ bool TouchControls::Event(Game& g, const SDL_Event& event)
 		}
 		return false;
 	}
+	if (g.placement==Placement::None) queue = false;
+	if (squads && !g.ShowGroups()) squads = false;
 	const bool down = event.type==SDL_EVENT_FINGER_DOWN;
 	const bool up = event.type==SDL_EVENT_FINGER_UP;
 	const bool cancel = event.type==SDL_EVENT_FINGER_CANCELED;
@@ -147,6 +211,7 @@ bool TouchControls::Event(Game& g, const SDL_Event& event)
 			if (p.x>=r.x && p.x<r.x+r.width && p.y>=r.y && p.y<r.y+r.height) Press(g,t,action);
 		});
 		if (!t.id || t.gesture!=Gesture::Tap) return true;
+		if (squads && !g.GroupAt(p)) squads = false;
 		if (!g.mission.Strategic())
 		{
 			t.gesture = p.x<g.Width()*.4f && !g.mission.Local().defense ? Gesture::Move : Gesture::Look;
@@ -197,6 +262,17 @@ bool TouchControls::Event(Game& g, const SDL_Event& event)
 		else
 		{
 			if (!up) break;
+			if (squads)
+			{
+				if (const auto group = g.GroupAt(p))
+				{
+					if (age>=400)
+						g.SelectGroup(group,g.Selection() ? Game::GroupAction::Save : Game::GroupAction::Reset);
+					else g.GroupShortcut(group,SDL_KMOD_NONE,false);
+				}
+				squads = order = false;
+				break;
+			}
 			const bool right = age>=400 || ((order || g.groundOrder!=Action::Move) && p.y>=57 && p.y<536);
 			const bool twice = !right && lastTapTime && now-lastTapTime<=370 && Distance(lastTap,p)<25;
 			lastTap = p;
@@ -256,18 +332,49 @@ unsigned TouchControls::Buttons() const
 	return buttons;
 }
 
+// A small mask gives the stick and fire button smooth edges at any DPI.
+// Create it once, only for devices that actually draw touch controls.
+static void Pad(Game& g, Vec2 center, float radius, simplegl::Color tint)
+{
+	auto& mask = g.session.skin.thumbPad;
+	if (!mask)
+	{
+		constexpr int size = 128;
+		std::array<simplegl::Color,size*size> pixels;
+		for (int y=0;y<size;++y)
+			for (int x=0;x<size;++x)
+			{
+				const float r = std::hypot(float(x)-63.5f,float(y)-63.5f);
+				const float coverage = std::clamp(64.f-r,0.f,1.f);
+				pixels[unsigned(size*y+x)] = {255,255,255,std::uint8_t(coverage*255)};
+			}
+		mask = g.renderer.create_texture({size,size},pixels,simplegl::Filter::linear);
+	}
+	const auto s = g.label.scale;
+	g.renderer.draw(mask,{(center.x-radius)*s,(center.y-radius)*s,2*radius*s,2*radius*s},{.tint=tint});
+}
+
 void TouchControls::Draw(Game& g) const
 {
 	const auto s = g.label.scale;
 	Controls(g,[&](TouchAction action,std::string_view label,Rect r) {
+		const bool fire = action==TouchAction::Fire;
 		const bool lit = (action==TouchAction::Aim && aim) || (action==TouchAction::Order && order) ||
-			(action==TouchAction::Fire && (Buttons()&Player::Fire));
-		g.session.skin.Plate(s,r,lit);
-		const Vec2 at{r.x+(r.width-g.label.Width(label))/2,r.y+(r.height-g.label.line_height())/2};
-		g.label.draw(g.renderer,label,at,lit ? simplegl::Color{25,28,18} : simplegl::Color{255,242,197});
+			(action==TouchAction::Queue && queue) || (action==TouchAction::Squads && squads) ||
+			(fire && (Buttons()&Player::Fire));
+		if (fire)
+		{
+			const Vec2 at{r.x+r.width/2,r.y+r.height/2};
+			Pad(g,at,55,{255,210,109,220});
+			if (!lit) Pad(g,at,51,{25,34,26,227});
+		}
+		else g.renderer.fill_rect({r.x*s,r.y*s,r.width*s,r.height*s},lit ? HudSkin::gold : simplegl::Color{21,39,33,213});
+		const auto& font = fire ? g.hud_font : g.label;
+		const Vec2 at{r.x+(r.width-font.Width(label))/2,r.y+(r.height-font.line_height())/2};
+		font.draw(g.renderer,label,at,lit ? HudSkin::ink : fire ? HudSkin::gold : HudSkin::paper);
 	});
 	if (g.mission.Strategic() || g.mission.Local().defense) return;
-	Vec2 center{114,432}, knob = center;
+	Vec2 center{116,420}, knob = center;
 	for (const auto& t : fingers)
 		if (t.id && t.gesture==Gesture::Move)
 		{
@@ -275,8 +382,7 @@ void TouchControls::Draw(Game& g) const
 			const float scale = 54/std::max(54.f,Distance(t.position,center));
 			knob = {center.x+(t.position.x-center.x)*scale,center.y+(t.position.y-center.y)*scale};
 		}
-	g.renderer.fill_rect({(center.x-64)*s,(center.y-64)*s,128*s,128*s},{15,23,15,105});
-	g.renderer.fill_rect({(center.x-54)*s,(center.y-1)*s,108*s,2*s},{247,234,179,140});
-	g.renderer.fill_rect({(center.x-1)*s,(center.y-54)*s,2*s,108*s},{247,234,179,140});
-	g.session.skin.Plate(s,{knob.x-20,knob.y-20,40,40},knob!=center);
+	Pad(g,center,72,{244,255,222,120});
+	Pad(g,center,69,{15,25,20,155});
+	Pad(g,knob,27,knob!=center ? HudSkin::gold : simplegl::Color{246,249,215,172});
 }

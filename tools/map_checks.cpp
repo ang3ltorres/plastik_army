@@ -1,5 +1,6 @@
 // Exercise the actual briefing and deploy every map at its full army count.
 #include "game.hpp"
+#include "lobby_layout.hpp"
 #include "logistics.hpp"
 #include "plastik.hpp"
 
@@ -24,8 +25,8 @@ static void ChooseField(GameSession& session, unsigned id)
 	session.SetupClick(-360+224.f*float(id%4),130+166.f*float(id/4),1);
 	assert(session.level==Battlefield(id) && session.mapPicker<0);
 	const auto count = battlefields[id].padCount;
-	const auto row = count>4 ? 224.f/float(count) : 48.f;
-	const auto y = 90+row*(float(count)-.5f);
+	const LobbyRows rows(count,false);
+	const auto y = rows.ArmyY(count-1)+rows.army/2;
 	session.SetupClick(410,y,1);
 	assert(session.setup.bots[count-1]==MatchSetup::closed);
 	session.SetupClick(410,y,1);
@@ -33,7 +34,7 @@ static void ChooseField(GameSession& session, unsigned id)
 	session.SetupClick(-80,y,1);
 	assert(session.colorPicker==int(count-1));
 	session.SetupClick(-130,410,1); // Purple
-	session.SetupClick(415,368,1);
+	session.SetupClick(415,rows.seats+22,1);
 	assert(unsigned(session.startingTeam)==count-1);
 	session.DrawMenu();
 	session.StartMatch();

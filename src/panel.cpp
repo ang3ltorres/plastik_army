@@ -11,7 +11,7 @@ using simplegl::Color;
 using simplegl::Vec3;
 using simplegl::Vec2;
 using Phase = Mission::Phase;
-constexpr Color ink{25,28,18}, paper{248,242,211}, lime{143,240,126}, gold{255,197,80}, amber{255,155,83};
+constexpr Color ink = HudSkin::ink, paper = HudSkin::paper, lime = HudSkin::lime, gold = HudSkin::gold, amber{255,155,83};
 
 // Indices in the six-column PC portrait sheet, in gameplay enum order.
 static int Portrait(VehicleKind kind)
@@ -434,6 +434,138 @@ static const Order* DrawOrders(Game& game, std::span<const SquadMember> units, f
 	return route;
 }
 
+// Keep health and ammunition at the edges so the lower center stays clear
+// for first-person weapons and vehicle sights.
+void Game::DrawDirectStatus()
+{
+	const auto& m = mission;
+	const auto& player = m.Local();
+	const auto* defense = m.LocalDefense();
+	const auto& army = m.armies[m.Side()];
+	const auto& skin = session.skin;
+	const auto s = label.scale;
+	const float width = Width();
+	const auto seat = vehicle ? m.roster[unsigned(player.controlled)].Seat() : 0u;
+	const bool split = vehicle && vehicle->crew[1] && vehicle->crew[1]->pilot;
+	const int hp = defense ? defense->health : vehicle ? vehicle->armor : player.health;
+	const int maximum = defense ? defense->MaxHealth() : vehicle ? vehicle->spec.armor : player.MaxHealth();
+	const auto name = defense ? Defense(defense->type)->name : vehicle ? vehicle->spec.name : Spec(player.rank).name;
+	const int face = defense ? Portrait(defense->type) : vehicle ? Portrait(vehicle->kind) : Portrait(player.rank);
+	const auto bar = [&](float x,float y,float length,Color color) {
+		if (length>0) renderer.fill_rect({x*s,y*s,length*s,3*s},color);
+	};
+	const float left = std::max(202.f,label.Width(name)+98.f);
+	skin.Panel(s,{12,560,left,68});
+	skin.Portrait(s,face,{20,568,52,52});
+	label.draw(renderer,name,{83,565},hudTeams[m.Side()]);
+	char text[96];
+	std::snprintf(text,sizeof text,"%d / %d HP",hp,maximum);
+	small.draw(renderer,text,{83,589},paper);
+	const float health = std::clamp(float(hp)/float(maximum),0.f,1.f);
+	bar(83,615,left-85,HudSkin::tile);
+	bar(83,615,(left-85)*health,health<.3f ? amber : lime);
+
+	const char* title = nullptr;
+	const char* hint = nullptr;
+	const bool riding = seat>=2;
+	const bool personal = !vehicle || riding;
+	bool warning = false;
+	if (defense)
+	{
+		title = "Emplacement";
+		std::snprintf(text,sizeof text,"%s",m.ticks<defense->nextShot ? "Cycling" : "Ready");
+	}
+	else if (vehicle && vehicle->Collector())
+	{
+		const auto& haul = vehicle->haul;
+		title = vehicle->cargo ? "Resource or depot" : "Stop by a resource";
+		if (vehicle->crew[0]->soldier->facility>=0)
+			title = !vehicle->cargo ? "Leaving platform" : haul.progress ? "Unloading" : "Docking";
+		else if (haul.progress) title = "Loading";
+		else if (vehicle->cargo && !army.depotsBuilt) title = "Build a depot";
+		else if (vehicle->cargo==Tank::capacity) title = "Return to depot";
+		std::snprintf(text,sizeof text,"%d / %d   %s",vehicle->cargo,Tank::capacity,
+			vehicle->cargo ? ResourceName(vehicle->cargoKind) : "Cargo");
+	}
+	else if (vehicle && vehicle->Medic())
+	{
+		title = "Repair units";
+		std::snprintf(text,sizeof text,"%s",vehicle->aidUntil>m.ticks ? "Repairing" : "Range   15 m");
+	}
+	else if (vehicle && vehicle->Robot())
+	{
+		title = "Detonator";
+		warning = vehicle->fuse;
+		std::snprintf(text,sizeof text,"%s",warning ? "Fuse lit" : platform::mobile ? "Tap Fire" : "Click to detonate");
+	}
+	else if (vehicle && vehicle->Builder())
+	{
+		title = "Construction";
+		std::snprintf(text,sizeof text,"%s",m.PlayerRole(m.localSlot)==Role::Soldier ? "Commander assigns work" :
+			platform::mobile ? "RTS to build" : "Tab to build");
+	}
+	else if (!vehicle && player.rank==Rank::Radio)
+	{
+		const auto* call = army.PendingCall(player.controlled);
+		title = call ? Spec(call->power).name : "Support";
+		if (!call) std::snprintf(text,sizeof text,"%s",platform::mobile ? "Tap a request" : "1 Paras   2 Glass   3 Bombs");
+		else if (call->ready<=m.ticks) std::snprintf(text,sizeof text,"Ready    /    Fire to target");
+		else std::snprintf(text,sizeof text,"Ready in %ds",(call->ready-m.ticks+59)/60);
+	}
+	else if (!vehicle && player.rank==Rank::Sweeper)
+	{
+		title = "Detector";
+		std::snprintf(text,sizeof text,"Detect 21 m    Disarm 7 m");
+	}
+	else
+	{
+		const auto& gun = Spec(player.equipped_weapon);
+		title = personal ? gun.name : vehicle->kind==VehicleKind::Tank ? "Cannon" :
+			vehicle->kind==VehicleKind::Plane ? planeMissile.name : "Machine gun";
+		const int rounds = personal ? player.rounds : vehicle->shells;
+		const int capacity = personal ? gun.capacity : vehicle->spec.capacity;
+		const int magazines = personal ? player.magazines : vehicle->magazines;
+		const bool reloading = (personal ? player.reload : vehicle->reload)>0;
+		warning = reloading || !rounds;
+		if (capacity<=0) std::snprintf(text,sizeof text,"Melee");
+		else std::snprintf(text,sizeof text,"%d / %d    %d mags%s",rounds,capacity,magazines,reloading ? "    Reloading" : "");
+	}
+	const float right = std::max({206.f,32+label.Width(title),32+small.Width(text)});
+	skin.Panel(s,{width-12-right,560,right,68});
+	label.draw(renderer,title,{width-28-label.Width(title),566},paper);
+	small.draw(renderer,text,{width-28-small.Width(text),594},warning ? amber : gold);
+	if (vehicle && vehicle->Armed())
+	{
+		const auto* role = !split && !riding ? "Drive + gun" : seat==0 ? "Driver" : seat==1 ? "Gunner" :
+			seat==2 ? "Left door" : "Right door";
+		const float n = small.Width(role);
+		skin.Panel(s,{width-44-n,530,n+32,27});
+		small.draw(renderer,role,{width-28-n,533},paper);
+	}
+	if (!platform::mobile)
+	{
+		hint = defense ? "Right click sight    Tab command" :
+			vehicle && vehicle->kind==VehicleKind::Jeep ? "X mine    Shift X glue    Ctrl X tacks    E exit" :
+			vehicle && vehicle->Airborne() && seat==0 ? "Space climb    Ctrl land    E exit" :
+			vehicle ? "E exit    Tab command" :
+			player.rank==Rank::Sarge ? "1-9 weapons    R reload    V melee    E board    Tab RTS" :
+			player.rank==Rank::Radio ? "0 cancel    V melee    Tab RTS" : "R reload    V melee    E board    Tab RTS";
+		const float n = small.Width(hint);
+		if (n+64<width-2*std::max(left,right))
+		{
+			skin.Panel(s,{(width-n)/2-14,596,n+28,32});
+			small.draw(renderer,hint,{(width-n)/2,601},paper);
+		}
+	}
+	const auto& glue = vehicle ? vehicle->glue : player.glue;
+	if (!defense && glue.ticks)
+	{
+		std::snprintf(text,sizeof text,"Glue   %ds",(glue.ticks+59)/60);
+		skin.Panel(s,{width/2-72,458,144,31});
+		label.draw(renderer,text,{(width-label.Width(text))/2,461},amber);
+	}
+}
+
 void Game::DrawPanel(const DrawContext& context)
 {
 	auto& m = mission;
@@ -741,8 +873,8 @@ void Game::DrawPanel(const DrawContext& context)
 			outline(x,y,w,h,lime);
 		}
 		if (ChartVisible() && !dragging) DrawMinimap(driver!=units.end(),radar,route);
-		if (ShowGroups()) DrawGroups();
-		if (const auto refund = SelectedMelt())
+		if (ShowGroups() && (!platform::mobile || touch.squads)) DrawGroups();
+		if (const auto refund = SelectedMelt(); refund && !touch.squads)
 		{
 			const auto [x,y,w,h] = MeltButton();
 			const bool over = mouse.x>=x && mouse.x<=x+w && mouse.y>=y && mouse.y<=y+h;
@@ -751,7 +883,7 @@ void Game::DrawPanel(const DrawContext& context)
 			if (refund->energy) std::snprintf(buf,sizeof buf,"Melt   +%d P   +%d E",refund->plastik,refund->energy);
 			else std::snprintf(buf,sizeof buf,"Melt   +%d PLASTIK",refund->plastik);
 			text(x+w*.5f,y+4,buf,gold);
-			constexpr auto hint = "Double click   /   Shift Del";
+			const auto hint = platform::mobile ? "Double tap" : "Double click    /    Shift Del";
 			small.draw(renderer,hint,{x+(w-small.Width(hint))*.5f,y+28},paper);
 		}
 		skin.Panel(s,{0,536,debug.open ? width : tray,104});
@@ -775,16 +907,18 @@ void Game::DrawPanel(const DrawContext& context)
 		{
 			const bool target = selected || selectedBuilding;
 			text(tray/2,546,m.Local().redeployFrom ? "Waiting for reinforcements" :
-				"Soldier   /   Select a friendly unit or defense   /   Space to focus",paper);
+				"Select a friendly unit or defense",paper);
 			skin.Plate(s,{8,576,tray-16,56});
-			title(tray/2,588,target ? "Tab   /   Possess" : "Double click a unit to possess",target ? lime : gold);
+			title(tray/2,584,target ? "Possess" : platform::mobile ? "Double tap a unit" : "Double click a unit",target ? lime : gold);
 		}
 		else if (!factories.empty()) DrawProduction(ProductionMenu(factories));
 		else if (const int id = SelectedOperator(); id>=0)
 		{
 			const auto* call = army.PendingCall(id);
 			const bool ready = call && call->ready<=m.ticks;
-			tip(targetingCall>=0 ? "Left click visible ground   /   Right click to stop aiming" :
+			tip(platform::mobile ? (targetingCall>=0 ? "Tap visible ground" : ready ? "Tap the ready card to aim" :
+				call ? "Hold the card for a refund" : "Request support") :
+				targetingCall>=0 ? "Left click visible ground   /   Right click to stop aiming" :
 				ready ? "Click the ready card to aim   /   Right click to refund" :
 				call ? "Preparing support   /   Right click card to refund" :
 				"Radio operator   /   Choose support   /   Z next operator",ready ? lime : gold);
@@ -820,20 +954,37 @@ void Game::DrawPanel(const DrawContext& context)
 				std::snprintf(buf,sizeof buf,"%d selected   /   %zu stops   /   Shift right click to add   /   H stop",
 					selected,route->waypoints.size()+1);
 			else if (!selected)
-				std::snprintf(buf,sizeof buf,"Ctrl H home   /   Ctrl N barracks   /   Ctrl V garages   /   Ctrl Y airfields   /   Shift add");
+				std::snprintf(buf,sizeof buf,"Drag to select    /    Double click to possess    /    C for Sarge");
 			else if (selected==1)
-				std::snprintf(buf,sizeof buf,"Ctrl click same type   /   Ctrl 1-9 save   /   Tap twice to focus   /   Shift queue");
+				std::snprintf(buf,sizeof buf,"1 selected    /    Right click to order    /    Shift to queue");
 			else if (fighters>Mission::squadLimit)
 				std::snprintf(buf,sizeof buf,"Squad %d/%d   /   Q cycle   /   1-9 squads   /   Shift add   /   C Sarge   /   Right click order",
 					selected,Mission::squadLimit);
 			else
-				std::snprintf(buf,sizeof buf,"%d selected   /   Q army   /   1-9 squads   /   C Sarge   /   Right click move   /   Shift queue",
+				std::snprintf(buf,sizeof buf,"%d selected    /    Right click to order    /    Ctrl + 1-9 to save a squad",
 					selected);
 			if (platform::mobile)
-				std::snprintf(buf,sizeof buf,touch.order ? "Tap a destination or target" :
-					"Drag to pan   /   Hold and drag to select   /   Hold to order   /   Double tap to possess");
+			{
+				if (touch.order || groundOrder!=Action::Move) std::snprintf(buf,sizeof buf,"Tap a destination or target");
+				else if (selected) std::snprintf(buf,sizeof buf,"%d selected    /    Hold to order    /    Double tap to possess",selected);
+				else std::snprintf(buf,sizeof buf,"Drag to pan    /    Hold and drag to select    /    Pinch to zoom");
+			}
 			const int hovered = hoveredTool;
-			if (hovered>=0 && buildMenu[hovered].type)
+			if (touch.squads)
+				tip(selected ? "Tap to recall    /    Hold a number to save selection" :
+					"Tap to recall    /    Hold a number to restore its default squad",gold);
+			else if (platform::mobile && placement!=Placement::None)
+			{
+				const auto kind = PlacementType();
+				const auto price = BlueprintFor(kind);
+				const bool line = placement==Placement::Wall || placement==Placement::WirePost;
+				std::snprintf(buf,sizeof buf,"%s    /    %d PLASTIK    %d energy    /    %s",
+					line ? "Drag a line" : kind==Structure::Door ? "Tap a straight wall" : "Drag to place",
+					price.plastik,price.energy,touch.queue ? "Queue on" : "Tap Queue to repeat");
+				tip(buf,gold);
+			}
+			else if (platform::mobile && onChart) tip("Drag the map to look    /    Hold to order",gold);
+			else if (hovered>=0 && buildMenu[hovered].type)
 			{
 				const auto hoverType = *buildMenu[hovered].type;
 				const auto bp = BlueprintFor(hoverType);
@@ -869,7 +1020,8 @@ void Game::DrawPanel(const DrawContext& context)
 			else if (selected==1 && !preview && std::ranges::any_of(units,[](const auto& u){
 				return u.selected && u.tank && u.tank->Medic();
 			}))
-				tip("Medic jeep   /   Unit repair within 15 m   /   Right click ally to follow",gold);
+				tip(platform::mobile ? "Medic jeep    /    Hold an ally to follow and repair" :
+					"Medic jeep   /   Unit repair within 15 m   /   Right click ally to follow",gold);
 			else if (driver!=units.end() && placement==Placement::None && selected==1)
 			{
 				auto& v = *driver->tank;
@@ -879,14 +1031,16 @@ void Game::DrawPanel(const DrawContext& context)
 					v.haul.returning && !army.depotsBuilt ? "Need depot" :
 					v.haul.returning ? "Returning" :
 					v.haul.progress ? "Loading" : v.haul.source ? "Collecting" : v.haul.escort ? "Need escort" : "Searching";
-				std::snprintf(buf,sizeof buf,"%s   %d/%d %s   /   Right click resource   /   J auto   /   H stop",
+				std::snprintf(buf,sizeof buf,platform::mobile ? "%s    %d/%d %s    /    Hold a resource to collect it" :
+					"%s   %d/%d %s   /   Right click resource   /   J auto   /   H stop",
 					status,v.cargo,Tank::capacity,v.cargo ? ResourceName(v.cargoKind) : "cargo");
 				tip(buf,gold);
 			}
 			else if (placement==Placement::None && selected==1 && std::ranges::any_of(units,[](const auto& u){
 				return u.selected && u.tank && u.tank->kind==VehicleKind::Jeep;
 			}))
-				tip("X Mine 50P   /   Shift X Glue 100P   /   Ctrl X Tacks 100P 200E",gold);
+				tip(platform::mobile ? "Drive the jeep to deploy mines, glue or tacks" :
+					"X Mine 50P   /   Shift X Glue 100P   /   Ctrl X Tacks 100P 200E",gold);
 			else if (placement==Placement::None && selected==1 && std::ranges::any_of(units,[](const auto& u){
 				return u.selected && !u.tank && u.soldier->rank==Rank::Sweeper;
 			}))
@@ -894,14 +1048,18 @@ void Game::DrawPanel(const DrawContext& context)
 			else if (selectedProject)
 			{
 				const auto& job = m.projects.at(selectedProject);
-				std::snprintf(buf,sizeof buf,"%s   %d%%   HP %d/%d   /   %u working   /   Delete refunds %d P   %d E   /   Right click to assist",
+				std::snprintf(buf,sizeof buf,platform::mobile ?
+					"%s   %d%%   HP %d/%d   /   %u working   /   %d P   %d E" :
+					"%s   %d%%   HP %d/%d   /   %u working   /   Delete refunds %d P   %d E   /   Right click to assist",
 					SiteStatus(job),int(job.Fraction()*100),job.Health(),job.MaxHealth(),job.builders,job.Value(),BlueprintFor(job.type).energy);
 				tip(buf,gold);
 			}
 			else if (worker!=units.end() && placement==Placement::None)
 			{
 				const auto& job = m.projects.at(worker->work);
-				std::snprintf(buf,sizeof buf,"%s   %d%%   HP %d/%d   /   %u working   /   %zu queued   /   Shift queue   /   H stop",
+				std::snprintf(buf,sizeof buf,platform::mobile ?
+					"%s    %d%%    HP %d/%d    /    %u working    /    %zu queued" :
+					"%s   %d%%   HP %d/%d   /   %u working   /   %zu queued   /   Shift queue   /   H stop",
 					SiteStatus(job),int(job.Fraction()*100),job.Health(),job.MaxHealth(),job.builders,worker->buildQueue.size());
 				tip(buf,gold);
 			}
@@ -909,11 +1067,14 @@ void Game::DrawPanel(const DrawContext& context)
 			{
 				const auto fixing = std::ranges::find_if(units,[](const auto& u){ return u.selected && u.order.repair>=0; });
 				if (fixing==units.end())
-					tip("F Auto-Repair   /   Right click to build   /   Shift queue   /   H hold",gold);
+					tip(platform::mobile ? "Choose a building    /    Tap Auto to toggle repairs" :
+						"F Auto-Repair   /   Right click to build   /   Shift queue   /   H hold",gold);
 				else
 				{
 					const auto& b = m.buildings[unsigned(fixing->order.repair)];
-					std::snprintf(buf,sizeof buf,"%s   /   HP %d of %d   /   %d PLASTIK to finish   /   F toggle",
+					std::snprintf(buf,sizeof buf,platform::mobile ?
+						"%s    /    HP %d of %d    /    %d PLASTIK to finish" :
+						"%s   /   HP %d of %d   /   %d PLASTIK to finish   /   F toggle",
 						army.plastik<b.RepairCost() ? "Need PLASTIK" : "Auto-Repair",
 						b.health,b.MaxHealth(),b.ValueAt(b.MaxHealth())-b.Salvage());
 					tip(buf,gold);
@@ -956,7 +1117,8 @@ void Game::DrawPanel(const DrawContext& context)
 				const auto& b = m.buildings[*selectedBuilding];
 				if (const auto* gun = Defense(b.type))
 				{
-					const auto* order = b.fireTarget>=0 ? "Focused   /   H auto" : "Right click enemy building";
+					const auto* order = b.fireTarget>=0 ? "Focused" : platform::mobile ?
+						"Hold on an enemy building" : "Right click enemy building";
 					std::snprintf(buf,sizeof buf,"%s   /   %s   /   %.0f m   /   %d HP   /   %s",gun->name,
 						b.type==Structure::Turret ? "Air first" : "Ground first",double(gun->range),b.health,
 						b.gunner ? "Occupied" : order);
@@ -965,10 +1127,10 @@ void Game::DrawPanel(const DrawContext& context)
 				else if (b.type==Structure::WirePost)
 					tip("Wire post   /   Links to posts and guard towers within 16 m   /   Allies pass",gold);
 				else if (b.type==Structure::Wall)
-					tip("Wall   /   Select a bulldozer and press B to fit a door   /   Delete to breach",gold);
+					tip("Wall    /    Select a bulldozer to fit a door",gold);
 				else if (b.door)
 				{
-					std::snprintf(buf,sizeof buf,"Door   /   %s   /   Friendly access only   /   HP %d of %d   /   Delete to breach",
+					std::snprintf(buf,sizeof buf,"Door   /   %s   /   Friendly access only   /   HP %d of %d",
 						b.door->Open() ? "Open" : "Closed",b.health,b.MaxHealth());
 					tip(buf,gold);
 				}
@@ -992,6 +1154,7 @@ void Game::DrawPanel(const DrawContext& context)
 					tip(buf,gold);
 				}
 			}
+			else if (platform::mobile && groundOrder!=Action::Move) tip(buf,gold);
 			else if (groundOrder==Action::AttackMove) tip("Attack move   /   Right click destination   /   Shift queue   /   Esc cancel",gold);
 			else if (groundOrder==Action::Patrol) tip("Patrol   /   Right click destination   /   Esc cancel",gold);
 			else tip(buf,paper);
@@ -1007,24 +1170,21 @@ void Game::DrawPanel(const DrawContext& context)
 					const auto& card = cards[unsigned(i)];
 					const bool armed = (card.tactic==Tactic::Advance && groundOrder==Action::AttackMove) ||
 						(card.tactic==Tactic::Patrol && groundOrder==Action::Patrol);
-					const bool lit = highlighted==i || armed;
-					skin.Plate(s,{x+1,y+1,w-2,h-3},lit);
+					const bool lit = (!platform::mobile && highlighted==i) || armed;
+					skin.Plate(s,{x+3,y+4,w-6,h-8},lit);
 					const auto saved = m.savedGroups[m.Side()];
-					const auto caption = card.tactic==Tactic::Builders && (saved & GroupBit(7)) ? "Builders" :
-						card.tactic==Tactic::Trucks && (saved & GroupBit(8)) ? "Trucks" : card.title;
-					const auto* hint = armed ? "Pick target" : card.hint;
-					// Use the order badges only when both lines still fit.
-					const float pad = std::max(small.Width(caption),small.Width(hint))+50<=w ? 38.f : 0.f;
-					if (pad!=0)
-					{
-						constexpr int badges[]{2,1,13,6,10,3,8};
-						const int n = badges[unsigned(card.tactic)];
+					const bool shortcut = !platform::mobile && !(card.tactic==Tactic::Builders && (saved & GroupBit(7))) &&
+						!(card.tactic==Tactic::Trucks && (saved & GroupBit(8)));
+					constexpr int badges[]{2,1,13,6,10,3,8};
+					const int n = badges[unsigned(card.tactic)];
+					const float pad = w>=small.Width(card.title)+58 ? 35.f : 0;
+					if (pad>0)
 						renderer.draw_region(skin.commands,{32*float(n%4),32*float(n/4),32,32},
-							{(x+8)*s,(y+18)*s,34*s,34*s});
-					}
-					const auto accent = card.tactic==Tactic::Possess ? lime : gold;
-					fitted(x+(w+pad)/2,576,w-pad-12,caption,lit ? ink : paper);
-					fitted(x+(w+pad)/2,603,w-pad-12,hint,lit ? ink : accent);
+							{(x+11)*s,(y+19)*s,32*s,32*s});
+					const auto middle = x+(w+pad)/2;
+					fitted(middle,shortcut ? y+10 : y+22,w-pad-16,card.title,lit ? ink : paper);
+					if (shortcut)
+						small.draw(renderer,card.key,{middle-small.Width(card.key)/2,y+37},lit ? ink : HudSkin::muted);
 				}
 			}
 		}
@@ -1133,9 +1293,6 @@ void Game::DrawPanel(const DrawContext& context)
 		}
 		// A chase camera sits above the bore. Project its actual line of fire.
 		const auto* defense = m.LocalDefense();
-		const auto seat = vehicle ? m.roster[unsigned(player.controlled)].Seat() : 0u;
-		const bool split = vehicle && vehicle->crew[1] && vehicle->crew[1]->pilot;
-		const bool driverOnly = split && seat==0;
 		float x=mid, y=320;
 		if (vehicle && HasGunControl() && !optic)
 		{
@@ -1196,143 +1353,78 @@ void Game::DrawPanel(const DrawContext& context)
 			rect(x-3,y-1,7,2,paper); rect(x,y-3,2,7,paper);
 		}
 		if (!defense && localRole!=Role::Soldier) DrawFieldOrders(context);
-		skin.Panel(s,{0,570,width,70});
-		const int face = defense ? Portrait(defense->type) : vehicle ? Portrait(vehicle->kind) : Portrait(player.rank);
-		skin.Portrait(s,face,{10,577,56,56});
-		if (defense)
-			std::snprintf(buf,sizeof buf,"%s   /   HP %d/%d   /   %s",Defense(defense->type)->name,
-				defense->health,defense->MaxHealth(),m.ticks<defense->nextShot ? "Cycling" : "Ready");
-		else if (vehicle && vehicle->Collector())
-		{
-			const auto& haul = vehicle->haul;
-			const char* status = vehicle->cargo ? "Resource or depot" : "Stop by a resource";
-			if (vehicle->crew[0]->soldier->facility>=0)
-				status = !vehicle->cargo ? "Leaving platform" : haul.progress ? "Unloading" : "Docking";
-			else if (haul.progress) status = "Loading";
-			else if (vehicle->cargo && !army.depotsBuilt) status = "Build a depot";
-			else if (vehicle->cargo==Tank::capacity) status = "Return to depot";
-			std::snprintf(buf,sizeof buf,"Dump truck   /   HP %d   /   %d of %d %s   /   %s",
-				vehicle->armor,vehicle->cargo,Tank::capacity,vehicle->cargo ? ResourceName(vehicle->cargoKind) : "cargo",status);
-		}
-		else if (vehicle && vehicle->Medic()) std::snprintf(buf,sizeof buf,"Medic jeep   /   HP %d   /   %s",
-			vehicle->armor,vehicle->aidUntil>m.ticks ? "Repairing" : "Unit repair within 15 m");
-		else if (vehicle && vehicle->Robot()) std::snprintf(buf,sizeof buf,"Dumdum   /   HP %d   /   %s",vehicle->armor,
-			vehicle->fuse ? "Fuse lit!" : "Left click to detonate");
-		else if (vehicle && vehicle->Builder()) std::snprintf(buf,sizeof buf,"Bulldozer   /   HP %d   /   %s",vehicle->armor,
-			localRole==Role::Soldier ? "Commander assigns construction" : "Tab to issue construction orders");
-		else if (vehicle)
-		{
-			const char* role = !split ? "Drive + gun" : seat==0 ? "Driver" : seat==1 ? "Gunner" :
-				seat==2 ? "Left door" : "Right door";
-			std::snprintf(buf,sizeof buf,"%s  %d HP   /   %s   /   %s  %d/%d   MAGS %d  %s",vehicle->spec.name,
-				100*vehicle->armor/vehicle->spec.armor,role,seat>=2 ? Spec(player.equipped_weapon).name :
-				vehicle->kind==VehicleKind::Tank ? "Cannon" : vehicle->kind==VehicleKind::Plane ? planeMissile.name : "MG",
-				seat>=2 ? player.rounds : vehicle->shells,seat>=2 ? Spec(player.equipped_weapon).capacity : vehicle->spec.capacity,
-				seat>=2 ? player.magazines : vehicle->magazines,(seat>=2 ? player.reload : vehicle->reload)>0 ? "RELOAD" : "");
-		}
-		else if (player.rank==Rank::Radio)
-		{
-			const auto* call = army.PendingCall(player.controlled);
-			if (!call) std::snprintf(buf,sizeof buf,"Radio operator   HP %d/%d",player.health,player.MaxHealth());
-			else if (call->ready<=m.ticks) std::snprintf(buf,sizeof buf,"HP %d   /   %s ready   /   Left click to target",player.health,Spec(call->power).name);
-			else std::snprintf(buf,sizeof buf,"HP %d   /   %s   /   Ready in %ds",player.health,Spec(call->power).name,(call->ready-m.ticks+59)/60);
-		}
-		else if (player.rank==Rank::Sweeper)
-			std::snprintf(buf,sizeof buf,"Mine sweeper   HP %d/%d   /   Detector",player.health,player.MaxHealth());
-		else std::snprintf(buf,sizeof buf,"%s  HP %d/%d    /    %s   %d/%d    MAGS %d   %s",Spec(player.rank).name,player.health,player.MaxHealth(),
-			Spec(player.equipped_weapon).name,player.rounds,Spec(player.equipped_weapon).capacity,player.magazines,player.reload>0?"RELOAD":"");
-		if (hud_font.Width(buf)<=width-152) title(mid,575,buf,lime);
-		else fitted(mid,580,width-152,buf,lime);
-		const auto& glue = vehicle ? vehicle->glue : player.glue;
-		if (!defense && glue.ticks)
-		{
-			std::snprintf(buf,sizeof buf,"Glue   %ds",(glue.ticks+59)/60);
-			rect(mid-72,458,144,31,ink);
-			text(mid,461,buf,amber);
-		}
-		fitted(mid,607,width-152,platform::mobile ?
-			(defense ? "Drag to aim   /   RTS to return" : "Left side to move   /   Drag on the right to look   /   RTS to return") :
-			localRole==Role::Soldier ?
-			(defense ? "Mouse aim   /   Left fire   /   Tab change unit" :
-				vehicle && !vehicle->Armed() ? "WASD drive   /   Tab change unit" :
-				vehicle ? "Mouse aim   /   Left fire   /   E exit   /   Tab change unit" :
-				"Shift run   /   R reload   /   V melee   /   E board   /   Tab change unit") :
-			defense ? "Mouse aim   Left fire   Right sight   Tab command" : seat>=2 ?
-			(player.rank==Rank::Sarge ? "1-9 weapons   Mouse aim   R reload   E exit after landing" :
-			"Mouse aim   R reload   E exit after landing   Tab command") :
-			seat==1 ? "Right sight   Left fire   R reload   E exit   Tab command" :
-			vehicle && vehicle->Collector() ? "WASD drive   /   Stop by a resource or ramp   /   E exit   /   Tab auto" :
-			vehicle && vehicle->Medic() ? "WASD drive   /   Heal allied troops and vehicles   /   E exit   /   Tab command" :
-			vehicle && vehicle->Remote() ? "Remote control   /   WASD drive   /   Tab command" :
-			vehicle && vehicle->kind==VehicleKind::Jeep ? "X Mine 50P   Shift X Glue 100P   Ctrl X Tacks 100P 200E   E exit" :
-			driverOnly && !vehicle->Airborne() ? "W/S drive   A/D turn   E dismount   Tab command" :
-			vehicle ? (vehicle->Airborne() ? "WASD fly   Right sight   Space climb   Ctrl land   E exit" :
-			"W/S drive    A/D turn    Right sight    E dismount    Tab command") :
-			player.rank==Rank::Radio ? "1 Paras   2 Glass   3 Bombs   0 Cancel   V melee   Tab command" :
-			player.rank==Rank::Sweeper ? "Detect 21 m   Disarm 7 m   Left or V melee   Tab command" :
-			player.MeleePrimary() ? "Left or hold V melee   Shift run   E board   Tab command" :
-			Spec(player.equipped_weapon).FiresInArc() ? "Right aim   Left launch   V melee   R reload   Tab command" :
-			player.rank==Rank::Sarge ? "1-9 weapons   V melee   Shift run   R reload   E board   Tab command" :
-			"Shift run   V melee   R reload   Right aim   E board   Tab command",paper);
+		DrawDirectStatus();
 	}
-	const float cap = std::min(150.f,width*.155f);
-	skin.Panel(s,{0,0,cap,57});
-	skin.Panel(s,{width-cap,0,cap,57});
-	const float clockWidth = std::min(128.f,width*.14f);
-	skin.Panel(s,{mid-clockWidth/2,0,clockWidth,57});
+
 	const int elapsed = m.ticks/60;
 	std::snprintf(buf,sizeof buf,"%02d:%02d",elapsed/60,elapsed%60);
-	title(mid,3,buf,paper);
-	text(mid,30,"Conquest",gold);
-	for (unsigned i=0;i<m.armies.size();++i)
+	if (!m.Strategic())
 	{
-		const auto box = HQBox(i,width);
-		const float x = box.x+box.width/2;
-		const auto& hq = m.armies[i].Headquarters();
-		const bool hover = m.Strategic() && mouse.y<57 && std::abs(mouse.x-x)<box.width/2;
-		skin.Panel(s,box);
-		if (hover || (!m.Observing() && i==m.Side())) rect(box.x+5,box.y+1,box.width-10,3,hover ? gold : colors[i]);
-		fitted(x,6,box.width-8,teams[i],colors[i]);
-		if (!hq.built) { text(x,26,"OUT",{159,167,168}); continue; }
-		const auto& base = m.buildings[hq.building];
-		if (!showHealth(base.side,base.health,base.MaxHealth()))
-		{
-			if (i==m.Side() && !m.Observing())
-			{
-				std::snprintf(buf,sizeof buf,"HQ Level %d",hq.level);
-				fitted(x,26,box.width-8,buf,paper);
-			}
-			else fitted(x,26,box.width-8,"Active",paper);
-			continue;
-		}
-		const float hp = float(base.health)/float(base.MaxHealth());
-		std::snprintf(buf,sizeof buf,"HQ %d%%",int(std::ceil(100*hp)));
-		fitted(x,26,box.width-8,buf,paper);
-		rect(box.x+6,48,box.width-12,4,ink);
-		rect(box.x+6,48,(box.width-12)*hp,4,hp<.3f ? amber : colors[i]);
-	}
-	if (m.Observing())
-	{
-		text(76,6,"All AI",gold);
-		text(76,29,"F6 Debug");
+		// The full team strip is interactive only in the strategy view.
+		rect(mid-43,10,86,35,{9,19,15,170});
+		text(mid,15,buf,paper);
+		rect(mid-43,43,86,2,colors[m.Side()]);
 	}
 	else
 	{
-		skin.Icon(s,{47,26,26,26},{9,5,24,24});
-		skin.Icon(s,{21,26,26,26},{9,28,24,24});
-		std::snprintf(buf,sizeof buf,"%d",army.plastik);
-		label.draw(renderer,buf,{40,6},paper);
-		std::snprintf(buf,sizeof buf,"%d",army.energy);
-		label.draw(renderer,buf,{40,29},energyColor);
+		const float cap = std::min(150.f,width*.155f);
+		skin.Panel(s,{0,0,width,57});
+		title(mid,9,buf,paper);
+		for (unsigned i=0;i<m.armies.size();++i)
+		{
+			const auto box = HQBox(i,width);
+			const float x = box.x+box.width/2;
+			const auto& hq = m.armies[i].Headquarters();
+			const bool hover = !platform::mobile && mouse.y<57 && std::abs(mouse.x-x)<box.width/2;
+			const bool own = !m.Observing() && i==m.Side();
+			if (hover || own) rect(box.x,box.y+1,box.width,box.height-2,HudSkin::tile);
+			if (hover) rect(box.x,box.y+box.height-3,box.width,3,gold);
+			if (!hq.built)
+			{
+				fitted(x,5,box.width-6,teams[i],HudSkin::muted);
+				text(x,26,"Out",HudSkin::muted);
+				continue;
+			}
+			if (!own)
+			{
+				fitted(x,16,box.width-6,teams[i],colors[i]);
+				continue;
+			}
+			fitted(x,3,box.width-6,teams[i],colors[i]);
+			const auto& base = m.buildings[hq.building];
+			if (base.health>=base.MaxHealth()) std::snprintf(buf,sizeof buf,"HQ %d",hq.level);
+			else
+			{
+				const float hp = float(base.health)/float(base.MaxHealth());
+				std::snprintf(buf,sizeof buf,"%d%%",int(std::ceil(100*hp)));
+				rect(box.x+6,49,box.width-12,3,ink);
+				rect(box.x+6,49,(box.width-12)*hp,3,hp<.3f ? amber : colors[i]);
+			}
+			fitted(x,24,box.width-6,buf,paper);
+		}
+		if (m.Observing())
+		{
+			text(cap/2,4,"All AI",gold);
+			text(cap/2,27,"F6 Debug");
+		}
+		else
+		{
+			skin.Icon(s,{47,26,26,26},{10,4,24,24});
+			skin.Icon(s,{21,26,26,26},{10,29,24,24});
+			std::snprintf(buf,sizeof buf,"%d",army.plastik);
+			label.draw(renderer,buf,{41,3},paper);
+			std::snprintf(buf,sizeof buf,"%d",army.energy);
+			label.draw(renderer,buf,{41,27},energyColor);
+		}
+		const auto* mode = m.Observing() ? "Spectator" : DebugAllowed() ? "F6 Debug" : "Command";
+		const auto* seat = commander ? "Commander" : localRole==Role::Soldier ? "Soldier" : teams[m.Side()];
+		fitted(width-cap/2,3,cap-10,multiplayer.Online() ? seat : mode,m.Observing() ? paper : colors[m.Side()]);
+		const auto* knockout = army.kills==1 ? "KO" : "KOs";
+		if (m.Observing()) std::snprintf(buf,sizeof buf,"%s",DebugMenu::rates[debug.speed].label);
+		else if (DebugAllowed()) std::snprintf(buf,sizeof buf,"%d/%d   /   %s",army.strength,Mission::teamSize,DebugMenu::rates[debug.speed].label);
+		else std::snprintf(buf,sizeof buf,"%d/%d    %d %s",army.strength,Mission::teamSize,army.kills,knockout);
+		fitted(width-cap/2,27,cap-10,buf,paper);
 	}
-	const auto* mode = m.Observing() ? "Spectator" : !m.Strategic() ? "Direct" : DebugAllowed() ? "F6 Debug" : "Command";
-	const auto* seat = commander ? "Commander" : localRole==Role::Soldier ? "Soldier" : teams[m.Side()];
-	fitted(width-cap/2,6,cap-10,multiplayer.Online() ? seat : mode,m.Observing() ? paper : colors[m.Side()]);
-	const auto* knockout = army.kills==1 ? "KO" : "KOs";
-	if (m.Observing()) std::snprintf(buf,sizeof buf,"%s",DebugMenu::rates[debug.speed].label);
-	else if (DebugAllowed()) std::snprintf(buf,sizeof buf,"%d/%d   /   %s",army.strength,Mission::teamSize,DebugMenu::rates[debug.speed].label);
-	else std::snprintf(buf,sizeof buf,"%d/%d   /   %d %s",army.strength,Mission::teamSize,army.kills,knockout);
-	fitted(width-cap/2,29,cap-10,buf,paper);
 	DrawSupplies();
 	if (!m.Observing() && army.sargeWait>0 && m.noticeTime<=0 && m.phase==Phase::Live)
 	{
@@ -1354,7 +1446,7 @@ void Game::DrawPanel(const DrawContext& context)
 		skin.Panel(s,{0,536,debug.open ? width : tray,104});
 		title(tray/2,548,m.Observing() ? (m.armies.size()>4 ?
 			"F1 - F4  first four   /   Shift + F1 - F4  next four" : "AI controls all teams   /   F keys to join") : "HQ destroyed   /   Spectating",gold);
-		text(tray/2,596,"Right drag to pan   /   Middle drag to orbit   /   Wheel to zoom");
+		text(tray/2,596,platform::mobile ? "Drag to pan    /    Pinch to zoom" : "Right drag to pan   /   Middle drag to orbit   /   Wheel to zoom");
 	}
 	if (DebugAllowed() && debug.open && m.phase==Phase::Live)
 	{
@@ -1482,7 +1574,7 @@ void Game::DrawProduction(const ProductionMenu& menu)
 {
 	const auto& army = mission.armies[mission.Side()];
 	const float screen = Width(), width = screen-chartSpace, scale = label.scale;
-	const int hover = menu.Pick(mouse,screen);
+	const int hover = platform::mobile ? -1 : menu.Pick(mouse,screen);
 	const auto rect = [&](float x,float y,float w,float h,Color color) {
 		renderer.fill_rect({x*scale,y*scale,w*scale,h*scale},color);
 	};
@@ -1506,6 +1598,8 @@ void Game::DrawProduction(const ProductionMenu& menu)
 			std::snprintf(buf,sizeof buf,"%s   %d P   %d E   %ds   /   %s   /   %u queued",
 				order.Name(),order.Cost(),order.Energy(),order.Seconds(),detail,card.queued);
 	}
+	else if (platform::mobile)
+		std::snprintf(buf,sizeof buf,"%u queued    /    Tap to produce    /    Hold to cancel or set rally",menu.queued);
 	else if (groundOrder==Action::AttackMove)
 		std::snprintf(buf,sizeof buf,"Attack rally   /   Right click ground   /   Esc to cancel");
 	else if (factories.size()==1)
@@ -1636,12 +1730,12 @@ void Game::DrawConstruction(int hovered)
 		if (!card.type && card.action!=repairButton)
 		{
 			skin.Plate(s,{x,y,w,h},hovered==i);
-			middle(x+w/2,y+21,card.label,hovered==i ? ink : lime);
+			middle(x+w/2,y+21,platform::mobile ? "Drive" : card.label,hovered==i ? ink : lime);
 			continue;
 		}
 		const float center = x+w/2;
 		bool active = repair==RepairMode::On, blocked = false;
-		const auto* caption = active ? "F Auto" : repair==RepairMode::Mixed ? "F Mixed" : "F Off";
+		std::string_view caption = active ? "F Auto" : repair==RepairMode::Mixed ? "F Mixed" : "F Off";
 		int icon = 21;
 		const simplegl::Texture* image = nullptr;
 		if (card.type)
@@ -1655,11 +1749,13 @@ void Game::DrawConstruction(int hovered)
 			if (const auto& custom = constructionIcons[unsigned(type)]) image = &custom.texture();
 		}
 		skin.Portrait(s,icon,{center-23,y,46,46},hovered==i || active,blocked,image);
+		if (platform::mobile) caption.remove_prefix(caption.starts_with("Ctrl ") ? 7 : 2);
 		const float span = small.Width(caption);
 		renderer.fill_rect({(center-span/2-3)*s,(y+43)*s,(span+6)*s,18*s},ink);
 		small.draw(renderer,caption,{center-span/2,y+43},hovered==i ? gold : active ? lime : blocked ? amber : paper);
 	}
 	skin.Portrait(s,24,{10,567,63,63});
+	if (platform::mobile) return;
 	const auto center = (width-chartSpace-104)/2;
 	middle(center,572,"Bulldozer",gold);
 	middle(center,600,repair==RepairMode::On ? "F   Auto repair on" :

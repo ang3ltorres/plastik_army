@@ -1466,3 +1466,32 @@ the default ENet timeout. With the temporary loading grace both devices
 entered play. Also exercised the full activity, touch input and disconnect.
 The baseline passed 207 Linux scenarios, five LAN exercises, save resumption,
 eight simplegl tests and the standalone simplegl WebAssembly build.
+
+## 2026-12-29 · Shared menus and mobile controls
+
+Kept the yard art and stencil title. Flat controls use Barlow Condensed
+SemiBold and share their geometry with input handling. The setup screen
+makes room for eight armies and a separate eight-seat roster. The HUD
+shows contextual actions, compact status and touch controls for squads,
+placement, possession and fighting. Touch players see placement
+gestures where the desktop shows construction shortcuts.
+
+Android tests uncovered two separate idle problems. SDL was generating a
+poll sentinel that kept waking its own lifecycle queue. With simplegl
+`4613978` the paused SDL thread slept, with no CPU ticks in the measured
+interval. Recreating the surface could still leave it black until another
+touch. Presenting once more on restore or a change in pixel size fixed
+the title, strategy view, first-person pause and an already paused game.
+Changing display density in a running emulator kept the same process.
+
+Linux passed all 207 scenarios, five LAN exercises, the eight-seat
+save/resume test and the eight simplegl tests. Chrome passed eleven maps,
+possession, resize, persistent saves and a two-seat browser match.
+A Linux host and Android ARM64 and x86-64 guests played together. The
+host and ARM64 guest recorded the same winner, time (9:46) and results.
+A second run with the lifecycle fixes included movement, shooting and a
+return to command before both clients disconnected at tick 5,553.
+Both emulators saved and restored a solo match. The phone test verified
+a USB installation and update on Android 13 ARM64 by checking the installed
+APK against the signed package. On-device gameplay and physical Wi-Fi
+performance remain separate checks.

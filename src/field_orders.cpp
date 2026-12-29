@@ -1,4 +1,5 @@
 #include "game.hpp"
+#include "platform.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -202,11 +203,10 @@ void Game::DrawFieldOrders(const DrawContext& context)
 		rect(x-3,317,6,6,panel);
 		rect(x-1,319,2,2,gold);
 	}
-	if (mission.Local().buttons & Player::Aim) return;
+	if (platform::mobile || !count || (mission.Local().buttons & Player::Aim)) return;
 	char text[64];
-	if (count) std::snprintf(text,sizeof text,"Squad  %d    /    Alt 1-9",count);
-	else std::snprintf(text,sizeof text,"Alt 1-9   /   Recall squad");
-	rect(12,543-(count ? 22 : 0),218,count ? 44 : 22,panel);
-	small.draw(renderer,text,{20,count ? 523.f : 545.f},gold);
-	if (count) small.draw(renderer,"Q Follow   F Advance   H Hold",{20,544},paper);
+	std::snprintf(text,sizeof text,"Squad %d    /    Q follow    F advance    H hold",count);
+	const float w = small.Width(text)+22;
+	rect(12,522,w,30,panel);
+	small.draw(renderer,text,{23,526},paper);
 }

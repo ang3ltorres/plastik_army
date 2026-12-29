@@ -3,14 +3,17 @@
 ## Start here
 
 Use both `feat/android` checkouts and run the [Android checks](TESTING.md#android).
-Keep testing on a physical ARM64 phone paired with a Linux desktop, especially
-touch gestures, notches, sustained frame pacing and app backgrounding.
+The signed update was installed and verified on an Android 13 ARM64 phone.
+The gameplay checks used emulators. Next play a physical phone against a Linux
+desktop over Wi-Fi in both hosting directions. Test touch gestures, display
+cutouts, sustained frame pacing and switching apps during a solo match.
+Keep the local signing key for upgrades. See [the USB update command](../README.md#play-on-android).
 
 For the browser target, use these same checkouts and follow [the browser checks](TESTING.md#webassembly). Rebuild with `cmake --build build --target wasm`. Repeat `tools/check_web.cjs` after changing loading, input, saves, rendering or networking. The local runs used Chrome with software WebGL 2 and a loopback relay. Next test two physical machines on a trusted LAN with hardware rendering, high-DPI scaling and mouse capture, then compare frame pacing on Test Range. Include a slow connection in the side-by-side check of the desktop and browser loading screens. Use `?mute` for game tests.
 
 On a physical LAN, test the team marker in mixed resolutions on a slope and while flying. Check that the commander can mark with Ctrl+G if the desktop intercepts Alt-click. Check the soldier’s turn cue and confirm the opposing team sees no marker.
 
-Use the matching game branch and simplegl `03550d7` or newer. Run `savebrowser`, `snapshot` and `tools/check_resume.py` in the [testing guide](TESTING.md#lan). Verify the host file picker, roster changes, new launch and host quick save across two physical machines. Try a busy eight-army Doubles save with an old player driving and a guest assigned to another army. Compare the same saved state across peers. A fresh physics solver can settle debris slightly differently from the original uninterrupted battle.
+Use the matching game branch and simplegl `4613978` or newer. Run `savebrowser`, `snapshot` and `tools/check_resume.py` in the [testing guide](TESTING.md#lan). Verify the host file picker, roster changes, new launch and host quick save across two physical machines. Try a busy eight-army Doubles save with an old player driving and a guest assigned to another army. Compare the same saved state across peers. A fresh physics solver can settle debris slightly differently from the original uninterrupted battle.
 
 For HUD work, see the [testing guide](TESTING.md). Verify the right-side map, construction portraits and command tray on physical high-DPI displays. Software-rendered checks cover 4:3, 3:2 and 16:9.
 
@@ -24,7 +27,7 @@ Read the [field command report](SHIFT_REPORT.md) for the earlier controls and pa
 
 Prioritize a Test Range comparison of losses en route against losses after contact. Start with the [siege seeds](DEVELOPMENT_LOG.md#2026-12-28--siege-crews-and-assault-objectives) and record escort size, mortar ammo and the time from reaching 65 m to the first HQ hit. Check whether an arriving wave can still see the target. Keep the 25-minute test cutoff separate from match rules. Wide flanks, chasing reserves and an extra mortar failed to increase finishes on those seeds.
 
-Use matching revisions of Plastik Army and simplegl. The current game requires simplegl `03550d7` or newer. Check status, recent history, the project instructions and the last [development log](DEVELOPMENT_LOG.md) entries in both working trees. Use Git LFS for binary media. Run `git lfs pull` before building a checkout that contains asset pointers. Keep the offline extraction tree and the old fixture branches private.
+Use matching revisions of Plastik Army and simplegl. The current game requires simplegl `4613978` or newer. Check status, recent history, the project instructions and the last [development log](DEVELOPMENT_LOG.md) entries in both working trees. Use Git LFS for binary media. Run `git lfs pull` before building a checkout that contains asset pointers. Keep the offline extraction tree and the old fixture branches private.
 
 1. Follow [the muted GCC build instructions](TESTING.md) and use the [updated runtime models and maps](TESTING.md#local-prototype-media). Use the eleven infantry GLBs with 26 melee clips and the four new `rts_melee_*.wav` files along with the three HQ variants and typed layouts. `python3 tools/check_economy.py` compares the compiled game to the private PC configuration. Check the [order and price guide](ECONOMY.md) before changing balance.
 2. On Hose try a solo match on Normal. Start with a bulldozer, finish a barracks, upgrade HQ, build a garage and upgrade HQ again. Scout both fords. Watch a truck switch between an energy lamp and a water gun mid-load. Compare the ramp choice with and without a wall. Test the visibility of last-known resource pins when the scout leaves.

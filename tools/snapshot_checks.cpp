@@ -1,4 +1,5 @@
 #include "game.hpp"
+#include "lobby_layout.hpp"
 #include "plastik.hpp"
 
 #include <SDL3/SDL.h>
@@ -85,19 +86,19 @@ static void ExerciseBrowser(GameSession& session)
 	using Mode = SaveBrowser::Mode;
 	auto& browser = session.browser;
 	const auto menu = [&](const SDL_Event& event) { assert(session.MenuEvent(event)); };
-	menu(Click(session,0,480));
+	menu(Click(session,-275,417));
 	assert(browser.mode==Mode::Load && !browser.rows[0].present);
 	menu(Key(SDL_SCANCODE_RETURN));
 	assert(browser.Visible() && !session.launch);
 	menu(Key(SDL_SCANCODE_ESCAPE));
 	assert(!browser.Visible());
-	menu(Click(session,0,200));
+	menu(Click(session,-275,285));
 	assert(session.page==GameSession::Page::Briefing);
 	session.SelectMap(Battlefield::Doubles);
 	session.multiplayer.seed = 733;
 	for (unsigned side=0;side<8;++side)
 	{
-		menu(Click(session,-115+75.f*float(side),392));
+		menu(Click(session,-115+75.f*float(side),LobbyRows(8,false).seats+22));
 		assert(unsigned(session.startingTeam)==side);
 	}
 	menu(Click(session,250,588));
@@ -146,10 +147,10 @@ static void ExerciseBrowser(GameSession& session)
 	session.Show(GameSession::Page::Main);
 	assert(SDL_SetWindowSize(session.window,1344,756));
 	SDL_SyncWindow(session.window);
-	menu(Click(session,0,270));
+	menu(Click(session,-275,351));
 	assert(session.page==GameSession::Page::Network);
 	session.port = 0;
-	menu(Click(session,0,480));
+	menu(Click(session,-275,417));
 	assert(browser.mode==Mode::Host);
 	session.DrawMenu();
 	menu(Click(session,-100,464));

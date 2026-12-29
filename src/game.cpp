@@ -21,8 +21,8 @@ GameSession::GameSession(const MultiplayerOptions& options, bool muted, bool san
 	window(SDL_GetWindowFromID(renderer.window_id())),
 	assets(platform::AssetRoot()),
 	skin(renderer,assets.menu),
-	label{assets.fonts,19,1,{},{}},
-	heading{assets.fonts,28,1,{},{}}, save(sandbox && !multiplayer.Online())
+	label{assets.fonts,20},
+	heading{assets.fonts,29}, wordmark{assets.fonts,86,"army_rust.ttf"}, save(sandbox && !multiplayer.Online())
 {
 	if (platform::mobile) SDL_SetWindowFullscreen(window,true);
 	if (multiplayer.Online()) page = Page::Briefing;
@@ -34,7 +34,7 @@ Game::Game(GameSession& host) :
 	map(scene,host.assets,host.level,multiplayer.seed,host.LobbySettings()),
 	minimap(renderer,scene,map.yard),
 	mission(map,multiplayer.Online() ? Multiplayer::capacity : 1,host.LobbySettings(),multiplayer.connected,host.startingTeam,host.save.Snapshot()),
-	label(host.label), hud_font(host.heading), small{host.assets.fonts,15,1,{},{}}, window(host.window)
+	label(host.label), hud_font(host.heading), small{host.assets.fonts,16}, window(host.window)
 {
 	const auto beacon = host.assets.models+"marker.glb";
 	markerArrow = scene.create_mesh(simplegl::load_gltf(beacon.c_str(),{.root_node="Arrow"}));

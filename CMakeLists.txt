@@ -205,10 +205,10 @@ set(models
 list(TRANSFORM models PREPEND "models/")
 set(game_assets ${models}
     menu/if_background1.tga menu/if_interface_shell.tga menu/if_interfacealpha_shell.tga
-    menu/if_interface_game.tga menu/if_interfacealpha_game.tga menu/if_interface_bkgnd.tga menu/if_game_portraits.tga
-    menu/if_shell_bootcamp.tga menu/if_shell_multiplayer.tga menu/if_shell_quit.tga menu/if_cursors.tga
+    menu/if_interfacealpha_game.tga menu/if_game_portraits.tga
+    menu/if_cursors.tga
     ${map_assets}
-    fonts/army_rust.ttf fonts/comic.ttf
+    fonts/army_rust.ttf fonts/BarlowCondensed-SemiBold.ttf fonts/Barlow-OFL.txt
     music/attack.flac sound/sfx_gunshot.wav sound/sfx_019.wav)
 foreach(sound melee_swing melee_thud melee_clack melee_knock
     largebuilding_death smallbuilding_death dumdum_explosion

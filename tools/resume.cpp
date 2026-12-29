@@ -1,6 +1,7 @@
 // Create a solo file, play from it via ENet, host that LAN save again
 // with a different roster and continue the result in single player.
 #include "game.hpp"
+#include "lobby_layout.hpp"
 #include "plastik.hpp"
 
 #include <SDL3/SDL.h>
@@ -93,11 +94,12 @@ static void SetUp(GameSession& s, unsigned count, bool again)
 
 	// Lock the map, banks, actual starting pads and vacant base. Change
 	// the last row, eighth human seat and commander via the real hit boxes.
+	const LobbyRows rows(8,true);
 	const auto setup = s.setup;
 	s.SelectMap(Battlefield::Hill);
 	s.SetupClick(-201,345,1);
 	s.SetupClick(85,98,1);
-	s.SetupClick(290,238,1);
+	s.SetupClick(290,rows.ArmyY(5)+10,1);
 	assert(s.setup==setup && s.level==Battlefield::Doubles);
 	s.setup.teams.fill(7);
 	s.setup.teams[0] = again ? 7 : 2;
@@ -107,18 +109,18 @@ static void SetUp(GameSession& s, unsigned count, bool again)
 	if (count==8)
 	{
 		s.setup.teams[7] = 4;
-		s.SetupClick(220,489,1);
+		s.SetupClick(220,rows.SeatY(7)+15,1);
 		assert(s.setup.teams[7]==6); // Skip vacant slot 5.
 	}
 	s.setup.commanders[s.setup.teams[0]] = 0;
-	s.SetupClick(67,402,1);
+	s.SetupClick(67,rows.SeatY(1)+15,1);
 	assert(s.setup.Leader(s.setup.teams[0],lan.connected)==1);
-	s.SetupClick(-79,299,1);
+	s.SetupClick(-79,rows.ArmyY(7)+10,1);
 	assert(s.colorPicker==7);
 	s.SetupClick(-143,396,1);
 	assert(s.setup.colors[7]==8);
 	s.setup.bots[4] = 2;
-	s.SetupClick(280,214,1);
+	s.SetupClick(280,rows.ArmyY(4)+10,1);
 	assert(s.setup.bots[4]==3);
 	assert(s.save.pending->info.Allows(s.LobbySettings(),lan.connected));
 	s.StartMatch();

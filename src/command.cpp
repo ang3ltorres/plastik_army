@@ -320,6 +320,17 @@ void Game::ToggleControl(int index)
 		if (index < 0)
 			for (int i = First(); i < First()+Mission::teamSize; ++i)
 				if (m.roster[unsigned(i)].selected && m.roster[unsigned(i)].Alive()) { index = i; break; }
+		// An empty selection used to submit an invalid index. Default to Sarge
+		// or the first available unit, without displacing another human.
+		if (index<0)
+		{
+			for (int i=First();i<First()+Mission::teamSize;++i)
+			{
+				const auto& unit = m.roster[unsigned(i)];
+				if (unit.Alive() && !unit.pilot && unit.soldier->facility<0) { index = i; break; }
+			}
+			if (index<0) { m.Notify("No unit available"); return; }
+		}
 		Submit({Action::Take,index});
 	}
 	else Submit({Action::Release});
@@ -616,18 +627,18 @@ std::span<const Game::TacticalCard> Game::Tactics() const
 	// Drawing and picking share the cards. Static defenses and support
 	// buildings have different orders from mobile squads.
 	static constexpr TacticalCard squad[]{
-		{Tactic::Advance,"F   Attack move","Right click"},
-		{Tactic::Patrol,"P   Patrol","Right click"},
-		{Tactic::Hold,"H   Hold","Stand ground"},
-		{Tactic::Possess,"Tab   Possess","Double click"},
-		{Tactic::Builders,"7   Builders","Train at HQ"}
+		{Tactic::Advance,"Attack move","F"},
+		{Tactic::Patrol,"Patrol","P"},
+		{Tactic::Hold,"Hold","H"},
+		{Tactic::Possess,"Possess","Tab"},
+		{Tactic::Builders,"Builders","7"}
 	};
 	static constexpr TacticalCard gun[]{
-		{Tactic::Hold,"H   Auto fire","Clear focus"}, squad[3], squad[4]
+		{Tactic::Hold,"Auto fire","H"}, squad[3], squad[4]
 	};
 	static constexpr TacticalCard support[]{
-		{Tactic::Army,"Q   Army","Select units"},
-		{Tactic::Trucks,"8   Trucks","Select haulers"}, squad[4]
+		{Tactic::Army,"Army","Q"},
+		{Tactic::Trucks,"Trucks","8"}, squad[4]
 	};
 	if (!selectedBuilding) return squad;
 	if (Defense(mission.buildings[*selectedBuilding].type)) return gun;
@@ -1163,7 +1174,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 					wallStart.reset();
 					return true;
 				}
-				const bool append = mods & SDL_KMOD_SHIFT;
+				const bool append = touch.queue || (mods & SDL_KMOD_SHIFT);
 				// Reconstruct the route on the authoritative tick. Another
 				// player may already have paid for an endpoint by then.
 				if (delta==Vec3{})
@@ -1235,7 +1246,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 	if (click && event.button.button==SDL_BUTTON_LEFT && Contains(MeltButton(),mouse) && SelectedMelt())
 	{
 		if (event.button.clicks>=2) RequestMelt();
-		else m.Notify("Double click to melt   /   Shift + Delete");
+		else m.Notify("Select again to melt");
 		return true;
 	}
 	if (activate && mouse.y>=536 && mouse.y<565) return true;
@@ -1315,7 +1326,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 				m.Notify(reason ? reason : "No open position for a bulldozer");
 				return true;
 			}
-			const bool append = mods & SDL_KMOD_SHIFT;
+			const bool append = touch.queue || (mods & SDL_KMOD_SHIFT);
 			Submit({append ? Action::QueueBuild : Action::Build,int(type),int(rotation),0,point.x,point.z});
 			if (append) return true;
 		}

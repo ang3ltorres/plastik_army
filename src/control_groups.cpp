@@ -1,4 +1,5 @@
 #include "game.hpp"
+#include "platform.hpp"
 
 #include <SDL3/SDL_timer.h>
 #include <algorithm>
@@ -80,19 +81,20 @@ void Game::GroupShortcut(unsigned key, SDL_Keymod mods, bool right)
 }
 
 // Nine buttons share the minimap's width and logical pixel grid.
-static constexpr float top = Minimap::top-84;
-static constexpr float column = (Minimap::size+10)/3, row = 24;
+static constexpr float column = (Minimap::size+10)/3;
+static const float row = platform::mobile ? 49.f : 24.f;
+static const float top = Minimap::top-3*row-(platform::mobile ? 68.f : 12.f);
 
 bool Game::ShowGroups() const
 {
-	return ChartVisible() && mission.PlayerRole(mission.localSlot)!=Role::Soldier && placement==Placement::None && !dragging && !flight.Active() &&
+	return !debug.open && ChartVisible() && mission.PlayerRole(mission.localSlot)!=Role::Soldier && placement==Placement::None && !dragging && !flight.Active() &&
 		targetingCall<0 && mission.Strategic() && !mission.Observing() && !mission.armies[mission.Side()].eliminated;
 }
 
 unsigned Game::GroupAt(Vec2 p) const
 {
 	const float left = minimap.Left()-4;
-	if (p.x<left || p.x>=left+3*column-2 || p.y<top || p.y>=top+3*row-2 || !ShowGroups()) return 0;
+	if ((platform::mobile && !touch.squads) || p.x<left || p.x>=left+3*column-2 || p.y<top || p.y>=top+3*row-2 || !ShowGroups()) return 0;
 	return 1+unsigned((p.x-left)/column)+3*unsigned((p.y-top)/row);
 }
 
@@ -102,7 +104,7 @@ void Game::DrawGroups()
 	const auto color = hudTeams[side];
 	const auto manual = mission.savedGroups[side];
 	const float left = minimap.Left()-4;
-	const auto hover = GroupAt(mouse);
+	const auto hover = platform::mobile ? 0u : GroupAt(mouse);
 	constexpr Color ink{31,34,22}, gold{255,197,80}, paper{248,242,211}, dim{142,160,165};
 	const auto scale = label.scale;
 	const auto rect = [&](float x, float y, float w, float h, Color tint) {
@@ -120,6 +122,8 @@ void Game::DrawGroups()
 			tally.selected += u.selected;
 		}
 	}
+	const auto& font = platform::mobile ? label : small;
+	const float offset = (row-2-font.line_height())/2;
 	char text[96];
 	for (unsigned key=1;key<=9;++key)
 	{
@@ -127,18 +131,18 @@ void Game::DrawGroups()
 		const auto [count,selected] = groups[unsigned(std::countr_zero(bit))];
 		const float x = left+column*float((key-1)%3), y = top+row*float((key-1)/3);
 		const bool active = count && count==selected;
-		rect(x,y,column-2,row-2,hover==key ? Color{105,99,56} : count ? Color{60,66,43} : ink);
+		rect(x,y,column-2,row-2,hover==key ? Color{105,99,56} : count ? HudSkin::tile : ink);
 		rect(x,y,18,row-2,active ? color : Color{23,25,13});
 		text[0] = char('0'+key);
 		text[1] = 0;
-		small.draw(renderer,text,{x+9-small.Width(text)/2,y+2},active ? ink : manual & bit ? gold : count ? color : dim);
+		font.draw(renderer,text,{x+9-font.Width(text)/2,y+offset},active ? ink : manual & bit ? gold : count ? color : dim);
 		if (count) std::snprintf(text,sizeof text,"%d",count);
 		else std::snprintf(text,sizeof text,"-");
-		small.draw(renderer,text,{x+35-small.Width(text)/2,y+2},count ? paper : dim);
+		font.draw(renderer,text,{x+35-font.Width(text)/2,y+offset},count ? paper : dim);
 		if (selected) rect(x+18,y+row-4,(column-20)*float(selected)/float(count),2,color);
 		if (manual & bit) rect(x,y,18,2,gold);
 	}
-	if (!hover) return;
+	if (!hover || platform::mobile) return;
 	constexpr const char* names[]{"Starting pair","Infantry","Tanks","Light armor","Helicopters","Planes","Builders","Trucks","Medics"};
 	const bool saved = manual & GroupBit(hover);
 	std::snprintf(text,sizeof text,"%u   %s   /   Shift to add   /   Right click to center",hover,saved ? "Saved squad" : names[hover-1]);

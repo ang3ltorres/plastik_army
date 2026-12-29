@@ -1,4 +1,5 @@
 #include "game.hpp"
+#include "platform.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -202,7 +203,7 @@ void Game::DrawSupplies()
 	if (!m.Observing() && !m.armies[m.Side()].eliminated)
 	{
 		const auto& kits = m.armies[m.Side()].supplies;
-		float y = 63;
+		float y = platform::mobile ? 130.f : 63.f;
 		const auto timer = [&](Kit kind, int until) {
 			if (until<=m.ticks) return;
 			const auto& info = Spec(kind);

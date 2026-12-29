@@ -1,4 +1,5 @@
 #include "game.hpp"
+#include "platform.hpp"
 
 #include <SDL3/SDL.h>
 #include <algorithm>
@@ -154,14 +155,13 @@ void Debrief::Draw(Game& game) const
 	if (m.armies.size()<8) text(small,0,276,"HQ shows time of loss   /   Resources delivered to depots   /   Recycled from wreckage",muted);
 
 	static constexpr const char* plots[]{"1   Army size","2   PLASTIK bank","3   Energy bank"};
-	const auto first = game.multiplayer.Client() ? "Enter   /   Disconnect" :
-		game.multiplayer.Online() ? "Enter   /   Multiplayer" : "Enter   /   Rematch";
-	const char* buttons[]{first,"Esc   /   Choose map","Exit"};
+	const auto first = game.multiplayer.Client() ? "Disconnect" : game.multiplayer.Online() ? "Multiplayer" : "Rematch";
+	const char* buttons[]{first,"Choose map","Exit"};
 	for (unsigned i=0;i<3;++i)
 	{
 		const float center = (float(i)-1)*column;
 		rect(center-column/2+3,tabs,column-6,33,i==metric ? gold : tile);
-		text(label,center,tabs+5,plots[i],i==metric ? ink : paper);
+		text(label,center,tabs+5,plots[i]+(platform::mobile ? 4 : 0),i==metric ? ink : paper);
 		rect(center-column/2+3,actions,column-6,45,i ? tile : hudTeams[0]);
 		text(label,center,actions+11,buttons[i],i==0 ? ink : i==1 ? paper : Color{255,145,100});
 	}
