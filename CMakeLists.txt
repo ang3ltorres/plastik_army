@@ -57,6 +57,7 @@ target_sources(plastik_army PRIVATE
     src/save/actors.cpp
     src/save/structures.cpp
     src/save/battle.cpp
+    src/menu/briefing.cpp
     src/menu/events.cpp
     src/menu/pause.cpp
     src/menu/session.cpp
