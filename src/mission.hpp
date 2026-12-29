@@ -697,6 +697,8 @@ struct Mission
 		std::span<const Candidate> For(const Mission& mission, int team);
 	};
 	void Act(int index, Targets& targets);
+	void AdvanceOrder(int index, Order& order, simplegl::Vec3 feet);
+	void FollowOrder(int index, Order& order, simplegl::Vec3 feet, float distance, bool engaged);
 	// Collect contacts once for simultaneous damage and local hit effects.
 	struct Blow
 	{

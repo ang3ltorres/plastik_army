@@ -26,6 +26,7 @@ set(mission_sources
     src/mission/decisions.cpp
     src/mission/defenses.cpp
     src/mission/factories.cpp
+    src/mission/movement.cpp
     src/mission/possession.cpp
     src/mission/roster.cpp
     src/mission/setup.cpp
