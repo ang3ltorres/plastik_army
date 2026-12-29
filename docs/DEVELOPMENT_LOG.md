@@ -1427,3 +1427,13 @@ Added one persistent team marker per army. In command view use Alt-click or Ctrl
 Created the two-part GLB with the Test Range mesh writer. A close-range first-person capture caught the terrain ring painting over the rifle. Moved the indicator before the weapon pass and checked the corrected view, a slope, overhead fog and the turn cue under Xvfb. The cached ring follows terrain and the billboard moves through 60 to 120 logical pixels at normal framing.
 
 Built Debug and Release with GCC. Passed marker, roles, signals, minimap, controls, fogdraw, savegame, savequeue and snapshot. All five muted LAN exercises passed on loopback, including a remote commander and seven soldiers. A marked Doubles save went from solo to four participants to eight and back to solo, with team visibility checked after reassigning seats. Physical LAN and hardware GPU testing remain open.
+
+## 2026-12-28 · Shared WebAssembly and Linux runtime
+
+Added an optional `wasm` target alongside the native GCC build. CMake selects platform files. The menu, lobby, launch, fixed-tick mission and drawing run through one `simplegl::Application`. Deployment and waiting for players yield between frames. Linux waits for events on idle screens. On the web the menu arrives first, the selected battlefield loads on demand and saves persist in IndexedDB. Browser players share a relay on the page's server. Linux players continue to use ENet.
+
+The Test Range minimap exposed a framebuffer sampling conflict in WebGL 2. The shared simplegl renderer now unbinds a texture before drawing to it and samples single-channel coverage in the shader. Streaming audio needed a larger WebAssembly stack. The simplegl probes exercised decoded and streaming sound with muted output. No game media changed.
+
+GCC Debug and Release built. All 207 mission checks, five muted LAN scenarios and the solo to four-player to eight-player save cycle passed. A Linux window test exercised input, possession, pause, quick save and disconnect. Menu and pause used zero measured CPU ticks in two-second idle samples under Xvfb.
+
+Ran all eleven maps in Chrome with SwiftShader. Verified the initial menu fetches no 3D assets, possession locks the pointer, Tab returns to command, resize updates the canvas and a saved match resumes after a page reload. One test originally waited for 150 draws. A paused restore rendered the correct scene in 145, then went idle. The test now checks the saved map and resumes play before requiring more frames. Also verified recovery from a failed terrain request, a two-browser match, duplicate host and late-join rejection, and seven simulated guests exchanging full-sized packets with a host including slot reuse.

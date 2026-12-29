@@ -1,12 +1,12 @@
 # Plastik Army
 
-A Linux RTS/FPS prototype set in a miniature backyard. Lead an army in **Conquest** on [ten multiplayer maps or Test Range](docs/MAPS.md). Jump into a soldier or vehicle while your other orders keep running.
+An RTS/FPS prototype for Linux and WebAssembly set in a miniature backyard. Lead an army in **Conquest** on [ten multiplayer maps or Test Range](docs/MAPS.md). Jump into a soldier or vehicle while your other orders keep running.
 
 Open the [one-page command card](docs/COMMAND_CARD.html) in a browser to read or print the controls. See the [upgrade and price guide](docs/ECONOMY.md) and [how commanders plan a match](AI.md).
 
 ## Launch
 
-Clone both repositories into the same parent directory on Linux. Use GCC, CMake 3.24 or newer and Python 3. Install [Git LFS](https://git-lfs.com/) before cloning to download the game’s runtime assets. CMake stages the files beside the executable and generates Test Range, six toys and three briefing previews.
+Use matching checkouts in the same parent directory on Linux. This revision requires the simplegl application loop and platform backends from `a236ad8` or later. Use GCC, CMake 3.24 or newer and Python 3. Install [Git LFS](https://git-lfs.com/) before cloning to download the game’s runtime assets. CMake stages the files beside the executable and generates Test Range, six toys and the briefing previews.
 
 ```sh
 git lfs install
@@ -33,6 +33,21 @@ cmake --build build --parallel 8 --target plastik_army
 ```
 
 Use `-DSIMPLEGL_SOURCE_DIR=/path/to/simplegl` for a different library checkout or `-DPLASTIK_ASSET_DIR=/path/to/assets` for a separate asset pack. The [media notes](docs/TESTING.md#local-prototype-media) describe the sources and optional conversion tools. Third-party models, textures, fonts and audio retain their own licensing terms.
+
+### Play in a browser
+
+With the [Emscripten SDK](https://emscripten.org/docs/getting_started/downloads.html) installed, run these commands from the configured game checkout.
+
+```sh
+cmake --build build --target wasm
+python3 ../simplegl/tools/serve_web.py build/wasm/web
+```
+
+Open [Plastik Army](http://127.0.0.1:8000/) or the [muted test version](http://127.0.0.1:8000/?mute). Choose a battlefield and press Start to download it. Use `?mute&debug` for the solo sandbox. Keep the same browser profile and origin to retain local saves.
+
+The local server requires Python 3.10+ and `websockets` 15. For a browser LAN match, bind the server to its LAN address with `--bind`, open that address on each device and select the same web room number. One player creates the lobby. Everyone else joins before the host presses Start. Browser rooms and Linux ENet lobbies are separate. See [browser testing](docs/TESTING.md#webassembly) for a singleplayer-only server and the automated checks.
+
+### Controls
 
 For a guided opening, turn on **Boot camp tips** in the solo briefing or press **F12** during play. Gold corners point out the next building, production card or map location. You keep control of your army throughout.
 

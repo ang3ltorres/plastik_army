@@ -1,6 +1,8 @@
-# Linux development and validation
+# Development and validation
 
-Use GCC, CMake 3.24 or newer and Unix Makefiles. Put simplegl `b61dff9` or newer next to the game or set `-DSIMPLEGL_SOURCE_DIR=/path/to/simplegl`. The game asks simplegl for rendering, physics, networking, audio, LZ4 block compression and text. That project handles its dependencies through CMake. Install [Git LFS](https://git-lfs.com/) and run `git lfs install` before cloning. If LFS downloads were skipped, run `git lfs pull` in the game checkout before configuring. Use `git lfs fsck` to verify the local media. To use a different asset pack, configure with `-DPLASTIK_ASSET_DIR=/absolute/path/to/assets`.
+## Linux
+
+Use GCC, CMake 3.24 or newer and Unix Makefiles. Put simplegl `a236ad8` or newer next to the game or set `-DSIMPLEGL_SOURCE_DIR=/path/to/simplegl`. The game asks simplegl for rendering, physics, networking, audio, LZ4 block compression and text. That project handles its dependencies through CMake. Install [Git LFS](https://git-lfs.com/) and run `git lfs install` before cloning. If LFS downloads were skipped, run `git lfs pull` in the game checkout before configuring. Use `git lfs fsck` to verify the local media. To use a different asset pack, configure with `-DPLASTIK_ASSET_DIR=/absolute/path/to/assets`.
 
 ```sh
 cmake -S . -B build -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Debug \
@@ -10,6 +12,32 @@ cmake --build build --parallel 8 --target plastik_army
 ```
 
 Run muted while developing. Debug retains symbols and checks, with GCC `-Og` on frequently executed game and simplegl code and `-O2` for Jolt. Some local variables may be optimized out. The build stages changed inputs beside the executable. Rebuild after every source or asset change.
+
+## WebAssembly
+
+The native build exposes `wasm` as an optional target. It keeps the GCC cache and native objects intact. Install and activate the [Emscripten SDK](https://emscripten.org/docs/getting_started/downloads.html) once. On this machine `emcmake` is on the user PATH and the SDK is in `~/.local/opt/emsdk`. To select another installation, pass `-DEMCMAKE=/path/to/emcmake` when configuring the native build.
+
+```sh
+cmake -S . -B build -G "Unix Makefiles"
+cmake --build build --target wasm
+python3 ../simplegl/tools/serve_web.py build/wasm/web --bind 127.0.0.1 --port 8000
+```
+
+Use a recent desktop browser with WebGL 2, WebAssembly SIMD and exception handling, and IndexedDB. Open [the muted game](http://127.0.0.1:8000/?mute) over HTTP. The server uses Python 3.10+ and `websockets` 15. For solo play without the relay use `python3 -m http.server 8000 --bind 127.0.0.1 --directory build/wasm/web`. Serve only the contents of `build/wasm/web`. The WebAssembly MIME type is `application/wasm`. A file URL cannot load the runtime files.
+
+- The outer target builds Release with six jobs by default. Use `-DWASM_BUILD_JOBS=4` or `-DWASM_BUILD_TYPE=Debug` in the outer configure to change it. For a direct web-only configure use `emcmake cmake -S . -B build-web -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release` and `cmake --build build-web --parallel 6`. The web folder then lives under `build-web`.
+- Check that the initial requests include menu art, fonts and previews. Click Start and confirm only the chosen terrain GLB and resource layout arrive with shared models. `?mute` skips the audio files. If a map request fails, restore the file and retry Start. Use `?mute&debug` for debug games.
+- Press C to possess Sarge, click the canvas if necessary for pointer lock, walk and fire, then Tab to return. Resize the window and inspect the minimap and HUD. Use F9, reload the page, then F10. A restored solo game starts paused. Browser storage is local to the site and profile. Clearing site data also clears saves.
+- Open two windows from the same server. On Multiplayer, use the arrows to choose the same room. Create the game on one, join from the other, then start. Room numbers are distinct from the HTTP port. On a trusted LAN, change `--bind` to the machine's LAN address. The relay has no authentication. A browser cannot join a native UDP lobby. Keep host tabs visible, because background browsers can throttle simulation callbacks.
+
+For an automated muted run, leave the relay running and use the following commands in a second shell. The optional test driver is isolated under `build`. Set `CHROME` to another Chromium executable if necessary.
+
+```sh
+npm install --no-save --prefix build/web-check playwright-core@1.66.1
+NODE_PATH="$PWD/build/web-check/node_modules" node tools/check_web.cjs http://127.0.0.1:8000/
+```
+
+The driver starts fresh profiles, counts real WebGL mesh draws, checks every map, exercises pointer lock, resize and persistent saves, and plays a two-seat room. It uses software rendering. The full native LAN and simulation checks below still apply.
 
 ## CPU and GPU stress tests
 
