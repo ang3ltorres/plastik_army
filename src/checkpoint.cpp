@@ -4,6 +4,8 @@
 #include <SDL3/SDL.h>
 #include <bit>
 #include <cstdio>
+#include <filesystem>
+#include <algorithm>
 #include <unistd.h>
 
 static_assert(std::endian::native==std::endian::little && std::has_unique_object_representations_v<SaveInfo>);
@@ -24,6 +26,16 @@ bool SaveInfo::Valid(bool sandbox) const
 			(setup.starts[i]!=MatchSetup::random && setup.starts[i]!=pads[i])) return false;
 		used |= 1u<<pads[i];
 	}
+	return true;
+}
+
+bool SaveInfo::Allows(const MatchSetup& lobby, unsigned players) const
+{
+	if (!Valid(false) || !lobby.Valid(battlefields[level].Teams()) ||
+		lobby.Active(players)!=alive || lobby.plastik!=setup.plastik || lobby.energy!=setup.energy) return false;
+	for (unsigned side=0;side<battlefields[level].Teams();++side)
+		if (lobby.starts[side]!=pads[side] || Alive(side)==(lobby.bots[side]==MatchSetup::closed)) return false;
+	for (auto team : lobby.teams) if (!Alive(team)) return false;
 	return true;
 }
 
@@ -77,30 +89,43 @@ static bool Open(const std::string& path, bool debug, Checkpoint& save, bool hea
 		std::fread(save.packed.data(),1,h.size,file.get())==h.size && save.Verified();
 }
 
+std::string SaveSlot::FileName(unsigned slot) const
+{
+	if (slot>=count || path.empty()) return {};
+	if (!slot) return path;
+	const auto name = (debug ? "debug-" : "mission-")+std::to_string(slot)+".pasav";
+	return (std::filesystem::path(path).parent_path()/name).string();
+}
+
+std::optional<Checkpoint> SaveSlot::Get(unsigned slot, bool headerOnly) const
+{
+	Checkpoint data;
+	if (!Open(FileName(slot),debug,data,headerOnly)) return {};
+	return data;
+}
+
 void SaveSlot::Inspect()
 {
-	Checkpoint data;
-	description = Open(path,debug,data,true) ? data.info.Description() : std::string{};
+	const auto data = Get(0,true);
+	description = data ? data->info.Description() : std::string{};
 }
 
-bool SaveSlot::Read()
+bool SaveSlot::Read(unsigned slot)
 {
-	pending.reset();
-	Checkpoint data;
-	if (!Open(path,debug,data,false)) return false;
-	description = data.info.Description();
-	pending.emplace(std::move(data));
-	return true;
+	pending = Get(slot);
+	if (!slot && pending) description = pending->info.Description();
+	return pending.has_value();
 }
 
-bool SaveSlot::Write(Game& game)
+bool SaveSlot::Write(Game& game, unsigned slot)
 {
-	if (path.empty() || game.multiplayer.Client() || !game.multiplayer.started ||
+	const auto name = FileName(slot);
+	if (name.empty() || game.multiplayer.Client() || !game.multiplayer.started ||
 		game.restoring || game.mission.Finished() || game.DebugAllowed()!=debug) return false;
 	Checkpoint data;
 	if (!data.Capture(game)) return false;
 	// A failed or interrupted write must leave the previous slot usable.
-	auto temp = path+".XXXXXX";
+	auto temp = name+".XXXXXX";
 	const int fd = mkstemp(temp.data());
 	if (fd<0) return false;
 	auto* file = fdopen(fd,"wb");
@@ -108,19 +133,79 @@ bool SaveSlot::Write(Game& game)
 	const bool written = std::fwrite(&data.info,sizeof data.info,1,file)==1 &&
 		std::fwrite(data.packed.data(),1,data.packed.size(),file)==data.packed.size() &&
 		std::fflush(file)==0 && fsync(fd)==0;
-	if (std::fclose(file)!=0 || !written || std::rename(temp.c_str(),path.c_str())!=0)
+	if (std::fclose(file)!=0 || !written || std::rename(temp.c_str(),name.c_str())!=0)
 	{
 		std::remove(temp.c_str());
 		return false;
 	}
-	description = data.info.Description();
+	if (!slot) description = data.info.Description();
 	return true;
 }
 
-bool GameSession::LoadCheckpoint()
+// Changing a save is a lobby edit. Keep the socket and every joined seat.
+// The old file and its original directory stay untouched until Start.
+bool GameSession::HostCheckpoint(unsigned index)
+{
+	if (multiplayer.Client() || launch || (!multiplayer.Online() && page!=Page::Network)) return false;
+	auto data = save.Get(index);
+	if (!data || data->legacy || data->info.debug)
+	{
+		error = data && data->legacy ? "Load in solo and save again first" : "No compatible save";
+		return false;
+	}
+	if (!multiplayer.Online())
+	{
+		choice = 0;
+		Choose();
+		if (!multiplayer.Online()) return false;
+	}
+	if (!fresh) fresh = NewMatch{setup,level,difficulty,multiplayer.seed};
+	const auto& info = data->info;
+	level = Battlefield(info.level);
+	difficulty = Difficulty(info.difficulty);
+	multiplayer.seed = info.seed;
+	setup = info.setup;
+	setup.limit = std::max({2u,setup.limit,unsigned(std::popcount(multiplayer.connected))});
+	const unsigned sides = battlefields[info.level].Teams();
+	for (unsigned side=0;side<sides;++side)
+	{
+		setup.starts[side] = info.pads[side];
+		if (!info.Alive(side)) setup.bots[side] = MatchSetup::closed;
+		else if (setup.bots[side]==MatchSetup::closed) setup.bots[side] = MatchSetup::preset;
+	}
+	// Reuse surviving LAN seats. For a solo file offer each guest a
+	// different live army first. The host can freely regroup everyone.
+	unsigned next = info.startingTeam;
+	for (auto& side : setup.teams)
+	{
+		while (!info.Alive(next)) next = (next+1)%sides;
+		if (!info.lan || !info.Alive(side)) side = next;
+		next = (next+1)%sides;
+	}
+	save.pending = std::move(data);
+	mapPicker = colorPicker = -1;
+	error.clear();
+	return true;
+}
+
+void GameSession::FreshMatch()
+{
+	if (!fresh || !Rehosting() || multiplayer.Client() || launch) return;
+	setup = fresh->setup;
+	setup.limit = std::max(setup.limit,unsigned(std::popcount(multiplayer.connected)));
+	level = fresh->level;
+	difficulty = fresh->difficulty;
+	multiplayer.seed = fresh->seed;
+	save.pending.reset();
+	fresh.reset();
+	error.clear();
+	mapPicker = colorPicker = -1;
+}
+
+bool GameSession::LoadCheckpoint(unsigned index)
 {
 	if (multiplayer.Online()) return false;
-	if (!save.Read())
+	if (!save.Read(index))
 	{
 		error = "No compatible save";
 		return false;
@@ -130,19 +215,19 @@ bool GameSession::LoadCheckpoint()
 	return true;
 }
 
-bool Game::Save()
+bool Game::Save(unsigned index)
 {
 	if (multiplayer.Client() || mission.Finished() || restoring) return false;
-	const bool saved = session.save.Write(*this);
+	const bool saved = session.save.Write(*this,index);
 	saveNotice = saved ? "Mission saved" : "Unable to save";
 	mission.Notify(saveNotice);
 	return saved;
 }
 
-bool Game::Load()
+bool Game::Load(unsigned index)
 {
 	if (multiplayer.Online() || restoring) return false;
-	if (!session.LoadCheckpoint())
+	if (!session.LoadCheckpoint(index))
 	{
 		saveNotice = session.error;
 		mission.Notify(saveNotice);

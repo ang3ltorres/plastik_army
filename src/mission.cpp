@@ -275,6 +275,9 @@ void Mission::AssignSoldiers(bool opening)
 		// A commander without a replacement can keep managing the army.
 		// Do not pull them out of RTS when a factory finishes later.
 		else if (!soldier) player.redeployFrom.reset();
+		// A saved base can have fewer infantry than its new field players.
+		// Wait for a recruit without granting extra units or resources.
+		else if (opening) player.redeployFrom = map.Home(side);
 	}
 }
 

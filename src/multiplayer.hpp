@@ -71,12 +71,12 @@ struct Multiplayer
 	Mode mode;
 	std::unique_ptr<simplegl::NetworkHost> transport;
 	unsigned seed{}, connected = 1, through{}, loading{};
-	bool welcomed{}, started{}, hostLeft{};
+	bool welcomed{}, started{}, hostLeft{}, receiving{};
 	struct Peer
 	{
 		bool active{}, launched{};
 		std::size_t sent{};
-		unsigned requests{};
+		unsigned requests{}, delivered{};
 	};
 	std::array<Peer,capacity-1> peers{};
 	std::vector<Record> history;

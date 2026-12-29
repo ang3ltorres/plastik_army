@@ -1,6 +1,6 @@
 # Linux development and validation
 
-Use GCC, CMake 3.24 or newer and Unix Makefiles. Put simplegl `539979d` or newer next to the game or set `-DSIMPLEGL_SOURCE_DIR=/path/to/simplegl`. The game asks simplegl for rendering, physics, networking, audio and text. That project handles its dependencies through CMake. Install [Git LFS](https://git-lfs.com/) and run `git lfs install` before cloning. If LFS downloads were skipped, run `git lfs pull` in the game checkout before configuring. Use `git lfs fsck` to verify the local media. To use a different asset pack, configure with `-DPLASTIK_ASSET_DIR=/absolute/path/to/assets`.
+Use GCC, CMake 3.24 or newer and Unix Makefiles. Put simplegl `b61dff9` or newer next to the game or set `-DSIMPLEGL_SOURCE_DIR=/path/to/simplegl`. The game asks simplegl for rendering, physics, networking, audio, LZ4 block compression and text. That project handles its dependencies through CMake. Install [Git LFS](https://git-lfs.com/) and run `git lfs install` before cloning. If LFS downloads were skipped, run `git lfs pull` in the game checkout before configuring. Use `git lfs fsck` to verify the local media. To use a different asset pack, configure with `-DPLASTIK_ASSET_DIR=/absolute/path/to/assets`.
 
 ```sh
 cmake -S . -B build -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Debug \
@@ -308,6 +308,8 @@ xvfb-run -a sh -ec '
 For a seed-dependent failure, repeat a single check with e.g. `xvfb-run -a ./build/mission_check blindraid 2 123 --map hose`. The first number is the difficulty from 0 to 4. For `sight`, `intel`, `blindraid` and `fogdraw`, an explicit seed also shuffles team starts. With no seed these tests use the canonical layout. A hidden HQ changing from full health to 1 HP should have no effect until Green discovers it. Healing the HQ in fog should preserve the stale decision until the next visit. In `fogdraw`, an overhead close-up of an uncharted base must submit zero yard triangles and match the reference rendering exactly.
 
 ## LAN
+
+Use `xvfb-run -a python3 tools/check_resume.py` on the same build. Each process has its own disposable profile. A Doubles game starts with one inactive army. The host changes files with guests already present, reassigns human seats to former AI armies and swaps the commander. Four participants resume the solo save. The host takes a new save during play, eight participants resume that file, then a solo player continues again. Guests must have no file, every participant must report matching checksums and both resource ledgers must balance.
 
 For fullscreen movement, put the guest and host on one army. Leave the host in command, hold W on the guest across F11, strafe and switch back. Check for repeated poses and sudden double steps, including with different display refresh rates. Run `SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_mission.py lanmotion` for a repeatable synthetic timing test.
 

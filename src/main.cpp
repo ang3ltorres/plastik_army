@@ -29,7 +29,13 @@ int main(int argc, char** argv)
 		while (session.Menu())
 		{
 			Game game(session);
-			if (!game.Start(session.multiplayer.seed)) break;
+			if (!game.Start(session.multiplayer.seed))
+			{
+				if (!game.disconnect) break;
+				session.ResetLobby();
+				session.error = game.saveNotice;
+				continue;
+			}
 			if (session.save.pending && !game.Restore())
 			{
 				if (game.exitRequested) break;

@@ -63,6 +63,7 @@ bool Game::Start(unsigned seed)
 	std::fprintf(stderr,"LAN slot %u starting Conquest\n",mission.localSlot+1);
 	if (multiplayer.Client())
 	{
+		if (session.Rehosting() && !Restore()) { disconnect = true; return false; }
 		multiplayer.Submit({Action::Ready});
 		multiplayer.transport->flush();
 		return true;
@@ -71,7 +72,7 @@ bool Game::Start(unsigned seed)
 	// The roster is sealed. Give the invited clients time to load the map.
 	multiplayer.loading = multiplayer.connected & ~1u;
 	multiplayer.Publish(session);
-	const auto deadline = SDL_GetTicks()+15000;
+	const auto deadline = SDL_GetTicks()+(session.Rehosting() ? 45000 : 15000);
 	while (multiplayer.loading && SDL_GetTicks()<deadline)
 	{
 		multiplayer.Poll(session,&mission);
@@ -80,7 +81,18 @@ bool Game::Start(unsigned seed)
 			if (!session.MenuEvent(event)) return false;
 		if (multiplayer.loading) SDL_Delay(5);
 	}
+	// A timed-out participant must not begin partway through a transfer.
+	for (unsigned peer=0;peer<multiplayer.peers.size();++peer)
+	{
+		const auto bit = 2u<<peer;
+		if (!(multiplayer.loading&bit)) continue;
+		multiplayer.transport->disconnect(peer,1);
+		multiplayer.peers[peer] = {};
+		multiplayer.connected &= ~bit;
+	}
 	multiplayer.loading = 0;
+	// Retain the host's payload until every guest has decoded the file.
+	if (session.Rehosting() && !Restore()) { disconnect = true; return false; }
 	return true;
 }
 
@@ -93,14 +105,68 @@ void Multiplayer::Submit(Command command)
 	else pending.push_back({0,0,command});
 }
 
-// Reliable and ordered before the first simulation record. The final
-// snapshot freezes both the settings and the occupied seats at tick zero.
+// Send the small directory with lobby edits. Only a sealed roster gets
+// the actual battle. Clients never need to create a file on disk.
 struct LobbyState
 {
 	MatchSetup setup;
-	unsigned level, difficulty, players, launch;
+	unsigned level, difficulty, players, launch, seed;
+	SaveInfo save;
 };
-static_assert(sizeof(LobbyState)==sizeof(MatchSetup)+4*4 && std::is_trivially_copyable_v<LobbyState>);
+static_assert(sizeof(LobbyState)==sizeof(MatchSetup)+5*4+sizeof(SaveInfo) &&
+	sizeof(LobbyState)<=simplegl::NetworkHost::max_payload && std::is_trivially_copyable_v<LobbyState>);
+
+struct Transfer
+{
+	unsigned tag, check, offset;
+};
+static constexpr unsigned chunkTag = 0x4b4e4843, requestTag = 0x5458454e;
+static constexpr unsigned chunkBytes = simplegl::NetworkHost::max_payload-sizeof(Transfer);
+// Bound outstanding reliable data per peer below ENet's 64 KiB receive
+// queue, including when a guest is busy rendering the loading panel.
+static constexpr unsigned windowBytes = 24*chunkBytes;
+
+static void SendWindow(Multiplayer& lan, unsigned peer, const Checkpoint& data)
+{
+	auto& offset = lan.peers[peer].delivered;
+	const auto end = std::min(data.info.size,offset+windowBytes);
+	std::array<std::byte,simplegl::NetworkHost::max_payload> packet;
+	while (offset<end)
+	{
+		const unsigned length = std::min(chunkBytes,end-offset);
+		const Transfer chunk{chunkTag,data.info.check,offset};
+		std::memcpy(packet.data(),&chunk,sizeof chunk);
+		std::memcpy(packet.data()+sizeof chunk,data.packed.data()+offset,length);
+		if (!lan.transport->send(peer,std::span(packet).first(sizeof chunk+length),true))
+			throw std::runtime_error("Unable to transfer saved game");
+		offset += length;
+	}
+}
+
+static void ReceiveChunk(GameSession& session, std::span<const std::byte> packet)
+{
+	if (packet.size()<=sizeof(Transfer) || !session.Rehosting())
+		throw std::runtime_error("Incomplete save transfer");
+	Transfer chunk;
+	std::memcpy(&chunk,packet.data(),sizeof chunk);
+	auto& data = *session.save.pending;
+	auto& lan = session.multiplayer;
+	const auto bytes = packet.subspan(sizeof chunk);
+	if (chunk.tag!=chunkTag || chunk.check!=data.info.check || chunk.offset!=data.packed.size() ||
+		bytes.size()!=std::min(chunkBytes,data.info.size-chunk.offset))
+		throw std::runtime_error("Invalid save transfer");
+	data.packed.insert(data.packed.end(),bytes.begin(),bytes.end());
+	const unsigned offset = unsigned(data.packed.size());
+	if (offset==data.info.size)
+	{
+		if (!data.Verified()) throw std::runtime_error("Damaged saved game");
+		lan.receiving = false;
+		lan.through = data.info.tick;
+		session.launch = true;
+	}
+	else if (offset%windowBytes==0)
+		Send(*lan.transport,0,Transfer{requestTag,data.info.check,offset});
+}
 
 void Multiplayer::Receive(GameSession& session, const Mission* mission, const Event& event)
 {
@@ -134,6 +200,15 @@ void Multiplayer::Receive(GameSession& session, const Mission* mission, const Ev
 			std::erase_if(pending,[slot](const Record& item){ return item.slot==slot; });
 			std::fprintf(stderr,"LAN left slot %u at tick %d\n",slot+1,mission ? mission->ticks : 0);
 		}
+		else if (event.kind==Event::Kind::packet && peer.launched && session.Rehosting() &&
+			event.payload.size()==sizeof(Transfer))
+		{
+			Transfer request;
+			std::memcpy(&request,event.payload.data(),sizeof request);
+			const auto& data = *session.save.pending;
+			if (request.tag==requestTag && request.check==data.info.check && request.offset==peer.delivered &&
+				request.offset<data.info.size) SendWindow(*this,unsigned(event.peer),data);
+		}
 		else if (event.kind==Event::Kind::packet && started && peer.active &&
 			event.payload.size()==sizeof(Command) && peer.requests<16)
 		{
@@ -158,6 +233,11 @@ void Multiplayer::Receive(GameSession& session, const Mission* mission, const Ev
 		return;
 	}
 	if (event.kind!=Event::Kind::packet) return;
+	if (receiving)
+	{
+		ReceiveChunk(session,event.payload);
+		return;
+	}
 	if (event.payload.size()==sizeof(LobbyState))
 	{
 		LobbyState lobby;
@@ -168,11 +248,26 @@ void Multiplayer::Receive(GameSession& session, const Mission* mission, const Ev
 			!(lobby.players&(1u<<session.slot)) || unsigned(std::popcount(lobby.players))>lobby.setup.limit ||
 			lobby.launch>1 || (lobby.launch && std::popcount(lobby.setup.Active(lobby.players))<2))
 			throw std::runtime_error("Invalid LAN lobby");
+		if (lobby.save.size && (lobby.level!=lobby.save.level || lobby.seed!=lobby.save.seed ||
+			!lobby.save.Allows(lobby.setup,lobby.players))) throw std::runtime_error("Invalid saved game settings");
+		seed = lobby.seed;
+		session.save.pending.reset();
+		if (lobby.save.size)
+		{
+			auto& data = session.save.pending.emplace();
+			data.info = lobby.save;
+			if (lobby.launch)
+			{
+				receiving = true;
+				session.joinDeadline = SDL_GetTicks()+45000;
+				data.packed.reserve(data.info.size);
+			}
+		}
 		session.setup = lobby.setup;
 		session.level = Battlefield(lobby.level);
 		session.difficulty = Difficulty(lobby.difficulty);
 		connected = lobby.players;
-		session.launch = lobby.launch!=0;
+		session.launch = lobby.launch!=0 && !receiving;
 		return;
 	}
 	if (event.payload.size()%sizeof(Record)) throw std::runtime_error("Invalid LAN packet size");
@@ -231,10 +326,12 @@ void Multiplayer::Publish(const GameSession& session, unsigned cursorTick)
 		if (!peer.launched)
 		{
 			Send(*transport,i,LobbyState{session.LobbySettings(),unsigned(session.level),unsigned(session.difficulty),
-				connected,unsigned(session.launch)});
+				connected,unsigned(session.launch),seed,session.Rehosting() ? session.save.pending->info : SaveInfo{}});
 			peer.launched = session.launch;
+			if (peer.launched && session.Rehosting()) SendWindow(*this,i,*session.save.pending);
 			continue;
 		}
+		if (session.Rehosting()) continue;
 		// Never advance beyond the first unsent command.
 		for (int n=0;n<6 && peer.sent<history.size();++n)
 		{

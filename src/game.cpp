@@ -15,13 +15,13 @@
 static constexpr double physics_step = 1.0 / simplegl::PhysicsWorld::ticks_per_second;
 
 GameSession::GameSession(const MultiplayerOptions& options, bool muted, bool sandbox) :
-	multiplayer(options), mute(muted),
+	multiplayer(options), mute(muted), debugProfile(sandbox),
 	renderer({.title = "Plastik Army", .size = {960, 640}, .batch_capacity = 1024, .depth_buffer = true}),
 	window(SDL_GetWindowFromID(renderer.window_id())),
 	assets(std::string(SDL_GetBasePath())+"assets/"),
 	skin(renderer,assets.menu),
 	label{assets.fonts,19,1,{},{}},
-	heading{assets.fonts,28,1,{},{}}, save(sandbox)
+	heading{assets.fonts,28,1,{},{}}, save(sandbox && !multiplayer.Online())
 {
 	if (multiplayer.Online()) page = Page::Briefing;
 	SDL_SetWindowRelativeMouseMode(window,false);

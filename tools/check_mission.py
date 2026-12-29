@@ -10,7 +10,7 @@ build = Path(os.environ.get("PLASTIK_BUILD_DIR", root / "build")).resolve()
 target = build / "CMakeFiles/plastik_army.dir"
 
 def link(source):
-    output = {"sim": "mission_check", "lan": "lan_check", "benchmark": "benchmark", "price_list": "price_list"}[source]
+    output = {"sim": "mission_check", "lan": "lan_check", "resume": "resume_check", "benchmark": "benchmark", "price_list": "price_list"}[source]
     args = shlex.split((target / "link.txt").read_text())
     # Release link flags can redefine NDEBUG after -UNDEBUG and skip fixture setup.
     args = [arg for arg in args if arg != "-DNDEBUG" and not arg.startswith("-Wl,--dependency-file")]

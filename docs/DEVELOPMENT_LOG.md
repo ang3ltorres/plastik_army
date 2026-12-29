@@ -1397,3 +1397,9 @@ Verified all eleven fields through the muted catalog check. Ran 20-minute AI sim
 Switched the writer from an input journal to a bounded PSAV snapshot with one LZ4 block. Kept the two recent journal readers. The simplegl changes supply optional compression, stable public collider IDs, character contact state and physical wreckage. This fixes a case where restoring a crowded footpath let a soldier step through the previous tick’s contact plane.
 
 Verified the quick, custom-color, sandbox and paid queue exercises, the eleven-map catalog and twelve older fixtures. The new Doubles regression compressed 763,636 bytes to 80,486 and independently resumed eight armies twice for 600 matching ticks. Checked both resources throughout. All eight simplegl tests passed under Xvfb. Jolt rebuilds its internal solver caches on load. A settling fragment can differ by a tiny amount from a game that never stopped.
+
+## 2026-12-28 · Resume with new controllers
+
+Added reliable, bounded file transfer on lobby launch. The host alone can save a live match. The roster can change before the next launch without moving the saved bases or restarting the economy. The first test left the previous solo army unattended for over three minutes. Taking the fixture earlier kept the captain in first person so the round trip tests returning a possessed body.
+
+On loopback, four participants loaded tick 6,313, then eight loaded the next file at 6,564 with a new commander. The final state matched in each group after 480 ticks and the host could continue the latter match in solo. Every process used a separate temporary profile. All five existing LAN checks also passed, including two full AI conquests.

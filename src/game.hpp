@@ -32,7 +32,18 @@ struct VolumeSettings
 struct GameSession
 {
 	GameSession(const MultiplayerOptions& options, bool muted, bool sandbox = false);
-	bool LoadCheckpoint();
+	bool LoadCheckpoint(unsigned index = 0);
+	bool HostCheckpoint(unsigned index);
+	bool Rehosting() const { return multiplayer.Online() && save.Snapshot(); }
+	void FreshMatch();
+	struct NewMatch
+	{
+		MatchSetup setup;
+		Battlefield level;
+		Difficulty difficulty;
+		unsigned seed;
+	};
+	std::optional<NewMatch> fresh;
 	unsigned loadingTicks{};
 	enum class Page { Main, Network, Join, Briefing };
 	Page page = Page::Main;
@@ -48,7 +59,7 @@ struct GameSession
 	void DrawMenu(std::optional<unsigned> loaded = {});
 
 	Multiplayer multiplayer;
-	bool mute;
+	bool mute, debugProfile;
 	MatchSetup setup;
 	int colorPicker = -1, mapPicker = -1;
 	MatchSetup LobbySettings() const { return setup.ForMap(battlefields[unsigned(level)].padCount); }
@@ -109,8 +120,8 @@ public:
 	UnitMask Selection() const;
 	void ApplyEdit(const SandboxEdit& edit);
 	void Grant(unsigned side, bool energy);
-	bool Save();
-	bool Load();
+	bool Save(unsigned index = 0);
+	bool Load(unsigned index = 0);
 	bool Restore();
 	std::string saveNotice;
 	void PlayEvents();

@@ -74,7 +74,7 @@ static void AssignSeats(Game& g, const SaveInfo& info)
 	m.pilots.clear();
 	m.CreatePilots(g.multiplayer.Online() ? Multiplayer::capacity : 1);
 	m.ConfigureTeams(g.session.startingTeam);
-	const auto joined = g.multiplayer.Online() ? g.multiplayer.connected : 1u<<m.Side();
+	const auto joined = g.multiplayer.Online() ? m.participants : 1u<<m.Side();
 	m.participants = 0;
 	// Preserve current orders when the army stays human. Let the AI plan
 	// immediately for a departing commander. Newly occupied armies use the

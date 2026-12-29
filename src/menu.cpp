@@ -60,6 +60,9 @@ void GameSession::Show(Page next)
 	if (next!=Page::Briefing) previews = {};
 	mapPicker = -1;
 	page = next;
+	// The debug profile never supplies or overwrites a network save.
+	if (next==Page::Network && save.debug) save = SaveSlot(false);
+	if (next==Page::Main && debugProfile!=save.debug) save = SaveSlot(debugProfile);
 	choice = 0;
 	colorPicker = -1;
 	error.clear();
@@ -73,7 +76,12 @@ void GameSession::ResetLobby(bool rematch)
 	SDL_SetWindowRelativeMouseMode(window,false);
 	multiplayer = Multiplayer({});
 	launch = false;
-	if (network) setup = {};
+	if (network)
+	{
+		setup = {};
+		save.pending.reset();
+		fresh.reset();
+	}
 	slot = 0;
 	joinDeadline = 0;
 	Show(network ? Page::Network : Page::Briefing);
@@ -140,6 +148,7 @@ static constexpr unsigned lampsOrder[]{4,5,6,0,7,2,8,1,3};
 
 void GameSession::SelectMap(Battlefield field)
 {
+	if (Rehosting()) return;
 	level = field;
 	if (unsigned(startingTeam)>=battlefields[unsigned(level)].Teams()) startingTeam = Team::Green;
 	mapPicker = -1;
@@ -155,6 +164,11 @@ void GameSession::StartMatch()
 {
 	if (multiplayer.Client()) return;
 	if (!multiplayer.Online()) setup.teams[0] = unsigned(startingTeam);
+	if (Rehosting() && !save.pending->info.Allows(LobbySettings(),multiplayer.connected))
+	{
+		error = "Invalid saved army assignment";
+		return;
+	}
 	if (std::popcount(LobbySettings().Active(multiplayer.connected))<2)
 	{
 		error = "Enable an opponent first";
@@ -220,6 +234,7 @@ void GameSession::SetupClick(float x, float y, int step)
 	}
 	if (x>=-446 && x< -176)
 	{
+		if (Rehosting() && (y<430 || y>=477)) return;
 		if (y>=63 && y<316)
 			SelectMap(Battlefield(Cycle(unsigned(level),x< -311 ? -1 : 1,std::size(battlefields))));
 		if (y>=332 && y<477)
@@ -244,10 +259,11 @@ void GameSession::SetupClick(float x, float y, int step)
 	if (x>=-150 && x<448 && y>=90 && y<90+rows.army*float(field.Teams()))
 	{
 		const auto side = unsigned((y-90)/rows.army);
-		if (side>=field.Teams()) return;
+		if (side>=field.Teams() || (Rehosting() && !save.pending->info.Alive(side))) return;
 		if (x<29) colorPicker = int(side);
 		else if (x<194)
 		{
+			if (Rehosting()) return;
 			const unsigned current = settings.starts[side]==MatchSetup::random ? field.padCount : settings.starts[side];
 			const auto next = Cycle(current,step,field.padCount+1);
 			const auto pad = next==field.padCount ? MatchSetup::random : next;
@@ -257,7 +273,7 @@ void GameSession::SetupClick(float x, float y, int step)
 		else if (online ? !(players&settings.Slots(side)) : side!=unsigned(startingTeam))
 		{
 			auto& bot = setup.bots[side];
-			if (x>=377 || bot==MatchSetup::closed)
+			if (!Rehosting() && (x>=377 || bot==MatchSetup::closed))
 				bot = bot==MatchSetup::closed ? MatchSetup::preset : MatchSetup::closed;
 			else bot = Cycle(bot==MatchSetup::preset ? unsigned(difficulty) : bot,step,5);
 		}
@@ -279,7 +295,8 @@ void GameSession::SetupClick(float x, float y, int step)
 		const auto team = settings.teams[seat];
 		if (x-(seat>=4 ? 300 : 0)< -7)
 		{
-			const auto next = Cycle(team,step,field.Teams());
+			auto next = Cycle(team,step,field.Teams());
+			while (Rehosting() && !save.pending->info.Alive(next)) next = Cycle(next,step,field.Teams());
 			const auto current = settings.Leader(next,players);
 			setup.commanders[next] = current<8 ? current : seat;
 			setup.teams[seat] = next;
@@ -295,7 +312,7 @@ void GameSession::SetupClick(float x, float y, int step)
 	}
 	if (y>=567 && y<619)
 	{
-		if (x>=-265 && x<100) mapPicker = int(level);
+		if (x>=-265 && x<100 && !Rehosting()) mapPicker = int(level);
 		if (x>=112 && x<448) StartMatch();
 	}
 }
@@ -356,7 +373,7 @@ bool GameSession::MenuEvent(const SDL_Event& event)
 		if (multiplayer.Client() || launch || colorPicker>=0) return true;
 		error.clear();
 		if (solo && code==SDL_SCANCODE_F12) training = !training;
-		if (code==SDL_SCANCODE_M) mapPicker = int(level);
+		if (code==SDL_SCANCODE_M && !Rehosting()) mapPicker = int(level);
 		if (solo && code>=SDL_SCANCODE_1 && unsigned(code-SDL_SCANCODE_1)<battlefields[unsigned(level)].Teams())
 			startingTeam = Team(code-SDL_SCANCODE_1);
 		if (code==SDL_SCANCODE_UP || code==SDL_SCANCODE_DOWN)
@@ -722,7 +739,7 @@ void GameSession::DrawMenu(std::optional<unsigned> loaded)
 
 bool GameSession::Menu()
 {
-	if (save.pending) launch = true;
+	if (save.pending && !multiplayer.Online()) launch = true;
 	bool redraw = true;
 	while (!launch)
 	{
@@ -731,8 +748,17 @@ bool GameSession::Menu()
 		const auto setting = difficulty;
 		const auto players = multiplayer.connected;
 		const bool welcomed = multiplayer.welcomed;
-		multiplayer.Poll(*this);
-		if (multiplayer.hostLeft || (joinDeadline && !multiplayer.welcomed && SDL_GetTicks()>=joinDeadline))
+		const auto file = Rehosting() ? save.pending->info.check : 0u;
+		const auto transfer = multiplayer.receiving;
+		try { multiplayer.Poll(*this); }
+		catch (const std::exception& e)
+		{
+			ResetLobby();
+			error = e.what();
+			redraw = true;
+		}
+		if ((Rehosting() ? save.pending->info.check : 0u)!=file || transfer!=multiplayer.receiving) redraw = true;
+		if (multiplayer.hostLeft || (joinDeadline && (!multiplayer.welcomed || multiplayer.receiving) && SDL_GetTicks()>=joinDeadline))
 		{
 			ResetLobby();
 			Show(Page::Join);
@@ -749,7 +775,7 @@ bool GameSession::Menu()
 				event.type==SDL_EVENT_MOUSE_BUTTON_DOWN || event.type==SDL_EVENT_KEY_DOWN ||
 				event.type==SDL_EVENT_TEXT_INPUT) redraw = true;
 		}
-		if (save.pending) break;
+		if (save.pending && !multiplayer.Online()) break;
 		// Notify peers before disk I/O so they can load concurrently.
 		if (redraw || launch || setup!=before || level!=previous || difficulty!=setting ||
 			players!=multiplayer.connected || welcomed!=multiplayer.welcomed)
@@ -764,12 +790,13 @@ bool GameSession::Menu()
 			if (multiplayer.Online() || !SDL_WaitEvent(nullptr)) SDL_Delay(12);
 		}
 	}
-	if (save.pending)
+	if (save.pending && !multiplayer.Online())
 	{
 		const auto& info = save.pending->info;
 		multiplayer.seed = info.seed;
 		setup = info.setup;
-		startingTeam = Team(info.startingTeam);
+		startingTeam = Team(info.lan && !info.Alive(info.startingTeam) ?
+			unsigned(std::countr_zero(info.alive)) : info.startingTeam);
 		level = Battlefield(info.level);
 		difficulty = Difficulty(info.difficulty);
 		loadingTicks = info.tick;

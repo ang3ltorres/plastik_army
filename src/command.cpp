@@ -787,11 +787,8 @@ bool Game::MissionEvent(const SDL_Event& event)
 		SwitchTeam(side);
 		return true;
 	}
-	if (!multiplayer.Online())
-	{
-		if (code==SDL_SCANCODE_F9 && !m.Finished()) { Save(); return true; }
-		if (code==SDL_SCANCODE_F10) { Load(); return true; }
-	}
+	if (code==SDL_SCANCODE_F9 && !multiplayer.Client() && !m.Finished()) { Save(); return true; }
+	if (code==SDL_SCANCODE_F10 && !multiplayer.Online()) { Load(); return true; }
 	if (pauseOpen)
 	{
 		PauseEvent(event);

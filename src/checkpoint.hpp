@@ -28,6 +28,7 @@ struct SaveInfo
 	MatchSetup setup;
 
 	bool Valid(bool sandbox) const;
+	bool Allows(const MatchSetup& lobby, unsigned players) const;
 	std::string Description() const;
 	bool Alive(unsigned side) const { return (alive & (1u<<side))!=0; }
 	bool operator==(const SaveInfo&) const = default;
@@ -46,12 +47,15 @@ struct Checkpoint
 
 struct SaveSlot
 {
+	static constexpr unsigned count = 6;
 	explicit SaveSlot(bool sandbox);
 	bool debug;
 	std::string path, description;
 	std::optional<Checkpoint> pending;
 	bool Snapshot() const { return pending && !pending->legacy; }
 	void Inspect();
-	bool Write(Game& game);
-	bool Read();
+	std::string FileName(unsigned slot) const;
+	std::optional<Checkpoint> Get(unsigned slot, bool headerOnly = false) const;
+	bool Write(Game& game, unsigned slot = 0);
+	bool Read(unsigned slot = 0);
 };
