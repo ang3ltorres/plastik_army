@@ -1083,9 +1083,9 @@ static void SquadButtons(Game& game)
 	game.minimap.enabled = false;
 	assert(!game.GroupAt({game.minimap.Left()+18,Minimap::top-74}));
 	game.minimap.enabled = true;
-	game.placement = Game::Placement::Wall;
+	game.placement = Structure::Wall;
 	assert(!game.ShowGroups());
-	game.placement = Game::Placement::None;
+	game.placement.reset();
 	m.debugMode = true;
 	m.SetParticipants(0);
 	assert(m.Observing() && !game.ShowGroups());
@@ -1317,9 +1317,9 @@ static void ContactReports(Game& game)
 		return simplegl::Vec2{};
 	};
 	const auto cursor = findTruck();
-	game.placement = Game::Placement::Wall;
+	game.placement = Structure::Wall;
 	assert(!game.AlertAt(cursor));
-	game.placement = Game::Placement::None;
+	game.placement.reset();
 	int w,h;
 	SDL_GetWindowSize(game.window,&w,&h);
 	SDL_Event event{};
@@ -1670,7 +1670,7 @@ static void GuidedOpening(Game& game)
 	Press(game,SDL_SCANCODE_7);
 	until([&]{ return m.Builder(m.Side())->soldier->facility<0; });
 	marked(BootCamp::Barracks);
-	assert(game.placement==Game::Placement::Barracks);
+	assert(game.placement==Structure::Barracks);
 	for (int y=185;y<=420 && m.projects.empty();y+=25)
 		for (int x=300;x<650 && m.projects.empty();x+=35)
 		{
@@ -1721,9 +1721,9 @@ static void GuidedOpening(Game& game)
 	game.flight = {};
 	Press(game,SDL_SCANCODE_7);
 	marked(BootCamp::Lead);
-	assert(game.placement==Game::Placement::Tower);
+	assert(game.placement==Structure::Tower);
 	click({game.Width()/2,270},true);
-	assert(game.placement==Game::Placement::None);
+	assert(!game.placement);
 	if (m.Side()==0)
 	{
 		// Check that a reservation silences the prompt, even before the

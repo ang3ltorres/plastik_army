@@ -156,7 +156,7 @@ void Game::LocateAttack(int slot)
 
 std::optional<int> Game::AlertAt(Vec2 p) const
 {
-	if (!mission.Strategic() || placement!=Placement::None || targetingCall>=0) return {};
+	if (!mission.Strategic() || placement || targetingCall>=0) return {};
 	return AlertRow(*this).Pick(p);
 }
 
@@ -174,7 +174,7 @@ void Game::DrawAlerts()
 	if (!row.count) return;
 	constexpr const char* names[]{"Squad","Truck","Dozer","Base","HQ"};
 	constexpr Color ink{17,30,38}, hover{70,52,47}, warning{255,103,66}, front{255,193,78};
-	const auto hot = mission.Strategic() && placement==Placement::None && targetingCall<0 ? row.Pick(mouse) : std::nullopt;
+	const auto hot = mission.Strategic() && !placement && targetingCall<0 ? row.Pick(mouse) : std::nullopt;
 	const auto rect = [&](float x, float y, float w, float h, Color c) {
 		const float s = label.scale;
 		renderer.fill_rect({x*s,y*s,w*s,h*s},c);

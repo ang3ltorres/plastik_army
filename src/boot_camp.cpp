@@ -10,7 +10,7 @@ using simplegl::Rect;
 
 static Rect BuildTarget(const Game& game, Structure type)
 {
-	const auto card = std::ranges::find(buildMenu,type,&BuildCard::type);
+	const auto card = std::ranges::find(buildMenu,BuildChoice{type},&BuildCard::action);
 	return BuildBox(int(card-std::begin(buildMenu)),game.Width());
 }
 
@@ -63,11 +63,11 @@ BootCamp::Tip BootCamp::Next(const Game& game) const
 		if (!game.FieldSquad()) return {Lead,"Tab   /   Pick your squad","Q selects troops. C takes Sarge."};
 		return {Lead,"Q   /   Call your squad","WASD to move. Left click to fire."};
 	}
-	if (game.placement!=Game::Placement::None)
+	if (game.placement)
 	{
-		if (game.placement==Game::Placement::Barracks)
+		if (game.placement==Structure::Barracks)
 			return {Barracks,"Place the barracks","R turns the exit. Click green cells."};
-		if (game.placement==Game::Placement::Tower)
+		if (game.placement==Structure::Tower)
 			return {Lead,"Cover the approach","Place the tower just ahead of HQ."};
 		return {Barracks,"Placing a building","Right click to leave placement."};
 	}

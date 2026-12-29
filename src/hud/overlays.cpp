@@ -41,7 +41,7 @@ void CommandHud::DrawSites()
 	}
 	const auto hoverBuilding = hoveredTool<0 && !onChart && !game.GroupAt(mouse) ? game.PickBuilding(mouse) : std::nullopt;
 	const auto marked = game.selectedBuilding ? game.selectedBuilding : hoverBuilding;
-	if (marked && game.placement==Game::Placement::None)
+	if (marked && !game.placement)
 	{
 		const auto& building = mission.buildings[*marked];
 		const auto box = game.BuildingBox(building);

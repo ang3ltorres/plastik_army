@@ -31,7 +31,7 @@ void Game::SelectGroup(unsigned key, GroupAction action)
 	}
 
 	ClearBuildingSelection();
-	placement = Placement::None;
+	placement.reset();
 	wallStart.reset();
 	// A role button can always find its builders or trucks, even after
 	// the corresponding number key has been bound to a custom squad.
@@ -87,7 +87,7 @@ static const float top = Minimap::top-3*row-(platform::mobile ? 68.f : 12.f);
 
 bool Game::ShowGroups() const
 {
-	return !debug.open && ChartVisible() && mission.PlayerRole(mission.localSlot)!=Role::Soldier && placement==Placement::None && !dragging && !flight.Active() &&
+	return !debug.open && ChartVisible() && mission.PlayerRole(mission.localSlot)!=Role::Soldier && !placement && !dragging && !flight.Active() &&
 		targetingCall<0 && mission.Strategic() && !mission.Observing() && !mission.armies[mission.Side()].eliminated;
 }
 

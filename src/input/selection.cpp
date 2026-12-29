@@ -82,7 +82,7 @@ void Game::SelectProducers(Facility type, bool extend, const ProductionSite* cli
 	ClearBuildingSelection(extend);
 	dragging = false;
 	wallStart.reset();
-	placement = Placement::None;
+	placement.reset();
 	for (auto& u : mission.roster) u.selected = false;
 	mission.noticeTime = 0;
 
@@ -177,7 +177,7 @@ void Game::SyncControl()
 	lookPitch = player.pitch;
 	lastInput = {Action::Input,-1};
 	advanceUntil = 0;
-	placement = Placement::None;
+	placement.reset();
 	ClearBuildingSelection();
 	minimap.dragging = dragging = shotRequested = false;
 	strategy.Stop();
@@ -185,7 +185,7 @@ void Game::SyncControl()
 
 std::optional<MeltOffer> Game::SelectedMelt()
 {
-	if (dragging || debug.open || placement!=Placement::None || mission.Observing()) return {};
+	if (dragging || debug.open || placement || mission.Observing()) return {};
 	if (factories.size()==1) return mission.MeltValue(mission.Side(),factories.front()->building);
 	if (selectedBuilding) return mission.MeltValue(mission.Side(),*selectedBuilding);
 	return {};

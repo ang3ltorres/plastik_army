@@ -1,7 +1,5 @@
 #include "pointer.hpp"
 
-using Placement = Game::Placement;
-
 void Game::StrategyMouse(const SDL_Event& event)
 {
 	const bool click = event.type==SDL_EVENT_MOUSE_BUTTON_DOWN;
@@ -102,7 +100,7 @@ bool CommandPointer::CameraGesture(bool canOrder) const
 		}
 		else if (Right() && canOrder)
 		{
-			if (g.placement!=Placement::None) g.placement = Placement::None;
+			if (g.placement) g.placement.reset();
 			else g.ChartOrder(cursor);
 		}
 		return true;
@@ -165,7 +163,7 @@ void CommandPointer::Handle() const
 	{
 		if (Tray()) return;
 		if (g.targetingCall>=0) return TargetSupport();
-		if (g.placement!=Placement::None) return Place();
+		if (g.placement) return Place();
 		if (Right()) return Order();
 	}
 	if (Left()) Select();

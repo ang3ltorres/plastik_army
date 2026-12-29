@@ -43,7 +43,7 @@ void Game::MissionStep(float dt)
 		SwitchTeam(unsigned(m.armies.size()));
 	if (m.armies[m.Side()].eliminated && !m.Observing())
 	{
-		placement = Placement::None;
+		placement.reset();
 		debug.open = dragging = false;
 		groundOrder = Action::Move;
 	}

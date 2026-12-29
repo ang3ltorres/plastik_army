@@ -28,7 +28,7 @@ bool Game::MissionKey(SDL_Scancode code, SDL_Keymod mods)
 		debug.open = !debug.open;
 		wallStart.reset();
 		rotation = 0;
-		placement = Placement::None;
+		placement.reset();
 		dragging = false;
 		strategy.Stop();
 		return true;
@@ -142,7 +142,7 @@ void Game::StrategyKey(SDL_Scancode code, SDL_Keymod mods)
 	switch (code)
 	{
 	case SDL_SCANCODE_DELETE:
-		if (placement!=Placement::None || dragging) break;
+		if (placement || dragging) break;
 		if (mods & SDL_KMOD_SHIFT) { RequestMelt(); break; }
 		if (selectedProject)
 		{
@@ -163,23 +163,23 @@ void Game::StrategyKey(SDL_Scancode code, SDL_Keymod mods)
 		if (code==SDL_SCANCODE_F7 && !DebugAllowed()) break;
 		LocateAttack();
 		break;
-	case SDL_SCANCODE_L: CommandAction(mods & SDL_KMOD_CTRL ? 19 : 13); break;
-	case SDL_SCANCODE_B: CommandAction(17); break;
+	case SDL_SCANCODE_L: ChooseBuild(mods & SDL_KMOD_CTRL ? Structure::WirePost : Structure::Wall); break;
+	case SDL_SCANCODE_B: ChooseBuild(Structure::Door); break;
 	case SDL_SCANCODE_M:
 		strategy.Stop();
 		strategy.center = map.yard.Surface({});
 		strategy.targetZoom = 110;
 		strategy.Clamp();
 		break;
-	case SDL_SCANCODE_N: CommandAction(8); break;
-	case SDL_SCANCODE_V: CommandAction(6); break;
-	case SDL_SCANCODE_Y: CommandAction(7); break;
+	case SDL_SCANCODE_N: ChooseBuild(Structure::Barracks); break;
+	case SDL_SCANCODE_V: ChooseBuild(Structure::Garage); break;
+	case SDL_SCANCODE_Y: ChooseBuild(Structure::Airfield); break;
 	case SDL_SCANCODE_C:
 		if (m.roster[unsigned(First())].Alive()) ToggleControl(First());
 		else m.Notify("Sarge returns at HQ");
 		break;
 	case SDL_SCANCODE_F:
-		if (m.Builder(m.Side())) CommandAction(repairButton);
+		if (m.Builder(m.Side())) ChooseBuild(BuilderTool::AutoRepair);
 		else ChooseTactic(Tactic::Advance);
 		break;
 	case SDL_SCANCODE_J: Submit({Action::Haul,0}); break;
@@ -191,7 +191,7 @@ void Game::StrategyKey(SDL_Scancode code, SDL_Keymod mods)
 			const int next = First()+((previous<0 ? 0 : previous-First()+1)+n)%Mission::teamSize;
 			if (!m.Operator(next) || m.roster[unsigned(next)].pilot) continue;
 			ClearBuildingSelection();
-			placement = Placement::None;
+			placement.reset();
 			for (int i=First();i<First()+Mission::teamSize;++i) m.roster[unsigned(i)].selected = i==next;
 			FocusSelection();
 			return;
@@ -203,16 +203,16 @@ void Game::StrategyKey(SDL_Scancode code, SDL_Keymod mods)
 	case SDL_SCANCODE_HOME: strategy = {}; strategy.field = &map.yard.field; strategy.Clamp(); dragging = false; break;
 	case SDL_SCANCODE_SPACE: FocusSelection(); break;
 	case SDL_SCANCODE_R:
-		if (placement!=Placement::None || debug.Building()) rotation = (rotation+((mods & SDL_KMOD_SHIFT) ? 3u : 1u))%4;
+		if (placement || debug.Building()) rotation = (rotation+((mods & SDL_KMOD_SHIFT) ? 3u : 1u))%4;
 		else Train({});
 		break;
-	case SDL_SCANCODE_T: CommandAction(1); break;
-	case SDL_SCANCODE_E: CommandAction(15); break;
-	case SDL_SCANCODE_U: CommandAction(9); break;
-	case SDL_SCANCODE_I: CommandAction(11); break;
-	case SDL_SCANCODE_K: CommandAction(18); break;
-	case SDL_SCANCODE_O: CommandAction(12); break;
-	case SDL_SCANCODE_G: CommandAction(0); break;
+	case SDL_SCANCODE_T: ChooseBuild(Structure::Clinic); break;
+	case SDL_SCANCODE_E: ChooseBuild(Structure::AmmoTent); break;
+	case SDL_SCANCODE_U: ChooseBuild(Structure::Turret); break;
+	case SDL_SCANCODE_I: ChooseBuild(Structure::Tower); break;
+	case SDL_SCANCODE_K: ChooseBuild(Structure::Radar); break;
+	case SDL_SCANCODE_O: ChooseBuild(Structure::Pillbox); break;
+	case SDL_SCANCODE_G: ChooseBuild(Structure::Depot); break;
 	case SDL_SCANCODE_P: ChooseTactic(Tactic::Patrol); break;
 	case SDL_SCANCODE_H: ChooseTactic(Tactic::Hold); break;
 	default: break;

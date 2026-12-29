@@ -103,7 +103,7 @@ void Game::ChooseTactic(Tactic tactic)
 		if (!factories.empty() && (tactic==Tactic::Patrol ||
 			std::ranges::all_of(factories,[](const auto* site) { return site->type==Facility::HQ; }))) return;
 		const auto next = tactic==Tactic::Advance ? Action::AttackMove : Action::Patrol;
-		placement = Placement::None;
+		placement.reset();
 		wallStart.reset();
 		targetingCall = -1;
 		if (previous!=next) groundOrder = next;
@@ -115,57 +115,34 @@ void Game::ChooseTactic(Tactic tactic)
 		else Submit({Action::Hold});
 		break;
 	case Tactic::Possess: ToggleControl(); break;
-	case Tactic::Builders: CommandAction(10); break;
+	case Tactic::Builders:
+		rotation = 0;
+		SelectGroup(7,GroupAction::Automatic);
+		if (!mission.armies[mission.Side()].builders) mission.Notify("Select HQ and train a bulldozer");
+		break;
 	case Tactic::Army: SelectGroup(0); break;
 	case Tactic::Trucks: SelectGroup(8,GroupAction::Automatic); break;
 	}
 }
 
-void Game::CommandAction(int button)
+void Game::ChooseBuild(BuildChoice choice)
 {
-	// Possession needs the current building selection, including on LAN.
-	if (button==5) { ToggleControl(); return; }
-	if (button==repairButton)
+	if (const auto* tool = std::get_if<BuilderTool>(&choice))
 	{
-		if (mission.Builder(mission.Side()))
+		// Keep the selection alive for possession and auto-repair orders.
+		if (*tool==BuilderTool::Drive) ToggleControl();
+		else if (mission.Builder(mission.Side()))
 			Submit({Action::AutoRepair,int(SelectedRepairMode()!=RepairMode::On)});
 		return;
 	}
 	rotation = 0;
 	wallStart.reset();
 	ClearBuildingSelection();
-	placement = Placement::None;
-	switch (button)
-	{
-	case 0: placement = Placement::Depot; break;
-	case 1: placement = Placement::Clinic; break;
-	case 15: placement = Placement::AmmoTent; break;
-	case 6: placement = Placement::Garage; break;
-	case 7: placement = Placement::Airfield; break;
-	case 8: placement = Placement::Barracks; break;
-	case 9: placement = Placement::Turret; break;
-	case 11: placement = Placement::Tower; break;
-	case 12: placement = Placement::Pillbox; break;
-	case 13: placement = Placement::Wall; break;
-	case 17: placement = Placement::Door; break;
-	case 18: placement = Placement::Radar; break;
-	case 19: placement = Placement::WirePost; break;
-	case 10:
-		SelectGroup(7,GroupAction::Automatic);
-		if (!mission.armies[mission.Side()].builders) mission.Notify("Select HQ and train a bulldozer");
-		break;
-	}
-	if (placement!=Placement::None && !mission.Builder(mission.Side()))
-	{
-		placement = Placement::None;
-		mission.Notify("Train a bulldozer at HQ and select it to build");
-	}
-	else if (placement!=Placement::None)
-	{
-		if (const auto* lock = mission.armies[mission.Side()].Requirement(PlacementType()))
-		{
-			placement = Placement::None;
-			mission.Notify(lock);
-		}
-	}
+	placement.reset();
+	if (!mission.Builder(mission.Side()))
+		return mission.Notify("Train a bulldozer at HQ and select it to build");
+	const auto type = std::get<Structure>(choice);
+	if (const auto* lock = mission.armies[mission.Side()].Requirement(type))
+		return mission.Notify(lock);
+	placement = type;
 }

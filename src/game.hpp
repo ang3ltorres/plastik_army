@@ -185,7 +185,7 @@ public:
 	Uint64 recallUntil{};
 	enum class RepairMode { Off, On, Mixed };
 	RepairMode SelectedRepairMode() const;
-	void CommandAction(int button);
+	void ChooseBuild(BuildChoice choice);
 	int PickProject(simplegl::Vec3 point) const;
 	int PickProject(simplegl::Vec2 cursor) const;
 	simplegl::Vec2 SiteMarker(const Construction& job) const;
@@ -234,21 +234,19 @@ public:
 	simplegl::Vec2 dragStart{}, mouse{};
 	StrategyCamera strategy;
 	CameraFlight flight;
-	enum class Placement { None, Depot, Clinic, AmmoTent, Wall, Door, Turret, Tower, Pillbox, Radar, WirePost, Garage, Airfield, Barracks };
 	int selectedProject{};
 	std::vector<const ProductionSite*> factories;
 	// Received building IDs are independent of the local player's selection.
 	std::array<std::vector<unsigned>,Multiplayer::capacity> productionTargets;
 	// Support buildings are append-only. Indices survive vector reallocation.
 	std::optional<std::size_t> selectedBuilding;
-	Structure PlacementType() const { return Structure(unsigned(placement)-unsigned(Placement::Depot)); }
 	int ActionCount()
 	{
 		if (factories.empty()) return mission.Builder(mission.Side()) ? int(std::size(buildMenu)) : int(Tactics().size());
 		return ProductionMenu(factories).count;
 	}
 	Recruitment TrainingOption(int button) const { return ProductionMenu(factories).cards[unsigned(button)].order; }
-	Placement placement{};
+	std::optional<Structure> placement;
 	std::optional<simplegl::Vec3> wallStart;
 	Construction WallPlan(simplegl::Vec3 end) const;
 	unsigned rotation{};

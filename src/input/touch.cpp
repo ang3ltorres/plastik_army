@@ -9,7 +9,6 @@
 using simplegl::Rect;
 using simplegl::Vec2;
 using Gesture = TouchControls::Gesture;
-using Placement = Game::Placement;
 
 enum class TouchAction
 {
@@ -33,7 +32,7 @@ static void Controls(Game& g, auto button)
 		const float left = builder ? 84.f : 10.f;
 		button(Menu,"Menu",Rect{left,top,86,52});
 		if (m.Observing() || soldier || m.armies[m.Side()].eliminated) return;
-		if (g.placement!=Placement::None)
+		if (g.placement)
 		{
 			button(Rotate,"Rotate",Rect{left+92,top,88,52});
 			button(Queue,"Queue",Rect{left+186,top,86,52});
@@ -117,7 +116,7 @@ static void Press(Game& g, TouchControls::Finger& finger, TouchAction action)
 	case TouchAction::Queue: g.touch.queue = !g.touch.queue; break;
 	case TouchAction::Rotate: g.rotation = (g.rotation+1)%4; break;
 	case TouchAction::Cancel:
-		g.placement = Placement::None;
+		g.placement.reset();
 		g.wallStart.reset();
 		g.touch.order = g.touch.queue = false;
 		break;
@@ -177,7 +176,7 @@ bool TouchControls::Event(Game& g, const SDL_Event& event)
 		}
 		return false;
 	}
-	if (g.placement==Placement::None) queue = false;
+	if (!g.placement) queue = false;
 	if (squads && !g.ShowGroups()) squads = false;
 	const bool down = event.type==SDL_EVENT_FINGER_DOWN;
 	const bool up = event.type==SDL_EVENT_FINGER_UP;
@@ -246,10 +245,10 @@ bool TouchControls::Event(Game& g, const SDL_Event& event)
 		if (Distance(t.start,p)>10)
 		{
 			if (g.ChartVisible() && g.minimap.Contains(t.start)) t.gesture = Gesture::Map;
-			else if (g.placement!=Placement::None) t.gesture = Gesture::Place;
+			else if (g.placement) t.gesture = Gesture::Place;
 			else t.gesture = age>=300 ? Gesture::Box : Gesture::Pan;
 			if (t.gesture==Gesture::Box || (t.gesture==Gesture::Place &&
-				(g.placement==Placement::Wall || g.placement==Placement::WirePost))) Pointer(g,t.start,true);
+				(g.placement==Structure::Wall || g.placement==Structure::WirePost))) Pointer(g,t.start,true);
 		}
 		else
 		{

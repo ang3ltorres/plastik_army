@@ -212,11 +212,11 @@ const ProductionSite* Game::PickSite(Vec2 cursor) const
 Construction Game::WallPlan(Vec3 end) const
 {
 	const unsigned side = debug.Building() ? debug.side : mission.Side();
-	const auto type = debug.Building() ? debug.Card().type : PlacementType();
-	if (type==Structure::WirePost)
+	const bool wire = debug.Building() ? debug.Card().type==Structure::WirePost : placement==Structure::WirePost;
+	if (wire)
 	{
 		auto job = mission.PlanWire(side,wallStart.value_or(end),end);
-		if (!wallStart || *wallStart==Snap(end,type)) job.turns = rotation;
+		if (!wallStart || *wallStart==Snap(end,Structure::WirePost)) job.turns = rotation;
 		return job;
 	}
 	return mission.PlanWall(side,wallStart.value_or(end),end,rotation);
@@ -224,7 +224,7 @@ Construction Game::WallPlan(Vec3 end) const
 
 Construction Game::PlacementPlan(Vec3 point) const
 {
-	const auto type = debug.Building() ? debug.Card().type : PlacementType();
+	const auto type = debug.Building() ? debug.Card().type : placement.value();
 	if (type==Structure::Wall || type==Structure::WirePost) return WallPlan(point);
 	if (type==Structure::Door)
 	{

@@ -19,7 +19,7 @@ void CommandPointer::TeamStrip() const
 			g.strategy.targetZoom = 88;
 			g.strategy.Clamp();
 		}
-		else if (Right() && side!=m.Side() && hq.built && g.placement==Game::Placement::None &&
+		else if (Right() && side!=m.Side() && hq.built && !g.placement &&
 			g.factories.empty() && !g.selectedBuilding && !g.selectedProject)
 		{
 			g.OrderAt(hq.point,-1,m.InView(hq.point) ? int(hq.building) : -1);
@@ -82,13 +82,13 @@ bool CommandPointer::Tray() const
 	else if (Right())
 	{
 		g.ClearBuildingSelection();
-		g.placement = Game::Placement::None;
+		g.placement.reset();
 	}
 	else if (Left())
 	{
 		if (builder)
 		{
-			if (tool>=0) g.CommandAction(buildMenu[tool].action);
+			if (tool>=0) g.ChooseBuild(buildMenu[tool].action);
 		}
 		else
 		{

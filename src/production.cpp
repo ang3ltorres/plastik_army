@@ -52,7 +52,7 @@ ProductionMenu::ProductionMenu(std::span<const ProductionSite* const> sites)
 simplegl::Rect BuildBox(int index, float width)
 {
 	// Two banks of seven construction tools. Driving stays on the tray.
-	if (!buildMenu[index].type && buildMenu[index].action!=repairButton) return {width-chartSpace-178,566,170,66};
+	if (buildMenu[index].action==BuildChoice{BuilderTool::Drive}) return {width-chartSpace-178,566,170,66};
 	return {6+73*float(index/7),96+62*float(index%7),73,62};
 }
 

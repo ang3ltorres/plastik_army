@@ -403,7 +403,7 @@ static void defenses(Game& game)
 		game.SelectGroup(7);
 		assert(worker.selected && game.ActionCount()==int(std::size(buildMenu)));
 		ClickBlueprint(game,type);
-		assert(game.PlacementType()==type && Cells(type)==2);
+		assert(game.placement==type && Cells(type)==2);
 		game.mouse = game.Project(site);
 		assert(m.Build(0,site,type,true));
 		game.Draw();
@@ -413,7 +413,7 @@ static void defenses(Game& game)
 		worker.tank->patrol.position = worker.order.goal;
 		for (int tick=0;tick<60*BlueprintFor(type).seconds;++tick) m.Work();
 		assert(!worker.work && m.buildings.back().type==type);
-		game.placement = Game::Placement::None;
+		game.placement.reset();
 		const auto index = m.buildings.size()-1;
 		auto& b = m.buildings.back();
 		game.selectedBuilding = index;
@@ -512,7 +512,7 @@ static void manualDefenses(Game& game)
 		game.ToggleControl();
 		assert(m.Strategic() && !b.gunner && !player.buttons);
 		game.selectedBuilding = index;
-		game.CommandAction(5); // Possess button on the command bar.
+		game.ChooseBuild(BuilderTool::Drive); // Possess button on the command bar.
 		assert(b.gunner==&player);
 		m.DamageBuilding(index,999);
 		assert(m.Strategic() && !b.gunner && !m.TakeDefense(player,index));
@@ -1507,16 +1507,16 @@ static void barracksControls(Game& game)
 		}
 		assert(path.position==goal && diagonal>185);
 	}
-	for (const auto mode : {0,1,6,7,8})
+	for (const auto type : {Structure::Depot,Structure::Clinic,Structure::Garage,Structure::Airfield,Structure::Barracks})
 	{
-		game.CommandAction(mode);
+		game.ChooseBuild(type);
 		game.mouse = game.Project(foundation);
 		game.Draw();
 	}
 	game.MissionEvent(r);
 	assert(game.rotation==1);
 	click(game.Project(home)); // Occupied footprint keeps the ghost.
-	assert(!dozer.work && game.placement==Game::Placement::Barracks);
+	assert(!dozer.work && game.placement==Structure::Barracks);
 	r.key.mod = SDL_KMOD_SHIFT;
 	game.MissionEvent(r);
 	r.key.mod = 0;
@@ -1560,7 +1560,7 @@ static void barracksControls(Game& game)
 	green.plastik=500;
 	// Keep the site on the field after placing it brings back the squad buttons.
 	game.strategy.center = {17,0,119};
-	game.CommandAction(6);
+	game.ChooseBuild(Structure::Garage);
 	game.MissionEvent(r);
 	click(game.Project({30,0,130}));
 	assert(dozer.work && m.projects.at(dozer.work).turns==1);

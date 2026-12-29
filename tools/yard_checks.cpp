@@ -937,7 +937,7 @@ static void Chart(Game& game)
 // added or when several factories combine their production cards.
 void ClickBlueprint(Game& game, Structure type)
 {
-	const auto* card = std::ranges::find(buildMenu,type,&BuildCard::type);
+	const auto* card = std::ranges::find(buildMenu,BuildChoice{type},&BuildCard::action);
 	assert(card!=std::end(buildMenu));
 	const auto box = BuildBox(int(card-buildMenu),game.Width());
 	int w,h;
@@ -948,7 +948,7 @@ void ClickBlueprint(Game& game, Structure type)
 	click.button.x = (box.x+box.width/2)*float(w)/game.Width();
 	click.button.y = (box.y+box.height/2)*float(h)/640;
 	game.MissionEvent(click);
-	assert(game.PlacementType()==type);
+	assert(game.placement==type);
 }
 
 static void DragWall(Game& game, Vec3 start, Vec3 end, bool append=false, bool wire=false)
@@ -957,7 +957,7 @@ static void DragWall(Game& game, Vec3 start, Vec3 end, bool append=false, bool w
 	key.key.scancode = SDL_SCANCODE_L;
 	if (wire) key.key.mod = SDL_KMOD_LCTRL;
 	game.MissionEvent(key);
-	assert(game.placement==(wire ? Game::Placement::WirePost : Game::Placement::Wall));
+	assert(game.placement==(wire ? Structure::WirePost : Structure::Wall));
 	int w,h;
 	SDL_GetWindowSize(game.window,&w,&h);
 	const auto mods = SDL_GetModState();
@@ -1004,7 +1004,7 @@ static void Wires(Game& game)
 	const int budget = m.armies[0].plastik;
 	const auto before = m.buildings.size();
 	ClickBlueprint(game,Structure::WirePost);
-	game.placement = Game::Placement::None;
+	game.placement.reset();
 	DragWall(game,start,corner,false,true);
 	DragWall(game,corner,end,true,true);
 	assert(worker.work && worker.buildQueue.size()==1);
@@ -1295,7 +1295,7 @@ static void Doors(Game& game)
 		SDL_Event key{.type=SDL_EVENT_KEY_DOWN};
 		key.key.scancode = SDL_SCANCODE_B;
 		game.MissionEvent(key);
-		assert(game.placement==Game::Placement::Door);
+		assert(game.placement==Structure::Door);
 		game.mouse = game.Project(center);
 		game.Draw();
 		ClickAt(game,center);
@@ -1542,10 +1542,10 @@ static void Radar(Game& game)
 	key.type = SDL_EVENT_KEY_DOWN;
 	key.key.scancode = SDL_SCANCODE_K;
 	game.MissionEvent(key);
-	assert(game.placement==Game::Placement::Radar && game.PlacementType()==type);
-	game.placement = Game::Placement::None;
+	assert(game.placement==Structure::Radar && game.placement==type);
+	game.placement.reset();
 	ClickBlueprint(game,type);
-	assert(game.placement==Game::Placement::Radar && game.ChartVisible());
+	assert(game.placement==Structure::Radar && game.ChartVisible());
 	game.mouse = game.Project(site);
 	game.Draw();
 	ClickAt(game,site);
@@ -1593,10 +1593,10 @@ static void Tents(Game& game)
 	key.type = SDL_EVENT_KEY_DOWN;
 	key.key.scancode = SDL_SCANCODE_E;
 	game.MissionEvent(key);
-	assert(game.placement==Game::Placement::AmmoTent && Cells(game.PlacementType())==1);
-	game.placement = Game::Placement::None;
+	assert(game.placement==Structure::AmmoTent && Cells(*game.placement)==1);
+	game.placement.reset();
 	ClickBlueprint(game,Structure::AmmoTent);
-	assert(game.placement==Game::Placement::AmmoTent);
+	assert(game.placement==Structure::AmmoTent);
 	game.mouse = game.Project(site);
 	game.Draw();
 	const int budget = m.armies[0].plastik;
@@ -1878,11 +1878,11 @@ static void OpenGrid(Game& game)
 	SDL_Event key{.type=SDL_EVENT_KEY_DOWN};
 	key.key.scancode = SDL_SCANCODE_B;
 	game.MissionEvent(key);
-	assert(game.placement==Game::Placement::Door);
+	assert(game.placement==Structure::Door);
 	ClickAt(game,site);
 	assert(m.projects.empty()); // B can only retrofit an existing wall.
 	ClickAt(game,site,SDL_BUTTON_RIGHT);
-	assert(game.placement==Game::Placement::None);
+	assert(!game.placement);
 	// Open cells anywhere, including the center and approach roads.
 	assert(!m.CanBuild(1,{-14,0,106},Structure::Depot));
 	{
@@ -1900,7 +1900,7 @@ static void OpenGrid(Game& game)
 	// Only the building price is needed. One reservation excludes all teams.
 	auto& budget = m.armies[0].plastik;
 	budget = Cost(Structure::Depot);
-	game.CommandAction(0);
+	game.ChooseBuild(Structure::Depot);
 	game.mouse = game.Project(site);
 	game.Draw();
 	ClickAt(game,site);
@@ -1937,20 +1937,20 @@ static void Builders(Game& game)
 	const Vec3 a{-14,0,106}, b{14,0,106}, c{-4,0,116};
 	const int budget = force.plastik;
 	const auto before = m.buildings.size();
-	game.CommandAction(0);
+	game.ChooseBuild(Structure::Depot);
 	SDL_SetModState(SDL_KMOD_LSHIFT);
 	ClickAt(game,a);
 	const int id = first.work;
 	assert(id && id==second.work && first.order.goal!=second.order.goal);
-	assert(game.ActionCount()==int(std::size(buildMenu)) && game.placement==Game::Placement::Depot);
+	assert(game.ActionCount()==int(std::size(buildMenu)) && game.placement==Structure::Depot);
 	ClickAt(game,b);
 	ClickAt(game,b); // Already reserved. No second charge or duplicate queue entry.
-	assert(game.placement==Game::Placement::Depot && first.buildQueue.size()==1);
-	game.CommandAction(1);
+	assert(game.placement==Structure::Depot && first.buildQueue.size()==1);
+	game.ChooseBuild(Structure::Clinic);
 	ClickAt(game,c);
 	SDL_SetModState(SDL_KMOD_NONE);
 	ClickAt(game,c,SDL_BUTTON_RIGHT);
-	assert(game.placement==Game::Placement::None && m.projects.size()==3);
+	assert(!game.placement && m.projects.size()==3);
 	assert(first.buildQueue.size()==2 && first.buildQueue==second.buildQueue);
 	assert(force.plastik==budget-2*Cost(Structure::Depot)-Cost(Structure::Clinic));
 	const int next = first.buildQueue.front();
@@ -2000,15 +2000,15 @@ static void Builders(Game& game)
 	// Losing a nearby building leaves the paid site intact.
 	force.plastik = 600;
 	second.selected = false;
-	game.CommandAction(0);
+	game.ChooseBuild(Structure::Depot);
 	ClickAt(game,b);
 	const auto depot = first.work;
 	assert(depot);
-	game.CommandAction(13);
+	game.ChooseBuild(Structure::Wall);
 	SDL_SetModState(SDL_KMOD_LSHIFT);
 	ClickAt(game,{-6,0,106});
 	SDL_SetModState(SDL_KMOD_NONE);
-	assert(first.buildQueue.size()==1 && game.placement==Game::Placement::Wall);
+	assert(first.buildQueue.size()==1 && game.placement==Structure::Wall);
 	ClickAt(game,b,SDL_BUTTON_RIGHT);
 	const auto wall = first.buildQueue.front();
 	assert(m.Assign(0,wall,1ULL<<5));
@@ -2074,7 +2074,7 @@ static void AutoRepair(Game& game)
 	// Mixed selection and a click on the actual command card.
 	game.Execute(0,{Action::AutoRepair,1,-1,1u<<4});
 	assert(game.SelectedRepairMode()==Game::RepairMode::Mixed);
-	const auto* card = std::ranges::find(buildMenu,repairButton,&BuildCard::action);
+	const auto* card = std::ranges::find(buildMenu,BuildChoice{BuilderTool::AutoRepair},&BuildCard::action);
 	const auto box = BuildBox(int(card-buildMenu),game.Width());
 	int w,h;
 	SDL_GetWindowSize(game.window,&w,&h);
@@ -2228,7 +2228,7 @@ static void Clearance(Game& game)
 	game.strategy.center = site;
 	game.strategy.zoom = game.strategy.targetZoom = 54;
 	game.strategy.Clamp();
-	game.CommandAction(6);
+	game.ChooseBuild(Structure::Garage);
 	game.rotation = 3;
 	game.mouse = game.Project(site);
 	const auto funds = army.plastik;
@@ -2237,7 +2237,7 @@ static void Clearance(Game& game)
 	assert(!grunt.order.clearing && !jeep.order.clearing && !worker.work && funds==army.plastik);
 	assert(!m.CanBuild(0,{2,0,114},Structure::Depot));
 	ClickAt(game,site);
-	assert(game.placement==Game::Placement::None);
+	assert(!game.placement);
 	const int id = worker.work;
 	assert(id && army.plastik==funds-Cost(Structure::Garage));
 	auto& job = m.projects.at(id);
@@ -2352,7 +2352,7 @@ static void Factories(Game& game)
 	game.strategy.center = {-6,0,132};
 	game.strategy.zoom = game.strategy.targetZoom = 76;
 	game.strategy.Clamp();
-	game.CommandAction(8);
+	game.ChooseBuild(Structure::Barracks);
 	game.rotation = 2;
 	game.mouse = game.Project(point);
 	game.Draw();

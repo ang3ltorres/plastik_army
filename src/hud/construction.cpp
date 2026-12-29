@@ -50,7 +50,7 @@ void CommandHud::DrawConstruction()
 		const auto& card = buildMenu[i];
 		const auto [x,y,w,h] = BuildBox(i,width);
 		const bool hovered = hoveredTool==i;
-		if (!card.type && card.action!=repairButton)
+		if (card.action==BuildChoice{BuilderTool::Drive})
 		{
 			skin.Plate(scale,{x,y,w,h},hovered);
 			Text(x+w/2,y+21,platform::mobile ? "Drive" : card.label,hovered ? ink : lime);
@@ -61,11 +61,11 @@ void CommandHud::DrawConstruction()
 		std::string_view caption = active ? "F Auto" : mode==RepairMode::Mixed ? "F Mixed" : "F Off";
 		int icon = 21;
 		const simplegl::Texture* image = nullptr;
-		if (card.type)
+		if (const auto* blueprint = card.Blueprint())
 		{
-			const auto type = *card.type;
+			const auto type = *blueprint;
 			const auto price = BlueprintFor(type);
-			active = game.placement!=Game::Placement::None && game.PlacementType()==type;
+			active = game.placement==type;
 			blocked = army.Requirement(type) || army.plastik<price.plastik || army.energy<price.energy;
 			caption = card.label;
 			icon = Portrait(type);

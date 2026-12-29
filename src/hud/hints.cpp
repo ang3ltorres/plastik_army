@@ -21,27 +21,27 @@ void CommandHud::DrawHint()
 	if (touch.squads)
 		Tip(selected ? "Tap to recall    /    Hold a number to save selection" :
 			"Tap to recall    /    Hold a number to restore its default squad",gold);
-	else if (platform::mobile && game.placement!=Game::Placement::None)
+	else if (platform::mobile && game.placement)
 	{
-		const auto kind = game.PlacementType();
+		const auto kind = *game.placement;
 		const auto price = BlueprintFor(kind);
-		const bool line = game.placement==Game::Placement::Wall || game.placement==Game::Placement::WirePost;
+		const bool line = game.placement==Structure::Wall || game.placement==Structure::WirePost;
 		std::snprintf(buf,sizeof buf,"%s    /    %d PLASTIK    %d energy    /    %s",
 			line ? "Drag a line" : kind==Structure::Door ? "Tap a straight wall" : "Drag to place",
 			price.plastik,price.energy,touch.queue ? "Queue on" : "Tap Queue to repeat");
 		Tip(buf,gold);
 	}
 	else if (platform::mobile && onChart) Tip("Drag the map to look    /    Hold to order",gold);
-	else if (hovered>=0 && buildMenu[hovered].type)
+	else if (const auto* blueprint = hovered>=0 ? buildMenu[hovered].Blueprint() : nullptr)
 	{
-		const auto hoverType = *buildMenu[hovered].type;
+		const auto hoverType = *blueprint;
 		const auto bp = BlueprintFor(hoverType);
 		const auto* lock = army.Requirement(hoverType);
 		std::snprintf(buf,sizeof buf,"%s   /   %d PLASTIK   %d energy   /   %ds   /   %s",
 			buildMenu[hovered].label,bp.plastik,bp.energy,bp.seconds,lock ? lock : "Select to place");
 		Tip(buf,lock ? amber : gold);
 	}
-	else if (game.placement==Game::Placement::Radar && (onChart || game.minimap.dragging))
+	else if (game.placement==Structure::Radar && (onChart || game.minimap.dragging))
 		Tip("Radar   /   Drag map to look   /   Right click cancel",gold);
 	else if (collector && onChart && !game.dragging)
 		Tip("Right click to collect   /   Gold PLASTIK   /   Cyan energy   /   Hollow pins are last sightings",gold);
@@ -68,12 +68,12 @@ void CommandHud::DrawHint()
 	else if (single && !preview && single->tank && single->tank->Medic())
 		Tip(platform::mobile ? "Medic jeep    /    Hold an ally to follow and repair" :
 			"Medic jeep   /   Unit repair within 15 m   /   Right click ally to follow",gold);
-	else if (collector && game.placement==Game::Placement::None && selected==1)
+	else if (collector && !game.placement && selected==1)
 		CollectorHint();
-	else if (game.placement==Game::Placement::None && single && single->tank && single->tank->kind==VehicleKind::Jeep)
+	else if (!game.placement && single && single->tank && single->tank->kind==VehicleKind::Jeep)
 		Tip(platform::mobile ? "Drive the jeep to deploy mines, glue or tacks" :
 			"X Mine 50P   /   Shift X Glue 100P   /   Ctrl X Tacks 100P 200E",gold);
-	else if (game.placement==Game::Placement::None && single && !single->tank && single->soldier->rank==Rank::Sweeper)
+	else if (!game.placement && single && !single->tank && single->soldier->rank==Rank::Sweeper)
 		Tip("Mine Sweeper   /   Detect within 21 m   /   Approach within 7 m to disarm",gold);
 	else if (game.selectedProject)
 	{
@@ -84,7 +84,7 @@ void CommandHud::DrawHint()
 			SiteStatus(job),int(job.Fraction()*100),job.Health(),job.MaxHealth(),job.builders,job.Value(),BlueprintFor(job.type).energy);
 		Tip(buf,gold);
 	}
-	else if (worker && game.placement==Game::Placement::None)
+	else if (worker && !game.placement)
 	{
 		const auto& job = mission.projects.at(worker->work);
 		std::snprintf(buf,sizeof buf,platform::mobile ?
@@ -93,9 +93,9 @@ void CommandHud::DrawHint()
 			SiteStatus(job),int(job.Fraction()*100),job.Health(),job.MaxHealth(),job.builders,worker->buildQueue.size());
 		Tip(buf,gold);
 	}
-	else if (game.placement==Game::Placement::None && mission.Builder(mission.Side()))
+	else if (!game.placement && mission.Builder(mission.Side()))
 		BuilderHint();
-	else if (game.placement!=Game::Placement::None) PlacementHint();
+	else if (game.placement) PlacementHint();
 	else if (game.selectedBuilding) BuildingHint(mission.buildings[*game.selectedBuilding]);
 	else SelectionHint();
 }
@@ -137,13 +137,13 @@ void CommandHud::BuilderHint()
 void CommandHud::PlacementHint()
 {
 	char buf[128];
-	if (game.placement==Game::Placement::WirePost)
+	if (game.placement==Structure::WirePost)
 	{
 		std::snprintf(buf,sizeof buf,"Drag wire   /   %u posts   /   %d PLASTIK   /   Links up to 16 m   /   Shift queue",
 			plan.sections,plan.Value());
 		Tip(buf,valid ? lime : gold);
 	}
-	else if (game.placement==Game::Placement::Wall)
+	else if (game.placement==Structure::Wall)
 	{
 		if (anchor) Tip("Drag from this wall to extend   /   Shared cells are free",gold);
 		else
@@ -153,19 +153,19 @@ void CommandHud::PlacementHint()
 			Tip(buf,valid ? lime : gold);
 		}
 	}
-	else if (game.placement==Game::Placement::Door)
+	else if (game.placement==Structure::Door)
 	{
 		Tip(valid ? "Door   /   50 PLASTIK   /   Left fit   /   Shift queue   /   Friendly access only" :
 			"Door   /   Pick 3 straight friendly walls   /   50 PLASTIK   /   Right cancel",valid ? lime : gold);
 	}
-	else if (game.placement==Game::Placement::Radar)
+	else if (game.placement==Structure::Radar)
 	{
 		std::snprintf(buf,sizeof buf,"Radar   /   1x1   /   %d m sight   /   Left place   /   Shift queue   /   Right cancel",Building::radarSight);
 		Tip(buf,gold);
 	}
 	else
 	{
-		const auto size = Cells(game.PlacementType());
+		const auto size = Cells(*game.placement);
 		std::snprintf(buf,sizeof buf,"%dx%d   /   R rotate   /   Left place   /   Shift queue   /   Right cancel",size,size);
 		Tip(buf,gold);
 	}

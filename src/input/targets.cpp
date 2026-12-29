@@ -1,17 +1,15 @@
 #include "pointer.hpp"
 
-using Placement = Game::Placement;
-
 // A dragged wall or fence is one command. The authoritative tick rebuilds
 // its path in case another player paid for an endpoint in the meantime.
 bool CommandPointer::FinishLine() const
 {
 	auto& g = game;
-	if (!g.wallStart || (g.placement!=Placement::Wall && g.placement!=Placement::WirePost)) return false;
+	if (!g.wallStart || (g.placement!=Structure::Wall && g.placement!=Structure::WirePost)) return false;
 	if (Right())
 	{
 		g.wallStart.reset();
-		g.placement = Placement::None;
+		g.placement.reset();
 		return true;
 	}
 	if (pressed || !Left()) return false;
@@ -24,7 +22,7 @@ bool CommandPointer::FinishLine() const
 		g.wallStart.reset();
 		return true;
 	}
-	const auto end = Snap(g.Unproject(point),g.PlacementType());
+	const auto end = Snap(g.Unproject(point),*g.placement);
 	const auto plan = g.WallPlan(end);
 	g.wallStart.reset();
 	if (!g.mission.Build(plan,true))
@@ -36,15 +34,15 @@ bool CommandPointer::FinishLine() const
 	const auto delta = end-start;
 	const bool append = AppendBuild();
 	if (delta==Vec3{})
-		g.Submit({append ? Action::QueueBuild : Action::Build,int(g.PlacementType()),int(g.rotation),0,start.x,start.z});
+		g.Submit({append ? Action::QueueBuild : Action::Build,int(*g.placement),int(g.rotation),0,start.x,start.z});
 	else
 	{
-		const bool wire = g.placement==Placement::WirePost;
+		const bool wire = g.placement==Structure::WirePost;
 		const auto action = wire ? (append ? Action::QueueWire : Action::Wire) :
 			(append ? Action::QueueWall : Action::Wall);
 		g.Submit({action,int(delta.x)/cellSize,int(delta.z)/cellSize,0,start.x,start.z});
 	}
-	if (!append) g.placement = Placement::None;
+	if (!append) g.placement.reset();
 	return true;
 }
 
@@ -53,18 +51,18 @@ void CommandPointer::Place() const
 	auto& g = game;
 	if (!Left())
 	{
-		g.placement = Placement::None;
+		g.placement.reset();
 		return;
 	}
 	const auto ground = g.Unproject(g.mouse);
-	const auto type = g.PlacementType();
-	if (g.placement==Placement::Wall || g.placement==Placement::WirePost)
+	const auto type = *g.placement;
+	if (type==Structure::Wall || type==Structure::WirePost)
 	{
 		g.wallStart = Snap(ground,type);
 		return;
 	}
 	auto& m = g.mission;
-	const auto point = g.placement==Placement::Door ? g.PlacementPlan(ground).point : ground;
+	const auto point = type==Structure::Door ? g.PlacementPlan(ground).point : ground;
 	if (!m.Build(int(m.Side()),point,type,true,{},g.rotation))
 	{
 		const auto* reason = m.FootprintError(int(m.Side()),point,type);
@@ -73,7 +71,7 @@ void CommandPointer::Place() const
 	}
 	const bool append = AppendBuild();
 	g.Submit({append ? Action::QueueBuild : Action::Build,int(type),int(g.rotation),0,point.x,point.z});
-	if (!append) g.placement = Placement::None;
+	if (!append) g.placement.reset();
 }
 
 void CommandPointer::TargetSupport() const

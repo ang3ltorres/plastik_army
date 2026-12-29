@@ -237,7 +237,7 @@ static void Populate(Game& game, std::string_view scene)
 		mission.UpdateVision();
 		mission.armies[0].plastik = 2000;
 		game.SelectGroup(7);
-		game.placement = Game::Placement::Wall;
+		game.placement = Structure::Wall;
 		game.strategy.Orbit(-game.strategy.yaw,0);
 		game.wallStart = Snap({-146,0,-70},Structure::Wall);
 		game.mouse = game.Project(game.map.yard.Surface({146,0,70}));

@@ -231,7 +231,7 @@ void Game::DrawMission(const DrawContext& context)
 void CommandHud::PreparePlacement()
 {
 	placing = !onChart && hoveredTool<0 && mission.phase==Phase::Live && mouse.y>=57 && mouse.y<536 &&
-		(game.placement!=Game::Placement::None || (debug.Building() && !debug.Contains(mouse)));
+		(game.placement || (debug.Building() && !debug.Contains(mouse)));
 	if (!placing) return;
 	plan = game.PlacementPlan(game.Unproject(mouse));
 	const auto type = plan.type;

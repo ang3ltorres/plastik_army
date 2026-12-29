@@ -219,7 +219,7 @@ void Game::DrawSupplies()
 		timer(Kit::RapidFire,kits.rapidUntil);
 	}
 	if (!m.Strategic()) return;
-	const bool hover = !dragging && placement==Placement::None && !debug.open &&
+	const bool hover = !dragging && !placement && !debug.open &&
 		!pauseOpen && mouse.y>=57 && mouse.y<536 && !(ChartVisible() && minimap.Contains(mouse));
 	const auto* selected = hover ? PickKit(mouse) : nullptr;
 	for (const auto& drop : m.drops)

@@ -25,7 +25,7 @@ Minimap::Minimap(simplegl::Renderer& renderer, simplegl::Renderer3D& scene, cons
 
 bool Game::ChartVisible() const
 {
-	return minimap.enabled && !debug.open && (placement==Placement::None || placement==Placement::Radar) &&
+	return minimap.enabled && !debug.open && (!placement || placement==Structure::Radar) &&
 		mission.phase==Mission::Phase::Live;
 }
 
