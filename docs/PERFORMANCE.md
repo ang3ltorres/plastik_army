@@ -57,6 +57,8 @@ For terrain and scenery, keeping every small material in grid tiles caused extra
 
 These are workload reductions. First-person CPU time was essentially unchanged (1.02 → 1.04 ms). On Test Range, the same first-person view gained four calls while dropping from 8,256 to 3,258 triangles. First deployment also pays for sorting. Paired screenshots matched across 13 views on each platform and 99 additional Linux captures covering all 11 maps, three seeds and three cameras.
 
+Visibility uses the same four-word interval for consecutive rows of a sight circle with equal half-width. It also writes the center row once. A 401 × 401 grid with 128 sources at 65 m and ten moving per update took 25.89 → 18.32 µs per team on the x86_64 emulator. `Vision::Resolve` went from 6.12% to 3.97% of CPU samples during repeated group redirects. A temporary differential test compared 257,752 updates under ASan and UBSan, including corners, word boundaries, 22 grid sizes and radii 0 through 100. The bitmaps, revisions and draw bounds all matched.
+
 ## Worker routing · 28 December 2026
 
 `workers` sends 64 bulldozers to a changing formation on the opposite side of the map. The destination changes every 30 ticks. On Test Range the fixture also builds a 408 m sandbag barrier with both ends open. The worker decisions are staggered over six ticks. Each of the 60 orders in a 1,800-tick run forces the formation to reconsider the route.

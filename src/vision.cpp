@@ -98,21 +98,31 @@ void Vision::Resolve()
 			const auto top = std::min(z,r), bottom = std::min(2*extent-z,r);
 			const auto both = std::min(top,bottom);
 			auto* base = current.data()+unsigned(z)*stride+first;
-			const auto stamp = [&](int dy, bool pair) {
+			std::array<std::uint64_t,4> rowMask{};
+			int previousHalf = -1;
+			const auto stamp = [&](int dy, std::uint64_t* row, std::uint64_t* mirror) {
 				const int half = profile[unsigned(dy)];
-				const auto& lower = prefix[unsigned(std::max(0,center-half))];
-				const auto& upper = prefix[unsigned(std::min(limit,center+half+1))];
-				const int offset = dy*int(stride);
-				auto* row = base+(top>bottom ? -offset : offset);
-				for (unsigned i=0;i<4;++i) row[i] |= lower[i]^upper[i];
-				if (pair)
+				// Consecutive rows near the center often span the same cells.
+				if (half!=previousHalf)
 				{
-					auto* mirror = base+(top>bottom ? offset : -offset);
-					for (unsigned i=0;i<4;++i) mirror[i] |= lower[i]^upper[i];
+					previousHalf = half;
+					const auto& lower = prefix[unsigned(std::max(0,center-half))];
+					const auto& upper = prefix[unsigned(std::min(limit,center+half+1))];
+					for (unsigned i=0;i<4;++i) rowMask[i] = lower[i]^upper[i];
 				}
+				for (unsigned i=0;i<4;++i) row[i] |= rowMask[i];
+				if (mirror)
+					for (unsigned i=0;i<4;++i) mirror[i] |= rowMask[i];
 			};
-			for (int dy=0;dy<=both;++dy) stamp(dy,true);
-			for (int dy=both+1;dy<=std::max(top,bottom);++dy) stamp(dy,false);
+			stamp(0,base,nullptr);
+			for (int dy=1;dy<=both;++dy)
+			{
+				const auto offset = dy*int(stride);
+				stamp(dy,base-offset,base+offset);
+			}
+			const int step = top>bottom ? -int(stride) : int(stride);
+			for (int dy=both+1;dy<=std::max(top,bottom);++dy)
+				stamp(dy,base+dy*step,nullptr);
 			continue;
 		}
 
