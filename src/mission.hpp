@@ -17,7 +17,10 @@
 #include <vector>
 
 enum class Facility { Barracks, Garage, Airfield, HQ };
-inline constexpr const char* siteNames[]{"Barracks","Garage","Airfield","HQ"};
+inline constexpr const char* siteNames[]{
+	StructureName(Structure::Barracks), StructureName(Structure::Garage),
+	StructureName(Structure::Airfield), StructureName(Structure::HQ)
+};
 inline constexpr Facility Factory(VehicleKind kind)
 {
 	if (kind==VehicleKind::Bulldozer || kind==VehicleKind::Truck) return Facility::HQ;

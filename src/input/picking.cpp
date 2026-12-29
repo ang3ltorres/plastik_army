@@ -132,8 +132,9 @@ int Game::PickProject(Vec2 cursor) const
 	{
 		if (job.side!=mission.Side() || !strategy.CanProject(job.point)) continue;
 		const auto p = SiteMarker(job);
-		if (Contains({p.x-24,p.y-2,48,11},cursor) ||
-			Contains(BuildingBox({job.point,int(job.side),job.type,job.turns}),cursor)) return id;
+		const auto box = BuildingBox({job.point,int(job.side),job.type,job.turns});
+		if (Contains({p.x-24,p.y-2,48,11},cursor) || Contains(box,cursor) ||
+			(id==selectedProject && Contains(BuildingLabel(box,StructureName(job.type)),cursor))) return id;
 	}
 	return 0;
 }
@@ -167,18 +168,22 @@ std::optional<std::size_t> Game::PickBuilding(Vec2 cursor, bool enemy) const
 		const float d = std::hypot(cursor.x-p.x,cursor.y-p.y);
 		if (d<best) { picked = i; best = d; }
 	}
+	if (!picked && !enemy && selectedBuilding)
+	{
+		const auto& b = mission.buildings[*selectedBuilding];
+		if (Contains(BuildingLabel(BuildingBox(b),StructureName(b.type)),cursor)) return selectedBuilding;
+	}
 	return picked;
 }
 
-simplegl::Rect Game::SiteLabel(const ProductionSite& site, simplegl::Rect box) const
+simplegl::Rect Game::BuildingLabel(simplegl::Rect box, std::string_view name) const
 {
 	if (box.width==0) return {};
-	const float shift = strategy.zoom<100 ? 0.f : site.type==Facility::HQ ? -42.f : 50.f;
-	// Picking is valid before the first frame has baked its font atlas.
-	// Fixed label widths also keep the hit area stable as DPI changes.
-	const float width = site.type==Facility::HQ && site.level==1 ? 72.f : site.Upgraded() ? 168.f : 108.f;
-	const float y = box.y<86 && box.y+box.height<506 ? box.y+box.height+4 : box.y-29;
-	return {box.x+box.width*.5f+shift-width*.5f,y,width,24};
+	// Picking may run before the first frame bakes the font atlas.
+	const float textWidth = label.face ? label.Width(name) : 10*float(name.size());
+	const float width = std::max(64.f,textWidth+22);
+	const float y = box.y<94 && box.y+box.height<506 ? box.y+box.height+4 : box.y-36;
+	return {box.x+(box.width-width)*.5f,y,width,24};
 }
 
 const ProductionSite* Game::PickSite(Vec2 cursor) const
@@ -193,7 +198,7 @@ const ProductionSite* Game::PickSite(Vec2 cursor) const
 		const auto box = BuildingBox(mission.buildings[site.building],&site);
 		if (!Contains(box,cursor))
 		{
-			if (!closest && Selected(site) && Contains(SiteLabel(site,box),cursor)) tag = &site;
+			if (!closest && Selected(site) && Contains(BuildingLabel(box,site.Name()),cursor)) tag = &site;
 			continue;
 		}
 		const auto p = Project(site.point);

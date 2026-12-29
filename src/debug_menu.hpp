@@ -5,7 +5,7 @@
 struct DebugBuilding
 {
 	Structure type;
-	const char* name;
+	const char* name = StructureName(type);
 	bool upgraded{};
 };
 
@@ -14,13 +14,13 @@ struct DebugMenu
 {
 	enum class Tab { Troops, Fleet, Buildings };
 	static constexpr DebugBuilding buildings[]{
-		{Structure::Barracks,"Barracks"}, {Structure::Barracks,"Super barracks",true},
-		{Structure::Garage,"Garage"}, {Structure::Garage,"Super garage",true},
-		{Structure::Airfield,"Airfield"}, {Structure::Depot,"Depot"},
-		{Structure::Clinic,"Medical tent"}, {Structure::AmmoTent,"Ammo tent"},
-		{Structure::Tower,"Guard tower"}, {Structure::Turret,"AA gun"},
-		{Structure::Pillbox,"Pillbox"}, {Structure::Wall,"Wall"},
-		{Structure::Door,"Door"}, {Structure::Radar,"Radar"}, {Structure::WirePost,"Wire post"}
+		{Structure::Barracks}, {Structure::Barracks,"Super barracks",true},
+		{Structure::Garage}, {Structure::Garage,"Super garage",true},
+		{Structure::Airfield}, {Structure::Depot},
+		{Structure::Clinic}, {Structure::AmmoTent},
+		{Structure::Tower}, {Structure::Turret},
+		{Structure::Pillbox}, {Structure::Wall},
+		{Structure::Door}, {Structure::Radar}, {Structure::WirePost}
 	};
 	static constexpr const char* tabs[]{"Troops","Fleet","Buildings"};
 	static constexpr float left = 16, width = 276, tabWidth = width/3;

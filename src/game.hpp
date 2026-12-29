@@ -214,7 +214,7 @@ public:
 	void FocusSelection();
 	void UpdateCamera(float dt);
 	[[nodiscard]] simplegl::Rect BuildingBox(const Building& building, const ProductionSite* site = nullptr) const;
-	[[nodiscard]] simplegl::Rect SiteLabel(const ProductionSite& site, simplegl::Rect box) const;
+	[[nodiscard]] simplegl::Rect BuildingLabel(simplegl::Rect box, std::string_view name) const;
 	bool restart{}, dragging{};
 	Action groundOrder = Action::Move;
 	enum class Tactic { Advance, Patrol, Hold, Possess, Builders, Army, Trucks };

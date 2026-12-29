@@ -2,6 +2,13 @@
 
 void CommandHud::DrawSites()
 {
+	const auto drawSelection = [&](simplegl::Rect box, const char* name) {
+		if (box.width==0) return;
+		Outline(box.x,box.y,box.width,box.height,lime);
+		const auto tag = game.BuildingLabel(box,name);
+		Rect(tag.x,tag.y,tag.width,tag.height,ink);
+		Text(tag.x+tag.width*.5f,tag.y+1,name,gold);
+	};
 	char buf[128];
 	for (const auto& [id,job] : mission.projects)
 	{
@@ -9,7 +16,8 @@ void CommandHud::DrawSites()
 		const auto p = game.SiteMarker(job);
 		Rect(p.x-24,p.y,48,7,ink);
 		Rect(p.x-23,p.y+1,46*job.Fraction(),5,hudTeams[job.side]);
-		if (game.selectedProject==id) Outline(p.x-26,p.y-2,52,11,gold);
+		if (game.selectedProject==id)
+			drawSelection(game.BuildingBox({job.point,int(job.side),job.type,job.turns}),StructureName(job.type));
 		if (!job.builders)
 			for (float x : {-4.f,1.f}) Rect(p.x+x,p.y+1,3,5,gold);
 	}
@@ -42,8 +50,7 @@ void CommandHud::DrawSites()
 	if (game.selectedBuilding && !game.placement)
 	{
 		const auto& building = mission.buildings[*game.selectedBuilding];
-		const auto box = game.BuildingBox(building);
-		if (box.width!=0) Outline(box.x,box.y,box.width,box.height,lime);
+		drawSelection(game.BuildingBox(building),StructureName(building.type));
 		if (building.fireTarget>=0)
 		{
 			const auto& target = mission.buildings[unsigned(building.fireTarget)];
@@ -68,13 +75,7 @@ void CommandHud::DrawSites()
 			Rect(box.x,box.y-5,box.width,4,ink);
 			Rect(box.x,box.y-5,box.width*(1-site.production/total),4,lime);
 		}
-		if (active)
-		{
-			Outline(box.x,box.y,box.width,box.height,lime);
-			const auto tag = game.SiteLabel(site,box);
-			Rect(tag.x,tag.y,tag.width,tag.height,ink);
-			Text(tag.x+tag.width*.5f,tag.y+1,site.Name(),gold);
-		}
+		if (active) drawSelection(box,site.Name());
 	}
 }
 

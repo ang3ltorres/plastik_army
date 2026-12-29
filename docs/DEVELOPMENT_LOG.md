@@ -1613,3 +1613,9 @@ Checked progression at two camera angles, factories, producers, controls,
 groups and Boot camp. A muted framebuffer check held the pointer over HQ
 through selection and deselection. The idle and deselected site passes
 drew no pixels. The selected pass drew the outline and name.
+
+The same outline and name now appear on selected utility buildings,
+defenses, walls, doors and construction sites. The HUD and debug palette
+share the structure names. Checked every non-production building type
+with the pointer over it before, during and after selection. The name's
+click target disappeared with the label on every pass.

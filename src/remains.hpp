@@ -9,6 +9,16 @@ std::vector<unsigned> MeshIslands(const simplegl::MeshData& mesh);
 
 enum class Structure { Depot, Clinic, AmmoTent, Wall, Door, Turret, Tower, Pillbox, Radar, WirePost, Garage, Airfield, Barracks, HQ };
 
+constexpr const char* StructureName(Structure type)
+{
+	constexpr const char* names[]{
+		"Depot","Medical tent","Ammo tent","Wall","Door","AA gun","Guard tower",
+		"Pillbox","Radar","Wire post","Garage","Airfield","Barracks","HQ"
+	};
+	static_assert(std::size(names)==unsigned(Structure::HQ)+1);
+	return names[unsigned(type)];
+}
+
 // Clockwise quarter-turns from east. Each army starts facing inward.
 constexpr simplegl::Vec3 Front(unsigned facing)
 {
@@ -26,9 +36,9 @@ struct DefenseSpec
 inline const DefenseSpec* Defense(Structure type)
 {
 	static constexpr DefenseSpec guns[]{
-		{"AA gun",55,10,48,3.3f,2.83f,4.07f},
-		{"Guard tower",40,30,Shot::towerReach,10,7.9f,2.59f},
-		{"Pillbox",85,16,26,2.4f,1.82f,3.6f}
+		{StructureName(Structure::Turret),55,10,48,3.3f,2.83f,4.07f},
+		{StructureName(Structure::Tower),40,30,Shot::towerReach,10,7.9f,2.59f},
+		{StructureName(Structure::Pillbox),85,16,26,2.4f,1.82f,3.6f}
 	};
 	return type>=Structure::Turret && type<=Structure::Pillbox ? &guns[unsigned(type)-unsigned(Structure::Turret)] : nullptr;
 }

@@ -3167,7 +3167,7 @@ static void Progression(Game& game)
 		{
 			game.strategy.Orbit(2.5f-game.strategy.yaw,pitch-game.strategy.pitch);
 			const auto box = game.BuildingBox(b,&site);
-			const auto tag = game.SiteLabel(site,box);
+			const auto tag = game.BuildingLabel(box,site.Name());
 			assert(box.y<game.Project(site.point+Vec3{0,top,0}).y);
 			assert(tag.y+tag.height<=box.y || tag.y>=box.y+box.height);
 			game.mouse = {tag.x+tag.width/2,tag.y+tag.height/2};
