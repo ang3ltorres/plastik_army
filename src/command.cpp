@@ -327,6 +327,7 @@ void Game::ToggleControl(int index)
 
 void Game::SyncControl()
 {
+	touch = {};
 	auto& m = mission;
 	auto& player = m.Local();
 	if (m.PlayerRole(m.localSlot)==Role::Soldier)

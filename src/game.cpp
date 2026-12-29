@@ -1,4 +1,5 @@
 #include "game.hpp"
+#include "platform.hpp"
 
 #include <SDL3/SDL_filesystem.h>
 #include <SDL3/SDL_keyboard.h>
@@ -18,11 +19,12 @@ GameSession::GameSession(const MultiplayerOptions& options, bool muted, bool san
 	multiplayer(options), mute(muted), debugProfile(sandbox),
 	renderer({.title = "Plastik Army", .size = {960, 640}, .batch_capacity = 1024, .depth_buffer = true}),
 	window(SDL_GetWindowFromID(renderer.window_id())),
-	assets(std::string(SDL_GetBasePath())+"assets/"),
+	assets(platform::AssetRoot()),
 	skin(renderer,assets.menu),
 	label{assets.fonts,19,1,{},{}},
 	heading{assets.fonts,28,1,{},{}}, save(sandbox && !multiplayer.Online())
 {
+	if (platform::mobile) SDL_SetWindowFullscreen(window,true);
 	if (multiplayer.Online()) page = Page::Briefing;
 	SDL_SetWindowRelativeMouseMode(window,false);
 }
@@ -79,7 +81,18 @@ bool Game::IsAiming() const
 	return !pauseOpen && !mission.Strategic() &&
 		(vehicle || player.defense || (!player.swing.Busy() && player.equipped_weapon!=Weapon::None)) &&
 		(SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0 &&
-		(SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_RMASK) != 0;
+		(touch.aim || (SDL_GetMouseState(nullptr, nullptr) & SDL_BUTTON_RMASK) != 0);
+}
+
+void Game::Look(float dx, float dy)
+{
+	const float speed = .0028f*(IsAiming() ? .7f : 1.f);
+	lookYaw = std::remainder(lookYaw+dx*speed,6.2831853f);
+	const auto& player = mission.Local();
+	const bool door = vehicle && mission.roster[unsigned(player.controlled)].Seat()>=2;
+	const float low = player.defense || door ? -1.45f : vehicle ? vehicle->MinPitch() : -1.4835f;
+	const float high = player.defense ? 1.45f : vehicle ? vehicle->MaxPitch() : 1.4835f;
+	lookPitch = std::clamp(lookPitch-dy*speed,low,high);
 }
 
 bool Game::PollEvents()
@@ -87,8 +100,12 @@ bool Game::PollEvents()
 	SDL_Event event;
 	while (renderer.poll_event(event))
 	{
+		if (event.type==SDL_EVENT_KEY_DOWN && event.key.scancode==SDL_SCANCODE_AC_BACK)
+			event.key.scancode = SDL_SCANCODE_ESCAPE;
 		if (Replaying() && event.type!=SDL_EVENT_QUIT && event.type!=SDL_EVENT_WINDOW_CLOSE_REQUESTED &&
 			!(event.type==SDL_EVENT_KEY_DOWN && event.key.scancode==SDL_SCANCODE_ESCAPE)) continue;
+		if (event.type==SDL_EVENT_WINDOW_FOCUS_LOST) touch = {};
+		if (platform::mobile && !pauseOpen && !mission.Finished() && touch.Event(*this,event)) continue;
 		if (MissionEvent(event))
 		{
 			if (disconnect || exitRequested || restart) break;
@@ -121,13 +138,7 @@ bool Game::PollEvents()
 		case SDL_EVENT_MOUSE_MOTION:
 			if (SDL_GetWindowRelativeMouseMode(window))
 			{
-				const float speed = .0028f*(IsAiming() ? .7f : 1.f);
-				lookYaw = std::remainder(lookYaw+event.motion.xrel*speed,6.2831853f);
-				const auto& player = mission.Local();
-				const bool door = vehicle && mission.roster[unsigned(player.controlled)].Seat()>=2;
-				const float low = player.defense || door ? -1.45f : vehicle ? vehicle->MinPitch() : -1.4835f;
-				const float high = player.defense ? 1.45f : vehicle ? vehicle->MaxPitch() : 1.4835f;
-				lookPitch = std::clamp(lookPitch-event.motion.yrel*speed,low,high);
+				Look(event.motion.xrel,event.motion.yrel);
 			}
 			break;
 		case SDL_EVENT_MOUSE_BUTTON_DOWN:
@@ -169,7 +180,7 @@ bool Game::Update()
 	const auto elapsed = std::min(double(frame_elapsed_ns)*1e-9,.1);
 	if (blockFire && !(SDL_GetMouseState(nullptr,nullptr)&SDL_BUTTON_LMASK)) blockFire = false;
 	const bool focused = !pauseOpen && (flags & SDL_WINDOW_INPUT_FOCUS);
-	const bool capture = focused && (!mission.Strategic() || strategy.drag==StrategyCamera::Drag::Orbit) && !Replaying();
+	const bool capture = !platform::mobile && focused && (!mission.Strategic() || strategy.drag==StrategyCamera::Drag::Orbit) && !Replaying();
 	if (SDL_GetWindowRelativeMouseMode(window)!=capture) SDL_SetWindowRelativeMouseMode(window,capture);
 	if (!mission.Strategic() && !Replaying()) ReadInput(focused);
 	else if (focused && !Replaying() && !flight.Active()) UpdateCamera(float(elapsed));
@@ -225,7 +236,8 @@ void Game::ReadInput(bool focused)
 		if (keys[SDL_SCANCODE_LCTRL]) buttons |= Player::Land;
 		if (keys[SDL_SCANCODE_V]) buttons |= Player::Melee;
 		if (IsAiming()) buttons |= Player::Aim;
-		if (!blockFire && (SDL_GetMouseState(nullptr,nullptr)&SDL_BUTTON_LMASK)) buttons |= Player::Fire;
+		if (platform::mobile) buttons |= touch.Buttons();
+		else if (!blockFire && (SDL_GetMouseState(nullptr,nullptr)&SDL_BUTTON_LMASK)) buttons |= Player::Fire;
 	}
 	if (lastInput.arg!=int(buttons) || lastInput.x!=lookYaw || lastInput.z!=lookPitch)
 	{
@@ -356,6 +368,10 @@ void Game::Draw()
 		player.DrawFirstPerson(map.soldier,renderer,scene,aspect,aiming,interpolation);
 	}
 	if (results) debrief.Draw(*this);
-	else if (!flying) DrawPanel(context);
+	else if (!flying)
+	{
+		DrawPanel(context);
+		if (platform::mobile && !pauseOpen) touch.Draw(*this);
+	}
 	renderer.end();
 }

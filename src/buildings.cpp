@@ -1,4 +1,5 @@
 #include "logistics.hpp"
+#include "simulation.hpp"
 
 #include <algorithm>
 #include <bit>
@@ -9,7 +10,7 @@ using simplegl::Vec3;
 
 static float Range(Vec3 a, Vec3 b)
 {
-	return std::hypot(a.x-b.x,a.z-b.z);
+	return sim::hypot(a.x-b.x,a.z-b.z);
 }
 
 Vec3 Snap(Vec3 point, Structure type)

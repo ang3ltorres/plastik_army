@@ -1,4 +1,5 @@
 #include "yard.hpp"
+#include "simulation.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -24,7 +25,7 @@ static void PlaceResource(Yard& yard, simplegl::Renderer3D& renderer, const std:
 	const auto point = yard.Surface(position);
 	const auto half = yard.resourceModels[index].half;
 	// Project the local box onto the navigation axes for any facing.
-	const auto c = std::abs(std::cos(yaw)), s = std::abs(std::sin(yaw));
+	const auto c = std::abs(sim::cos(yaw)), s = std::abs(sim::sin(yaw));
 	const Vec3 size{.83f*(half.x*c+half.z*s),half.y,.83f*(half.z*c+half.x*s)};
 	auto& list = stock ? yard.resources : yard.decorations;
 	list.push_back({index,point,yaw,stock,{point+Vec3{0,half.y,0},size},0,kind});

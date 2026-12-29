@@ -1,5 +1,6 @@
 #include "vehicle.hpp"
 #include "mission.hpp"
+#include "simulation.hpp"
 
 #include <cmath>
 #include <algorithm>
@@ -133,7 +134,7 @@ TankModel::TankModel(simplegl::Renderer3D& renderer, const char* path, VehicleKi
 float TankModel::TurnRadius() const
 {
 	// The pivot can be off-center. Use the farthest corner at any heading.
-	return std::hypot(std::max(-chassis.min.x,chassis.max.x),std::max(-chassis.min.z,chassis.max.z));
+	return sim::hypot(std::max(-chassis.min.x,chassis.max.x),std::max(-chassis.min.z,chassis.max.z));
 }
 
 Tank::Tank(simplegl::PhysicsWorld& world, const simplegl::HeightField& field, const TankModel& model, simplegl::Vec3 position, VehicleKind type) :
@@ -151,12 +152,12 @@ void Tank::FollowTerrain()
 {
 	previousSlope = slope;
 	if (Airborne() || !armor) return;
-	const float c = std::cos(patrol.heading), s = std::sin(patrol.heading);
+	const float c = sim::cos(patrol.heading), s = sim::sin(patrol.heading);
 	const auto along = [&](simplegl::Vec3 axis, float span) {
 		const auto a = patrol.position + axis*span, b = patrol.position-axis*span;
 		const float high = terrain.height(a.x,a.z), low = terrain.height(b.x,b.z);
 		const float rise = std::clamp((high-low)/(2*span),-.48f,.48f);
-		return std::pair{std::atan(rise),.5f*(high+low)-patrol.position.y};
+		return std::pair{sim::atan(rise),.5f*(high+low)-patrol.position.y};
 	};
 	const auto [pitchAngle,lift] = along({s,0,c},parts.half_extent.z*.78f);
 	const auto [bank,edge] = along({-c,0,s},parts.half_extent.x*.82f);
@@ -169,7 +170,7 @@ simplegl::Mat4 Tank::Tilt(float interpolation) const
 {
 	const auto tilt = previousSlope+(slope-previousSlope)*interpolation;
 	if (tilt==simplegl::Vec3{}) return {};
-	const float s = std::sin(tilt.z), c = std::cos(tilt.z);
+	const float s = sim::sin(tilt.z), c = sim::cos(tilt.z);
 	const simplegl::Mat4 bank{{c,s,0,0,-s,c,0,0,0,0,1,0,0,0,0,1}};
 	auto pose = simplegl::rotation_x(tilt.x)*bank;
 	pose.values[13] = tilt.y;
@@ -189,7 +190,7 @@ void Tank::Impulse(simplegl::Vec3 impulse, simplegl::Vec3 contact)
 	if (!mount) MountSuspension();
 	// Convert a world-space push and moment arm into the moving hull frame.
 	// A broadside rotates around the tracks, a straight shot pitches the nose.
-	const float c = -std::cos(patrol.heading), s = -std::sin(patrol.heading);
+	const float c = -sim::cos(patrol.heading), s = -sim::sin(patrol.heading);
 	const auto local = [c,s](simplegl::Vec3 v) -> simplegl::Vec3 {
 		return {c*v.x-s*v.z,v.y,s*v.x+c*v.z};
 	};
@@ -257,7 +258,7 @@ void Tank::Update(float seconds)
 	{
 		const auto delta = patrol.position-patrol.previous;
 		const float turn = std::remainder(patrol.heading-patrol.previous_heading,full_turn);
-		const float travel = delta.x*std::sin(patrol.heading)+delta.z*std::cos(patrol.heading);
+		const float travel = delta.x*sim::sin(patrol.heading)+delta.z*sim::cos(patrol.heading);
 		// Actual signed distance handles reverse, coasting and blocked wheels.
 		roll = std::remainder(roll+travel/(parts.wheels ? parts.wheelRadius : 1.f),full_turn);
 		if (kind!=VehicleKind::Tank && kind!=VehicleKind::Halftrack)
@@ -292,7 +293,7 @@ float Tank::MinPitch() const
 	{
 		// Keep the muzzle above the desk during takeoff and landing.
 		const float clearance = patrol.position.y+parts.turret_pivot.y-.08f;
-		depression = std::max(depression,-std::asin(std::min(1.f,clearance/-parts.muzzle.z)));
+		depression = std::max(depression,-sim::asin(std::min(1.f,clearance/-parts.muzzle.z)));
 	}
 	return depression;
 }
@@ -314,10 +315,10 @@ std::optional<Shot> Tank::AimCannon(float yaw, float elevation, bool fire, bool 
 		// Stabilize the sight against terrain grade. Recoil still reaches the
 		// optic, barrel and reticle together through the common hull transform.
 		const auto& m = Tilt(1).values;
-		const simplegl::Vec3 d{-std::sin(turret_yaw)*std::cos(elevation),std::sin(elevation),-std::cos(turret_yaw)*std::cos(elevation)};
+		const simplegl::Vec3 d{-sim::sin(turret_yaw)*sim::cos(elevation),sim::sin(elevation),-sim::cos(turret_yaw)*sim::cos(elevation)};
 		const auto axis = [&](unsigned j){ return d.x*m[j]+d.y*m[j+1]+d.z*m[j+2]; };
-		turret_yaw = std::atan2(-axis(0),-axis(8));
-		elevation = std::asin(std::clamp(axis(4),-1.f,1.f));
+		turret_yaw = sim::atan2(-axis(0),-axis(8));
+		elevation = sim::asin(std::clamp(axis(4),-1.f,1.f));
 	}
 	pitch = std::clamp(elevation,MinPitch(),MaxPitch());
 	if (!shells || reload_requested) Reload();
@@ -365,7 +366,7 @@ void Tank::Approach(simplegl::Vec3 goal, float seconds, float floor, bool rearmi
 	auto& path = patrol;
 	goal.y = path.position.y;
 	const auto delta = goal-path.position;
-	const float distance = std::hypot(delta.x,delta.z);
+	const float distance = sim::hypot(delta.x,delta.z);
 	if (path.position.y<=floor && distance < 1) return;
 	path.previous = path.position;
 	path.previous_heading = path.heading;
@@ -378,14 +379,14 @@ void Tank::Approach(simplegl::Vec3 goal, float seconds, float floor, bool rearmi
 	{
 		if (kind == VehicleKind::Plane && !landing)
 		{
-			const float bearing = std::atan2(delta.x,delta.z);
+			const float bearing = sim::atan2(delta.x,delta.z);
 			// The normal 14 m orbit stays outside the 11 m resupply ring.
 			const float orbit = rearming ? 8.5f : 14.f;
 			const float desired = bearing + std::clamp(2-distance/orbit,0.f,1.f)*full_turn*.25f;
 			const float turn = std::remainder(desired-path.heading,full_turn);
 			const float step = 2.6f*seconds*rates.move;
 			path.heading = std::remainder(path.heading+std::clamp(turn,-step,step),full_turn);
-			const simplegl::Vec3 axis{std::sin(path.heading),0,std::cos(path.heading)};
+			const simplegl::Vec3 axis{sim::sin(path.heading),0,sim::cos(path.heading)};
 			path.position = path.position+axis*(path.speed*seconds*rates.move);
 		}
 		else
@@ -405,7 +406,7 @@ Shot Tank::Shell() const
 	if (kind==VehicleKind::Plane || !Armed())
 	{
 		const float yaw = patrol.heading+turret_yaw;
-		const simplegl::Vec3 direction{std::sin(yaw)*std::cos(pitch),std::sin(pitch),std::cos(yaw)*std::cos(pitch)};
+		const simplegl::Vec3 direction{sim::sin(yaw)*sim::cos(pitch),sim::sin(pitch),sim::cos(yaw)*sim::cos(pitch)};
 		// Fixed pivot avoids a jump in sight height when crossing the horizon.
 		const auto eye = patrol.position+simplegl::Vec3{0,kind==VehicleKind::Plane ? parts.turret_center.y : 1.45f,0};
 		return {eye+direction*.2f,direction,team,false,kind==VehicleKind::Plane ? Weapon::Missile : Weapon::Auto,colliders};
@@ -424,7 +425,7 @@ TankModel::Palette Tank::PartTransforms(float interpolation) const
 	if (kind==VehicleKind::Plane)
 	{
 		const float rotor = previousPhase+std::remainder(phase-previousPhase,full_turn)*interpolation;
-		const float c = std::cos(rotor), s = std::sin(rotor);
+		const float c = sim::cos(rotor), s = sim::sin(rotor);
 		const Mat4 spin{{c,s,0,0, -s,c,0,0, 0,0,1,0, 0,0,0,1}};
 		const Vec3 hub{0,parts.turret_center.y,0};
 		return {hull,hull*translation(hub)*spin*translation(hub*-1.f),hull};

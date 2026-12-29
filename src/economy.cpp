@@ -1,4 +1,5 @@
 #include "logistics.hpp"
+#include "simulation.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -157,7 +158,7 @@ std::optional<DepotRoute> DepotLane(NavigationGrid& grid, const NavigationGrid& 
 	std::array<NavigationGrid::Stop,2> ramps;
 	unsigned count = 0;
 	for (const auto& p : {positive,negative})
-		if (p) ramps[count++] = {*p,std::hypot(center.x-p->x,center.z-p->z)};
+		if (p) ramps[count++] = {*p,sim::hypot(center.x-p->x,center.z-p->z)};
 	const auto trip = grid.PlanRoad(from,std::span(ramps).first(count),pass);
 	if (!trip) return {};
 	const auto exit = trip->goal==ramps[0].point ? ramps[count-1].point : ramps[0].point;

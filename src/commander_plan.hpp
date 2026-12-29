@@ -1,12 +1,14 @@
 #pragma once
 
+#include "simulation.hpp"
+
 #include "mission.hpp"
 
 #include <cmath>
 
 inline float GroundDistance(simplegl::Vec3 a, simplegl::Vec3 b)
 {
-	return std::hypot(a.x-b.x,a.z-b.z);
+	return sim::hypot(a.x-b.x,a.z-b.z);
 }
 
 // Difficulty changes planning cadence and priorities. Every commander uses

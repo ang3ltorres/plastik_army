@@ -1,17 +1,20 @@
 #include "game.hpp"
 
 #include <SDL3/SDL_timer.h>
+#include <SDL3/SDL_log.h>
 
 #include <algorithm>
 #include <bit>
 #include <cmath>
-#include <cstdio>
 #include <cstring>
 #include <limits>
 #include <random>
 #include <stdexcept>
 
 using Event = simplegl::NetworkEvent;
+// Loading a large scene or translating shaders can pause ENet service for
+// longer than its normal retry window, especially on a phone's first launch.
+static constexpr unsigned loadTimeout = 60000;
 static constexpr unsigned maxTick = std::numeric_limits<int>::max()-60*60;
 
 // Same-build peers exchange fixed-width, padding-free records. Both
@@ -60,7 +63,7 @@ bool Game::Start(unsigned seed)
 	strategy.Clamp();
 	multiplayer.started = true;
 	if (!multiplayer.Online()) return true;
-	std::fprintf(stderr,"LAN slot %u starting Conquest\n",mission.localSlot+1);
+	SDL_Log("LAN slot %u starting Conquest",mission.localSlot+1);
 	if (multiplayer.Client())
 	{
 		if (session.Rehosting() && !Restore()) { disconnect = true; return false; }
@@ -195,7 +198,7 @@ void Multiplayer::Receive(GameSession& session, const Mission* mission, const Ev
 			const auto previous = settings.Leader(team,connected & ~(1u<<slot));
 			session.setup.commanders[team] = previous<capacity ? previous : slot;
 			Send(*transport,unsigned(event.peer),Record{0,slot,{Action::Welcome,int(protocol),0,seed}});
-			std::fprintf(stderr,"LAN joined lobby slot %u\n",slot+1);
+			SDL_Log("LAN joined lobby slot %u",slot+1);
 		}
 		else if (event.kind==Event::Kind::disconnected && peer.active)
 		{
@@ -203,7 +206,7 @@ void Multiplayer::Receive(GameSession& session, const Mission* mission, const Ev
 			connected &= ~(1u<<slot);
 			loading &= ~(1u<<slot);
 			std::erase_if(pending,[slot](const Record& item){ return item.slot==slot; });
-			std::fprintf(stderr,"LAN left slot %u at tick %d\n",slot+1,mission ? mission->ticks : 0);
+			SDL_Log("LAN left slot %u at tick %d",slot+1,mission ? mission->ticks : 0);
 		}
 		else if (event.kind==Event::Kind::packet && peer.launched && session.Rehosting() &&
 			event.payload.size()==sizeof(Transfer))
@@ -221,6 +224,7 @@ void Multiplayer::Receive(GameSession& session, const Mission* mission, const Ev
 			std::memcpy(&command,event.payload.data(),sizeof command);
 			if (command.action==Action::Ready)
 			{
+				transport->set_timeout(event.peer);
 				loading &= ~(1u<<slot);
 				return;
 			}
@@ -234,6 +238,7 @@ void Multiplayer::Receive(GameSession& session, const Mission* mission, const Ev
 
 	if (event.kind==Event::Kind::disconnected)
 	{
+		SDL_Log("Lost connection to LAN host at tick %d",mission ? mission->ticks : 0);
 		hostLeft = true;
 		return;
 	}
@@ -255,6 +260,11 @@ void Multiplayer::Receive(GameSession& session, const Mission* mission, const Ev
 			throw std::runtime_error("Invalid LAN lobby");
 		if (lobby.save.size && (lobby.level!=lobby.save.level || lobby.seed!=lobby.save.seed ||
 			!lobby.save.Allows(lobby.setup,lobby.players))) throw std::runtime_error("Invalid saved game settings");
+		if (lobby.launch)
+		{
+			transport->set_timeout(0,loadTimeout);
+			awaitingClock = true;
+		}
 		seed = lobby.seed;
 		session.save.pending.reset();
 		if (lobby.save.size)
@@ -297,11 +307,18 @@ void Multiplayer::Receive(GameSession& session, const Mission* mission, const Ev
 			if (item.tick<through) throw std::runtime_error("Invalid LAN clock");
 			if (!session.launch) throw std::runtime_error("LAN clock before match setup");
 			connected = cmd.selection.words[0];
+			if (awaitingClock && item.tick>through)
+			{
+				transport->set_timeout(0);
+				awaitingClock = false;
+			}
 			through = item.tick;
 			continue;
 		}
+		const bool hostRecord = item.slot==0 && (cmd.action==Action::Participants || cmd.action==Action::Check ||
+			(cmd.action==Action::Salvage && cmd.arg>=0 && std::isfinite(cmd.x) && std::isfinite(cmd.z)));
 		if (item.tick<through || (!history.empty() && item.tick<history.back().tick) ||
-			(!cmd.Valid(battlefields[unsigned(session.level)].Teams()) && cmd.action!=Action::Participants && cmd.action!=Action::Check))
+			(!hostRecord && !cmd.Valid(battlefields[unsigned(session.level)].Teams())))
 			throw std::runtime_error("Invalid LAN command stream");
 		history.push_back(item);
 	}
@@ -333,6 +350,7 @@ void Multiplayer::Publish(const GameSession& session, unsigned cursorTick)
 			Send(*transport,i,LobbyState{session.LobbySettings(),unsigned(session.level),unsigned(session.difficulty),
 				connected,unsigned(session.launch),seed,session.Rehosting() ? session.save.pending->info : SaveInfo{}});
 			peer.launched = session.launch;
+			if (peer.launched) transport->set_timeout(i,loadTimeout);
 			if (peer.launched && session.Rehosting()) SendWindow(*this,i,*session.save.pending);
 			continue;
 		}
@@ -646,6 +664,16 @@ void Multiplayer::Step(Game& game)
 	{
 		if (tick%120==0) history.push_back({tick,0,{Action::Check,0,0,Checksum(game)}});
 		if (connected!=m.participants) history.push_back({tick,0,{Action::Participants,0,0,connected}});
+		// A glancing collision can leave a loose piece centimetres apart on
+		// different CPUs. Share just the final pickup, before anyone routes
+		// a truck to it. Foundations already have a fixed location.
+		for (unsigned i=0;i<game.map.remains.size();++i)
+		{
+			const auto& wreck = game.map.remains[i];
+			if (wreck.age!=Remains::freeze-1 || wreck.building || !(wreck.worth || wreck.energyCargo)) continue;
+			const auto p = wreck.bodies->center(0);
+			history.push_back({tick,0,{Action::Salvage,int(i),-1,{},p.x,p.z}});
+		}
 		for (auto item : pending)
 		{
 			item.tick = tick;
@@ -661,6 +689,13 @@ void Multiplayer::Step(Game& game)
 		{
 			if (Client() && Checksum(game)!=cmd.selection.words[0])
 				throw std::runtime_error("LAN simulation mismatch at tick "+std::to_string(tick));
+		}
+		else if (cmd.action==Action::Salvage)
+		{
+			const auto index = unsigned(cmd.arg);
+			if (index>=game.map.remains.size() || game.map.remains[index].age!=Remains::freeze-1)
+				throw std::runtime_error("LAN wreck mismatch at tick "+std::to_string(tick));
+			game.map.remains[index].landing = {cmd.x,cmd.z};
 		}
 		else if (cmd.action==Action::Participants)
 		{

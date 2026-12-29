@@ -1,4 +1,5 @@
 #include "commander_plan.hpp"
+#include "simulation.hpp"
 
 #include <algorithm>
 #include <array>
@@ -56,7 +57,7 @@ void Mission::ReportFire(const Shot& shot, Vec3 point, unsigned units, unsigned 
 	// From the impact alone we can infer the incoming line, not how far
 	// the round travelled. Search the same bounded stretch for all shooters
 	// along that line. Even repeated hits do not reveal a hidden unit.
-	const float horizontal = std::hypot(shot.direction.x,shot.direction.z);
+	const float horizontal = sim::hypot(shot.direction.x,shot.direction.z);
 	const auto back = shot.direction*(-1.f/std::max(horizontal,.001f));
 	const float search = direct ? 120.f : 72.f;
 	const auto estimate = point+back*search;

@@ -1,4 +1,5 @@
 #include "game.hpp"
+#include "simulation.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -113,7 +114,7 @@ static void Arrange(std::span<FormationSlot> slots, Vec3 point, float extent)
 		radius = std::max(radius,slot.radius);
 	}
 	const auto delta = point-sum*(1.f/float(slots.size()));
-	const float length = std::hypot(delta.x,delta.z);
+	const float length = sim::hypot(delta.x,delta.z);
 	const auto forward = length>1 ? Vec3{delta.x/length,0,delta.z/length} : Vec3{0,0,-1};
 	const Vec3 right{-forward.z,0,forward.x};
 	const auto before = [](const auto& a,const auto& b,Vec3 axis) {

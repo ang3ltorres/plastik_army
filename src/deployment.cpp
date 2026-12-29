@@ -1,4 +1,5 @@
 #include "map.hpp"
+#include "simulation.hpp"
 
 #include <cmath>
 #include <numbers>
@@ -37,7 +38,7 @@ Tank& Map::SpawnVehicle(Team team, VehicleKind kind, Vec3 start)
 	vehicle->flightLimit = yard.extent-8;
 	auto& path = vehicle->patrol;
 	const auto forward = Front(Facing(unsigned(team),0)), right = Front(Facing(unsigned(team),1));
-	path.previous_heading = path.heading = std::atan2(forward.x,forward.z);
+	path.previous_heading = path.heading = sim::atan2(forward.x,forward.z);
 	const auto center = [&](Vec3 offset) {
 		return start+forward*offset.z-right*offset.x+Vec3{0,offset.y,0};
 	};

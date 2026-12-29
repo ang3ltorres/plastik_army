@@ -12,6 +12,7 @@
 #include "mission.hpp"
 #include "production.hpp"
 #include "sfx.hpp"
+#include "touch.hpp"
 #include "multiplayer.hpp"
 
 #include <simplegl/audio.hpp>
@@ -100,6 +101,8 @@ public:
 
 	[[nodiscard]] bool Update();
 	[[nodiscard]] bool PollEvents();
+	void Look(float dx, float dy);
+	TouchControls touch;
 	[[nodiscard]] bool IsAiming() const;
 	void Draw();
 	void Fire(Player& player, bool aiming);

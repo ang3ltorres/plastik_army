@@ -1,4 +1,5 @@
 #include "logistics.hpp"
+#include "simulation.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -17,7 +18,7 @@ static Vec3 Offset(const Mat4& matrix)
 
 static float Roll(std::minstd_rand& random, float low, float high)
 {
-	return std::uniform_real_distribution<float>(low,high)(random);
+	return low+(high-low)*UnitRoll(random);
 }
 
 static Vec3 Scatter(std::minstd_rand& random, float speed)
@@ -53,7 +54,8 @@ void Map::Fall(Vec3 feet, float yaw, Motion motion, Team team, Vec3 hit, Rank ra
 	effect.tint = TeamColor(team);
 	if (motion==Motion::Crouch || motion==Motion::Prone) effect.transforms = soldier.uniforms[unsigned(rank)].Stance(motion);
 	const auto root = translation(feet+Vec3{0,0.08f,0})*rotation_y(yaw);
-	const auto launch = hit+Vec3{0,Roll(debrisRandom,2.2f,3.8f),0}+Scatter(debrisRandom,0.85f);
+	const float lift = Roll(debrisRandom,2.2f,3.8f);
+	const auto launch = hit+Vec3{0,lift,0}+Scatter(debrisRandom,0.85f);
 	const auto tumble = cross({0,1,0},hit)*1.6f+Scatter(debrisRandom,3.f);
 	std::array<DebrisPart,std::size(bones)> parts;
 	for (unsigned i=0; i<parts.size(); ++i)
@@ -98,14 +100,14 @@ void Map::Wreck(const Tank& vehicle)
 		effect.attachments.push_back(RelativePose(matrices[0],matrices[i]));
 	std::array<DebrisPart,3> parts;
 	const float angle = Roll(debrisRandom,0,2*std::numbers::pi_v<float>);
-	const Vec3 outward{std::cos(angle),0,std::sin(angle)};
+	const Vec3 outward{sim::cos(angle),0,sim::sin(angle)};
 	for (unsigned i=0; i<parts.size(); ++i)
 	{
 		const auto& bounds = vehicle.parts.bounds[i];
 		const auto center = (bounds.min+bounds.max)*0.5f;
 		const auto& body = i==0 ? chassis : matrices[i];
 		const auto& m = body.values;
-		const float scale = std::hypot(m[0],m[1],m[2]);
+		const float scale = sim::hypot(m[0],m[1],m[2]);
 		auto& part = parts[i];
 		part.pose = body*translation(center)*scaling({1/scale,1/scale,1/scale});
 		part.half_extent = (bounds.max-bounds.min)*(scale*0.5f);
@@ -450,7 +452,8 @@ void Map::Melt(const Remains& effect)
 	// The hip and chassis track the final resting place. Buildings leave
 	// their material at the foundation even if the roof flew over a wall.
 	Vec3 point = effect.origin;
-	if (!effect.building) point = effect.bodies->center(0);
+	if (effect.landing) point = {effect.landing->x,0,effect.landing->y};
+	else if (!effect.building) point = effect.bodies->center(0);
 	Spill(point,effect.worth,effect.tint);
 	Spill(point,effect.energyCargo,{70,204,255},ResourceKind::Energy);
 }
@@ -523,7 +526,7 @@ void Mission::ScatterPlastik(const Building& b, std::optional<Vec3> impact, int 
 	auto& random = map.clumpRandom;
 	const auto offset = impact.value_or(b.point)-b.point;
 	const bool directed = offset.x*offset.x+offset.z*offset.z>.01f;
-	const float heading = directed ? std::atan2(offset.x,offset.z) : Roll(random,0,6.28f);
+	const float heading = directed ? sim::atan2(offset.x,offset.z) : Roll(random,0,6.28f);
 	const float radius = b.Radius();
 	const float height = std::clamp(offset.y,.55f,b.Height());
 	const Vec3 contact{std::clamp(offset.x,-radius,radius),height,std::clamp(offset.z,-radius,radius)};
@@ -534,7 +537,7 @@ void Mission::ScatterPlastik(const Building& b, std::optional<Vec3> impact, int 
 		// Spread from the struck face. Hits smaller than one plastik still
 		// throw a tiny fleck, but have no material to deposit yet.
 		const float angle = heading+Roll(random,-1.45f,1.45f);
-		const Vec3 out{std::sin(angle),0,std::cos(angle)};
+		const Vec3 out{sim::sin(angle),0,sim::cos(angle)};
 		const auto edge = out*(1.f/std::max(std::abs(out.x),std::abs(out.z)));
 		const auto start = b.point+(directed ? contact : edge*radius+Vec3{0,height,0});
 		const auto aim = b.point+edge*(HalfFootprint(b.type)+Roll(random,3.f,6.f));

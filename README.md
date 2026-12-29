@@ -1,12 +1,12 @@
 # Plastik Army
 
-An RTS/FPS prototype for Linux and WebAssembly set in a miniature backyard. Lead an army in **Conquest** on [ten multiplayer maps or Test Range](docs/MAPS.md). Jump into a soldier or vehicle while your other orders keep running.
+An RTS/FPS prototype for Linux, Android and WebAssembly set in a miniature backyard. Lead an army in **Conquest** on [ten multiplayer maps or Test Range](docs/MAPS.md). Jump into a soldier or vehicle while your other orders keep running.
 
 Open the [one-page command card](docs/COMMAND_CARD.html) in a browser to read or print the controls. See the [upgrade and price guide](docs/ECONOMY.md) and [how commanders plan a match](AI.md).
 
 ## Launch
 
-Use matching checkouts in the same parent directory on Linux. This revision requires the simplegl application loop and platform backends from `a236ad8` or later. Use GCC, CMake 3.24 or newer and Python 3. Install [Git LFS](https://git-lfs.com/) before cloning to download the game’s runtime assets. CMake stages the files beside the executable and generates Test Range, six toys and the briefing previews.
+Use matching checkouts in the same parent directory on Linux. This revision requires the simplegl application loop and platform backends from `03550d7` or later. Use GCC, CMake 3.24 or newer and Python 3. Install [Git LFS](https://git-lfs.com/) before cloning to download the game’s runtime assets. CMake stages the files beside the executable and generates Test Range, six toys and the briefing previews.
 
 ```sh
 git lfs install
@@ -33,6 +33,31 @@ cmake --build build --parallel 8 --target plastik_army
 ```
 
 Use `-DSIMPLEGL_SOURCE_DIR=/path/to/simplegl` for a different library checkout or `-DPLASTIK_ASSET_DIR=/path/to/assets` for a separate asset pack. The [media notes](docs/TESTING.md#local-prototype-media) describe the sources and optional conversion tools. Third-party models, textures, fonts and audio retain their own licensing terms.
+
+### Play on Android
+
+The same Linux build tree has an optional Android target. Install the
+[Android prerequisites](docs/TESTING.md#android) and run
+
+```sh
+cmake --build build --target android
+adb install -r build/android/plastik_army.apk
+```
+
+The APK is signed with a local test key that stays in `~/.android/`.
+It includes ARM64 and x86-64, requires Android 8 or later and uses GLES 3.
+Keep the key to install updates over the same copy. Use your own release
+signing process for distribution.
+
+For LAN play, use matching builds on Android or Linux. Choose Multiplayer,
+create a LAN game, then enter the host's IPv4 address on the other device.
+Use the same UDP port on both screens and allow local network access when
+prompted. Wait for everyone to appear before starting. Web rooms stay separate.
+
+Tap to select, drag to pan, hold and drag to select a group, or pinch to zoom.
+Tap Order and a destination, or hold on a target. Double-tap a friendly unit
+to take control. Drag on the left to move, on the right to look and use the
+on-screen action buttons. RTS returns to command mode. Back opens the pause menu.
 
 ### Play in a browser
 

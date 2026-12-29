@@ -1,4 +1,5 @@
 #include "mission.hpp"
+#include "simulation.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -248,7 +249,7 @@ bool Mission::Escort(unsigned side, UnitMask mask, int leader)
 		const float ring = float(place/8);
 		const float radius = u.tank ? 9.f+ring*6.f : (guard.tank ? 7.f : 4.f)+ring*2.f;
 		const float angle = float(place)*2.3999632f;
-		const Vec3 offset{radius*std::cos(angle),0,radius*std::sin(angle)};
+		const Vec3 offset{radius*sim::cos(angle),0,radius*sim::sin(angle)};
 		u.order = {Ground(guard.Position()+offset,u.tank!=nullptr,u.RoutePass()),offset};
 		u.order.escort = leader;
 		u.order.escortSlot = std::uint8_t(place);

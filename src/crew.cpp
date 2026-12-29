@@ -1,4 +1,5 @@
 #include "game.hpp"
+#include "simulation.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -11,7 +12,7 @@ using enum Player::Button;
 
 static Vec3 Forward(float heading)
 {
-	return {std::sin(heading),0,std::cos(heading)};
+	return {sim::sin(heading),0,sim::cos(heading)};
 }
 
 bool Game::UsingOptic() const
@@ -49,8 +50,8 @@ PlayerView Game::Camera(float interpolation) const
 		auto view = player.View(interpolation);
 		// Mouse look is local even while waiting for the next host tick.
 		const float elevation = lookPitch+player.recoil*.044f;
-		view.direction = Vec3{std::sin(lookYaw),0,-std::cos(lookYaw)}*std::cos(elevation)
-			+ Vec3{0,std::sin(elevation),0};
+		view.direction = Vec3{sim::sin(lookYaw),0,-sim::cos(lookYaw)}*sim::cos(elevation)
+			+ Vec3{0,sim::sin(elevation),0};
 		return view;
 	}
 	// Follow aim independently of hull steering. Start the collision ray above
@@ -67,8 +68,8 @@ PlayerView Game::Camera(float interpolation) const
 			const auto shot = VehicleRay();
 			return {center,shot.origin,shot.direction};
 		}
-		const auto direction = Vec3{std::sin(lookYaw),0,-std::cos(lookYaw)}*std::cos(lookPitch)
-			+ Vec3{0,std::sin(lookPitch),0};
+		const auto direction = Vec3{sim::sin(lookYaw),0,-sim::cos(lookYaw)}*sim::cos(lookPitch)
+			+ Vec3{0,sim::sin(lookPitch),0};
 		return {center,center+Vec3{0,2,0}+Forward(path.heading),direction};
 	}
 	float yaw = lookYaw;
@@ -77,11 +78,11 @@ PlayerView Game::Camera(float interpolation) const
 		const float centerYaw = turn*.5f-path.heading+(seat==2 ? -turn*.25f : turn*.25f);
 		yaw = centerYaw+std::clamp(std::remainder(yaw-centerYaw,turn),-1.42f,1.42f);
 	}
-	const Vec3 ahead{std::sin(yaw),0,-std::cos(yaw)};
+	const Vec3 ahead{sim::sin(yaw),0,-sim::cos(yaw)};
 	const bool air = vehicle->Airborne();
 	const float distance = air ? 19.f : vehicle->kind==VehicleKind::Jeep ? 11.f : 14.f;
 	const float tilt = air ? std::clamp(.32f-lookPitch*1.13f,-.16f,1.57f) : std::clamp(.24f-lookPitch*.76f,-.16f,1.28f);
-	const auto direction = ahead*std::cos(tilt)-Vec3{0,std::sin(tilt),0};
+	const auto direction = ahead*sim::cos(tilt)-Vec3{0,sim::sin(tilt),0};
 	const auto& rig = vehicle->parts;
 	const float roof = std::max(rig.hull_center.y+rig.half_extent.y,rig.turret_center.y+rig.turret_half_extent.y);
 	const auto pivot = center+Vec3{0,std::max(4.5f,roof+1.2f),0};
@@ -95,7 +96,7 @@ PlayerView Game::Camera(float interpolation) const
 		reach = std::max(.04f,*hit-.4f/distance);
 	// Frame the hull above the lower HUD while leaving room to aim.
 	const float pitch = std::lerp(1.42f,air ? tilt-.04f : tilt+.13f,std::min(1.f,reach*1.6f));
-	return {center,pivot+boom*reach,ahead*std::cos(pitch)-Vec3{0,std::sin(pitch),0},-side*reach/42.f};
+	return {center,pivot+boom*reach,ahead*sim::cos(pitch)-Vec3{0,sim::sin(pitch),0},-side*reach/42.f};
 }
 
 void Game::DriveTank(Player& pilot, Tank& tank, float dt)
@@ -138,8 +139,8 @@ Shot Game::WindowAim(const Tank& tank, const Player& player, unsigned seat)
 {
 	const float side = tank.patrol.heading+(seat==2 ? turn*.25f : -turn*.25f);
 	const float offset = std::remainder(turn*.5f-player.yaw-side,turn);
-	const auto direction = Forward(side+std::clamp(offset,-1.42f,1.42f))*std::cos(player.pitch)
-		+ Vec3{0,std::sin(player.pitch),0};
+	const auto direction = Forward(side+std::clamp(offset,-1.42f,1.42f))*sim::cos(player.pitch)
+		+ Vec3{0,sim::sin(player.pitch),0};
 	const auto origin = tank.patrol.position+Vec3{0,2,0}
 		+ Forward(side)*(tank.parts.half_extent.x+std::abs(tank.parts.hull_center.x)+.5f);
 	return {origin,direction,player.team,false,player.equipped_weapon};

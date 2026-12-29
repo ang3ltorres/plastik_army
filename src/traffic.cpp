@@ -1,4 +1,5 @@
 #include "logistics.hpp"
+#include "simulation.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -7,14 +8,14 @@ using simplegl::Vec3;
 
 static float Range(Vec3 a, Vec3 b)
 {
-	return std::hypot(a.x-b.x,a.z-b.z);
+	return sim::hypot(a.x-b.x,a.z-b.z);
 }
 
 // Look down the next stretch of a route, not toward the final destination.
 // A stationary ally can vacate the lane without replacing its guard order.
 bool Mission::ClearLane(int index, Vec3 travel)
 {
-	const float length = std::hypot(travel.x,travel.z);
+	const float length = sim::hypot(travel.x,travel.z);
 	if (length < 0.01f) return true;
 	const auto& mover = roster[unsigned(index)];
 	const bool worker = mover.tank && mover.tank->Worker();

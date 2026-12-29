@@ -1,4 +1,5 @@
 #include "mission.hpp"
+#include "simulation.hpp"
 
 #include <algorithm>
 #include <bit>
@@ -131,7 +132,7 @@ static bool Align(const Mission& m, Tank& tank, Vec3 previousTarget, std::span<c
 		const bool nearEntry = (m.tracks.blocked[unsigned(m.tracks.Index(p))]&narrowRoad) ||
 			std::abs(ahead-lead)<m.tracks.step;
 		const bool parallel = nearEntry && std::abs(across)<.7f &&
-			std::abs(dot(axis,{std::sin(path.heading),0,std::cos(path.heading)}))>.92f;
+			std::abs(dot(axis,{sim::sin(path.heading),0,sim::cos(path.heading)}))>.92f;
 		const bool entering = !stopped && (ahead>lead+.01f ||
 			(ahead>=0 && !crossing && !parallel && std::abs(across)>.015f));
 		const float stop = entering ? ahead-lead : std::min(std::max(distance,ahead),ahead+lead);
@@ -267,13 +268,13 @@ static void CheckVehicle(Contact& hit, const Chassis& hull, Vec3 next, const Tan
 	const auto& path = other.patrol;
 	const auto delta = next-path.position;
 	if (delta.x*delta.x+delta.z*delta.z>=100) return;
-	const Chassis body(other,{std::sin(path.heading),0,std::cos(path.heading)});
+	const Chassis body(other,{sim::sin(path.heading),0,sim::cos(path.heading)});
 	hull.Check(hit,next,path.position+body.offset,body.right,body.half.x,body.half.z);
 }
 
 bool DrivingGrid::Occupied(const Map& map, const Tank& driver, Vec3 point, float heading) const
 {
-	const Chassis hull(driver,{std::sin(heading),0,std::cos(heading)});
+	const Chassis hull(driver,{sim::sin(heading),0,sim::cos(heading)});
 	Contact hit;
 	EachVehicle(*this,map,driver,point,[&](const Tank& other){ CheckVehicle(hit,hull,point,other); });
 	return hit.depth>0;
@@ -289,13 +290,13 @@ static bool RoundBend(const NavigationGrid& roads, Tank& tank)
 	const auto bend = tank.bends.back();
 	if (!(roads.blocked[unsigned(roads.Index(bend))]&narrowRoad)) return false;
 	const auto exit = tank.bends[tank.bends.size()-2]-bend;
-	const float length = std::hypot(exit.x,exit.z);
+	const float length = sim::hypot(exit.x,exit.z);
 	if (length<.1f) return false;
 	const auto axis = exit*(1.f/length);
 	const auto to = bend-tank.patrol.position;
 	const float along = dot(to,axis);
 	const auto gap = to-axis*along;
-	const float across = std::hypot(gap.x,gap.z);
+	const float across = sim::hypot(gap.x,gap.z);
 	if (along>=roads.step || across>=lead) return false;
 	// Advance the steering point along the exit as the hull turns.
 	tank.patrol.target = bend+axis*std::min(length,(lead-across)*2);
@@ -337,7 +338,7 @@ void DrivingGrid::Steer(const Mission& m, Tank& tank, Vec3 previousTarget) const
 	const auto& nearby = openings[Tile(from.z)*width+Tile(from.x)];
 	if (!nearby.empty() && Align(m,tank,previousTarget,nearby)) return;
 	const auto leg = path.target-from;
-	const float length = std::hypot(leg.x,leg.z);
+	const float length = sim::hypot(leg.x,leg.z);
 	if (length<.1f) return;
 	const Vec3 axis{leg.x/length,0,leg.z/length}, right{axis.z,0,-axis.x};
 	const float half = m.map.halfWidth[unsigned(tank.kind)];
@@ -351,11 +352,11 @@ void DrivingGrid::Steer(const Mission& m, Tank& tank, Vec3 previousTarget) const
 		const float across = dot(delta,right);
 		const float radius = m.map.turningRadius[unsigned(other.kind)];
 		if (std::abs(across)>radius+half+.25f) return;
-		const Chassis box(other,{std::sin(p.heading),0,std::cos(p.heading)});
+		const Chassis box(other,{sim::sin(p.heading),0,sim::cos(p.heading)});
 		const float clear = std::abs(dot(box.right,right))*box.half.x+std::abs(dot(box.front,right))*box.half.z+half+.25f;
 		if (std::abs(across)>=clear) return;
 		const auto v = p.target-p.position;
-		const float moving = std::hypot(v.x,v.z);
+		const float moving = sim::hypot(v.x,v.z);
 		if (moving>.1f)
 		{
 			if (dot(axis,v)>.8f*moving || across*dot(v,right)>.25f*moving) return;
@@ -436,7 +437,7 @@ void DrivingGrid::MoveVehicle(const Mission& mission, Tank& tank, float seconds,
 	bool reverse = false;
 	if (pullingOff || (mission.tracks.blocked[cell] & narrowRoad))
 	{
-		const float behind = -std::sin(path.heading)*delta.x-std::cos(path.heading)*delta.z;
+		const float behind = -sim::sin(path.heading)*delta.x-sim::cos(path.heading)*delta.z;
 		reverse = behind>0 && behind*behind>.25f*(delta.x*delta.x+delta.z*delta.z);
 	}
 	path.Update(seconds,cruise,reverse);
@@ -449,13 +450,13 @@ void DrivingGrid::MoveVehicle(const Mission& mission, Tank& tank, float seconds,
 	const auto& boxes = props[tileIndex];
 	if (!nearby.empty() || !boxes.empty() || !mission.wires.empty() || mission.map.tanks.size()>1)
 	{
-		const Chassis hull(tank,{std::sin(path.heading),0,std::cos(path.heading)});
+		const Chassis hull(tank,{sim::sin(path.heading),0,sim::cos(path.heading)});
 		if (!FitChassis(mission,tank,hull,nearby,boxes,path.position))
 		{
 			// A driver may have parked in a slot too narrow for a U-turn.
 			// Keep the last heading and back out until a turn fits again.
 			path.heading = path.previous_heading;
-			const Vec3 axis{std::sin(path.heading),0,std::cos(path.heading)};
+			const Vec3 axis{sim::sin(path.heading),0,sim::cos(path.heading)};
 			const float step = path.speed*seconds*cruise;
 			const float along = dot(path.target-path.previous,axis);
 			path.position = path.previous+axis*std::clamp(along,-step,step);
@@ -494,7 +495,7 @@ void DrivingGrid::Drive(const Mission& mission, Tank& tank, unsigned keys, float
 		throttle = throttle < 0 ? .25f : throttle > 0 ? 1.f : .55f;
 	if (steering==0 && throttle==0) return;
 	const float heading = std::remainder(path.heading+steering*path.turn_speed*seconds,2*std::numbers::pi_v<float>);
-	const Vec3 axis{std::sin(heading),0,std::cos(heading)};
+	const Vec3 axis{sim::sin(heading),0,sim::cos(heading)};
 	auto next = path.position+axis*(throttle*path.speed*seconds);
 	if (tank.Airborne())
 	{

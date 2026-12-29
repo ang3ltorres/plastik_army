@@ -1,4 +1,5 @@
 #include "map.hpp"
+#include "simulation.hpp"
 
 #include <simplegl/gltf_scene.hpp>
 
@@ -49,10 +50,9 @@ static simplegl::MeshData make_unit_cube()
 // map uses the same pad indices for the preview, AI, saves and simulation.
 void Map::ChooseStarts(unsigned seed, const MatchSetup& setup)
 {
-	std::mt19937 random(seed);
 	starts.resize(yard.rules.padCount);
 	std::iota(starts.begin(),starts.end(),0u);
-	std::shuffle(starts.begin(),starts.end(),random);
+	ShufflePads(starts,seed);
 	for (unsigned i=0;i<starts.size();++i)
 		if (setup.starts[i]!=MatchSetup::random)
 			std::swap(starts[i],*std::ranges::find(starts,setup.starts[i]));
@@ -198,7 +198,7 @@ void Map::UpdateCollisions()
 			continue;
 		}
 		const auto& patrol = vehicle->patrol;
-		const float c = std::cos(patrol.heading), s = std::sin(patrol.heading);
+		const float c = sim::cos(patrol.heading), s = sim::sin(patrol.heading);
 		const simplegl::Vec3 right{c, 0, -s}, forward{s, 0, c};
 		const auto center = [&](simplegl::Vec3 offset) {
 			return patrol.position + right * offset.x + forward * offset.z + simplegl::Vec3{0, offset.y, 0};

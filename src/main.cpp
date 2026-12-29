@@ -2,6 +2,9 @@
 #include "platform.hpp"
 
 #include <simplegl/application.hpp>
+#include <SDL3/SDL_hints.h>
+#include <SDL3/SDL_main.h>
+#include <SDL3/SDL_log.h>
 
 #include <cstdio>
 #include <exception>
@@ -55,7 +58,8 @@ struct PlastikArmy final : simplegl::Application
 			if (session.multiplayer.loading) return NextFrame::poll;
 		}
 		if (!game->Update())
-			return game->restart || game->disconnect ? Lobby({},game->restart) : NextFrame::quit;
+			return game->restart || game->disconnect ?
+				Lobby(session.multiplayer.hostLeft ? "Lost connection to host" : "",game->restart) : NextFrame::quit;
 		game->Draw();
 		if (session.multiplayer.Online() || game->mission.phase==Mission::Phase::Live)
 			return NextFrame::animate;
@@ -80,7 +84,7 @@ struct PlastikArmy final : simplegl::Application
 				platform::OnExit(e.what());
 				throw;
 			}
-			std::fprintf(stderr,"%s\n",e.what());
+			SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"%s",e.what());
 			session.save.pending.reset();
 			return Lobby(e.what());
 		}
@@ -106,7 +110,10 @@ int main(int argc, char** argv)
 
 	try
 	{
+		SDL_SetHint(SDL_HINT_ORIENTATIONS,"LandscapeLeft LandscapeRight");
+		SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON,"1");
 		simplegl::run(std::make_unique<PlastikArmy>(mute,debugMode));
+		return 0;
 	}
 	catch (const std::exception& error)
 	{

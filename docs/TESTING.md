@@ -2,7 +2,7 @@
 
 ## Linux
 
-Use GCC, CMake 3.24 or newer and Unix Makefiles. Put simplegl `a236ad8` or newer next to the game or set `-DSIMPLEGL_SOURCE_DIR=/path/to/simplegl`. The game asks simplegl for rendering, physics, networking, audio, LZ4 block compression and text. That project handles its dependencies through CMake. Install [Git LFS](https://git-lfs.com/) and run `git lfs install` before cloning. If LFS downloads were skipped, run `git lfs pull` in the game checkout before configuring. Use `git lfs fsck` to verify the local media. To use a different asset pack, configure with `-DPLASTIK_ASSET_DIR=/absolute/path/to/assets`.
+Use GCC, CMake 3.24 or newer and Unix Makefiles. Put simplegl `03550d7` or newer next to the game or set `-DSIMPLEGL_SOURCE_DIR=/path/to/simplegl`. The game asks simplegl for rendering, physics, networking, audio, LZ4 block compression and text. That project handles its dependencies through CMake. Install [Git LFS](https://git-lfs.com/) and run `git lfs install` before cloning. If LFS downloads were skipped, run `git lfs pull` in the game checkout before configuring. Use `git lfs fsck` to verify the local media. To use a different asset pack, configure with `-DPLASTIK_ASSET_DIR=/absolute/path/to/assets`.
 
 ```sh
 cmake -S . -B build -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Debug \
@@ -12,6 +12,44 @@ cmake --build build --parallel 8 --target plastik_army
 ```
 
 Run muted while developing. Debug retains symbols and checks, with GCC `-Og` on frequently executed game and simplegl code and `-O2` for Jolt. Some local variables may be optimized out. The build stages changed inputs beside the executable. Rebuild after every source or asset change.
+
+## Android
+
+Use the Linux configure above with a JDK providing `javac` and `keytool`
+(tested with JDK 25, Java 17 source level). Install Android SDK platform
+37, Build Tools 37.0.0, platform-tools and a side-by-side NDK. The verified
+NDK is 30.0.16248370. Use the [official Android SDK tools](https://developer.android.com/tools)
+and review the license when installing. The default SDK path is `~/Android/Sdk`.
+Override it with `-DSIMPLEGL_ANDROID_SDK=/path/to/sdk` or set `ANDROID_HOME`
+before configuring. Optional overrides include `-DSIMPLEGL_ANDROID_NDK=...`,
+`-DANDROID_ABIS=arm64-v8a` and `-DANDROID_BUILD_JOBS=4`.
+
+```sh
+export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
+export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/build-tools/37.0.0:$PATH"
+cmake --build build --target android
+apk=build/android/plastik_army.apk
+apksigner verify --verbose --print-certs "$apk"
+zipalign -c -P 16 4 "$apk"
+adb install -r "$apk"
+adb shell am start -W -n com.plastikarmy.game/.PlastikActivity --ez mute true
+```
+
+Set `ANDROID_SERIAL` when multiple devices are connected. Prefer a phone
+and an x86-64 emulator. Check menu text, landscape rotation, pause, drag,
+pinch, direct control, placement, exit and a second map in one session.
+Try both host directions on the same LAN. Test local network permission
+denial and retry on Android 17+. A stock Android emulator uses `10.0.2.2`
+for a host on its development machine. Hosting inside that emulator may
+also require UDP source port translation. This is specific to its virtual
+network. Peers on Wi-Fi use ENet directly.
+
+The build uses [zipalign](https://developer.android.com/tools/zipalign)
+before [apksigner](https://developer.android.com/tools/apksigner). It
+publishes only the verified APK. `~/.android/plastik-army-debug.keystore`
+is a local test identity with a public debug password. Keep it off Git.
+See [Android signing](https://developer.android.com/studio/publish/app-signing)
+for production distribution.
 
 ## WebAssembly
 

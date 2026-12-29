@@ -1,4 +1,5 @@
 #include "mission.hpp"
+#include "simulation.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -50,7 +51,7 @@ Construction Mission::PlanWire(unsigned side, Vec3 start, Vec3 end) const
 	const bool reverse = end.x<start.x || (end.x==start.x && end.z<start.z);
 	if (reverse) std::swap(start,end);
 	const auto span = end-start;
-	int count = int(std::ceil(std::hypot(span.x,span.z)/WireLink::range));
+	int count = int(std::ceil(sim::hypot(span.x,span.z)/WireLink::range));
 	const auto at = [&](int i) { return Snap(start+span*(float(i)/float(count)),Structure::WirePost); };
 	for (int i=1;i<=count;++i)
 		if (SpanSquared(at(i-1),at(i))>WireLink::range*WireLink::range)
@@ -139,7 +140,7 @@ void Mission::RefreshWire()
 			const float height = 1.28f+.5f*std::abs(d.y);
 			const auto p = center+Vec3{0,1.28f,0};
 			const auto body = map.physics.add_kinematic_box(p,{length*.5f,height,.18f},false,Access(Team(a.side)));
-			map.physics.set_kinematic_pose(body,p,-std::atan2(d.z,d.x));
+			map.physics.set_kinematic_pose(body,p,-sim::atan2(d.z,d.x));
 			wires.push_back({a.point,b.point,center,axis,length*.5f,unsigned(a.side),body});
 		}
 	}
@@ -171,7 +172,7 @@ void Map::DrawWire(const DrawContext& context, Vec3 a, Vec3 b, simplegl::Color c
 	if (!context.Seen(a) || !context.Seen(b)) return;
 	const auto p = (a+b)*.5f, d = b-a;
 	if (!context.bounds.Visible(p,WireLink::range/2+3)) return;
-	const float length = std::hypot(d.x,d.z);
+	const float length = sim::hypot(d.x,d.z);
 	if (length<1) return;
 	const simplegl::Mat4 world{{d.x,d.y,d.z,0, 0,1,0,0, -d.z/length,0,d.x/length,0, p.x,p.y,p.z,1}};
 	context.DrawMesh(wire,world,color,false);

@@ -7,15 +7,24 @@ function(plastik_army_configure target)
     target_compile_features(${target} PRIVATE cxx_std_20)
     set_target_properties(${target} PROPERTIES CXX_EXTENSIONS OFF)
     target_compile_options(${target} PRIVATE
-        -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow
+        # A multiply followed by an add must round the same way on ARM and x86.
+        -ffp-contract=off -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow
         $<$<CONFIG:Release>:-Os>
     )
     target_link_options(${target} PRIVATE $<$<CONFIG:Release>:LINKER:--gc-sections>)
 endfunction()
 
-add_executable(plastik_army
+if(ANDROID)
+    # SDLActivity loads libmain.so and calls SDL_main on its game thread.
+    add_library(plastik_army SHARED)
+    set_target_properties(plastik_army PROPERTIES OUTPUT_NAME main)
+else()
+    add_executable(plastik_army)
+endif()
+target_sources(plastik_army PRIVATE
     src/main.cpp
     src/game.cpp
+    src/touch.cpp
     src/checkpoint.cpp
     src/save/journal.cpp
     src/save/browser.cpp
@@ -93,7 +102,15 @@ if(EMSCRIPTEN)
     target_sources(plastik_army PRIVATE src/platform/browser.cpp)
     set_target_properties(plastik_army PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/web")
 else()
-    target_sources(plastik_army PRIVATE src/platform/linux.cpp)
+    target_sources(plastik_army PRIVATE src/platform/lan.cpp)
+    if(ANDROID)
+        target_sources(plastik_army PRIVATE src/platform/android.cpp)
+    else()
+        target_sources(plastik_army PRIVATE src/platform/linux.cpp)
+    endif()
+endif()
+if(NOT ANDROID)
+    target_sources(plastik_army PRIVATE src/platform/standard.cpp)
 endif()
 
 # Spend code size only on frequently sampled simulation and rendering loops.
@@ -105,6 +122,30 @@ set_property(SOURCE
 # Vectorize the two short image filters used to soften fog boundaries.
 set_property(SOURCE src/vision.cpp APPEND PROPERTY COMPILE_OPTIONS
     $<$<CONFIG:Release>:-O3> $<$<CONFIG:Debug>:-Og>)
+
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+# The menu and terrain baker share one list of maps and starting pads.
+set(catalog "${CMAKE_CURRENT_SOURCE_DIR}/tools/battlefields.py")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${catalog}")
+add_custom_command(
+    OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/battlefields.hpp"
+    COMMAND Python3::Interpreter "${catalog}" "${CMAKE_CURRENT_BINARY_DIR}/battlefields.hpp"
+    DEPENDS "${catalog}"
+    COMMENT "Preparing battlefield catalog"
+    VERBATIM
+)
+target_sources(plastik_army PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/battlefields.hpp")
+target_include_directories(plastik_army PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+
+if(ANDROID)
+    # Both ABIs share the asset tree from the outer build.
+    set_target_properties(plastik_army SDL3-shared PROPERTIES
+        LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/lib")
+    get_target_property(sdl_dir SDL3::SDL3-shared SOURCE_DIR)
+    file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/sdl-java.txt" CONTENT
+        "${sdl_dir}/android-project/app/src/main/java")
+    return()
+endif()
 
 # Stage the bundled assets by default. A source-only export can still
 # compile the game and run --help.
@@ -136,10 +177,6 @@ foreach(config IN LISTS CMAKE_CONFIGURATION_TYPES CMAKE_BUILD_TYPE)
 endforeach()
 
 # Only reviewed runtime files belong in the build. Extraction is an offline step.
-find_package(Python3 REQUIRED COMPONENTS Interpreter)
-# The menu and terrain baker share one list of maps and starting pads.
-set(catalog "${CMAKE_CURRENT_SOURCE_DIR}/tools/battlefields.py")
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${catalog}")
 execute_process(
     COMMAND "${Python3_EXECUTABLE}" "${catalog}" --list
     OUTPUT_VARIABLE multiplayer_maps OUTPUT_STRIP_TRAILING_WHITESPACE
@@ -149,16 +186,6 @@ set(map_assets maps/range.txt)
 foreach(field IN LISTS multiplayer_maps)
     list(APPEND map_assets "maps/${field}.glb" "maps/${field}.txt")
 endforeach()
-add_custom_command(
-    OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/battlefields.hpp"
-    COMMAND Python3::Interpreter "${catalog}" "${CMAKE_CURRENT_BINARY_DIR}/battlefields.hpp"
-    DEPENDS "${catalog}"
-    COMMENT "Preparing battlefield catalog"
-    VERBATIM
-)
-target_sources(plastik_army PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/battlefields.hpp")
-target_include_directories(plastik_army PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
-
 set(models
     watergun.glb megarobo.glb walkietalkie.glb dogbowl.glb battery.glb
     watch.glb watchdigital.glb gnome.glb lamp.glb
@@ -259,4 +286,5 @@ if(EMSCRIPTEN)
 else()
     simplegl_add_wasm_target("-DSIMPLEGL_SOURCE_DIR=${SIMPLEGL_SOURCE_DIR}"
                             "-DPLASTIK_ASSET_DIR=${PLASTIK_ASSET_DIR}")
+    include(cmake/Android.cmake)
 endif()

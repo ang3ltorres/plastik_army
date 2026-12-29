@@ -1,4 +1,5 @@
 #include "mission.hpp"
+#include "simulation.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -15,7 +16,7 @@ bool Mission::Plant(SquadMember& driver, Trap kind)
 	const auto& spec = Spec(kind);
 	if (army.plastik<spec.plastik || army.energy<spec.energy || army.eliminated || jeep->glue.Stuck()) return false;
 	const auto angle = jeep->patrol.heading;
-	const Vec3 rear{-std::sin(angle),0,-std::cos(angle)};
+	const Vec3 rear{-sim::sin(angle),0,-sim::cos(angle)};
 	const auto point = map.yard.Surface(driver.Position()+rear*4.2f);
 	if (!map.yard.Contains(point) || !map.navigation.ClearSegment(driver.Position(),point)) return false;
 	for (const auto& other : mines) if (dot(point-other.point,point-other.point)<25) return false;

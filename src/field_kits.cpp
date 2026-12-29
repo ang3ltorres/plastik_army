@@ -1,4 +1,5 @@
 #include "mission.hpp"
+#include "simulation.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -24,7 +25,7 @@ void Mission::DropPair(unsigned wave)
 		starts[2] = flank*float(std::min(map.yard.rules.halfWidth,map.yard.rules.extent)-10);
 		starts[3] = starts[2]*-1;
 	}
-	std::ranges::sort(starts,{},[](Vec3 p) { return std::atan2(p.z,p.x); });
+	std::ranges::sort(starts,{},[](Vec3 p) { return sim::atan2(p.z,p.x); });
 	constexpr float spread[]{.76f, .98f, .54f};
 	for (unsigned i=wave%2;i<starts.size();i+=2)
 	{

@@ -32,7 +32,7 @@ enum class Action : std::uint32_t
 	// Client finished loading. Never recorded in the simulation history.
 	Ready,
 	// Host-only messages.
-	Participants, Check, Welcome, Advance
+	Participants, Check, Welcome, Advance, Salvage
 };
 
 struct Command
@@ -58,7 +58,7 @@ struct Multiplayer
 {
 	static constexpr std::size_t capacity = 8;
 	static constexpr unsigned markerProtocol = 0x434e5164;
-	static constexpr unsigned protocol = markerProtocol;
+	static constexpr unsigned protocol = 0x434e5165;
 	static unsigned Checksum(const Game& game, unsigned rules = protocol);
 	using Mode = MultiplayerOptions::Mode;
 	explicit Multiplayer(const MultiplayerOptions& options);
@@ -73,7 +73,7 @@ struct Multiplayer
 	Mode mode;
 	std::unique_ptr<simplegl::NetworkHost> transport;
 	unsigned seed{}, connected = 1, through{}, loading{};
-	bool welcomed{}, started{}, hostLeft{}, receiving{};
+	bool welcomed{}, started{}, hostLeft{}, receiving{}, awaitingClock{};
 	struct Peer
 	{
 		bool active{}, launched{};

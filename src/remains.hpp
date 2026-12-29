@@ -2,6 +2,7 @@
 
 #include "resources.hpp"
 #include "armymen.hpp"
+#include <optional>
 #include <vector>
 
 std::vector<unsigned> MeshIslands(const simplegl::MeshData& mesh);
@@ -110,6 +111,8 @@ struct Remains
 	unsigned partCount = 10;
 	simplegl::Color tint;
 	simplegl::Vec3 origin;
+	// Resolved by the LAN host on the final tick before the pickup forms.
+	std::optional<simplegl::Vec2> landing;
 	std::unique_ptr<simplegl::Debris> bodies;
 	// Bind-space transforms for the active Jolt parts.
 	std::array<simplegl::Mat4,10> transforms;

@@ -4,6 +4,11 @@
 
 namespace platform
 {
+	extern const bool mobile;
+	std::string AssetRoot();
+	void RequestLanAccess();
+	bool LanAllowed();
+
 	// A browser connects to the room on the server that served this page.
 	extern const bool needsAddress;
 	bool ValidAddress(const std::string& address);

@@ -38,9 +38,17 @@ static std::span<const char* const> Buttons(Page page)
 	return main;
 }
 
+// Keep Connect and Back reachable even on a phone in landscape.
+static constexpr std::string_view addressKeys = "123456789.0<";
+static simplegl::Rect AddressKey(unsigned i)
+{
+	return {-195+131.f*float(i%3),234+53.f*float(i/3),128,50};
+}
+
 static simplegl::Rect MenuButton(Page page, int index)
 {
 	if (index==3) return {-buttonWidth/2,463,buttonWidth,46};
+	if (page==Page::Join && platform::mobile) return {-195+197.f*float(index),451,193,52};
 	if (page==Page::Join) return {-buttonWidth/2,firstRow+spacing*float(index+2),buttonWidth,buttonHeight};
 	return {-buttonWidth/2,166+81*float(index),buttonWidth,72};
 }
@@ -64,12 +72,13 @@ void GameSession::Show(Page next)
 	page = next;
 	redraw = true;
 	// The debug profile never supplies or overwrites a network save.
+	if (next==Page::Network) platform::RequestLanAccess();
 	if (next==Page::Network && save.debug) save = SaveSlot(false);
 	if (next==Page::Main && debugProfile!=save.debug) save = SaveSlot(debugProfile);
 	choice = 0;
 	colorPicker = -1;
 	error.clear();
-	if (page==Page::Join) SDL_StartTextInput(window);
+	if (page==Page::Join && !platform::mobile) SDL_StartTextInput(window);
 }
 
 void GameSession::ResetLobby(bool rematch)
@@ -99,6 +108,11 @@ void GameSession::ResetLobby(bool rematch)
 
 bool GameSession::Choose()
 {
+	if (page==Page::Network && choice!=2 && !platform::LanAllowed())
+	{
+		error = "Allow local network access to play on LAN";
+		return true;
+	}
 	if (choice==3 && (page==Page::Main || page==Page::Network))
 	{
 		error.clear();
@@ -354,6 +368,13 @@ bool GameSession::MenuEvent(const SDL_Event& event)
 		Show(network ? Page::Network : Page::Main);
 		return true;
 	};
+	if (platform::mobile && page==Page::Join && event.type==SDL_EVENT_KEY_DOWN)
+	{
+		const auto key = event.key.scancode;
+		if (key>=SDL_SCANCODE_1 && key<=SDL_SCANCODE_0 && address.size()<15)
+			address += char('0'+(1+key-SDL_SCANCODE_1)%10);
+		else if (key==SDL_SCANCODE_PERIOD && address.size()<15) address += '.';
+	}
 	if (page==Page::Join && event.type==SDL_EVENT_TEXT_INPUT)
 	{
 		for (char c : std::string_view(event.text.text))
@@ -362,7 +383,7 @@ bool GameSession::MenuEvent(const SDL_Event& event)
 	}
 	if (event.type==SDL_EVENT_KEY_DOWN && !event.key.repeat)
 	{
-		const auto code = event.key.scancode;
+		const auto code = event.key.scancode==SDL_SCANCODE_AC_BACK ? SDL_SCANCODE_ESCAPE : event.key.scancode;
 		if (mapPicker>=0 && code!=SDL_SCANCODE_F11)
 		{
 			constexpr int count = int(std::size(battlefields));
@@ -440,6 +461,19 @@ bool GameSession::MenuEvent(const SDL_Event& event)
 		{
 			if (page==Page::Network && y>=410 && y<452 && std::abs(x)<135)
 				changePort(x<0 ? -1 : 1);
+			if (platform::mobile && page==Page::Join)
+			{
+				for (unsigned i=0;i<addressKeys.size();++i)
+				{
+					const auto box = AddressKey(i);
+					if (x<box.x || x>=box.x+box.width || y<box.y || y>=box.y+box.height) continue;
+					const char c = addressKeys[i];
+					if (c=='<') { if (!address.empty()) address.pop_back(); }
+					else if (address.size()<15) address += c;
+					error.clear();
+					return true;
+				}
+			}
 			const int row = MenuChoice(page,x,y);
 			if (row<0) return true;
 			choice = row;
@@ -539,6 +573,13 @@ void GameSession::DrawMenu(std::optional<unsigned> loaded)
 			text(label,0,145,"Host IPv4 address",paper);
 			plate(-buttonWidth/2,firstRow,buttonWidth,buttonHeight);
 			text(label,0,firstRow+13,address.empty() ? "Type IP here" : address,address.empty() ? muted : gold);
+			if (platform::mobile)
+				for (unsigned i=0;i<addressKeys.size();++i)
+				{
+					const auto [x,y,bw,bh] = AddressKey(i);
+					plate(x,y,bw,bh);
+					text(label,x+bw/2,y+13,addressKeys[i]=='<' ? "Delete" : addressKeys.substr(i,1),paper);
+				}
 		}
 		if (page==Page::Main) text(label,0,126,"Conquest   /   1 - 8 players",muted);
 		static constexpr const char* art[]{"if_shell_bootcamp.tga","if_shell_multiplayer.tga","if_shell_quit.tga"};
@@ -555,7 +596,7 @@ void GameSession::DrawMenu(std::optional<unsigned> loaded)
 				renderer.draw_region(badge,{24,24,80,80},{mid+(x+12)*s,top+(y+6)*s,60*s,60*s});
 				text(heading,21,y+18,names[unsigned(i)],i==choice ? ink : paper);
 			}
-			else text(label,0,y+13,names[unsigned(i)],i==choice ? ink : paper);
+			else text(label,x+bw/2,y+13,names[unsigned(i)],i==choice ? ink : paper);
 		}
 		if (page==Page::Network)
 		{
@@ -854,6 +895,7 @@ static int ButtonAt(float x,float y,int count)
 
 void Game::OpenPause()
 {
+	touch = {};
 	saveNotice.clear();
 	pauseOpen = true;
 	pauseRow = slider = 0;

@@ -1,4 +1,5 @@
 #include "ai.hpp"
+#include "simulation.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -197,7 +198,7 @@ std::optional<NavigationGrid::Trip> NavigationGrid::PlanRoad(Point start, std::s
 {
 	if (bends) bends->clear();
 	if (Blocked(unsigned(Index(start)),pass)) start = NearestOpen(start,pass);
-	const auto range = [](Point a, Point b) { return std::hypot(a.x-b.x,a.z-b.z); };
+	const auto range = [](Point a, Point b) { return sim::hypot(a.x-b.x,a.z-b.z); };
 	const Stop* closest = nullptr;
 	float best = std::numeric_limits<float>::max();
 	for (const auto& stop : stops)

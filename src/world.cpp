@@ -1,4 +1,5 @@
 #include "world.hpp"
+#include "simulation.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -108,7 +109,7 @@ void Patrol::Update(float seconds, float cruise, bool reverse)
 	const float distance = std::sqrt(simplegl::dot(offset, offset));
 	if (distance == 0.0f) return;
 
-	const float target_heading = reverse ? std::atan2(-offset.x,-offset.z) : std::atan2(offset.x,offset.z);
+	const float target_heading = reverse ? sim::atan2(-offset.x,-offset.z) : sim::atan2(offset.x,offset.z);
 	float throttle = 1;
 	if (turn_speed > 0.0f)
 	{
@@ -117,7 +118,7 @@ void Patrol::Update(float seconds, float cruise, bool reverse)
 		const float difference = std::remainder(target_heading - heading, full_turn);
 		const float turn_step = turn_speed * seconds;
 		heading = std::remainder(heading + std::clamp(difference, -turn_step, turn_step), full_turn);
-		if (std::abs(difference) > turn_step) throttle = std::max(0.f,std::cos(difference));
+		if (std::abs(difference) > turn_step) throttle = std::max(0.f,sim::cos(difference));
 	}
 	else
 	{

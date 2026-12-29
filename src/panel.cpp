@@ -1,4 +1,5 @@
 #include "game.hpp"
+#include "platform.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -828,6 +829,9 @@ void Game::DrawPanel(const DrawContext& context)
 			else
 				std::snprintf(buf,sizeof buf,"%d selected   /   Q army   /   1-9 squads   /   C Sarge   /   Right click move   /   Shift queue",
 					selected);
+			if (platform::mobile)
+				std::snprintf(buf,sizeof buf,touch.order ? "Tap a destination or target" :
+					"Drag to pan   /   Hold and drag to select   /   Hold to order   /   Double tap to possess");
 			const int hovered = hoveredTool;
 			if (hovered>=0 && buildMenu[hovered].type)
 			{
@@ -1246,7 +1250,9 @@ void Game::DrawPanel(const DrawContext& context)
 			rect(mid-72,458,144,31,ink);
 			text(mid,461,buf,amber);
 		}
-		fitted(mid,607,width-152,localRole==Role::Soldier ?
+		fitted(mid,607,width-152,platform::mobile ?
+			(defense ? "Drag to aim   /   RTS to return" : "Left side to move   /   Drag on the right to look   /   RTS to return") :
+			localRole==Role::Soldier ?
 			(defense ? "Mouse aim   /   Left fire   /   Tab change unit" :
 				vehicle && !vehicle->Armed() ? "WASD drive   /   Tab change unit" :
 				vehicle ? "Mouse aim   /   Left fire   /   E exit   /   Tab change unit" :

@@ -1,4 +1,5 @@
 #include "mission.hpp"
+#include "simulation.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -12,7 +13,7 @@ constexpr float pi = std::numbers::pi_v<float>;
 
 static float Range(Vec3 a, Vec3 b)
 {
-	return std::hypot(a.x-b.x,a.z-b.z);
+	return sim::hypot(a.x-b.x,a.z-b.z);
 }
 
 bool SquadMember::Alive() const
@@ -133,7 +134,7 @@ Mission::Mission(Map& world, unsigned count, const MatchSetup& settings, unsigne
 			unit.health = unit.MaxHealth();
 			unit.Equip(Spec(unit.rank).weapon);
 		}
-		unit.heading = std::atan2(Front(map.Facing(side,0)).x,Front(map.Facing(side,0)).z);
+		unit.heading = sim::atan2(Front(map.Facing(side,0)).x,Front(map.Facing(side,0)).z);
 		member.order.goal = member.Position();
 		member.groups = member.automaticGroup = slot==0 ? 128u : slot <= 2 ? 1u : 2u;
 		member.selected = !side && member.enlisted && unit.rank!=Rank::Sarge;
@@ -575,7 +576,7 @@ void Mission::Board(Player& player)
 	{
 		const auto p = tank->patrol.position;
 		if (p.y-map.yard.Surface(p).y > 1) { Notify("Land first  /  hold Ctrl"); return; }
-		const Vec3 side{std::cos(tank->patrol.heading),0,-std::sin(tank->patrol.heading)};
+		const Vec3 side{sim::cos(tank->patrol.heading),0,-sim::sin(tank->patrol.heading)};
 		const float clearance = tank->kind == VehicleKind::Plane ? 6.25f : 4.f;
 		for (float offset : {clearance,-clearance})
 		{
@@ -954,14 +955,14 @@ static void PassObstacle(Mission& mission, Marksman& unit, Vec3 feet, unsigned p
 {
 	auto& map = mission.map;
 	auto& brain = unit.brain;
-	const float speed = std::hypot(brain.velocity.x,brain.velocity.z);
+	const float speed = sim::hypot(brain.velocity.x,brain.velocity.z);
 	if (speed<.1f) return;
 	const auto travel = brain.velocity*(1.f/speed);
 	const Vec3 side{travel.z,0,-travel.x};
 	const auto steer = [&](Vec3 point) {
 		brain.waypoint = point;
 		const auto delta = point-feet;
-		brain.velocity = delta*(speed/std::max(.1f,std::hypot(delta.x,delta.z)));
+		brain.velocity = delta*(speed/std::max(.1f,sim::hypot(delta.x,delta.z)));
 		brain.jump = false;
 	};
 	// If the tail stops the retreat, take the sideways leg early.
@@ -999,7 +1000,7 @@ static void PassObstacle(Mission& mission, Marksman& unit, Vec3 feet, unsigned p
 			const auto& tank = *body.actor;
 			if (!tank.armor) return;
 			const float heading = tank.patrol.heading;
-			const Vec3 front{std::sin(heading),0,std::cos(heading)}, right{front.z,0,-front.x};
+			const Vec3 front{sim::sin(heading),0,sim::cos(heading)}, right{front.z,0,-front.x};
 			const auto& model = tank.parts;
 			const auto center = tank.patrol.position+front*model.hull_center.z+right*model.hull_center.x;
 			const float width = std::abs(dot(front,side))*model.half_extent.z+
@@ -1118,15 +1119,15 @@ void Mission::Act(int index, Targets& targets)
 	if (tank && tank->kind==VehicleKind::Huey)
 	{
 		const float forward = -tank->parts.turret_pivot.z;
-		eye = feet+Vec3{std::sin(tank->patrol.heading)*forward,tank->parts.turret_pivot.y,
-			std::cos(tank->patrol.heading)*forward};
+		eye = feet+Vec3{sim::sin(tank->patrol.heading)*forward,tank->parts.turret_pivot.y,
+			sim::cos(tank->patrol.heading)*forward};
 	}
 	if (tank && (tank->kind==VehicleKind::Jeep || tank->kind==VehicleKind::Halftrack))
 	{
 		// The gun turns over the cargo bed, well behind the vehicle center.
 		const float heading = tank->patrol.heading;
 		eye = feet + Vec3{0,tank->parts.cannon_pivot.y,0}
-			- Vec3{std::sin(heading),0,std::cos(heading)}*tank->parts.turret_pivot.z;
+			- Vec3{sim::sin(heading),0,sim::cos(heading)}*tank->parts.turret_pivot.z;
 	}
 	if (order.yieldUntil && ticks >= order.yieldUntil)
 	{
@@ -1370,7 +1371,7 @@ void Mission::Act(int index, Targets& targets)
 			if (!order.Yielding()) ClearLane(index,v);
 			if (simplegl::dot(v,v)>.0001f)
 			{
-				unit.brain.facing = std::atan2(v.x,v.z);
+				unit.brain.facing = sim::atan2(v.x,v.z);
 				unit.brain.turning = true;
 			}
 		}
@@ -1380,12 +1381,12 @@ void Mission::Act(int index, Targets& targets)
 	if (movingTarget && tank && tank->kind==VehicleKind::Plane)
 	{
 		aim = Intercept(*movingTarget,aim);
-		best = std::hypot(aim.x,aim.z);
+		best = sim::hypot(aim.x,aim.z);
 	}
-	const float heading = std::atan2(aim.x,aim.z);
+	const float heading = sim::atan2(aim.x,aim.z);
 	if (tank)
 	{
-		const auto elevation = std::atan2(aim.y+(tank->kind == VehicleKind::Tank ? .6f : 0.f),best);
+		const auto elevation = sim::atan2(aim.y+(tank->kind == VehicleKind::Tank ? .6f : 0.f),best);
 		if (auto shot = tank->AimCannon(heading,elevation,true,false)) map.QueueAutonomousShot(*shot,best);
 	}
 	else
@@ -1415,8 +1416,8 @@ Vec3 Building::SightOrigin() const
 
 Shot Building::Sight(float yaw, float pitch) const
 {
-	const float horizontal = std::cos(pitch);
-	const Vec3 axis{std::sin(yaw)*horizontal,std::sin(pitch),-std::cos(yaw)*horizontal};
+	const float horizontal = sim::cos(pitch);
+	const Vec3 axis{sim::sin(yaw)*horizontal,sim::sin(pitch),-sim::cos(yaw)*horizontal};
 	return {SightOrigin(),axis,Team(side),false,Weapon::Auto,body,type==Structure::Tower};
 }
 
@@ -1433,7 +1434,7 @@ static Shot GunRound(Building& b, Vec3 aim, int ticks)
 	{
 		const float barrel = (ticks/spec.interval)%2 ? .35f : -.35f;
 		const float yaw = b.gun.yaw-float(b.facing+1)*pi*.5f;
-		muzzle = muzzle+Vec3{std::cos(yaw)*barrel,0,-std::sin(yaw)*barrel};
+		muzzle = muzzle+Vec3{sim::cos(yaw)*barrel,0,-sim::sin(yaw)*barrel};
 	}
 	const auto line = eye+aim-muzzle;
 	b.nextShot = ticks+spec.interval;
@@ -1529,9 +1530,9 @@ void Mission::Defend(Building& b)
 	const float length = std::sqrt(simplegl::dot(aim,aim));
 	if (length<.01f) return;
 	const auto axis = aim*(1.f/length);
-	b.gun.yaw = std::atan2(-axis.x,-axis.z)+float(b.facing+1)*pi*.5f;
-	b.gun.pitch = std::atan2(axis.y,std::hypot(axis.x,axis.z));
-	map.QueueAutonomousShot(GunRound(b,aim,ticks),std::hypot(aim.x,aim.z));
+	b.gun.yaw = sim::atan2(-axis.x,-axis.z)+float(b.facing+1)*pi*.5f;
+	b.gun.pitch = sim::atan2(axis.y,sim::hypot(axis.x,axis.z));
+	map.QueueAutonomousShot(GunRound(b,aim,ticks),sim::hypot(aim.x,aim.z));
 }
 
 void Mission::Tick(float dt)
@@ -1762,7 +1763,7 @@ SquadMember* Mission::Deploy(unsigned side, Recruitment order, Vec3 point, Vec3 
 	unit.ResetAt(point,double(ticks)/60);
 	unit.brain = {};
 	unit.animation.phase_offset = double(free-roster.begin())*1.367;
-	unit.heading = std::atan2(Front(map.Facing(side,0)).x,Front(map.Facing(side,0)).z);
+	unit.heading = sim::atan2(Front(map.Facing(side,0)).x,Front(map.Facing(side,0)).z);
 	unsigned group = order.rank==Rank::Radio ? 0u : 2u;
 	member.refillUntil = 0;
 	if (order.vehicle)

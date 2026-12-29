@@ -1,4 +1,5 @@
 #include "mission.hpp"
+#include "simulation.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -26,7 +27,7 @@ void RadioCall::Aim(Vec3 base, Vec3 point)
 {
 	target = point;
 	const auto delta = point-base;
-	const float d = std::hypot(delta.x,delta.z);
+	const float d = sim::hypot(delta.x,delta.z);
 	forward = d>.01f ? Vec3{delta.x/d,0,delta.z/d} : Vec3{0,0,1};
 }
 

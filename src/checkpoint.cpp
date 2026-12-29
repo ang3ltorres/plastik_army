@@ -13,7 +13,7 @@ static_assert(std::endian::native==std::endian::little && std::has_unique_object
 
 bool SaveInfo::Valid(bool sandbox) const
 {
-	if (magic!=signature || version!=revision || (rules!=Multiplayer::protocol && rules!=0x434e5163) ||
+	if (magic!=signature || version!=revision || (rules!=Multiplayer::protocol && rules!=Multiplayer::markerProtocol && rules!=0x434e5163) ||
 		size==0 || size>maxPacked || !rawSize || rawSize>maxRaw || debug!=unsigned(sandbox) ||
 		level>=std::size(battlefields) || difficulty>=std::size(difficulties) || lan>1 ||
 		tick>1u<<30 || participants>=256 || (lan && (debug || !(participants&1u)))) return false;

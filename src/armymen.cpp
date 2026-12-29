@@ -1,4 +1,5 @@
 #include "armymen.hpp"
+#include "simulation.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -162,8 +163,8 @@ void Uniform::BuildPoses(const std::array<simplegl::Vec3,10>& centers, bool capt
 		const Vec3 pivot{0,hip,centers[leg].z};
 		const Vec3 knee{0,hip*.53f,centers[leg+1].z};
 		const Vec3 ankle{0,.10f,centers[leg+2].z};
-		const float upper = std::atan2(pivot.z-knee.z,pivot.y-knee.y);
-		const float shinAngle = std::atan2(knee.z-ankle.z,knee.y-ankle.y);
+		const float upper = sim::atan2(pivot.z-knee.z,pivot.y-knee.y);
+		const float shinAngle = sim::atan2(knee.z-ankle.z,knee.y-ankle.y);
 		const auto flex = [&](Pose& pose,float thigh,float shin,float foot) {
 			pose[leg] = pose[0]*bend(pivot,thigh-upper);
 			pose[leg+1] = pose[leg]*bend(knee,shin-shinAngle-thigh+upper);
@@ -391,11 +392,11 @@ void SoldierAnimation::Draw(const DrawContext& context, const SoldierModel& mode
 	if (!local && sinceHit>=0 && sinceHit<.28f && current!=Motion::Prone)
 	{
 		const auto axis = hitDirection;
-		const float angle = std::atan2(root[0]*axis.x+root[2]*axis.z,root[8]*axis.x+root[10]*axis.z);
+		const float angle = sim::atan2(root[0]*axis.x+root[2]*axis.z,root[8]*axis.x+root[10]*axis.z);
 		const auto pivot = (pose[uniform.waistJoint]*translation(uniform.waistCenter)).values;
 		const Vec3 waist{pivot[12],pivot[13],pivot[14]};
 		const float f = sinceHit/.28f;
-		const float tilt = .51f*(1-f)*(1-f)*std::sin(5*f);
+		const float tilt = .51f*(1-f)*(1-f)*sim::sin(5*f);
 		const auto bend = translation(waist)*rotation_y(angle)*rotation_x(tilt)*rotation_y(-angle)*translation(waist*-1);
 		for (unsigned i=0;i<pose.size();++i)
 			if (uniform.bones[i]>=1 && uniform.bones[i]<=3) pose[i] = bend*pose[i];
@@ -502,7 +503,7 @@ void ArmyMen::Tick(float seconds)
 	}
 	shotAge += seconds;
 	cooldown = std::max(0.f,cooldown-seconds*rates.fire);
-	recoil *= std::exp(-10.f*seconds);
+	recoil *= float(std::exp(-10.0*seconds));
 	if (recoil < 0.001f) recoil = 0;
 }
 
@@ -520,28 +521,28 @@ std::optional<Shot> ArmyMen::Launch(simplegl::Vec3 eye, simplegl::Vec3 aim, bool
 
 	const Vec3 delta = aim + eye - origin;
 	auto direction = delta*(1.f/std::max(length(delta),0.001f))
-		+ right*(radius*std::cos(angle)) + up*(radius*std::sin(angle) + recoil*0.044f);
+		+ right*(radius*sim::cos(angle)) + up*(radius*sim::sin(angle) + recoil*0.044f);
 	const auto& spec = Spec(equipped_weapon);
 	if (spec.FiresInArc() && solveArc)
 	{
 		// Select the low grenade arc or high mortar arc. Don't spend a shell
 		// when the target is beyond the ballistic envelope on an uphill slope.
-		const float horizontal = std::hypot(delta.x,delta.z);
+		const float horizontal = sim::hypot(delta.x,delta.z);
 		const float v2 = spec.speed*spec.speed;
 		const float g = spec.gravity;
 		const float square = v2*v2-g*(g*horizontal*horizontal+2*delta.y*v2);
 		if (square<0 || horizontal<.1f) return {};
-		const float pitch = std::atan2(v2+(equipped_weapon==Weapon::Mortar ? 1.f : -1.f)*std::sqrt(square),g*horizontal);
-		const float scale = std::cos(pitch)/horizontal;
-		direction = {delta.x*scale,std::sin(pitch),delta.z*scale};
+		const float pitch = sim::atan2(v2+(equipped_weapon==Weapon::Mortar ? 1.f : -1.f)*std::sqrt(square),g*horizontal);
+		const float scale = sim::cos(pitch)/horizontal;
+		direction = {delta.x*scale,sim::sin(pitch),delta.z*scale};
 	}
 	auto launch = direction*(1.f/length(direction));
 	if (spec.FiresInArc() && !solveArc)
 	{
 		// Add elevation to the sight line, retaining vertical aiming control.
-		const float pitch = std::clamp(std::asin(std::clamp(launch.y,-1.f,1.f)) +
+		const float pitch = std::clamp(sim::asin(std::clamp(launch.y,-1.f,1.f)) +
 			(equipped_weapon == Weapon::Mortar ? 1.05f : .42f),-1.5f,1.5f);
-		launch = Vec3{right.z*std::cos(pitch),std::sin(pitch),-right.x*std::cos(pitch)};
+		launch = Vec3{right.z*sim::cos(pitch),sim::sin(pitch),-right.x*sim::cos(pitch)};
 	}
 	return Shot{origin, launch, team, false, equipped_weapon};
 }
@@ -555,9 +556,8 @@ std::optional<Shot> ArmyMen::FireRifle(simplegl::Vec3 eye, simplegl::Vec3 aim,
 	const float movement = motion == Motion::Running ? 3.f : motion == Motion::Walking ? 1.6f : 1.f;
 	const float support = motion == Motion::Prone ? 0.55f : motion == Motion::Crouch ? 0.75f : 1.f;
 	const float spread = (aiming ? (equipped_weapon==Weapon::Sniper ? .001f : .004f) : .013f)*support*movement + recoil*0.009f;
-	std::uniform_real_distribution<float> uniform(0.f,1.f);
-	const float radius = spread*std::sqrt(uniform(random));
-	const float angle = uniform(random)*2.f*std::numbers::pi_v<float>;
+	const float radius = spread*std::sqrt(UnitRoll(random));
+	const float angle = UnitRoll(random)*2.f*std::numbers::pi_v<float>;
 	const auto shot = Launch(eye,aim,aiming,radius,angle,solveArc);
 	if (!shot) return {};
 	const auto& spec = Spec(equipped_weapon);
@@ -581,7 +581,7 @@ Player::Player(simplegl::PhysicsWorld& world, Team assigned) :
 
 simplegl::Vec3 Player::Forward() const
 {
-	return {std::sin(yaw), 0, -std::cos(yaw)};
+	return {sim::sin(yaw), 0, -sim::cos(yaw)};
 }
 
 void Player::Move(float advance, float strafe, bool running)
@@ -643,7 +643,7 @@ PlayerView Player::View(float interpolation) const
 	return {
 		feet,
 		feet + simplegl::Vec3{0, eye_height, 0},
-		Forward() * std::cos(elevation) + simplegl::Vec3{0, std::sin(elevation), 0}
+		Forward() * sim::cos(elevation) + simplegl::Vec3{0, sim::sin(elevation), 0}
 	};
 }
 

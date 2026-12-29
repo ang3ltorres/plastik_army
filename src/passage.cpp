@@ -1,4 +1,5 @@
 #include "mission.hpp"
+#include "simulation.hpp"
 
 #include <cmath>
 #include <numbers>
@@ -18,7 +19,7 @@ void Mission::Enter(SquadMember& member, std::size_t index, Vec3 start, Vec3 end
 	auto* vehicle = member.tank;
 	unit.facility = int(index);
 	const auto axis = end-start;
-	const float angle = std::atan2(axis.x,axis.z);
+	const float angle = sim::atan2(axis.x,axis.z);
 	b.passage = {int(&member-roster.data()),0,start,end,angle};
 	if (b.type==Structure::Depot)
 		b.passage.heading = vehicle->patrol.heading;
@@ -86,7 +87,7 @@ void Mission::AdvancePassage(SquadMember& member)
 		const auto nozzle = b.point+front*Passage::lane;
 		const auto right = Front(b.facing+1);
 		const auto forward = right*(dot(p.start-b.point,right)>0 ? -1.f : 1.f);
-		const float facing = std::atan2(forward.x,forward.z);
+		const float facing = sim::atan2(forward.x,forward.z);
 		heading += std::remainder(facing-heading,2*std::numbers::pi_v<float>)*Ease(float(tick)/23);
 		const auto stop = nozzle+forward*Passage::bedOffset;
 		const int cycle = tick-Passage::approach;

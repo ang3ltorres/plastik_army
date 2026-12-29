@@ -1443,3 +1443,26 @@ Ran all eleven maps in Chrome with SwiftShader. Verified the initial menu fetche
 Removed the HTML loading title, text and progress bar from startup, deployment and save restoration. The shared menu draws the loading screen. The web page can replace the canvas with a restart link after exit or a fatal error. The browser check waits for the first menu draw and reports any unexpected HTML message during gameplay.
 
 Held menu and terrain requests open in muted Chrome, reproduced the overlap and compared the corrected deployment screen with Linux at 954 × 668. All eleven maps, possession, resize, quick save, reload and a two-player room passed. A temporary map failure allowed a retry inside the game. Restart worked after a missing script, a failed menu request and a normal exit.
+
+## 2026-12-29 · Android and native LAN
+
+Added the optional Android target to both projects. The game builds a single
+locally signed APK for ARM64 and x86-64. Shared native networking supports
+Linux and Android hosts. Browser rooms remain separate. Added landscape
+touch controls, a numeric join pad and Android Back handling.
+
+Found a GLES compiler issue in the dissolve shader, uncompiled program
+cleanup on return to the menu, a different standard-library shuffle and
+a divergence during salvage placement after physical debris settled.
+Replayed mixed-platform matches after each fix. Linux hosting x86-64 Android
+reached 42,000 ticks. The reverse reached 48,000. ARM64 hosting Linux reached
+38,000 and ARM64 hosting Android x86-64 reached 21,000. Each pair agreed
+on its final checksum. Android hosting Linux needed a test-only UDP bridge
+for the emulator's translated source port. ARM64 ran through the emulator's
+native bridge. These were muted tests on virtual devices.
+
+A nine-second pause during host loading disconnected a ready guest with
+the default ENet timeout. With the temporary loading grace both devices
+entered play. Also exercised the full activity, touch input and disconnect.
+The baseline passed 207 Linux scenarios, five LAN exercises, save resumption,
+eight simplegl tests and the standalone simplegl WebAssembly build.
