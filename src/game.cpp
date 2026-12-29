@@ -354,15 +354,15 @@ void Game::Draw()
 	}
 	map.Draw(context);
 	player.Draw(context);
-	auto units = context;
-	units.groups = &unitGroups;
+	auto batched = context;
+	batched.groups = &unitGroups;
 	for (const auto& entity : map.Entities())
 	{
 		if (optic && entity.get()==vehicle) continue;
 		if (flying && command && flight.actor>=0 && flight.progress>.86f && entity.get()==mission.roster[unsigned(flight.actor)].soldier) continue;
-		entity->Draw(units);
+		entity->Draw(batched);
 	}
-	units.Flush();
+	batched.Flush();
 	for (auto& pilot : mission.pilots)
 	{
 		if ((pilot.get()==&player && (!flying || flight.progress>.86f)) || pilot->mounted || !pilot->health) continue;
@@ -373,7 +373,7 @@ void Game::Draw()
 		pilot->animation.Draw(context,map.soldier,body,TeamColor(pilot->team),pilot->equipped_weapon,pilot->motion,pilot->rank,pilot->shotAge,pose,pilot->swing);
 	}
 	DrawMission(context);
-	shot_effects.Draw(context,map.ordnance);
+	shot_effects.Draw(batched,map.ordnance);
 	if (!results && !flying) DrawMarker(context,view);
 	if (!flying && player.controlled>=0 && !vehicle && player.health)
 	{

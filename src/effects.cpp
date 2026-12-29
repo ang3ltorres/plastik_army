@@ -224,7 +224,6 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 			tint.r = std::uint8_t(65+3*tint.r/4);
 			tint.g = std::uint8_t(65+3*tint.g/4);
 			tint.b = std::uint8_t(65+3*tint.b/4);
-			tracers.Flush();
 			context.DrawMesh(mesh,transform*scaling({scale,scale,scale}),tint,false);
 			if (rocket || p.shell)
 			{
@@ -245,7 +244,10 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 		}
 	}
 
+	// Tracers and solid rounds both write depth. Finish both batches
+	// before the sorted smoke pass so a puff can never cover a nearer shot.
 	tracers.Flush();
+	context.Flush();
 	for (const auto& fx : bursts)
 	{
 		const auto [point,r,kind,source] = fx.blast;
