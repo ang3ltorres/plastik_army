@@ -8,11 +8,6 @@
 
 using simplegl::Vec3;
 
-static float Range(Vec3 a, Vec3 b)
-{
-	return sim::hypot(a.x-b.x,a.z-b.z);
-}
-
 Vec3 Snap(Vec3 point, Structure type)
 {
 	// Snap the lower corner, keeping even footprints on grid intersections.
@@ -124,7 +119,7 @@ static WorkSpots SiteStops(const Mission& m, const Construction& job, bool previ
 		for (const auto& b : m.buildings)
 		{
 			if (b.side!=int(job.side) || !b.Ready() || !Defense(b.type)) continue;
-			const float distance = Range(b.point,job.point);
+			const float distance = GroundDistance(b.point,job.point);
 			if (distance<nearest) { nearest = distance; gun = &b; }
 		}
 	}
@@ -137,14 +132,14 @@ static WorkSpots SiteStops(const Mission& m, const Construction& job, bool previ
 			const auto outward = door ? WallGrid::Direction((job.turns+2+turn*2)%8) : Front(face+turn);
 			const auto cell = tracks.Index(job.point+outward*reach+Vec3{-outward.z,0,outward.x}*offset);
 			const auto at = tracks.Position(cell);
-			if (tracks.Blocked(unsigned(cell),pass) || Range(at,job.point)<reach-1.5f) continue;
+			if (tracks.Blocked(unsigned(cell),pass) || GroundDistance(at,job.point)<reach-1.5f) continue;
 			if (preview) { result.spots[result.count++] = {at}; return result; }
 			float extra = offset!=0 ? tracks.step : 0;
 			if (exposed && clue.InFiringLane(at)) extra += 60;
 			if (gun && dot(at-gun->point,Front(gun->facing))>0 &&
 				std::abs(dot(at-gun->point,Front(gun->facing+1)))<5) extra += 12;
 			// Prefer working alongside a run over parking on the next pour.
-			if (job.sections>1 && Range(at,job.Section(map,1))<reach) extra += reach;
+			if (job.sections>1 && GroundDistance(at,job.Section(map,1))<reach) extra += reach;
 			if (worker)
 			{
 				const auto team = std::span(m.roster).subspan(job.side*Mission::teamSize,Mission::teamSize);
@@ -155,7 +150,7 @@ static WorkSpots SiteStops(const Mission& m, const Construction& job, bool previ
 					if (&other==worker || !other.tank) continue;
 					if (!other.order.clearing && !other.work && other.order.repair<0) continue;
 					const auto reserved = other.order.clearing ? other.order.yieldPoint : other.order.goal;
-					if (Range(reserved,at)<3+other.tank->spec.clearance) { extra += occupied; break; }
+					if (GroundDistance(reserved,at)<3+other.tank->spec.clearance) { extra += occupied; break; }
 				}
 			}
 			result.spots[result.count++] = {at,extra};
@@ -292,7 +287,7 @@ void Mission::Repair(SquadMember& worker)
 			if (!SendToRepair(worker,order.repair)) worker.StopRepair();
 			return;
 		}
-		if (Range(here,order.goal)>1.1f) return;
+		if (GroundDistance(here,order.goal)>1.1f) return;
 
 		// Reverse damage accounting exactly. Each worker reads the HP left by
 		// the previous worker, including fractional-value rounding boundaries.
@@ -310,7 +305,7 @@ void Mission::Repair(SquadMember& worker)
 
 	// Wait for the current move (including a factory rally) to finish.
 	if (order.hold || order.patrol || !order.waypoints.empty() || order.focus>=0 || order.structure>=0 ||
-		order.escort>=0 || Range(here,order.goal)>1.1f) return;
+		order.escort>=0 || GroundDistance(here,order.goal)>1.1f) return;
 	constexpr float radius = 8*cellSize;
 	std::vector<std::pair<float,int>> candidates;
 	for (unsigned i=0;i<buildings.size();++i)
@@ -429,7 +424,7 @@ static void HelpNearby(Mission& mission, SquadMember& worker, unsigned side)
 	for (const auto& [id,job] : mission.projects)
 	{
 		if (job.side!=side) continue;
-		const float distance = Range(start,job.point);
+		const float distance = GroundDistance(start,job.point);
 		if (distance<=radius) nearby.emplace_back(distance,id);
 	}
 	std::ranges::sort(nearby);
@@ -484,7 +479,7 @@ static bool BlocksBuilder(const SquadMember& builder, Vec3 point, float radius)
 	{
 		const auto leg = end-from;
 		const auto fraction = std::clamp(dot(point-from,leg)/std::max(.01f,dot(leg,leg)),0.f,1.f);
-		if (Range(point,from+leg*fraction)<radius) return true;
+		if (GroundDistance(point,from+leg*fraction)<radius) return true;
 		from = end;
 	}
 	return false;
@@ -657,7 +652,7 @@ void Mission::Work()
 		{
 			if (!ApproachSite(u,job,u.work)) AdvanceQueue(u);
 		}
-		else if (Range(u.Position(),u.order.goal)<=1.1f) ++job.builders;
+		else if (GroundDistance(u.Position(),u.order.goal)<=1.1f) ++job.builders;
 	}
 	for (auto it=projects.begin();it!=projects.end();)
 	{

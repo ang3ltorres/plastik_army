@@ -6,11 +6,6 @@
 
 using simplegl::Vec3;
 
-static float Range(Vec3 a, Vec3 b)
-{
-	return sim::hypot(a.x-b.x,a.z-b.z);
-}
-
 // Look down the next stretch of a route, not toward the final destination.
 // A stationary ally can vacate the lane without replacing its guard order.
 bool Mission::ClearLane(int index, Vec3 travel)
@@ -21,7 +16,7 @@ bool Mission::ClearLane(int index, Vec3 travel)
 	const bool worker = mover.tank && mover.tank->Worker();
 	bool clearAhead = true;
 	const auto from = mover.Position();
-	const float remaining = Range(from,mover.ServiceGoal().value_or(mover.order.goal));
+	const float remaining = GroundDistance(from,mover.ServiceGoal().value_or(mover.order.goal));
 	const Vec3 forward{travel.x/length,0,travel.z/length};
 	const Vec3 side{-forward.z,0,forward.x};
 	// An ally only yields within a metre of its own goal. Reject distant
@@ -68,7 +63,7 @@ bool Mission::ClearLane(int index, Vec3 travel)
 			continue;
 		}
 		if (ahead <= 0 || ahead > lookAhead || ahead > remaining + (large ? 5.5f : 0.6f) ||
-			std::abs(across)>halfWidth || Range(at,order.goal) > 1.f) continue;
+			std::abs(across)>halfWidth || GroundDistance(at,order.goal) > 1.f) continue;
 
 		// Test the oriented hull, so troops walking alongside it leave it alone.
 		if (ally.tank)
@@ -95,7 +90,7 @@ bool Mission::ClearLane(int index, Vec3 travel)
 		const auto pass = ally.RoutePass();
 		const auto makeRoom = [&](Vec3 point) {
 			const auto goal = grid.Position(grid.Index(point));
-			if (Range(point,goal)>1.5f || !grid.ClearSegment(at,goal,pass)) return false;
+			if (GroundDistance(point,goal)>1.5f || !grid.ClearSegment(at,goal,pass)) return false;
 			order.yieldPoint = goal;
 			order.yieldUntil = ticks + (large ? 240 : 90);
 			if (passing && ahead<9) clearAhead = false;
@@ -130,7 +125,7 @@ static bool PullOff(Mission& m, SquadMember& ally, const Tank& driver, Vec3 from
 	const float inv = 1.f/std::max(.01f,dot(lane,lane));
 	const auto separation = [&](Vec3 point) {
 		const auto d = point-from;
-		return Range(d,lane*std::clamp(dot(d,lane)*inv,0.f,1.f));
+		return GroundDistance(d,lane*std::clamp(dot(d,lane)*inv,0.f,1.f));
 	};
 	const float before = separation(at);
 	if (before>=clearance) return false;
@@ -253,16 +248,16 @@ void Mission::ClearTraffic(int index)
 	{
 		// Two hulls can rock against each other without making progress.
 		// Compare both the last step and the last half-second of travel.
-		const float progress = Range(driver.tank->trafficSample,from);
+		const float progress = GroundDistance(driver.tank->trafficSample,from);
 		driver.tank->trafficSample = from;
 		if (driver.pilot || path.target==from ||
-			(Range(path.previous,from)>.065f && progress>.25f)) return;
+			(GroundDistance(path.previous,from)>.065f && progress>.25f)) return;
 		if (driver.order.Yielding() && (path.heading!=path.previous_heading ||
 			path.routeGoal!=driver.order.yieldPoint)) return;
 		// A vehicle may have to reverse to line up with a gap. In that
 		// case it needs the space behind, even if its next bend is ahead.
 		if (!t.bends.empty() && dot(t.bends.back()-from,end-from)>0) end = t.bends.back();
-		const auto length = Range(from,end);
+		const auto length = GroundDistance(from,end);
 		if (length<.1f) return;
 		if (length>10) end = from+(end-from)*(10.f/length);
 	}
@@ -274,7 +269,7 @@ void Mission::ClearTraffic(int index)
 			ally.pilot || ally.soldier->facility>=0 || ally.order.yieldUntil>ticks+30) continue;
 		const auto& other = *ally.tank;
 		const auto at = ally.Position();
-		if (ally.order.Yielding() && Range(other.patrol.previous,at)>.065f) continue;
+		if (ally.order.Yielding() && GroundDistance(other.patrol.previous,at)>.065f) continue;
 		const auto d = at-from;
 		const float reach = map.turningRadius[unsigned(t.kind)]+map.turningRadius[unsigned(other.kind)]+.35f;
 		if (!passage && (dot(d,d)>reach*reach || (other.haul.progress && !ally.order.clearing))) continue;
@@ -285,13 +280,13 @@ void Mission::ClearTraffic(int index)
 		// Queue behind a driver going the same way. Asking the front
 		// vehicle to pull over at the entrance blocks a whole column.
 		if (!passage && !driver.order.Yielding() && dot(end-from,at-other.patrol.previous)>0 &&
-			Range(other.patrol.previous,at)>.065f) continue;
+			GroundDistance(other.patrol.previous,at)>.065f) continue;
 		if (passage && dot(d,d)>24*24) continue;
 		// The work face was chosen before the site was cleared. A truck
 		// can be parked there until construction starts. Use another face
 		// instead of waiting on each other.
 		if (driver.work && ally.order.clearing==driver.work &&
-			Range(driver.order.goal,ally.order.yieldPoint)<t.spec.clearance+other.spec.clearance)
+			GroundDistance(driver.order.goal,ally.order.yieldPoint)<t.spec.clearance+other.spec.clearance)
 		{
 			const auto goal = driver.order.goal;
 			if (ApproachSite(driver,projects.at(driver.work),driver.work) && driver.order.goal!=goal) break;

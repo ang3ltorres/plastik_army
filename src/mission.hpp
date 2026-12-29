@@ -471,8 +471,8 @@ struct SquadMember
 	bool Passenger() const { return tank && tank->Seats() && tank->crew[0]!=this; }
 	// Local shortcuts follow this recruit until its roster slot is freed.
 	unsigned groups{}, automaticGroup{};
-	[[nodiscard]] bool Alive() const;
-	[[nodiscard]] simplegl::Vec3 Position() const;
+	[[nodiscard]] bool Alive() const { return enlisted && (tank ? tank->armor : Actor().health); }
+	[[nodiscard]] simplegl::Vec3 Position() const { return tank ? tank->patrol.position : Actor().character.feet(); }
 	simplegl::Vec3 Chest() const;
 };
 
@@ -669,6 +669,10 @@ struct Mission
 	void CreatePilots(unsigned count);
 	void DeployBases(unsigned count, unsigned players, Team start);
 	void Tick(float dt);
+	void UpdateDefenses();
+	void UpdateFactories(float dt);
+	void UpdateUnits(float dt);
+	void ResolveOutcome();
 	Pickup Stock(int id) const;
 	Pickup KnownStock(unsigned side, int id) const;
 	Pickup FindPickup(Tank& truck, bool manual);
@@ -731,6 +735,6 @@ struct Mission
 	void Board(Player& player);
 	void RecruitDrivers();
 	void SetCrew(SquadMember& member, Tank* tank);
-	simplegl::Vec3 Position(int i) const;
+	simplegl::Vec3 Position(int i) const { return roster[unsigned(i)].Position(); }
 	simplegl::Vec3 Ground(simplegl::Vec3 point, bool tank = false, unsigned pass = 0) const;
 };

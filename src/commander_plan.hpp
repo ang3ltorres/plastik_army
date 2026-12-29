@@ -6,11 +6,6 @@
 
 #include <cmath>
 
-inline float GroundDistance(simplegl::Vec3 a, simplegl::Vec3 b)
-{
-	return sim::hypot(a.x-b.x,a.z-b.z);
-}
-
 // Difficulty changes planning cadence and priorities. Every commander uses
 // the same queues, build rules, weapons and finite stock as a human player.
 struct Strategy

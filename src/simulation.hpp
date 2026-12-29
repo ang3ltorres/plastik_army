@@ -1,5 +1,6 @@
 #pragma once
 
+#include <simplegl/math3d.hpp>
 #include <simplegl/simulation_math.hpp>
 
 #include <algorithm>
@@ -8,6 +9,12 @@
 #include <span>
 
 namespace sim = simplegl::sim;
+
+// Routes, construction and target selection all measure range in the ground plane.
+inline float GroundDistance(simplegl::Vec3 a, simplegl::Vec3 b)
+{
+	return sim::hypot(a.x-b.x,a.z-b.z);
+}
 
 // The engines have prescribed sequences, but C++ distributions and shuffle
 // are free to consume different numbers of samples on Linux and Android.

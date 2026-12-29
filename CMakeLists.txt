@@ -21,6 +21,16 @@ if(ANDROID)
 else()
     add_executable(plastik_army)
 endif()
+set(mission_sources
+    src/mission/boarding.cpp
+    src/mission/decisions.cpp
+    src/mission/defenses.cpp
+    src/mission/factories.cpp
+    src/mission/possession.cpp
+    src/mission/roster.cpp
+    src/mission/setup.cpp
+    src/mission/tick.cpp
+)
 set(input_sources
     src/input/actions.cpp
     src/input/debug.cpp
@@ -81,7 +91,7 @@ target_sources(plastik_army PRIVATE
     src/deployment.cpp
     src/yard.cpp
     src/resources.cpp
-    src/mission.cpp
+    ${mission_sources}
     src/field_kits.cpp
     src/kit_view.cpp
     src/melee.cpp
@@ -145,7 +155,7 @@ endif()
 
 # Spend code size only on frequently sampled simulation and rendering loops.
 set_property(SOURCE
-    src/ai.cpp src/mission.cpp src/navigation.cpp src/driving.cpp src/traffic.cpp src/weapon.cpp
+    src/ai.cpp ${mission_sources} src/navigation.cpp src/driving.cpp src/traffic.cpp src/weapon.cpp
     src/armymen.cpp src/vehicle.cpp src/world.cpp src/walls.cpp
     src/camera.cpp src/mission_step.cpp ${input_sources} src/control_groups.cpp src/formation.cpp ${hud_sources}
     APPEND PROPERTY COMPILE_OPTIONS $<$<CONFIG:Release>:-O2> $<$<CONFIG:Debug>:-Og>)
