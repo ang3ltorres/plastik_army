@@ -1,0 +1,12 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.plastikarmy.benchmark" android:versionCode="1">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="37" />
+    <uses-feature android:glEsVersion="0x00030000" android:required="true" />
+    <application android:label="Plastik Army benchmark"
+        android:allowBackup="false" android:debuggable="true" android:extractNativeLibs="true"
+        android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
+        <activity android:name=".BenchmarkActivity" android:exported="true"
+            android:screenOrientation="landscape"
+            android:configChanges="density|orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation" />
+    </application>
+</manifest>

@@ -29,8 +29,11 @@ def debug_key():
     return key
 
 
-def build(args, work):
+def build(args, work, *, launcher=None):
     app = Path(__file__).resolve().parents[1] / "android"
+    if launcher is None:
+        launcher = app / "PlastikActivity.java"
+    manifest = launcher.with_name("AndroidManifest.xml")
     tools = args.sdk / "build-tools/37.0.0"
     sdk = args.sdk / "platforms/android-37.0/android.jar"
     if not sdk.is_file():
@@ -39,13 +42,13 @@ def build(args, work):
         raise SystemExit("Install Android platform 37 and build-tools 37.0.0 in " + str(args.sdk))
     strip = args.ndk / "toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
     java = Path((args.build / args.abis[0] / "sdl-java.txt").read_text().strip())
-    sources = [*sorted(java.rglob("*.java")), app / "PlastikActivity.java"]
+    sources = [*sorted(java.rglob("*.java")), launcher]
     content = (args.build / "assets.txt").read_text().splitlines()
     libraries = [args.build / abi / "lib" / name
                  for abi in args.abis for name in ("libmain.so", "libSDL3.so")]
     apk = args.build / "plastik_army.apk"
     key = debug_key()
-    inputs = [Path(__file__), key, *sources, *app.rglob("*.xml"), *libraries,
+    inputs = [Path(__file__), key, *sources, manifest, *(app / "res").rglob("*.xml"), *libraries,
               args.build / "assets.txt", *(args.assets / name for name in content)]
     if apk.is_file() and all(path.stat().st_mtime_ns <= apk.stat().st_mtime_ns for path in inputs):
         with ZipFile(apk) as archive:
@@ -62,7 +65,7 @@ def build(args, work):
     resources = work / "resources.zip"
     unsigned = work / "base.apk"
     command(tools / "aapt2", "compile", "--dir", app / "res", "-o", resources)
-    command(tools / "aapt2", "link", "-I", sdk, "--manifest", app / "AndroidManifest.xml",
+    command(tools / "aapt2", "link", "-I", sdk, "--manifest", manifest,
             "-o", unsigned, resources)
     with ZipFile(unsigned, "a", ZIP_DEFLATED, compresslevel=6) as package:
         package.write(work / "classes.dex", "classes.dex")

@@ -88,6 +88,21 @@ NODE_PATH="$PWD/build/web-check/node_modules" node tools/check_web.cjs http://12
 
 The driver starts fresh profiles, counts real WebGL mesh draws, checks every map, exercises pointer lock, resize and persistent saves, and plays a two-seat room. It uses software rendering. The full native LAN and simulation checks below still apply.
 
+## Android benchmarks
+
+Build `android` first. The benchmark driver links the same objects into a **separate** debuggable app, `com.plastikarmy.benchmark`. Its process, saves and asset cache are independent of the game. Always specify the test device. For an x86_64 emulator on port 5554, run
+
+```sh
+python3 tools/benchmark.py --android emulator-5554 --abi x86_64 startup base
+python3 tools/benchmark.py --android emulator-5554 --installed draw base fp blueprint bursts --capture build/frames
+python3 tools/benchmark.py --android emulator-5554 --installed play fleet combat --orbit -n 240
+python3 tools/benchmark.py --android emulator-5554 --installed sim full redirect battle
+```
+
+Use `--abi arm64-v8a` on an ARM emulator. Use `--abi` again after rebuilding or changing the harness. `--installed` reuses the last benchmark APK. The unstripped symbols for simpleperf stay in `build/android/<abi>/benchmark/libmain.so`. To remove the test app, run `adb -s emulator-5554 uninstall com.plastikarmy.benchmark`.
+
+Android uses its actual surface size. Both drivers skip presentation and mute the mixer. Optional BMP captures of the last draw or play frame happen **after** timing. Inspect them to check the working set. Zoom and fort now follow the starting pad, observers reveal the explosions and wall preview, and the AI battle uses the spectator view. Compare like fixtures and seeds. Emulator CPU and graphics translation times depend on the host. A missing or disjoint GPU timer is reported explicitly.
+
 ## CPU and GPU stress tests
 
 Use a real display with hardware acceleration for GPU measurements. The driver below creates a hidden, muted game, skips presentation and links the game objects directly. It requires Unix Makefiles and GCC. No extra game target is needed.

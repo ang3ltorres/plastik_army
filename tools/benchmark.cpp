@@ -1,13 +1,16 @@
-// Link with benchmark.py. Exercise real game objects, with an invisible SDL
-// window and no presentation, audio device, frame cap or synthetic GL workload.
+// Link with benchmark.py. Exercise real game objects with no presentation,
+// audio device or frame cap. Desktop runs use an invisible SDL window.
 #include "game.hpp"
+#include "platform.hpp"
 
 #include <GLES3/gl3.h>
 #include <GLES2/gl2ext.h>
 #include <SDL3/SDL.h>
+#include <SDL3/SDL_main.h>
 
 #include <algorithm>
 #include <cmath>
+#include <cstdarg>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -15,15 +18,27 @@
 #include <numbers>
 #include <numeric>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <vector>
 
 static int width, height;
 
+// Keep the desktop report pipe-friendly. Android has no terminal, so use
+// the SDL application log consumed by benchmark_android.py.
+static void Report(const char* format,...)
+{
+	va_list args;
+	va_start(args,format);
+	if (platform::mobile) SDL_LogMessageV(SDL_LOG_CATEGORY_APPLICATION,SDL_LOG_PRIORITY_INFO,format,args);
+	else std::vprintf(format,args);
+	va_end(args);
+}
+
 extern "C" SDL_Window* __real_SDL_CreateWindow(const char*,int,int,SDL_WindowFlags);
 extern "C" SDL_Window* __wrap_SDL_CreateWindow(const char* title,int,int,SDL_WindowFlags flags)
 {
-	return __real_SDL_CreateWindow(title,width,height,flags | SDL_WINDOW_HIDDEN);
+	return __real_SDL_CreateWindow(title,width,height,platform::mobile ? flags : flags | SDL_WINDOW_HIDDEN);
 }
 
 extern "C" bool __wrap_SDL_GL_SwapWindow(SDL_Window*)
@@ -41,7 +56,7 @@ struct Samples
 		std::ranges::sort(values);
 		const auto n = values.size();
 		const double sum = std::accumulate(values.begin(),values.end(),0.);
-		std::printf("  %-13s avg %7.3f  median %7.3f  p95 %7.3f  p99 %7.3f  max %7.3f ms\n",
+		Report("  %-13s avg %7.3f  median %7.3f  p95 %7.3f  p99 %7.3f  max %7.3f ms\n",
 			name,sum/double(n),values[n/2],values[95*n/100],values[99*n/100],values.back());
 	}
 };
@@ -58,6 +73,7 @@ static void Populate(Game& game, std::string_view scene)
 	auto& mission = game.mission;
 	if (scene=="battle")
 	{
+		mission.debugMode = true; // The all-AI match uses the spectator's unobstructed view.
 		mission.participants = 0;
 		mission.difficulty = Difficulty::VeryHard;
 		game.strategy.center = {};
@@ -114,6 +130,10 @@ static void Populate(Game& game, std::string_view scene)
 	if (scene=="bursts")
 	{
 		game.strategy.center = {0,0,90};
+		// Keep all 64 explosions visible regardless of the random home slot.
+		const auto spotter = game.map.yard.Surface(game.strategy.center);
+		if (!mission.Deploy(0,{},spotter,spotter)) throw std::runtime_error("benchmark observer deployment failed");
+		mission.UpdateVision();
 		game.strategy.targetZoom = game.strategy.zoom = 110;
 		for (unsigned i=0;i<game.shot_effects.bursts.size();++i)
 		{
@@ -175,22 +195,35 @@ static void Populate(Game& game, std::string_view scene)
 		const auto point = game.map.yard.Surface({-138,0,-66});
 		if (!mission.Deploy(0,{.vehicle=VehicleKind::Bulldozer},point,point))
 			throw std::runtime_error("benchmark builder deployment failed");
+		// Give the wall a continuous strip of vision. A single hidden
+		// section suppresses the entire preview in a real game.
+		for (int i=1;i<=4;++i)
+		{
+			const auto scout = game.map.yard.Surface({-146.f+i*73,0,-70.f+i*35});
+			if (!mission.Deploy(0,{},scout,scout)) throw std::runtime_error("benchmark scout deployment failed");
+		}
+		mission.UpdateVision();
 		mission.armies[0].plastik = 2000;
 		game.SelectGroup(7);
 		game.placement = Game::Placement::Wall;
+		game.strategy.Orbit(-game.strategy.yaw,0);
 		game.wallStart = Snap({-146,0,-70},Structure::Wall);
 		game.mouse = game.Project(game.map.yard.Surface({146,0,70}));
+		const auto plan = game.PlacementPlan(game.Unproject(game.mouse));
+		for (unsigned i=0;i<plan.sections;++i)
+			if (!mission.InView(plan.Section(game.map,i)))
+				throw std::runtime_error("benchmark blueprint hidden by fog");
 	}
 	if (scene=="orders" || scene=="redirect") game.SelectGroup(0);
 	if (scene=="fort")
 	{
 		game.strategy.targetZoom = game.strategy.zoom = 52;
-		game.strategy.center = {54,0,114};
+		game.strategy.center = game.map.Home(0)+Front(game.map.Facing(0,1))*28;
 	}
 	if (scene=="zoom")
 	{
 		game.strategy.targetZoom = game.strategy.zoom = 55;
-		game.strategy.center = {0,0,95};
+		game.strategy.center = game.map.Home(0)+Front(game.map.Facing(0,0))*42;
 	}
 }
 
@@ -294,7 +327,7 @@ static void Run(Game& game, std::string_view mode, std::string_view scene, int c
 	const double elapsed = Milliseconds(CLOCK_MONOTONIC)-start;
 	const double cpu = Milliseconds(CLOCK_PROCESS_CPUTIME_ID)-process;
 	if (!frames) throw std::runtime_error("no measured samples");
-	std::printf("%s %s  samples %d  mean wall %.3f ms  process CPU %.3f ms/sample\n",
+	Report("%s %s  samples %d  mean wall %.3f ms  process CPU %.3f ms/sample\n",
 		mode.data(),scene.data(),frames,elapsed/frames,cpu/frames);
 	if (timed)
 	{
@@ -317,29 +350,36 @@ static void Run(Game& game, std::string_view mode, std::string_view scene, int c
 		constexpr double budget = 1000./simplegl::PhysicsWorld::ticks_per_second;
 		const auto worst = std::ranges::max_element(tick.values);
 		const auto late = std::ranges::count_if(tick.values,[](double ms) { return ms>budget; });
-		std::printf("  Slowest tick %td  ticks over %.3f ms %td/%zu\n",
+		Report("  Slowest tick %td  ticks over %.3f ms %td/%zu\n",
 			worst-tick.values.begin()+1,budget,late,tick.values.size());
 	}
-	if (scene=="melee" && simulate) std::printf("  %u melee contacts\n",contacts);
+	// Compare the same authoritative state that LAN peers check, outside timing.
+	if (simulate) Report("  Mission checksum %08x\n",Multiplayer::Checksum(game));
+	if (scene=="melee" && simulate) Report("  %u melee contacts\n",contacts);
 	tick.Print("Tick wall");
 	submit.Print("Draw CPU");
 	gpu.Print("GPU elapsed");
 	if (draw)
 	{
 		if (glGetError()!=GL_NO_ERROR) throw std::runtime_error("GL error in benchmark");
-		if (gpu.values.empty()) std::puts("  GPU timer unavailable or disjoint");
+		if (gpu.values.empty()) Report("  GPU timer unavailable or disjoint\n");
 		const auto size = game.renderer.framebuffer_size();
-		std::printf("  %.1f calls  %.0f triangles/frame  %dx%d  %s\n",
+		Report("  %.1f calls  %.0f triangles/frame  %dx%d  %s\n",
 			double(calls)/frames,double(triangles)/frames,size.width,size.height,game.renderer.gpu_name());
 	}
 }
 
-// First-use stalls disappear in the 24-frame warmup. Explicitly drain
-// each stage here so shader setup can't migrate into the following one.
+static void Prepare(const GameSession& session)
+{
+	if (!platform::PrepareMap(battlefields[unsigned(session.level)].asset,true))
+		throw std::runtime_error("benchmark map unavailable");
+}
+
+// Drain each stage so first-use costs don't migrate into the next one.
 static void Startup(GameSession& session, double loadStart, unsigned seed, std::string_view scene)
 {
 	glFinish();
-	std::printf("startup %s  %s  load %.3f ms\n",scene.data(),session.renderer.gpu_name(),
+	Report("startup %s  %s  load %.3f ms\n",scene.data(),session.renderer.gpu_name(),
 		Milliseconds(CLOCK_MONOTONIC)-loadStart);
 	const auto frame = [&](const char* label, auto draw) {
 		const double start = Milliseconds(CLOCK_MONOTONIC);
@@ -347,7 +387,7 @@ static void Startup(GameSession& session, double loadStart, unsigned seed, std::
 		draw();
 		const double cpu = Milliseconds(CLOCK_THREAD_CPUTIME_ID)-submit;
 		glFinish();
-		std::printf("  %-16s wall %7.3f ms  draw CPU %7.3f ms\n",label,Milliseconds(CLOCK_MONOTONIC)-start,cpu);
+		Report("  %-16s wall %7.3f ms  draw CPU %7.3f ms\n",label,Milliseconds(CLOCK_MONOTONIC)-start,cpu);
 	};
 	const auto menu = [&]{ session.DrawMenu(); };
 	frame("Main menu",menu);
@@ -356,12 +396,13 @@ static void Startup(GameSession& session, double loadStart, unsigned seed, std::
 	frame("Repeat briefing",menu);
 	session.previews = {};
 	const double start = Milliseconds(CLOCK_MONOTONIC);
+	Prepare(session);
 	session.multiplayer.seed = seed;
 	Game game(session);
 	game.frame_start = 1000000000;
 	game.Start(seed);
 	glFinish();
-	std::printf("  Mission setup    wall %7.3f ms\n",Milliseconds(CLOCK_MONOTONIC)-start);
+	Report("  Mission setup    wall %7.3f ms\n",Milliseconds(CLOCK_MONOTONIC)-start);
 	Populate(game,scene);
 	game.accumulated = 1./simplegl::PhysicsWorld::ticks_per_second;
 	glFinish();
@@ -373,25 +414,68 @@ static void Startup(GameSession& session, double loadStart, unsigned seed, std::
 	if (glGetError()!=GL_NO_ERROR) throw std::runtime_error("GL error at startup");
 }
 
-int main(int argc, char** argv)
+// Capture after all timers and GPU queries. Android always writes to the
+// benchmark app's private directory, regardless of the launch arguments.
+static void Capture(simplegl::Renderer& renderer, const char* name)
 {
-	if (argc!=8 && argc!=9) return 2;
+	std::string path(name);
+	if (platform::mobile)
+	{
+		auto* directory = SDL_GetPrefPath("PlastikArmy","Benchmark");
+		if (!directory) throw std::runtime_error(SDL_GetError());
+		path = std::string(directory)+"frame.bmp";
+		SDL_free(directory);
+	}
+	const auto size = renderer.framebuffer_size();
+	std::vector<simplegl::Color> pixels(unsigned(size.width)*unsigned(size.height));
+	// Swap is wrapped, so the completed back buffer is still current.
+	glReadPixels(0,0,size.width,size.height,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
+	if (glGetError()!=GL_NO_ERROR) throw std::runtime_error("cannot read the benchmark frame");
+	auto* frame = SDL_CreateSurfaceFrom(size.width,size.height,SDL_PIXELFORMAT_RGBA32,pixels.data(),4*size.width);
+	if (!frame) throw std::runtime_error(SDL_GetError());
+	const bool saved = SDL_FlipSurface(frame,SDL_FLIP_VERTICAL) && SDL_SaveBMP(frame,path.c_str());
+	SDL_DestroySurface(frame);
+	if (!saved) throw std::runtime_error(SDL_GetError());
+}
+
+static void Measure(int argc, char** argv)
+{
 	width = std::atoi(argv[4]);
 	height = std::atoi(argv[5]);
 	const auto seed = unsigned(std::atoi(argv[6]));
 	const double loadStart = Milliseconds(CLOCK_MONOTONIC);
 	GameSession session({},true);
-	if (argc==9 && std::string_view(argv[8])=="hose") session.level = Battlefield::Hose;
-	if (argc==9 && std::string_view(argv[8])=="range") session.level = Battlefield::Range;
+	if (argc>=9 && std::string_view(argv[8])=="hose") session.level = Battlefield::Hose;
+	if (argc>=9 && std::string_view(argv[8])=="range") session.level = Battlefield::Range;
 	if (std::string_view(argv[1])=="startup")
 	{
 		Startup(session,loadStart,seed,argv[2]);
-		return 0;
+		return;
 	}
+	Prepare(session);
 	session.multiplayer.seed = seed;
 	Game game(session);
 	game.Start(seed);
 	Populate(game,argv[2]);
 	Run(game,argv[1],argv[2],std::atoi(argv[3]),std::atoi(argv[7])!=0);
-	return 0;
+	if (argc==10) Capture(game.renderer,argv[9]);
+}
+
+int main(int argc, char** argv)
+{
+	if (argc<8 || argc>10) return 2;
+	const auto count = std::atoi(argv[3]);
+	if (count<1 || count>(std::string_view(argv[1])=="sim" ? 1'000'000 : 10'000)) return 2;
+	try
+	{
+		SDL_SetHint(SDL_HINT_ORIENTATIONS,"LandscapeLeft LandscapeRight");
+		Measure(argc,argv);
+		if (platform::mobile) SDL_Log("BENCH DONE");
+		return 0;
+	}
+	catch (const std::exception& error)
+	{
+		Report("BENCH ERROR %s\n",error.what());
+		return 1;
+	}
 }

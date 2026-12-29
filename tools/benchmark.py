@@ -1,5 +1,6 @@
 """Run a muted workload against the existing Unix Makefiles game objects."""
 import argparse
+from pathlib import Path
 import subprocess
 from check_mission import build, link
 
@@ -25,20 +26,48 @@ def main():
     parser.add_argument("--map", choices=("hill","hose","range"), default="hill")
     parser.add_argument("--seed", type=positive, default=123)
     parser.add_argument("--orbit", action="store_true", help="one full strategic camera turn")
+    parser.add_argument("--capture", type=Path, metavar="DIR", help="save each final draw or play frame as a BMP")
+    parser.add_argument("--android", metavar="SERIAL", help="run in a separate app on the specified Android device")
+    parser.add_argument("--abi", choices=("x86_64", "arm64-v8a"), help="Android ABI to install")
+    parser.add_argument("--installed", action="store_true", help="reuse the Android benchmark already installed")
     args = parser.parse_args()
+    if args.capture:
+        if args.mode not in ("draw", "play"):
+            parser.error("--capture requires draw or play")
+        args.capture = args.capture.resolve()
+        args.capture.mkdir(parents=True, exist_ok=True)
+    if args.android:
+        if bool(args.abi) == args.installed:
+            parser.error("choose the Android --abi to install or pass --installed")
+    elif args.abi or args.installed:
+        parser.error("--abi and --installed require --android")
     if args.mode == "startup" and (args.count or args.orbit):
         parser.error("startup uses a fixed sequence without --count or --orbit")
     if max(args.width, args.height) > 16384:
         parser.error("resolution exceeds 16384 pixels")
     if args.mode != "sim" and (args.count or 0) > 10000:
         parser.error("use at most 10000 frames per draw run")
-    binary = link("benchmark")
+    if args.android:
+        from benchmark_android import Android
+        device = Android(build, args.android)
+        if not args.installed:
+            device.install(args.abi)
+    else:
+        binary = link("benchmark")
     for scene in scenes if "all" in args.scenes else args.scenes:
         default_ticks = {"battle": 22000, "loss": 295, "combat": 250}
         default = default_ticks.get(scene, 1200) if args.mode == "sim" else 300
-        subprocess.run([binary, args.mode, scene, str(args.count or default),
-                        str(args.width), str(args.height), str(args.seed), str(int(args.orbit)), args.map],
-                       cwd=build, check=True)
+        arguments = [args.mode, scene, str(args.count or default), str(args.width),
+                     str(args.height), str(args.seed), str(int(args.orbit)), args.map]
+        if args.capture:
+            image = args.capture / f"{args.mode}-{args.map}-{scene}.bmp"
+            arguments.append("capture" if args.android else str(image))
+        if args.android:
+            device.run(arguments)
+            if args.capture:
+                device.capture(image)
+        else:
+            subprocess.run([binary, *arguments], cwd=build, check=True)
 
 
 if __name__ == "__main__":
