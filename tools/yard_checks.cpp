@@ -61,7 +61,7 @@ static void WorkerLanes(Game& game)
 {
 	auto& m = game.mission;
 	constexpr unsigned side = unsigned(Team::Blue);
-	m.ConfigureTeams(false,Team::Blue);
+	m.ConfigureTeams(Team::Blue);
 	m.participants = 15;
 	for (auto& u : m.roster)
 		if (u.tank) u.tank->haul.automatic = false;

@@ -1,4 +1,5 @@
 #pragma once
+#include "setup.hpp"
 
 #include "unit_mask.hpp"
 #include "field_kits.hpp"
@@ -25,7 +26,7 @@ simplegl::MeshData Puddle();
 class Map
 {
 public:
-	Map(simplegl::Renderer3D& renderer, const AssetPaths& assets, Battlefield level, unsigned seed);
+	Map(simplegl::Renderer3D& renderer, const AssetPaths& assets, Battlefield level, unsigned seed, const MatchSetup& setup = {});
 
 	[[nodiscard]] simplegl::PhysicsWorld& Physics() noexcept { return physics; }
 	[[nodiscard]] std::span<const std::unique_ptr<WorldEntity>> Entities() const noexcept { return entities; }

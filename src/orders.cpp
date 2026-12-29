@@ -58,9 +58,31 @@ UnitMask Game::Selection() const
 	return selected;
 }
 
+// Check on execution as well as submission. A client cannot use an old
+// command after promotion or issue strategic orders from a soldier seat.
+static bool Allowed(const Mission& m, unsigned slot, Action action)
+{
+	if (m.pilots.size()==1) return true;
+	if (slot>=m.pilots.size() || !(m.participants&(1u<<slot))) return false;
+	switch (m.PlayerRole(slot))
+	{
+	case Role::Commander: return action<Action::Take;
+	case Role::Soldier:
+		return m.pilots[slot]->InControl() && ((action>=Action::Board && action<=Action::Shoot) ||
+			action==Action::Plant || (action>=Action::PrepareCall && action<=Action::CancelCall));
+	case Role::Solo: return true;
+	}
+	return false;
+}
+
 void Game::Submit(Command command)
 {
 	if (mission.Observing()) return;
+	if (multiplayer.Online() && !Allowed(mission,mission.localSlot,command.action))
+	{
+		mission.Notify(mission.Strategic() ? "Commander seat   /   Direct control locked" : "Soldier seat   /   Orders belong to command");
+		return;
+	}
 	if (command.action<Action::Take && command.action!=Action::FactoryMask)
 		command.selection |= Selection();
 	if (!command.Valid()) return;
@@ -172,6 +194,7 @@ static void StrategicOrder(Game& game, int side, Command command)
 void Game::Execute(unsigned slot, Command command)
 {
 	auto& m = mission;
+	if (multiplayer.Online() && !Allowed(m,slot,command.action)) return;
 	const bool local = slot==m.localSlot;
 	auto& player = *m.pilots[slot];
 	const unsigned side = unsigned(player.team);

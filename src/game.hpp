@@ -45,11 +45,16 @@ struct GameSession
 	void DrawMenu(std::optional<unsigned> loaded = {});
 
 	Multiplayer multiplayer;
-	bool coop, mute;
+	bool mute;
+	MatchSetup setup;
+	int colorPicker = -1;
+	void StartMatch();
+	void SetupClick(float x, float y, int step);
+	simplegl::Texture backdrop, sockets, lamps;
 	unsigned slot{};
 	bool launch{}, training{};
 	VolumeSettings volume;
-	Team startingTeam = Team::Green; // Solo choice. LAN assigns colors by slot.
+	Team startingTeam = Team::Green; // Solo choice. LAN seats use setup.teams.
 	Battlefield level = Battlefield::Hill;
 	Difficulty difficulty = Difficulty::Normal;
 	simplegl::Renderer renderer;
@@ -92,7 +97,7 @@ public:
 	simplegl::Vec3 advancePoint{};
 	int advanceUntil{};
 	bool Start(unsigned seed);
-	bool Replaying() const { return restoring || unsigned(mission.ticks)<multiplayer.joinTick; }
+	bool Replaying() const { return restoring; }
 	bool restoring{};
 	std::vector<SoloEvent> journal;
 	SoloSelection lastSelection;

@@ -95,18 +95,25 @@ static Vec3 DepotPad(const Map& map, unsigned side)
 	return pad;
 }
 
-Mission::Mission(Map& world, unsigned count) :
-	map(world), tracks(map.navigation), routePreview(map.navigation)
+Mission::Mission(Map& world, unsigned count, const MatchSetup& settings, unsigned players, Team start) :
+	map(world), participants(players), setup(settings), tracks(map.navigation), routePreview(map.navigation)
 {
 	PrepareRoads();
 	for (auto team : default_teams)
 	{
 		auto& army = armies[unsigned(team)];
-		army.plastik = map.yard.rules.plastik;
-		army.energy = map.yard.rules.energy;
+		const bool human = count==1 ? team==start : (players&setup.Slots(unsigned(team)))!=0;
+		if (!human && setup.bots[unsigned(team)]==MatchSetup::closed)
+		{
+			army.eliminated = true;
+			army.strength = army.plastik = army.energy = 0;
+			continue;
+		}
+		army.plastik = setup.plastik<0 ? map.yard.rules.plastik : setup.plastik;
+		army.energy = setup.energy<0 ? map.yard.rules.energy : setup.energy;
 		Construct(unsigned(team),Structure::Depot,DepotPad(map,unsigned(team)));
 	}
-	for (auto team : default_teams) Construct(unsigned(team),Structure::HQ,map.Headquarters(team));
+	for (auto team : default_teams) if (!armies[unsigned(team)].eliminated) Construct(unsigned(team),Structure::HQ,map.Headquarters(team));
 	RefreshRoutes();
 	for (unsigned slot=0;slot<count;++slot)
 	{
@@ -137,23 +144,34 @@ Mission::Mission(Map& world, unsigned count) :
 	// All sides get one piloted truck, so the economy is working at launch.
 	for (unsigned side=0;side<armies.size();++side)
 	{
-		const auto start = Ground(map.Home(side)-Front(map.Facing(side,1))*8,true,TruckAccess(Team(side)));
-		Deploy(side,{VehicleKind::Truck},start,start);
+		if (armies[side].eliminated) continue;
+		const auto truck = Ground(map.Home(side)-Front(map.Facing(side,1))*8,true,TruckAccess(Team(side)));
+		Deploy(side,{VehicleKind::Truck},truck,truck);
+		// Three infantry already exist. Issue a grunt for every additional
+		// field player once, never manufacture replacement lives on death.
+		const int soldiers = std::popcount(players&setup.Slots(side))-1;
+		for (int i=3;i<soldiers;++i)
+		{
+			const auto point = Ground(map.Home(side)+Front(map.Facing(side,0))*9+
+				Front(map.Facing(side,1))*(float(i-3)*2-3),false,Access(Team(side)));
+			Deploy(side,{.rank=Rank::Grunt},point,point);
+		}
 	}
+	ConfigureTeams(start);
+	AssignSoldiers();
 	for (auto& sight : vision) sight.Initialize(int(map.yard.extent));
 	UpdateVision();
 	noticeTime = 0;
 }
 
-void Mission::ConfigureTeams(bool grouped, Team startingTeam)
+void Mission::ConfigureTeams(Team startingTeam)
 {
-	coop = grouped;
 	const bool solo = pilots.size()==1;
 	if (solo) participants = 1u<<unsigned(startingTeam);
 	for (unsigned i=0;i<pilots.size();++i)
 	{
 		auto& player = *pilots[i];
-		player.team = solo ? startingTeam : Team(coop ? i/4 : i%4);
+		player.team = solo ? startingTeam : Team(setup.teams[i]);
 		player.character.set_collision_groups(Access(player.team));
 	}
 }
@@ -166,10 +184,39 @@ NavigationGrid& Mission::PreviewTracks()
 	return routePreview;
 }
 
+Role Mission::PlayerRole(unsigned slot) const
+{
+	if (pilots.size()==1) return Role::Solo;
+	const auto side = setup.teams[slot];
+	if (std::popcount(Slots(side)&participants)<=1) return Role::Solo;
+	return setup.Leader(side,participants)==slot ? Role::Commander : Role::Soldier;
+}
+
+void Mission::AssignSoldiers()
+{
+	if (pilots.size()==1) return;
+	for (unsigned slot=0;slot<pilots.size();++slot)
+	{
+		auto& player = *pilots[slot];
+		if (!(participants&(1u<<slot)) || player.InControl() || PlayerRole(slot)!=Role::Soldier) continue;
+		const auto base = setup.teams[slot]*teamSize;
+		for (unsigned i=base;i<base+teamSize;++i)
+		{
+			const auto& member = roster[i];
+			if (member.pilot || member.tank || !member.Alive() || member.soldier->facility>=0) continue;
+			Take(player,int(i));
+			break;
+		}
+	}
+}
+
 void Mission::SetParticipants(unsigned mask)
 {
 	const auto previous = participants;
 	participants = mask;
+	if (pilots.size()>1)
+		for (unsigned slot=0;slot<pilots.size();++slot)
+			if (!(mask&(1u<<slot)) || PlayerRole(slot)==Role::Commander) Release(*pilots[slot]);
 	for (unsigned side=0;side<armies.size();++side)
 	{
 		const auto slots = Slots(side);

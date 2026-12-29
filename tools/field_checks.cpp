@@ -381,7 +381,7 @@ static void Signals(Game& game)
 	const auto signal = [&](unsigned side, int volume, bool replay) {
 		game.session.volume.sfx = volume;
 		game.ApplyVolume();
-		game.multiplayer.joinTick = replay ? 1000 : 0;
+		game.restoring = replay;
 		box = {site,Kit::DoubleTime,++m.ticks};
 		m.Claim(box,side);
 		game.PlayEvents();
@@ -1802,14 +1802,30 @@ bool SaveCheck(std::string_view name)
 		}
 		int w,h;
 		SDL_GetWindowSize(lobby.window,&w,&h);
-		const float scale = std::min(float(w)/660,float(h)/640);
+		const float scale = std::min(float(w)/940,float(h)/640);
 		choose = {};
 		choose.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
 		choose.button.button = SDL_BUTTON_LEFT;
-		choose.button.x = float(w)/2+(float(unsigned(start))-1.5f)*145*scale;
-		choose.button.y = float(h)/2-10*scale;
+		choose.button.x = float(w)/2+(float(unsigned(start))-.5f)*150*scale;
+		choose.button.y = float(h)/2+44*scale;
 		assert(lobby.MenuEvent(choose) && lobby.startingTeam==start && !lobby.launch);
+		if (start==Team::Blue)
+		{
+			// Pick Purple, reserve the SW pad, remove Gray and give Green
+			// its own difficulty. Save an actual menu configuration.
+			lobby.SetupClick(-80,210,1);
+			lobby.SetupClick(-130,400,1);
+			lobby.SetupClick(100,210,1);
+			lobby.SetupClick(410,260,1);
+			lobby.SetupClick(250,110,-1);
+			lobby.SetupClick(-220,350,1);
+			lobby.SetupClick(-220,401,1);
+			assert(lobby.setup.Valid() && lobby.setup.colors[2]==8);
+			assert(lobby.setup.starts[2]==0 && lobby.setup.bots[3]==MatchSetup::closed);
+		}
 		lobby.DrawMenu();
+		lobby.StartMatch();
+		assert(lobby.launch);
 		Game game(lobby);
 		assert(game.Start(100));
 		auto& m = game.mission;
@@ -1957,6 +1973,14 @@ bool SaveCheck(std::string_view name)
 		Game game(lobby);
 		auto& m = game.mission;
 		assert(lobby.startingTeam==start && m.Local().team==start);
+		if (start==Team::Blue)
+		{
+			assert(m.map.starts[2]==0 && std::string(teamNames[2])=="Purple");
+			assert(m.armies[2].plastik==2250 && m.armies[2].energy==900);
+			assert(m.Skill(0)==Difficulty::Normal && m.Skill(1)==Difficulty::Hard);
+			assert(m.armies[3].eliminated && !m.armies[3].strength && !m.armies[3].plastik);
+			assert(m.buildings.size()==6 && m.map.tanks.size()==3);
+		}
 		assert(game.Start(100) && game.Restore());
 		assert(m.Local().team==(sandbox ? Team::Tan : start));
 		assert(!lobby.save.pending && game.pauseOpen && unsigned(m.ticks)==tick);

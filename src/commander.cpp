@@ -185,7 +185,7 @@ static void DirectSupport(Mission& m, unsigned side)
 
 void Commander::Update(Mission& m, unsigned side)
 {
-	const auto& plan = plans[unsigned(m.difficulty)];
+	const auto& plan = plans[unsigned(m.Skill(side))];
 	const int age = m.ticks/60;
 	nextThink = m.ticks+plan.reaction*60;
 	if (age<plan.firstOrder) return;

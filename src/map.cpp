@@ -43,7 +43,7 @@ static simplegl::MeshData make_unit_cube()
 	return cube;
 }
 
-Map::Map(simplegl::Renderer3D& renderer, const AssetPaths& assets, Battlefield level, unsigned seed) :
+Map::Map(simplegl::Renderer3D& renderer, const AssetPaths& assets, Battlefield level, unsigned seed, const MatchSetup& setup) :
 	ordnance(renderer,assets.models),
 	yard(renderer, simplegl::load_gltf_scene((assets.maps+battlefields[unsigned(level)].asset+".glb").c_str(),
 		{.load_normals=true,.load_textures=true}),level),
@@ -56,9 +56,13 @@ Map::Map(simplegl::Renderer3D& renderer, const AssetPaths& assets, Battlefield l
 {
 	if (level==Battlefield::Hill)
 		for (unsigned i=0;i<yard.homes.size();++i) yard.homes[i] = Front(Inward(i))*-130;
-	// Use the shared match seed before deploying a single unit. Late LAN
-	// joiners reconstruct the same four starts without consuming gameplay RNG.
+	SetUniforms(setup.colors);
+	// Shuffle once, then swap fixed pads into place. Remaining starts are
+	// still random and no two armies can ever use the same pad.
 	std::shuffle(starts.begin(),starts.end(),std::mt19937(seed));
+	for (unsigned i=0;i<starts.size();++i)
+		if (setup.starts[i]!=MatchSetup::random)
+			std::swap(starts[i],*std::ranges::find(starts,setup.starts[i]));
 	yard.LoadResources(renderer,assets,level);
 	yard.AddColliders(physics);
 	for (unsigned i=0;i<blobs.size();++i)

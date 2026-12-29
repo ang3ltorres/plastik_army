@@ -377,7 +377,7 @@ bool NeedsRadar(const Mission& m, unsigned side, Vec3 center, int spare)
 
 static bool Develop(Mission& m, unsigned side, const ArmyReport& report, const Strategy& plan, int age, int spare)
 {
-	const auto skill = m.difficulty;
+	const auto skill = m.Skill(side);
 	const auto& left = report.flanks[0];
 	const auto& right = report.flanks[1];
 	const int towers = left.tower+right.tower;
@@ -727,14 +727,14 @@ void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strategy& plan
 			force.plastik>=safety+defense+dozer+Cost(Structure::Tower);
 		const int truckBudget = std::max(split ? Cost(Structure::Depot)+Spec(Rank::Grunt).price : safety,replacement+service+repairs);
 		// A third ramp can use one spare driver even after the opening.
-		const bool network = force.depotsBuilt>=3 && report.fighters>=9 && m.difficulty>=Difficulty::Normal;
+		const bool network = force.depotsBuilt>=3 && report.fighters>=9 && m.Skill(side)>=Difficulty::Normal;
 		if (!threatened && (report.trucks<plan.trucks+int(network) || split) && (!rebuilding || report.trucks<2) &&
 			(age<540 || report.trucks==1 || force.depotsBuilt>1) && !report.escort &&
 			force.plastik>=truckBudget+defense+replacement)
 			m.Purchase(id,VehicleKind::Truck,hq.rally);
 		else if (!threatened && !rebuilding && report.dozers==1 && age>=35 &&
 			force.plastik>=std::max(safety,truckBudget)+defense+dozer && (fieldCrew || force.plastik>=360 ||
-			(m.difficulty>=Difficulty::Normal && age>=175 && force.plastik>=240)))
+			(m.Skill(side)>=Difficulty::Normal && age>=175 && force.plastik>=240)))
 			m.Purchase(id,VehicleKind::Bulldozer,hq.rally);
 	}
 	const bool lowSupply = report.trucks==1 && age>360 && report.fighters<5;

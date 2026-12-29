@@ -15,7 +15,7 @@
 static constexpr double physics_step = 1.0 / simplegl::PhysicsWorld::ticks_per_second;
 
 GameSession::GameSession(const MultiplayerOptions& options, bool muted, bool sandbox) :
-	multiplayer(options), coop(options.coop), mute(muted),
+	multiplayer(options), mute(muted),
 	renderer({.title = "Plastik Army", .size = {960, 640}, .batch_capacity = 1024, .depth_buffer = true}),
 	window(SDL_GetWindowFromID(renderer.window_id())),
 	assets(std::string(SDL_GetBasePath())+"assets/"),
@@ -28,16 +28,16 @@ GameSession::GameSession(const MultiplayerOptions& options, bool muted, bool san
 
 Game::Game(GameSession& host) :
 	session(host), multiplayer(host.multiplayer), renderer(host.renderer), scene(renderer),
-	map(scene,host.assets,host.level,multiplayer.seed),
+	map(scene,host.assets,host.level,multiplayer.seed,host.setup),
 	minimap(renderer,scene,map.yard),
-	mission(map,multiplayer.Online() ? Multiplayer::capacity : 1),
+	mission(map,multiplayer.Online() ? Multiplayer::capacity : 1,host.setup,multiplayer.connected,host.startingTeam),
 	label(host.label), hud_font(host.heading), small{host.assets.fonts,15,1,{},{}}, window(host.window)
 {
 	mission.difficulty = host.difficulty;
 	mission.debugMode = host.save.debug && !multiplayer.Online();
-	mission.ConfigureTeams(host.coop,host.startingTeam);
 	mission.localSlot = host.slot;
 	debug.side = mission.Side();
+	if (!mission.Strategic()) SyncControl();
 	if (host.slot || mission.Side())
 	{
 		for (auto& unit : mission.roster) unit.selected = false;
@@ -195,7 +195,7 @@ void Game::AdvanceSimulation(double elapsed)
 	// Speed changes tick frequency in real time. Every simulation step
 	// still lasts 1/60 s, and camera movement stays on the real clock.
 	// Clients consume only committed ticks. Bound catch-up so SDL and ENet
-	// still get serviced when replaying a match joined in progress.
+	// still get serviced when a loading client falls behind.
 	accumulated += elapsed*GameSpeed();
 	const bool client = multiplayer.Client();
 	for (int steps=0;steps<120 && !mission.Finished();++steps)

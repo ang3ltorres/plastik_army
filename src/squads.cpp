@@ -109,7 +109,7 @@ static int RaidTarget(const Mission& m, unsigned side, Vec3 destination, Vec3 co
 		// The march already handles fences that actually block the road.
 		if (!m.Spotted(side,b) || b.type==Structure::Wall || b.type==Structure::WirePost ||
 			b.door || GroundDistance(destination,b.point)>70) continue;
-		if (b.type==Structure::HQ && (b.health<=30 || m.difficulty>=Difficulty::Normal)) return int(i);
+		if (b.type==Structure::HQ && (b.health<=30 || m.Skill(side)>=Difficulty::Normal)) return int(i);
 		// Strike at the guns and supply line until scouts reveal HQ.
 		const float priority = b.type==Structure::Depot ? 25.f : b.type==Structure::HQ ? 30.f :
 			Defense(b.type) ? 12.f : b.type==Structure::Radar ? 8.f : b.Production() ? 5.f : 0.f;
@@ -130,7 +130,7 @@ struct RaidOrder
 // enough of the remaining force is already in position to do damage.
 static bool CanPress(const Mission& m, const Commander::Raid& raid, unsigned side)
 {
-	if (m.difficulty<Difficulty::Normal || raid.units.Count()<3) return false;
+	if (m.Skill(side)<Difficulty::Normal || raid.units.Count()<3) return false;
 	const auto target = m.map.yard.homes[unsigned(raid.start)];
 	if (!m.vision[side].Visible(target)) return false;
 	int power = 0, nearby = 0;
@@ -307,7 +307,7 @@ static RaidOrder DirectRaid(Mission& m, Commander& bot, unsigned side, const Arm
 // quarter of the wave, once, and keep Sarge and the mortars on the HQ.
 static void CutSupplyLine(const Mission& m, Commander::Raid& raid, unsigned side, const ArmyReport& report)
 {
-	if (raid.start<0 || m.difficulty<Difficulty::Normal) return;
+	if (raid.start<0 || m.Skill(side)<Difficulty::Normal) return;
 	const auto start = unsigned(raid.start);
 	const auto& base = m.vision[side].bases[start];
 	const int strength = raid.units.Count();
@@ -377,7 +377,7 @@ struct Column
 
 	Column(const Mission& m, const Commander::Raid& raid, unsigned side, Vec3 destination)
 	{
-		if (m.difficulty<Difficulty::Normal || raid.units.Count()<4) return;
+		if (m.Skill(side)<Difficulty::Normal || raid.units.Count()<4) return;
 		std::array<std::pair<float,unsigned>,Mission::teamSize> ground;
 		auto end = ground.begin();
 		speed = std::numeric_limits<float>::max();
@@ -464,7 +464,7 @@ static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy
 		}
 		const bool vehicle = u.tank;
 		if (!vehicle && u.soldier->rank==Rank::Radio) continue;
-		if (vehicle && u.tank->kind==VehicleKind::Jeep && m.difficulty>=Difficulty::Normal &&
+		if (vehicle && u.tank->kind==VehicleKind::Jeep && m.Skill(side)>=Difficulty::Normal &&
 			m.ticks>=bot.nextTrap && m.armies[side].plastik>=plan.reserve+90)
 		{
 			const auto at = u.Position();
@@ -536,7 +536,7 @@ static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy
 			anchor = home+f*((guard ? 22.f : 32.f)+float(count/8)*5);
 		// Small arms screen the heavy weapons until HQ is in sight.
 		// Every crew still needs its own firing solution to hit it.
-		if (!strike && building>=0 && m.difficulty>=Difficulty::Normal)
+		if (!strike && building>=0 && m.Skill(side)>=Difficulty::Normal)
 		{
 			const auto rank = u.soldier->rank;
 			const bool siege = vehicle ? u.tank->Robot() || u.tank->kind==VehicleKind::Tank :
@@ -576,7 +576,7 @@ static void DirectArmy(Mission& m, Commander& bot, unsigned side, const Strategy
 			u.order.approach = grid.Index(m.Ground(anchor,vehicle,pass));
 		}
 		u.order.throttle = raiding && !strike ? column.Throttle(u) : 1.f;
-		u.order.attackMove = raiding && !strike && building<0 && m.difficulty>=Difficulty::Normal;
+		u.order.attackMove = raiding && !strike && building<0 && m.Skill(side)>=Difficulty::Normal;
 	}
 	bot.nextSquads = m.ticks+60*(threatened || convoy || bot.raid.units ? plan.reaction : plan.reaction*2);
 }

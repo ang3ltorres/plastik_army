@@ -17,17 +17,35 @@ constexpr unsigned Access(Team team) { return 2u<<unsigned(team); }
 using BaseTeams = std::array<Team, 4>;
 inline constexpr BaseTeams default_teams{Team::Green, Team::Tan, Team::Blue, Team::Gray};
 inline constexpr simplegl::Color energyColor{96,228,255};
-inline constexpr std::array teamNames{"Green","Tan","Blue","Gray"};
-inline constexpr std::array hudTeams{
-	simplegl::Color{143,240,126}, simplegl::Color{255,155,83},
-	simplegl::Color{114,190,255}, simplegl::Color{212,209,217}
+struct UniformColor
+{
+	const char* name;
+	simplegl::Color model, label;
 };
-inline constexpr std::array team_colors{
-	simplegl::Color{8,156,14}, simplegl::Color{215,166,99},
-	simplegl::Color{6,100,206}, simplegl::Color{155,155,155}
+inline constexpr UniformColor armyPaints[]{
+	{"Green",{8,156,14},{143,240,126}}, {"Tan",{215,149,63},{255,171,85}},
+	{"Blue",{6,100,206},{114,190,255}}, {"Gray",{155,155,155},{212,209,217}},
+	{"Red",{202,36,28},{255,117,106}}, {"Yellow",{228,199,10},{255,234,79}},
+	{"Olive",{122,151,27},{192,216,90}}, {"Teal",{0,159,167},{78,232,227}},
+	{"Purple",{147,68,181},{219,154,255}}
 };
 
-constexpr simplegl::Color TeamColor(Team team)
+// One world is rendered at a time. Apply the match palette before loading
+// its meshes. The menu reads the immutable swatches even after a rematch.
+inline std::array teamNames{"Green","Tan","Blue","Gray"};
+inline std::array<simplegl::Color,4> hudTeams{}, team_colors{};
+inline void SetUniforms(const std::array<unsigned,4>& colors)
 {
-	return team_colors[static_cast<std::size_t>(team)];
+	for (unsigned i=0;i<colors.size();++i)
+	{
+		const auto& paint = armyPaints[colors[i]];
+		teamNames[i] = paint.name;
+		hudTeams[i] = paint.label;
+		team_colors[i] = paint.model;
+	}
+}
+
+inline simplegl::Color TeamColor(Team team)
+{
+	return team_colors[unsigned(team)];
 }

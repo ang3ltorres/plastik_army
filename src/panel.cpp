@@ -495,8 +495,10 @@ void Game::DrawPanel(const DrawContext& context)
 	const auto showHealth = [&](int side, int current, int maximum) {
 		return !m.Observing() && side==int(m.Side()) && current<maximum;
 	};
-	constexpr auto& colors = hudTeams;
-	constexpr auto& teams = teamNames;
+	const auto& colors = hudTeams;
+	const auto& teams = teamNames;
+	const auto localRole = m.PlayerRole(m.localSlot);
+	const bool commander = localRole==Role::Commander;
 	const float width = Width(), mid = width/2;
 	const float s = label.scale;
 	renderer.set_blend(simplegl::Blend::alpha);
@@ -747,8 +749,8 @@ void Game::DrawPanel(const DrawContext& context)
 				rect(x+3,y+1,w-6,3,i==3 || (current && ready) ? lime : gold);
 				if (i==3)
 				{
-					text(x+w/2,y+11,"Tab    Possess");
-					text(x+w/2,y+39,"Aim on foot",lime);
+					text(x+w/2,y+11,commander ? "Commander" : "Tab    Possess");
+					text(x+w/2,y+39,commander ? "RTS only" : "Aim on foot",lime);
 					continue;
 				}
 				const auto& spec = radioPowers[i];
@@ -770,6 +772,8 @@ void Game::DrawPanel(const DrawContext& context)
 				std::snprintf(buf,sizeof buf,"Ctrl H home   /   Ctrl N barracks   /   Ctrl V garages   /   Ctrl Y airfields   /   Shift add");
 			else if (selected==1)
 				std::snprintf(buf,sizeof buf,"Ctrl click same type   /   Ctrl 1-9 save   /   Tap twice to focus   /   Shift queue");
+			else if (commander)
+				std::snprintf(buf,sizeof buf,"%d selected   /   Q army   /   1-9 squads   /   Right click move   /   Shift queue",selected);
 			else if (fighters>Mission::squadLimit)
 				std::snprintf(buf,sizeof buf,"Squad %d/%d   /   Q cycle   /   1-9 squads   /   Shift add   /   C Sarge   /   Right click order",
 					selected,Mission::squadLimit);
@@ -812,7 +816,7 @@ void Game::DrawPanel(const DrawContext& context)
 			else if (selected==1 && !preview && std::ranges::any_of(units,[](const auto& u){
 				return u.selected && u.tank && u.tank->Medic();
 			}))
-				text(mid,539,"Medic jeep   /   Unit repair within 15 m   /   Right click ally to follow   /   Tab drive",gold);
+				text(mid,539,"Medic jeep   /   Unit repair within 15 m   /   Right click ally to follow",gold);
 			else if (driver!=units.end() && placement==Placement::None && selected==1)
 			{
 				auto& v = *driver->tank;
@@ -822,14 +826,14 @@ void Game::DrawPanel(const DrawContext& context)
 					v.haul.returning && !army.depotsBuilt ? "Need depot" :
 					v.haul.returning ? "Returning" :
 					v.haul.progress ? "Loading" : v.haul.source ? "Collecting" : v.haul.escort ? "Need escort" : "Searching";
-				std::snprintf(buf,sizeof buf,"%s   %d/%d %s   /   Right click resource   /   J auto   /   H stop   /   Tab drive",
+				std::snprintf(buf,sizeof buf,"%s   %d/%d %s   /   Right click resource   /   J auto   /   H stop",
 					status,v.cargo,Tank::capacity,v.cargo ? ResourceName(v.cargoKind) : "cargo");
 				text(mid,539,buf,gold);
 			}
 			else if (placement==Placement::None && selected==1 && std::ranges::any_of(units,[](const auto& u){
 				return u.selected && u.tank && u.tank->kind==VehicleKind::Jeep;
 			}))
-				text(mid,539,"X Mine 50P   /   Shift X Glue 100P   /   Ctrl X Tacks 100P 200E   /   Tab drive",gold);
+				text(mid,539,"X Mine 50P   /   Shift X Glue 100P   /   Ctrl X Tacks 100P 200E",gold);
 			else if (placement==Placement::None && selected==1 && std::ranges::any_of(units,[](const auto& u){
 				return u.selected && !u.tank && u.soldier->rank==Rank::Sweeper;
 			}))
@@ -959,7 +963,7 @@ void Game::DrawPanel(const DrawContext& context)
 							mode==RepairMode::On ? lime : gold);
 						continue;
 					}
-					if (!card.type) text(left+cell/2,top+5,card.label,paper);
+					if (!card.type) text(left+cell/2,top+5,commander && card.action==5 ? "RTS only" : card.label,paper);
 					else
 					{
 						const auto costs = BlueprintFor(*card.type);
@@ -1156,7 +1160,7 @@ void Game::DrawPanel(const DrawContext& context)
 			rect(x-4,y-2,9,5,ink); rect(x-2,y-4,5,9,ink);
 			rect(x-3,y-1,7,2,paper); rect(x,y-3,2,7,paper);
 		}
-		if (!defense) DrawFieldOrders(context);
+		if (!defense && localRole!=Role::Soldier) DrawFieldOrders(context);
 		rect(0,570,width,70,ink);
 		if (defense)
 			std::snprintf(buf,sizeof buf,"%s   /   HP %d/%d   /   %s",Defense(defense->type)->name,
@@ -1207,7 +1211,10 @@ void Game::DrawPanel(const DrawContext& context)
 			rect(mid-72,458,144,31,ink);
 			text(mid,461,buf,amber);
 		}
-		text(mid,607,defense ? "Mouse aim   Left fire   Right sight   Tab command" : seat>=2 ?
+		text(mid,607,localRole==Role::Soldier ?
+			(vehicle ? "Soldier   /   E dismount   /   Mouse aim   /   Left fire" :
+				"Soldier   /   Shift run   /   R reload   /   V melee   /   E board") :
+			defense ? "Mouse aim   Left fire   Right sight   Tab command" : seat>=2 ?
 			(player.rank==Rank::Sarge ? "1-9 weapons   Mouse aim   R reload   E exit after landing" :
 			"Mouse aim   R reload   E exit after landing   Tab command") :
 			seat==1 ? "Right sight   Left fire   R reload   E exit   Tab command" :
@@ -1270,7 +1277,8 @@ void Game::DrawPanel(const DrawContext& context)
 		text(76,29,buf,energyColor);
 	}
 	const auto* mode = m.Observing() ? "Spectator" : !m.Strategic() ? "Direct" : DebugAllowed() ? "F6 Debug" : "Command";
-	text(width-79,6,multiplayer.Online() ? teams[m.Side()] : mode,m.Observing() ? paper : colors[m.Side()]);
+	const auto* seat = commander ? "Commander" : localRole==Role::Soldier ? "Soldier" : teams[m.Side()];
+	text(width-79,6,multiplayer.Online() ? seat : mode,m.Observing() ? paper : colors[m.Side()]);
 	const auto* knockout = army.kills==1 ? "KO" : "KOs";
 	if (m.Observing()) std::snprintf(buf,sizeof buf,"%s",DebugMenu::rates[debug.speed].label);
 	else if (DebugAllowed()) std::snprintf(buf,sizeof buf,"%d/%d   /   %s",army.strength,Mission::teamSize,DebugMenu::rates[debug.speed].label);
@@ -1341,13 +1349,12 @@ void Game::DrawPanel(const DrawContext& context)
 			if (current) rect(x,y+h-3,w,3,gold);
 		}
 	}
-	if (Replaying())
+	if (localRole==Role::Soldier && m.Strategic() && !army.eliminated)
 	{
-		rect(0,0,width,640,{9,15,24,215});
-		std::snprintf(buf,sizeof buf,"Joining Conquest    %d%%",int(100LL*m.ticks/multiplayer.joinTick));
-		title(mid,300,buf,gold);
+		rect(0,501,width,139,ink);
+		title(mid,546,"Waiting for infantry reinforcements",gold);
 	}
-	else if (pauseOpen) DrawPause();
+	if (pauseOpen) DrawPause();
 	renderer.reset_view();
 }
 

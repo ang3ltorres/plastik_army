@@ -625,10 +625,17 @@ struct Mission
 	std::vector<std::unique_ptr<Player>> pilots;
 	unsigned localSlot{}, participants = 1;
 	Player& Local() const { return *pilots[localSlot]; }
-	bool coop{}, debugMode{};
+	bool debugMode{};
+	MatchSetup setup;
 	bool Observing() const { return debugMode && !participants; }
-	void ConfigureTeams(bool grouped, Team startingTeam = Team::Green);
-	unsigned Slots(unsigned side) const { return coop ? (side<2 ? 15u<<(side*4) : 0u) : 17u<<side; }
+	void ConfigureTeams(Team startingTeam = Team::Green);
+	Role PlayerRole(unsigned slot) const;
+	void AssignSoldiers();
+	Difficulty Skill(unsigned side) const
+	{
+		return setup.bots[side]<MatchSetup::closed ? Difficulty(setup.bots[side]) : difficulty;
+	}
+	unsigned Slots(unsigned side) const { return pilots.size()==1 ? 1u<<side : setup.Slots(side); }
 	unsigned Side() const { return unsigned(Local().team); }
 	bool Human(unsigned side) const { return participants & Slots(side); }
 	void SetParticipants(unsigned mask);
@@ -648,7 +655,7 @@ struct Mission
 	void Warn(unsigned side, Alarm::Kind kind, simplegl::Vec3 point);
 	void HitVehicle(Tank& vehicle, Team attacker, int damage);
 
-	explicit Mission(Map& world, unsigned count);
+	explicit Mission(Map& world, unsigned count, const MatchSetup& settings = {}, unsigned players = 1, Team start = Team::Green);
 	void Tick(float dt);
 	Pickup Stock(int id) const;
 	Pickup KnownStock(unsigned side, int id) const;

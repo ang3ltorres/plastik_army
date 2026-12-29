@@ -127,7 +127,10 @@ void Debrief::Draw(Game& game) const
 	result += live==1 ? std::string(teamNames[winner])+" holds the yard" : live ? "Your HQ fell" : "All HQs lost";
 	text(game.hud_font,0,49,result,live==1 ? hudTeams[winner] : gold);
 	const std::string map = battlefields[unsigned(game.session.level)].title;
-	text(label,0,85,map+"   /   "+difficulties[unsigned(m.difficulty)]+"   /   "+Clock(m.ticks),paper);
+	const bool mixed = std::ranges::any_of(m.setup.bots,[&](unsigned level) {
+		return level<MatchSetup::closed && level!=unsigned(m.difficulty);
+	});
+	text(label,0,85,map+"   /   "+(mixed ? "Custom AI" : difficulties[unsigned(m.difficulty)])+"   /   "+Clock(m.ticks),paper);
 
 	static constexpr float x[]{-310,-222,-144,-76,12,108,203,298};
 	static constexpr const char* headers[]{"Team","HQ","Trained","KOs","PLASTIK","Energy","Recycled","Kits"};

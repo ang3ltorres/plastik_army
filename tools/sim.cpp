@@ -620,7 +620,8 @@ static void sharedSeats(Game& game)
 	auto& m = game.mission;
 	for (int i=1;i<3;++i)
 		m.pilots.push_back(std::make_unique<Player>(game.map.physics,Team::Green));
-	m.ConfigureTeams(true);
+	m.setup.teams.fill(0);
+	m.ConfigureTeams();
 	m.SetParticipants(7);
 	auto& driver = *m.pilots[0];
 	auto& gunner = *m.pilots[1];
@@ -2226,23 +2227,41 @@ int main(int argc, char** argv)
 		event.type = SDL_EVENT_KEY_DOWN;
 		event.key.scancode = SDL_SCANCODE_RETURN;
 		assert(session.MenuEvent(event) && session.page==GameSession::Page::Briefing);
+		const auto defaults = session.setup;
+		unsigned paints = 0;
+		for (int i=0;i<9;++i)
+		{
+			session.SetupClick(-60,105,1);
+			session.SetupClick(130.f*float(i%3-1),230+84.f*float(i/3),1);
+			paints |= 1u<<session.setup.colors[0];
+			assert(session.setup.Valid());
+		}
+		assert(paints==511);
+		for (int i=1;i<4;++i) session.SetupClick(410,105+48.f*float(i),1);
+		session.StartMatch();
+		assert(!session.launch && !session.error.empty());
+		session.SetupClick(103,105,1);
+		session.SetupClick(103,153,1);
+		assert(session.setup.starts[1]==0 && session.setup.starts[0]==MatchSetup::random);
+		session.setup = defaults;
+		session.error.clear();
 		for (const auto& card : session.previews) assert(!card);
 		session.DrawMenu();
 		int w,h;
 		assert(SDL_GetWindowSize(session.window,&w,&h));
-		const float scale = std::min(float(w)/660,float(h)/640);
+		const float scale = std::min(float(w)/940,float(h)/640);
 		SDL_Event click{};
 		click.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
 		click.button.button = SDL_BUTTON_LEFT;
 		for (unsigned i : {2u,1u,0u})
 		{
 			assert((session.previews[i].size()==simplegl::Size{200,200}));
-			click.button.x = float(w)/2+(float(i)-1)*193*scale;
-			click.button.y = float(h)/2-(i==1 ? 122 : 215)*scale;
+			click.button.x = float(w)/2-395*scale;
+			click.button.y = float(h)/2-108*scale;
 			assert(session.MenuEvent(click) && unsigned(session.level)==i && !session.launch);
 		}
-		click.button.x = float(w)/2;
-		click.button.y = float(h)/2+170*scale;
+		click.button.x = float(w)/2-310*scale;
+		click.button.y = float(h)/2+135*scale;
 		assert(session.MenuEvent(click) && session.training && !session.launch);
 		event.key.scancode = SDL_SCANCODE_F12;
 		assert(session.MenuEvent(event) && !session.training);

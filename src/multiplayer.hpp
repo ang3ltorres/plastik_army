@@ -15,7 +15,6 @@ struct MultiplayerOptions
 	enum class Mode { Offline, Host, Join };
 	Mode mode = Mode::Offline;
 	std::string address;
-	bool coop{};
 	std::uint16_t port = 24680;
 };
 
@@ -57,7 +56,7 @@ struct Mission;
 struct Multiplayer
 {
 	static constexpr std::size_t capacity = 8;
-	static constexpr unsigned protocol = 0x434e515c;
+	static constexpr unsigned protocol = 0x434e515d;
 	static unsigned Checksum(const Game& game);
 	using Mode = MultiplayerOptions::Mode;
 	explicit Multiplayer(const MultiplayerOptions& options);
@@ -71,11 +70,11 @@ struct Multiplayer
 
 	Mode mode;
 	std::unique_ptr<simplegl::NetworkHost> transport;
-	unsigned seed{}, connected = 1, through{}, joinTick{}, loading{};
+	unsigned seed{}, connected = 1, through{}, loading{};
 	bool welcomed{}, started{}, hostLeft{};
 	struct Peer
 	{
-		bool active{};
+		bool active{}, launched{};
 		std::size_t sent{};
 		unsigned requests{};
 	};

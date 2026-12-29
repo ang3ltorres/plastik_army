@@ -28,11 +28,10 @@ static void Commands(Game& game)
 			}
 		assert(false && "No legal construction site");
 	};
-	const bool leader = m.localSlot<4;
+	assert(m.PlayerRole(m.localSlot)==Role::Solo);
 	switch (m.ticks)
 	{
 	case 20:
-		if (leader)
 		{
 			const int hq = int(m.armies[m.Side()].Site(Facility::HQ).building);
 			game.Submit({Action::Train,int(VehicleKind::Bulldozer),hq});
@@ -68,7 +67,6 @@ static void Commands(Game& game)
 		assert(m.Strategic() && m.armies[m.Side()].builders==1);
 		assert(m.roster[unsigned(first+1)].order.hold);
 		assert(m.roster[unsigned(first+4)].autoRepair);
-		if (leader)
 		{
 			construct(Structure::Barracks);
 			game.Submit({Action::AutoRepair,0});
@@ -77,7 +75,6 @@ static void Commands(Game& game)
 	case 1590:
 		assert(!m.roster[unsigned(first+4)].autoRepair && m.roster[unsigned(first+4)].work);
 		assert(m.projects.size()==4);
-		if (leader)
 		{
 			game.Submit({Action::Hold});
 			for (const auto& [id,job] : m.projects)
@@ -86,7 +83,6 @@ static void Commands(Game& game)
 		break;
 	case 1690:
 		assert(m.projects.size()==4 && !m.roster[unsigned(first+4)].work);
-		if (!leader)
 		{
 			game.SelectGroup(7);
 			for (const auto& [id,job] : m.projects)
@@ -101,8 +97,8 @@ static void Commands(Game& game)
 		assert(dozer.autoRepair && dozer.work && m.projects.at(dozer.work).type==Structure::Barracks);
 		assert(dozer.buildQueue.size()==1 && m.projects.at(dozer.buildQueue.front()).type==Structure::Wall);
 		// Green replaces its queue but leaves the paid wall for automatic help.
-		if (leader && !m.Side()) game.Submit({Action::Assist,dozer.work});
-		else if (leader) game.Submit({Action::CancelSite,dozer.buildQueue.front()});
+		if (!m.Side()) game.Submit({Action::Assist,dozer.work});
+		else game.Submit({Action::CancelSite,dozer.buildQueue.front()});
 		break;
 	}
 	case 2250:
@@ -129,7 +125,6 @@ static void Commands(Game& game)
 		}));
 		assert(m.projects.empty());
 		assert(m.armies[m.Side()].sites[0].built);
-		if (leader)
 		{
 			auto& army = m.armies[m.Side()];
 			game.Submit({Action::Train,-1,int(army.Site(Facility::Barracks).building)});
@@ -139,24 +134,22 @@ static void Commands(Game& game)
 		}
 		break;
 	case 3440:
-		if (leader) construct(Structure::Barracks);
+		construct(Structure::Barracks);
 		break;
 	case 5780:
 	{
 		const auto& sites = m.armies[m.Side()].sites;
 		assert(sites.size()==5 && sites.back().built && sites.back().type==Facility::Barracks);
-		if (!leader) game.Submit({Action::Train,-1,int(sites.back().building)});
+		game.Submit({Action::Train,-1,int(sites.back().building)});
 		break;
 	}
 	case 5900:
 		assert(m.armies[m.Side()].HQLevel()==2);
 		assert(m.armies[m.Side()].sites.back().queue.size()==1);
 		assert(m.armies[m.Side()].sites.front().queue.empty());
-		if (leader)
 		{
 			construct(m.Side()==0 ? Structure::Turret : m.Side()==1 ? Structure::Tower : Structure::Pillbox);
 		}
-		else
 		{
 			// One client issues several orders before the host advances a tick.
 			// Only the barracks can train, but all three share the rally.
@@ -179,7 +172,6 @@ static void Commands(Game& game)
 		assert(sites.front().rallyLeader==first && !sites.front().attackRally);
 		assert(sites.back().rallyLeader<0 && sites.back().attackRally);
 		assert(sites[3].rallyLeader<0 && !sites[3].attackRally);
-		if (!leader)
 		{
 			game.factories = {&sites.front(),&sites.back()};
 			game.FactoryOrder(Action::Rally,int(Facility::Barracks),home+forward*42);
@@ -187,7 +179,6 @@ static void Commands(Game& game)
 		break;
 	}
 	case 6140:
-		if (leader)
 		{
 			// Queue a diagonal behind the defense under construction. In
 			// the four home frames this exercises all signed drag deltas.
@@ -218,7 +209,6 @@ static void Commands(Game& game)
 				(b.wall==0x22 || b.wall==0x88) && m.FindDoorSite(m.Side(),b.point);
 		});
 		assert(wall!=m.buildings.end());
-		if (leader)
 		{
 			game.SelectGroup(7);
 			assert(m.Build(int(m.Side()),wall->point,Structure::Door,true));
@@ -228,7 +218,7 @@ static void Commands(Game& game)
 			return b.health && unsigned(b.side)==m.Side() && Defense(b.type);
 		});
 		assert(site!=m.buildings.end());
-		// Both teammates request the same mount. The first committed order wins.
+		// A solo commander may also crew a defense.
 		game.Submit({Action::TakeDefense,int(site-m.buildings.begin())});
 		break;
 	}
@@ -258,9 +248,9 @@ static void Commands(Game& game)
 		if (m.Side()==2) game.Submit({Action::Melt,int(m.armies[1].sites[0].building)});
 		break;
 	case 9700:
-		// Both owners request the same refund. Only one can succeed.
+		// Repeat the refund request. Only one can succeed.
 		assert(m.armies[1].sites[0].built);
-		if (m.Side()==1) game.Submit({Action::Melt,int(m.armies[1].sites[0].building)});
+		if (m.Side()==1) for (int n=0;n<2;++n) game.Submit({Action::Melt,int(m.armies[1].sites[0].building)});
 		break;
 	case 9850:
 		assert(!m.armies[1].sites[0].built);
@@ -273,7 +263,6 @@ static void Commands(Game& game)
 		break;
 	case 4250:
 		assert(m.armies[m.Side()].strength==6 && m.armies[m.Side()].delivered>0);
-		if (leader)
 		{
 			game.SelectGroup(1);
 			game.OrderAt(home+forward*48);
@@ -282,152 +271,72 @@ static void Commands(Game& game)
 	}
 }
 
-// The fixture adds two pillboxes immediately after the eight home sites.
-constexpr int firstPillbox = 8;
-
-// Two four-player crews in a deterministic fixture. Only the host sets
-// the team layout. The clients learn it through the welcome record.
+// Seven field players and one remote commander co-operate against two
+// different bots. Intentionally bypass Submit to exercise host authority.
 static void CrewCommands(Game& game)
 {
 	auto& m = game.mission;
-	const unsigned role = m.localSlot%4;
-	const int ours = firstPillbox+int(m.Side()), theirs = firstPillbox+1-int(m.Side());
-	assert(m.Side()==m.localSlot/4);
-	const int first = game.First();
-	auto& heli = *m.roster[unsigned(first+4)].tank;
-	auto& me = m.Local();
-	if (m.ticks==40)
+	auto& lan = game.multiplayer;
+	const auto slot = m.localSlot;
+	if (m.ticks==0)
 	{
-		// Waiting passengers must not trigger an automatic takeoff.
-		assert(heli.patrol.position==heli.patrol.start);
-		assert(heli.magazines==1);
-		assert(m.roster[unsigned(first+5)].ammoGoal);
-		assert(m.roster[unsigned(first+6)].clinicGoal);
-		for (int i=0;i<3;++i) assert(m.roster[unsigned(first+i)].Actor().magazines==1);
-		game.ToggleControl(first+(role ? int(role)-1 : 4));
-	}
-	if (role && m.ticks==100+int(role)*100) game.Submit({Action::Board});
-	constexpr auto rate = Tank::Haul::ticksPerUnit;
-	if (m.ticks==12*rate+1 || m.ticks==83*rate || m.ticks==(Tank::capacity+10)*rate)
-	{
-		const auto& truck = *m.roster[unsigned(first+3)].tank;
-		const int loaded = std::min(Tank::capacity,m.ticks/rate);
-		assert(truck.cargo==loaded && m.armies[m.Side()].recycled==loaded);
-		assert(truck.haul.returning==(loaded==Tank::capacity));
-		if (!truck.haul.returning) assert(truck.haul.source<0);
-	}
-	if (m.ticks==500)
-	{
-		assert(me.controlled>=0 && me.mounted);
-		assert(heli.crew[role]->pilot==&me);
-		assert(heli.magazines==Tank::reserves && me.magazines==ArmyMen::reserves);
-		if (role>=2) game.Submit({Action::Equip,int(Weapon::Bazooka)});
-		game.Submit({Action::Input,role==0 ? int(Player::ForwardKey|Player::Fire) : 0,-1,0,me.yaw,0});
-	}
-	if (m.ticks==580)
-	{
-		assert(heli.shells==heli.spec.capacity && heli.patrol.position.y>1);
-		if (role>=2) assert(me.equipped_weapon==Weapon::Rifle);
-		if (role) game.Submit({Action::Shoot});
-	}
-	if (m.ticks==660)
-	{
-		assert(heli.shells==heli.spec.capacity-1);
-		if (role>=2) assert(me.rounds==ArmyMen::capacity-1);
-		if (!role) game.Submit({Action::Release});
-	}
-	if (m.ticks==760)
-	{
-		assert(heli.crew[0]->pilot==m.pilots[m.Side()*4+1].get());
-		if (role>=2) game.Submit({Action::Release});
-		if (!role)
+		assert(m.participants==255 && m.Side()==0 && m.armies[3].eliminated);
+		assert(m.armies[0].plastik==3750 && m.armies[0].energy==1200);
+		assert(m.Skill(1)==Difficulty::VeryEasy && m.Skill(2)==Difficulty::Hard);
+		assert(m.map.starts==m.setup.starts && std::string(teamNames[0])=="Purple");
+		for (unsigned i=0;i<8;++i)
 		{
-			game.Submit({Action::FocusDefense,ours,theirs});
-			const auto garage = int(m.armies[m.Side()].Site(Facility::Garage).building);
-			game.Submit({Action::Train,Recruitment::garageCode,garage});
-			// Neither a duplicate upgrade nor an early Dumdum can slip through.
-			game.Submit({Action::Train,Recruitment::garageCode,garage});
-			game.Submit({Action::Train,int(VehicleKind::Dumdum),garage});
-			game.Submit({Action::Train,int(VehicleKind::Halftrack),garage});
-			const auto& barracks = m.armies[m.Side()].Site(Facility::Barracks);
-			const Recruitment scorch{.rank=Rank::Scorch};
-			game.Submit({Action::Train,scorch.Code(),int(barracks.building)});
+			assert(m.PlayerRole(i)==(i==7 ? Role::Commander : Role::Soldier));
+			assert(m.pilots[i]->InControl()==(i!=7));
+			if (i!=7) assert(m.roster[unsigned(m.pilots[i]->controlled)].pilot==m.pilots[i].get());
+		}
+		const simplegl::Vec3 at{0,0,90};
+		game.map.SpawnVehicle(Team::Green,VehicleKind::Huey,at);
+		for (int i=0;i<4;++i)
+			m.pilots[unsigned(i)]->character.respawn(at+simplegl::Vec3{2*float(i)-3,0,5});
+	}
+	if (m.ticks==15)
+	{
+		if (slot==7)
+		{
+			lan.Submit({Action::Take,3});
+			game.Submit({Action::Train,int(VehicleKind::Bulldozer),int(m.armies[0].Headquarters().building)});
+		}
+		else
+		{
+			lan.Submit({Action::Release});
+			lan.Submit({Action::Demolish,int(m.armies[0].Headquarters().building)});
 		}
 	}
-	if (m.ticks==860 && role==1) game.Submit({Action::Shoot});
-	if (m.ticks==860 && !role) game.Submit({Action::FocusDefense,theirs,-1});
-	if (m.ticks==960)
+	if (slot<4 && m.ticks==100+int(slot)*100) game.Submit({Action::Board});
+	if (m.ticks==520)
 	{
-		const auto& line = m.armies[m.Side()].Site(Facility::Garage);
-		const auto& gun = m.buildings[unsigned(ours)];
-		assert(gun.fireTarget==theirs && gun.health>0 && gun.health<gun.MaxHealth());
-		if (!role) game.Submit({Action::FocusDefense,ours,-1});
-		assert(!line.Upgraded() && line.queue.size()==2 && line.queue[0].Code()==Recruitment::garageCode);
-		assert(line.queue[1].vehicle==VehicleKind::Halftrack);
-		const auto& infantry = m.armies[m.Side()].Site(Facility::Barracks).queue;
-		assert(infantry.size()==1 && infantry.front().rank==Rank::Scorch);
-		const auto& runner = m.roster[unsigned(first+5)];
-		assert(!runner.ammoGoal && runner.Actor().magazines==ArmyMen::reserves);
-		const auto& patient = m.roster[unsigned(first+6)];
-		assert(!patient.clinicGoal && patient.Actor().health==patient.Actor().MaxHealth());
-		if (heli.shells!=heli.spec.capacity-2)
-		{
-			std::fprintf(stderr,"Slot %u saw %d shells at tick %d\n",m.localSlot,heli.shells,m.ticks);
-			for (const auto& item : game.multiplayer.history)
-				if (item.command.action==Action::Shoot || item.command.action==Action::Release)
-					std::fprintf(stderr,"Tick %u slot %u action %u\n",item.tick,item.slot,unsigned(item.command.action));
-		}
-		assert(heli.shells==heli.spec.capacity-2);
+		assert(!m.armies[0].eliminated && m.armies[0].Headquarters().queue.size()==1);
+		assert(!m.pilots[7]->InControl());
+		for (unsigned i=0;i<7;++i) assert(m.pilots[i]->InControl());
+		auto* heli = m.roster[0].tank;
+		assert(heli && heli->kind==VehicleKind::Huey);
+		for (unsigned i=0;i<4;++i) assert(heli->crew[i]->pilot==m.pilots[i].get());
+		if (slot==1) game.Submit({Action::Shoot});
 	}
-	// The second crew member already controls the helicopter. The first
-	// takes a freshly trained specialist while both production lines run.
-	if (m.ticks==2450)
+	if (m.ticks==640)
 	{
-		assert(!m.buildings[unsigned(ours)].health || !m.buildings[unsigned(theirs)].health);
-		const auto& scorch = m.roster[unsigned(first+7)];
-		assert(scorch.Alive() && scorch.Actor().rank==Rank::Scorch && scorch.Actor().equipped_weapon==Weapon::Flame);
-		if (!role) game.Submit({Action::Take,first+7});
+		assert(m.roster[0].tank->shells<m.roster[0].tank->spec.capacity);
+		if (slot==0) game.Submit({Action::Board});
 	}
-	if (!role && m.ticks==2540)
+	if (m.ticks==920)
 	{
-		assert(me.controlled==first+7);
-		game.Submit({Action::Equip,int(Weapon::Bazooka)});
-		game.Submit({Action::Shoot});
+		assert(m.participants==127 && m.PlayerRole(0)==Role::Commander);
+		assert(!m.pilots[0]->InControl() && m.pilots[1]->InControl());
 	}
-	if (!role && m.ticks==2650)
+	if (m.ticks==800)
 	{
-		assert(me.equipped_weapon==Weapon::Flame && me.rounds<Spec(Weapon::Flame).capacity);
-		game.Submit({Action::Release});
-	}
-	if (m.ticks==3300)
-	{
-		const auto& line = m.armies[m.Side()].Site(Facility::Garage);
-		assert(line.Upgraded() && line.queue.size()==1 && line.queue.front().vehicle==VehicleKind::Halftrack);
-		if (!role) game.Submit({Action::Train,int(VehicleKind::Dumdum),int(line.building)});
-	}
-	if (m.ticks==3430)
-	{
-		const auto& line = m.armies[m.Side()].Site(Facility::Garage);
-		assert(line.queue.size()==2 && line.queue.back().vehicle==VehicleKind::Dumdum);
-	}
-	if (m.ticks==7000)
-	{
-		// Earlier troops can fall during the two long manufacturing runs.
-		// Deployment reuses dead slots, so verify both actual vehicles.
-		const auto squad = std::span(m.roster).subspan(unsigned(first),Mission::teamSize);
-		const auto exits = [&](VehicleKind kind) {
-			return std::ranges::count_if(squad,[&](const auto& member) {
-				return member.Alive() && member.tank && member.tank->kind==kind && member.soldier->facility<0 &&
-					(kind==VehicleKind::Dumdum ? !member.tank->crew[0] : member.tank->crew[0]==&member);
-			});
-		};
-		assert(exits(VehicleKind::Halftrack)==1 && exits(VehicleKind::Dumdum)==1);
-		assert(m.armies[m.Side()].Site(Facility::Garage).queue.empty());
+		assert(!m.pilots[0]->mounted);
+		assert(m.roster[1].tank->crew[0]->pilot==m.pilots[1].get());
 	}
 }
 
-// Start the host on a distant ridge. All peers set up the same fixture,
-// including the late guest during replay. Only the host sends inputs.
+// A long-range attack must provoke the same response on both peers.
 static void RidgeVolley(Game& game)
 {
 	auto& m = game.mission;
@@ -449,13 +358,13 @@ static void RidgeVolley(Game& game)
 	game.Submit({Action::Shoot});
 }
 
-// Join a live AI team after two minutes, let the new player take over,
-// then hand it back and finish the match on both of the original peers.
+// A third peer tries to join after two minutes. The two initial players
+// continue without giving away an AI army or streaming any history.
 static void CommanderMatch(Game& game)
 {
 	auto& lan = game.multiplayer;
 	auto& m = game.mission;
-	constexpr int join = 120*60, leave = 150*60+1, captain = 2*Mission::teamSize;
+	constexpr int join = 120*60;
 	const auto deadline = SDL_GetTicks()+120000;
 	Plastik balance(m);
 	bool invited = false, responded = false;
@@ -466,11 +375,6 @@ static void CommanderMatch(Game& game)
 		int limit = int(lan.through);
 		if (!lan.Client())
 		{
-			if (!lan.started && lan.connected==3)
-			{
-				m.difficulty = Difficulty::Hard;
-				game.Start(lan.seed);
-			}
 			if (m.ticks==join && !invited)
 			{
 				std::puts("invite");
@@ -480,9 +384,7 @@ static void CommanderMatch(Game& game)
 			// Keep the handoffs deterministic across different CPU speeds.
 			limit = m.ticks+60;
 			if (m.ticks<join) limit = std::min(limit,join);
-			else if (m.ticks<leave) limit = std::min(limit,leave);
-			if (m.ticks==join && (lan.connected!=7 || lan.pending.empty())) limit = join;
-			if (m.ticks==leave && lan.connected!=3) limit = leave;
+			assert(lan.connected==3);
 		}
 		while (lan.started && m.ticks<limit && !m.Finished())
 		{
@@ -493,30 +395,12 @@ static void CommanderMatch(Game& game)
 			const auto& shooter = *m.pilots[0];
 			if (report.direct && report.enemy==0 && report.units && report.seen &&
 				shooter.health<shooter.MaxHealth()) responded = true;
-			assert(m.Human(2)==(m.ticks>=join && m.ticks<leave));
-			if (m.ticks==join)
-			{
-				assert(responded && report.enemy<0 && !report.units);
-				assert(!m.armies[2].eliminated && m.armies[2].delivered>0);
-				assert(m.pilots[2]->controlled==captain);
-				assert(!m.commanders[2].raid.units && !m.commanders[2].rally.failures);
-			}
+			assert(!m.Human(2));
+			if (m.ticks==join) assert(responded && !m.armies[2].eliminated && m.armies[2].delivered>0);
 			game.MissionStep(1.f/60);
 			balance.Check(m);
-			if (m.localSlot==2 && m.ticks==join) game.Submit({Action::Take,captain});
-			if (m.ticks==leave+1)
-			{
-				assert(!m.pilots[2]->InControl() && !m.roster[captain].pilot);
-				assert(m.commanders[2].nextThink>=m.ticks);
-			}
 		}
 		lan.Publish(game.session,unsigned(m.ticks));
-		if (m.localSlot==2 && m.ticks==leave)
-		{
-			assert(lan.joinTick==join);
-			std::printf("Replayed %d ticks, controlled Blue for %d more\n",join,leave-join);
-			return;
-		}
 		SDL_Delay(1);
 	}
 	int remote = 0;
@@ -526,7 +410,7 @@ static void CommanderMatch(Game& game)
 			const auto offset = b.point-game.map.Home(unsigned(b.side));
 			if (dot(offset,offset)>50*50) remote += b.delivered;
 		}
-	assert(remote>=100 && m.ticks>leave);
+	assert(remote>=100 && m.ticks>join);
 	assert(std::ranges::count(m.armies,false,&Force::eliminated)==1);
 	for (unsigned i=0;i<4;++i)
 		if (!m.armies[i].eliminated)
@@ -547,7 +431,6 @@ int main(int argc,char** argv)
 	options.address = "127.0.0.1";
 	options.port = argc==1 ? 0 : std::uint16_t(std::atoi(argv[1]));
 	const bool crew = std::getenv("PLASTIK_TEST_CREW")!=nullptr;
-	options.coop = crew && argc==1;
 	GameSession session(options,true);
 	SDL_Event coach{};
 	coach.type = SDL_EVENT_KEY_DOWN;
@@ -561,20 +444,59 @@ int main(int argc,char** argv)
 	const auto level = range ? Battlefield::Range : hose ? Battlefield::Hose : Battlefield::Hill;
 	if (lan.Client())
 	{
+		if (argc==3)
+		{
+			const auto deadline = SDL_GetTicks()+8000;
+			while (!lan.hostLeft && SDL_GetTicks()<deadline)
+			{
+				lan.Poll(session);
+				assert(!lan.welcomed && lan.history.empty());
+				SDL_Delay(2);
+			}
+			assert(lan.hostLeft);
+			std::puts("Late join refused before Welcome");
+			return 0;
+		}
 		assert(session.Menu());
-		assert(session.level==level && session.coop==crew);
+		assert(session.level==level);
 	}
 	else
 	{
 		session.level = level;
 		// Fix the drill layout before deployment and before the first Welcome.
-		lan.seed = range ? 100 : std::getenv("PLASTIK_TEST_AI") ? 731 : 6;
+		const bool ai = std::getenv("PLASTIK_TEST_AI");
+		lan.seed = range ? 100 : ai ? 731 : 6;
+		std::printf("%u\n",unsigned(lan.transport->port()));
+		std::fflush(stdout);
+		const auto deadline = SDL_GetTicks()+25000;
+		while (lan.connected!=(ai ? 3u : crew ? 255u : 15u))
+		{
+			assert(SDL_GetTicks()<deadline);
+			lan.Poll(session);
+			lan.Publish(session);
+			SDL_Delay(10);
+		}
+		if (ai) session.difficulty = Difficulty::Hard;
+		if (crew)
+		{
+			auto& settings = session.setup;
+			settings.teams.fill(0);
+			settings.commanders[0] = 7;
+			settings.colors = {8,4,5,7};
+			settings.starts = {0,1,3,2};
+			settings.bots = {2,0,3,MatchSetup::closed};
+			settings.plastik = 3750;
+			settings.energy = 1200;
+		}
+		session.StartMatch();
+		assert(session.launch);
+		lan.Publish(session);
 	}
 	Game game(session);
 	game.MissionEvent(coach);
 	assert(!session.training);
 	assert(!game.Save() && !game.Load() && !session.save.pending);
-	if (lan.Client()) game.Start(lan.seed);
+	assert(game.Start(lan.seed));
 	auto& m = game.mission;
 	// Fill a remote player's roster on every peer. A real LAN order must
 	// survive each word boundary, including slot 127, without selecting
@@ -603,52 +525,6 @@ int main(int argc,char** argv)
 			assert(m.Deploy(1,{},at,at));
 		}
 	}
-	if (crew)
-	{
-		assert(m.buildings.size()==firstPillbox);
-		m.Construct(0,Structure::Pillbox,{-12,0,0});
-		m.Construct(1,Structure::Pillbox,{12,0,0});
-		for (unsigned side=0;side<2;++side)
-		{
-			// Two salvage piles per truck. Only the first is explicitly ordered.
-			auto& truck = *m.roster[side*Mission::teamSize+3].tank;
-			const auto start = truck.patrol.position;
-			truck.haul.assigned = m.map.nextScrap;
-			m.map.deposits.push_back({m.map.nextScrap--,12,start,{}});
-			m.map.deposits.push_back({m.map.nextScrap--,Tank::capacity-12,start+simplegl::Vec3{6,0,0},{}});
-			const simplegl::Vec3 yard{0,0,side ? -92.f : 92.f};
-			m.Deploy(side,{VehicleKind::Huey},yard,yard);
-			m.roster[side*Mission::teamSize+4].tank->magazines = 0;
-			m.Construct(side,Structure::AmmoTent,yard+simplegl::Vec3{6,0,2});
-			// The north post is on a bank almost a meter above the yard.
-			const auto post = m.map.yard.Surface(yard+simplegl::Vec3{26,0,2});
-			m.Deploy(side,{},post,post);
-			auto& runner = m.roster[side*Mission::teamSize+5].Actor();
-			runner.rounds = runner.magazines = 0;
-			const float z = side ? -104.f : 104.f;
-			m.Construct(side,Structure::Clinic,{-28,0,z});
-			m.Construct(side,Structure::Garage,{44,0,z});
-			m.Construct(side,Structure::Barracks,{-50,0,z});
-			m.armies[side].Site(Facility::Barracks).level = 2;
-			m.armies[side].Site(Facility::HQ).level = 3;
-			const simplegl::Vec3 guard{-10,0,z};
-			m.Deploy(side,{},guard,guard)->Actor().health = 1;
-			m.RefreshRoutes();
-			for (unsigned i=0;i<3;++i)
-			{
-				auto& member = m.roster[side*Mission::teamSize+i];
-				const auto at = yard+simplegl::Vec3{2*float(i)-2,0,5};
-				member.soldier->character.respawn(at);
-				member.soldier->magazines = 0;
-				member.order = {at};
-			}
-		}
-	}
-	if (!lan.Client())
-	{
-		std::printf("%u\n",unsigned(lan.transport->port()));
-		std::fflush(stdout);
-	}
 	if (std::getenv("PLASTIK_TEST_AI"))
 	{
 		assert(!crew);
@@ -656,12 +532,18 @@ int main(int argc,char** argv)
 		return 0;
 	}
 	const auto deadline = SDL_GetTicks()+60000;
-	const int finish = range ? 3601 : crew ? 7201 : 9901;
+	const int finish = range ? 3601 : crew ? 1201 : 9901;
 	while (m.ticks<finish)
 	{
 		assert(SDL_GetTicks()<deadline);
 		lan.Poll(game.session,&m);
-		if (!lan.Client() && !lan.started && lan.connected==255) game.Start(lan.seed);
+		// The remote commander leaves. Promote the host and commit the
+		// handoff at a deterministic tick before advancing any other peer.
+		if (crew && m.ticks==900)
+		{
+			if (m.localSlot==7) return 0;
+			if (!lan.Client() && lan.connected==255) { SDL_Delay(2); continue; }
+		}
 		const auto limit = lan.Client() ? int(lan.through) : std::min(finish,m.ticks+4);
 		while (lan.started && m.ticks<limit)
 		{

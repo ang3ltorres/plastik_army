@@ -624,6 +624,14 @@ std::span<const Game::TacticalCard> Game::Tactics() const
 		{Tactic::Army,"Q   Army","Select units"},
 		{Tactic::Trucks,"8   Trucks","Select haulers"}, squad[4]
 	};
+	if (mission.PlayerRole(mission.localSlot)==Role::Commander)
+	{
+		static constexpr TacticalCard orders[]{squad[0],squad[1],squad[2],squad[4]};
+		static constexpr TacticalCard autoFire[]{gun[0],gun[2]};
+		if (!selectedBuilding) return orders;
+		if (Defense(mission.buildings[*selectedBuilding].type)) return autoFire;
+		return support;
+	}
 	if (!selectedBuilding) return squad;
 	if (Defense(mission.buildings[*selectedBuilding].type)) return gun;
 	return support;
@@ -841,7 +849,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 		OpenPause();
 		return true;
 	}
-	const bool spectating = m.Observing() || m.armies[m.Side()].eliminated;
+	const bool spectating = (m.Strategic() && m.PlayerRole(m.localSlot)==Role::Soldier) || m.Observing() || m.armies[m.Side()].eliminated;
 	if (code==(DebugAllowed() ? SDL_SCANCODE_F8 : SDL_SCANCODE_F4) && m.Strategic())
 	{
 		minimap.enabled = !minimap.enabled;
@@ -1419,8 +1427,15 @@ void Game::MissionStep(float dt)
 	if ((direct || vehicle) && m.Strategic())
 	{
 		SyncControl();
-		if (!m.armies[m.Side()].eliminated) m.Notify(defense ? "Defense lost  /  returning to command" : "Unit lost  /  returning to command");
+		if (!m.armies[m.Side()].eliminated && m.PlayerRole(m.localSlot)!=Role::Soldier)
+			m.Notify(defense ? "Defense lost  /  returning to command" : "Unit lost  /  returning to command");
 		SDL_SetWindowRelativeMouseMode(window,false);
+	}
+	if (!m.Finished() && multiplayer.Online())
+	{
+		const bool waiting = m.Strategic();
+		m.AssignSoldiers();
+		if (waiting && !m.Strategic()) SyncControl();
 	}
 	for (auto& shot : map.shots) AddShot(shot);
 	for (auto& ptr : m.pilots)

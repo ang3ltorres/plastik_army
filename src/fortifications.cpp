@@ -173,7 +173,7 @@ static bool Screen(Mission& m, const Building& gun, int spare, bool underAttack,
 		{-1, 0, 1, 1, 1},
 		{ 0, 1, 1, 0,-1},
 	};
-	const unsigned length = 3+unsigned(m.difficulty>=Difficulty::Easy)+unsigned(m.difficulty>=Difficulty::Hard);
+	const unsigned length = 3+unsigned(m.Skill(side)>=Difficulty::Easy)+unsigned(m.Skill(side)>=Difficulty::Hard);
 	const auto build = [&](unsigned count, unsigned pattern, float depth) {
 		const auto& columns = profiles[pattern%std::size(profiles)];
 		const unsigned first = (5-count)/2;

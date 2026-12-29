@@ -28,7 +28,7 @@ static bool FacingTowers(const Mission& m, const Commander& bot, unsigned side, 
 {
 	const int enemy = bot.rally.start;
 	if (enemy<0 || bot.rally.failures<2 || m.vision[side].bases[unsigned(enemy)].Vacant()) return false;
-	if (age<(m.difficulty==Difficulty::VeryEasy ? 420 : 210)) return false;
+	if (age<(m.Skill(side)==Difficulty::VeryEasy ? 420 : 210)) return false;
 	return m.vision[side].bases[unsigned(enemy)].tower>=0;
 }
 
@@ -107,7 +107,7 @@ void TrainForces(Mission& m, Commander& bot, unsigned side, const Strategy& plan
 			reserve += report.upgrades ? mortar.Cost() : counter.Cost();
 	}
 	const bool needMedic = report.wounded>=2 ||
-		(!rebuilding && m.difficulty>=Difficulty::Normal && report.guns && report.fighters>=7 && age>=120);
+		(!rebuilding && m.Skill(side)>=Difficulty::Normal && report.guns && report.fighters>=7 && age>=120);
 	if (needMedic && !report.medics && spare()>=120)
 		for (auto& site : force.sites)
 			if (site.built && site.type==Facility::Garage && site.queue.empty() && train(site,{VehicleKind::Medic})) break;
@@ -173,7 +173,7 @@ void TrainForces(Mission& m, Commander& bot, unsigned side, const Strategy& plan
 		if (!Available(site,plan,spare())) return;
 		auto rank = ChooseRecruit(bot,report,site.Upgraded(),attacking);
 		if (!report.roles[unsigned(Rank::Sweeper)] && report.fighters>=4 &&
-			(force.mineAlert>m.ticks || (report.enemyJeep && m.difficulty>=Difficulty::Hard)))
+			(force.mineAlert>m.ticks || (report.enemyJeep && m.Skill(side)>=Difficulty::Hard)))
 			rank = Rank::Sweeper;
 		if (Spec(rank).price>spare()) rank = Rank::Grunt;
 		if (train(site,{.rank=rank}))

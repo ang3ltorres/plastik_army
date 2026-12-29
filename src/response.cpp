@@ -97,7 +97,7 @@ void Mission::ReportFire(const Shot& shot, Vec3 point, unsigned units, unsigned 
 				(clue.home==local && clue.building && !building))) continue;
 			constexpr int delay[]{150,108,72,48,30};
 			clue = {};
-			const int reaction = delay[unsigned(difficulty)];
+			const int reaction = delay[unsigned(Skill(side))];
 			clue.ready = clue.next = ticks+(direct && heavy && local ? reaction/2 : reaction);
 		}
 		if (!sameLane)
@@ -259,7 +259,7 @@ void Commander::Respond(Mission& m, unsigned side)
 	}
 
 	std::sort(candidates.begin(),candidates.begin()+count);
-	const int wanted = 1+int(clue.heavy || clue.hits>=2)+int(clue.hits>=3 && m.difficulty>=Difficulty::Hard);
+	const int wanted = 1+int(clue.heavy || clue.hits>=2)+int(clue.hits>=3 && m.Skill(side)>=Difficulty::Hard);
 	const auto previous = clue;
 	clue.guards = {};
 	clue.units = 0;

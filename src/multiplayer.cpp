@@ -68,8 +68,7 @@ bool Game::Start(unsigned seed)
 		return true;
 	}
 
-	// Only the original lobby holds tick zero. Late joiners replay normally.
-	// A slow peer can still catch up from history after the grace period.
+	// The roster is sealed. Give the invited clients time to load the map.
 	multiplayer.loading = multiplayer.connected & ~1u;
 	multiplayer.Publish(session);
 	const auto deadline = SDL_GetTicks()+15000;
@@ -94,6 +93,15 @@ void Multiplayer::Submit(Command command)
 	else pending.push_back({0,0,command});
 }
 
+// Reliable and ordered before the first simulation record. The final
+// snapshot freezes both the settings and the occupied seats at tick zero.
+struct LobbyState
+{
+	MatchSetup setup;
+	unsigned level, difficulty, players, launch;
+};
+static_assert(sizeof(LobbyState)==31*4 && std::is_trivially_copyable_v<LobbyState>);
+
 void Multiplayer::Receive(GameSession& session, const Mission* mission, const Event& event)
 {
 	if (!Client())
@@ -102,12 +110,20 @@ void Multiplayer::Receive(GameSession& session, const Mission* mission, const Ev
 		const auto slot = unsigned(event.peer)+1;
 		if (event.kind==Event::Kind::connected)
 		{
-			if (event.data!=protocol || (mission && mission->Finished())) { transport->disconnect(event.peer,1); return; }
+			if (event.data!=protocol || mission || session.launch || started ||
+				unsigned(std::popcount(connected))>=session.setup.limit)
+			{
+				transport->disconnect(event.peer,1);
+				return;
+			}
 			peer = {true};
 			connected |= 1u<<slot;
-			const auto tick = mission ? unsigned(mission->ticks) : 0u;
-			Send(*transport,unsigned(event.peer),Record{tick,slot,{Action::Welcome,int(protocol),int(session.coop),seed}});
-			std::fprintf(stderr,"LAN joined slot %u at tick %u\n",slot+1,tick);
+			// Reused seats must not silently take back a promoted player's command.
+			const auto team = session.setup.teams[slot];
+			const auto previous = session.setup.Leader(team,connected & ~(1u<<slot));
+			session.setup.commanders[team] = previous<capacity ? previous : slot;
+			Send(*transport,unsigned(event.peer),Record{0,slot,{Action::Welcome,int(protocol),0,seed}});
+			std::fprintf(stderr,"LAN joined lobby slot %u\n",slot+1);
 		}
 		else if (event.kind==Event::Kind::disconnected && peer.active)
 		{
@@ -115,7 +131,6 @@ void Multiplayer::Receive(GameSession& session, const Mission* mission, const Ev
 			connected &= ~(1u<<slot);
 			loading &= ~(1u<<slot);
 			std::erase_if(pending,[slot](const Record& item){ return item.slot==slot; });
-			if (started) pending.push_back({0,slot,{Action::Release}});
 			std::fprintf(stderr,"LAN left slot %u at tick %d\n",slot+1,mission ? mission->ticks : 0);
 		}
 		else if (event.kind==Event::Kind::packet && started && peer.active &&
@@ -142,6 +157,22 @@ void Multiplayer::Receive(GameSession& session, const Mission* mission, const Ev
 		return;
 	}
 	if (event.kind!=Event::Kind::packet) return;
+	if (event.payload.size()==sizeof(LobbyState))
+	{
+		LobbyState lobby;
+		std::memcpy(&lobby,event.payload.data(),sizeof lobby);
+		if (!welcomed || session.launch || !lobby.setup.Valid() || lobby.level>=std::size(battlefields) ||
+			lobby.difficulty>=std::size(difficulties) || lobby.players>=256 || !(lobby.players&1) ||
+			!(lobby.players&(1u<<session.slot)) || unsigned(std::popcount(lobby.players))>lobby.setup.limit ||
+			lobby.launch>1 || (lobby.launch && std::popcount(lobby.setup.Active(lobby.players))<2))
+			throw std::runtime_error("Invalid LAN lobby");
+		session.setup = lobby.setup;
+		session.level = Battlefield(lobby.level);
+		session.difficulty = Difficulty(lobby.difficulty);
+		connected = lobby.players;
+		session.launch = lobby.launch!=0;
+		return;
+	}
 	if (event.payload.size()%sizeof(Record)) throw std::runtime_error("Invalid LAN packet size");
 	for (std::size_t offset=0;offset<event.payload.size();offset+=sizeof(Record))
 	{
@@ -154,25 +185,17 @@ void Multiplayer::Receive(GameSession& session, const Mission* mission, const Ev
 			if (cmd.action!=Action::Welcome || cmd.arg!=int(protocol) || !item.slot)
 				throw std::runtime_error("Incompatible Conquest host");
 			seed = cmd.selection.words[0];
-			session.coop = cmd.target==1;
+			if (item.tick) throw std::runtime_error("Match already started");
 			session.slot = item.slot;
-			joinTick = item.tick;
 			welcomed = true;
 			continue;
 		}
 		if (cmd.action==Action::Advance)
 		{
 			if (item.tick<through) throw std::runtime_error("Invalid LAN clock");
+			if (!session.launch) throw std::runtime_error("LAN clock before match setup");
 			connected = cmd.selection.words[0];
 			through = item.tick;
-			if (!session.launch)
-			{
-				if (unsigned(cmd.target)>=std::size(difficulties)) throw std::runtime_error("Invalid host difficulty");
-				if (cmd.selection.words[1]>=std::size(battlefields)) throw std::runtime_error("Invalid host battlefield");
-				session.level = Battlefield(cmd.selection.words[1]);
-				session.difficulty = Difficulty(cmd.target);
-				session.launch = cmd.arg!=0;
-			}
 			continue;
 		}
 		if (item.tick<through || (!history.empty() && item.tick<history.back().tick) ||
@@ -192,12 +215,19 @@ void Multiplayer::Poll(GameSession& session, const Mission* mission)
 
 void Multiplayer::Publish(const GameSession& session, unsigned cursorTick)
 {
-	if (!transport) return;
+	if (!transport || Client()) return;
 	for (unsigned i=0;i<peers.size();++i)
 	{
 		auto& peer = peers[i];
 		if (!peer.active) continue;
-		// Pace late joins. Never advance beyond the first unsent command.
+		if (!peer.launched)
+		{
+			Send(*transport,i,LobbyState{session.setup,unsigned(session.level),unsigned(session.difficulty),
+				connected,unsigned(session.launch)});
+			peer.launched = session.launch;
+			continue;
+		}
+		// Never advance beyond the first unsent command.
 		for (int n=0;n<6 && peer.sent<history.size();++n)
 		{
 			const auto batch = std::span(history).subspan(peer.sent,std::min(batchSize,history.size()-peer.sent));
@@ -205,9 +235,19 @@ void Multiplayer::Publish(const GameSession& session, unsigned cursorTick)
 			peer.sent += batch.size();
 		}
 		const auto limit = peer.sent<history.size() ? history[peer.sent].tick : cursorTick;
-		Send(*transport,i,Record{limit,0,{Action::Advance,int(session.launch),int(session.difficulty),connected | (std::uint64_t(session.level)<<32)}});
+		Send(*transport,i,Record{limit,0,{Action::Advance,0,0,connected}});
 	}
 	transport->flush();
+	// No one can join a running game. Once every recipient has queued a
+	// batch on ENet's reliable channel we can retire it on the host.
+	if (started && cursor>=512)
+	{
+		auto sent = cursor;
+		for (const auto& peer : peers) if (peer.active) sent = std::min(sent,peer.sent);
+		history.erase(history.begin(),history.begin()+std::ptrdiff_t(sent));
+		cursor -= sent;
+		for (auto& peer : peers) if (peer.active) peer.sent -= sent;
+	}
 }
 
 // Check simulation state periodically so incompatible physics builds fail
@@ -221,7 +261,9 @@ unsigned Multiplayer::Checksum(const Game& game)
 		add(std::bit_cast<unsigned>(p.x)); add(std::bit_cast<unsigned>(p.y)); add(std::bit_cast<unsigned>(p.z));
 	};
 	const auto mask = [&](UnitMask slots) { for (auto word : slots.words) add(word); };
+	add(m.participants);
 	add(unsigned(m.difficulty));
+	for (auto word : std::bit_cast<std::array<unsigned,27>>(m.setup)) add(word);
 	add(unsigned(game.session.level));
 	for (auto start : game.map.starts) add(start);
 	// Fog is reconstructed during replay, never transmitted per frame.
@@ -462,6 +504,11 @@ void Multiplayer::Step(Game& game)
 	if (!Online()) return;
 	auto& m = game.mission;
 	const auto tick = unsigned(m.ticks);
+	if (Client() && cursor>=512)
+	{
+		history.erase(history.begin(),history.begin()+std::ptrdiff_t(cursor));
+		cursor = 0;
+	}
 	if (!Client())
 	{
 		if (tick%120==0) history.push_back({tick,0,{Action::Check,0,0,Checksum(game)}});
@@ -482,7 +529,12 @@ void Multiplayer::Step(Game& game)
 			if (Client() && Checksum(game)!=cmd.selection.words[0])
 				throw std::runtime_error("LAN simulation mismatch at tick "+std::to_string(tick));
 		}
-		else if (cmd.action==Action::Participants) m.SetParticipants(cmd.selection.words[0]);
+		else if (cmd.action==Action::Participants)
+		{
+			const bool direct = !m.Strategic();
+			m.SetParticipants(cmd.selection.words[0]);
+			if (direct && m.Strategic()) game.SyncControl();
+		}
 		else if (item.slot==m.localSlot) game.Execute(item.slot,cmd);
 		else
 		{

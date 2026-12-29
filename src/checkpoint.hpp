@@ -1,4 +1,5 @@
 #pragma once
+#include "setup.hpp"
 
 #include "multiplayer.hpp"
 
@@ -53,6 +54,7 @@ struct Checkpoint
 		UnitMask selected;
 		std::array<unsigned,4> savedGroups{};
 		std::array<std::uint16_t,4*UnitMask::capacity> groups{};
+		MatchSetup setup;
 	};
 	Header info;
 	std::vector<SoloEvent> events;
