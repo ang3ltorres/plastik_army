@@ -26,10 +26,13 @@ set(input_sources
     src/input/debug.cpp
     src/input/events.cpp
     src/input/keys.cpp
-    src/input/pointer.cpp
     src/input/picking.cpp
+    src/input/pointer.cpp
     src/input/selection.cpp
+    src/input/select_pointer.cpp
+    src/input/targets.cpp
     src/input/touch.cpp
+    src/input/tray.cpp
 )
 set(hud_sources
     src/hud/construction.cpp

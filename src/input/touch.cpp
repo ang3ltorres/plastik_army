@@ -1,4 +1,4 @@
-#include "../game.hpp"
+#include "pointer.hpp"
 
 #include <SDL3/SDL.h>
 
@@ -93,20 +93,12 @@ static void Controls(Game& g, auto button)
 	}
 }
 
-// Reuse the same selection, placement and role checks as mouse commands.
-static void Pointer(Game& g, Vec2 p, bool down, bool right = false, int clicks = 1)
+// Finger positions are already in logical HUD space. Share picking and
+// dispatch with the mouse without converting through a window-sized event.
+static void Pointer(Game& g, Vec2 p, bool down, bool right = false, unsigned clicks = 1)
 {
-	int w,h;
-	if (!SDL_GetWindowSize(g.window,&w,&h)) return;
-	SDL_Event event{};
-	auto& b = event.button;
-	b.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
-	b.button = right ? SDL_BUTTON_RIGHT : SDL_BUTTON_LEFT;
-	b.clicks = Uint8(clicks);
-	b.down = down;
-	b.x = p.x*float(w)/g.Width();
-	b.y = p.y*float(h)/640;
-	g.MissionEvent(event);
+	const Uint8 button = right ? SDL_BUTTON_RIGHT : SDL_BUTTON_LEFT;
+	CommandPointer{g,p,button,down,clicks,SDL_GetModState()}.Handle();
 }
 
 static void Press(Game& g, TouchControls::Finger& finger, TouchAction action)
