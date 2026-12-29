@@ -1759,3 +1759,9 @@ Increased the medical and ammo tent radii from 11 m to 12 m. A shared gameplay v
 Both tents served troops at 11.5 and 12 m and excluded them at 12.01 m. Inspected the rendered circles and supply hint. All 216 gameplay cases passed, along with 15 focused checks against the optimized Linux executable's objects.
 
 The new coverage changed the outcome of the Hill LAN scenario. With default resources the match ended on tick 26,713. Two trucks had been dispatched to the new outpost and had yet to unload. The Hill logistics test now grants the cost of one depot at setup, 2,500 PLASTIK total per team. Kept the normal game settings and all delivery, response, victory and conservation assertions. The two peers agreed on 10,405 forward PLASTIK on Hill and 3,450 on Hose.
+
+## 2026-12-29 — Driving and flight release verification
+
+All five ENet loopback drills and transfer of a LAN save back to solo passed on the final rules. The browser deployed all ten maps, restored a save and exchanged host and guest commands. Compared every staged file against the 152 tracked runtime assets and ten generated previews. Both Linux builds, WebAssembly and both APKs had matching asset contents. Git LFS verified the local objects.
+
+The signed release contains arm64-v8a and x86_64. APK v2 and v3 signatures and 16 KiB alignment passed. Android 13 software emulation covered startup, pause, resume, selection, possession, disconnect and simultaneous touch input for steering with nitro and banking while climbing. The physical phone was left untouched. The signed APK and a 13.7 second muted video of the ramp, the white rim and a banked flight were saved in Downloads. The preceding APK remains in `build/drive/before-release.apk`.
