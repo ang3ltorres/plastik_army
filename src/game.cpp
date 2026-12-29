@@ -73,21 +73,6 @@ void Game::LoadAudio(simplegl::AudioEngine& audio)
 	music = audio.load_sound((session.assets.music + "attack.flac").c_str(), {.streaming = true, .looping = true});
 }
 
-void Game::Run()
-{
-	while (Update())
-	{
-		Draw();
-		if (!multiplayer.Online() && mission.phase!=Mission::Phase::Live)
-		{
-			// SDL leaves the event queued for PollEvents. Time spent
-			// waiting must never become a burst of ticks on resume.
-			if (!SDL_WaitEvent(nullptr)) SDL_Delay(16);
-			frame_start = 0;
-		}
-	}
-}
-
 bool Game::IsAiming() const
 {
 	const auto& player = mission.Local();

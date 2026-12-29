@@ -89,6 +89,13 @@ add_executable(plastik_army
 target_link_libraries(plastik_army PRIVATE simplegl::three_d simplegl::audio simplegl::text simplegl::network simplegl::compression)
 plastik_army_configure(plastik_army)
 
+if(EMSCRIPTEN)
+    target_sources(plastik_army PRIVATE src/platform/browser.cpp)
+    set_target_properties(plastik_army PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/web")
+else()
+    target_sources(plastik_army PRIVATE src/platform/linux.cpp)
+endif()
+
 # Spend code size only on frequently sampled simulation and rendering loops.
 set_property(SOURCE
     src/ai.cpp src/mission.cpp src/navigation.cpp src/driving.cpp src/traffic.cpp src/weapon.cpp
@@ -104,7 +111,7 @@ set_property(SOURCE src/vision.cpp APPEND PROPERTY COMPILE_OPTIONS
 set(PLASTIK_ASSET_DIR "${CMAKE_CURRENT_SOURCE_DIR}/assets" CACHE PATH
     "Directory containing the runtime models, maps, fonts and audio")
 if(NOT IS_DIRECTORY "${PLASTIK_ASSET_DIR}")
-    if(NOT PLASTIK_ASSET_DIR STREQUAL "${CMAKE_CURRENT_SOURCE_DIR}/assets")
+    if(EMSCRIPTEN OR NOT PLASTIK_ASSET_DIR STREQUAL "${CMAKE_CURRENT_SOURCE_DIR}/assets")
         message(FATAL_ERROR "Missing PLASTIK_ASSET_DIR: ${PLASTIK_ASSET_DIR}")
     endif()
     message(STATUS "Source-only build. Configure with PLASTIK_ASSET_DIR to stage playable content.")
@@ -246,3 +253,10 @@ foreach(field range ${multiplayer_maps})
 endforeach()
 add_custom_target(plastik_army_assets DEPENDS ${staged_assets})
 add_dependencies(plastik_army plastik_army_assets)
+
+if(EMSCRIPTEN)
+    include(cmake/Web.cmake)
+else()
+    simplegl_add_wasm_target("-DSIMPLEGL_SOURCE_DIR=${SIMPLEGL_SOURCE_DIR}"
+                            "-DPLASTIK_ASSET_DIR=${PLASTIK_ASSET_DIR}")
+endif()

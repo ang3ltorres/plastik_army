@@ -3,6 +3,7 @@
 
 #include <SDL3/SDL.h>
 #include <bit>
+#include <type_traits>
 #include <cstdio>
 #include <filesystem>
 #include <algorithm>

@@ -76,7 +76,7 @@ void Game::ApplyEdit(const SandboxEdit& edit)
 	rotation = 0;
 }
 
-// Same-build Linux saves use the same padding-free command representation
+// Same-build saves use the same padding-free command representation
 // as LAN. The file check catches accidental damage before any input runs.
 // The independent simulation check catches a mismatched world after replay.
 static unsigned Hash(std::span<const std::byte> bytes, unsigned sum = 2166136261u)

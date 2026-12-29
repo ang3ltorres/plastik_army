@@ -54,7 +54,7 @@ struct GameSession
 	void ResetLobby(bool rematch = false);
 	void Show(Page next);
 	bool Choose();
-	bool Menu();
+	bool MenuFrame();
 	bool MenuEvent(const SDL_Event& event);
 	void DrawMenu(std::optional<unsigned> loaded = {});
 
@@ -69,7 +69,7 @@ struct GameSession
 	simplegl::Texture backdrop, sockets, lamps;
 	std::array<simplegl::Texture,3> medals;
 	unsigned slot{};
-	bool launch{}, training{};
+	bool launch{}, training{}, redraw = true;
 	VolumeSettings volume;
 	Team startingTeam = Team::Green; // Solo choice. LAN seats use setup.teams.
 	Battlefield level = Battlefield::Hill;
@@ -88,7 +88,6 @@ class Game
 {
 public:
 	explicit Game(GameSession& session);
-	void Run();
 	void OpenPause();
 	void PauseEvent(const SDL_Event& event);
 	void DrawPause();
@@ -118,6 +117,8 @@ public:
 	simplegl::Vec3 advancePoint{};
 	int advanceUntil{};
 	bool Start(unsigned seed);
+	bool PollLoading();
+	Uint64 loadDeadline{};
 	bool Replaying() const { return restoring; }
 	bool restoring{};
 	UnitMask Selection() const;

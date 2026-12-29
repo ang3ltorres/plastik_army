@@ -1,0 +1,78 @@
+// CMake supplies paths from the same allowlist as the native asset staging.
+(() => {
+    const menu = '@web_menu@'.split(';');
+    const models = '@web_models@'.split(';');
+    const audio = '@web_audio@'.split(';');
+    const root = '/assets/';
+    const progress = Module['progress'];
+
+    async function fetchFiles(files, label) {
+        const pending = files.filter(file => !FS.analyzePath(root + file).exists);
+        const total = pending.length;
+        let done = 0;
+        async function worker() {
+            while (pending.length) {
+                const file = pending.shift();
+                const response = await fetch('assets/' + file);
+                if (!response.ok) throw new Error(file + ' HTTP ' + response.status);
+                const bytes = new Uint8Array(await response.arrayBuffer());
+                if (bytes.length < 256 && new TextDecoder().decode(bytes).startsWith('version https://git-lfs'))
+                    throw new Error('Missing Git LFS content for ' + file);
+                FS.writeFile(root + file, bytes, {canOwn:true});
+                progress(label, ++done / total);
+            }
+        }
+        // Limit concurrent downloads. Drain outstanding requests before retry.
+        const workers = Array.from({length: Math.min(6, total)}, worker);
+        const results = await Promise.allSettled(workers);
+        const failure = results.find(result => result.status === 'rejected');
+        if (failure) throw failure.reason;
+    }
+
+    async function restoreSaves() {
+        FS.mkdir('/libsdl');
+        FS.mount(IDBFS, {autoPersist:true}, '/libsdl');
+        await new Promise((resolve, reject) => FS.syncfs(true, error => error ? reject(error) : resolve()));
+    }
+
+    Module['preRun'] = [() => {
+        addRunDependency('lobby');
+        for (const dir of ['menu','fonts','maps','models','sound','music'])
+            FS.mkdirTree(root + dir);
+        Promise.all([restoreSaves(), fetchFiles(menu, 'Preparing the briefing…')]).then(() => {
+            progress('', 1);
+            Module['canvas'].focus();
+            removeRunDependency('lobby');
+        }).catch(error => {
+            console.error(error);
+            Module['showExit']('Could not load menu files or local saves. Check site storage and retry.');
+        });
+    }];
+
+    let current = '', loading = false, failed = false;
+    const mapFiles = name => ['maps/' + name + '.glb', 'maps/' + name + '.txt'];
+    // Poll from the application loop. Keep shared files across rematches,
+    // but release the old terrain as soon as its world has been destroyed.
+    Module['prepareMap'] = (name, muted) => {
+        if (loading) return 0;
+        if (failed) { failed = false; return -1; }
+        if (name === current) return 1;
+        if (current) {
+            for (const file of mapFiles(current)) FS.unlink(root + file);
+            current = '';
+        }
+        loading = true;
+        const files = [...mapFiles(name), ...models];
+        if (!muted) files.push(...audio);
+        fetchFiles(files, 'Deploying forces…').then(() => {
+            current = name;
+        }).catch(error => {
+            console.error(error);
+            failed = true;
+        }).finally(() => {
+            progress('', 1);
+            loading = false;
+        });
+        return 0;
+    };
+})();

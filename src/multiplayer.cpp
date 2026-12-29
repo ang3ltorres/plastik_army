@@ -14,8 +14,8 @@
 using Event = simplegl::NetworkEvent;
 static constexpr unsigned maxTick = std::numeric_limits<int>::max()-60*60;
 
-// Same-build Linux LAN. Fixed-width, padding-free records, never pointers,
-// bools or serialized game objects. One ENet channel preserves total order.
+// Same-build peers exchange fixed-width, padding-free records. Both
+// transports preserve the order of reliable commands on each connection.
 static_assert(std::endian::native==std::endian::little);
 static_assert(sizeof(Command)==36 && sizeof(Record)==44 && std::is_trivially_copyable_v<Record>);
 static constexpr auto batchSize = simplegl::NetworkHost::max_payload/sizeof(Record);
@@ -72,14 +72,19 @@ bool Game::Start(unsigned seed)
 	// The roster is sealed. Give the invited clients time to load the map.
 	multiplayer.loading = multiplayer.connected & ~1u;
 	multiplayer.Publish(session);
-	const auto deadline = SDL_GetTicks()+(session.Rehosting() ? 45000 : 15000);
-	while (multiplayer.loading && SDL_GetTicks()<deadline)
+	loadDeadline = SDL_GetTicks()+(session.Rehosting() ? 45000 : 15000);
+	return PollLoading();
+}
+
+bool Game::PollLoading()
+{
+	if (multiplayer.loading && SDL_GetTicks()<loadDeadline)
 	{
 		multiplayer.Poll(session,&mission);
 		SDL_Event event;
 		while (renderer.poll_event(event))
 			if (!session.MenuEvent(event)) return false;
-		if (multiplayer.loading) SDL_Delay(5);
+		if (multiplayer.loading) return true;
 	}
 	// A timed-out participant must not begin partway through a transfer.
 	for (unsigned peer=0;peer<multiplayer.peers.size();++peer)

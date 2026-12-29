@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <random>
 #include <numeric>
+#include <numbers>
 #include <stdexcept>
 #include <utility>
 

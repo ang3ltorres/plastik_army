@@ -1,12 +1,10 @@
 #include "game.hpp"
+#include "platform.hpp"
 
 #include <SDL3/SDL.h>
 
 #include <algorithm>
 #include <bit>
-#include <arpa/inet.h>
-#include <ifaddrs.h>
-#include <net/if.h>
 #include <span>
 #include <cmath>
 #include <cstdio>
@@ -64,6 +62,7 @@ void GameSession::Show(Page next)
 	if (next!=Page::Briefing) previews = {};
 	mapPicker = -1;
 	page = next;
+	redraw = true;
 	// The debug profile never supplies or overwrites a network save.
 	if (next==Page::Network && save.debug) save = SaveSlot(false);
 	if (next==Page::Main && debugProfile!=save.debug) save = SaveSlot(debugProfile);
@@ -112,22 +111,23 @@ bool GameSession::Choose()
 		Show(choice==0 ? Page::Briefing : Page::Network);
 		return true;
 	}
-	if (page==Page::Network && (choice==1 || choice==2))
+	const bool join = page==Page::Network && choice==1;
+	if ((page==Page::Network && choice==2) || (page==Page::Join && choice==1))
 	{
-		Show(choice==1 ? Page::Join : Page::Main);
+		Show(page==Page::Network ? Page::Main : Page::Network);
 		return true;
 	}
+	if (join && platform::needsAddress)
+	{
+		Show(Page::Join);
+		return true;
+	}
+
 	MultiplayerOptions options;
 	options.port = std::uint16_t(port);
-	if (page==Page::Join)
+	if (join || page==Page::Join)
 	{
-		if (choice==1)
-		{
-			Show(Page::Network);
-			return true;
-		}
-		in_addr ip{};
-		if (inet_pton(AF_INET,address.c_str(),&ip)!=1)
+		if (!platform::ValidAddress(address))
 		{
 			error = "Enter a valid IPv4 address";
 			return true;
@@ -148,7 +148,7 @@ bool GameSession::Choose()
 	}
 	catch (const std::exception&)
 	{
-		error = page==Page::Join ? "Connection failed" : "Cannot open port "+std::to_string(port);
+		error = options.mode==Multiplayer::Mode::Join ? "Connection failed" : "Cannot open "+platform::Endpoint(port);
 	}
 	return true;
 }
@@ -451,22 +451,6 @@ bool GameSession::MenuEvent(const SDL_Event& event)
 	return true;
 }
 
-static std::string HostAddress()
-{
-	ifaddrs* list = nullptr;
-	if (getifaddrs(&list)!=0) return "LAN";
-	std::string result = "LAN";
-	for (auto* it=list;it;it=it->ifa_next)
-	{
-		if (!it->ifa_addr || it->ifa_addr->sa_family!=AF_INET || (it->ifa_flags&IFF_LOOPBACK) ||
-			!(it->ifa_flags&IFF_UP)) continue;
-		result = inet_ntoa(reinterpret_cast<sockaddr_in*>(it->ifa_addr)->sin_addr);
-		break;
-	}
-	freeifaddrs(list);
-	return result;
-}
-
 void GameSession::DrawMenu(std::optional<unsigned> loaded)
 {
 	constexpr Color ink{26,30,20}, paper{255,247,215}, lime{193,227,104}, gold{255,206,92};
@@ -576,7 +560,7 @@ void GameSession::DrawMenu(std::optional<unsigned> loaded)
 		if (page==Page::Network)
 		{
 			plate(-135,410,270,42);
-			text(label,0,419,"<   UDP port "+std::to_string(port)+"   >",gold);
+			text(label,0,419,"<   "+platform::Endpoint(port)+"   >",gold);
 		}
 		if (!error.empty()) text(label,0,519,error,gold);
 		else if (page==Page::Main && save.description.empty())
@@ -625,8 +609,8 @@ void GameSession::DrawMenu(std::optional<unsigned> loaded)
 		return;
 	}
 	text(heading,-310,18,saved ? "Resume LAN" : lan ? "LAN Conquest" : "Singleplayer",gold);
-	text(label,145,24,lan ? host ? "Host   /   "+HostAddress()+"   /   UDP "+std::to_string(port) :
-		"Joined   /   "+address+"   /   Seat "+std::to_string(slot+1) : "Conquest   /   Destroy every enemy HQ",paper);
+	text(label,145,24,lan ? host ? "Host   /   "+platform::Host(port) :
+		"Joined   /   "+(address.empty() ? platform::Endpoint(port) : address)+"   /   Seat "+std::to_string(slot+1) : "Conquest   /   Destroy every enemy HQ",paper);
 	plate(-447,60,272,257);
 	renderer.draw(previews[unsigned(level)],{mid-418*s,top+64*s,215*s,215*s});
 	// All pads are shown. Random assignments stay hidden until deployment.
@@ -792,11 +776,10 @@ void GameSession::DrawMenu(std::optional<unsigned> loaded)
 }
 
 
-bool GameSession::Menu()
+bool GameSession::MenuFrame()
 {
 	if (save.pending && !multiplayer.Online()) launch = true;
-	bool redraw = true;
-	while (!launch)
+	if (!launch)
 	{
 		const auto previous = level;
 		const auto before = setup;
@@ -816,7 +799,7 @@ bool GameSession::Menu()
 		if (multiplayer.hostLeft || (joinDeadline && (!multiplayer.welcomed || multiplayer.receiving) && SDL_GetTicks()>=joinDeadline))
 		{
 			ResetLobby();
-			Show(Page::Join);
+			Show(platform::needsAddress ? Page::Join : Page::Network);
 			error = "Host unavailable, full or already playing";
 			redraw = true;
 		}
@@ -830,20 +813,16 @@ bool GameSession::Menu()
 				event.type==SDL_EVENT_MOUSE_BUTTON_DOWN || event.type==SDL_EVENT_KEY_DOWN ||
 				event.type==SDL_EVENT_TEXT_INPUT) redraw = true;
 		}
-		if (save.pending && !multiplayer.Online()) break;
+		if (save.pending && !multiplayer.Online()) launch = true;
 		// Notify peers before disk I/O so they can load concurrently.
-		if (redraw || launch || setup!=before || level!=previous || difficulty!=setting ||
+		else if (redraw || launch || setup!=before || level!=previous || difficulty!=setting ||
 			players!=multiplayer.connected || welcomed!=multiplayer.welcomed)
 		{
 			multiplayer.Publish(*this);
 			DrawMenu();
 			redraw = false;
 		}
-		if (!launch)
-		{
-			// LAN keeps servicing peers while a host chooses a map.
-			if (multiplayer.Online() || !SDL_WaitEvent(nullptr)) SDL_Delay(12);
-		}
+		if (!launch) return true;
 	}
 	if (save.pending && !multiplayer.Online())
 	{

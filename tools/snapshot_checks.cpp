@@ -101,7 +101,7 @@ static void ExerciseBrowser(GameSession& session)
 		assert(unsigned(session.startingTeam)==side);
 	}
 	menu(Click(session,250,588));
-	assert(session.launch && session.Menu());
+	assert(session.launch && session.MenuFrame());
 	{
 		Game game(session);
 		assert(game.Start(733));
@@ -136,7 +136,7 @@ static void ExerciseBrowser(GameSession& session)
 		assert(game.disconnect && session.save.pending && !browser.Visible());
 	}
 	session.ResetLobby();
-	assert(session.Menu());
+	assert(session.MenuFrame());
 	{
 		Game game(session);
 		assert(game.Start(session.multiplayer.seed) && game.Restore());

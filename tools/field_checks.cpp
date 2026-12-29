@@ -1544,7 +1544,7 @@ static void Results(Game& game)
 	session.volume = {65,40};
 	session.ResetLobby(game.restart);
 	assert(session.volume.sfx==65 && session.volume.music==0);
-	assert(session.launch && session.Menu() && session.level==map && session.difficulty==setting &&
+	assert(session.launch && session.MenuFrame() && session.level==map && session.difficulty==setting &&
 		session.startingTeam==team && !session.multiplayer.started);
 }
 
@@ -1835,7 +1835,7 @@ static void QueuedConstructionSave()
 	assert(game->Load());
 	game.reset();
 	lobby.ResetLobby();
-	assert(lobby.Menu());
+	assert(lobby.MenuFrame());
 	game = std::make_unique<Game>(lobby);
 	assert(game->Start(lobby.multiplayer.seed) && game->Restore());
 	assert(game->mission.ticks==change && game->mission.Builder(0)->work==second);
@@ -2048,7 +2048,7 @@ bool SaveCheck(std::string_view name)
 		Press(game,SDL_SCANCODE_F10);
 		assert(game.disconnect && slot.pending);
 		lobby.ResetLobby();
-		assert(lobby.Menu() && lobby.multiplayer.seed==100 && lobby.difficulty==Difficulty::Hard);
+		assert(lobby.MenuFrame() && lobby.multiplayer.seed==100 && lobby.difficulty==Difficulty::Hard);
 	}
 
 	{
@@ -2058,7 +2058,7 @@ bool SaveCheck(std::string_view name)
 		key.type = SDL_EVENT_KEY_DOWN;
 		key.key.scancode = SDL_SCANCODE_F10;
 		assert(lobby.MenuEvent(key) && lobby.save.pending);
-		assert(lobby.Menu() && lobby.multiplayer.seed==100 && lobby.difficulty==Difficulty::Hard);
+		assert(lobby.MenuFrame() && lobby.multiplayer.seed==100 && lobby.difficulty==Difficulty::Hard);
 		Game game(lobby);
 		auto& m = game.mission;
 		assert(lobby.startingTeam==(sandbox ? Team::Tan : start) && m.Local().team==lobby.startingTeam);
@@ -2092,7 +2092,7 @@ bool SaveCheck(std::string_view name)
 		assert(game.pauseOpen && game.Save());
 		assert(lobby.save.Read() && lobby.save.Snapshot());
 		lobby.ResetLobby();
-		assert(lobby.Menu());
+		assert(lobby.MenuFrame());
 		{
 			auto next = std::make_unique<Game>(lobby);
 			assert(next->Start(100) && next->Restore() && next->factories.size()==1);

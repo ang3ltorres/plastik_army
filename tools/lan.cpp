@@ -519,7 +519,7 @@ int main(int argc,char** argv)
 			std::puts("Late join refused before Welcome");
 			return 0;
 		}
-		assert(session.Menu());
+		while (!session.launch) { assert(session.MenuFrame()); SDL_Delay(5); }
 		assert(session.level==level);
 	}
 	else
@@ -559,6 +559,7 @@ int main(int argc,char** argv)
 	assert(!session.training);
 	assert(!game.Save() && !game.Load() && !session.save.pending);
 	assert(game.Start(lan.seed));
+	while (lan.loading) { assert(game.PollLoading()); SDL_Delay(5); }
 	auto& m = game.mission;
 	// Fill a remote player's roster on every peer. A real LAN order must
 	// survive each word boundary, including slot 127, without selecting

@@ -38,7 +38,7 @@ static void WriteBattle()
 static void ResumeSolo()
 {
 	GameSession s({},true);
-	assert(s.LoadCheckpoint(2) && s.Menu());
+	assert(s.LoadCheckpoint(2) && s.MenuFrame());
 	Game game(s);
 	assert(game.Start(s.multiplayer.seed) && game.Restore());
 	auto& m = game.mission;
@@ -134,7 +134,11 @@ static void Play(unsigned count, bool again, unsigned port)
 	options.port = std::uint16_t(port);
 	GameSession s(options,true);
 	auto& lan = s.multiplayer;
-	if (lan.Client()) assert(!s.save.Get(1) && !s.save.Get(0) && s.Menu());
+	if (lan.Client())
+	{
+		assert(!s.save.Get(1) && !s.save.Get(0));
+		while (!s.launch) { assert(s.MenuFrame()); SDL_Delay(5); }
+	}
 	else SetUp(s,count,again);
 	assert(s.launch && s.Rehosting() && !lan.receiving && s.save.pending->Verified());
 	const auto info = s.save.pending->info;
@@ -143,6 +147,7 @@ static void Play(unsigned count, bool again, unsigned port)
 	assert(s.setup.colors[7]==8 && s.setup.bots[4]==3);
 	Game game(s);
 	assert(game.Start(lan.seed));
+	while (lan.loading) { assert(game.PollLoading()); SDL_Delay(5); }
 	auto& m = game.mission;
 	assert(!s.save.pending && m.ticks==start && m.phase==Mission::Phase::Live);
 	assert(m.participants==(1u<<count)-1 && m.pilots.size()==8);
