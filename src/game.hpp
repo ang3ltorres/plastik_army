@@ -12,7 +12,7 @@
 #include "mission.hpp"
 #include "production.hpp"
 #include "sfx.hpp"
-#include "touch.hpp"
+#include "input/touch.hpp"
 #include "multiplayer.hpp"
 
 #include <simplegl/audio.hpp>

@@ -21,6 +21,14 @@ if(ANDROID)
 else()
     add_executable(plastik_army)
 endif()
+set(input_sources
+    src/input/actions.cpp
+    src/input/debug.cpp
+    src/input/events.cpp
+    src/input/picking.cpp
+    src/input/selection.cpp
+    src/input/touch.cpp
+)
 set(hud_sources
     src/hud/construction.cpp
     src/hud/direct.cpp
@@ -35,7 +43,7 @@ set(hud_sources
 target_sources(plastik_army PRIVATE
     src/main.cpp
     src/game.cpp
-    src/touch.cpp
+    ${input_sources}
     src/checkpoint.cpp
     src/save/journal.cpp
     src/save/browser.cpp
@@ -85,7 +93,7 @@ target_sources(plastik_army PRIVATE
     src/passage.cpp
     src/camera.cpp
     src/grid.cpp
-    src/command.cpp
+    src/mission_step.cpp
     src/control_groups.cpp
     src/field_orders.cpp
     src/orders.cpp
@@ -128,7 +136,7 @@ endif()
 set_property(SOURCE
     src/ai.cpp src/mission.cpp src/navigation.cpp src/driving.cpp src/traffic.cpp src/weapon.cpp
     src/armymen.cpp src/vehicle.cpp src/world.cpp src/walls.cpp
-    src/camera.cpp src/command.cpp src/control_groups.cpp src/formation.cpp ${hud_sources}
+    src/camera.cpp src/mission_step.cpp ${input_sources} src/control_groups.cpp src/formation.cpp ${hud_sources}
     APPEND PROPERTY COMPILE_OPTIONS $<$<CONFIG:Release>:-O2> $<$<CONFIG:Debug>:-Og>)
 # Vectorize the two short image filters used to soften fog boundaries.
 set_property(SOURCE src/vision.cpp APPEND PROPERTY COMPILE_OPTIONS

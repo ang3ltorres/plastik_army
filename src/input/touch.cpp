@@ -1,4 +1,4 @@
-#include "game.hpp"
+#include "../game.hpp"
 
 #include <SDL3/SDL.h>
 
