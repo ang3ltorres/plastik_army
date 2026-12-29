@@ -139,6 +139,7 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | boarding | Approach an empty jeep from ten cells with an AI commander active. Check distance, rank, control, occupancy, allegiance, remote vehicles and aircraft |
 | clinic | Check infantry health and vehicle armor on ticks 179, 180, 359 and 360 |
 | lanmotion | Drive a second-seat soldier with pairs of confirmed ticks at 30 Hz. Change frame rates from 120 to 30 to 60 to 120 Hz. Check walking speed, the last confirmed pose during a stall, recovery and the catch-up cap. |
+| roles | Render the soldier picker, reject unauthorized orders, transfer infantry and defenses, check the nearest death handoff, fallen rank and salvage, vehicle loss and waiting for an available unit |
 | speed | All seven F6 speeds over 60 input frames each, pausing between ticks, shortcut limits, possession, HUD rendering, normal mode and the host and join restrictions |
 | crew, shop, manual, sights, defenses, arsenal | Deployment, boarding, sight alignment, automatic and manual defenses, weapons and flight |
 | savequeue | Train a bulldozer, save as work shifts from barracks to tower, reload and compare the finished tower, completion time, resource totals and mission checksum |
@@ -305,7 +306,7 @@ Launch two copies with `./build/plastik_army --mute` using matching builds and a
 1. Choose Create LAN game on the host. Set the limit to two. Check that a third process is refused.
 2. Choose Join LAN game on the client. Enter the host’s LAN IPv4 address or 127.0.0.1 on the same PC. Select Connect.
 3. Assign both seats to one army. Transfer command by clicking its role. Verify both screens agree on the slots, bot levels, starts, colors and resources. Start from the host.
-4. Verify Tab is locked on both seats. Leave from the client and check that the host regains both controls. Try to join mid-match and confirm rejection. Escape opens the pause panel while other players continue.
+4. Press Tab on the soldier, select a friendly unit and press Tab again. Check that right-click movement, training and deletion are unavailable. Have the commander double-click the same unit. Verify the soldier returns to RTS and can pick another unit. Kill that soldier’s unit and check the flight to the closest available friendly unit. Leave from the client and check that the host retains both controls. Try to join mid-match and confirm rejection. Escape opens the pause panel while other players continue.
 5. Test an invalid address, an unused port and an occupied host port. Each should allow another attempt. Test Exit from the home and pause menus.
 
 ```sh
@@ -318,7 +319,7 @@ PLASTIK_TEST_RANGE=1 SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_lan.py
 
 The Test Range LAN exercise also fills a remote commander’s roster and issues an order across slots 31, 32, 63, 64, 95, 96 and 127. Every peer checks the affected slots and untouched neighbors. A second remote commander trains a dozer and builds a radar. Each peer verifies one completed radar and its matching team sight source. The same commander deploys thumbtacks and connects two wire posts. Gray cancels a magnifying glass, launches a drop, lands all five Paratroopers and spends exactly 200 energy.
 
-The default test runs four solo commanders through 9,901 ticks of construction, production, possession, doors and elimination. CREW runs eight processes on one team with two distinct bots and one disabled army. The remote commander trains a dozer. Soldiers try forbidden commands, board a four-seat helicopter, fire and change seats. At tick 900 the commander leaves and the host inherits command. Use matching protocol `0x434e515d`.
+The default test runs four solo commanders through 9,901 ticks of construction, production, possession, doors and elimination. CREW runs eight processes on one team with two distinct bots and one disabled army. The remote commander trains a dozer. Soldiers try forbidden commands, choose new bodies, board a four-seat helicopter, fire and change seats. The commander takes over infantry and the helicopter driver. A later casualty must transfer to the nearby reinforcement on every peer. At tick 900 the commander leaves and the host inherits command. Use matching protocol `0x434e515e`.
 
 The Test Range check runs four peers for 3,601 ticks with shuffled starts. A remote commander possesses Tan’s captain, taps V, uses the held button, then returns to command. Each peer checks the four points of damage to Green’s captain. It verifies that commands reach the right army beyond the old boundary and that every truck delivers.
 

@@ -1359,3 +1359,9 @@ Reproduced with two muted processes on loopback under Xvfb and JWM. The commande
 Measured mean absolute per-frame deviation from 2.4 m/s over steady W samples using the interpolated camera position and frame-start timestamps. At 29.3 FPS in software fullscreen, error fell from 41.12% to 0.30%. A repeat gave 0.01% at 27.9 FPS. Windowed stationary samples during the walk fell from 46 of 156 to 0 of 150 and 0 of 147. The two fullscreen runs averaged 1.16 and 1.02 physics ticks of presentation delay after the newest received pose. These are camera timing measurements on one PC.
 
 Passed lanmotion, speed, core, crew, camera and controls in Debug. All five Release loopback exercises passed including eight players and both complete AI matches. No simplegl changes.
+
+## 2026-12-28 — Shared army possession
+
+Enabled commander possession and takeover of controlled units and defenses. A soldier can browse the RTS map without issuing orders. Only death triggers automatic selection of the closest available unit. If none is free, the search resumes when one becomes available. Kept the fallen body’s rank and salvage across a same-tick handoff. Camera travel now scales with distance and tracks the new target from the last view. Protocol `0x434e515e` includes control assignments and pending deaths in LAN checksums.
+
+Both GCC builds passed. Ran the muted roles, camera, controls, lanmotion, crew, core, signals, tower, savegame and conservation cases. Inspected software-rendered frames of the picker, the handoff and the new unit. All five Release loopback exercises passed, including eight seats sharing one army, helicopter takeover, promotion, casualty replacement and complete Hill and Hose matches. No physical second PC was used.
