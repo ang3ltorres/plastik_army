@@ -233,7 +233,11 @@ void Mission::Release(Player& player, bool replacing)
 		unit.Park();
 		if (!replacing && member.tank->armor) member.tank->ArrangeCrew();
 		if (member.tank->Collector() && unit.facility<0) member.tank->haul = {.returning=member.tank->cargo==Tank::capacity};
-		if (!member.Passenger()) member.tank->patrol.target = point;
+		if (!member.Passenger())
+		{
+			member.tank->patrol.target = point;
+			if (!replacing && !member.tank->drive.flying) member.tank->drive.Stop();
+		}
 	}
 	else unit.parked = false;
 	// Possession can end between navigation cells. Never move a unit just

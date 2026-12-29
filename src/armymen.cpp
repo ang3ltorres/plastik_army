@@ -584,6 +584,36 @@ simplegl::Vec3 Player::Forward() const
 	return {sim::sin(yaw), 0, -sim::cos(yaw)};
 }
 
+static constexpr unsigned sidewaysShift = 10, forwardShift = 17, axisMask = 127;
+
+unsigned Player::Stick(float right, float forward)
+{
+	const auto axis = [](float value, Button positive, Button negative, unsigned shift) {
+		const auto strength = unsigned(std::min(std::abs(value),1.f)*axisMask+.5f);
+		if (!strength) return 0u;
+		// Full stick is exactly the same command as a keyboard press.
+		return (value>0 ? positive : negative) | (strength==axisMask ? 0u : strength<<shift);
+	};
+	return axis(right,Right,Left,sidewaysShift) | axis(forward,ForwardKey,Back,forwardShift);
+}
+
+simplegl::Vec2 Player::Movement(unsigned buttons)
+{
+	const auto axis = [buttons](Button positive, Button negative, unsigned shift) {
+		const auto strength = (buttons>>shift)&axisMask;
+		const float sign = float(bool(buttons&positive))-float(bool(buttons&negative));
+		return strength ? sign*float(strength)/axisMask : sign;
+	};
+	return {axis(Right,Left,sidewaysShift),axis(ForwardKey,Back,forwardShift)};
+}
+
+bool Player::ValidButtons(unsigned buttons)
+{
+	return buttons>>(forwardShift+7)==0 &&
+		(!((buttons>>sidewaysShift)&axisMask) || (buttons&(Right|Left))) &&
+		(!((buttons>>forwardShift)&axisMask) || (buttons&(ForwardKey|Back)));
+}
+
 void Player::Move(float advance, float strafe, bool running)
 {
 	const auto stance = StanceFor(motion);
@@ -596,13 +626,13 @@ void Player::Move(float advance, float strafe, bool running)
 		return;
 	}
 
-	// Keep movement horizontal and normalize diagonal input.
+	// Limit diagonals without amplifying a partial thumbstick deflection.
 	const auto forward = Forward();
 	const simplegl::Vec3 right{-forward.z, 0, forward.x};
 	const auto direction = forward * advance + right * strafe;
 	const float length_squared = simplegl::dot(direction, direction);
 	const float speed = StanceFor(motion).move_speed * (motion==Motion::Running ? pace : 1.f);
-	walk_velocity = length_squared > 0 ? direction * (speed / std::sqrt(length_squared)) : simplegl::Vec3{};
+	walk_velocity = direction * (speed / std::sqrt(std::max(1.f,length_squared)));
 }
 
 void ArmyMen::ToggleStance(Motion stance)

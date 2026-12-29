@@ -44,6 +44,8 @@ to look. Sliding on **Fire** lets you track a moving target while firing.
 **Aim** toggles sights. Android Back opens the pause panel. In LAN the
 battle continues while the panel is open.
 
+A short drag walks. A longer drag smoothly accelerates to a run. The pad follows a thumb that goes beyond its edge. In a vehicle the same pad sets steering and throttle independently. Hold **Nitro** to accelerate a ground vehicle and drag on the button to look around. Pull back to brake. A gunner cannot engage the driver’s boost.
+
 Landscape gives the most room for controls. When the window is tall,
 the battlefield and controls stay together in a centered landscape area.
 
@@ -361,6 +363,8 @@ When you return to command, Sarge keeps his own uniform and uses the stance and 
 | 6, 7, 8, 9 | Mortar, M-60, sniper rifle, Sarge pistol |
 
 **E** boards or exits a grounded friendly vehicle. **Tab** returns to command, leaving the soldier aboard. W/S drives, A/D steers and the mouse aims. Hold right mouse for the sight. Use Space to climb and left Ctrl to descend. Aircraft lift 8 m above the local ground before moving forward. Land before leaving an aircraft.
+
+On the ground, release W or S to coast or press the opposite direction to brake. Wheeled vehicles reverse their steering when backing up. Tracks can pivot in place. Hold **Shift + W** for a 2.5 second burst of nitro. The cyan gauge refills in 7.5 seconds. If emptied, it turns amber until one third has recharged. All seven ground chassis can jump a crest or drive off a ledge. Steering and braking resume at touchdown. You can return to command mid-jump.
 
 The plane fires twelve small missiles per load. A missile travels at 96 m/s, splashes within 3.6 m and has a 110 m limit under direct control. Lead a moving target when firing manually. AI pilots lead at launch, and a sharp turn can dodge the missile.
 

@@ -115,6 +115,49 @@ struct WorkEffects
 	EffectBatch<> light{view.renderer,ordnance.flare,Blend::additive};
 	EffectBatch<> strands{view.renderer,art.ribbon,Blend::additive};
 
+	void Strip(Vec3 a, Vec3 b, float width, Color color)
+	{
+		const auto d = b-a;
+		auto side = cross(d,a-view.eye);
+		side = side*(width/std::sqrt(std::max(1.e-8f,dot(side,side))));
+		const Mat4 frame{{d.x,d.y,d.z,0, side.x,side.y,side.z,0, 0,0,1,0, a.x,a.y,a.z,1}};
+		strands.Add(view.view_projection*frame,color);
+	}
+
+	// Emit from the back of the actual hull, even when the turret faces
+	// backwards or the vehicle pitches over a crest. Reuse the energy batch.
+	void Nitro(const Tank& unit, float phase)
+	{
+		const auto hull = unit.Hull(view.interpolation);
+		const auto half = unit.parts.half_extent;
+		const float clock = now*28+phase*17;
+		const float length = 1.8f+.09f*unit.drive.speed;
+		for (float side : {-1.f,1.f})
+		{
+			const Vec3 vent{side*half.x*.57f,half.y*.87f,unit.parts.bounds[0].max.z-.12f};
+			auto start = TransformPoint(hull,vent);
+			if (!view.Seen(start)) continue;
+			const float flicker = clock+side*2;
+			const float jet = length*(1+.11f*std::sin(flicker));
+			light.Billboard(view,start,.95f,{103,204,255});
+			// A bright, tapering core and a softer blue halo share the
+			// same points. Animate the bends without spawning particles.
+			for (int i=1;i<=7;++i)
+			{
+				const float t = float(i)/7;
+				const float a = flicker+float(i)*4;
+				const Vec3 bend{side*.42f*t+.18f*std::cos(a),.28f*t+.16f*std::sin(a*1.4f),jet*t};
+				const auto end = TransformPoint(hull,vent+bend);
+				if (!view.Seen(end)) break;
+				const float width = .18f-.13f*t;
+				Strip(start,end,3.f*width,{34,82,245,159});
+				Strip(start,end,width,{145,242,255});
+				if (i==2 || i==5) light.Billboard(view,end,width*4,{65,164,255});
+				start = end;
+			}
+		}
+	}
+
 	// One straight PLASTIK stream or three tapered, flickering energy arcs.
 	void Transfer(Vec3 from, Vec3 to, bool energy, float time)
 	{
@@ -122,13 +165,6 @@ struct WorkEffects
 		const auto axis = to-from;
 		if (dot(axis,axis)<.0025f) return;
 		const Color glow = energy ? Color{125,140,255} : Color{255,245,59};
-		const auto strip = [&](Vec3 a,Vec3 b,float width,Color color) {
-			const auto d = b-a;
-			auto side = cross(d,a-view.eye);
-			side = side*(width/std::sqrt(std::max(1.e-8f,dot(side,side))));
-			const Mat4 frame{{d.x,d.y,d.z,0, side.x,side.y,side.z,0, 0,0,1,0, a.x,a.y,a.z,1}};
-			strands.Add(view.view_projection*frame,color);
-		};
 		if (energy)
 		{
 			for (int arc=0;arc<3;++arc)
@@ -140,15 +176,15 @@ struct WorkEffects
 					const float phase = float(i*3+arc*2)+time*26;
 					const Vec3 jitter{std::cos(phase),std::sin(phase*1.3f),std::sin(phase)};
 					const auto end = from+axis*t+jitter*(1.75f*t*(1-t));
-					strip(start,end,.126f-.075f*t,glow);
+					Strip(start,end,.126f-.075f*t,glow);
 					start = end;
 				}
 			}
 		}
 		else
 		{
-			strip(from,to,.24f,{245,255,33,188});
-			strip(from,to,.064f,{255,255,196});
+			Strip(from,to,.24f,{245,255,33,188});
+			Strip(from,to,.064f,{255,255,196});
 			const float t = Cycle(time*1.7f);
 			light.Billboard(view,to-axis*t,.68f,glow);
 		}
@@ -315,7 +351,8 @@ void Industry::Draw(const DrawContext& context, Mission& mission) const
 	{
 		const auto& unit = *body.actor;
 		const float phase = Cycle(float(++index)*.618f);
-		if (!unit.armor || (!unit.Worker() && !unit.Medic()) || !visible(unit.patrol.position,12)) continue;
+		if (!unit.armor || (!unit.drive.boosting && !unit.Worker() && !unit.Medic()) || !visible(unit.patrol.position,12)) continue;
+		if (unit.drive.boosting) fx.Nitro(unit,phase);
 		if (unit.Medic())
 		{
 			if (unit.aidUntil>mission.ticks)
@@ -325,7 +362,7 @@ void Industry::Draw(const DrawContext& context, Mission& mission) const
 			}
 		}
 		else if (unit.Builder()) fx.Exhaust(unit,phase);
-		else fx.Truck(unit,map.yard,phase);
+		else if (unit.Collector()) fx.Truck(unit,map.yard,phase);
 	}
 	for (const auto& [id,job] : mission.projects)
 	{

@@ -555,6 +555,9 @@ unsigned Multiplayer::Checksum(const Game& game)
 			add(unsigned(unit.tank->haul.source));
 			if (!unit.tank->Airborne())
 			{
+				const auto& d = unit.tank->drive;
+				point({d.speed,d.turn,d.vertical});
+				add(unsigned(d.charge)); add(d.flying); add(d.boosting); add(d.depleted);
 				add(unit.tank->roadVersion);
 				add(std::bit_cast<unsigned>(unit.tank->patrol.heading));
 				point(unit.tank->patrol.target);
@@ -607,7 +610,7 @@ unsigned Multiplayer::Checksum(const Game& game)
 	for (const auto& pilot : m.pilots)
 	{
 		add(unsigned(pilot->defense.value_or(m.buildings.size())));
-		if (m.pilots.size()==1) continue; // Preserve the solo replay checksum.
+		add(pilot->buttons);
 		add(unsigned(pilot->controlled));
 		add(pilot->redeployFrom.has_value());
 		if (pilot->redeployFrom) point(*pilot->redeployFrom);

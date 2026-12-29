@@ -599,6 +599,7 @@ int main(int argc,char** argv)
 	}
 	const auto deadline = SDL_GetTicks()+60000;
 	const int finish = sandbox ? 3601 : crew ? 1201 : 9901;
+	bool boosted = false;
 	while (m.ticks<finish)
 	{
 		assert(SDL_GetTicks()<deadline);
@@ -653,6 +654,21 @@ int main(int argc,char** argv)
 				}
 				if (m.localSlot==2 && m.ticks==60)
 					game.Submit({Action::Plant,int(Trap::Tacks),0,UnitMask::One(4)});
+				// Drive the minelayer from a remote peer using a partial
+				// thumbstick turn. Every peer must see the same burst.
+				constexpr int jeep = 2*Mission::teamSize+4;
+				if (m.localSlot==2)
+				{
+					if (m.ticks==380) game.Submit({Action::Take,jeep});
+					if (m.ticks==520) game.Submit({Action::Input,int(Player::Stick(.43f,1)|Player::Sprint)});
+					if (m.ticks==585) game.Submit({Action::Input,0});
+					if (m.ticks==700) game.Submit({Action::Release});
+				}
+				if (m.ticks>520 && m.ticks<700)
+				{
+					const auto& d = m.roster[jeep].tank->drive;
+					boosted |= d.boosting && d.turn<0 && d.charge<GroundDrive::full;
+				}
 				if (m.localSlot==2 && m.ticks==20)
 					game.Submit({Action::Train,int(VehicleKind::Bulldozer),int(m.armies[2].Headquarters().building)});
 				if (m.localSlot==2 && m.ticks==1500)
@@ -693,6 +709,7 @@ int main(int argc,char** argv)
 	if (sandbox)
 	{
 		assert(game.session.level==Battlefield::Sandbox && lan.seed==100);
+		assert(boosted);
 		assert(m.roster[0].Actor().health==Spec(Rank::Sarge).health-4);
 		assert(m.roster[Mission::teamSize].Actor().rounds==Spec(Weapon::Sidearm).capacity);
 		assert(m.armies[3].calls.empty() && m.armies[3].spentEnergy==200);

@@ -13,16 +13,16 @@ struct TouchControls
 	bool Event(Game& game, const SDL_Event& event);
 	void Update(Game& game, Uint64 now);
 	void Draw(Game& game) const;
-	unsigned Buttons() const;
+	unsigned Buttons(bool mounted = false) const;
 
 	using Vec2 = simplegl::Vec2;
-	enum class Gesture { Tap, Pan, Box, Place, Map, Pinch, Move, Look, Fire, Up, Down, Hit, Button, Popup };
+	enum class Gesture { Tap, Pan, Box, Place, Map, Pinch, Move, Look, Fire, Nitro, Up, Down, Hit, Button, Popup };
 	struct Finger
 	{
 		SDL_FingerID id{};
 		Gesture gesture{};
 		Vec2 start, position;
-		Uint64 began{};
+		Uint64 began{}, lastMotion{};
 		bool checkedHold{};
 	};
 
@@ -56,6 +56,7 @@ struct TouchControls
 
 	static constexpr Uint64 holdDelay = 400;
 	static constexpr float tapSlop = 12;
+	static constexpr float stickRadius = 72;
 	static float Distance(Vec2 a, Vec2 b);
 	static Selection CurrentSelection(const Game& game);
 	bool PressButton(Game& game, Finger& finger);

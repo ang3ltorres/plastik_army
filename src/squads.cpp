@@ -182,6 +182,11 @@ static void ReviewRaid(const Mission& m, Commander& bot, unsigned side, const Ar
 	raid = {.next=m.ticks+60*(base.Vacant() ? 10 : 28)};
 }
 
+static Vec3 FlankEntry(Vec3 target, Vec3 bend)
+{
+	return target*.8f+bend*.39f;
+}
+
 // Opposite HQs funnel both armies through the same approaches. After
 // a defeat, assemble on a vacant outer road and hit the weaker flank.
 // Test each road once at launch. The whole squad shares the decision.
@@ -197,7 +202,7 @@ static int FlankingRoad(Mission& m, unsigned side, unsigned start, const Command
 	{
 		if (!m.vision[side].bases[i].Vacant()) continue;
 		const auto bend = m.map.yard.homes[i]*.82f;
-		const auto entry = target*.8f+bend*.39f;
+		const auto entry = FlankEntry(target,bend);
 		const auto clear = [&](NavigationGrid& grid) {
 			const auto turn = grid.NearestOpen(bend,pass);
 			if (GroundDistance(turn,bend)>12) return false;
@@ -297,6 +302,20 @@ static RaidOrder DirectRaid(Mission& m, Commander& bot, unsigned side, const Arm
 		}
 		if (together*3<raid.units.Count()*2) return {rally};
 		raid.gather = 0;
+	}
+	// The shortest path from a bend to the HQ can cut straight back
+	// through the defended center. Use the approach we checked for
+	// threats until the column is level with the base's outer defenses.
+	if (bot.rally.road>=0 && raid.end-m.ticks>12*60)
+	{
+		const auto home = m.map.yard.homes[start];
+		const auto entry = FlankEntry(home,rally);
+		const float outskirts = GroundDistance(entry,home)+12;
+		int outside = 0;
+		for (auto bits=raid.units;bits;bits.DropFirst())
+			if (GroundDistance(m.roster[side*Mission::teamSize+bits.First()].Position(),home)>outskirts)
+				++outside;
+		if (outside*2>raid.units.Count()) return {m.Ground(entry,true,Access(Team(side)))};
 	}
 	const int target = RaidTarget(m,side,m.map.yard.homes[start],rally);
 	if (target<0) return {m.map.yard.homes[start]};

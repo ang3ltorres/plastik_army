@@ -151,6 +151,8 @@ Scout the routes between bases for [field kits](docs/GAME_DESIGN.md#field-kits) 
 
 Press **Z** to select a trained Radio Operator. Choose a support card, wait for it to become ready, click it again and designate visible ground. In first person use **1** for Paratroopers, **2** for a magnifying glass or **3** for a bombing run. Left-click to launch. Press **0** to refund a request before launch.
 
+Drive with **W/S** and steer with **A/D**. Hold **W + Shift** for nitro. On Android, steer and control speed with the left thumb and hold **Nitro** with the right. For a first jump, drive up a wooden ramp on King of the Hill. To drop back down, drive over the white rim beside a ramp.
+
 Select or drive a Jeep to deploy mines with **X**, glue bombs with **Shift+X**, or anti-vehicle thumbtacks with **Ctrl+X**. A mine sweeper clears all three.
 
 Select trucks with **8** and right-click a source. A battery gives energy, a water gun gives PLASTIK. One truck carries 150 of either resource to a depot. **J** restores automatic collection. See [the complete tech tree, map totals and prices](docs/ECONOMY.md).

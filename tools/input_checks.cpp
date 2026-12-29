@@ -174,6 +174,40 @@ static void CheckTouchTargets(Game& game, Fingers& finger)
 	assert(game.factories.empty() && game.FieldBottom(true)==640);
 }
 
+static void CheckTouchDrive(Game& game, Fingers& finger)
+{
+	game.ToggleControl(3);
+	game.flight.progress = 1;
+	assert(game.vehicle && game.vehicle->Collector());
+	const auto buttons = [&] { return game.touch.Buttons(true); };
+	finger.Send(SDL_EVENT_FINGER_DOWN,1,{110,415});
+	finger.Send(SDL_EVENT_FINGER_MOTION,1,{112,411});
+	assert(!buttons());
+	finger.Send(SDL_EVENT_FINGER_MOTION,1,{130,383});
+	assert(Player::ValidButtons(buttons()));
+	const auto partial = Player::Movement(buttons());
+	assert(partial.x>.1f && partial.x<partial.y && partial.y<.6f);
+	// A second drag cannot replace the driving thumb. Full throttle on
+	// its own should never use the charge reserved for a deliberate boost.
+	finger.Send(SDL_EVENT_FINGER_DOWN,2,{132,408});
+	finger.Send(SDL_EVENT_FINGER_MOTION,2,{88,511});
+	assert(Player::Movement(buttons())==partial);
+	finger.Send(SDL_EVENT_FINGER_UP,2,{88,511});
+	finger.Send(SDL_EVENT_FINGER_MOTION,1,{110,215});
+	assert(buttons()==Player::ForwardKey);
+	const Vec2 nitro{game.Width()-197,427};
+	finger.Send(SDL_EVENT_FINGER_DOWN,2,nitro);
+	assert(buttons()==(Player::ForwardKey|Player::Sprint));
+	finger.Send(SDL_EVENT_FINGER_MOTION,1,{110,312});
+	assert(Player::Movement(buttons()).y<0 && !(buttons()&Player::ForwardKey));
+	finger.Send(SDL_EVENT_FINGER_UP,1,{110,312});
+	assert(buttons()==(Player::ForwardKey|Player::Sprint));
+	finger.Send(SDL_EVENT_FINGER_CANCELED,2,nitro);
+	assert(!buttons());
+	game.ToggleControl();
+	game.flight = {};
+}
+
 void CheckTouch(Game& game)
 {
 	CheckMenuHandoff(game.session);
@@ -317,6 +351,7 @@ void CheckTouch(Game& game)
 	assert(m.Strategic() && !game.touch.Buttons());
 	game.flight = {};
 	CheckTouchTargets(game,finger);
+	CheckTouchDrive(game,finger);
 	const Vec2 debugButton{game.Width()-55,28};
 	finger.Tap(debugButton);
 	assert(game.debug.open);

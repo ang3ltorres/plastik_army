@@ -105,11 +105,16 @@ void Game::DriveTank(Player& pilot, Tank& tank, float dt)
 	const float heading = tank.patrol.heading;
 	const auto keys = pilot.buttons;
 	mission.driving.Drive(mission,tank,keys,dt);
-	if (tank.Airborne())
+	// Ride the turn in chase view. A gunner or a driver using the sight
+	// can still hold a bearing while the hull turns underneath.
+	if (tank.Airborne() || !(keys&(Aim|Player::Fire)))
 	{
 		const auto turnDelta = std::remainder(heading-tank.patrol.heading,turn);
 		pilot.yaw += turnDelta;
 		if (&pilot==&mission.Local()) lookYaw += turnDelta;
+	}
+	if (tank.Airborne())
+	{
 		const auto p = tank.patrol.position;
 		const bool clear = !mission.tracks.blocked[unsigned(mission.tracks.Index(p))];
 		const float floor = map.yard.Surface(p).y;

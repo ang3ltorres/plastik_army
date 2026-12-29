@@ -8,6 +8,28 @@ from rts_assets import Mesh, Model, Path, argparse, np, re
 
 missions = by_key
 
+
+def rim_height(near):
+    # A rounded planter. The last flat grid sample sits just under the
+    # white trim, then the face descends to the ground over one cell.
+    radius = np.hypot(12, max(0, near-40))
+    return 5.22*(16-radius)/4
+
+
+def garden_rim(vertices):
+    # Place the outside lip and the foot of the skirt on the same grid
+    # samples as the soil. Radial offsets keep the corner seams closed.
+    coords = vertices[:,[0,2]]
+    delta = coords - np.clip(coords,-40,40)
+    radius = np.linalg.norm(delta,axis=1)
+    lip = (radius>11) & (radius<13) & (vertices[:,1]>4.5)
+    toe = (radius>13) & (radius<15) & (vertices[:,1]<.25)
+    moved = lip | toe
+    shift = np.where(lip,.36,np.where(radius<14,2.5,1.9))
+    coords[moved] += delta[moved]*(shift[moved]/radius[moved])[:,None]
+    vertices[:,[0,2]] = coords
+
+
 # World coordinates have +Z north, eight units per square. Most boards
 # are centered on the terrain. Recenter the offset kitchen counter, sand
 # frame and garden on their playable area. Y is the local ground datum.
@@ -134,6 +156,8 @@ class Yard:
                 near,far = sorted((x,z))
                 if far<=48:
                     heights[j,i] = 5.15 if far==48 else 5+0.32*(heights[j,i]-5)
+                if far==52 and 16<near<=48:
+                    heights[j,i] = rim_height(near)
                 if near<=16 and 52<=far<=64:
                     heights[j,i] = 5.15*(64-far)/12
                 if (near<=36 and 100<=far<=164) or abs(heights[j,i])<.32:
@@ -308,6 +332,8 @@ class Yard:
                 array = corners.copy()
                 array[:,:3] = array[:,:3]@transform+offset
                 array[:,3:6] = array[:,3:6]@transform
+                if self.key=='hill' and texture.stem in ('prop_edge1','prop_edge2'):
+                    garden_rim(array)
                 if name.startswith('track'):
                     array[:,1] += 2.35*np.clip((array[:,1]-offset[1]-.45)/2.57,0,1)
                 if name.startswith('hose_'):

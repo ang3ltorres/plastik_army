@@ -16,6 +16,7 @@ static void AI(Archive& a, Commander& c, unsigned teams)
 	a(c.nextThink,c.nextSquads,c.nextBuild,c.nextRecruit,c.nextVehicle,c.nextTrap,c.nextSurvey,
 		c.nextOutpost,c.supplyReserve,c.infantryOrders,c.vehicleOrders,c.doctrine,c.layout);
 	Require((r.start<0 || unsigned(r.start)<teams) &&
+		(c.rally.road==-1 || unsigned(c.rally.road)<teams) &&
 		(t.enemy==-1 || t.enemy==Commander::Contact::unknown || unsigned(t.enemy)<teams));
 }
 

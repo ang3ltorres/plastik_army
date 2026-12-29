@@ -268,7 +268,7 @@ void Game::ReadInput(bool focused)
 		if (keys[SDL_SCANCODE_LCTRL]) buttons |= Player::Land;
 		if (keys[SDL_SCANCODE_V]) buttons |= Player::Melee;
 		if (IsAiming()) buttons |= Player::Aim;
-		if (platform::mobile) buttons |= touch.Buttons();
+		if (platform::mobile) buttons |= touch.Buttons(vehicle!=nullptr);
 		else if (!blockFire && (SDL_GetMouseState(nullptr,nullptr)&SDL_BUTTON_LMASK)) buttons |= Player::Fire;
 	}
 	if (lastInput.arg!=int(buttons) || lastInput.x!=lookYaw || lastInput.z!=lookPitch)

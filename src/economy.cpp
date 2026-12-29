@@ -649,6 +649,9 @@ void Mission::Haul(SquadMember& driver)
 		return;
 	}
 
+	// Let a loaded truck coast onto the ramp and hand off to the depot.
+	// A passing truck must slow down before it can start extracting.
+	if (manual && std::abs(truck.drive.speed)>.5f) return;
 	Pickup source = KnownStock(side,h.source);
 	if (!source.amount || (manual && source.Distance(here)>loadingReach))
 	{

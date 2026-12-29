@@ -142,6 +142,16 @@ void Tank::FollowTerrain()
 {
 	previousSlope = slope;
 	if (Airborne() || !armor) return;
+	if (drive.flying)
+	{
+		// Ease the nose through the top of the arc. Do not lean into the
+		// terrain below until the tires touch it again.
+		const float speed = std::max(10.f,std::abs(drive.speed));
+		const float tilt = std::clamp(drive.vertical/speed,-.32f,.44f);
+		const simplegl::Vec3 target{drive.speed<0 ? -tilt : tilt,0,0};
+		slope = slope+(target-slope)*.13f;
+		return;
+	}
 	const float c = sim::cos(patrol.heading), s = sim::sin(patrol.heading);
 	const auto along = [&](simplegl::Vec3 axis, float span) {
 		const auto a = patrol.position + axis*span, b = patrol.position-axis*span;
@@ -151,7 +161,8 @@ void Tank::FollowTerrain()
 	};
 	const auto [pitchAngle,lift] = along({s,0,c},parts.half_extent.z*.78f);
 	const auto [bank,edge] = along({-c,0,s},parts.half_extent.x*.82f);
-	const simplegl::Vec3 target{pitchAngle,std::clamp(std::max(lift,edge),0.f,.7f),bank};
+	const float lean = std::clamp(drive.turn*drive.speed*.003f,-.075f,.075f);
+	const simplegl::Vec3 target{pitchAngle,std::clamp(std::max(lift,edge),0.f,.7f),bank+lean};
 	slope = slope+(target-slope)*.32f;
 	if (simplegl::dot(target-slope,target-slope)<.000001f) slope = target;
 }
@@ -206,6 +217,7 @@ simplegl::Mat4 Tank::Hull(float interpolation) const
 // Keep the old pose for intermediate frames. Physics always uses the new one.
 void Tank::RememberPose()
 {
+	drive.boosting = false;
 	previous_yaw = turret_yaw;
 	previousPitch = pitch;
 	previousTipping = tipping;
@@ -231,6 +243,7 @@ void Tank::Update(float seconds)
 	previousCooldown = cooldown;
 	cooldown = std::max(0.f, cooldown-seconds*rates.fire);
 	if (!armor) return;
+	if (drive.boosting || drive.charge<GroundDrive::full) drive.UpdateCharge();
 	previousPhase = phase;
 	if (Airborne())
 	{

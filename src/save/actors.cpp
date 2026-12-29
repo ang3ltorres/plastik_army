@@ -18,6 +18,13 @@ static void VehicleState(Archive& a, Tank& t)
 {
 	auto& p = t.patrol;
 	a(p.previous,p.position,p.target,p.start,p.routeGoal,p.speed,p.turn_speed,p.previous_heading,p.heading);
+	if (!t.Airborne())
+	{
+		auto& d = t.drive;
+		a(d.speed,d.turn,d.vertical,d.charge,d.flying,d.boosting,d.depleted);
+		Require(std::abs(d.speed)<=40 && std::abs(d.turn)<=6 && std::abs(d.vertical)<=128 &&
+			d.charge>=0 && d.charge<=GroundDrive::full);
+	}
 	a(t.slope,t.previousSlope,t.roll,t.previousRoll,t.steering,t.previousSteering,
 		t.phase,t.previousPhase,t.moving,t.previousMoving,t.glue,t.rates,
 		t.cargo,t.nextMine,t.fuse,t.cargoKind,t.tipping,t.previousTipping);
@@ -151,7 +158,8 @@ void Actors(Archive& a, Mission& m, const SaveInfo& info)
 		Soldier(a,pilot);
 		a(pilot.mounted,pilot.controlled,pilot.redeployFrom,pilot.defense,pilot.buttons,pilot.trigger,
 			pilot.reloadRequested,pilot.walk_velocity,pilot.breath,pilot.stride,pilot.yaw,pilot.pitch);
-		Require(unsigned(pilot.team)<m.armies.size() && !(pilot.defense && pilot.controlled>=0));
+		Require(Player::ValidButtons(pilot.buttons) && unsigned(pilot.team)<m.armies.size() &&
+			!(pilot.defense && pilot.controlled>=0));
 		if (!a.reading) continue;
 		if (pilot.controlled>=0)
 		{

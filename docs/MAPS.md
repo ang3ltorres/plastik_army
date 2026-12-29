@@ -23,6 +23,7 @@ The ten multiplayer fields come from the supplied PC game data in `missions/mp`.
 
 * Each field has a single static GLB. The game instantiates deposits from its separate text layout and shared models. Each preview comes from terrain and start metadata, so the briefing can run before loading a world.
 * Terrain heights, ramps and pads accommodate the scale of the ground units. The kitchen counter has narrower playable bounds and a protected sink. Infantry can ford the creek on Hose. Scenery without gameplay collision includes foliage and flat decorations.
+* King of the Hill stores the drivable white planter lip and the drop in its terrain mesh. The soil reaches the outer edge at 52 m. The skirt follows the foot of the slope. The offline exporter applies this correction when rebuilding the GLB. No map name or rim coordinates enter vehicle movement.
 * Dumdum Frenzy! used a scripted starting bank of 999,999 and no gatherable resources. For a playable Conquest economy it uses 2,000 PLASTIK and 800 energy per army. Neutral crate stacks give 400 PLASTIK, fuel drums give 300 energy and fuel cans give 200 energy.
 * The model railway stays stationary. Crews can pass between the piers underneath the deck. The railway itself blocks shots and reserves building space.
 

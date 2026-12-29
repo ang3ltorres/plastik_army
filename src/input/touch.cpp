@@ -49,7 +49,10 @@ void TouchControls::Begin(Game& g, Finger& finger)
 	if (squads && !g.GroupAt(p)) squads = false;
 	if (!g.mission.Strategic())
 	{
-		finger.gesture = p.x<g.Width()*.4f && !g.mission.Local().defense ? Gesture::Move : Gesture::Look;
+		const bool steering = std::ranges::any_of(fingers,[](const Finger& t) {
+			return t.id && t.gesture==Gesture::Move;
+		});
+		finger.gesture = p.x<g.Width()*.4f && !g.mission.Local().defense && !steering ? Gesture::Move : Gesture::Look;
 		return;
 	}
 	g.mouse = p;
@@ -288,7 +291,7 @@ bool TouchControls::Event(Game& g, const SDL_Event& event)
 	const auto now = f.timestamp/1'000'000;
 	if (down)
 	{
-		*finger = {f.fingerID,Gesture::Tap,p,p,now};
+		*finger = {f.fingerID,Gesture::Tap,p,p,now,now};
 		Begin(g,*finger);
 		return true;
 	}
@@ -300,10 +303,30 @@ bool TouchControls::Event(Game& g, const SDL_Event& event)
 	case Gesture::Popup:
 		if (up) Choose(g,*finger);
 		break;
+	case Gesture::Move:
+	{
+		// Follow an overextended thumb. Reversing direction never requires
+		// dragging all the way back to the initial touch.
+		const auto radius = Distance(p,finger->start);
+		if (radius>stickRadius)
+		{
+			const float t = stickRadius/radius;
+			finger->start = {std::lerp(p.x,finger->start.x,t),std::lerp(p.y,finger->start.y,t)};
+		}
+		break;
+	}
+	case Gesture::Nitro:
 	case Gesture::Fire:
 	case Gesture::Look:
-		g.Look((p.x-previous.x)*1.7f,(p.y-previous.y)*1.7f);
+	{
+		// Slow drags make small sight adjustments. A flick can still turn
+		// the camera quickly, including while holding fire or boost.
+		const float ms = float(now>finger->lastMotion ? now-finger->lastMotion : 1);
+		finger->lastMotion = now;
+		const float gain = .95f+std::min(1.1f,Distance(previous,p)/ms);
+		g.Look((p.x-previous.x)*gain,(p.y-previous.y)*gain);
 		break;
+	}
 	case Gesture::Pinch:
 		Pinch(g,*finger,previous,up);
 		break;
@@ -319,7 +342,30 @@ bool TouchControls::Event(Game& g, const SDL_Event& event)
 	return true;
 }
 
-unsigned TouchControls::Buttons() const
+static unsigned StickInput(float right, float forward, bool mounted)
+{
+	constexpr float dead = 6.f;
+	if (mounted)
+	{
+		// Independent axes let a driver feather the wheel at full throttle.
+		const auto axis = [](float value) {
+			const float t = std::clamp((std::abs(value)-dead)/48.f,0.f,1.f);
+			return std::copysign(t*(.65f+.35f*t),value);
+		};
+		return Player::Stick(axis(right),axis(forward));
+	}
+	const float radius = std::hypot(right,forward);
+	if (radius<=dead) return 0;
+	// Cross from walking to running at the same ground speed.
+	constexpr float walk = 40;
+	const float ratio = ArmyMen::StanceFor(Motion::Walking).move_speed/ArmyMen::StanceFor(Motion::Running).move_speed;
+	const bool run = radius>walk;
+	const float strength = run ? std::lerp(ratio,1.f,(radius-walk)/(TouchControls::stickRadius-walk)) :
+		(radius-dead)/(walk-dead);
+	return Player::Stick(right*strength/radius,forward*strength/radius) | (run ? unsigned(Player::Sprint) : 0u);
+}
+
+unsigned TouchControls::Buttons(bool mounted) const
 {
 	unsigned buttons = mouseFire ? unsigned(Player::Fire) : 0u;
 	for (const auto& t : fingers)
@@ -328,23 +374,16 @@ unsigned TouchControls::Buttons() const
 		switch (t.gesture)
 		{
 		case Gesture::Fire: buttons |= Player::Fire; break;
+		case Gesture::Nitro: if (mounted) buttons |= Player::Sprint; break;
 		case Gesture::Hit: buttons |= Player::Melee; break;
 		case Gesture::Up: buttons |= Player::Climb; break;
 		case Gesture::Down: buttons |= Player::Land; break;
 		case Gesture::Move:
-		{
-			const float dx = t.position.x-t.start.x, dy = t.position.y-t.start.y;
-			const float radius = Distance(t.position,t.start);
-			const float dead = std::max(10.f,radius*.38f);
-			if (dx>dead) buttons |= Player::Right;
-			if (dx<-dead) buttons |= Player::Left;
-			if (dy>dead) buttons |= Player::Back;
-			if (dy<-dead) buttons |= Player::ForwardKey;
-			if (radius>64) buttons |= Player::Sprint;
+			buttons |= StickInput(t.position.x-t.start.x,t.start.y-t.position.y,mounted);
 			break;
-		}
 		default: break;
 		}
 	}
+	if (mounted && (buttons&Player::Sprint) && !(buttons&Player::Back)) buttons |= Player::ForwardKey;
 	return buttons;
 }

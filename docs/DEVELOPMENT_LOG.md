@@ -1727,3 +1727,13 @@ The forward salvage test exposed a truck parked clear of one section but inside 
 Removed the extra field, its generators and its six exclusive models. Audited every runtime file against the CMake and Android lists and retired 14 unused menu, font and weapon files. The marker exporter retains its own small GLB writer. All 152 runtime files plus ten generated previews appear in the staging list. The extraction archive was untouched.
 
 The map indices changed. PSAV v2 requires matching rules for loading and hosting. Incompatible files remain on disk. Removed command journal replay and the old slot lookup. Moved the flat-ground tests to real terrain, including the creek banks on A Hose Too Far and the 64-vehicle exercise on Cheeseburger Hill. All 210 muted GCC mission cases passed. The four-peer Sandbox exercise passed 3,601 ticks with the wire running along the other side of the radar.
+
+## 2026-12-29 — Driving, nitro and planter drops
+
+Direct ground control now has acceleration, braking, coasting, steering response and rechargeable nitro. A fixed 60 Hz contact and gravity step preserves speed over crests. Hard landings wake the existing suspension. Returning to command during a jump defers the AI handoff until contact. The two thumbstick magnitudes share the desktop input word, so all peers apply the same steering and throttle.
+
+On King of the Hill the terrain originally ended inside the white trim and a downward probe stopped the Jeep near 47 m. Corrected 64 height samples and the rounded planter skirt in the map GLB and its exporter. The driver checks positive steps separately from falling. In the muted chase and side views a Jeep cleared the lip at 52 m and landed around 62 m without nitro. The seven chassis passed 112 drop runs and 56 uphill checks. On the wooden ramp the Jeep reached 0.82 m of clearance normally and 2.92 m with nitro.
+
+A changed route exposed a flaw in the western flanking test. The column chose a safe entry then took a shortcut through the defended center. It now uses the entry until the majority reaches the outskirts. The recoil check parks the tank on the ramp and the other vehicles clear of the drop.
+
+All 213 muted GCC missions passed. Five LAN exercises and LAN-to-solo save transfer passed, including a remote driver using analog steering and nitro.

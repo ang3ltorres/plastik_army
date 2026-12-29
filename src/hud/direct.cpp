@@ -92,6 +92,25 @@ void HudFrame::DrawDirectStatus()
 	skin.Panel(scale,{width-12-right,560,right,68});
 	label.draw(renderer,title,{width-28-titleWidth,566},paper);
 	small.draw(renderer,text,{width-28-textWidth,594},warning ? amber : gold);
+	if (vehicle && !vehicle->Airborne() && seat==0)
+	{
+		const auto& drive = vehicle->drive;
+		const auto tint = drive.depleted ? amber : energyColor;
+		const float span = platform::mobile ? 98.f : 266.f;
+		if (span+48<width-2*std::max(left,right))
+		{
+			const float x = mid-span/2;
+			skin.Panel(scale,{x,560,span,32});
+			std::snprintf(text,sizeof text,"%d m/s",int(std::abs(drive.speed)+.5f));
+			small.draw(renderer,text,{x+(90-small.Width(text))/2,565},drive.boosting ? tint : paper);
+			if (!platform::mobile)
+			{
+				small.draw(renderer,drive.depleted ? "Refilling" : "Shift  Nitro",{x+83,565},tint);
+				Rect(x+174,573,78,6,HudSkin::tile);
+				Rect(x+174,573,78.f*float(drive.charge)/GroundDrive::full,6,tint);
+			}
+		}
+	}
 	if (vehicle && vehicle->Armed())
 	{
 		const auto* role = !split && !riding ? "Drive + gun" : seat==0 ? "Driver" : seat==1 ? "Gunner" :

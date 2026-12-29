@@ -3908,6 +3908,197 @@ static void LoadingLane(Game& game)
 	assert(first.soldier->facility<0 && first.Position().z>ramp.z+8);
 }
 
+// Drive the actual south ramp on King of the Hill, off the center line
+// to leave the watch clear. This is also the slowest tank's run-up.
+static void Nitro(Game& game)
+{
+	auto& m = game.mission;
+	const auto& yard = game.map.yard;
+	constexpr float dt = 1.f/60;
+	const auto start = yard.Surface({8,0,88});
+	for (auto kind : groundVehicles)
+	{
+		const auto parking = yard.Surface({110+7*float(kind),0,40});
+		auto& rig = game.map.SpawnVehicle(Team::Green,kind,parking);
+		m.RefreshRoutes();
+		game.map.UpdateCollisions();
+		auto& path = rig.patrol;
+		auto& d = rig.drive;
+		float normalPeak = 0;
+		for (bool boost : {false,true})
+		{
+			d = {};
+			path.position = path.previous = start;
+			path.heading = std::numbers::pi_v<float>;
+			rig.FollowTerrain();
+			float peak = 0, topSpeed = 0;
+			int air = 0;
+			for (int i=0;i<600 && (path.position.z>17 || d.flying);++i)
+			{
+				const bool jet = boost && path.position.z<81 && path.position.z>51;
+				rig.RememberPose();
+				m.driving.Drive(m,rig,Player::ForwardKey|(jet ? unsigned(Player::Sprint) : 0u),dt);
+				rig.Update(dt);
+				topSpeed = std::max(topSpeed,d.speed);
+				const float clearance = path.position.y-yard.Surface(path.position).y;
+				assert(clearance>=-.001f && path.position.z<path.previous.z);
+				if (!d.flying) continue;
+				assert(path.position.z<53);
+				peak = std::max(peak,clearance);
+				++air;
+			}
+			assert(path.position.z<=17 && !d.flying && air>8 && air<90);
+			if (!boost)
+			{
+				assert(d.charge==GroundDrive::full && peak>.15f);
+				normalPeak = peak;
+			}
+			else
+			{
+				assert(topSpeed>1.5f*GroundDrive::Cruise(path.speed) && peak>normalPeak && peak<4);
+				std::printf("%s jump %.2f m, boosted %.2f m in %d airborne ticks\n",
+					rig.spec.name,double(normalPeak),double(peak),air);
+			}
+		}
+		path.position = path.previous = parking;
+		d = {};
+	}
+	GroundDrive drive;
+	const auto steer = [&](float throttle, float turn, bool nitro = false) {
+		drive.Control(throttle,turn,nitro,14,2,0,true,dt);
+		if (drive.boosting || drive.charge<GroundDrive::full) drive.UpdateCharge();
+	};
+	steer(1,.5f);
+	assert(drive.speed>0 && drive.speed<1 && drive.turn>0 && drive.turn<1);
+	for (int i=1;i<60;++i) steer(1,.5f);
+	assert(drive.speed==14 && drive.turn>.5f && drive.turn<1);
+	steer(0,0);
+	assert(drive.speed>13 && drive.speed<14);
+	for (int i=0;i<45;++i) steer(-1,.5f);
+	assert(drive.speed<0 && drive.turn<0);
+	drive.Stop();
+	for (int i=0;i<150;++i) steer(1,0,true);
+	assert(drive.charge==0 && drive.depleted && drive.speed>28);
+	for (int i=0;i<150;++i) steer(1,0,true);
+	assert(!drive.depleted && !drive.boosting && drive.speed==14);
+	for (int i=0;i<300;++i) steer(0,0);
+	assert(drive.charge==GroundDrive::full && drive.speed==0);
+}
+
+// The planter used to block the front bumper before it even reached
+// the white rim. Test both axles and every side, including a steering input.
+static void Cliffs(Game& game)
+{
+	auto& m = game.mission;
+	auto& map = game.map;
+	constexpr float dt = 1.f/60;
+	for (auto kind : groundVehicles)
+	{
+		const auto parking = map.yard.Surface({110+7*float(kind),0,40});
+		auto& rig = map.SpawnVehicle(Team::Green,kind,parking);
+		m.RefreshRoutes();
+		map.UpdateCollisions();
+		auto& p = rig.patrol;
+		for (unsigned i=0;i<8;++i)
+		{
+			const bool corner = i>=4;
+			const auto out = corner ? (Front(i)+Front(i+1))*.70710678f : Front(i);
+			const auto base = corner ? (Front(i)+Front(i+1))*40 : Front(i)*40+Front(i+1)*23;
+			const auto at = [&](float d){ return map.yard.Surface(base+out*d); };
+			const auto travel = [&]{ return dot(p.position-base,out); };
+			assert(at(corner ? 8 : 11).y>=5 && at(corner ? 18 : 16).y<.5f);
+			// The mushrooms limit the run-out beyond the northwest corner.
+			const float finish = corner ? 20.f : 23.f;
+			for (bool reverse : {false,true})
+			{
+				p.position = p.previous = at(corner ? 1.f : -13.f);
+				rig.drive = {};
+				const auto axis = reverse ? out*-1 : out;
+				p.heading = std::atan2(axis.x,axis.z);
+				rig.FollowTerrain();
+				float height = 0;
+				int airborne = 0;
+				for (int tick=0;tick<520 && (travel()<finish || rig.drive.flying);++tick)
+				{
+					unsigned input = reverse ? Player::Back : Player::ForwardKey;
+					if (travel()>10 && travel()<13) input |= Player::Stick(.08f,0);
+					rig.RememberPose();
+					m.driving.Drive(m,rig,input,dt);
+					rig.Update(dt);
+					if (rig.drive.flying)
+					{
+						++airborne;
+						height = std::max(height,p.position.y-map.yard.Surface(p.position).y);
+					}
+				}
+				assert(airborne>8 && height>.25f && !rig.drive.flying && travel()>=finish);
+				assert(p.position==map.yard.Surface(p.position));
+			}
+			// The same edge must remain too steep to climb from below.
+			p.position = p.previous = at(corner ? 20.f : 31.f);
+			p.heading = std::atan2(-out.x,-out.z);
+			rig.drive = {};
+			for (int tick=0;tick<160;++tick)
+			{
+				rig.RememberPose();
+				m.driving.Drive(m,rig,Player::ForwardKey|Player::Sprint,dt);
+				rig.Update(dt);
+				assert(travel()>12);
+			}
+			// Release the throttle and let any rebound from the face settle.
+			for (int tick=0;tick<180 && (rig.drive.flying || rig.drive.speed);++tick)
+			{
+				rig.RememberPose();
+				m.driving.Drive(m,rig,0,dt);
+				rig.Update(dt);
+			}
+			assert(travel()>(corner ? 12 : 15) && !rig.drive.flying && !rig.drive.speed);
+		}
+		p.position = p.previous = parking;
+	}
+	std::puts("112 forward and reverse cliff exits, 56 uphill barriers");
+}
+
+static void JumpSave(Game& game)
+{
+	auto& m = game.mission;
+	m.participants = 1;
+	const auto start = game.map.yard.Surface({8,0,88});
+	auto& driver = *m.Deploy(0,{VehicleKind::Jeep},start,start);
+	driver.tank->patrol.heading = std::numbers::pi_v<float>;
+	game.ToggleControl(int(&driver-m.roster.data()));
+	assert(game.vehicle==driver.tank);
+	m.Local().buttons = Player::ForwardKey|Player::Sprint;
+	for (int i=0;i<185 && !game.vehicle->drive.flying;++i) Step(game,1);
+	Step(game,8);
+	assert(game.vehicle->drive.flying && game.vehicle->drive.boosting);
+	Checkpoint file;
+	assert(file.Capture(game));
+	game.session.save.pending = file;
+	auto copy = std::make_unique<Game>(game.session);
+	assert(copy->Start(file.info.seed) && copy->Restore());
+	copy->mission.phase = Mission::Phase::Live;
+	assert(copy->vehicle && copy->vehicle->drive.flying);
+	assert(Multiplayer::Checksum(game)==Multiplayer::Checksum(*copy));
+
+	// One player brakes and steers midair. The other returns to command.
+	// Neither can cancel momentum or alter the landing point.
+	auto& free = *copy->vehicle;
+	copy->ToggleControl();
+	assert(copy->mission.Strategic() && free.drive.flying);
+	m.Local().buttons = Player::Back|Player::Right;
+	for (int i=0;i<90 && free.drive.flying;++i)
+	{
+		Step(game,1);
+		Step(*copy,1);
+		assert(game.vehicle->patrol.position==free.patrol.position);
+		assert(game.vehicle->drive.flying==free.drive.flying);
+	}
+	assert(!free.drive.flying && free.drive.speed==0 && free.patrol.position.z<30);
+	assert(free.patrol.position==copy->map.yard.Surface(free.patrol.position));
+	assert(free.mount && game.vehicle->mount);
+}
+
 static void DriveDepot(Game& game)
 {
 	auto& m = game.mission;
@@ -3919,6 +4110,7 @@ static void DriveDepot(Game& game)
 	auto& pilot = m.Local();
 	const auto drive = [&](Vec3 start,Vec3 direction,int ticks) {
 		auto& path = game.vehicle->patrol;
+		game.vehicle->drive.Stop();
 		path.position = path.previous = m.map.yard.Surface(start);
 		path.heading = path.previous_heading = std::atan2(direction.x,direction.z);
 		m.map.UpdateCollisions();
@@ -4014,6 +4206,7 @@ static void DriveThroughDoor(Mission& m, const Building& gate, const std::vector
 				const auto direction = normal*sign;
 				path.heading = std::atan2(direction.x,direction.z);
 				path.position = p-direction*11;
+				vehicle->drive.Stop();
 				for (int i=0;i<300 && dot(path.position-p,direction)<9;++i)
 					m.driving.Drive(m,*vehicle,Player::ForwardKey,1.f/60);
 				const auto progress = dot(path.position-p,direction);
@@ -4062,6 +4255,7 @@ static void BuildingContacts(Game& game)
 						const auto normal = b.door ? WallGrid::Direction((b.facing+2*face)%8) : Front(b.facing+face);
 						const auto axis = reverse ? normal : normal*-1;
 						path.position = p+normal*15;
+						tank->drive.Stop();
 						path.heading = std::atan2(axis.x,axis.z);
 						const auto& box = model.platform;
 						const float edges[]{-box.min.z,box.max.x,box.max.z,-box.min.x};
@@ -4089,7 +4283,11 @@ static void BuildingContacts(Game& game)
 						const auto stopped = path.position;
 						m.driving.Drive(m,*tank,key,1.f/60);
 						assert(path.position==stopped);
-						m.driving.Drive(m,*tank,reverse ? Player::ForwardKey : Player::Back,1.f/60);
+						// Respond on the first tick, then accelerate clear of the bumper.
+						const auto away = reverse ? Player::ForwardKey : Player::Back;
+						m.driving.Drive(m,*tank,away,1.f/60);
+						assert(dot(path.position-stopped,normal)>0);
+						for (int i=1;i<6;++i) m.driving.Drive(m,*tank,away,1.f/60);
 						assert(dot(path.position-stopped,normal)>.05f);
 						// Keep this isolated as a vehicle vs building measurement.
 						// Another driver will use the same approach on the next run.
@@ -4118,15 +4316,17 @@ static void BuildingContacts(Game& game)
 						const float contact = nose-model.platform.min.z;
 						path.heading = std::atan2(axis.x,axis.z);
 						path.position = p+normal*(contact+1)-tangent*1.5f;
+						jeep.drive.speed = path.speed;
 						for (int tick=0;tick<20;++tick)
 						{
 							m.driving.Drive(m,jeep,Player::ForwardKey,1.f/60);
 							const auto delta = path.position-path.previous;
-							assert(std::abs(dot(delta,tangent)-path.speed*sine/60)<.0001f);
+							assert(jeep.drive.speed>=path.speed);
+							assert(std::abs(dot(delta,tangent)-jeep.drive.speed*sine/60)<.0001f);
 							const float gap = dot(path.position-p,normal)-contact;
 							assert(gap>=-.001f && (tick<10 || gap<.01f));
 						}
-						m.driving.Drive(m,jeep,Player::Back,1.f/60);
+						for (int tick=0;tick<42;++tick) m.driving.Drive(m,jeep,Player::Back,1.f/60);
 						assert(dot(path.position-path.previous,normal)>.1f);
 						path.position = path.start;
 					}
@@ -4154,7 +4354,9 @@ static void BuildingContacts(Game& game)
 			const auto contact = WallLayout::halfWidth+cosine*jeep.parts.half_extent.z+sine*jeep.parts.half_extent.x;
 			path.position = p+normal*(contact+.4f)-tangent*10;
 			path.heading = std::atan2(axis.x,axis.z);
-			const float slide = path.speed*sine/60;
+			// Reach cruising speed before measuring the seams.
+			jeep.drive.speed = GroundDrive::Cruise(path.speed);
+			const float slide = jeep.drive.speed*sine/60;
 			for (int i=0;i<int(20/slide);++i)
 			{
 				m.driving.Drive(m,jeep,Player::ForwardKey,1.f/60);
@@ -5139,7 +5341,8 @@ static void Recoil(Game& game)
 	unsigned index = 0;
 	for (auto kind : {VehicleKind::Tank,VehicleKind::Jeep,VehicleKind::Huey,VehicleKind::Halftrack})
 	{
-		auto origin = map.yard.Surface({8.f+13*float(index++),0,54});
+		// Test recoil on the ramp and the lower ground, clear of the vertical rim.
+		auto origin = map.yard.Surface({8.f+13*float(index++),0,kind==VehicleKind::Tank ? 54.f : 86.f});
 		if (kind==VehicleKind::Huey) origin.y += 12;
 		auto& tank = *m.Deploy(0,{kind},origin,origin)->tank;
 		for (float angle : {0.f,std::numbers::pi_v<float>*.5f})
@@ -6490,6 +6693,9 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="passages") Passages(game);
 	else if (name=="lane") LoadingLane(game);
 	else if (name=="driving") DriveDepot(game);
+	else if (name=="nitro") Nitro(game);
+	else if (name=="cliffs") Cliffs(game);
+	else if (name=="jumpsave") JumpSave(game);
 	else if (name=="contacts") BuildingContacts(game);
 	else if (name=="ramps") Ramps(game);
 	else if (name=="depots") Depots(game);

@@ -8,7 +8,7 @@ using Gesture = TouchControls::Gesture;
 enum class TouchAction
 {
 	Menu, CommandTeam, Observe, CloseDebug, Clear, Delete, Rotate, Cancel, Queue, Army, Squads, Control, Aim, Fire, Load, Hit, Up, Down,
-	Board, Weapon, Paras, Glass, Bombs, Refund, Mine, Glue, Tacks
+	Board, Weapon, Nitro, Paras, Glass, Bombs, Refund, Mine, Glue, Tacks
 };
 
 // Drawing and hit testing use the same logical rectangles, independent of DPI.
@@ -64,7 +64,8 @@ static void Controls(Game& g, auto button)
 	button(Control,"RTS",Rect{106,12,74,52});
 	const auto& player = g.mission.Local();
 	const bool air = g.vehicle && g.vehicle->Airborne();
-	const bool passenger = g.vehicle && m.roster[unsigned(player.controlled)].Seat()>=2;
+	const unsigned seat = g.vehicle ? m.roster[unsigned(player.controlled)].Seat() : 0;
+	const bool passenger = seat>=2;
 	const bool personal = !player.defense && (!g.vehicle || passenger);
 	const bool radio = personal && player.rank==Rank::Radio;
 	if (personal || player.defense || g.HasGunControl() || (g.vehicle && g.vehicle->Robot()))
@@ -83,6 +84,7 @@ static void Controls(Game& g, auto button)
 		button(Up,air ? "Up" : "Jump",Rect{width-229,405,86,61});
 		button(air ? Down : Hit,air ? "Down" : "Melee",Rect{width-229,477,86,52});
 	}
+	else if (!seat) button(Nitro,"Nitro",Rect{width-251,390,108,78});
 	if (personal && player.rank==Rank::Sarge) button(Weapon,"Weapon",Rect{width-220,12,100,52});
 	if (radio)
 	{
@@ -140,6 +142,7 @@ bool TouchControls::PressButton(Game& g, Finger& finger)
 	case TouchAction::Control: g.ToggleControl(); break;
 	case TouchAction::Aim: aim = !aim; break;
 	case TouchAction::Fire: finger.gesture = Gesture::Fire; g.shotRequested = true; break;
+	case TouchAction::Nitro: finger.gesture = Gesture::Nitro; break;
 	case TouchAction::Load: g.Submit({Action::Reload}); break;
 	case TouchAction::Board: g.Submit({Action::Board}); break;
 	case TouchAction::Hit: finger.gesture = Gesture::Hit; g.Submit({Action::Melee}); break;
@@ -195,6 +198,18 @@ void TouchControls::Draw(Game& g) const
 {
 	const auto s = g.label.scale;
 	Controls(g,[&](TouchAction action,std::string_view label,Rect r) {
+		if (action==TouchAction::Nitro)
+		{
+			const auto& d = g.vehicle->drive;
+			const auto tint = d.depleted ? HudSkin::gold : energyColor;
+			const float fraction = float(d.charge)/GroundDrive::full;
+			g.renderer.fill_rect({r.x*s,r.y*s,r.width*s,r.height*s},d.boosting ? tint : simplegl::Color{10,36,44,224});
+			const auto ink = d.boosting ? HudSkin::ink : tint;
+			const Vec2 at{r.x+(r.width-g.hud_font.Width(label))/2,r.y+(r.height-g.hud_font.line_height())/2-5};
+			g.hud_font.draw(g.renderer,label,at,ink);
+			g.renderer.fill_rect({(r.x+10)*s,(r.y+r.height-14)*s,(r.width-20)*fraction*s,5*s},ink);
+			return;
+		}
 		const bool fire = action==TouchAction::Fire;
 		const bool lit = (action==TouchAction::Aim && aim) ||
 			(action==TouchAction::Queue && queue) || (action==TouchAction::Squads && squads) ||
@@ -225,7 +240,7 @@ void TouchControls::Draw(Game& g) const
 			const float scale = 54/std::max(54.f,Distance(t.position,center));
 			knob = {center.x+(t.position.x-center.x)*scale,center.y+(t.position.y-center.y)*scale};
 		}
-	Pad(g,center,72,{244,255,222,120});
-	Pad(g,center,69,{15,25,20,155});
+	Pad(g,center,stickRadius,{244,255,222,120});
+	Pad(g,center,stickRadius-3,{15,25,20,155});
 	Pad(g,knob,27,knob!=center ? HudSkin::gold : simplegl::Color{246,249,215,172});
 }

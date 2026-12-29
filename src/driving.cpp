@@ -479,56 +479,198 @@ void DrivingGrid::MoveVehicle(const Mission& mission, Tank& tank, float seconds,
 		if (mission.buildings[index].type==Structure::Depot) RideDeck(mission.buildings[index],path.position);
 }
 
-void DrivingGrid::Drive(const Mission& mission, Tank& tank, unsigned keys, float seconds) const
+// Chase a speed rather than snapping to it. Counter-throttle brakes first.
+// Grade accelerates a rolling vehicle downhill, but a parked one stays put.
+void GroundDrive::Control(float throttle, float steer, bool nitro, float cruise,
+	float steering, float grade, bool wheeled, float dt)
 {
-	using enum Player::Button;
-	auto& map = mission.map;
-	auto& path = tank.patrol;
-	path.previous = path.position;
-	path.previous_heading = path.heading;
-	seconds *= tank.glue.Speed()*tank.rates.move;
-	if (seconds<=0) return;
-	const float steering = float(bool(keys & Left))-float(bool(keys & Right));
-	float throttle = float(bool(keys & ForwardKey))-float(bool(keys & Back));
-	const bool aloft = tank.Airborne() && path.position.y-map.yard.Surface(path.position).y>=8;
-	if (tank.kind == VehicleKind::Plane && aloft)
-		throttle = throttle < 0 ? .25f : throttle > 0 ? 1.f : .55f;
-	if (steering==0 && throttle==0) return;
-	const float heading = std::remainder(path.heading+steering*path.turn_speed*seconds,2*std::numbers::pi_v<float>);
-	const Vec3 axis{sim::sin(heading),0,sim::cos(heading)};
-	auto next = path.position+axis*(throttle*path.speed*seconds);
-	if (tank.Airborne())
+	boosting = nitro && throttle>0 && !depleted && cruise>0 && (flying ? speed>0 : speed>=0);
+	const float boosted = std::min(34.f,cruise*2.15f);
+	if (flying)
 	{
-		path.heading = heading;
-		if (aloft) path.position = next;
+		// A short jet can add forward speed in the air. The tires cannot
+		// steer or brake until they make contact again.
+		if (boosting && speed<boosted) speed = std::min(boosted,speed+8*dt);
+		return;
+	}
+	if (cruise<=0)
+	{
+		speed = turn = vertical = 0;
 		return;
 	}
 
-	const Chassis hull(tank,axis);
-	const auto nearby = Nearby(next);
-	const auto& boxes = props[Tile(next.z)*width+Tile(next.x)];
-	if (!FitChassis(mission,tank,hull,nearby,boxes,next)) return;
-	if (steering==0 && std::abs(next.x-path.position.x)+std::abs(next.z-path.position.z)<.00002f) return;
+	const bool brake = throttle*speed<0;
+	const float target = boosting ? boosted : cruise*throttle*(throttle<0 ? .8f : 1.f);
+	const float acceleration = brake ? 3.2f : boosting ? 3.f : throttle==0 ? 1.05f : 1.68f;
+	const float rate = cruise*acceleration;
+	const float slope = std::clamp(grade*9.8f,-.65f*rate,.65f*rate);
+	speed += std::clamp(target-speed,(-rate-slope)*dt,(rate-slope)*dt);
+	if (std::abs(speed)<.002f) speed = 0;
+
+	// Tracks pivot freely. A wheeled vehicle reverses its steering when
+	// backing up and takes wider turns at speed, especially under boost.
+	if (wheeled && speed<-.1f) steer = -steer;
+	const float ratio = std::min(2.2f,std::abs(speed)/cruise);
+	const float lock = steer*steering/(1.f+.36f*ratio*ratio);
+	turn += (lock-turn)*std::min(1.f,(steer ? 10.f : 16.f)*dt);
+	if (std::abs(turn)<.002f) turn = 0;
+}
+
+void GroundDrive::UpdateCharge()
+{
+	// A blocked bumper cancels boosting before we debit the tank.
+	if (boosting)
+	{
+		charge = std::max(0,charge-3);
+		depleted = charge==0;
+		return;
+	}
+	// A spent tank must build up a useful burst before it can fire again.
+	++charge;
+	if (charge>=full/3) depleted = false;
+}
+
+// Resolve steering, tire motion and obstacles in the horizontal plane.
+// Reuse the AI chassis, including narrow doors and the depot's ramp posts.
+static bool TryStep(const Mission& mission, const Tank& tank, const Chassis& hull,
+	Vec3 axis, bool turning, float travel, Vec3& next, bool& deck)
+{
+	const auto& grid = mission.driving;
+	const auto& map = mission.map;
+	const auto nearby = grid.Nearby(next);
+	const auto& boxes = grid.props[grid.Tile(next.z)*grid.width+grid.Tile(next.x)];
+	if (!FitChassis(mission,tank,hull,nearby,boxes,next)) return false;
+	// Remove only sub-millimetre solver noise at a stationary bumper.
+	// Even a very shallow approach must still slide along the wall.
+	const auto delta = next-tank.patrol.position;
+	if (!turning && std::abs(delta.x)+std::abs(delta.z)<.00002f) return false;
 	next = map.yard.Surface(next);
+	const float terrain = next.y;
 	for (auto index : nearby)
 		if (mission.buildings[index].type==Structure::Depot) RideDeck(mission.buildings[index],next);
 
-	// Terrain and raised colliders still block motion. Buildings and props
-	// have already been checked against the entire oriented chassis.
+	// A raised face can block the bumper. Missing support under a wheel
+	// cannot. Keep the last height while crossing a lip or falling so the
+	// rear axle can leave the ledge, even during a turn.
+	// Count the usual grade allowance from the terrain, never from an
+	// airborne chassis. Otherwise a small bounce can scale a vertical wall.
+	const float maxRise = std::max(next.y+hull.half.z*.5f,tank.patrol.previous.y)+.2f;
 	for (float end : {-1.f,1.f})
 	{
-		if (steering==0 && throttle*end<0) continue;
+		if (!turning && travel*end<0) continue;
 		for (float edge : {-1.f,0.f,1.f})
 		{
 			const auto probe = next+hull.offset+axis*(end*hull.half.z)+hull.right*(edge*hull.half.x);
 			const auto ground = map.yard.Surface(probe);
-			if (ground.y<map.yard.waterline || std::abs(ground.y-next.y)>hull.half.z*.5f+.2f ||
-				!map.yard.Contains(ground,1.f)) return;
+			if (ground.y<map.yard.waterline || ground.y>maxRise ||
+				!map.yard.Contains(ground,1.f)) return false;
 			std::optional<std::size_t> hit;
 			if (map.physics.cast_ray(ground+Vec3{0,3,0},{0,-2.65f,0},&hit,tank.colliders) &&
-				!std::ranges::any_of(nearby,[&](auto i){ return hit==mission.buildings[i].body; })) return;
+				!std::ranges::any_of(nearby,[&](auto i){ return hit==mission.buildings[i].body; })) return false;
 		}
 	}
-	path.position = next;
-	path.heading = heading;
+	deck = next.y!=terrain;
+	return true;
+}
+
+static void RideTerrain(Tank& tank, float dt, bool deck)
+{
+	auto& d = tank.drive;
+	auto& path = tank.patrol;
+	// The depot lifts a truck onto its platform even from the side.
+	// That artificial step must never become takeoff velocity.
+	if (deck && !d.flying)
+	{
+		d.vertical = 0;
+		return;
+	}
+	const float rise = (path.position.y-path.previous.y)/dt;
+	constexpr float gravity = 20.f;
+	const float velocity = d.vertical-gravity*dt;
+	// Losing contact at a crest preserves upwards momentum. Driving off
+	// a ledge starts a fall even with a level run-up and no boost.
+	const float speed = std::abs(d.speed);
+	const bool crest = speed>7 && d.vertical>1.8f && velocity>rise+1.f;
+	const bool drop = rise < -std::max(.5f,speed*.5f) && velocity>rise;
+	const float verticalStep = (d.vertical+velocity)*.5f;
+	if ((d.flying || crest || drop) && verticalStep>rise)
+	{
+		path.position.y = path.previous.y+verticalStep*dt;
+		d.vertical = velocity;
+		d.flying = true;
+		return;
+	}
+	if (d.flying)
+	{
+		// Wake the existing recoil spring only on a hard landing. A central
+		// push settles the body without changing its path or damaging riders.
+		if (velocity<-3.f)
+			tank.Impulse({0,std::max(-3200.f,velocity*210.f),0},path.position);
+		d.flying = false;
+		d.vertical = 0;
+		return;
+	}
+	const float limit = std::min(11.f,speed*.5f);
+	d.vertical = std::clamp(rise,-limit,limit);
+}
+
+void DrivingGrid::Drive(const Mission& mission, Tank& tank, unsigned keys, float dt) const
+{
+	auto& path = tank.patrol;
+	path.previous = path.position;
+	path.previous_heading = path.heading;
+	if (dt<=0) return;
+	const auto input = Player::Movement(keys);
+	const float pace = tank.glue.Speed()*tank.rates.move;
+	if (tank.Airborne())
+	{
+		const bool aloft = path.position.y-mission.map.yard.Surface(path.position).y>=8;
+		const float seconds = dt*pace;
+		path.heading = std::remainder(path.heading-input.x*path.turn_speed*seconds,2*std::numbers::pi_v<float>);
+		if (!aloft) return;
+		const float throttle = tank.kind==VehicleKind::Plane ?
+			.55f+input.y*(input.y<0 ? .30f : .45f) : input.y;
+		const Vec3 axis{sim::sin(path.heading),0,sim::cos(path.heading)};
+		path.position = path.position+axis*(throttle*path.speed*seconds);
+		return;
+	}
+
+	auto& d = tank.drive;
+	const bool wheeled = tank.kind==VehicleKind::Jeep || tank.Collector() || tank.Medic();
+	const float cruise = GroundDrive::Cruise(path.speed)*pace;
+	const float lock = std::clamp(path.turn_speed,1.7f,2.5f)*pace;
+	d.Control(input.y,-input.x,keys&Player::Sprint,cruise,lock,tank.slope.x,wheeled,dt);
+	if (!d.speed && !d.turn && !d.flying)
+	{
+		d.vertical = 0;
+		return;
+	}
+
+	const bool turning = d.turn!=0 && !d.flying;
+	const float heading = std::remainder(path.heading+(turning ? d.turn*dt : 0.f),2*std::numbers::pi_v<float>);
+	const Vec3 axis{sim::sin(heading),0,sim::cos(heading)};
+	const Chassis hull(tank,axis);
+	const float travel = d.speed*dt;
+	// Avoid skipping a thin post at boost speed. Most ticks need one pass.
+	const int steps = std::max(1,int(std::ceil(std::abs(travel)/.36f)));
+	const auto stride = axis*(travel/float(steps));
+	bool deck = false;
+	for (int i=0;i<steps;++i)
+	{
+		auto next = path.position+stride;
+		if (!TryStep(mission,tank,hull,axis,turning,travel,next,deck))
+		{
+			// An airborne nose hitting a face should settle back on the
+			// approach side instead of landing embedded halfway up the bank.
+			d.speed = d.flying && std::abs(d.speed)>2 ? -.24f*d.speed : 0;
+			d.turn = 0;
+			d.boosting = false;
+			if (!i && d.flying) path.position = mission.map.yard.Surface(path.position);
+			break;
+		}
+		path.heading = heading;
+		path.position = next;
+	}
+	if (!d.speed) d.boosting = false;
+	RideTerrain(tank,dt,deck);
 }

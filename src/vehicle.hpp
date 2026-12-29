@@ -91,6 +91,22 @@ inline constexpr VehicleSpec fleet[]{
 };
 static_assert(std::size(fleet)==unsigned(VehicleKind::Dumdum)+1);
 
+// The chassis stays kinematic for Jolt, navigation and riders. Only the
+// driver needs a throttle, yaw rate and momentum along the terrain.
+struct GroundDrive
+{
+	static constexpr int full = 450; // 2.5 s of boost, 7.5 s to refill at 60 Hz.
+	float speed{}, turn{}, vertical{};
+	int charge = full;
+	bool flying{}, boosting{}, depleted{};
+
+	static float Cruise(float patrolSpeed) { return std::min(17.6f,patrolSpeed*1.32f); }
+	void Control(float throttle, float steer, bool nitro, float cruise, float steering,
+		float grade, bool wheeled, float dt);
+	void UpdateCharge();
+	void Stop() { speed = turn = vertical = 0; boosting = flying = false; }
+};
+
 class Tank final : public Vehicle
 {
 public:
@@ -98,6 +114,7 @@ public:
 	simplegl::PhysicsWorld& physics;
 	const simplegl::HeightField& terrain;
 	float flightLimit = 192;
+	GroundDrive drive;
 	simplegl::Vec3 slope{}, previousSlope{}; // nose pitch, suspension height, side roll
 	void FollowTerrain();
 	[[nodiscard]] simplegl::Mat4 Tilt(float interpolation) const;

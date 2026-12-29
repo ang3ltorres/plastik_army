@@ -48,7 +48,7 @@ bool Command::Valid(std::size_t armies) const
 	case Action::Signal:
 		return arg>=0 && arg<=int(FieldOrder::Hold) && unsigned(target)<rosterSize &&
 			selection && selection.Count()<=Mission::squadLimit;
-	case Action::Input: return arg>=0 && arg<1024 && std::abs(z)<=1.5f;
+	case Action::Input: return Player::ValidButtons(unsigned(arg)) && std::abs(z)<=1.5f;
 	default: return action<=Action::Shoot;
 	}
 }

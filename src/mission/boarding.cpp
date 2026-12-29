@@ -36,6 +36,7 @@ void Mission::SetCrew(SquadMember& member, Tank* tank)
 		parked->ArrangeCrew();
 		if (!parked->crew[0])
 		{
+			parked->drive.Stop();
 			parked->patrol.previous = parked->patrol.target = parked->patrol.position;
 			parked->patrol.previous_heading = parked->patrol.heading;
 			parked->RememberPose();
@@ -62,7 +63,7 @@ void Mission::RecruitDrivers()
 	for (const auto& body : map.tanks)
 	{
 		auto& vehicle = *body.actor;
-		if (!vehicle.armor || vehicle.Remote() || vehicle.crew[0]) continue;
+		if (!vehicle.armor || vehicle.Remote() || vehicle.crew[0] || vehicle.drive.flying) continue;
 		const auto point = vehicle.patrol.position;
 		if (point.y-map.yard.Surface(point).y>1.f) continue;
 		const auto pass = Access(vehicle.team);
@@ -129,7 +130,7 @@ void Mission::Board(Player& player)
 		for (auto& body : map.tanks)
 		{
 			auto* candidate = body.actor;
-			if (candidate->team!=player.team || !candidate->armor || candidate->Remote() ||
+			if (candidate->team!=player.team || !candidate->armor || candidate->Remote() || candidate->drive.flying ||
 				(candidate->crew[0] && candidate->crew[0]->soldier->facility>=0) ||
 				candidate->crew[candidate->Seats()-1] || candidate->patrol.position.y-map.yard.Surface(candidate->patrol.position).y>1) continue;
 			const float distance = GroundDistance(player.character.feet(),candidate->patrol.position);
@@ -139,6 +140,7 @@ void Mission::Board(Player& player)
 	if (member.tank)
 	{
 		const auto p = tank->patrol.position;
+		if (tank->drive.flying) { Notify("Wait for landing"); return; }
 		if (p.y-map.yard.Surface(p).y > 1) { Notify("Land first  /  hold Ctrl"); return; }
 		const Vec3 side{sim::cos(tank->patrol.heading),0,-sim::sin(tank->patrol.heading)};
 		const float clearance = tank->kind == VehicleKind::Plane ? 6.25f : 4.f;

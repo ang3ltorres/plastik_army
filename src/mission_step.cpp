@@ -69,8 +69,8 @@ void Game::MissionStep(float dt)
 		else
 		{
 			const auto keys = pilot.buttons;
-			pilot.Move(float(bool(keys&Player::ForwardKey))-float(bool(keys&Player::Back)),
-				float(bool(keys&Player::Right))-float(bool(keys&Player::Left)), keys&Player::Sprint);
+			const auto movement = Player::Movement(keys);
+			pilot.Move(movement.y,movement.x,keys&Player::Sprint);
 			pilot.Update(dt);
 			// A fresh dry click can bash. Holding an automatic weapon
 			// through its final round must not start a surprise swing.

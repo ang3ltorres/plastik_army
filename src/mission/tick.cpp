@@ -74,16 +74,30 @@ void Mission::UpdateUnits(float dt)
 			Casualty(unsigned(i));
 			continue;
 		}
-		// Keep the original task through a short detour. A guard whose
-		// post became a building stays outside instead of walking back in.
 		auto& order = member.order;
-		// Lose the lock immediately, even during a reload, a supply trip or
-		// a skipped decision tick. The last known ground order still stands.
 		const auto side = unsigned(i/teamSize);
 		unit.rates = rates[side];
 		if (tank) tank->rates = rates[side];
+		// Clear lost targets even in midair or on a skipped decision tick.
 		if (order.structure>=0 && !Spotted(side,buildings[unsigned(order.structure)])) order.structure = -1;
 		if (order.focus>=0 && !Spotted(side,roster[unsigned(order.focus)])) order.focus = -1;
+		// Returning to command hands steering back on touchdown. Let an
+		// unpiloted jump finish before the route or a depot can move the hull.
+		if (tank && tank->drive.flying)
+		{
+			if (!member.pilot && !member.Passenger())
+			{
+				driving.Drive(*this,*tank,0,dt);
+				if (!tank->drive.flying)
+				{
+					tank->drive.Stop();
+					if (!order.commanded) order.goal = tank->patrol.target = tank->patrol.position;
+				}
+			}
+			continue;
+		}
+		// After yielding for construction, a guard whose post became a
+		// building stays outside instead of walking back in.
 		if (order.clearing)
 		{
 			const auto it = projects.find(order.clearing);

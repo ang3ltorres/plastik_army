@@ -17,6 +17,7 @@ void Mission::Enter(SquadMember& member, std::size_t index, Vec3 start, Vec3 end
 	auto& b = buildings[index];
 	auto& unit = *member.soldier;
 	auto* vehicle = member.tank;
+	if (vehicle) vehicle->drive.Stop();
 	unit.facility = int(index);
 	const auto axis = end-start;
 	const float angle = sim::atan2(axis.x,axis.z);

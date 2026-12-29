@@ -231,6 +231,11 @@ public:
 	bool InControl() const { return controlled>=0 || defense.has_value(); }
 	bool MeleePrimary() const { return rank!=Rank::Radio && (equipped_weapon==Weapon::None || OutOfAmmo()); }
 	enum Button : unsigned { ForwardKey=1, Back=2, Left=4, Right=8, Sprint=16, Aim=32, Fire=64, Climb=128, Land=256, Melee=512 };
+	// Keep direction bits for actions such as leaving a depot. The same
+	// input word carries two optional seven-bit stick magnitudes over LAN.
+	static unsigned Stick(float right, float forward);
+	static simplegl::Vec2 Movement(unsigned buttons);
+	static bool ValidButtons(unsigned buttons);
 	unsigned buttons{};
 	bool trigger{}, reloadRequested{};
 	simplegl::Vec3 walk_velocity{};
