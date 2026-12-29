@@ -57,7 +57,11 @@ target_sources(plastik_army PRIVATE
     src/save/actors.cpp
     src/save/structures.cpp
     src/save/battle.cpp
-    src/menu.cpp
+    src/menu/events.cpp
+    src/menu/pause.cpp
+    src/menu/session.cpp
+    src/menu/setup.cpp
+    src/menu/view.cpp
     src/boot_camp.cpp
     src/hud_font.cpp
     src/hud_skin.cpp
