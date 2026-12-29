@@ -708,20 +708,17 @@ void Remains::Draw(const Map& map, const DrawContext& context) const
 			for (unsigned i=0;i<building->islands;++i) palette[i] = part(i);
 			for (unsigned i=0;i<attachments.size();++i)
 				palette[building->islands+i] = palette[building->attachments[i]]*attachments[i];
-			context.renderer.draw_lit(building->mesh,{},context.view_projection,context.eye,context.light,
-				tint,false,context.fog,std::span(palette).first(building->Joints()),Dissolve());
+			context.DrawMesh(building->mesh,{},tint,false,std::span(palette).first(building->Joints()),{},Dissolve());
 		}
 		if (visible & (1u<<building->islands))
-			context.renderer.draw_lit(building->upgrade,Pose(building->islands,context.interpolation),context.view_projection,
-				context.eye,context.light,tint,false,context.fog,{},Dissolve());
+			context.DrawMesh(building->upgrade,Pose(building->islands,context.interpolation),tint,false,{},{},Dissolve());
 	}
 	else
 	{
 		if ((visible & 1) && vehicle->wheels)
 		{
 			const std::array<Mat4,4> rest{};
-			context.renderer.draw_lit(vehicle->wheels,Pose(0,context.interpolation),context.view_projection,
-				context.eye,context.light,{60,57,53},false,context.fog,rest);
+			context.DrawMesh(vehicle->wheels,Pose(0,context.interpolation),{60,57,53},false,rest);
 		}
 		if ((visible & 1) && vehicle->tracks) context.DrawMesh(vehicle->tracks,Pose(0,context.interpolation),{60,57,53},false);
 		const Color scorched{std::uint8_t(32+tint.r/4),std::uint8_t(30+tint.g/4),std::uint8_t(30+tint.b/4)};
@@ -736,7 +733,6 @@ void Remains::Draw(const Map& map, const DrawContext& context) const
 		const Mesh3D* parts[]{&vehicle->base,&vehicle->turret,&vehicle->cannon};
 		for (unsigned i=0;i<3;++i)
 			if (visible & (1u<<i))
-				context.renderer.draw_lit(*parts[i],Pose(i,context.interpolation),context.view_projection,context.eye,
-					context.light,scorched,false,context.fog,{},Dissolve());
+				context.DrawMesh(*parts[i],Pose(i,context.interpolation),scorched,false,{},{},Dissolve());
 	}
 }
