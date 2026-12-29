@@ -170,12 +170,6 @@ std::optional<std::size_t> Game::PickBuilding(Vec2 cursor, bool enemy) const
 	return picked;
 }
 
-bool Game::ShowSiteLabel(const ProductionSite& site) const
-{
-	if (site.type==Facility::HQ && !mission.armies[mission.Side()].HasBarracks()) return true;
-	return strategy.zoom<100 && (strategy.pitch>.4f || Selected(site));
-}
-
 simplegl::Rect Game::SiteLabel(const ProductionSite& site, simplegl::Rect box) const
 {
 	if (box.width==0) return {};
@@ -199,7 +193,7 @@ const ProductionSite* Game::PickSite(Vec2 cursor) const
 		const auto box = BuildingBox(mission.buildings[site.building],&site);
 		if (!Contains(box,cursor))
 		{
-			if (!closest && Contains(SiteLabel(site,box),cursor) && ShowSiteLabel(site)) tag = &site;
+			if (!closest && Selected(site) && Contains(SiteLabel(site,box),cursor)) tag = &site;
 			continue;
 		}
 		const auto p = Project(site.point);

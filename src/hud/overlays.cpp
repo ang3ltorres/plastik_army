@@ -39,14 +39,12 @@ void CommandHud::DrawSites()
 		Rect(x,box.y-8,w,4,ink);
 		Rect(x,box.y-8,w*float(b.health)/float(b.MaxHealth()),4,hudTeams[unsigned(b.side)]);
 	}
-	const auto hoverBuilding = hoveredTool<0 && !onChart && !game.GroupAt(mouse) ? game.PickBuilding(mouse) : std::nullopt;
-	const auto marked = game.selectedBuilding ? game.selectedBuilding : hoverBuilding;
-	if (marked && !game.placement)
+	if (game.selectedBuilding && !game.placement)
 	{
-		const auto& building = mission.buildings[*marked];
+		const auto& building = mission.buildings[*game.selectedBuilding];
 		const auto box = game.BuildingBox(building);
-		if (box.width!=0) Outline(box.x,box.y,box.width,box.height,game.selectedBuilding ? lime : gold);
-		if (game.selectedBuilding && building.fireTarget>=0)
+		if (box.width!=0) Outline(box.x,box.y,box.width,box.height,lime);
+		if (building.fireTarget>=0)
 		{
 			const auto& target = mission.buildings[unsigned(building.fireTarget)];
 			const auto hit = game.BuildingBox(target);
@@ -54,22 +52,25 @@ void CommandHud::DrawSites()
 		}
 	}
 	game.DrawRallies(false);
-	const auto hoverSite = game.PickSite(mouse);
+	if (mission.Observing()) return;
 	for (const auto& site : army.sites)
 	{
-		if (mission.Observing() || !site.built) continue;
+		// Idle factories need no HUD work. Queues still show their progress
+		// when attention moves elsewhere.
+		if (!site.built) continue;
+		const bool active = game.Selected(site);
+		if (!active && site.queue.empty()) continue;
 		const auto box = game.BuildingBox(mission.buildings[site.building],&site);
 		if (box.width==0) continue;
-		const bool active = game.Selected(site);
-		Outline(box.x,box.y,box.width,box.height,active ? lime : Color{230,230,190,120});
 		if (!site.queue.empty())
 		{
 			const float total = float(site.queue.front().Seconds());
 			Rect(box.x,box.y-5,box.width,4,ink);
 			Rect(box.x,box.y-5,box.width*(1-site.production/total),4,lime);
 		}
-		if (hoverSite==&site || game.ShowSiteLabel(site))
+		if (active)
 		{
+			Outline(box.x,box.y,box.width,box.height,lime);
 			const auto tag = game.SiteLabel(site,box);
 			Rect(tag.x,tag.y,tag.width,tag.height,ink);
 			Text(tag.x+tag.width*.5f,tag.y+1,site.Name(),gold);

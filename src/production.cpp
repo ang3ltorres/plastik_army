@@ -93,15 +93,17 @@ bool Game::Selected(const ProductionSite& site) const
 bool Game::SelectFactories(bool box, SDL_Keymod mods)
 {
 	const bool shift = mods & SDL_KMOD_SHIFT;
-	if (!shift) factories.clear();
 	if (!box)
 	{
+		// Pick before changing selection so the visible name is clickable.
 		const auto* site = PickSite(mouse);
 		if (!site) { factories.clear(); return false; }
+		if (!shift) factories.clear();
 		if (shift && Selected(*site)) std::erase(factories,site);
 		else factories.push_back(site);
 		return true;
 	}
+	if (!shift) factories.clear();
 	for (const auto& site : mission.armies[mission.Side()].sites)
 	{
 		if (!site.built || !strategy.CanProject(site.point)) continue;

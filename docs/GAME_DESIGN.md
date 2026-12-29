@@ -30,6 +30,10 @@ the battlefield and controls stay together in a centered landscape area.
 
 ### Reading the command view
 
+Select a building to see its outline. Selected production buildings also
+show their names and upgrades. Hovering leaves the models unobstructed.
+Damage and construction or production progress stay visible to the owner.
+
 Keep the terrain and troops clear. The upper strip shows the two balances, the timer and each army. The bottom row changes with the selection. Gold highlights the main action, and the left tool column appears for construction. Reserve the stencil lettering for the title and use mixed-case labels for controls. On a phone, tap **Squads** to reveal the numbers. A hold assigns the selected units or restores the default group when nothing is selected.
 
 The green beads at the upper left show PLASTIK and the lightning bolt shows energy. Drag the minimap at the lower right to move the camera. Squad buttons sit above it. Select a bulldozer for construction tools on the left. A red portrait indicates a missing requirement or insufficient funds. Hover for the price and required upgrade. Select a factory to see unit portraits along the bottom. A number shows the queued count and a green line shows production progress.

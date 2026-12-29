@@ -3153,8 +3153,8 @@ static void Progression(Game& game)
 	const Recruitment school{.upgrade=true}, motor{.upgrade=true,.upgradeSite=Facility::Garage};
 	const Recruitment mortar{.rank=Rank::Mortar}, tank{VehicleKind::Tank}, heli{VehicleKind::Huey};
 	const int slots = army.FreeSlots();
-	// Click labels before the font atlas exists, at two angles. The top
-	// of each new model must remain inside its own selection rectangle.
+	// Only an active factory has a clickable label. The model itself
+	// must remain selectable at every upgrade level and camera angle.
 	const auto inspect = [&](const ProductionSite& site) {
 		const auto saved = game.strategy;
 		game.factories = {&site};
@@ -3170,7 +3170,12 @@ static void Progression(Game& game)
 			const auto tag = game.SiteLabel(site,box);
 			assert(box.y<game.Project(site.point+Vec3{0,top,0}).y);
 			assert(tag.y+tag.height<=box.y || tag.y>=box.y+box.height);
-			assert(game.PickSite({tag.x+tag.width/2,tag.y+tag.height/2})==&site);
+			game.mouse = {tag.x+tag.width/2,tag.y+tag.height/2};
+			assert(game.SelectFactories(false,SDL_KMOD_NONE) && game.Selected(site));
+			game.ClearBuildingSelection();
+			assert(game.PickSite(game.mouse)!=&site);
+			game.mouse = game.Project(site.point);
+			assert(game.SelectFactories(false,SDL_KMOD_NONE) && game.Selected(site));
 		}
 		game.factories.clear();
 		game.strategy = saved;

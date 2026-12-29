@@ -1601,3 +1601,15 @@ solo. LAN peers agreed on checksums at 1×. The browser suite passed all
 maps, storage and two-player checks. On the Android 13 emulator the signed
 release opened the panel, granted PLASTIK, changed speed, switched armies
 and entered spectator mode. The physical phone was left on its prior build.
+
+## 2026-12-29 — Building selection
+
+Building outlines and production labels now follow selection on every
+platform. The selected label stays clickable. Hidden labels no longer
+intercept clicks. Idle factories skip their projection and draw calls.
+Damage and active production retain their separate progress indicators.
+
+Checked progression at two camera angles, factories, producers, controls,
+groups and Boot camp. A muted framebuffer check held the pointer over HQ
+through selection and deselection. The idle and deselected site passes
+drew no pixels. The selected pass drew the outline and name.
