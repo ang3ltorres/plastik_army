@@ -61,6 +61,30 @@ is a local test identity with a public debug password. Keep it off Git.
 See [Android signing](https://developer.android.com/studio/publish/app-signing)
 for production distribution.
 
+### Emulator controls and idle CPU
+
+Use an unlocked, disposable Android emulator with the signed game already
+installed, a landscape aspect of at least 1.47, and Python with Pillow.
+The check stops any existing game on that emulator and starts a muted solo
+match. It refuses physical devices. It leaves the game on the main menu.
+
+```sh
+python3 tools/check_android.py emulator-5554 --capture build/check-android
+```
+
+Run it at both 16:9 and a wide phone resolution such as 2400 × 1080. On wide
+screens Start can overlap the Possess card in the next frame. Check that the
+mission opens in command view and that one Android Back action pauses it.
+The test also covers Home from three screens, the same process surviving,
+possession, returning to command and disconnecting. Each idle check reads
+the SDL thread's user and kernel ticks over two seconds, allowing 60 ms for
+scheduling noise. This measures game-thread activity only. The optional
+capture directory includes the unexpected frame if screen detection times out.
+
+The muted `touch` simulation case checks the SDL event handoff directly,
+then covers selection, orders, dragging a box, pinching, steering, firing
+and cancellation. It can run on Linux without an Android emulator.
+
 ## WebAssembly
 
 The native build exposes `wasm` as an optional target. It keeps the GCC cache and native objects intact. Install and activate the [Emscripten SDK](https://emscripten.org/docs/getting_started/downloads.html) once. On this machine `emcmake` is on the user PATH and the SDK is in `~/.local/opt/emsdk`. To select another installation, pass `-DEMCMAKE=/path/to/emcmake` when configuring the native build.
@@ -87,8 +111,6 @@ NODE_PATH="$PWD/build/web-check/node_modules" node tools/check_web.cjs http://12
 ```
 
 The driver starts fresh profiles, counts real WebGL mesh draws, checks every map, exercises pointer lock, resize and persistent saves, and plays a two-seat room. It uses software rendering. The full native LAN and simulation checks below still apply.
-
-The muted `touch` simulation case sends normalized SDL finger events through the real controls. It covers selection, orders, dragging a selection box, pinching with an extra contact, possession, simultaneous steering and fire, and cancellation before the next tick. Also try Home and resume during these interactions on an emulator because synthetic events bypass the Android activity.
 
 ## Android benchmarks
 
@@ -430,7 +452,7 @@ PLASTIK_TEST_RANGE=1 SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_lan.py
 
 The Test Range LAN exercise also fills a remote commander’s roster and issues an order across slots 31, 32, 63, 64, 95, 96 and 127. Every peer checks the affected slots and untouched neighbors. A second remote commander trains a dozer and builds a radar. Each peer verifies one completed radar and its matching team sight source. The same commander deploys thumbtacks and connects two wire posts. Gray cancels a magnifying glass, launches a drop, lands all five Paratroopers and spends exactly 200 energy.
 
-The default test runs four solo commanders through 9,901 ticks of construction, production, possession, doors and elimination. CREW runs eight processes on one team with two distinct bots and one disabled army. The remote commander trains a dozer. Soldiers try forbidden commands, choose new bodies, board a four-seat helicopter, fire and change seats. The commander takes over infantry and the helicopter driver. A later casualty must transfer to the nearby reinforcement on every peer. At tick 900 the commander leaves and the host inherits command. Kill the new commander with a human one meter away and an available unit three meters away. Every peer must assign the free unit and leave the other player in control. Use matching protocol `0x434e5164`.
+The default test runs four solo commanders through 9,901 ticks of construction, production, possession, doors and elimination. CREW runs eight processes on one team with two distinct bots and one disabled army. The remote commander trains a dozer. Soldiers try forbidden commands, choose new bodies, board a four-seat helicopter, fire and change seats. The commander takes over infantry and the helicopter driver. A later casualty must transfer to the nearby reinforcement on every peer. At tick 900 the commander leaves and the host inherits command. Kill the new commander with a human one meter away and an available unit three meters away. Every peer must assign the free unit and leave the other player in control. Use matching protocol `0x434e5165`.
 
 The Test Range check runs four peers for 3,601 ticks with shuffled starts. A remote commander possesses Tan’s captain, taps V, uses the held button, then returns to command. Each peer checks the four points of damage to Green’s captain. It verifies that commands reach the right army beyond the old boundary and that every truck delivers.
 
