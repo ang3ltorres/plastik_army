@@ -504,9 +504,9 @@ int main(int argc,char** argv)
 	const bool hose = std::getenv("PLASTIK_TEST_HOSE")!=nullptr;
 	assert(!hose || (std::getenv("PLASTIK_TEST_AI") && !crew));
 	auto& lan = session.multiplayer;
-	const bool range = std::getenv("PLASTIK_TEST_RANGE")!=nullptr;
-	assert(!range || (!hose && !crew && !std::getenv("PLASTIK_TEST_AI")));
-	const auto level = range ? Battlefield::Range : hose ? Battlefield::Hose : Battlefield::Hill;
+	const bool sandbox = std::getenv("PLASTIK_TEST_SANDBOX")!=nullptr;
+	assert(!sandbox || (!hose && !crew && !std::getenv("PLASTIK_TEST_AI")));
+	const auto level = sandbox ? Battlefield::Sandbox : hose ? Battlefield::Hose : Battlefield::Hill;
 	if (lan.Client())
 	{
 		if (argc==3)
@@ -530,7 +530,7 @@ int main(int argc,char** argv)
 		session.level = level;
 		// Fix the drill layout before deployment and before the first Welcome.
 		const bool ai = std::getenv("PLASTIK_TEST_AI");
-		lan.seed = range ? 100 : ai ? 731 : 6;
+		lan.seed = sandbox ? 100 : ai ? 731 : 6;
 		std::printf("%u\n",unsigned(lan.transport->port()));
 		std::fflush(stdout);
 		const auto deadline = SDL_GetTicks()+25000;
@@ -568,7 +568,7 @@ int main(int argc,char** argv)
 	// survive each word boundary, including slot 127, without selecting
 	// adjacent units or crossing into Blue's roster.
 	constexpr unsigned probes[]{31,32,63,64,95,96,127};
-	if (range)
+	if (sandbox)
 	{
 		// Keep the two captains off the group order. A remote player will
 		// strike once on a tap and once via the held-input state.
@@ -598,7 +598,7 @@ int main(int argc,char** argv)
 		return 0;
 	}
 	const auto deadline = SDL_GetTicks()+60000;
-	const int finish = range ? 3601 : crew ? 1201 : 9901;
+	const int finish = sandbox ? 3601 : crew ? 1201 : 9901;
 	while (m.ticks<finish)
 	{
 		assert(SDL_GetTicks()<deadline);
@@ -613,7 +613,7 @@ int main(int argc,char** argv)
 		const auto limit = lan.Client() ? int(lan.through) : std::min(finish,m.ticks+4);
 		while (lan.started && m.ticks<limit)
 		{
-			if (range)
+			if (sandbox)
 			{
 				if (m.localSlot==1)
 				{
@@ -667,7 +667,7 @@ int main(int argc,char** argv)
 					game.SelectGroup(7);
 					const auto at = game.map.Home(2)+Front(game.map.Facing(2,0))*28;
 					const auto start = Snap(at,Structure::WirePost);
-					const auto delta = Front(game.map.Facing(2,1))*16;
+					const auto delta = Front(game.map.Facing(2,1))*(-16);
 					const auto job = m.PlanWire(2,start,start+delta);
 					assert(job.sections==2 && m.Build(job,true));
 					game.Submit({Action::QueueWire,int(delta.x)/cellSize,int(delta.z)/cellSize,0,start.x,start.z});
@@ -677,7 +677,7 @@ int main(int argc,char** argv)
 					game.SelectGroup(1);
 					if (m.Side()==1)
 						for (auto i : probes) m.roster[Mission::teamSize+i].selected = true;
-					game.OrderAt(game.map.Home(m.Side())*.6f);
+					game.OrderAt(game.map.Home(m.Side())*.4f);
 				}
 			}
 			else if (crew) CrewCommands(game);
@@ -690,9 +690,9 @@ int main(int argc,char** argv)
 		// Give the eight local processes time to submit between checkpoints.
 		SDL_Delay(lan.Client() ? 1 : crew ? 16 : 3);
 	}
-	if (range)
+	if (sandbox)
 	{
-		assert(game.map.yard.extent==400 && lan.seed==100);
+		assert(game.session.level==Battlefield::Sandbox && lan.seed==100);
 		assert(m.roster[0].Actor().health==Spec(Rank::Sarge).health-4);
 		assert(m.roster[Mission::teamSize].Actor().rounds==Spec(Weapon::Sidearm).capacity);
 		assert(m.armies[3].calls.empty() && m.armies[3].spentEnergy==200);

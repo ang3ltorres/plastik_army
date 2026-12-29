@@ -380,7 +380,7 @@ void Multiplayer::Publish(const GameSession& session, unsigned cursorTick)
 
 // Check simulation state periodically so incompatible physics builds fail
 // visibly instead of silently playing two different matches.
-unsigned Multiplayer::Checksum(const Game& game, unsigned rules)
+unsigned Multiplayer::Checksum(const Game& game)
 {
 	const auto& m = game.mission;
 	unsigned sum = 2166136261u;
@@ -392,17 +392,7 @@ unsigned Multiplayer::Checksum(const Game& game, unsigned rules)
 	add(m.participants);
 	add(unsigned(m.difficulty));
 	const auto& settings = m.setup;
-	if (rules<0x434e5161)
-	{
-		// Four-army journal format before the map catalog.
-		for (unsigned i=0;i<4;++i) add(settings.colors[i]);
-		for (unsigned i=0;i<4;++i) add(std::min(settings.starts[i],4u));
-		for (unsigned i=0;i<4;++i) add(settings.bots[i]);
-		for (auto team : settings.teams) add(team);
-		for (unsigned i=0;i<4;++i) add(settings.commanders[i]);
-		add(settings.limit); add(unsigned(settings.plastik)); add(unsigned(settings.energy));
-	}
-	else for (auto word : std::bit_cast<std::array<unsigned,sizeof(MatchSetup)/4>>(settings)) add(word);
+	for (auto word : std::bit_cast<std::array<unsigned,sizeof(MatchSetup)/4>>(settings)) add(word);
 	add(unsigned(game.session.level));
 	for (auto start : game.map.starts) add(start);
 	// Fog is reconstructed during replay, never transmitted per frame.
@@ -451,7 +441,7 @@ unsigned Multiplayer::Checksum(const Game& game, unsigned rules)
 		add(unsigned(bot.watch.holdUntil)); add(unsigned(bot.watch.coverUntil));
 		add(bot.watch.flank); add(bot.watch.air);
 		const auto& report = bot.contact;
-		add(rules<0x434e5161 && report.enemy==Commander::Contact::unknown ? 4u : unsigned(report.enemy));
+		add(unsigned(report.enemy));
 		if (report.enemy>=0)
 		{
 			point(report.origin); point(report.impact);
@@ -478,11 +468,8 @@ unsigned Multiplayer::Checksum(const Game& game, unsigned rules)
 	}
 	for (const auto& army : m.armies)
 	{
-		if (rules>=markerProtocol)
-		{
-			add(army.marker.has_value());
-			if (army.marker) point(*army.marker);
-		}
+		add(army.marker.has_value());
+		if (army.marker) point(*army.marker);
 		const auto& kits = army.supplies;
 		add(unsigned(kits.speedUntil)); add(unsigned(kits.rapidUntil)); add(unsigned(kits.lastClaim));
 		add(unsigned(kits.collected)); add(unsigned(kits.runner)); add(unsigned(kits.destination)); add(unsigned(kits.deadline));
@@ -514,7 +501,7 @@ unsigned Multiplayer::Checksum(const Game& game, unsigned rules)
 		if (job.type==Structure::Wall || job.type==Structure::WirePost)
 			for (unsigned i=0;i<job.sections;++i) add(unsigned(m.walls.Index(job.Section(game.map,i))));
 		point(job.point); add(unsigned(job.progress));
-		if (rules>=selfBuildProtocol) add(job.setup);
+		add(job.setup);
 		add(unsigned(job.missing)); add(unsigned(job.wear));
 	}
 	for (unsigned side=0;side<m.armies.size();++side) mask(m.swinging[side]);

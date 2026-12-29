@@ -108,24 +108,12 @@ static void AssignSeats(Game& g, const SaveInfo& info)
 	if (m.Strategic()) g.SelectGroup(1);
 }
 
-static void RestoreSites(Mission& m, unsigned rules)
+static void RestoreSites(Mission& m)
 {
-	// Older saves counted workers in the word now used for setup ticks.
-	// Release them from active sites without advancing time or paying again.
-	const int end = m.nextProject;
-	for (auto& [id,site] : m.projects)
+	for (const auto& [id,site] : m.projects)
 	{
-		if (id>=end) break; // HandOffSite may split an active wall run.
-		if (rules<Multiplayer::selfBuildProtocol)
-		{
-			site.setup = 0;
-			if (site.Started()) m.HandOffSite(id);
-		}
-		else
-		{
-			Require(site.setup<site.SetupTicks());
-			if (site.Started()) Require(!site.setup && site.sections==1);
-		}
+		Require(site.setup<site.SetupTicks());
+		if (site.Started()) Require(!site.setup && site.sections==1);
 	}
 
 	// Recreate the paused pose from the saved order. The next simulation
@@ -174,21 +162,19 @@ static void World(Archive& a, Game& g, const SaveInfo& info)
 		}
 	}
 	LocalView(a,g);
-	// Earlier snapshots end after LocalView. Markers belong to the army
-	// even if a different player takes command on a LAN continuation.
-	if (info.rules>=Multiplayer::markerProtocol)
-		for (auto& army : m.armies)
-		{
-			a(army.marker);
-			if (!army.marker) continue;
-			Require(map.yard.Contains(*army.marker));
-			if (a.reading) army.marker = map.yard.Surface(*army.marker);
-		}
+	// Markers stay with the army on a LAN continuation.
+	for (auto& army : m.armies)
+	{
+		a(army.marker);
+		if (!army.marker) continue;
+		Require(map.yard.Contains(*army.marker));
+		if (a.reading) army.marker = map.yard.Surface(*army.marker);
+	}
 	if (a.reading)
 	{
 		Require(a.input.empty());
 		if (info.lan || g.multiplayer.Online()) AssignSeats(g,info);
-		RestoreSites(m,info.rules);
+		RestoreSites(m);
 	}
 }
 }

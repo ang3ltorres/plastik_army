@@ -120,17 +120,6 @@ def compare_yard(base, maps, key, bank):
     return len(actual)
 
 
-def compare_range(maps):
-    # The custom yard has no PC equivalent. Check rotational fairness.
-    cells = {(x, z): (name, kind, amount)
-             for name, x, z, _, kind, amount in layout(maps/'range.txt')}
-    check('Range deposits', len(cells), 24)
-    for (x, z), value in cells.items():
-        check(f'Range rotation at {x}, {z}', cells.get((-z, x)), value)
-    for material, total in [('plastik', 84000), ('energy', 32000)]:
-        check(f'Range {material}', sum(a for _, k, a in cells.values() if k == material), total)
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source', type=Path, default=root/'assets/ripp/army_men_rts/extracted')
@@ -146,18 +135,14 @@ def main():
         if key == 'map':
             level, p, e = values
             maps.add(level)
-            if level == 'range':
-                compare_range(args.maps)
-                print('Range matches all four rotations and both resource totals')
-            else:
-                count = compare_yard(args.source, args.maps, level, (int(p), int(e)))
-                print(f'{level} checked starting bank and {count} object records')
+            count = compare_yard(args.source, args.maps, level, (int(p), int(e)))
+            print(f'{level} checked starting bank and {count} object records')
         elif key == 'capacity':
             capacity = int(values[0])
         else:
             entries[key] = values
     check('Map catalog', maps, set(by_key))
-    check('Multiplayer coverage', {m.source for m in by_key.values() if m.source},
+    check('Multiplayer coverage', {m.source for m in by_key.values()},
           {p.stem for p in (args.source/'missions/mp').glob('*.x')})
     prices, gates, expected = compare_orders(folder, entries)
     check('Truck capacity', (capacity, capacity), expected)

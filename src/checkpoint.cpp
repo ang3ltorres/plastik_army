@@ -1,5 +1,4 @@
 #include "game.hpp"
-#include "save/journal.hpp"
 
 #include <SDL3/SDL.h>
 #include <bit>
@@ -13,8 +12,8 @@ static_assert(std::endian::native==std::endian::little && std::has_unique_object
 
 bool SaveInfo::Valid() const
 {
-	if (magic!=signature || version!=revision || rules<0x434e5163 || rules>Multiplayer::protocol ||
-		size==0 || size>maxPacked || !rawSize || rawSize>maxRaw || legacyDebug>1 ||
+	if (magic!=signature || version!=revision || rules!=Multiplayer::protocol ||
+		size==0 || size>maxPacked || !rawSize || rawSize>maxRaw ||
 		level>=std::size(battlefields) || difficulty>=std::size(difficulties) || lan>1 ||
 		tick>1u<<30 || participants>=256 || (lan && !(participants&1u))) return false;
 	const auto teams = battlefields[level].Teams();
@@ -66,22 +65,6 @@ static bool Open(const std::string& path, Checkpoint& save, bool headerOnly)
 	File file(std::fopen(path.c_str(),"rb"),std::fclose);
 	auto& h = save.info;
 	if (!file || std::fread(&h,sizeof h,1,file.get())!=1) return false;
-	if (h.magic!=SaveInfo::signature)
-	{
-		if (h.magic!=0x53514150) return false;
-		save.legacy = std::make_shared<Journal>();
-		if (!Journal::Read(path,*save.legacy,headerOnly)) return false;
-		const auto& old = save.legacy->info;
-		h = {};
-		h.level = old.level;
-		h.difficulty = old.difficulty;
-		h.startingTeam = old.startingTeam;
-		h.seed = old.seed;
-		h.tick = old.tick;
-		h.legacyDebug = old.debug;
-		h.setup = old.setup;
-		return true;
-	}
 	if (!h.Valid() || std::fseek(file.get(),0,SEEK_END)!=0 ||
 		std::ftell(file.get())!=long(sizeof h+h.size)) return false;
 	if (headerOnly) return true;
@@ -98,20 +81,10 @@ std::string SaveSlot::FileName(unsigned slot) const
 	return (std::filesystem::path(path).parent_path()/name).string();
 }
 
-// Earlier solo builds used a second set of filenames. Read them only
-// when the shared slot is empty. All writes use the canonical name.
-std::string SaveSlot::ReadPath(unsigned slot) const
-{
-	const auto name = FileName(slot);
-	if (name.empty() || access(name.c_str(),F_OK)==0) return name;
-	const auto old = slot ? "debug-"+std::to_string(slot)+".pasav" : "debug.sav";
-	return (std::filesystem::path(path).parent_path()/old).string();
-}
-
 std::optional<Checkpoint> SaveSlot::Get(unsigned slot, bool headerOnly) const
 {
 	Checkpoint data;
-	if (!Open(ReadPath(slot),data,headerOnly)) return {};
+	if (!Open(FileName(slot),data,headerOnly)) return {};
 	return data;
 }
 
@@ -159,9 +132,9 @@ bool GameSession::HostCheckpoint(unsigned index)
 {
 	if (multiplayer.Client() || launch || (!multiplayer.Online() && page!=Page::Network)) return false;
 	auto data = save.Get(index);
-	if (!data || data->legacy)
+	if (!data)
 	{
-		error = data && data->legacy ? "Load in solo and save again first" : "No compatible save";
+		error = "No compatible save";
 		return false;
 	}
 	if (!multiplayer.Online())
@@ -265,7 +238,7 @@ bool Game::Restore()
 	saveNotice = "Save does not match this build";
 	if (unsigned(session.level)!=h.level || multiplayer.seed!=h.seed)
 		return false;
-	if (!multiplayer.Online() && !data.legacy)
+	if (!multiplayer.Online())
 	{
 		// Escape while the map was loading cancels the pending restore.
 		SDL_Event event;
@@ -279,7 +252,7 @@ bool Game::Restore()
 			}
 		}
 	}
-	if (!(data.legacy ? data.legacy->Replay(*this) : data.Restore(*this))) return false;
+	if (!data.Restore(*this)) return false;
 	flight = {};
 	blockFire = true;
 	if (!multiplayer.Online()) OpenPause();

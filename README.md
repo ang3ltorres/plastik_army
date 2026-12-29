@@ -1,12 +1,12 @@
 # Plastik Army
 
-An RTS/FPS prototype for Linux, Android and WebAssembly set in a miniature backyard. Lead an army in **Conquest** on [ten multiplayer maps or Test Range](docs/MAPS.md). Jump into a soldier or vehicle while your other orders keep running.
+An RTS/FPS prototype for Linux, Android and WebAssembly set in a miniature backyard. Lead an army in **Conquest** on [ten multiplayer maps](docs/MAPS.md). Jump into a soldier or vehicle while your other orders keep running.
 
 Open the [one-page command card](docs/COMMAND_CARD.html) in a browser to read or print the controls. See the [upgrade and price guide](docs/ECONOMY.md) and [how commanders plan a match](AI.md).
 
 ## Launch
 
-Use matching checkouts in the same parent directory on Linux. This revision requires the simplegl texture batch API from `83fa5f0` or later. Use GCC, CMake 3.24 or newer and Python 3. Install [Git LFS](https://git-lfs.com/) before cloning to download the game’s runtime assets. CMake stages the files beside the executable and generates Test Range, six toys and the briefing previews.
+Use matching checkouts in the same parent directory on Linux. This revision requires the simplegl texture batch API from `83fa5f0` or later. Use GCC, CMake 3.24 or newer and Python 3. Install [Git LFS](https://git-lfs.com/) before cloning to download the game’s runtime assets. CMake stages the files beside the executable and generates the briefing previews.
 
 ```sh
 git lfs install
@@ -97,7 +97,7 @@ For a guided opening, turn on **Boot camp tips** in the solo briefing or press *
 
 After a match, press **1–3** and hover over the graph to compare army size and both resource banks. In solo play **Enter** starts a rematch with the same settings and reshuffles random starts and **Esc** returns to the briefing.
 
-Press **Esc → Save game** in singleplayer or as the LAN host. Pick one of five numbered slots or use **F9** to replace the quick save. **L** opens the file list from the menus. In solo play, **F10** continues the quick save. Choose **Multiplayer → Host saved game** to replay from a saved position with different people, including armies previously run by AI. Guests need a matching build and assets. Only the host needs the file. [Save details](docs/GAME_DESIGN.md#saving-a-mission)
+Press **Esc → Save game** in singleplayer or as the LAN host. Pick one of five numbered slots or use **F9** to replace the quick save. **L** opens the file list from the menus. In solo play, **F10** continues the quick save. Choose **Multiplayer → Host saved game** to replay from a saved position with different people, including armies previously run by AI. Guests need a matching build and assets. Only the host needs the file. This release requires new saves. Older files stay on disk and appear as incompatible. [Save details](docs/GAME_DESIGN.md#saving-a-mission)
 
 Singleplayer always includes **Debug**. In command view, tap the top-right **Debug** button or press **F6**. Pick a color to target an army. On Android, use **Take command** to play that team or **All AI** to spectate. You can also add resources, choose a speed, tap the ground to spawn units or buildings and drag to place walls.
 
@@ -109,7 +109,7 @@ Press **F6** in command view and click a speed along the bottom of the panel. **
 
 ### Set up a match
 
-Choose **Singleplayer** or **Multiplayer → Create LAN game**. Press **M** or click **Map** to see all eleven battlefields. Each starts with two, four, six or eight army slots. Pick an army in solo play. Click any army’s lamp for the nine-color selector, click its start for a fixed or random location, and click each AI difficulty or On/Off switch. Right-click cycles backward. Occupied colors and fixed pads swap. The resource controls apply to all active armies. Keep at least two armies in play.
+Choose **Singleplayer** or **Multiplayer → Create LAN game**. Press **M** or click **Map** to see all ten battlefields. Each starts with two, four, six or eight army slots. Pick an army in solo play. Click any army’s lamp for the nine-color selector, click its start for a fixed or random location, and click each AI difficulty or On/Off switch. Right-click cycles backward. Occupied colors and fixed pads swap. The resource controls apply to all active armies. Keep at least two armies in play.
 
 For LAN, the host chooses the player limit and waits in the lobby. Guests choose **Multiplayer → Join LAN game** and enter the host’s IPv4 address. Both use the same UDP port, initially 24680. Use **127.0.0.1** on one PC. The host clicks a connected player’s color to move them between teams and clicks a role to transfer command. **Start game** locks the roster. All peers need this build. Rejoining a live match is disabled.
 
@@ -133,9 +133,7 @@ Hold **Shift** and right-click more points on the battlefield or minimap to queu
 
 Press **Esc** during play to resume, adjust SFX and music, disconnect to the setup or multiplayer menu or exit. LAN matches keep running while this menu is open. Music starts at 0% in every match. Your SFX setting lasts until you quit.
 
-Use **↑ / ↓** to cycle maps and **← / →** for a common difficulty. **1–8** chooses the solo army by row. **Enter** starts the match. The menu loads fonts, artwork and small previews. World loading begins at Start. Older four-army journals are checked against their original simulation checksum.
-
-Test Range is a 992 × 992 m field with four times the playable space. Each corner base sits 16 m above the valley. Press **M** to center the camera. Select HQ and order a bulldozer. Your dump truck is already collecting PLASTIK. Select the dozer with **7**, then press **N** to build barracks.
+Use **↑ / ↓** to cycle maps and **← / →** for a common difficulty. **1–8** chooses the solo army by row. **Enter** starts the match. The menu loads fonts, artwork and small previews. World loading begins at Start.
 
 Hold **Shift** to queue several buildings. Right-click to leave placement. The first bulldozer on a clear site lifts and presses its blade, then moves on. Each building rises from a bubbling PLASTIK pool while the dozer visits the next site. Send separate dozers to start distant sites in parallel.
 
@@ -165,6 +163,6 @@ Select a bulldozer and press **K** for a radar tower. Its cyan circle on the min
 
 In command view, ground outside your team’s sight turns black on the battlefield and minimap. Direct control keeps the light blue sky and fog. Ground disappears from both views as soon as the last friendly spotter leaves. Both you and the AI need current sight to see enemies and their shots. A Sniper can spot an enemy from 89 m away. Leave a scout in place while your squad approaches, or send a plane ahead. Selecting a dump truck marks previously spotted resources on the minimap with hollow squares. [Sight and scouting](docs/GAME_DESIGN.md#fog-of-war) explains the ranges.
 
-The last team with a standing HQ wins. After discovering a base, click its team at the top to visit it. Right-click to attack a visible HQ or to send your squad to its last known location. **M** centers the view on the Hill patio, Hose creek or Test Range crosshair. Infantry can wade through the creek. Ground vehicles use the two dry crossings. Build depots near rich PLASTIK sources to shorten return trips. You can also reclaim destroyed armies, including their spilled bank balances.
+The last team with a standing HQ wins. After discovering a base, click its team at the top to visit it. Right-click to attack a visible HQ or to send your squad to its last known location. **M** centers the view on the center of the current battlefield. Infantry can wade through the creek. Ground vehicles use the two dry crossings. Build depots near rich PLASTIK sources to shorten return trips. You can also reclaim destroyed armies, including their spilled bank balances.
 
 [Field command playtest](docs/SHIFT_REPORT.md) · [Controls and rules](docs/GAME_DESIGN.md) · [Build, local media and LAN tests](docs/TESTING.md) · [Architecture](docs/ARCHITECTURE.md) · [Development log](docs/DEVELOPMENT_LOG.md) · [Roadmap](docs/ROADMAP.md) · [Next steps](docs/NEXT_STEPS.md)

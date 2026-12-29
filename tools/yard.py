@@ -6,7 +6,7 @@ from battlefields import by_key
 from rts_assets import Mesh, Model, Path, argparse, np, re
 
 
-missions = {key: field for key, field in by_key.items() if field.source}
+missions = by_key
 
 # World coordinates have +Z north, eight units per square. Most boards
 # are centered on the terrain. Recenter the offset kitchen counter, sand

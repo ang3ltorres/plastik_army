@@ -2541,14 +2541,22 @@ int main(int argc, char** argv)
 	session.level = level;
 	const std::string_view scenario = argc>1 ? argv[1] : "core";
 	if (scenario=="catalog") { CheckCatalog(session); return 0; }
-	if (scenario.starts_with("kit") || scenario=="runners" || scenario=="melee" || scenario=="stepin" || scenario=="layers" || scenario=="knifeedge" ||
-		scenario=="pockets" || scenario=="cutwire" || scenario=="bashgate" ||
-		scenario=="closecontrols" || scenario=="meleesfx" || scenario=="disengage" || scenario=="brawl" || scenario=="meleerigs" ||
-		scenario=="fogcombat" || scenario=="workertraffic" || scenario=="pedestrians" ||
-		scenario=="wallslots" || scenario=="hairpin" ||
-		scenario=="junction" || scenario=="passing" || scenario=="narrowcolumn" ||
-		scenario=="worksites" || scenario=="interdict" || scenario=="firelane" || scenario=="armoredcolumn" || scenario=="muster" || scenario=="producers" || scenario=="squadbuttons" || scenario=="reinforce" || scenario=="alerts" || scenario=="signals" || scenario=="closein" || scenario=="waypoints" || scenario=="flightplan" || scenario=="advance" || scenario=="breachhead" || scenario=="siegecrew" || scenario=="march" || scenario=="garrison" || scenario=="fieldworks" || scenario=="squads") session.level = Battlefield::Range;
-	if (scenario=="hose" || scenario=="range")
+	// Run on real terrain. The creek banks have level strips for tests
+	// that compare exact lane clearances or unassisted walking distances.
+	if (scenario=="workertraffic" || scenario=="worksites" || scenario=="hairpin" || scenario=="passing" ||
+		scenario=="cutwire" || scenario=="pockets" || scenario=="runners" || scenario=="advance" ||
+		scenario=="firelane" || scenario=="alerts" || scenario=="fogcombat" || scenario=="fieldworks")
+		session.level = Battlefield::Hose;
+	else if (scenario=="armoredcolumn")
+		session.level = Battlefield::Sixway;
+	else if (scenario=="closecontrols")
+		session.level = Battlefield::Romp;
+	else if (scenario.starts_with("kit") || scenario=="melee" || scenario=="knifeedge" || scenario=="bashgate" ||
+		scenario=="meleesfx" || scenario=="brawl" || scenario=="meleerigs" || scenario=="junction" ||
+		scenario=="muster" || scenario=="producers" || scenario=="squadbuttons" || scenario=="flightplan" ||
+		scenario=="breachhead" || scenario=="march" || scenario=="garrison" || scenario=="squads")
+		session.level = Battlefield::Sandbox;
+	if (scenario=="hose")
 	{
 		session.level = Battlefield::Hill;
 		session.DrawMenu();
@@ -2602,7 +2610,6 @@ int main(int argc, char** argv)
 		assert(session.MenuEvent(event) && session.page==GameSession::Page::Briefing);
 		event.key.scancode = SDL_SCANCODE_DOWN;
 		assert(session.MenuEvent(event) && session.level==Battlefield::Hose);
-		if (scenario=="range") assert(session.MenuEvent(event) && session.level==Battlefield::Range);
 		event.key.scancode = SDL_SCANCODE_RETURN;
 		assert(session.MenuEvent(event) && session.launch && !session.multiplayer.started);
 	}
@@ -2611,7 +2618,7 @@ int main(int argc, char** argv)
 	const unsigned seed = argc>=4 ? unsigned(std::strtoul(argv[3],nullptr,10)) : 100;
 	const bool visionSeed = argc>=4 && (scenario=="sight" || scenario=="intel" ||
 		scenario=="blindraid" || scenario=="fogdraw");
-	session.multiplayer.seed = scenario=="battle" || scenario=="starts" || scenario=="range" || visionSeed ? seed : 6;
+	session.multiplayer.seed = scenario=="battle" || scenario=="starts" || visionSeed ? seed : 6;
 	if (scenario=="roles") { soldierRoles(session); return 0; }
 	if (scenario=="lanmotion") { soldierMotion(session); return 0; }
 	const bool fullSave = scenario=="full" && session.level!=Battlefield::Hill;

@@ -1,7 +1,6 @@
 """Shared by the offline terrain baker, preview renderer and CMake.
 
-Keep the first three entries stable. Checkpoints and LAN packets store the
-index. A pad is (x, z, inward quarter turns from east, lobby name).
+Checkpoints and LAN packets store the field index. A pad is (x, z, inward quarter turns from east, lobby name).
 """
 from dataclasses import dataclass
 from pathlib import Path
@@ -29,9 +28,6 @@ fields = [
     Field('hose', '4hose', 'A Hose Too Far', 200,
           ((-120,114,3,'SW'), (144,-110,1,'NE'), (-122,-112,0,'NW'), (146,112,2,'SE')),
           'Infantry can wade. Vehicles use the fords.'),
-    Field('range', '', 'Test Range', 400,
-          ((-324,326,3,'SW'), (324,-326,1,'NE'), (-326,-324,0,'NW'), (326,324,2,'SE')),
-          'Raised bases and open ground', 1000),
     Field('bench', '2bench', "That Sinkin' Feeling", 176,
           ((4,116,3,'South'), (-4,-132,1,'North')),
           'Fight down either side of the kitchen sink', width=80),
@@ -77,6 +73,6 @@ def header():
 
 if __name__ == '__main__':
     if sys.argv[1] == '--list':
-        print(';'.join(f.key for f in fields if f.source))
+        print(';'.join(f.key for f in fields))
     else:
         Path(sys.argv[1]).write_text(header())

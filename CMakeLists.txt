@@ -63,7 +63,6 @@ target_sources(plastik_army PRIVATE
     src/game.cpp
     ${input_sources}
     src/checkpoint.cpp
-    src/save/journal.cpp
     src/save/browser.cpp
     src/save/snapshot.cpp
     src/save/actors.cpp
@@ -225,7 +224,7 @@ execute_process(
     OUTPUT_VARIABLE multiplayer_maps OUTPUT_STRIP_TRAILING_WHITESPACE
     COMMAND_ERROR_IS_FATAL ANY
 )
-set(map_assets maps/range.txt)
+set(map_assets)
 foreach(field IN LISTS multiplayer_maps)
     list(APPEND map_assets "maps/${field}.glb" "maps/${field}.txt")
 endforeach()
@@ -265,34 +264,10 @@ endforeach()
 foreach(variant 01 02 03)
     list(APPEND game_assets "sound/sfx_bullet_impact_${variant}.wav" "sound/sfx_armymen_hurt_${variant}.wav")
 endforeach()
-# The original test field is generated independently of the other maps.
 set(runtime_assets "${game_runtime_dir}/assets")
-set(range_asset "${runtime_assets}/maps/range.glb")
-add_custom_command(
-    OUTPUT "${range_asset}"
-    COMMAND ${CMAKE_COMMAND} -E make_directory "${runtime_assets}/maps"
-    COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/range.py" "${range_asset}"
-    DEPENDS tools/range.py
-    COMMENT "Building Test Range"
-    VERBATIM
-)
-set(model_dir "${runtime_assets}/models")
-set(toys brick robot racer die tokens handheld)
-list(TRANSFORM toys PREPEND "${model_dir}/")
-list(TRANSFORM toys APPEND ".glb")
-add_custom_command(
-    OUTPUT ${toys}
-    COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/toys.py" "${model_dir}"
-    DEPENDS tools/toys.py tools/range.py
-    COMMENT "Building collectible toys"
-    VERBATIM
-)
-set(staged_assets "${range_asset}" ${toys})
+set(staged_assets)
 foreach(asset IN LISTS game_assets)
     set(source "${PLASTIK_ASSET_DIR}/${asset}")
-    if(asset STREQUAL "maps/range.txt" AND NOT EXISTS "${source}")
-        set(source "${CMAKE_CURRENT_SOURCE_DIR}/data/range.txt")
-    endif()
     if(NOT EXISTS "${source}")
         message(FATAL_ERROR "Missing runtime asset ${source}. See docs/TESTING.md.")
     endif()
@@ -309,7 +284,7 @@ foreach(asset IN LISTS game_assets)
     list(APPEND staged_assets "${destination}")
 endforeach()
 # Tiny relief maps keep the briefing independent of world loading.
-foreach(field range ${multiplayer_maps})
+foreach(field IN LISTS multiplayer_maps)
     set(scene "${runtime_assets}/maps/${field}.glb")
     set(preview "${runtime_assets}/maps/${field}.png")
     add_custom_command(

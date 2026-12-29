@@ -1,5 +1,6 @@
 #include "game.hpp"
 #include "plastik.hpp"
+#include "simulation.hpp"
 
 #include <SDL3/SDL.h>
 #include <algorithm>
@@ -65,12 +66,13 @@ static void Pedestrians(Game& game)
 static void WorkerTraffic(Game& game)
 {
 	auto& m = game.mission;
-	const Vec3 start{0,0,-8}, goal{0,0,48}, post{};
+	const Vec3 post{-76,0,-152};
+	const auto start = post-Vec3{0,0,8}, goal = post+Vec3{0,0,48};
 	auto& dozer = *m.Deploy(0,{VehicleKind::Bulldozer},start,start);
 	auto& guard = *m.Deploy(0,{VehicleKind::Tank},post,post);
-	const Vec3 station{0,0,12};
+	const auto station = post+Vec3{0,0,12};
 	Stand(m,0,station);
-	Stand(m,1,{0,0,24});
+	Stand(m,1,post+Vec3{0,0,24});
 	game.map.UpdateCollisions();
 	game.SelectGroup(7);
 	game.OrderAt(goal);
@@ -82,25 +84,26 @@ static void WorkerTraffic(Game& game)
 		Advance(game,1);
 		const auto at = dozer.Position(), delta = guard.Position()-at;
 		// No sideways detour, even when the tank has to turn on the spot.
-		assert(std::abs(at.x)<.01f);
+		assert(std::abs(at.x-post.x)<.01f);
 		gap = std::min(gap,std::hypot(delta.x,delta.z));
-		swing = std::max(swing,std::abs(guard.Position().x));
+		swing = std::max(swing,std::abs(guard.Position().x-post.x));
 		yielding |= m.roster[1].order.Yielding();
-		captainMoved |= std::abs(m.roster[0].Position().x)>3;
+		captainMoved |= std::abs(m.roster[0].Position().x-post.x)>3;
 	}
-	assert(dozer.Position().z>47 && gap>=7.5f && swing>8 && yielding);
+	assert(dozer.Position().z>goal.z-1 && gap>=7.5f && swing>8 && yielding);
 	assert(!guard.order.Yielding() && guard.order.goal==post);
-	assert(std::hypot(guard.Position().x,guard.Position().z)<1);
+	assert(GroundDistance(guard.Position(),post)<1);
 	// An idle human captain normally skips AI movement. The return to
 	// his station still needs steering until he actually stops.
 	const auto& captain = m.roster[0];
 	assert(captainMoved && !captain.order.Yielding() && !captain.order.commanded);
 	assert(captain.soldier->brain.velocity==Vec3{});
-	assert(std::hypot(captain.Position().x,captain.Position().z-station.z)<1);
+	assert(GroundDistance(captain.Position(),station)<1);
 
 	// The towers leave an 8 m pull-off on either side. A fixed 10 m
 	// sidestep fails here. The truck's center ray also misses the tank.
-	const Vec3 lane{80,0,0}, bay{83.5f,0,0};
+	const Vec3 lane{-64,0,120};
+	const auto bay = lane+Vec3{3.5f,0,0};
 	for (float x : {-16.f,16.f}) m.Construct(0,Structure::Tower,lane+Vec3{x,0,0});
 	m.RefreshRoutes();
 	const Vec3 approach = lane+Vec3{0,0,-16};
@@ -120,7 +123,7 @@ static void WorkerTraffic(Game& game)
 		gap = std::min(gap,std::hypot(d.x,d.z));
 		swing = std::max(swing,parked.Position().x-lane.x);
 	}
-	assert(truck.Position().z>=35 && gap>7 && swing>7 && swing<=8);
+	assert(truck.Position().z>=lane.z+35 && gap>7 && swing>7 && swing<=8);
 	assert(!parked.order.Yielding() && parked.order.goal==bay);
 	assert(std::abs(parked.Position().x-bay.x)<1);
 }
@@ -128,7 +131,8 @@ static void WorkerTraffic(Game& game)
 static void WorkSites(Game& game)
 {
 	auto& m = game.mission;
-	const Vec3 start{-12,0,-38}, site{};
+	const Vec3 site{-72,0,-120};
+	const auto start = site+Vec3{-12,0,-38};
 	auto& u = *m.Deploy(0,{VehicleKind::Bulldozer},start,start);
 	auto& dozer = *u.tank;
 	game.SelectGroup(7);
@@ -136,12 +140,12 @@ static void WorkSites(Game& game)
 	assert(m.Build(0,site,Structure::Tower));
 	const int project = u.work;
 	const auto approach = u.order.goal;
-	assert(approach.x==0 && approach.z<0);
+	assert(approach.x==site.x && approach.z<site.z);
 
 	// A second crew closes the way to the north face. The spot itself is
 	// still free. Driving to the west face costs much less than circling.
 	const auto first = m.buildings.size();
-	for (int z=-62;z<=-6;z+=4) m.Construct(0,Structure::Wall,{-6,0,float(z)});
+	for (int z=-62;z<=-6;z+=4) m.Construct(0,Structure::Wall,site+Vec3{-6,0,float(z)});
 	m.RefreshRoutes();
 	const unsigned pass = dozer.RoutePass();
 	assert(!m.tracks.Blocked(unsigned(m.tracks.Index(approach)),pass));
@@ -151,12 +155,12 @@ static void WorkSites(Game& game)
 	// The near end of the west face fits alongside the sandbags. A worker
 	// can use that direct approach while a tank still needs a wider turn.
 	const auto goal = u.order.goal;
-	assert(u.work==project && goal.x==-10 && goal.z==-6);
+	assert(u.work==project && goal==site+Vec3(-10,0,-6));
 	assert(m.tracks.ClearSegment(start,goal,pass));
 	assert(m.tracks.Blocked(unsigned(m.tracks.Index(goal)),Access(Team::Green)));
 	for (int i=0;i<260 && !m.projects.at(project).progress;++i)
 	{
-		assert(u.Position().x+dozer.parts.TurnRadius()<-6-WallLayout::halfWidth);
+		assert(u.Position().x+dozer.parts.TurnRadius()<site.x-6-WallLayout::halfWidth);
 		Advance(game,1);
 	}
 	const auto& job = m.projects.at(project);
@@ -171,7 +175,7 @@ static void WorkSites(Game& game)
 	Advance(game,300);
 	assert(std::hypot(u.Position().x-start.x,u.Position().z-start.z)<1);
 	m.DamageBuilding(unsigned(tower),3);
-	assert(m.SendToRepair(u,tower) && u.order.goal.x<-6);
+	assert(m.SendToRepair(u,tower) && u.order.goal.x<site.x-6);
 	Advance(game,300);
 	assert(m.buildings[unsigned(tower)].health==m.buildings[unsigned(tower)].MaxHealth());
 	ledger.Check(m);
@@ -179,7 +183,7 @@ static void WorkSites(Game& game)
 	// Open a direct road after the first turn has already been chosen.
 	game.OrderAt(start);
 	Advance(game,300);
-	const Vec3 across{16,0,-38};
+	const auto across = site+Vec3{16,0,-38};
 	game.OrderAt(across);
 	Advance(game,6);
 	assert(dozer.patrol.target!=across);
@@ -193,10 +197,10 @@ static void WorkSites(Game& game)
 	// The closest idle dozer is across a long wall. Dispatch the one
 	// with the shorter drive, unless the commander picked a specific crew.
 	m.SetParticipants(0);
-	const Vec3 near{-80,0,0}, clear{-24,0,0}, jobSite{-60,0,0};
+	const Vec3 near{-80,0,140}, clear{-24,0,140}, jobSite{-60,0,140};
 	auto& behind = *m.Deploy(0,{VehicleKind::Bulldozer},near,near);
 	auto& free = *m.Deploy(0,{VehicleKind::Bulldozer},clear,clear);
-	for (int z=-54;z<=54;z+=4) m.Construct(0,Structure::Wall,{-74,0,float(z)});
+	for (int z=-54;z<=54;z+=4) m.Construct(0,Structure::Wall,{-74,0,jobSite.z+float(z)});
 	m.RefreshRoutes();
 	m.UpdateVision();
 	Plastik costs(m);
@@ -467,7 +471,7 @@ static void AttackMove(Game& game)
 	key(SDL_SCANCODE_P);
 	assert(game.groundOrder==Action::Move);
 
-	const Vec3 from{0,0,100}, target{0,0,122}, destination{0,0,168};
+	const Vec3 from{96,0,100}, target{96,0,122}, destination{96,0,168};
 	Stand(m,1,from);
 	Stand(m,tanStart,target);
 	auto& grunt = *u.soldier;
@@ -508,7 +512,7 @@ static void AttackMove(Game& game)
 	// Sarge needs explicit permission to fight on the way.
 	u.selected = false;
 	auto& captain = m.roster[0];
-	Stand(m,0,{5,0,100});
+	Stand(m,0,{101,0,100});
 	m.UpdateVision();
 	captain.selected = true;
 	game.OrderAt(destination);
@@ -520,11 +524,11 @@ static void AttackMove(Game& game)
 	assert(captain.order.attackMove && captain.order.focus<0 && captain.soldier->brain.aiming);
 	// Sarge can carry a grenade whose arc is shorter than his sight.
 	captain.Actor().Equip(Weapon::Frag);
-	Stand(m,tanStart,{5,0,138});
+	Stand(m,tanStart,{101,0,138});
 	m.UpdateVision();
 	m.Act(0);
 	assert(!captain.soldier->brain.aiming && captain.soldier->brain.velocity.z>0);
-	Stand(m,tanStart,{5,0,122});
+	Stand(m,tanStart,{101,0,122});
 	m.UpdateVision();
 	m.Act(0);
 	assert(captain.soldier->brain.aiming && captain.soldier->brain.velocity==Vec3{});
@@ -554,18 +558,18 @@ static void FireLane(Game& game)
 	};
 	// One friendly strand and a pair of enemy posts. Only the hostile
 	// wire crosses a northbound advance. No unit has a target ID.
-	Stand(m,1,{2,0,94});
-	for (float x : {-6.f,10.f}) m.Construct(0,Structure::WirePost,{x,0,102});
-	advance({2,0,140});
+	Stand(m,1,{-68,0,94});
+	for (float x : {-76.f,-60.f}) m.Construct(0,Structure::WirePost,{x,0,102});
+	advance({-68,0,140});
 	assert(!unit.brain.aiming && unit.brain.velocity.z>0);
 	const auto first = m.buildings.size();
-	for (float x : {-6.f,10.f}) m.Construct(1,Structure::WirePost,{x,0,114});
+	for (float x : {-76.f,-60.f}) m.Construct(1,Structure::WirePost,{x,0,114});
 	assert(m.wires.size()==2);
-	advance({62,0,94});
+	advance({-38,0,94});
 	assert(!unit.brain.aiming && unit.brain.velocity.x>0);
-	advance({2,0,106});
+	advance({-68,0,106});
 	assert(!unit.brain.aiming && unit.brain.velocity.z>0);
-	advance({2,0,140});
+	advance({-68,0,140});
 	assert(unit.brain.aiming && unit.brain.velocity==Vec3{} && member.order.structure<0);
 
 	Plastik ledger(m);
@@ -577,10 +581,10 @@ static void FireLane(Game& game)
 
 	// A solid wall across the order is a valid target. Turning to a
 	// parallel route immediately releases it.
-	m.Construct(1,Structure::Wall,{2,0,134});
-	advance({2,0,164});
+	m.Construct(1,Structure::Wall,{-68,0,134});
+	advance({-68,0,164});
 	assert(unit.brain.aiming && unit.brain.velocity==Vec3{});
-	advance({40,0,122});
+	advance({-42,0,122});
 	assert(!unit.brain.aiming && unit.brain.velocity.x>0);
 }
 
@@ -752,11 +756,11 @@ static void ArmoredColumn(Game& game)
 {
 	auto& m = game.mission;
 	for (auto& u : m.roster) u.selected = false;
-	const Vec3 destination{0,0,70};
+	const auto destination = m.map.yard.Surface({0,0,-120});
 	Vec3 sum{};
 	for (int i=0;i<64;++i)
 	{
-		const auto from = m.map.yard.Surface({-45.f+float(i%8)*13,0,160.f+float(i/8)*13});
+		const auto from = m.map.yard.Surface({-42.f+float(i%8)*12,0,-100.f+float(i/8)*12});
 		auto* member = m.Deploy(0,{i%2 ? VehicleKind::Tank : VehicleKind::Jeep},from,from);
 		assert(member);
 		member->selected = true;
@@ -779,15 +783,16 @@ static void ArmoredColumn(Game& game)
 	// An aircraft's normal flight boundary is inside the ground grid.
 	// A route to the corner must advance to the next stop.
 	for (auto& u : m.roster) u.selected = false;
-	const auto start = m.Ground({365,0,365},true);
+	const auto edge = m.map.yard.extent;
+	const auto start = m.Ground({edge-35,0,edge-35},true);
 	auto* helo = m.Deploy(0,{VehicleKind::Huey},start,start);
 	assert(helo);
 	helo->selected = true;
-	game.OrderAt({400,0,400});
-	assert(helo->order.goal.x<=392 && helo->order.goal.z<=392);
-	game.Submit({Action::QueueMove,-1,-1,{},335,315});
+	game.OrderAt({edge,0,edge});
+	assert(helo->order.goal.x<=edge-8 && helo->order.goal.z<=edge-8);
+	game.Submit({Action::QueueMove,-1,-1,{},edge-65,edge-85});
 	Advance(game,1050);
-	assert(helo->order.waypoints.empty() && helo->Position().x<338);
+	assert(helo->order.waypoints.empty() && helo->Position().x<edge-62);
 }
 
 static void CloseIn(Game& game)
@@ -1159,7 +1164,7 @@ static void Reinforcements(Game& game)
 	const auto second = mask.First();
 	assert(m.roster[first].order.escortSlot!=m.roster[second].order.escortSlot);
 	const auto place = m.roster[first].order.escortSlot;
-	Stand(m,0,{48,0,76});
+	Stand(m,0,{8,0,80});
 	m.Take(m.Local(),0);
 	assert(!m.Strategic());
 	Advance(game,60*20);
@@ -1287,7 +1292,7 @@ static void ContactReports(Game& game)
 	m.Warn(0,Alarm::Squad,hurt+Vec3{0,0,10});
 	assert(count()==1);
 
-	const Vec3 home{240,0,230}, depot{-240,0,215}, truck{-177,0,-174};
+	const Vec3 home{154,0,152}, depot{-156,0,154}, truck{-177,0,-174};
 	m.Warn(0,Alarm::Truck,truck);
 	assert(alarm.call==Alarm::Truck);
 	m.Warn(0,Alarm::Base,depot);
@@ -1874,7 +1879,7 @@ bool SaveCheck(std::string_view name)
 	std::size_t count{};
 	{
 		GameSession lobby({},true);
-		lobby.level = sandbox ? Battlefield::Range : Battlefield::Hose;
+		lobby.level = Battlefield::Hose;
 		lobby.difficulty = Difficulty::Hard;
 		lobby.multiplayer.seed = 100;
 		lobby.Show(GameSession::Page::Briefing);
@@ -1940,16 +1945,16 @@ bool SaveCheck(std::string_view name)
 			game.debug.speed = 6;
 			game.debug.tab = DebugMenu::Tab::Buildings;
 			game.debug.index = 1;
-			game.DebugSpawn({0,0,120});
+			game.DebugSpawn({96,0,120});
 			game.debug.index = 11;
-			game.wallStart = Snap({-12,0,160},Structure::Wall);
-			game.DebugSpawn({12,0,160});
+			game.wallStart = Snap({-76,0,140},Structure::Wall);
+			game.DebugSpawn({-52,0,140});
 			game.wallStart.reset();
 			game.debug.index = 12;
-			game.DebugSpawn({0,0,160});
+			game.DebugSpawn({-64,0,140});
 			game.debug.index = 14;
-			game.wallStart = Snap({-45,0,135},Structure::WirePost);
-			game.DebugSpawn({-28,0,152});
+			game.wallStart = Snap({46,0,148},Structure::WirePost);
+			game.DebugSpawn({62,0,164});
 			game.wallStart.reset();
 			game.debug.tab = DebugMenu::Tab::Fleet;
 			game.debug.index = unsigned(VehicleKind::Jeep);
@@ -1960,8 +1965,8 @@ bool SaveCheck(std::string_view name)
 			assert(!m.doors.empty() && !m.wires.empty());
 			// Keep a selected ally in the lane. If selection changes are
 			// missing on restore it will take a four-second detour.
-			game.DebugSpawn({30,0,100});
-			game.DebugSpawn({32,0,100});
+			game.DebugSpawn({-72,0,-148});
+			game.DebugSpawn({-70,0,-148});
 			const unsigned start = unsigned(game.First());
 			unsigned runner = 0, blocker = 0;
 			for (unsigned i=start;i<start+Mission::teamSize;++i)
@@ -1970,12 +1975,12 @@ bool SaveCheck(std::string_view name)
 				unit.selected = false;
 				if (!unit.Alive()) continue;
 				const auto at = unit.Position();
-				if (at.z==100 && at.x==30) runner = i;
-				if (at.z==100 && at.x==32) blocker = i;
+				if (at.z==-148 && at.x==-72) runner = i;
+				if (at.z==-148 && at.x==-70) blocker = i;
 			}
 			assert(runner && blocker);
 			m.roster[runner].selected = true;
-			game.Submit({Action::Move,-1,-1,{},48,100});
+			game.Submit({Action::Move,-1,-1,{},-54,-148});
 			m.roster[runner].selected = false;
 			m.roster[blocker].selected = true;
 			Advance(game,20);
@@ -2047,7 +2052,7 @@ bool SaveCheck(std::string_view name)
 		}
 		replace(bytes);
 		SaveSlot shared;
-		assert(shared.path==slot.path && shared.Read() && !shared.pending->info.legacyDebug);
+		assert(shared.path==slot.path && shared.Read());
 		Press(game,SDL_SCANCODE_F10);
 		assert(game.disconnect && slot.pending);
 		lobby.ResetLobby();

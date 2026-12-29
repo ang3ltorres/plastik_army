@@ -2,7 +2,7 @@
 
 Each team starts with one HQ. Destroying it eliminates that team. The last surviving HQ wins. On King of the Hill the center opens immediately and the four watches contain 800 energy each. The garden gnomes provide cover. On A Hose Too Far commanders assemble on their bank of the creek before a crossing. Ground vehicles route through dry fords. Infantry can wade.
 
-Each match shuffles team colors among the four starts. Opening raids and forward supply planning follow neighboring bases. On Test Range an infantry column can take over two minutes to reach a rival. For routes longer than 400 m, commanders allow one extra second per five additional meters along the route through the rally point.
+Each match shuffles team colors among the four starts. Opening raids and forward supply planning follow neighboring bases. For routes longer than 400 m, commanders allow one extra second per five additional meters along the route through the rally point.
 
 ## Following an opponent
 
@@ -69,14 +69,14 @@ On Normal and higher, the escorting troops use attack-move. They can stop for an
 
 On Normal and higher, a passing assault can commit two to four units to a visible enemy depot where their own team observed a delivery in the past minute. A guarded approach can dissuade them. Most of the column keeps moving. The attackers get one detour per wave and return to their main objective when the depot falls, casualties mount or the 20-second window closes. Sarge and mortars stay with the main assault.
 
-Navigation uses [shared distance fields](src/ai.cpp) on separate infantry and vehicle grids. Each grid represents a single walkable surface per horizontal cell. A new map needs reachable HQs, working factory exits and room for loaded trucks to reach and leave each depot. The [yard checks](tools/yard_checks.cpp) cover the four Hill approaches, all 56 Hose and 96 Test Range truck routes, removable pickups and door access.
+Navigation uses [shared distance fields](src/ai.cpp) on separate infantry and vehicle grids. Each grid represents a single walkable surface per horizontal cell. A new map needs reachable HQs, working factory exits and room for loaded trucks to reach and leave each depot. The [yard checks](tools/yard_checks.cpp) cover the four Hill approaches, all 56 Hose truck routes, removable pickups and door access.
 
 ## Reproducing a battle
 
 After [building the game](docs/TESTING.md), run a repeatable muted match from the game directory.
 
 ```sh
-SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_mission.py battle 2 123 --csv 40 --map range > build/range.csv
+SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_mission.py battle 2 123 --csv 40 --map hose > build/hose.csv
 ```
 
 The first number is difficulty, from 0 through 4. The second is the seed. This example plays four AI teams for up to 40 simulated minutes. The `radars` and `forward_radars` columns count completed towers and the subset more than 75 m from home. Look for `staffed_posts` and `armed_posts` to check nearby troops and guns, `combined_posts` for both at the same depot and `strikers` for attacks on enemy supplies. Use [the comparison tool](tools/check_commanders.py) for a seed matrix and [controlled starts](tools/commander_checks.cpp) for a specific setback. A simulation cutoff reports an unfinished match. It cannot award victory.

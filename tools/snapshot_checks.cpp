@@ -35,10 +35,10 @@ void CheckSnapshot()
 	const auto before = Multiplayer::Checksum(*battle);
 	Checkpoint file;
 	assert(file.Capture(*battle) && file.Verified() && file.info.size<file.info.rawSize);
-	assert(file.info.tick==12000 && file.info.Valid() && !file.info.legacyDebug && !file.info.participants);
+	assert(file.info.tick==12000 && file.info.Valid() && !file.info.participants);
 	auto previous = file.info;
 	previous.rules = 0x434e5165;
-	assert(previous.Valid());
+	assert(!previous.Valid());
 	battle.reset();
 
 	const auto resume = [&] {
@@ -190,14 +190,9 @@ void CheckSaveMenu()
 	{
 		GameSession session({},true);
 		const auto slot = std::filesystem::path(session.save.FileName(5));
-		const auto old = slot.parent_path()/"debug-5.pasav";
 		assert(session.save.Get(5) && slot.filename()=="mission-5.pasav");
-		std::filesystem::rename(slot,old);
 		session.Show(GameSession::Page::Network);
-		assert(session.save.Get(5) && session.save.ReadPath(5)==old);
-		std::filesystem::copy_file(old,slot);
-		session.Show(GameSession::Page::Main);
-		assert(session.save.Get(5) && session.save.ReadPath(5)==slot);
+		assert(session.save.Get(5));
 	}
 	std::filesystem::remove_all(folder);
 	std::puts("Save picker, slot 5, overwrites, rehosting and all eight solo choices passed");

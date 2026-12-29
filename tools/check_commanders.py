@@ -65,7 +65,7 @@ def play(game, level, seed, minutes=40, check_setbacks=False, battlefield="hill"
     # Each process owns a separate game and a 60 Hz conservation check.
     result = subprocess.run([game, "battle", str(level), str(seed), "--csv", str(minutes), "--map", battlefield],
                             cwd=build, capture_output=True, text=True)
-    plastik, energy = {"hill": (54600, 19200), "hose": (46600, 37200), "range": (96600, 36000)}[battlefield]
+    plastik, energy = {"hill": (54600, 19200), "hose": (46600, 37200)}[battlefield]
     if (result.returncode or result.stderr.count(f"   {plastik} PLASTIK   sources ") != 2 or
             result.stderr.count(f"  {energy} energy   sources ") != 2):
         raise RuntimeError(f"Battle failed at difficulty {level}, seed {seed}\n{result.stderr}")
@@ -161,7 +161,7 @@ def report(level, rows):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--map", choices=("hill","hose","range"), default="hill")
+    parser.add_argument("--map", choices=("hill","hose"), default="hill")
     parser.add_argument("--levels", type=int, choices=range(5), nargs="+", default=range(5))
     parser.add_argument("--seeds", type=int, nargs="+", default=[123, 333, 731])
     parser.add_argument("--jobs", type=int, default=2)

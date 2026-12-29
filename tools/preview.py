@@ -29,7 +29,7 @@ def relief(scene):
         return item.iter_unpack(binary[start:start+a['count']*item.size])
 
     field = by_key[scene.stem]
-    pitch = 8 if field.key=='range' else 4
+    pitch = 4
     side = 2*field.extent//pitch
     palette = {
         'yard': {'grass': (111,146,67), 'road': (201,162,92), 'mud': (112,85,63)},

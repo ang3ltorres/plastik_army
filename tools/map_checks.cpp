@@ -72,7 +72,7 @@ static void CheckStart(Mission& m, unsigned side)
 
 void CheckCatalog(GameSession& session)
 {
-	constexpr unsigned expected[]{4,4,4,2,2,2,4,4,6,8,8};
+	constexpr unsigned expected[]{4,4,2,2,2,4,4,6,8,8};
 	static_assert(std::size(expected)==std::size(battlefields));
 	for (unsigned id=0;id<std::size(battlefields);++id)
 	{

@@ -470,9 +470,10 @@ static void Hairpin(Game& game)
 {
 	auto& m = game.mission;
 	m.participants = 15;
+	constexpr Vec3 bend{-52,0,-156};
 	constexpr unsigned blue = unsigned(Team::Blue);
 	const auto wall = [&](int x, int z) {
-		m.Construct(blue,Structure::Wall,{2.f+cellSize*x,0,2.f+cellSize*z});
+		m.Construct(blue,Structure::Wall,bend+Vec3{2.f+cellSize*x,0,2.f+cellSize*z});
 		m.armies[blue].plastik -= Cost(Structure::Wall);
 	};
 	for (int x=-5;x<=0;++x) wall(x,0);
@@ -488,7 +489,7 @@ static void Hairpin(Game& game)
 	for (int x=-9;x<=-3;++x) wall(x,4);
 	wall(-2,5);
 	m.RefreshRoutes();
-	const auto start = m.map.yard.Surface({2.6f,0,-2});
+	const auto start = m.map.yard.Surface(bend+Vec3{2.6f,0,-2});
 	for (auto kind : groundVehicles)
 	{
 		auto& u = *m.Deploy(blue,{kind},start,start);
@@ -496,6 +497,8 @@ static void Hairpin(Game& game)
 		path.heading = path.previous_heading = std::numbers::pi_v<float>*.5f;
 		const auto slot = unsigned(&u-m.roster.data())%Mission::teamSize;
 		const auto drive = [&](float x, float z, int limit) {
+			x += bend.x;
+			z += bend.z;
 			game.Formation(blue,{Action::Move,-1,-1,UnitMask::One(slot),x,z});
 			assert(u.order.goal.x==x && u.order.goal.z==z);
 			for (int tick=0;tick<limit;++tick)
@@ -518,7 +521,7 @@ static void Hairpin(Game& game)
 	}
 }
 
-// The gaps on either side of this Test Range base meet at a blind
+// The gaps on either side of this base meet at a blind
 // corner. The dozer and half-track can enter but cannot turn there.
 static void Junction(Game& game)
 {
@@ -560,14 +563,15 @@ static void Junction(Game& game)
 static void Passing(Game& game)
 {
 	auto& m = game.mission;
+	constexpr int lane = -76, center = -140;
 	for (int z=-22;z<=26;z+=4)
 	{
-		Sandbag(m,-6,z);
-		Sandbag(m,2,z);
+		Sandbag(m,lane-6,center+z);
+		Sandbag(m,lane+2,center+z);
 	}
 	m.RefreshRoutes();
 	const auto add = [&](VehicleKind kind, float z, float heading) -> SquadMember& {
-		const auto point = m.map.yard.Surface({-2,0,z});
+		const auto point = m.map.yard.Surface({lane-2,0,center+z});
 		auto& unit = *m.Deploy(0,{kind},point,point);
 		auto& path = unit.tank->patrol;
 		path.position = path.previous = path.target = point;
@@ -595,17 +599,17 @@ static void Passing(Game& game)
 		tank.tank->parts.chassis.min.z+halftrack.tank->parts.chassis.min.z;
 	assert(clearance<.05f);
 	game.ToggleControl();
-	game.Formation(0,{Action::Move,-1,-1,UnitMask::One(slot(tank)),-2,40});
-	game.Formation(0,{Action::Move,-1,-1,UnitMask::One(slot(halftrack)),-2,-38});
+	game.Formation(0,{Action::Move,-1,-1,UnitMask::One(slot(tank)),lane-2,center+40});
+	game.Formation(0,{Action::Move,-1,-1,UnitMask::One(slot(halftrack)),lane-2,center-38});
 	bool yielded = false;
 	for (int tick=0;tick<1500;++tick)
 	{
 		Step(game,1);
 		check();
 		yielded |= tank.order.Yielding() || halftrack.order.Yielding();
-		if (tank.Position().z>39 && halftrack.Position().z<-37)
+		if (tank.Position().z>center+39 && halftrack.Position().z<center-37)
 		{
-			assert(yielded && tank.order.goal.z==40 && halftrack.order.goal.z==-38);
+			assert(yielded && tank.order.goal.z==center+40 && halftrack.order.goal.z==center-38);
 			std::printf("Passing clearance %.3f m, both through in %.2f s\n",clearance,(tick+1)/60.);
 			return;
 		}
@@ -698,7 +702,7 @@ static void Conquest(Game& game, bool mutual)
 				assert(grid->ClearSegment(front*-80,front*-42));
 			assert(m.CanBuild(int(side),game.map.yard.Surface({}),Structure::Wall));
 		}
-		else assert(m.CanBuild(int(side),{},Structure::Wall)==(game.session.level==Battlefield::Range));
+		else assert(!m.CanBuild(int(side),{},Structure::Wall));
 		assert(!m.CanBuild(int(side),game.map.yard.Surface({}),Structure::HQ));
 		assert(m.armies[side].Headquarters().built);
 	}
@@ -6400,7 +6404,7 @@ static void Starts(Game& game)
 	auto slots = map.starts;
 	std::ranges::sort(slots);
 	assert((slots==std::vector<unsigned>{0,1,2,3}));
-	constexpr int plastik[]{54600,46600,96600}, energy[]{19200,37200,36000};
+	constexpr int plastik[]{54600,46600}, energy[]{19200,37200};
 	const Plastik budget(m);
 	assert(budget.Total()==plastik[unsigned(game.session.level)] && budget.Energy()==energy[unsigned(game.session.level)]);
 	for (unsigned side=0;side<4;++side)
@@ -6431,104 +6435,6 @@ static void Starts(Game& game)
 	game.Draw();
 }
 
-static void TestRange(Game& game)
-{
-	Starts(game);
-	auto& map = game.map;
-	auto& m = game.mission;
-	Plastik ledger(m);
-	assert(map.yard.extent==400 && m.tracks.width==401 && m.tracks.height==401);
-	CheckPickups(map.yard,6);
-	assert(map.yard.resources.size()==24 && ledger.sources==84000 && ledger.energySources==32000);
-	for (unsigned i=0;i<24;++i)
-	{
-		const auto& site = map.yard.resources[i];
-		constexpr int amount[]{4000,6000,5000,5000,5000,4000};
-		assert(site.remaining==amount[i%6] && site.model==map.yard.resources[i%6].model);
-		assert(site.kind==(i%6==0 || i%6==5 ? ResourceKind::Energy : ResourceKind::Plastik));
-		assert(site.point.y==(i%6<2 ? 16 : 0));
-	}
-	assert(map.yard.Surface({}).y==0);
-	assert(!m.CanBuild(0,{238,0,326},Structure::Barracks));
-	assert(m.PlanWall(0,{-398,0,398},{398,0,-398}).sections==200);
-	assert(m.CanBuild(0,{374,0,374},Structure::Barracks));
-	assert(!m.CanBuild(0,{398,0,398},Structure::Barracks));
-	Shot round{{-370,40,0},{1,0,0},Team::Green};
-	round.control = Shot::Control::Autonomous;
-	game.shot_effects.Add(round);
-	assert(game.shot_effects.projectiles.back().remaining==770);
-	for (unsigned side=0;side<4;++side)
-	{
-		const auto home = map.Home(side);
-		assert(std::abs(home.x)>300 && std::abs(home.z)>300);
-		assert(home.y==16 && map.Headquarters(Team(side)).y==home.y);
-		assert(m.buildings[side].point.y==home.y);
-		const auto front = Front(map.Facing(side,0));
-		assert(m.CanBuild(int(side),home+front*36,Structure::Barracks));
-		const auto chart = game.minimap.Plot(home);
-		assert(game.minimap.Contains(chart));
-		game.ChartPan(chart);
-		assert(GroundDistance(game.strategy.center,home)<.001f);
-		const auto truck = m.Position(int(side)*Mission::teamSize+3);
-		const auto pass = Access(Team(side));
-		for (unsigned i=1;i<=24;++i)
-			assert(LoadingBay(m.tracks,truck,m.Stock(int(i)),pass));
-		for (auto* grid : {&map.navigation,&m.tracks})
-		{
-			// The HQ turning clearance includes the home pivot. Navigate
-			// between the open lanes in front of each HQ, as the AI does.
-			const auto lane = [&](unsigned team) {
-				return grid->Index(map.Home(team)+Front(map.Facing(team,0))*8);
-			};
-			const auto& paths = grid->Distances(lane(side),pass);
-			for (unsigned rival=0;rival<4;++rival)
-				assert(paths[unsigned(lane(rival))]<=anyRoute);
-		}
-		// The third toy in each quadrant is below the slope. Require a
-		// full round trip to the original depot with cargo on the climb.
-		const int source = int(map.starts[side])*6+3;
-		assert(map.yard.resources[unsigned(source-1)].point.y==0);
-		{ Spotter scout(m,side,m.Stock(source).point); }
-		assert(m.KnownStock(side,source).amount && !m.vision[side].Visible(m.Stock(source).point));
-		m.Dispatch(side,1u<<3,source,int(side));
-	}
-	unsigned valley = 0;
-	for (int i=0;i<90*60;++i)
-	{
-		Step(game,1);
-		ledger.Check(m);
-		for (unsigned side=0;side<4;++side)
-		{
-			const auto& truck = m.roster[side*Mission::teamSize+3];
-			if (truck.Position().y<1 && truck.tank->cargo) valley |= 1u<<side;
-		}
-	}
-	assert(valley==15);
-	for (unsigned side=0;side<4;++side)
-	{
-		assert(map.yard.resources[side*6+2].remaining<=5000-Tank::capacity);
-		assert(m.armies[side].delivered>=100);
-	}
-
-	// Both pilots and the autopilot must lift off before advancing,
-	// even though the runway is above the normal helicopter cruise height.
-	const auto pad = map.Home(0);
-	for (auto kind : {VehicleKind::Huey,VehicleKind::Plane})
-	{
-		auto* pilot = m.Deploy(0,{kind},pad,pad);
-		assert(pilot && pilot->tank);
-		auto& air = *pilot->tank;
-		m.driving.Drive(m,air,Player::ForwardKey,1.f/60);
-		assert(air.patrol.position==pad);
-		const auto target = pad+Front(map.Facing(0,0))*40;
-		for (int i=0;i<120;++i) air.Approach(target,1.f/60,pad.y);
-		assert(air.patrol.position.y>=pad.y+air.spec.altitude-.01f);
-		assert(GroundDistance(air.patrol.position,pad)>5);
-	}
-	game.Draw();
-	std::puts("Test Range plateaus, 96 loading routes, uphill deliveries and takeoffs passed");
-}
-
 bool YardCheck(Game& game, std::string_view name)
 {
 	if (name=="starts") Starts(game);
@@ -6537,7 +6443,6 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="energy") Energy(game);
 	else if (name=="radio") Radio(game);
 	else if (name=="radioai") RadioAI(game);
-	else if (name=="range") TestRange(game);
 	else if (name=="hose") Hose(game);
 	else if (name=="conquest" || name=="draw") Conquest(game,name=="draw");
 	else if (name=="gnomes") Gnomes(game);

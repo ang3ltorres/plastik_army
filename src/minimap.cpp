@@ -41,8 +41,7 @@ void Game::ChartOrder(Vec2 cursor)
 	const auto point = map.yard.Surface(minimap.World(cursor));
 	if (!factories.empty())
 	{
-		// The snap radius follows the marker on smaller maps. Cap it
-		// on Test Range so empty ground can still be targeted.
+		// Cap marker snapping so empty ground stays targetable at low zoom.
 		int leader = -1;
 		float nearest = std::min(10.f,2.5f/minimap.scale);
 		for (int i=First();i<First()+Mission::teamSize;++i)

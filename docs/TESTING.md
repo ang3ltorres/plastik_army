@@ -171,10 +171,10 @@ cmake -S . -B build/release -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release \
 cmake --build build/release --parallel 6 --target plastik_army
 export PLASTIK_BUILD_DIR="$PWD/build/release"
 SDL_VIDEO_DRIVER=x11 python3 tools/benchmark.py sim orders redirect full combat loss battle
-SDL_VIDEO_DRIVER=x11 python3 tools/benchmark.py sim workers --map range -n 1800
+SDL_VIDEO_DRIVER=x11 python3 tools/benchmark.py sim workers --map hose -n 1800
 SDL_VIDEO_DRIVER=x11 python3 tools/benchmark.py draw fleet walls fort blueprint bursts fp
 SDL_VIDEO_DRIVER=x11 python3 tools/benchmark.py play fleet combat --orbit -n 240
-SDL_VIDEO_DRIVER=x11 python3 tools/benchmark.py play melee --map range -n 240
+SDL_VIDEO_DRIVER=x11 python3 tools/benchmark.py play melee --map hose -n 240
 SDL_VIDEO_DRIVER=x11 python3 tools/benchmark.py draw bursts --width 3840 --height 2160
 SDL_VIDEO_DRIVER=x11 python3 tools/benchmark.py startup base fp bursts
 SDL_VIDEO_DRIVER=x11 python3 tools/benchmark.py startup base fp --map hose
@@ -189,7 +189,7 @@ The default directory is `build`. Check that the reported GPU name matches your 
 
 Check the command HUD at 800 × 600, 960 × 640 and 1920 × 1080. Select a bulldozer. Hover the two columns on the left, check prices and prerequisites and start a barracks. Check that the ghost vanishes over the palette. Use the lower right map to move the camera and the squad buttons above it to recall units. Select multiple factories, queue and cancel a unit, then check the active progress line and count. Run `controls`, `squadbuttons`, `bootcamp`, `minimap` and `groups` for the corresponding click paths.
 
-Run `strace -f -e trace=openat -o build/menu-files.log ./build/plastik_army --mute`. Select Singleplayer. Choose a different map, change difficulty, resize the window and leave the menu open. In a second terminal, `grep /assets/ build/menu-files.log` should show only fonts and menu textures until the briefing opens. The briefing adds three 200 × 200 PNGs, about 35 KB together. Choosing a different card reuses them. Start A Hose Too Far. The first map open should be `hose.glb`, exactly once. Pause and select Disconnect. Returning to the briefing reloads the menu art and previews. Select King of the Hill and start to see one `hill.glb` open. Repeat with Test Range and verify one `range.glb` open. For LAN, trace the host and client separately. Both should wait for the host to confirm.
+Run `strace -f -e trace=openat -o build/menu-files.log ./build/plastik_army --mute`. Select Singleplayer. Choose a different map, change difficulty, resize the window and leave the menu open. In a second terminal, `grep /assets/ build/menu-files.log` should show only fonts and menu textures until the briefing opens. The briefing adds ten PNG previews. Choosing a different card reuses them. Start A Hose Too Far. The first map open should be `hose.glb`, exactly once. Pause and select Disconnect. Returning to the briefing reloads the menu art and previews. Select King of the Hill and start to see one `hill.glb` open. Repeat with Sandbox and verify one `sandbox.glb` open. For LAN, trace the host and client separately. Both should wait for the host to confirm.
 
 ## Multiplayer map catalog
 
@@ -199,32 +199,32 @@ See [Maps](MAPS.md) for the local PC source, scope, adaptations and expected res
 
 The exercise chooses every field through the picker, edits the last army, takes its captain, checks roads and loading bays for all sides, runs ten seconds of gameplay, recounts both resources and draws a frame. Use tools/check_economy.py with the locally extracted pack for the source comparison. The price audit supplies an airfield for helicopters while checking their Super garage requirement.
 
-## Test Range and randomized starts
+## Multiplayer maps and randomized starts
 
-CMake generates `build/assets/maps/range.glb` from `tools/range.py` using Python 3 with no extra packages. To export an editable copy, run `python3 tools/range.py assets/maps/range.glb`. The build uses the generator as its source. Start from Singleplayer or Create LAN game, select Test Range and press Enter. No debug option is required.
+The map catalog drives the briefing, terrain, starting pads and asset manifest. Verify all ten fields with the catalog check and compare repeated seeds for the same four-army start permutation.
 
 ```sh
-SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_mission.py range
-SDL_VIDEO_DRIVER=x11 xvfb-run -a build/mission_check starts 2 123 --map range
-SDL_VIDEO_DRIVER=x11 xvfb-run -a build/mission_check battle 2 123 --csv 90 --map range
+SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_mission.py catalog
+SDL_VIDEO_DRIVER=x11 xvfb-run -a build/mission_check starts 2 123 --map hill
+SDL_VIDEO_DRIVER=x11 xvfb-run -a build/mission_check battle 2 123 --csv 90 --map hose
 ```
 
-The map keys are `hill`, `hose` and `range`. The starts check prints the physical start indices in Green, Tan, Blue, Gray order. Compare seeds for variety and repeat a seed for reproducibility. The starts, range and battle checks shuffle with the supplied seed. Coordinate-specific fixtures use the original arrangement via GCC shuffle seed 6.
+Run `python3 tools/battlefields.py --list` for the map keys. The starts check prints physical indices in Green, Tan, Blue, Gray order.
 
 ### Change resource placements
 
-Edit `maps/hill.txt`, `maps/hose.txt` or `maps/range.txt` under the runtime asset directory. If `maps/range.txt` is absent at configuration time, CMake uses the tracked `data/range.txt` default. Reconfigure when adding a local override. Run the ordinary build to stage the file. Each non-comment row has six fields. In `robot -358 300 0.0 energy 4000`, the robot is at X −358 and Z 300 with zero yaw and 4,000 energy. The final number is the actual amount. Use radians and a positive quantity with `plastik` or `energy`. Use `prop 0` for permanent scenery. Use a lowercase model stem containing only letters, digits or underscores. Blank lines and lines starting with `#` are ignored. Keep all peers on matching files. Restart the match to load changes.
+Edit a layout in `assets/maps/<map>.txt`. The resource loader resolves model names in `assets/models/`.
 
-CMake generates six reusable toy GLBs with `tools/toys.py`. To export local copies run `python3 tools/toys.py assets/models`. Each map GLB should have only two meshes, Terrain and Scenery. Trace a Test Range launch to check that only the six referenced resource files load, once each. The four trucks should reach all 24 objects, including the two per corner on the plateau.
+Keep deposits separate from the terrain GLB. Staged resource layouts use six columns for the model, position, yaw, type and amount.
 
 ## PC economy comparison
 
 After building the game, run `python3 tools/check_economy.py`. The script links `tools/price_list.cpp` against the same GCC objects as the game. It reads the supplied PC installation's extracted skirmish data without modifying it. No window or audio device is needed.
 
 - `--source` selects the directory containing `base.x` and `missions`. The default is `assets/ripp/army_men_rts/extracted`.
-- `--maps` selects the directory containing the three deployed text layouts. The default is `$PLASTIK_BUILD_DIR/assets/maps`, or `build/assets/maps` if the variable is unset.
+- `--maps` selects the directory containing the ten deployed text layouts. The default is `$PLASTIK_BUILD_DIR/assets/maps`, or `build/assets/maps` if the variable is unset.
 - Check all 35 shared prices including the Paratrooper's salvage value, the construction times, 28 production gates at 27 combinations of HQ, barracks and garage levels, and both truck capacities.
-- Check starting banks, every source transform, resource type, amount and the four scenery gnomes in the original yards. Test Range has no PC counterpart. Check its quarter-turn symmetry and its resource totals separately.
+- Check starting banks, every source transform, resource type, amount and the four scenery gnomes in the original yards.
 
 Use the gameplay checks below for queue cancellation, damage, interrupted construction, blocked exits, energy expenditure and transport. The price comparison does not run the simulation.
 
@@ -306,7 +306,7 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | speed | All seven F6 speeds over 60 input frames each, pausing between ticks, shortcut limits, possession, HUD rendering, normal mode and the host and join restrictions |
 | crew, shop, sights, arsenal | Deployment, boarding, weapons and flight. Compare optic and chase predictions with simulated hits, including gravity at 8, 12 and 74 m |
 | savequeue | Save during the second blade stroke while the first building grows. Restore the paused pose and compare finish tick, balances and checksum |
-| bootcamp | Follow real HUD targets with SDL events, interrupt and resume a build, find the barracks on the minimap, train, upgrade, test a custom squad, lead on foot and try the optional guard tower. Repeat with `--map hose` and `--map range`. |
+| bootcamp | Follow real HUD targets with SDL events, interrupt and resume a build, find the barracks on the minimap, train, upgrade, test a custom squad, lead on foot and try the optional guard tower. Repeat with `--map hose` and `--map hose`. |
 | debrief | Eight hours of graph samples, a defeat followed by 3,600 extra updates, tab clicks, inspection, rematch, return to briefing, disconnect and exit |
 | closein | A short-range attacker closes the last gap at a barracks, a double line of tanks keeps firing and the rear infantry pass it to engage a moving target |
 | marker | Place and replace the team marker by keyboard, Alt-click, minimap and sight. Check ground height, fog, selection, opposing views, invalid input, clearing and drawing |
@@ -316,7 +316,7 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | squadbuttons | Combine two groups via the minimap panel. Assign a worker shortcut to fighters, select trucks from the action card, restore defaults, replace a casualty in the same slot and hit the selection cap. Check that spectator and placement hide the panel |
 | producers | Ctrl-click nearby factories, add off-screen lines by keyboard, issue a mixed order, lose a factory, return to HQ and recount both resources |
 | muster | Ctrl-click an on-screen role, extend across vehicles, preserve an overflow selection, double-tap a squad to frame it and cycle a larger group |
-| ranks, armoredcolumn | Verify unique open footprints on 480 mixed-squad orders per map, bring a 32-tank and 32-jeep column to rest on Test Range and redirect a helicopter from the rim |
+| ranks, armoredcolumn | Verify unique open footprints on 480 mixed-squad orders per map, bring a 32-tank and 32-jeep column to rest on Cheeseburger Hill and redirect a helicopter from the rim |
 | workerlanes | Recreate the west Hill base after collecting the water pistol. Move the bulldozer through the guard towers, drive a loaded truck to the depot and verify that all 150 PLASTIK arrive. Check both model clearance and the resource ledger every tick on approach |
 | workergap | On Hill, send both workers past the toy robot and an inner wall. Hand back a loaded truck partway through, order one delivery and let the second run automatically. Check parking, conservation and a sealed lane |
 | unitgaps | March a Grunt and all seven ground chassis through the robot lane one at a time. Check the full oriented vehicle against each wall arm and the toy every tick. Include a tank facing away from the exit |
@@ -330,7 +330,7 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | workertraffic | A parked tank, Grunt and idle Sarge move aside. Verify Sarge returns to his station and stops. Repeat with a tank partly in the truck lane between towers, with only 8 m available to pull over. Check that the guard resumes its post |
 | worksites | Close a route without covering the destination. Switch work faces, finish a tower, repair it, open a shortcut, choose an AI crew by driving cost and respect an explicit crew selection |
 | formation, pursuit, traffic, limits, full | Shared routing, moving focus, blocked lanes, roster reservations and simultaneous losses across 512 slots |
-| bounds | Launch a ragdoll and a clump over the boundary. Test all edges and corners, verify truck routes and bank 100 plastik from a recovered pile. Repeat with `python3 tools/check_mission.py bounds --map hose` for the creek and `--map range` for the larger boundary. |
+| bounds | Launch a ragdoll and a clump over the boundary. Test all edges and corners, verify truck routes and bank 100 plastik from a recovered pile. Repeat with `python3 tools/check_mission.py bounds --map hose` for the creek and `--map hose` for the larger boundary. |
 | blast | Kill a grunt, tank and barracks with one rocket each. At six seconds fire again at the landed soldier, turret and press. Check movement and release on tick 600. |
 | destruction, demolition, salvage | Projectiles outliving vehicles, part motion, physics release, merging, five nearby depots, value and building loss |
 | grid | All four teams can build on the same clear ground. Check that B cannot place a door on bare ground, exact depot cost, open approaches, map bounds, reservations, construction and reuse by rivals after demolition |
@@ -380,7 +380,7 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | recall | Put the only dozer on a garage, fire seven rockets at HQ and check that repairs and the independent garage build can overlap. Recount PLASTIK on every tick. Repeat with `recall 2 73`. |
 | reports, overwatch | Confirm distant reports, protect a raid, clear a casualty and hand control to a human. Check battery delay, visibility, cover, relocation and expiry. Unrelated hits must never refresh an existing alert. |
 | missiles, sights, colors | Airborne fire, moving targets, cover, projected impact and all four armies' paint masks |
-| starts, range | Check distinct starts, inward facing, HQ placement, both depot ramps, clearance from resources, opening camera, six shared toys, 84,000 PLASTIK and 32,000 energy in sources, 96 Test Range loading routes, loaded uphill deliveries, construction on the plateaus, helicopter and plane takeoff, and the extended grid. |
+| starts | Check distinct starts, inward facing, HQ placement, both depot ramps, resource clearance and the opening camera on Hill and Hose. |
 | hose | Exercise preview allocation, map and label clicks, Back, arrow keys, all 56 start-to-deposit routes, HQ positions, infantry access, dry construction, both fords, depot ramps and two minutes of deliveries with 60 Hz accounting. |
 | conquest, draw, routes, minimap, walls | Initial ramp access, HQ commands, matches beyond 20 minutes, solo defeat and simultaneous losses, reference BFS, 512 randomized road searches against Dijkstra, map clicks and sandbag lines |
 | towercover | All four bases, ground fire blocked and tower sight clear, center and flank routes, one 25-PLASTIK replacement after a breach and a full material recount |
@@ -418,10 +418,10 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | sealedstock | Put a 300 PLASTIK pile on an open route, then seal every loading position. The commander must save money while local stock is reachable. With that stock sealed, cut the only truck off from the bulldozer. The distant dog bowl route must receive funding only after a second truck can reach it. |
 | twocrews | Give a Very Easy commander a second depot and 700 PLASTIK. Keep one truck on the local route, pay for a second and unload a full cargo at each without other orders. |
 | outpost, salvagepost | Check forward depots beside a dog bowl and eight separate stains. Require normal costs, two real deliveries and ledger balance. Also cover sufficient local stock, insufficient funds, a rival reservation, a sealed route, a hostile tank and an inaccessible nearest chip. |
-| squads | Drag-select from a full Test Range roster. Exercise Shift toggling, Q cycling, Ctrl+5, slot 127, rejection of a 65th pick and a 64-unit AI raid. On Gray, address overlapping bits in all four words for dozer, truck and escort orders. Remove the leader at global slot 511. |
-| fieldworks | Vary cargo, budget, aircraft and traffic on Test Range. An incoming load justifies a tower, a tight budget buys three wall sections, and the nearest free builder takes the job. |
-| garrison | On Test Range, put two productive depots under guard during an assault. Check relief for a wounded sentry, a quiet route, a lost depot, recall to HQ and transfer to a human commander. |
-| interdict | On Test Range, send twelve attackers past a recently used depot. Check obstruction, stale deliveries, mortar retention, real damage from three attackers, orders after recall, strong guards and destruction. |
+| squads | Drag-select from a full Sandbox roster. Exercise Shift toggling, Q cycling, Ctrl+5, slot 127, rejection of a 65th pick and a 64-unit AI raid. On Gray, address overlapping bits in all four words for dozer, truck and escort orders. Remove the leader at global slot 511. |
+| fieldworks | Vary cargo, budget, aircraft and traffic on A Hose Too Far. An incoming load justifies a tower, a tight budget buys three wall sections, and the nearest free builder takes the job. |
+| garrison | On Sandbox, put two productive depots under guard during an assault. Check relief for a wounded sentry, a quiet route, a lost depot, recall to HQ and transfer to a human commander. |
+| interdict | On King of the Hill, send twelve attackers past a recently used depot. Check obstruction, stale deliveries, mortar retention, real damage from three attackers, orders after recall, strong guards and destruction. |
 | forwardbase, scrapbase, energybase | Expand a depot serving a toy, a scrap field or energy alone. Verify worker and budget constraints, a paid tower, a barracks, both ramps, recruiting from a small delivery, a real factory exit and a local guard order. Build the ammo tent, one radar, sandbags and a wire flank, then require at least 100 more units of cargo delivered automatically. |
 | salvageai | A poor Gray commander crosses past 14 guards, recovers a full load at Blue and banks it intact. Also checks a sealed road, explicit collection, player priority, adequate funds and all 54,600 PLASTIK every tick |
 | hauling, recovery, mines, traps | Finite collection, danger and replacement, upgrades and mine detection |
@@ -445,7 +445,7 @@ xvfb-run -a sh -ec '
 
 ### Focused vision checks
 
-Link once against the selected build and use the same executable for all maps. The harness mutes playback. The `fogcombat` setup uses Test Range.
+Link once against the selected build and use the same executable for all maps. The harness mutes playback. The `fogcombat` setup uses A Hose Too Far.
 
 ```sh
 export SDL_VIDEO_DRIVER=x11 LP_NUM_THREADS=2
@@ -466,7 +466,7 @@ For a seed-dependent failure, repeat a single check with e.g. `xvfb-run -a ./bui
 
 ## LAN
 
-Run `marker` and `savequeue` in the simulation harness. In CREW the remote commander marks ground, then moves the marker while possessing a soldier. All seven teammates try to clear it without permission before the commander clears it. The resume test checks visibility after changing teams. For a visual check, mark a Test Range slope, orbit overhead, take a unit and turn away. Check the arrow at both ends of the bounce, the ring under the weapon and the distance cue. The original mesh is generated with `python3 tools/marker.py` using the Test Range GLB writer and no third-party artwork.
+Run `marker` and `savequeue` in the simulation harness. In CREW the remote commander marks ground, then moves the marker while possessing a soldier. All seven teammates try to clear it without permission before the commander clears it. The resume test checks visibility after changing teams. For a visual check, mark a Ramp Romp slope, orbit overhead, take a unit and turn away. Check the arrow at both ends of the bounce, the ring under the weapon and the distance cue. The original mesh is generated with `python3 tools/marker.py` using the Sandbox GLB writer and no third-party artwork.
 
 Use `xvfb-run -a python3 tools/check_resume.py` on the same build. Each process has its own disposable profile. A Doubles game starts with one inactive army. The host changes files with guests already present, reassigns human seats to former AI armies and swaps the commander. Four participants resume the solo save. The host takes a new save during play, eight participants resume that file, then a solo player continues again. Guests must have no file, every participant must report matching checksums and both resource ledgers must balance.
 
@@ -485,14 +485,14 @@ SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_lan.py
 PLASTIK_TEST_CREW=1 SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_lan.py
 PLASTIK_TEST_AI=1 SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_lan.py
 PLASTIK_TEST_HOSE=1 PLASTIK_TEST_AI=1 SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_lan.py
-PLASTIK_TEST_RANGE=1 SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_lan.py
+PLASTIK_TEST_SANDBOX=1 SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_lan.py
 ```
 
-The Test Range LAN exercise also fills a remote commander’s roster and issues an order across slots 31, 32, 63, 64, 95, 96 and 127. Every peer checks the affected slots and untouched neighbors. A second remote commander trains a dozer and builds a radar. Each peer verifies one completed radar and its matching team sight source. The same commander deploys thumbtacks and connects two wire posts. Gray cancels a magnifying glass, launches a drop, lands all five Paratroopers and spends exactly 200 energy.
+The Sandbox LAN exercise also fills a remote commander’s roster and issues an order across slots 31, 32, 63, 64, 95, 96 and 127. Every peer checks the affected slots and untouched neighbors. A second remote commander trains a dozer and builds a radar. Each peer verifies one completed radar and its matching team sight source. The same commander deploys thumbtacks and connects two wire posts. Gray cancels a magnifying glass, launches a drop, lands all five Paratroopers and spends exactly 200 energy.
 
-The default test runs four solo commanders through 9,901 ticks of construction, production, possession, doors and elimination. CREW runs eight processes on one team with two distinct bots and one disabled army. The remote commander trains a dozer. Soldiers try forbidden commands, choose new bodies, board a four-seat helicopter, fire and change seats. The commander takes over infantry and the helicopter driver. A later casualty must transfer to the nearby reinforcement on every peer. At tick 900 the commander leaves and the host inherits command. Kill the new commander with a human one meter away and an available unit three meters away. Every peer must assign the free unit and leave the other player in control. Use matching protocol `0x434e5168`.
+The default test runs four solo commanders through 9,901 ticks of construction, production, possession, doors and elimination. CREW runs eight processes on one team with two distinct bots and one disabled army. The remote commander trains a dozer. Soldiers try forbidden commands, choose new bodies, board a four-seat helicopter, fire and change seats. The commander takes over infantry and the helicopter driver. A later casualty must transfer to the nearby reinforcement on every peer. At tick 900 the commander leaves and the host inherits command. Kill the new commander with a human one meter away and an available unit three meters away. Every peer must assign the free unit and leave the other player in control. Use matching protocol `0x434e5169`.
 
-The Test Range check runs four peers for 3,601 ticks with shuffled starts. A remote commander possesses Tan’s captain, taps V, uses the held button, then returns to command. Each peer checks the four points of damage to Green’s captain. It verifies that commands reach the right army beyond the old boundary and that every truck delivers.
+The Sandbox check runs four peers for 3,601 ticks with shuffled starts. A remote commander possesses Tan’s captain, taps V, uses the held button, then returns to command. Each peer checks the four points of damage to Green’s captain. It verifies that commands reach the right army beyond the old boundary and that every truck delivers.
 
 The AI checks start two muted peers with two Hard opponents, once on each original map. A long-range attack triggers a response. After two minutes a third process must be refused before Welcome. The original pair compare victory, tick count and forward income while checking resource conservation.
 
@@ -502,13 +502,13 @@ Run `siegecrew` to send a rifleman, a bazooka man and a mortar crew past a patro
 
 The `breachhead` test requires a visible HQ to take priority over a nearer depot. It covers a depleted wave that still has an advantage near a visible HQ. Add a guard tower and verify that it withdraws. Remove the tower and withdraw the scouts to test lost sight. The `firelane` check requires a fighting advance to break one post, pass the remaining wire and leave a parallel fence alone. Run `cutwire` to check the separate dry melee fallback.
 
-The `advance` check sends a grunt through hidden, visible and lost contacts on Test Range. It exercises the command bar, keys and minimap, preserves the direct movement order, compares an impossible and a reachable grenade throw for Sarge, and checks the bulldozer binding. The eight-peer Range exercise also sends this order to slots 31, 32, 63, 64, 95, 96 and 127 from Tan.
+The `advance` check sends a grunt through hidden, visible and lost contacts on A Hose Too Far. It exercises the command bar, keys and minimap, preserves the direct movement order, compares an impossible and a reachable grenade throw for Sarge, and checks the bulldozer binding. The four-peer Sandbox exercise also sends this order to slots 31, 32, 63, 64, 95, 96 and 127 from Tan.
 
-The `march` check runs on Test Range. A jeep and a plane advance with five riflemen. Another rifleman starts 108 m late. After 20 seconds the main group must have moved at least 80 m, with the jeep within 34 m of the middle soldier. A manual order must clear any speed restriction. Follow with `interdict`, `garrison`, `repulse` and `breakthrough` to cover detachments and recalls.
+The `march` check runs on Sandbox. A jeep and a plane advance with five riflemen. Another rifleman starts 108 m late. After 20 seconds the main group must have moved at least 80 m, with the jeep within 34 m of the middle soldier. A manual order must clear any speed restriction. Follow with `interdict`, `garrison`, `repulse` and `breakthrough` to cover detachments and recalls.
 
 ## Squad routes
 
-Run `waypoints` and `flightplan`. Try Shift-right-clicks on the minimap and in the field. Confirm that mixed move and attack-move legs retain their own colors, that a soldier who stops to fire keeps the current marker and that H clears the queue. The aircraft check uses the plane's normal orbit. The Range LAN test orders two more stops across all four words of a remote squad's selection.
+Run `waypoints` and `flightplan`. Try Shift-right-clicks on the minimap and in the field. Confirm that mixed move and attack-move legs retain their own colors, that a soldier who stops to fire keeps the current marker and that H clears the queue. The aircraft check uses the plane's normal orbit. The Sandbox LAN test orders two more stops across all four words of a remote squad's selection.
 
 ### Worker routes
 
@@ -532,7 +532,7 @@ The robot check uses the south Hill start with the toy at (−14, 160). The wall
 
 In `routes`, a separate eight-neighbor Dijkstra search checks possible and impossible paths across 512 generated grids with gates, solid obstacles and different stop costs. Each diagonal must clear both adjoining cells. Test the grid cost of the chosen endpoint before smoothing and check every returned segment and the final length. A straight, unobstructed approach can beat the discrete grid path.
 
-For a manual traffic check, park a tank between two towers 32 m apart on Test Range. Leave it unselected. Send a bulldozer or loaded truck through the middle, then try offsetting the tank by half a cell. Check its original post after the pass. Leave room for the tank to pull clear. A possessed driver keeps control.
+For a manual traffic check, park a tank between two towers 32 m apart on Sandbox. Leave it unselected. Send a bulldozer or loaded truck through the middle, then try offsetting the tank by half a cell. Check its original post after the pass. Leave room for the tank to pull clear. A possessed driver keeps control.
 
 ## Solo saves
 
@@ -544,13 +544,13 @@ Use `savequeue` on Hill at seed 41. The solo controls commission a dozer, a barr
 
 Run `savegame`, `colorsave` and `sandboxsave` via the [simulation harness](#simulation). The color exercise changes the third row to Purple, fixes a pad, disables Gray and sets custom banks and difficulty. The three exercises start in rows one, three and four, visit every briefing color key and redirect SDL preferences to temporary directories. They compare the report samples after restoration and exercise a live shot at the save tick, possession, groups, a second save after continuing, factory selection, truncated and damaged data, a changed protocol and shared slot access. The sandbox also switches teams, grants resources and deploys troops, a Jeep, a Super Barracks, a wall, a door and a wire run. An idle blocker holds its lane while selected and yields after deselection, including after a restore.
 
-Use `XDG_DATA_HOME="$(mktemp -d)" ./build/plastik_army --mute` for a disposable profile. Press C, move, save with F9 and return with Tab. Open Esc, click Load game, select Quick and confirm. Resume with Esc and verify the first-person view. Save from the pause panel, disconnect and click Continue. For an old journal, cancel during the load bar and retry. The normal path is `$XDG_DATA_HOME/PlastikArmy/Conquest/quick.sav` with a fallback under `~/.local/share`. Numbered saves are `mission-1.pasav` through `mission-5.pasav` in the same directory. Older debug saves remain readable when the shared slot is empty. Never use a player's real slot for automated testing.
+Use `XDG_DATA_HOME="$(mktemp -d)" ./build/plastik_army --mute` for a disposable profile. Press C, move, save with F9 and return with Tab. Open Esc, click Load game, select Quick and confirm. Resume with Esc and verify the first-person view. Save from the pause panel, disconnect and click Continue. Files from previous releases must appear as incompatible. The normal path is `$XDG_DATA_HOME/PlastikArmy/Conquest/quick.sav` with a fallback under `~/.local/share`. Numbered saves are `mission-1.pasav` through `mission-5.pasav` in the same directory. Older debug saves remain readable when the shared slot is empty. Never use a player's real slot for automated testing.
 
 Run `savebrowser` for keyboard and SDL mouse clicks at two resolutions, the fifth slot, overwrite cancellation, hosting an existing match, changing to a duel and checking shared slot priority over older debug filenames. Verify **Esc → Save game** and **F9** on the LAN host. On the guest verify the save controls are absent. Test **Multiplayer → Host saved game** with a guest who has no save file. Resume a formerly AI-controlled army, switch commanders and check the saved banks. Use **New game** before launching to go back to map selection with the same guests.
 
 ## Field kits
 
-Run `drops` on each map with `--map hill`, `--map hose` and `--map range`. The test checks 12 waves per battlefield. Run `kits`, `kitconvoy`, `kitsignals` and `runners` for contested pickup, health and cadence, a two-jeep order from the minimap, current fog, offline audio and an AI return trip. The battle CSV ends with the cumulative number of cases recovered by each army in `kits`.
+Run `drops` on several maps with `--map hill`, `--map hose` and `--map sandbox`. The test checks 12 waves per battlefield. Run `kits`, `kitconvoy`, `kitsignals` and `runners` for contested pickup, health and cadence, a two-jeep order from the minimap, current fog, offline audio and an AI return trip. The battle CSV ends with the cumulative number of cases recovered by each army in `kits`.
 
 For a visual check, launch muted. Use F5 to observe every army. Find the two descending chutes at 1:30, zoom in and inspect the colored case and marker. Join a team, confirm that distant icons vanish, then approach on foot and drive. A pickup should show one timer in both camera modes and spend no currency.
 
@@ -558,7 +558,7 @@ The local PC manual, page 25, and the three bonus definitions in the supplied ga
 
 ## Render and interaction checks
 
-For melee, launch with `--mute`, pick Test Range and press **C** from command view. Tap **V**, then hold it through two attacks. Check the alternating arms and the unchanged ammunition counter. Try **0** for empty hands, **1** and **2** for the two M16 modes and **4** for the grenade. Return with **Tab** mid-swing. Try a friendly wall and a hostile post. Only a valid hit should produce the short reticle X. With a dry Grunt selected, follow the attack line to the post, then the gold line to supplies. A teammate breaking a different exit should end the detour.
+For melee, launch with `--mute`, pick Sandbox and press **C** from command view. Tap **V**, then hold it through two attacks. Check the alternating arms and the unchanged ammunition counter. Try **0** for empty hands, **1** and **2** for the two M16 modes and **4** for the grenade. Return with **Tab** mid-swing. Try a friendly wall and a hostile post. Only a valid hit should produce the short reticle X. With a dry Grunt selected, follow the attack line to the post, then the gold line to supplies. A teammate breaking a different exit should end the detour.
 
 **Fog of war.** Run a solo match with `--mute`. Press M before scouting. Compare F1–F4 with F5 over the same place. Only the observer sees the entire world. Send a unit to the center and recall it. Check that the terrain turns black on the battlefield and minimap while enemy troops, structures, PLASTIK quantities, bullets, effects and mine markers disappear. Orbit down to the horizon. The sky should stay black. Possess a soldier, check the light blue horizon and return to command. Reverse the transition halfway and check for color jumps. In first person, let another friendly reveal distant terrain and then leave. Check that the terrain disappears completely into blue fog. Select a truck to see hollow pins at old deposits. Scout the enemy HQ before using its shortcut. Check that a footprint over unknown territory requests a scout, that plans already paid for persist and that an enemy’s unstarted plans remain private. Try a low orbit and Tab through the boundary, then check escaped artillery, low-flying planes and wreckage near the edge. A hit in fog can still do damage.
 
@@ -602,8 +602,6 @@ python3 tools/sounds.py "$root" "$output"
 - Regenerate older buildings with `python3 tools/rts_assets.py "$root" "$output"` and stage them with `cp "$output"/{hq,hq2,hq3,airfield,radar,barracks,garage,generator,turret}.glb assets/models/` in Bash. Rebuild the game with the sibling simplegl checkout. The new files require skinned meshes, clamped one-shot clips and alpha blending for the glass and entrance shadow. The loader rejects the early three-piece airfield. Every LAN peer needs the five-piece airfield and the four-piece standalone radar so that later wrecks receive identical impulses.
 - `machinery.py` exports three animated HQ variants. The flag comes from `army_hq_1.god`, the second level adds the pump and rails from `army_hq_2.god`, and the third adds the dish from `army_hq_3.god`. The airfield and standalone radar both use `army_hq_3.god`. The other clips come from `army_barracks_mold.god`, `army_garagemold.god`, `army_resource_depot.god` and `army_aa_gun.god` under the local `objects/army/art` directory. The depot is 12 m across after conversion. The bell and garage guides fit our trucks. Watch the yellow-striped exit, the waving cloth and the intake during a delivery at normal speed and at 0.2×.
 
-For an existing pack that already contains the radar, install the three HQs, the wire post and span, the traps, the radio and airborne assets, and the two revised layouts. The old five-field rows cannot specify resource type. The terrain and reusable yard meshes can stay if they already match this revision. Test Range can use the new tracked `data/range.txt` by default. Update a private override if present.
-
 ```sh
 cp "$output"/{hq,hq2,hq3,wirepost,wire,mine,gluemine,tackmine}.glb assets/models/
 cp "$output"/{unit_radio,unit_paratroop,parachute,air_support}.glb assets/models/
@@ -625,7 +623,7 @@ python3 tools/check_economy.py
 
 The `fieldworks` conversion uses the local mine and post models and the original barbed wire texture. Keep `mine.glb`, `gluemine.glb`, `tackmine.glb`, `wire.glb` and `wirepost.glb` together on all peers.
 
-Run `radio` and `radioai` to exercise HQ production, hotkeys, possession, sight, cancellation, unit reservations, blast timing, casualties and resource conservation. The eight-player Range exercise has Gray request a magnifying glass, refund it and call five Paratroopers through the LAN host. The battle CSV records operators, paratroopers and pending or active calls per team.
+Run `radio` and `radioai` to exercise HQ production, hotkeys, possession, sight, cancellation, unit reservations, blast timing, casualties and resource conservation. The four-player Sandbox exercise has Gray request a magnifying glass, refund it and call five Paratroopers through the LAN host. The battle CSV records operators, paratroopers and pending or active calls per team.
 
 ## Library tests
 

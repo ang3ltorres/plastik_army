@@ -404,15 +404,16 @@ static void FireAcrossFog(Game& game)
 {
 	using namespace simplegl;
 	auto& m = game.mission;
-	const Vec3 start{-94,1,-140}, end{94,0,-140};
+	// Clear eastbound shot along the far bank of A Hose Too Far.
+	const Vec3 start{-114,1,-164}, end{74,0,-164};
 	auto* victim = m.Deploy(1,{},end,end);
 	assert(victim && victim->Alive());
-	const Shot aim{{0,1,-140},{1,0,0},Team::Green,false,Weapon::Sniper};
+	const Shot aim{{-20,1,-164},{1,0,0},Team::Green,false,Weapon::Sniper};
 	{
 		Spotter spot(m,0,end+Vec3{0,0,8});
 		assert(std::abs(aim.AimPoint(m).x-end.x)<.3f);
 	}
-	Spotter scout(m,0,{0,0,-132});
+	Spotter scout(m,0,{-20,0,-156});
 	assert(!m.InView(start) && m.InView(aim.origin) && !m.InView(end));
 	assert(aim.AimPoint(m)==aim.origin+aim.direction*aim.Range());
 

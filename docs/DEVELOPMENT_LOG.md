@@ -1721,3 +1721,9 @@ The forward salvage test exposed a truck parked clear of one section but inside 
 - All 211 muted mission checks, the extra recall seed, five LAN loopback exercises and the four-player to eight-player to solo save transfer passed. The AI peer pairs stayed in sync through 159,310 ticks on Hill and 32,650 on Hose.
 - In the desktop debug build, 301 batches of 1,000 work ticks with four rising towers took a median 0.78 microseconds per tick. This isolates construction between the initial pour and completion. It excludes routing, rendering and other game work.
 - Checked the desktop render and recorded a muted preview. Rebuilt WebAssembly and checked all 11 browser maps, save and restore, possession, resizing and host/guest commands. Verified signing and 16 KB alignment of the arm64-v8a and x86_64 Android release. Android 13 x86_64 passed touch and lifecycle checks and a four-tower touch queue. No phone install.
+
+## 2026-12-29 — Ten multiplayer maps
+
+Removed the extra field, its generators and its six exclusive models. Audited every runtime file against the CMake and Android lists and retired 14 unused menu, font and weapon files. The marker exporter retains its own small GLB writer. All 152 runtime files plus ten generated previews appear in the staging list. The extraction archive was untouched.
+
+The map indices changed. PSAV v2 requires matching rules for loading and hosting. Incompatible files remain on disk. Removed command journal replay and the old slot lookup. Moved the flat-ground tests to real terrain, including the creek banks on A Hose Too Far and the 64-vehicle exercise on Cheeseburger Hill. All 210 muted GCC mission cases passed. The four-peer Sandbox exercise passed 3,601 ticks with the wire running along the other side of the radar.

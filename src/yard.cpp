@@ -138,7 +138,7 @@ static simplegl::Mesh3D UploadStatic(simplegl::Renderer3D& renderer, simplegl::M
 
 Yard::Yard(simplegl::Renderer3D& renderer, GltfScene scene, Battlefield level) :
 	rules(battlefields[unsigned(level)]), extent(float(rules.extent)),
-	field(GroundField(Geometry(scene,"Terrain"),level==Battlefield::Range ? 8.f : 4.f)),
+	field(GroundField(Geometry(scene,"Terrain"),4.f)),
 	ground(UploadStatic(renderer,Geometry(scene,"Terrain"))),
 	props(UploadStatic(renderer,Geometry(scene,"Scenery")))
 {

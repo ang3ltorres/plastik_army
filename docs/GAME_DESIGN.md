@@ -1,11 +1,11 @@
 # Conquest
 
-Two to eight armies fight to keep the last HQ standing. Choose one of the [eleven maps](MAPS.md) in the briefing. Every start gets an army row. You can run production, manage supply routes and direct a combined push from the strategy view. Take a unit yourself for a difficult fight. The camera travels directly from your current view to the unit, lifting only to clear terrain. Your other units keep their orders and an exposed base can still fall.
+Two to eight armies fight to keep the last HQ standing. Choose one of the [ten maps](MAPS.md) in the briefing. Every start gets an army row. You can run production, manage supply routes and direct a combined push from the strategy view. Take a unit yourself for a difficult fight. The camera travels directly from your current view to the unit, lifting only to clear terrain. Your other units keep their orders and an exposed base can still fall.
 
 ## The first match
 
 1. Choose Singleplayer or create a LAN lobby under Multiplayer. Set the map, colors, starting pads, resources and opponents. Choose your army in solo or assign the connected seats in LAN. Start when everyone is present. The minimap keeps north at the top.
-2. By default each army starts with 2,000 PLASTIK, a home HQ, a resource depot, Sarge, two Grunts and a crewed dump truck. Hill and Test Range give you 1,000 energy. Hose gives you 800. The truck starts looking for supplies immediately. Train a bulldozer at HQ for 200 PLASTIK. A second truck costs 150.
+2. By default each army starts with 2,000 PLASTIK, a home HQ, a resource depot, Sarge, two Grunts and a crewed dump truck. Hill gives you 1,000 energy. Hose gives you 800. The truck starts looking for supplies immediately. Train a bulldozer at HQ for 200 PLASTIK. A second truck costs 150.
 3. Press **7** for your bulldozer, then **N** to place a barracks. When it opens, train troops there and order the first HQ upgrade. At level 2 you can place a garage for tanks, Minelayers, Half-tracks and Medics. Keep a clear lane for the trucks and a free factory exit.
 4. Clear a supply route. Press **M** to center the camera. Send a unit ahead to scout. On Hill the four ramps lead to watches you can drain for energy and four garden gnomes that provide cover. On Hose watch the two creek crossings. Infantry can wade through the water. Ground vehicles need a dry route and buildings need dry foundations.
 5. After spotting a rival HQ, select troops and right-click its team on the top bar. Keep a scout nearby to maintain the attack. Cover your heavy weapons, destroy defensive guns and interrupt deliveries. In direct control the compass points to the nearest enemy HQ your army has discovered.
@@ -175,7 +175,7 @@ Use **Multiplayer → Host saved game** for either a regular solo save or a LAN 
 
 **Resume game** closes the roster. Only the host needs the file. Former players release their units before the new roster takes over. Commanders start above their bases. Soldier seats take available infantry in order. Extra soldiers can use the strategic camera while waiting for new units. Resuming never grants free reinforcements. A LAN file can also continue in singleplayer with AI taking the other armies.
 
-During LAN play only the host can save. The battle continues while the menu is open. To load or change players, return to the lobby and host the desired save. Solo and LAN use the same slots and snapshot format, including worlds edited in solo. Use a matching game build and assets. Old local journals can be opened in singleplayer and saved again for multiplayer.
+During LAN play only the host can save. The battle continues while the menu is open. To load or change players, return to the lobby and host the desired save. Solo and LAN use the same slots and snapshot format, including worlds edited in solo. Use a matching game build and assets. The same version 2 save works for singleplayer and hosting. Earlier versions are incompatible.
 
 ## Field kits
 
@@ -201,7 +201,7 @@ Each army has an independent color and home. Choose Green, Tan, Blue, Gray, Red,
 
 ### Shared armies
 
-The host assigns up to eight people across four rows. Each unoccupied row can have an independent bot from Very Easy to Very Hard, or be turned off. An occupied row always belongs to its human players. Everyone sees the roster before launch. The player limit counts people including the host. The host can start with open seats and those seats close immediately.
+The host assigns up to eight people across the selected map’s army rows. Each unoccupied row can have an independent bot from Very Easy to Very Hard, or be turned off. An occupied row always belongs to its human players. Everyone sees the roster before launch. The player limit counts people including the host. The host can start with open seats and those seats close immediately.
 
 A lone player can possess units and command. When sharing a team, only the commander issues orders, manages production and spends the army’s resources on construction. Soldiers start with Sarge followed by available infantry in seat order. Additional starting Grunts cover field seats beyond the initial three. Soldiers can board vehicles.
 
@@ -210,8 +210,6 @@ Press **Tab** to return to the RTS camera. Soldiers can pan, orbit and zoom, sel
 When you die in first person, the camera flies straight to the closest available friendly infantryman or vehicle. This works for commanders and soldiers in solo and LAN play, including through vehicle sights and fixed guns. Short hops take less time. The search skips occupied units, passengers and units in a building. If no one is available, soldiers wait for reinforcements and commanders resume giving orders. Losing a vehicle in third person also returns commanders to RTS. Soldiers get the automatic transfer in either view.
 
 When the commander leaves, the first remaining seat takes over. One surviving human regains both roles. The AI inherits an abandoned army while the host stays connected.
-
-**Test Range** has one base on a level plateau in each corner. Each plateau rises 16 m above the open center. Build on the summit or expand into the valley. A toy robot and a studded brick start on each plateau. The others require traveling down the slopes. Its 992 × 992 m terrain contains an 800 × 800 m playable square. Both areas are four times those of the original maps. The open field has 40 m checkers, dashed axes and a center square. Each quadrant has the same six toys. Find a race car, a die, a token stack and a handheld game in the valley. Each quadrant has 21,000 PLASTIK and 8,000 energy. The battery-powered robot and handheld supply energy. Use **M** and zoom out to follow your scouts down from the plateau.
 
 **King of the Hill** has north, south, east and west starts. Water guns, dog bowls and Mega Robots hold PLASTIK. Walkie-talkies, watches and batteries hold energy. The garden gnomes are scenery. This map has 42,000 P and 15,200 E on the ground.
 

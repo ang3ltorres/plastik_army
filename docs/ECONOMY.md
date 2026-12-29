@@ -18,13 +18,12 @@ The footprint clears immediately while the model sinks into the puddle. A factor
 
 ## Sources
 
-The PC skirmish maps use the starting banks in each mission's `game.cfg`, placements in `objects.cfg` and the currency and capacity in each source configuration. The extra Test Range has four symmetric resource clusters. No multiplier is applied at load time.
+The PC skirmish maps use the starting banks in each mission's `game.cfg`, placements in `objects.cfg` and the currency and capacity in each source configuration. No multiplier is applied at load time.
 
 | Map | Starting P / E per team | Sources on the ground | Field P / E | Whole match P / E |
 | --- | --- | --- | --- | --- |
 | King of the Hill | 2,000 / 1,000 | 20 | 42,000 / 15,200 | 54,600 / 19,200 |
 | A Hose Too Far | 2,000 / 800 | 14 | 34,000 / 34,000 | 46,600 / 37,200 |
-| Test Range | 2,000 / 1,000 | 4 matching sets | 84,000 / 32,000 | 96,600 / 36,000 |
 
 The last column includes the four banks and four deployed starting groups. Each team has 1,150 P in its HQ, depot, truck and two Grunts. Sarge respawns while HQ stands and carries zero P. Each team has one HQ. Losing it removes the team from Conquest.
 

@@ -23,8 +23,8 @@ void SaveBrowser::Open(const SaveSlot& profile, Mode action)
 		auto& row = rows[i];
 		row = {};
 		struct stat stamp{};
-		row.present = stat(profile.ReadPath(i).c_str(),&stamp)==0;
-		row.title = row.present ? "Unreadable save" : "Empty slot";
+		row.present = stat(profile.FileName(i).c_str(),&stamp)==0;
+		row.title = row.present ? "Incompatible save" : "Empty slot";
 		if (row.present)
 		{
 			std::tm local{};
@@ -34,11 +34,10 @@ void SaveBrowser::Open(const SaveSlot& profile, Mode action)
 			if (const auto save = profile.Get(i,true))
 			{
 				const auto& info = save->info;
-				row.compatible = !save->legacy || action!=Mode::Host;
+				row.compatible = true;
 				row.title = battlefields[info.level].title;
 				row.detail = std::string(info.lan ? "LAN" : "Solo")+"   /   "+armyPaints[info.setup.colors[info.startingTeam]].name;
-				if (save->legacy) row.detail += "   /   Legacy";
-				else row.detail += "   /   "+std::to_string(std::popcount(info.alive))+" armies";
+				row.detail += "   /   "+std::to_string(std::popcount(info.alive))+" armies";
 				char elapsed[32]{};
 				std::snprintf(elapsed,sizeof elapsed,"%u:%02u",info.tick/3600,info.tick/60%60);
 				row.time = elapsed;

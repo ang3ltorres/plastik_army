@@ -12,9 +12,8 @@
 | Ramp Romp | 4 | 4crazed | 17 | 56,600 | 31,200 |
 | Sandbox | 4 | 4sandbox | 24 | 55,300 | 29,200 |
 | Cheeseburger Hill | 6 | 6sixway | 35 | 62,400 | 34,800 |
-| Doubles | 8 | 8doubles | 34 | 89,200 | 46,400 |
+| Doubles | 8 | 8ally | 34 | 89,200 | 46,400 |
 | Take the 8-Train | 8 | 8train | 47 | 97,200 | 49,900 |
-| Test Range | 4 | Original test field | 24 | 96,600 | 36,000 |
 
 Totals include opening banks, units and buildings at default settings with every army enabled. The four garden gnomes on King of the Hill are scenery in the original resource layout. The game counts only harvestable deposits in this table.
 

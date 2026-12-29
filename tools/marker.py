@@ -1,7 +1,55 @@
 """Build the two independently positioned parts of the team beacon."""
 from math import cos, sin, tau
 from pathlib import Path
-from range import Scene
+import json
+import struct
+
+
+class Scene:
+    def __init__(self):
+        self.data = bytearray()
+        self.nodes, self.meshes, self.views, self.accessors = [], [], [], []
+
+    def attribute(self, values, fmt, component, kind, **extra):
+        offset = len(self.data)
+        pack = struct.Struct('<' + fmt).pack
+        for value in values:
+            self.data.extend(pack(*value))
+        self.views.append(dict(buffer=0, byteOffset=offset, byteLength=len(self.data)-offset))
+        self.accessors.append(dict(bufferView=len(self.views)-1, componentType=component,
+                                   type=kind, count=len(values), **extra))
+        return len(self.accessors)-1
+
+    def mesh(self, name, faces):
+        positions, normals, colors, triangles = [], [], [], []
+        for corners, normal, color in faces:
+            i = len(positions)
+            positions.extend(corners)
+            normals.extend([normal]*4)
+            colors.extend([(*color, 255)]*4)
+            triangles.extend([(i, i+1, i+2), (i, i+2, i+3)])
+        attributes = dict(
+            POSITION=self.attribute(positions, '3f', 5126, 'VEC3',
+                                    min=list(map(min, zip(*positions))), max=list(map(max, zip(*positions)))),
+            NORMAL=self.attribute(normals, '3f', 5126, 'VEC3'),
+            COLOR_0=self.attribute(colors, '4B', 5121, 'VEC4', normalized=True))
+        indices = self.attribute([(i,) for face in triangles for i in face], 'H', 5123, 'SCALAR')
+        self.meshes.append(dict(name=name, primitives=[dict(attributes=attributes, indices=indices)]))
+        return len(self.meshes)-1
+
+    def node(self, name, **attributes):
+        self.nodes.append(dict(name=name, **attributes))
+        return len(self.nodes)-1
+
+    def write(self, path, roots):
+        doc = dict(asset=dict(version='2.0'), scene=0, scenes=[dict(name=path.stem, nodes=roots)],
+                   nodes=self.nodes, meshes=self.meshes, accessors=self.accessors,
+                   bufferViews=self.views, buffers=[dict(byteLength=len(self.data))])
+        header = json.dumps(doc, separators=(',', ':')).encode()
+        header += b' '*(-len(header) % 4)
+        path.write_bytes(struct.pack('<4sIII4s', b'glTF', 2, 28+len(header)+len(self.data),
+                                     len(header), b'JSON') + header +
+                         struct.pack('<I4s', len(self.data), b'BIN\0') + self.data)
 
 
 def arrow():

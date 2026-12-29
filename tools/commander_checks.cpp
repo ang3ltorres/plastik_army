@@ -1569,12 +1569,12 @@ static void LargeSquads(Game& game)
 	assert(!gray[127].enlisted && gray[126].order.escort==-1 && gray[63].work);
 }
 
-// A depot on the open floor of Test Range can afford several different
+// A depot on open ground can afford several different
 // projects. Hold the terrain and crew constant and vary the reason to build.
 static void FieldWorks(Game& game)
 {
 	auto& m = game.mission;
-	assert(game.session.level==Battlefield::Range);
+	assert(game.session.level==Battlefield::Hose);
 	m.SetParticipants(0);
 	m.armies[0].Site(Facility::HQ).level = 2;
 	Plastik ledger(m);
@@ -1586,7 +1586,7 @@ static void FieldWorks(Game& game)
 	}
 	const auto home = m.map.Home(0);
 	const auto main = m.Ground(home*.95f,true);
-	const auto next = m.Ground({-68,0,20},true);
+	const auto next = m.Ground({-40,0,136},true);
 	const auto building = [&](Structure type, Vec3 point) {
 		m.Construct(0,type,point);
 		army.plastik -= Cost(type);
@@ -1594,7 +1594,7 @@ static void FieldWorks(Game& game)
 	};
 	building(Structure::Tower,home+Vec3{26,0,26});
 	building(Structure::Barracks,home+Vec3{-26,0,26});
-	const auto depot = building(Structure::Depot,{-84,0,42});
+	const auto depot = building(Structure::Depot,{-52,0,148});
 	const auto point = m.buildings[depot].point;
 	m.map.Spill(point+Vec3{38,0,0},300,{});
 	army.plastik -= 300;
@@ -1747,11 +1747,11 @@ static void Interdict(Game& game)
 }
 
 // Two working depots without factories need a watch even during a raid.
-// This fixture uses Test Range, so no unit at HQ can defend either by accident.
+// Place these far enough apart that no unit at HQ can defend either by accident.
 static void Garrison(Game& game)
 {
 	auto& m = game.mission;
-	assert(game.session.level==Battlefield::Range);
+	assert(game.session.level==Battlefield::Sandbox);
 	Plastik ledger(m);
 	m.SetParticipants(0);
 	auto& bot = m.commanders[0];

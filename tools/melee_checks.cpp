@@ -287,15 +287,15 @@ static void CutWire(Game& game)
 	auto& m = game.mission;
 	for (auto& body : m.map.tanks) body.actor->haul.automatic = false;
 	const auto first = m.buildings.size();
-	for (float z : {90.f,106.f})
-		for (float x : {-6.f,10.f}) m.Construct(1,Structure::WirePost,{x,0,z});
+	for (float z : {142.f,158.f})
+		for (float x : {-70.f,-54.f}) m.Construct(1,Structure::WirePost,{x,0,z});
 	assert(m.wires.size()==4);
 	auto& soldier = m.roster[1];
 	auto& actor = soldier.Actor();
 	const auto weak = first+3;
-	Stand(m,1,{-2,0,95});
+	Stand(m,1,{-66,0,147});
 	actor.rounds = actor.magazines = 0;
-	m.Construct(0,Structure::AmmoTent,{34,0,102});
+	m.Construct(0,Structure::AmmoTent,{-30,0,154});
 	m.RefreshRoutes();
 	Plastik balance(m);
 	m.DamageBuilding(weak,6);
@@ -330,7 +330,7 @@ static void Pockets(Game& game)
 	auto& m = game.mission;
 	// One free infantry node between four corner stacks, a small yard
 	// with equal-cost corners and sides, and a diagonal wire enclosure.
-	const Vec3 narrow{-60,0,100}, square{2,0,98}, diamond{62,0,98};
+	const Vec3 narrow{-80,0,-152}, square{-42,0,-150}, diamond{62,0,-150};
 	for (float x : {-2.f,2.f}) for (float z : {-2.f,2.f})
 		m.Construct(1,Structure::Wall,narrow+Vec3{x,0,z});
 	for (auto d : WallGrid::step) m.Construct(1,Structure::Wall,square+d*4);
