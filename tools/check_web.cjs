@@ -17,10 +17,26 @@ async function page(browser) {
         if (message.type() === 'error' || /GL_INVALID|WebGL: INVALID/.test(text))
             failures.push(text);
     });
-    // Count actual mesh submissions. No debug interface is needed in the game.
+    // The HTML fallback should never cover a menu, a download or a restore.
     await p.addInitScript(() => {
+        document.addEventListener('DOMContentLoaded', () => {
+            const status = document.getElementById('status');
+            const check = () => {
+                if (!status.hidden) throw new Error('Unexpected HTML over the game: ' + status.innerText);
+            };
+            check();
+            new MutationObserver(check).observe(status, {attributeFilter: ['hidden']});
+        });
+
+        // Wait for the first 2D menu batch, then count 3D mesh submissions.
         window.draws = 0;
         const gl = WebGL2RenderingContext.prototype;
+        const sprites = gl.drawArraysInstanced;
+        gl.drawArraysInstanced = function(...args) {
+            gl.drawArraysInstanced = sprites;
+            window.menuDrawn = true;
+            return sprites.apply(this, args);
+        };
         const draw = gl.drawElements;
         gl.drawElements = function(...args) {
             ++window.draws;
@@ -33,8 +49,9 @@ async function page(browser) {
 }
 
 async function ready(p) {
-    await p.waitForFunction(() => document.querySelector('#status').hidden && Module.canvas.width > 1);
+    await p.waitForFunction(() => window.menuDrawn);
     await frames(p, 3);
+    assert.deepEqual(failures, []);
 }
 
 async function frames(p, count) {

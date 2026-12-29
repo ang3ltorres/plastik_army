@@ -2,7 +2,7 @@
 
 ## Start here
 
-For the browser target, use both `feat/webassembly` checkouts and follow [the browser checks](TESTING.md#webassembly). Rebuild with `cmake --build build --target wasm`. Repeat `tools/check_web.cjs` after changing loading, input, saves, rendering or networking. The local runs used Chrome with software WebGL 2 and a loopback relay. Next test two physical machines on a trusted LAN with hardware rendering, high-DPI scaling and mouse capture, then compare frame pacing on Test Range. Use `?mute` for game tests.
+For the browser target, use both `feat/webassembly` checkouts and follow [the browser checks](TESTING.md#webassembly). Rebuild with `cmake --build build --target wasm`. Repeat `tools/check_web.cjs` after changing loading, input, saves, rendering or networking. The local runs used Chrome with software WebGL 2 and a loopback relay. Next test two physical machines on a trusted LAN with hardware rendering, high-DPI scaling and mouse capture, then compare frame pacing on Test Range. Include a slow connection in the side-by-side check of the desktop and browser loading screens. Use `?mute` for game tests.
 
 On a physical LAN, test the team marker in mixed resolutions on a slope and while flying. Check that the commander can mark with Ctrl+G if the desktop intercepts Alt-click. Check the soldier’s turn cue and confirm the opposing team sees no marker.
 

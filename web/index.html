@@ -6,42 +6,30 @@
 <title>Plastik Army</title>
 <link rel="icon" href="data:,">
 <style>
-  body { margin:0; overflow:hidden; background:#171e14; color:#ffefca; font:16px system-ui,sans-serif }
+  body { margin:0; overflow:hidden; background:#0b171e; color:#ffefca; font:16px system-ui,sans-serif }
   canvas { width:100vw; height:100vh; display:block; outline:none }
-  #status { position:fixed; inset:0; background:#171e14eb; text-align:center; align-content:center }
-  h1 { color:#ffd366; letter-spacing:.1em; text-transform:uppercase }
-  progress { width:min(75vw,22rem); accent-color:#b2d367 }
+  #status { height:100vh; text-align:center; align-content:center }
   a { display:inline-block; padding:.65rem 2rem; background:#ffd366; color:#192211; font-weight:700 }
   [hidden] { display:none }
 </style>
 </head>
 <body>
 <canvas id="canvas" tabindex="0" oncontextmenu="event.preventDefault()"></canvas>
-<div id="status" role="status">
-  <h1>Plastik Army</h1>
-  <p id="message">Loading game…</p>
-  <progress></progress>
-  <a hidden href="">Restart</a>
+<div id="status" role="status" hidden>
+  <p id="message"></p>
+  <a href="">Restart</a>
 </div>
 <script>
-  const screenStatus = document.getElementById('status');
-  const message = document.getElementById('message');
-  const bar = document.querySelector('progress');
   const params = new URLSearchParams(location.search);
+  // The game draws its own loading screens. HTML only takes over after exit or failure.
   function stopGame(text) {
-    message.textContent = text;
-    screenStatus.hidden = false;
-    bar.hidden = true;
-    document.querySelector('a').hidden = false;
+    document.getElementById('canvas').hidden = true;
+    document.getElementById('message').textContent = text;
+    document.getElementById('status').hidden = false;
   }
   var Module = {
     canvas: document.getElementById('canvas'),
     arguments: ['mute','debug'].filter(name => params.has(name)).map(name => '--' + name),
-    progress(text, fraction) {
-      screenStatus.hidden = !text;
-      message.textContent = text;
-      bar.value = fraction;
-    },
     showExit: stopGame,
     onAbort() { stopGame('The game could not start. Check WebGL 2 and the browser console.'); }
   };

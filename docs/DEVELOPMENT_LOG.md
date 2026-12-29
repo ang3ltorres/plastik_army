@@ -1437,3 +1437,9 @@ The Test Range minimap exposed a framebuffer sampling conflict in WebGL 2. The s
 GCC Debug and Release built. All 207 mission checks, five muted LAN scenarios and the solo to four-player to eight-player save cycle passed. A Linux window test exercised input, possession, pause, quick save and disconnect. Menu and pause used zero measured CPU ticks in two-second idle samples under Xvfb.
 
 Ran all eleven maps in Chrome with SwiftShader. Verified the initial menu fetches no 3D assets, possession locks the pointer, Tab returns to command, resize updates the canvas and a saved match resumes after a page reload. One test originally waited for 150 draws. A paused restore rendered the correct scene in 145, then went idle. The test now checks the saved map and resumes play before requiring more frames. Also verified recovery from a failed terrain request, a two-browser match, duplicate host and late-join rejection, and seven simulated guests exchanging full-sized packets with a host including slot reuse.
+
+## 2026-12-29 · Desktop loading screens in the browser
+
+Removed the HTML loading title, text and progress bar from startup, deployment and save restoration. The shared menu draws the loading screen. The web page can replace the canvas with a restart link after exit or a fatal error. The browser check waits for the first menu draw and reports any unexpected HTML message during gameplay.
+
+Held menu and terrain requests open in muted Chrome, reproduced the overlap and compared the corrected deployment screen with Linux at 954 × 668. All eleven maps, possession, resize, quick save, reload and a two-player room passed. A temporary map failure allowed a retry inside the game. Restart worked after a missing script, a failed menu request and a normal exit.
