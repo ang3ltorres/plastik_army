@@ -377,6 +377,8 @@ For a manual traffic check, park a tank between two towers 32 m apart on Test Ra
 
 ## Solo saves
 
+To exercise all 1,024 slots, run `full 2 733 --map doubles` and `full 2 733 --map train` with the simulation harness. The last army possesses its last recruit. Restore once during possession and again during simultaneous casualties. Each step checks the world checksum and resource ledger. The `full` case without a map retains the original 512-slot Hill timing layout.
+
 Run `snapshot` to restore a single eight-army Doubles save in two new worlds after 12,000 simulation ticks. The test compares checksums and independent resource totals for 600 more ticks. It runs in memory and never writes to a player slot.
 
 Use `savequeue` to check the handoff between paid construction orders. It starts with Green on Hill at seed 41 and uses the real solo controls to commission a dozer and two projects. The first completed barracks must hand the worker to a waiting guard tower. Check that the loaded mission starts on that tick, that a finished tower exists at the same time in both runs and that the simulation checksum still matches. The test recounts both resources on every simulated step.

@@ -1413,3 +1413,9 @@ Running the full mission checks exposed two tests that treated the end of a four
 Added Quick and five numbered mission files per profile, with timestamps and overwrite confirmation. The home, solo, network and pause screens share the picker. Saved lobbies show current banks, clock, actual pad assignments and a roster separate from army rows. Guests only see host selections. A family of click checks caught an overlap between the resource controls and New game and an invalid eighth solo choice on return from a duel.
 
 Confirmed both the normal and LAN paths using the UI. The default Debug executable, driven by X11 events under Xvfb, reproduced the reported Doubles screen at 960 by 640 with SSE, ENE and NNW fixed. Chose Teal, deployed all eight armies, saved slot 5 from pause, hosted that file, quick-saved midmatch and exited through the pause panel. The separate profile test repeated both launches and live saves with four and eight players. No test wrote to the player profile.
+
+## 2026-12-28 · Full roster and release checks
+
+Ran all 206 mission exercises, all five standard LAN cases, the solo-to-LAN-to-LAN-to-solo test and the price and map audit. Rechecked twelve journal fixtures and eight simplegl tests. The extended full-roster exercise passed on all eleven maps. On Doubles and Take the 8-Train the last of 1,024 soldiers was possessable, and a second snapshot restored 1,024 simultaneous wrecks with both ledgers intact. The Hill fixture retains its previous layout for performance comparisons.
+
+Two fresh restores stayed in sync for 180 ticks at each of 97 save points across the eleven maps. An additional loopback stress run placed 1,024 active ragdolls in one 1,298,636-byte save, transferred it to four players, saved again and resumed with eight. These results use CPU rendering on one Linux machine. Physical networking and dedicated GPU performance remain unmeasured.

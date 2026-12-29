@@ -2094,31 +2094,65 @@ static void destruction(Game& game)
 	std::puts("death, launch, terrain collisions and salvage passed");
 }
 
-// Four full teams can produce 5,120 debris bodies in a single tick.
+// High army IDs, the very last recruit and a large number of
+// active Jolt bodies must all survive a snapshot of a full battlefield.
+static void CheckFullSave(Game& game, Plastik& ledger)
+{
+	auto& session = game.session;
+	Checkpoint file;
+	assert(file.Capture(game) && file.Verified());
+	std::printf("%zu roster slots, %zu wrecks, %u compressed bytes\n",
+		game.mission.roster.size(),game.map.remains.size(),file.info.size);
+	session.save.pending = std::move(file);
+	auto restored = std::make_unique<Game>(session);
+	assert(restored->Start(session.multiplayer.seed) && restored->Restore());
+	assert(Multiplayer::Checksum(*restored)==Multiplayer::Checksum(game));
+	ledger.Check(restored->mission);
+	restored->mission.phase = Mission::Phase::Live;
+	restored->MissionStep(1.f/60);
+	restored->Draw();
+}
+
 static void fullArmies(Game& game)
 {
 	auto& m = game.mission;
-	for (unsigned side=0;side<4;++side)
+	const auto sides = unsigned(m.armies.size());
+	const bool hill = game.session.level==Battlefield::Hill;
+	for (unsigned side=0;side<sides;++side)
 	{
-		const float x = side<2 ? -1.f : 1.f;
-		const float z = side==0 || side==3 ? 1.f : -1.f;
+		const auto home = m.map.Home(side);
 		for (int i=4;i<Mission::teamSize;++i)
 		{
-			const simplegl::Vec3 at{x*(98.f+float(i%8)*3),0,z*(20.f+float(i/8)*4)};
-			m.Deploy(side,{},at,at);
+			// Preserve the original Hill stress layout for timing comparisons.
+			const float x = side<2 ? -1.f : 1.f;
+			const float z = side==0 || side==3 ? 1.f : -1.f;
+			const auto at = hill ? simplegl::Vec3{x*(98.f+float(i%8)*3),0,z*(20.f+float(i/8)*4)} :
+				m.map.yard.Surface({home.x+float(i%10)*2-10,0,home.z+float(i/10)*2-12});
+			assert(m.Deploy(side,{},at,at));
 		}
 		assert(m.armies[side].strength==Mission::teamSize && !m.armies[side].HasSlot());
+	}
+	Plastik ledger(m);
+	if (!hill)
+	{
+		const int last = int(m.roster.size())-1;
+		game.Submit({Action::Take,last});
+		assert(m.Local().controlled==last);
+		CheckFullSave(game,ledger);
+		m.Release(m.Local());
 	}
 	game.Draw();
 	const auto start = SDL_GetTicksNS();
 	for (int i=0;i<60;++i) game.MissionStep(1.f/60);
 	const auto elapsed = SDL_GetTicksNS()-start;
-	for (unsigned side=0;side<4;++side) m.KillSelected(side,~UnitMask{});
+	for (unsigned side=0;side<sides;++side) m.KillSelected(side,~UnitMask{});
 	for (int i=0;i<5;++i) game.MissionStep(1.f/60);
 	// The outer squads can also destroy a nearby depot during the first second.
-	assert(std::ranges::count_if(game.map.remains,[](const auto& r) { return !r.building; })==4*Mission::teamSize);
+	assert(std::ranges::count_if(game.map.remains,[](const auto& r) { return !r.building; })==sides*Mission::teamSize);
+	ledger.Check(m);
+	if (!hill) CheckFullSave(game,ledger);
 	game.Draw();
-	std::printf("Four full teams and simultaneous losses passed, %.2f ms per live tick\n",double(elapsed)/6e7);
+	std::printf("%u full teams and simultaneous losses passed, %.2f ms per live tick\n",sides,double(elapsed)/6e7);
 }
 
 // Reproduce a command from two sides of the yard, with a hedge in each path.
@@ -2504,6 +2538,13 @@ int main(int argc, char** argv)
 	session.multiplayer.seed = scenario=="battle" || scenario=="starts" || scenario=="range" || visionSeed ? seed : 6;
 	if (scenario=="roles") { soldierRoles(session); return 0; }
 	if (scenario=="lanmotion") { soldierMotion(session); return 0; }
+	const bool fullSave = scenario=="full" && session.level!=Battlefield::Hill;
+	if (fullSave)
+	{
+		session.multiplayer.seed = seed;
+		session.startingTeam = Team(battlefields[unsigned(session.level)].Teams()-1);
+		session.StartMatch();
+	}
 	Game game(session);
 	assert(!game.music && !game.battlefield.enabled && game.impacts[0].clear.empty());
 	auto& m = game.mission;
@@ -2511,7 +2552,7 @@ int main(int argc, char** argv)
 	const int difficulty = argc>2 ? std::atoi(argv[2]) : int(Difficulty::Normal);
 	if (difficulty<0 || difficulty>=int(std::size(difficulties))) return 2;
 	m.difficulty = Difficulty(difficulty);
-	m.participants=15;
+	if (!fullSave) m.participants=15;
 	if (argc==1 || std::string_view(argv[1])=="core")
 	{
 		checks(game);
