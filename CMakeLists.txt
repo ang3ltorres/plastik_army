@@ -25,6 +25,8 @@ set(input_sources
     src/input/actions.cpp
     src/input/debug.cpp
     src/input/events.cpp
+    src/input/keys.cpp
+    src/input/pointer.cpp
     src/input/picking.cpp
     src/input/selection.cpp
     src/input/touch.cpp

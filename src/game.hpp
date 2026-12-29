@@ -142,6 +142,10 @@ public:
 	bool DebugAllowed() const { return mission.debugMode && !multiplayer.Online(); }
 	double GameSpeed() const { return DebugAllowed() ? DebugMenu::rates[debug.speed].factor : 1.; }
 	bool MissionEvent(const SDL_Event& event);
+	bool MissionKey(SDL_Scancode code, SDL_Keymod mods);
+	bool FieldKey(SDL_Scancode code, SDL_Keymod mods, bool soldier);
+	void StrategyKey(SDL_Scancode code, SDL_Keymod mods);
+	void StrategyMouse(const SDL_Event& event);
 	void ToggleControl(int index = -1);
 	void DrawMission(const DrawContext& context);
 	void DrawCalls(const DrawContext& context);
