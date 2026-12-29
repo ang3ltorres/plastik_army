@@ -2,14 +2,19 @@
 
 ## Start here
 
-Both repositories are on `perf/android`. The signed APK is
-`build/android/plastik_army.apk`. Its runtime sources are game `76dc8ef`
-and simplegl `3d5bcd2`. Later changes add verification and documentation.
+Both repositories are on `perf/android`. The debug-signed APK is
+`build/android/plastik_army.apk`. The separately signed release installed
+on the POCO is `build/android/plastik_army-release.apk` (SHA-256 prefix
+`3e31f3b5d12531de`). Keep its package ID and signing key for updates.
+The standard Android target builds the debug-signed app.
 Build with `cmake --build build --target android` and keep the existing
 local test key for updates. See the [Android checks](TESTING.md#android).
 
 Keep testing on emulators unless the owner opts in to using a phone.
-The Android 13 phone previously received the earlier `feat/android` build.
+Keep Android 13 in the startup checks. The updated release reached the
+menu on the physical phone once after an in-place update. Test fresh
+installs on disposable emulators. Avoid running old builds on this phone
+because a rejected startup buffer preceded a system freeze.
 The [current results](PERFORMANCE.md#android-emulator--29-december-2026)
 measure emulators with host graphics. Next compare the same live sequence
 on a physical device with GPU timing, thermal data and battery use. Try a

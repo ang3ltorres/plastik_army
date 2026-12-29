@@ -72,6 +72,12 @@ match. It refuses physical devices. It leaves the game on the main menu.
 python3 tools/check_android.py emulator-5554 --capture build/check-android
 ```
 
+Use `--release` for the separately signed `com.plastikarmy.release` package.
+On a new emulator dismiss Android's first fullscreen tutorial and rerun.
+Include Android 13 with system bars and a display cutout. The check reads
+the game's startup log before going Home. A size change, rejected buffer
+or GPU fence timeout can indicate a problem even if the menu appears.
+
 Run it at 16:9, a wide phone resolution such as 2400 × 1080 and a tall
 tablet size. In a window narrower than the 940 × 640 layout the surface is
 centered with space above and below. Tapping Possess, Menu and Resume

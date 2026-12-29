@@ -29,7 +29,8 @@ class Emulator:
             raise SystemExit("This check only runs on an Android emulator")
         self.capture = capture
         self.hz = int(self.shell("getconf", "CLK_TCK"))
-        self.activity = ("am", "start", "-W", "-n", PACKAGE + "/.PlastikActivity", "--ez", "mute", "true")
+        self.activity = ("am", "start", "-W", "-n", PACKAGE + "/com.plastikarmy.game.PlastikActivity",
+                         "--ez", "mute", "true")
 
     def shell(self, *args):
         return subprocess.check_output([*self.adb, "shell", *args], text=True, timeout=30).strip()
@@ -39,6 +40,12 @@ class Emulator:
         self.shell(*self.activity)
         self.pid = int(self.shell("pidof", PACKAGE))
         self.wait_for("menu", self.menu_ready)
+        # A software GPU can recover from a rejected first buffer and still
+        # show the menu. Check the surface history before testing Home.
+        startup = self.shell("logcat", "-d", f"--pid={self.pid}", "-s", "SDL", "BLASTBufferQueue", "GED")
+        sizes = set(re.findall(r"Window size: (\d+x\d+)", startup))
+        if len(sizes) > 1 or "rejecting buffer:" in startup or "didn't signal in" in startup:
+            raise SystemExit(f"Unstable Android startup surface {sorted(sizes)}. Check logcat for PID {self.pid}")
         print(f"Android {self.width}x{self.height}, game PID {self.pid}")
 
     def screenshot(self):
@@ -228,10 +235,13 @@ class Emulator:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("serial", help="emulator serial, for example emulator-5554")
+    parser.add_argument("--release", action="store_true", help="exercise the com.plastikarmy.release APK")
     parser.add_argument("--capture", type=Path, help="optional folder for screenshots or frame timestamps")
     parser.add_argument("--sample", type=int, metavar="SECONDS",
                         help="measure a running match without restarting or sending input")
     options = parser.parse_args()
+    if options.release:
+        PACKAGE = "com.plastikarmy.release"
     if options.sample is not None and options.sample <= 0:
         parser.error("--sample must be positive")
     try:

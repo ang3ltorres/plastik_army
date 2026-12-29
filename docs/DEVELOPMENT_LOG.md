@@ -1555,3 +1555,27 @@ the same army. Both averaged 60.0 presented frames per second over
 100 seconds. The guest disconnected normally at tick 6,731.
 See [live timing](PERFORMANCE.md#live-android-sessions) for the two
 different workloads and the distinction between host CPU and GPU timing.
+
+## Android 13 fullscreen startup, 29 December 2026
+
+The POCO's first launch after installation resized the surface from
+2177 × 987 to 2400 × 1080. Android rejected the old buffer 23 ms later.
+The Mali fence then stayed unsignalled for over 100 seconds and the
+phone required a restart. No Java or native crash trace appeared.
+The Android 13 emulator reproduced the buffer rejection on both clean
+installs of the original release, though its GPU recovered.
+
+Starting fullscreen in Java alone still allowed SDL_CreateWindow to
+request a temporary windowed surface. PlastikActivity now suppresses
+both early windowed requests until GameSession requests fullscreen.
+Subsequent fullscreen changes still use SDL. The new startup check
+failed against the original release and passed with the fix.
+
+The updated release reached the menu on 11 fresh emulator installs
+(three Android 13, four Android 16 ARM64 via translation, four Android
+17 x86_64). All three passed the muted gameplay and Home checks after
+dismissing the Android 13 fullscreen tutorial. The debug-signed build
+also passed the Android 13 launch check. One cold launch after an
+in-place release update on the POCO rendered the menu at 2400 × 1080
+without resizing, a rejected buffer or a fence timeout. Repeated clean
+installs on the physical device remain unverified.
