@@ -567,8 +567,6 @@ static void RestoreSupply(Mission& m, unsigned side, const ArmyReport& report)
 	auto& army = m.armies[side];
 	auto& hq = army.Site(Facility::HQ);
 	constexpr int truck = fleet[unsigned(VehicleKind::Truck)].price;
-	const bool needsCrew = !army.depotsBuilt && !report.dozers;
-	const int labor = needsCrew ? fleet[unsigned(VehicleKind::Bulldozer)].price : 0;
 	int depot = 0, cost = 0;
 	if (!army.depotsBuilt)
 	{
@@ -580,6 +578,9 @@ static void RestoreSupply(Mission& m, unsigned side, const ArmyReport& report)
 				cost = job.missing;
 			}
 	}
+	const bool underway = depot && m.projects.at(depot).Started();
+	const bool needsCrew = !army.depotsBuilt && !underway && !report.dozers;
+	const int labor = needsCrew ? fleet[unsigned(VehicleKind::Bulldozer)].price : 0;
 	const int price = cost+labor+(report.trucks ? 0 : truck);
 	m.commanders[side].supplyReserve = price;
 	// Do not send the last affordable replacement straight into an
@@ -596,7 +597,7 @@ static void RestoreSupply(Mission& m, unsigned side, const ArmyReport& report)
 
 	// A stalled wall cannot be allowed to hold the last builder forever.
 	// Leaving the assignment keeps its paid foundation available to resume.
-	if (army.plastik<cost) return;
+	if (underway || army.plastik<cost) return;
 	if (!m.Builder(side))
 	{
 		for (auto& u : std::span(m.roster).subspan(side*Mission::teamSize,Mission::teamSize))
@@ -626,7 +627,7 @@ static int DefenseBudget(const Commander::Watch& watch, const ArmyReport& report
 static void RecallForRepairs(Mission& m, unsigned side, std::size_t index)
 {
 	const auto& base = m.buildings[index];
-	// Pause one nearby project. The paid foundation survives and the
+	// Divert a dozer en route. Its reservation survives and the
 	// normal crew assignment below resumes it after the attack.
 	SquadMember* closest = nullptr;
 	float distance = 12*cellSize;
@@ -761,11 +762,11 @@ void ProduceArmy(Mission& m, Commander& bot, unsigned side, const Strategy& plan
 		bot.nextBuild = m.ticks+plan.reaction*60;
 	else if (worker && !(threat && worker->order.repair==int(hq.building)))
 	{
-		// A replacement crew should finish paid foundations after a casualty.
+		// Dispatch a replacement only if the original dozer never made it.
 		bool resumed = false;
 		for (const auto& [project,job] : m.projects)
 		{
-			if (job.side!=side || std::ranges::any_of(m.roster,[&](const auto& u){ return u.work==project; })) continue;
+			if (job.side!=side || job.Started() || std::ranges::any_of(m.roster,[&](const auto& u){ return u.work==project; })) continue;
 			if (m.Assign(side,project,m.BuildCrew(job))) { resumed = true; break; }
 		}
 		if (resumed) bot.nextSquads = 0;

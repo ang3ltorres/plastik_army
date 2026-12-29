@@ -461,6 +461,21 @@ TankModel::Palette Tank::PartTransforms(float interpolation) const
 		}
 	}
 	else std::ranges::fill(joints,hull);
+	if (Builder() && bladeCycle>0)
+	{
+		// The arm pivots at the rear of the chassis. Lift the blade, tip
+		// its lip forward and press it down before the pool spreads.
+		const auto ease = [](float t) {
+			t = std::clamp(t,0.f,1.f);
+			return t*t*(3-2*t);
+		};
+		const float lift = ease(bladeCycle/.36f)-ease((bladeCycle-.4f)/.24f);
+		const float tip = ease((bladeCycle-.24f)/.29f)-ease((bladeCycle-.62f)/.32f);
+		const Vec3 pivot{0,.42f,1.34f}, edge{0,1.14f,-1.87f};
+		const auto arm = translation(pivot)*rotation_x(.34f*lift)*translation(pivot*-1);
+		pose[1] = pose[1]*arm;
+		pose[2] = pose[2]*arm*translation(edge)*rotation_x(-.29f*tip)*translation(edge*-1);
+	}
 	if (Collector() && (tipping>0 || previousTipping>0))
 	{
 		const Vec3 hinge{0,2.15f,2.25f};

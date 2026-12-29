@@ -110,7 +110,7 @@ bool RestoreExit(Mission& m, unsigned side, const ArmyReport& report, ExitPlan& 
 	for (const auto& [id,job] : m.projects)
 		if (job.side==side && job.type==Structure::Door)
 		{
-			if (std::ranges::any_of(m.roster,[&](const auto& u){ return u.work==id; })) return false;
+			if (job.Started() || std::ranges::any_of(m.roster,[&](const auto& u){ return u.work==id; })) return false;
 			project = id;
 			break;
 		}

@@ -1,4 +1,5 @@
 #include "archive.hpp"
+#include "../simulation.hpp"
 #include <simplegl/compression.hpp>
 
 #include <algorithm>
@@ -107,6 +108,42 @@ static void AssignSeats(Game& g, const SaveInfo& info)
 	if (m.Strategic()) g.SelectGroup(1);
 }
 
+static void RestoreSites(Mission& m, unsigned rules)
+{
+	// Older saves counted workers in the word now used for setup ticks.
+	// Release them from active sites without advancing time or paying again.
+	const int end = m.nextProject;
+	for (auto& [id,site] : m.projects)
+	{
+		if (id>=end) break; // HandOffSite may split an active wall run.
+		if (rules<Multiplayer::selfBuildProtocol)
+		{
+			site.setup = 0;
+			if (site.Started()) m.HandOffSite(id);
+		}
+		else
+		{
+			Require(site.setup<site.SetupTicks());
+			if (site.Started()) Require(!site.setup && site.sections==1);
+		}
+	}
+
+	// Recreate the paused pose from the saved order. The next simulation
+	// tick will recheck the footprint and pick the first available dozer.
+	for (unsigned i=0;i<m.roster.size();++i)
+	{
+		auto& unit = m.roster[i];
+		if (!unit.work) continue;
+		Require(unit.tank && unit.tank->Builder() && m.projects.contains(unit.work));
+		auto& site = m.projects.at(unit.work);
+		Require(!site.Started() && site.side==i/Mission::teamSize);
+		if (!site.setup || site.installer>=0 || !unit.Alive() || unit.order.Yielding() || unit.clinicGoal ||
+			unit.pilot || GroundDistance(unit.Position(),unit.order.goal)>1.1f) continue;
+		site.installer = int(i);
+		unit.tank->bladeCycle = site.SetupFraction();
+	}
+}
+
 static void World(Archive& a, Game& g, const SaveInfo& info)
 {
 	auto& m = g.mission;
@@ -151,6 +188,7 @@ static void World(Archive& a, Game& g, const SaveInfo& info)
 	{
 		Require(a.input.empty());
 		if (info.lan || g.multiplayer.Online()) AssignSeats(g,info);
+		RestoreSites(m,info.rules);
 	}
 }
 }

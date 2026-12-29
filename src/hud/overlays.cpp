@@ -16,10 +16,11 @@ void CommandHud::DrawSites()
 		if (mission.Observing() || job.side!=mission.Side() || !game.strategy.CanProject(job.point)) continue;
 		const auto p = game.SiteMarker(job);
 		Rect(p.x-24,p.y,48,7,ink);
-		Rect(p.x-23,p.y+1,46*job.Fraction(),5,hudTeams[job.side]);
+		if (job.setup) Rect(p.x-23,p.y+1,46*job.SetupFraction(),5,gold);
+		else Rect(p.x-23,p.y+1,46*job.Fraction(),5,hudTeams[job.side]);
 		if (game.selectedProject==id)
 			drawSelection(game.BuildingBox({job.point,int(job.side),job.type,job.turns}),StructureName(job.type));
-		if (!job.builders)
+		if ((!job.Started() && !job.setup) || job.blocker==Construction::Blocker::Funds)
 			for (float x : {-4.f,1.f}) Rect(p.x+x,p.y+1,3,5,gold);
 	}
 	// Several selected builders can share the same queue. Label one route

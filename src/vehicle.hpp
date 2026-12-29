@@ -125,6 +125,7 @@ public:
 	ResourceKind cargoKind{};
 	static constexpr int capacity = 150;
 	float tipping{}, previousTipping{};
+	float bladeCycle{}; // Cosmetic pose derived from the foundation's setup clock.
 	struct Haul
 	{
 		// Positive IDs are fixed yard props. Negative IDs identify settled wrecks.

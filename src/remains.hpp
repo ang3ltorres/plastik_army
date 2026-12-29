@@ -76,6 +76,7 @@ struct BuildingModel
 	std::vector<unsigned> attachments;
 	unsigned Joints() const { return islands+unsigned(attachments.size()); }
 	simplegl::AnimationClip idle, process, open, close, recoil;
+	float RoofHeight() const;
 	void LoadMachine(simplegl::Renderer3D& renderer, const std::string& path);
 	void Pose(Palette& pose, MachineTime time, GunPose gun = {}) const;
 	simplegl::Vec3 Intake(float passage) const;

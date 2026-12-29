@@ -188,7 +188,7 @@ void TouchControls::Tap(Game& g, const Finger& finger, Uint64 now)
 	// passing through the exit. Workers can interact with the whole roof.
 	if (const auto project = g.PickProject(p))
 	{
-		if (commander && m.Builder(m.Side())) return g.Submit({Action::Assist,project});
+		if (commander && m.Builder(m.Side()) && !m.projects.at(project).Started()) return g.Submit({Action::Assist,project});
 		return click(false);
 	}
 	if (g.PickSite(p)) return click(false);

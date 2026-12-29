@@ -161,7 +161,9 @@ static void StrategicOrder(Game& game, int side, Command command)
 		break;
 	case Action::Assist:
 	case Action::QueueAssist:
-		m.Notify(m.Assign(unsigned(side),arg,command.selection,command.action==Action::QueueAssist) ?
+		if (auto site = m.projects.find(arg); site!=m.projects.end() && site->second.side==unsigned(side) && site->second.Started())
+			m.Notify(site->second.missing ? "Site replaces lost PLASTIK automatically" : "Already building   /   No dozer needed");
+		else m.Notify(m.Assign(unsigned(side),arg,command.selection,command.action==Action::QueueAssist) ?
 			"Construction assigned" : "Select a bulldozer with a route to this site");
 		break;
 	case Action::QueueWire:

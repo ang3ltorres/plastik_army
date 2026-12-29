@@ -10,63 +10,14 @@ static void DrawBuilding(const DrawContext& context, const Map& map, Structure t
 			context.light,type==Structure::AmmoTent && !ghost ? gold : tint,true,context.fog,{},ghost ? .375f : 0.f);
 }
 
-// A thin central ray, two winding strands and bright droplets moving
-// toward the receiver. Geometry is shared with the unit markers.
-static void Flow(const DrawContext& context, const simplegl::Mesh3D& cube,
-	Vec3 start, Vec3 end, Color color, float time)
-{
-	using namespace simplegl;
-	if (!context.Seen(start) || !context.Seen(end)) return;
-	const auto axis = end-start;
-	const float length = std::sqrt(dot(axis,axis));
-	if (length<.05f) return;
-	auto r = cross(axis,{0,1,0});
-	r = dot(r,r)<.001f ? Vec3{1,0,0} : r*(1/std::sqrt(dot(r,r)));
-	const auto up = cross(r,axis)*(1/length);
-	// A whole beam shares one opaque mesh. Keep its segments in order
-	// and submit them together, before the next translucent effect.
-	constexpr int steps = 7;
-	constexpr float droplets[]{0.f,.33f,.67f};
-	std::array<UnlitInstance,1+2*steps+std::size(droplets)> pieces;
-	auto piece = pieces.begin();
-	const auto ray = [&](Vec3 a, Vec3 b, float width, Color tint) {
-		const auto x = r*width, y = b-a, z = up*width;
-		const Mat4 model{{x.x,x.y,x.z,0,y.x,y.y,y.z,0,z.x,z.y,z.z,0,a.x,a.y,a.z,1}};
-		*piece++ = {context.view_projection*model,tint};
-	};
-	ray(start,end,.11f,{255,250,197});
-	for (float sign : {-1.f,1.f})
-	{
-		auto at = start;
-		for (int i=1;i<=steps;++i)
-		{
-			const float t = float(i)/steps;
-			const float spin = 8*t-time*9;
-			const float spread = .45f*std::sin(t*3.1415926f)*sign;
-			const auto next = start+axis*t+(r*std::cos(spin)+up*std::sin(spin))*spread;
-			ray(at,next,.07f,color);
-			at = next;
-		}
-	}
-	for (float offset : droplets)
-	{
-		const float t = std::fmod(time*1.5f+offset,1.f);
-		const auto p = start+axis*t;
-		ray(p-axis*(.18f/length),p+axis*(.18f/length),.35f,{255,212,65});
-	}
-	context.renderer.draw_instances(cube,pieces);
-}
-
 // Pour the same puddle in reverse on a sale. The short visual tail has
 // no collision or resource value. The refund and spill happen on one tick.
-static float Pour(const DrawContext& context, const Map& map, Vec3 at, Structure type, Color tint, float t)
+static float DrawPool(const DrawContext& context, const Map& map, Vec3 at, Structure type, Color tint, float t, float setup = 1)
 {
-	const float edge = std::min({1.f,t*5,(1-t)*6});
-	const float radius = 1.35f*HalfFootprint(type)*(.15f+.85f*edge);
+	const Pour pour(HalfFootprint(type),t,setup);
 	context.DrawMesh(map.puddle,simplegl::translation(at+Vec3{0,.07f,0})*
-		simplegl::scaling({radius,1,radius}),tint,false);
-	const float u = std::clamp((t-.12f)/.88f,0.f,1.f);
-	return u*u*(3-2*u);
+		simplegl::scaling({pour.radius,1,pour.radius}),tint,false);
+	return pour.rise;
 }
 
 void Game::DrawMission(const DrawContext& context)
@@ -83,10 +34,10 @@ void Game::DrawMission(const DrawContext& context)
 	{
 		// Queued footprints are private orders. Once work starts the site is a target.
 		const bool ownPlan = !m.Observing() && job.side==m.Side();
-		if (!ownPlan && (!job.progress || !context.Seen(job.point))) continue;
+		if (!ownPlan && (!job.Started() || !context.Seen(job.point))) continue;
 		const auto facing = map.Facing(job.side,job.turns);
 		const auto color = TeamColor(Team(job.side));
-		if (job.type==Structure::Wall && !planned) planned = m.PlannedWalls();
+		if (job.type==Structure::Wall && !job.Started() && !planned) planned = m.PlannedWalls();
 		const auto draw = [&](Vec3 at,bool ghost,float rise = 1.f) {
 			if (job.type==Structure::Wall)
 			{
@@ -100,44 +51,24 @@ void Game::DrawMission(const DrawContext& context)
 		for (unsigned i=1;ownPlan && i<job.sections;++i)
 			draw(map.yard.Surface(job.Section(map,i)),true);
 		const float t = job.Fraction();
-		if (!job.progress || (!job.builders && t<.35f))
+		if (job.SetupFraction()<=Pour::contact)
 			draw(job.point,true);
 		else
 		{
-			const float rise = Pour(context,map,job.point,job.type,color,t);
+			const float rise = DrawPool(context,map,job.point,job.type,color,t,job.SetupFraction());
 			if (rise>.001f) draw(job.point,false,rise);
 		}
 	}
 	plannedWalls.Flush();
 	for (const auto& member : m.roster)
 	{
-		if (member.enlisted && !member.Passenger())
-		{
-			const auto& glue = member.tank ? member.tank->glue : member.Actor().glue;
-			if (glue.ticks && member.Alive() && context.Seen(member.Position()))
-			{
-				const float radius = (member.tank ? 3.f : 1.35f)*(1-glue.Speed());
-				const auto floor = map.yard.Surface(member.Position());
-				context.DrawMesh(map.puddle,simplegl::translation(floor+Vec3{0,.08f,0})*
-					simplegl::scaling({radius,1,radius}),{222,234,251},false);
-			}
-		}
-		if (member.clinicGoal) continue;
-		if (member.order.repair>=0 && member.Alive() && !member.order.Yielding())
-		{
-			const auto& b = m.buildings[unsigned(member.order.repair)];
-			const auto d = member.Position()-member.order.goal;
-			if (b.Ready() && b.health<b.MaxHealth() && std::hypot(d.x,d.z)<=1.1f &&
-				m.RepairBudget(b)>=b.RepairCost())
-				Flow(context,map.cube,member.Position()+Vec3{0,2.2f,0},b.point+Vec3{0,b.Height()*.5f,0},
-					{126,255,212},float(m.ticks)/60);
-		}
-		if (!member.work || !member.Alive()) continue;
-		const auto& job = m.projects.at(member.work);
-		const auto d = member.Position()-member.order.goal;
-		if (job.builders && std::hypot(d.x,d.z)<=1.1f)
-			Flow(context,map.cube,member.Position()+Vec3{0,2.2f,0},job.point+Vec3{0,.3f,0},
-				TeamColor(Team(job.side)),float(m.ticks)/60);
+		if (!member.enlisted || member.Passenger()) continue;
+		const auto& glue = member.tank ? member.tank->glue : member.Actor().glue;
+		if (!glue.ticks || !member.Alive() || !context.Seen(member.Position())) continue;
+		const float radius = (member.tank ? 3.f : 1.35f)*(1-glue.Speed());
+		const auto floor = map.yard.Surface(member.Position());
+		context.DrawMesh(map.puddle,simplegl::translation(floor+Vec3{0,.08f,0})*
+			simplegl::scaling({radius,1,radius}),{222,234,251},false);
 	}
 	// Queue repeated wall meshes without reordering translucent effects.
 	auto repeated = context;
@@ -153,12 +84,6 @@ void Game::DrawMission(const DrawContext& context)
 			const auto pose = v.PartTransforms(context.interpolation)[3]*simplegl::translation({0,2.84f,0});
 			context.renderer.draw(map.ordnance.flare,context.view_projection*pose*
 				simplegl::rotation_x(1.2f)*simplegl::scaling({size,size,1}),{255,215,65},false,simplegl::Blend::additive);
-		}
-		if (v.Medic() && v.aidUntil>m.ticks)
-		{
-			// The native canopy already has a painted insignia.
-			const auto roof = (v.PartTransforms(context.interpolation)[1]*simplegl::translation({0,2.94f,.6f})).values;
-			Flow(context,map.cube,{roof[12],roof[13],roof[14]},v.aidPoint,{147,250,255},float(m.ticks)/60);
 		}
 	}
 	for (const auto& mine : m.mines)
@@ -182,7 +107,7 @@ void Game::DrawMission(const DrawContext& context)
 		{
 			const auto tint = TeamColor(Team(plant.side));
 			const float t = (float(plant.meltUntil-m.ticks)-context.interpolation)/Building::meltDuration;
-			const float rise = Pour(context,map,plant.point,plant.type,tint,t);
+			const float rise = DrawPool(context,map,plant.point,plant.type,tint,t);
 			if (rise<=.001f) continue;
 			if (plant.type==Structure::Wall)
 				map.DrawWall(repeated,plant.point,tint,plant.wall,false,rise);

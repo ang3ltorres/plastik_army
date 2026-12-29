@@ -91,7 +91,7 @@ static void Commands(Game& game)
 			game.Submit({Action::AutoRepair,1});
 		}
 		break;
-	case 1810:
+	case 1720:
 	{
 		const auto& dozer = m.roster[unsigned(first+4)];
 		assert(dozer.autoRepair && dozer.work && m.projects.at(dozer.work).type==Structure::Barracks);
@@ -104,15 +104,18 @@ static void Commands(Game& game)
 	case 2250:
 		// Inject the same incoming fire on every peer. The next checksum
 		// covers the lost work before the barracks finish and train troops.
-		assert(m.projects.size()==5 && m.roster[4].buildQueue.empty());
+		assert(m.roster[4].buildQueue.empty());
+		assert(std::ranges::count_if(m.projects,[](const auto& entry) {
+			return entry.second.type==Structure::Barracks;
+		})==4);
 		for (const auto& [id,job] : m.projects)
 		{
 			if (job.type==Structure::Wall)
 			{
-				assert(job.side==0 && !job.assigned && !job.progress);
+				assert(job.side==0 && (job.assigned || job.Started()));
 				continue;
 			}
-			assert(job.type==Structure::Barracks && job.building>=0 && job.Health()>2);
+			assert(job.type==Structure::Barracks && !job.assigned && job.building>=0 && job.Health()>2);
 			const auto& foundation = m.buildings[unsigned(job.building)];
 			const int before = foundation.health;
 			m.Strike(Team((job.side+1)%4),foundation.body,job.point,2,0);

@@ -37,11 +37,12 @@ static void Projects(Archive& a, Mission& m, unsigned sites)
 		a(id);
 		Require(id>0 && id<m.nextProject && (!a.reading || !m.projects.contains(id)));
 		auto& plan = a.reading ? m.projects[id] : (it++)->second;
-		a(plan.type,plan.point,plan.turns,plan.progress,plan.sections,plan.side,plan.builders,plan.building,
+		a(plan.type,plan.point,plan.turns,plan.progress,plan.sections,plan.side,plan.setup,plan.building,
 			plan.blocker,plan.assigned,plan.missing,plan.wear,plan.doorSite.axis,plan.doorSite.sections);
 		a.Vector(plan.wallPath,65536);
 		Require(plan.side<m.armies.size() && plan.turns<4 && plan.sections>0 && plan.sections<=65536 &&
-			(plan.building==-1 || unsigned(plan.building)<sites) &&
+			(plan.sections==1 || plan.type==Structure::Wall || plan.type==Structure::WirePost) &&
+			(plan.Started() && plan.type!=Structure::Door ? unsigned(plan.building)<sites : plan.building==-1) &&
 			(plan.wallPath.empty() || plan.sections<=plan.wallPath.size()) &&
 			plan.progress>=0 && plan.progress<=plan.Required());
 		if (plan.type==Structure::Door)

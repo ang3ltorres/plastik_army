@@ -514,6 +514,7 @@ unsigned Multiplayer::Checksum(const Game& game, unsigned rules)
 		if (job.type==Structure::Wall || job.type==Structure::WirePost)
 			for (unsigned i=0;i<job.sections;++i) add(unsigned(m.walls.Index(job.Section(game.map,i))));
 		point(job.point); add(unsigned(job.progress));
+		if (rules>=selfBuildProtocol) add(job.setup);
 		add(unsigned(job.missing)); add(unsigned(job.wear));
 	}
 	for (unsigned side=0;side<m.armies.size();++side) mask(m.swinging[side]);

@@ -141,16 +141,29 @@ simplegl::MeshData Puddle()
 {
 	simplegl::MeshData mesh;
 	mesh.bounds = {{-1.3f,0,-1.3f},{1.3f,.18f,1.3f}};
-	mesh.vertices.push_back({{0,.18f,0}});
-	mesh.normals.push_back({0,1,0});
+	// Concentric rings give the liquid a rounded lip, a dark contact
+	// edge and a few soft bulges without a texture or an extra draw.
 	constexpr unsigned edges = 48;
-	for (unsigned i=0;i<edges;++i)
+	mesh.vertices.push_back({{0,.16f,0}});
+	mesh.normals.push_back({0,1,0});
+	for (const float r : {.57f,.81f,.93f,1.f})
 	{
-		const float a = float(i)*2*std::numbers::pi_v<float>/edges;
-		const float r = 1+.14f*std::sin(a*5)+.08f*std::sin(a*9);
-		mesh.vertices.push_back({{r*std::sin(a),0,r*std::cos(a)},{179,179,179}});
-		mesh.normals.push_back({0,1,0});
-		mesh.indices.insert(mesh.indices.end(),{0,i+1,1+(i+1)%edges});
+		const auto base = unsigned(mesh.vertices.size());
+		for (unsigned i=0;i<edges;++i)
+		{
+			const float a = float(i)*2*std::numbers::pi_v<float>/edges;
+			const float wave = std::sin(a*7)+.45f*std::sin(a*11);
+			const float x = std::sin(a), z = std::cos(a);
+			const float at = r*(1+.08f*wave);
+			const float edge = std::max(0.f,(r-.81f)/.19f);
+			const float height = (.15f+.02f*wave)*(1-edge);
+			const auto shade = std::uint8_t(218-122*edge+24*wave);
+			mesh.vertices.push_back({{at*x,height,at*z},{shade,shade,shade}});
+			mesh.normals.push_back({edge*x,1-edge*.6f,edge*z});
+			const auto next = base+(i+1)%edges;
+			if (base==1) mesh.indices.insert(mesh.indices.end(),{0,base+i,next});
+			else mesh.indices.insert(mesh.indices.end(),{base+i-edges,base+i,next,next,next-edges,base+i-edges});
+		}
 	}
 	return mesh;
 }

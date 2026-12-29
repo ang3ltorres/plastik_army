@@ -80,27 +80,33 @@ BootCamp::Tip BootCamp::Next(const Game& game) const
 	const auto units = std::span(m.roster).subspan(side*Mission::teamSize,Mission::teamSize);
 	if (!army.HasBarracks())
 	{
-		if (!army.builders)
-		{
-			if (std::ranges::any_of(hq.queue,[](auto order){return order.vehicle==VehicleKind::Bulldozer;}))
-				return {Dozer,"Bulldozer on order",panTip};
-			return FactoryTip(game,Dozer,hq,{VehicleKind::Bulldozer},"Order a bulldozer","Your truck already gathers supplies.");
-		}
 		for (const auto& [id,site] : m.projects)
 		{
 			if (site.side!=side || site.type!=Structure::Barracks) continue;
+			if (site.Started())
+			{
+				if (site.blocker==Construction::Blocker::Funds)
+					return {Barracks,"Replace lost PLASTIK",haulTip};
+				return {Barracks,"Building barracks","Your dozer is free for another job."};
+			}
+			if (!army.builders) continue;
 			if (!site.assigned)
 			{
 				const auto p = game.SiteMarker(site);
 				return {Barracks,"Resume construction",mobile ? "Tap a dozer, then the site." : "Select a dozer. Right click the site.",{p.x-25,p.y-2,50,11}};
 			}
-			if (site.blocker==Construction::Blocker::Funds)
-				return {Barracks,"Replace lost PLASTIK",haulTip};
 			if (site.blocker==Construction::Blocker::Enemy)
 				return {Barracks,"Enemies on site","Send troops to defend the dozer."};
 			if (site.blocker!=Construction::Blocker::None)
 				return {Barracks,"Clear the building site","Move units off the footprint."};
-			return {Barracks,"Building barracks","More dozers speed up the job."};
+			if (site.setup) return {Barracks,"Preparing site","Wait for the first pour."};
+			return {Barracks,"Dozer on the way","It will prepare the site."};
+		}
+		if (!army.builders)
+		{
+			if (std::ranges::any_of(hq.queue,[](auto order){return order.vehicle==VehicleKind::Bulldozer;}))
+				return {Dozer,"Bulldozer on order",panTip};
+			return FactoryTip(game,Dozer,hq,{VehicleKind::Bulldozer},"Order a bulldozer","Your truck already gathers supplies.");
 		}
 		if (!m.Builders(side,{}))
 		{

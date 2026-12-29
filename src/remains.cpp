@@ -260,11 +260,21 @@ static Mat4 Orientation(unsigned facing)
 	return rotation_y(-float(facing+1)*std::numbers::pi_v<float>*.5f);
 }
 
+// The damage box can be shorter than the roof, stacks or antenna.
+float BuildingModel::RoofHeight() const
+{
+	float top = 0;
+	for (unsigned i=0;i<islands;++i) top = std::max(top,bounds[i].max.y);
+	return top;
+}
+
 void BuildingModel::Draw(const DrawContext& context, Vec3 point, Color color,
 	unsigned facing, bool ghost, GunPose gun, float rise, MachineTime time) const
 {
 	const float fade = ghost ? .375f : 0.f;
-	const auto root = translation(point)*Orientation(facing)*scaling({1,rise,1});
+	// Keep the model rigid. Terrain and the pool hide the unpoured part.
+	if (rise<1) point.y -= (1-rise)*RoofHeight();
+	const auto root = translation(point)*Orientation(facing);
 	if (islands)
 	{
 		Palette bind{};

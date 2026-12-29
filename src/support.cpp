@@ -260,7 +260,7 @@ bool Mission::Escort(unsigned side, UnitMask mask, int leader)
 }
 
 // One repair pulse per occupied medic every 1.5 s. Pick the largest
-// proportional loss within reach, and let walls block the service beam.
+// proportional loss within reach, and check line of sight through walls.
 void Mission::Assist(Tank& jeep)
 {
 	if (!jeep.Medic() || !jeep.armor || !jeep.crew[0]) return;

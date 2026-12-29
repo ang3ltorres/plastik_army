@@ -1010,7 +1010,7 @@ static void Wires(Game& game)
 	assert(worker.work && worker.buildQueue.size()==1);
 	assert(m.projects.at(worker.work).sections==3 && m.projects.at(worker.buildQueue.front()).sections==1);
 	assert(!m.PlanWire(0,end,corner).sections && m.armies[0].plastik==budget-4*Cost(Structure::WirePost));
-	for (int i=0;worker.work && i<4200;++i)
+	for (int i=0;!m.projects.empty() && i<4200;++i)
 	{
 		Step(game,1);
 		balance.Check(m);
@@ -1081,7 +1081,7 @@ static void Walls(Game& game)
 	DragWall(game,{-14,0,106},{14,0,106});
 	assert(m.projects.at(worker.work).sections==8 && force.plastik==budget-8*Cost(Structure::Wall));
 	const auto before = m.buildings.size();
-	for (int i=0;i<50 && worker.work;++i) Step(game,60);
+	for (int i=0;i<50 && !m.projects.empty();++i) Step(game,60);
 	assert(m.buildings.size()==before+8 && budget-8*Cost(Structure::Wall)==force.plastik);
 	auto clear = [&] { return m.map.navigation.ClearSegment({0,0,100},{0,0,112}); };
 	assert(!clear());
@@ -1098,7 +1098,10 @@ static void Walls(Game& game)
 	game.OrderAt({-6,0,118});
 	assert(worker.work==wall);
 	game.Submit({Action::CancelSite,wall});
-	assert(force.plastik==budget-Cost(Structure::Wall) && !worker.work && m.projects.empty());
+	assert(force.plastik==budget-Cost(Structure::Wall) && !worker.work && m.projects.size()==1);
+	assert(m.projects.begin()->second.Started());
+	Step(game,180);
+	assert(m.projects.empty() && m.buildings.back().Ready());
 }
 
 static void Joins(Game& game)
@@ -1179,7 +1182,7 @@ static void Joins(Game& game)
 	assert(m.projects.at(worker.work).sections==6 && m.projects.at(worker.buildQueue.front()).sections==4);
 	assert(m.armies[0].plastik==budget-10*Cost(Structure::Wall));
 	assert(!m.PlanWall(0,bend,start).sections);
-	for (int tick=0;worker.work && tick<5400;++tick)
+	for (int tick=0;!m.projects.empty() && tick<5400;++tick)
 	{
 		Step(game,1);
 		balance.Check(m);
@@ -1283,7 +1286,7 @@ static void Doors(Game& game)
 	game.strategy.Clamp();
 	const auto before = m.buildings.size();
 	DragWall(game,{-14,0,98},{18,0,98});
-	for (int i=0;i<5400 && worker.work;++i) Step(game,1);
+	for (int i=0;i<5400 && !m.projects.empty();++i) Step(game,1);
 	assert(!worker.work && m.buildings.size()==before+9);
 	balance.Check(m);
 	auto& budget = m.armies[0].plastik;
@@ -1306,14 +1309,15 @@ static void Doors(Game& game)
 	order();
 	const int job = worker.work;
 	for (int i=0;i<900 && !m.projects.at(job).progress;++i) Step(game,1);
-	assert(m.projects.at(job).progress && b.Ready());
+	assert(m.projects.at(job).progress && b.Ready() && !worker.work);
+	const int progress = m.projects.at(job).progress;
 	game.Submit({Action::Hold});
 	Step(game,10);
-	assert(!worker.work && m.projects.contains(job));
+	assert(m.projects.at(job).progress==progress+10*m.projects.at(job).MaxHealth());
 	game.Submit({Action::CancelSite,job});
 	assert(!b.retrofit && budget==start);
 	order();
-	for (int i=0;worker.work && i<1600;++i)
+	for (int i=0;!m.projects.empty() && i<1600;++i)
 	{
 		Step(game,1);
 		if (i==90) game.Draw();
@@ -1608,7 +1612,7 @@ static void Tents(Game& game)
 	sarge.magazines = 0;
 	m.ServiceTents();
 	assert(!sarge.magazines);
-	for (int i=0;i<600 && m.roster[4].work;++i) Step(game,1);
+	for (int i=0;i<600 && !m.buildings[index].Ready();++i) Step(game,1);
 	assert(m.buildings[index].Ready() && m.buildings[index].point==game.map.yard.Surface(site));
 	m.Construct(0,Structure::Clinic,clinic);
 	// The first half-second boundary grants one magazine, never health.
@@ -1917,8 +1921,8 @@ static void OpenGrid(Game& game)
 	assert(m.CanBuild(1,site,Structure::Depot));
 }
 
-// Use real SDL placement, modifier state and vehicle travel. The second dozer
-// arrives independently and only adds work once it reaches its own position.
+// Use the real SDL controls. The first arrival starts one independent clock
+// and frees both dozers, even if the second is still driving to the site.
 static void Builders(Game& game)
 {
 	auto& m = game.mission;
@@ -1955,28 +1959,20 @@ static void Builders(Game& game)
 	const int last = first.buildQueue.back();
 	assert(m.projects.contains(id) && !m.Assign(1,id,~UnitMask{}));
 	assert(!m.Assign(0,id,1)); // Infantry cannot build.
-	for (int i=0;i<420 && m.projects.at(id).builders!=2;++i) Step(game,1);
-	assert(m.projects.at(id).builders==2);
-	const int together = m.projects.at(id).progress;
-	Step(game,45);
-	assert(m.projects.at(id).progress==together+90*m.projects.at(id).MaxHealth());
-	game.Draw();
-
-	second.selected = false;
-	game.OrderAt({-24,0,90});
-	assert(!first.work && first.buildQueue.empty() && second.work==id);
-	Step(game,30);
-	const int paused = m.projects.at(id).progress;
-	assert(paused==together+120*m.projects.at(id).MaxHealth());
-	game.SelectGroup(7);
+	for (int i=0;i<540 && !m.projects.at(id).setup;++i) Step(game,1);
+	const auto& site = m.projects.at(id);
+	assert(site.setup==1 && !site.Started() && m.buildings.size()==before);
+	Step(game,20);
+	assert(!site.Started() && first.work==id && second.work==id);
+	// Interrupt the blade stroke. A ghost cannot grow without a visit.
 	game.Submit({Action::Hold});
 	Step(game,60);
-	assert(m.projects.at(id).progress==paused && !first.work && !second.work);
+	assert(!first.work && !second.work && !site.setup && !site.Started());
 	assert(!m.CanBuild(0,a,Structure::Depot) && force.plastik==budget-2*Cost(Structure::Depot)-Cost(Structure::Clinic));
 	game.Draw();
 
-	// Resume with no available funds. Queue a paid site by right click,
-	// cancel the middle one, then let both workers finish the other two.
+	// Issue paid assignments again without any money. The duplicate queue
+	// entry and a redundant visit to a growing site must have no effect.
 	force.plastik = 0;
 	ClickAt(game,a,SDL_BUTTON_RIGHT);
 	assert(first.work==id && second.work==id);
@@ -1984,40 +1980,39 @@ static void Builders(Game& game)
 	for (auto point : {b,c,c}) ClickAt(game,point,SDL_BUTTON_RIGHT);
 	SDL_SetModState(SDL_KMOD_NONE);
 	assert(first.buildQueue.size()==2 && first.buildQueue==second.buildQueue);
+	for (int i=0;i<540 && !site.Started();++i) Step(game,1);
+	assert(first.work==next && second.work==next && site.progress==site.MaxHealth());
+	assert(!m.Assign(0,id,3ULL<<4) && first.work==next && second.work==next);
 	game.Submit({Action::CancelSite,next});
-	assert(force.plastik==Cost(Structure::Depot) && first.buildQueue==std::vector<int>{last} && first.buildQueue==second.buildQueue);
-	for (int i=0;i<1500 && first.work==id;++i) Step(game,1);
 	assert(first.work==last && second.work==last && m.buildings.size()==before+1);
-	assert(m.buildings.back().point==a && first.buildQueue.empty());
-	for (int i=0;i<1500 && !m.projects.empty();++i) Step(game,1);
-	assert(m.projects.empty() && !first.work && !second.work && m.buildings.size()==before+2);
-	assert(m.buildings.back().type==Structure::Clinic && force.plastik==Cost(Structure::Depot));
-	game.Draw();
-
-	// A second crew finishes the queued wall before the first reaches it.
-	// Losing a nearby building leaves the paid site intact.
-	force.plastik = 600;
+	assert(m.buildings.back().point==a && first.buildQueue.empty() && second.buildQueue.empty());
 	second.selected = false;
-	game.ChooseBuild(Structure::Depot);
-	ClickAt(game,b);
-	const auto depot = first.work;
-	assert(depot);
-	game.ChooseBuild(Structure::Wall);
-	SDL_SetModState(SDL_KMOD_LSHIFT);
-	ClickAt(game,{-6,0,106});
-	SDL_SetModState(SDL_KMOD_NONE);
-	assert(first.buildQueue.size()==1 && game.placement==Structure::Wall);
-	ClickAt(game,b,SDL_BUTTON_RIGHT);
-	const auto wall = first.buildQueue.front();
-	assert(m.Assign(0,wall,1ULL<<5));
-	for (int i=0;i<420 && second.work==wall;++i) Step(game,1);
-	assert(second.work==depot && first.work==depot && first.buildQueue.empty());
-	assert(second.order.goal!=first.order.goal);
-	assert(game.OrderTarget(first)==b && game.OrderTarget(second)==b);
-	assert(force.plastik==75 && std::ranges::any_of(m.buildings,[](const Building& b) {
-		return b.Ready() && b.type==Structure::Wall;
-	}));
+	game.OrderAt({-24,0,90});
+	assert(!first.work && second.work==last);
+	Step(game,45);
+	assert(site.progress==46*site.MaxHealth() && !site.assigned);
+	for (int i=0;i<900 && !m.projects.at(last).Started();++i) Step(game,1);
+	assert(!second.work && m.projects.at(last).Started() && !m.buildings[before].Ready());
+	assert(m.buildings.back().type==Structure::Clinic && force.plastik==Cost(Structure::Depot));
 	game.SelectGroup(7);
+	game.Submit({Action::Hold});
+	game.Draw();
+	for (int i=0;i<1900 && !m.projects.empty();++i) Step(game,1);
+	assert(m.projects.empty() && m.buildings[before].Ready() && m.buildings[before+1].Ready());
+	assert(!first.work && !second.work && force.plastik==Cost(Structure::Depot));
+
+	// The other dozer can start a queued site before the assigned crew
+	// reaches it. Remove that ID without disturbing the current drive.
+	force.plastik = 600;
+	assert(m.Build(0,b,Structure::Depot,false,1ULL<<4));
+	const int depot = first.work;
+	assert(m.Build(0,{-6,0,106},Structure::Wall,false,1ULL<<4,0,1,true));
+	const int wall = first.buildQueue.front();
+	assert(m.Assign(0,wall,1ULL<<5));
+	second.tank->patrol.position = second.order.goal;
+	for (unsigned i=0;i<m.projects.at(wall).SetupTicks();++i) m.Work();
+	assert(m.projects.at(wall).Started() && !second.work && first.work==depot && first.buildQueue.empty());
+	assert(game.OrderTarget(first)==b && force.plastik==75);
 	game.Submit({Action::Hold});
 	assert(!first.work && !second.work);
 	m.Construct(0,Structure::Wall,{6,0,106});
@@ -2154,20 +2149,13 @@ static void AutoBuild(Game& game)
 		assert(m.Build(0,point,Structure::Wall,false,{},0,1,append));
 		return append ? worker.buildQueue.back() : worker.work;
 	};
-	auto finish = [&](int id) {
+	auto startSite = [&](int id) {
 		assert(worker.work==id);
 		for (int tick=0;tick<900 && worker.work==id;++tick) Step(game,1);
-		assert(!m.projects.contains(id));
+		assert(m.projects.at(id).Started() && worker.work!=id);
 	};
 
-	// Leave both a partly poured wall and an unstarted reservation nearby.
 	const int far = wall({38,0,90});
-	const int paused = wall({-14,0,106});
-	for (int tick=0;tick<360 && !m.projects.at(paused).progress;++tick) Step(game,1);
-	assert(m.projects.at(paused).progress);
-	game.Submit({Action::Hold});
-	Step(game,30);
-	assert(!worker.work);
 	const int next = wall({6,0,106});
 	const int first = wall({-6,0,90});
 	const int queued = wall({14,0,90},true);
@@ -2175,24 +2163,26 @@ static void AutoBuild(Game& game)
 	const int enemy = m.nextProject++;
 	m.projects.emplace(enemy,Construction{Structure::Wall,{6,0,86},0,0,1,1});
 	m.armies[0].plastik = 0;
-	finish(first);
-	finish(queued);
+	startSite(first);
+	startSite(queued);
 	assert(worker.work==next && !m.projects.at(next).progress);
-	finish(next);
-	finish(paused);
+	startSite(next);
 	assert(!worker.work && !m.armies[0].plastik);
+	Step(game,180);
 	assert(m.projects.size()==2 && !m.projects.at(far).progress && !m.projects.at(enemy).progress);
 
-	// Cancellation and destruction are not successful handoffs.
+	// Cancellation before the first pour does not trigger auto-dispatch.
 	m.armies[0].plastik = 100;
 	const int waiting = wall({-18,0,90});
 	const int cancel = wall({-6,0,106});
 	game.Submit({Action::CancelSite,cancel});
 	assert(!worker.work);
 	const int lost = wall({-6,0,106});
-	for (int tick=0;tick<360 && !m.projects.at(lost).progress;++tick) Step(game,1);
-	assert(m.projects.at(lost).building>=0);
+	startSite(lost);
+	assert(worker.work==waiting);
 	m.DamageBuilding(unsigned(m.projects.at(lost).building),100);
+	assert(!m.projects.contains(lost) && worker.work==waiting);
+	game.Submit({Action::Hold});
 	Step(game,30);
 	assert(!worker.work && !m.projects.at(waiting).progress);
 }
@@ -2291,10 +2281,10 @@ static void Clearance(Game& game)
 	m.Release(m.Local());
 	m.Work();
 	assert(grunt.order.clearing==waiting);
-	Step(game,180);
-	assert(m.projects.at(waiting).progress);
-	assert(!guard.order.Yielding() && guard.order.goal==later);
 	const int queued = worker.buildQueue.front();
+	for (int t=0;t<300 && !m.projects.at(waiting).Started();++t) Step(game,1);
+	assert(m.projects.at(waiting).Started() && worker.work==queued);
+	assert(!guard.order.Yielding() && guard.order.goal==later);
 	m.EndProject(waiting,Mission::ProjectEnd::Cancelled);
 	m.Work();
 	assert(guard.order.clearing==queued);
@@ -2316,7 +2306,7 @@ static void Clearance(Game& game)
 	assert(worker.work==queued && m.roster[7].work==queued && m.roster[8].work==queued);
 	Step(game,1);
 	assert(!idle.work && idle.order.clearing==queued && !m.projects.at(queued).progress);
-	for (int i=0;i<1200 && m.projects.contains(queued);++i) Step(game,1);
+	for (int i=0;i<2400 && m.projects.contains(queued);++i) Step(game,1);
 	assert(!m.projects.contains(queued) && m.buildings.back().Ready() && m.buildings.back().point==m.map.yard.Surface(later) && !idle.order.clearing);
 }
 
@@ -2358,7 +2348,7 @@ static void Factories(Game& game)
 	assert(m.roster[4].work && army.plastik==2000-Cost(Structure::Barracks));
 	assert(!m.CanBuild(0,point,Structure::Barracks));
 	assert(m.CanBuild(0,{2,0,118},Structure::Barracks));
-	for (int i=0;i<1500 && m.roster[4].work;++i) Step(game,1);
+	for (int i=0;i<1500 && !m.projects.empty();++i) Step(game,1);
 	assert(!m.roster[4].work && first.built);
 	ClickAt(game,point);
 	const auto* second = game.factories.at(0);
@@ -2641,7 +2631,10 @@ static void Foundations(Game& game)
 	const int id = worker.work;
 	const auto& job = m.projects.at(id);
 	assert(!job.Health() && m.buildings.size()==initial);
+	work(int(job.SetupTicks())-1);
+	assert(!job.progress && job.building<0 && worker.work==id);
 	work(1);
+	assert(!worker.work);
 	const auto index = unsigned(job.building);
 	const auto body = m.buildings[index].body;
 	const auto at = job.point;
@@ -2677,17 +2670,16 @@ static void Foundations(Game& game)
 	shoot(Team::Tan,Weapon::Rifle);
 	assert(job.Health()==17 && job.progress==job.Required()/2-job.Duration());
 	game.Submit({Action::Hold});
-	m.Work();
 	m.Strike(Team::Blue,{},at+Vec3{3,1,0},24,4);
 	assert(!worker.work && job.Health()==11 && m.buildings[index].health==11);
 	balance.Check(m);
 	assert(job.missing==97 && balance.clumps==97 && force.plastik==1500);
 	game.Draw();
 	game.selectedProject = 0;
-	assert(m.Assign(0,id,1ULL<<4));
-	// Seven lost HP cost exactly 350 extra dozer ticks at this depot.
+	assert(!m.Assign(0,id,1ULL<<4));
+	// Seven lost HP cost exactly 350 extra construction ticks at this depot.
 	work(1249);
-	assert(worker.work==id && !m.buildings[index].Ready());
+	assert(!worker.work && !m.buildings[index].Ready());
 	work(1);
 	assert(!worker.work && m.buildings[index].Ready() && m.buildings[index].body==body);
 	assert(m.buildings[index].health==36 && force.depotsBuilt==depots+1);
@@ -2700,7 +2692,7 @@ static void Foundations(Game& game)
 	const int lost = worker.work;
 	assert(m.Build(0,{-4,0,116},Structure::Clinic,false,{},0,1,true));
 	const int next = worker.buildQueue.front(), funds = force.plastik;
-	work(12);
+	work(int(m.projects.at(lost).SetupTicks())+11);
 	const auto gun = unsigned(m.projects.at(lost).building);
 	assert(!m.TakeDefense(m.Local(),gun));
 	const auto roof = m.buildings[gun].point+Vec3{0,9,0};
@@ -2711,7 +2703,7 @@ static void Foundations(Game& game)
 	assert(!m.buildings[gun].health && force.plastik==funds && m.map.remains.empty());
 	assert(!m.map.physics.cast_ray(roof+Vec3{6,0,0},{-7,0,0}));
 	assert(!m.tracks.blocked[unsigned(m.tracks.Index(tower))]);
-	work(15);
+	work(int(m.projects.at(next).SetupTicks())+14);
 	const auto clinic = unsigned(m.projects.at(next).building);
 	game.Submit({Action::CancelSite,next});
 	assert(!m.buildings[clinic].health && !worker.work && force.plastik==funds+Cost(Structure::Clinic));
@@ -2719,14 +2711,17 @@ static void Foundations(Game& game)
 	// A fallen wall section leaves a gap without cancelling the line.
 	assert(m.Build(0,{6,0,106},Structure::Wall,false,{},0,2));
 	const int line = worker.work;
-	work(90);
-	const auto segment = unsigned(m.projects.at(line).building);
 	const auto following = m.projects.at(line).Section(game.map,1);
+	const auto section = m.nextProject;
+	work(int(m.projects.at(line).SetupTicks()));
+	const auto segment = unsigned(m.projects.at(section).building);
+	worker.LeaveWork();
+	work(89);
 	assert(m.buildings[segment].health==16);
 	m.DamageBuilding(segment,16);
 	assert(!m.buildings[segment].health && m.projects.at(line).sections==1);
-	assert(worker.work==line && !m.projects.at(line).progress);
-	work(180);
+	assert(!m.projects.at(line).progress && m.Assign(0,line,1ULL<<4));
+	work(int(m.projects.at(line).SetupTicks())+179);
 	assert(!worker.work && m.buildings.back().Ready() && m.buildings.back().point==following);
 
 	balance.Check(m);
@@ -2810,15 +2805,15 @@ static void Conservation(Game& game)
 		map.StepClumps();
 		totals.Check(m);
 	};
-	for (int i=0;i<job.Duration()/4;++i) work();
-	assert(job.builders==2 && job.Health()==18 && army.plastik==1000);
+	for (int i=0;i<int(job.SetupTicks())-1+job.Duration()/2;++i) work();
+	assert(!m.roster[4].work && !m.roster[5].work && job.Health()==18 && army.plastik==1000);
 	const auto site = unsigned(job.building);
 	for (int hit=1;hit<=72;++hit)
 	{
 		m.DamageBuilding(site,1);
 		totals.Check(m);
 		assert(totals.clumps==hit*Cost(Structure::Depot)/job.MaxHealth());
-		for (int i=0;i<30 && job.progress<job.Required()/2;++i) work();
+		for (int i=0;i<50 && job.progress<job.Required()/2;++i) work();
 		assert(job.progress>=job.Required()/2);
 		assert(!job.missing && army.plastik==1000-totals.clumps);
 	}
@@ -2837,16 +2832,16 @@ static void Conservation(Game& game)
 	totals.Check(m);
 	assert(map.clumps.empty() && !map.deposits.empty() && totals.clumps==1041);
 
-	// Haul the lost material through a real unloading cycle. Resume, hit
-	// again and cancel before another dozer tick. Only intact stock returns.
+	// A real delivery unblocks the foundation with no crew. Cancel after
+	// a fresh hit and refund only the material still in the structure.
 	auto& truck = *m.roster[3].tank;
 	const auto pile = map.deposits.front();
 	truck.patrol.position = truck.patrol.target = pile.origin;
 	m.Dispatch(0,8,pile.scrapId,-1);
 	for (int i=0;i<3000 && !army.trips;++i) step(1);
 	assert(army.plastik==150 && job.missing==41);
-	assert(m.Assign(0,id,crew));
-	for (int i=0;i<21;++i) work();
+	assert(!m.Assign(0,id,crew));
+	for (int i=0;i<41;++i) work();
 	assert(!job.missing && army.plastik==109);
 	m.DamageBuilding(site,3);
 	assert(job.Value()==458);
@@ -2874,8 +2869,10 @@ static void Conservation(Game& game)
 	assert(m.Build(1,{14,0,-106},Structure::Depot,false,1ULL<<5));
 	auto& dozer = m.roster[Mission::teamSize+5];
 	dozer.tank->patrol.position = dozer.order.goal;
+	const int rivalJob = dozer.work;
 	for (int i=0;i<120;++i) m.Work();
-	m.DamageBuilding(unsigned(m.projects.at(dozer.work).building),3);
+	assert(!dozer.work);
+	m.DamageBuilding(unsigned(m.projects.at(rivalJob).building),3);
 	auto& hq = rival.Site(Facility::HQ);
 	rival.Enqueue(hq,{VehicleKind::Truck});
 	auto& load = m.roster[Mission::teamSize+3].tank->cargo;
@@ -5413,7 +5410,7 @@ static void Shortcut(Game& game)
 	worker.LeaveWork();
 	assert(check() && worker.work==id && bank==before-Cost(Structure::Door));
 	m.participants = 15;
-	for (int i=0;i<1200 && worker.work;++i)
+	for (int i=0;i<1200 && !m.projects.empty();++i)
 	{
 		Step(game,1);
 		balance.Check(m);
@@ -5961,6 +5958,57 @@ static void ArcFire(Game& game)
 	}
 }
 
+// Real driving and four successive pours. Destroy the only builder
+// while all four sites are growing, then check the final HP and price.
+static void TowerQueue(Game& game)
+{
+	auto& m = game.mission;
+	m.participants = 15;
+	for (auto& v : m.map.tanks) v.actor->haul.automatic = false;
+	const Vec3 start{-9,0,80};
+	auto& worker = *m.Deploy(0,{VehicleKind::Bulldozer},start,start);
+	m.UpdateVision();
+	game.SelectGroup(7);
+	Plastik ledger(m);
+	const auto first = m.nextProject;
+	const auto before = m.buildings.size();
+	const auto bank = m.armies[0].plastik;
+	for (Vec3 point : {Vec3{-14,0,94},{0,0,96},{12,0,102},{6,0,114}})
+		assert(m.Build(0,point,Structure::Tower,false,{},0,1,true));
+	const auto step = [&] { game.MissionStep(1.f/60); ledger.Check(m); };
+	const auto& site = m.projects.at(first);
+	for (int i=0;i<600 && !site.setup;++i) step();
+	assert(site.setup==1 && !site.Started());
+	const int arrival = m.ticks;
+	for (unsigned i=1;i<site.SetupTicks();++i)
+	{
+		assert(!site.Started() && m.buildings.size()==before);
+		assert(worker.tank->bladeCycle==site.SetupFraction());
+		if (i==20)
+		{
+			const auto lifted = worker.tank->PartTransforms(1);
+			worker.tank->bladeCycle = 0;
+			const auto idle = worker.tank->PartTransforms(1);
+			assert(PoseDelta(lifted[0],idle[0])<.001f && PoseDelta(lifted[2],idle[2])>.1f);
+			worker.tank->bladeCycle = site.SetupFraction();
+		}
+		step();
+	}
+	assert(site.Started() && site.Health()==1 && worker.work==first+1);
+	assert(m.ticks==arrival+int(site.SetupTicks())-1 && worker.tank->bladeCycle==0);
+	for (int i=0;i<900 && worker.work;++i) step();
+	assert(!worker.work && m.projects.size()==4);
+	for (const auto& [id,job] : m.projects) assert(job.Started() && !job.assigned);
+	const int last = m.ticks, duration = site.Duration();
+	m.KillSelected(0,UnitMask::One(4));
+	assert(!worker.Alive());
+	for (int i=0;i<=duration && !m.projects.empty();++i) step();
+	assert(m.projects.empty() && m.ticks==last+duration-1);
+	assert(m.armies[0].plastik==bank-4*Cost(Structure::Tower) && m.buildings.size()==before+4);
+	for (const auto& tower : std::span(m.buildings).subspan(before))
+		assert(tower.Ready() && tower.type==Structure::Tower && tower.health==tower.MaxHealth());
+}
+
 // Draw only the effects pass. Check actual pixels so an invisible material,
 // a misplaced socket or a hidden source cannot pass on a draw count alone.
 static void IndustryEffects(Game& game)
@@ -6021,6 +6069,31 @@ static void IndustryEffects(Game& game)
 	truck.cargo = 0;
 	assert(render()==idle);
 	truck.armor = 0;
+
+	// The blade stroke only reveals a pool to the owner. The first
+	// pour turns it into a visible, damageable site subject to fog.
+	auto& job = m.projects[m.nextProject++];
+	job = {Structure::Tower,center};
+	job.setup = job.SetupTicks()/3;
+	assert(render()==empty);
+	job.setup = job.SetupTicks()-1;
+	assert(render()!=empty);
+	job.side = 1;
+	assert(render()==empty);
+	job.setup = 0;
+	job.progress = job.Required()/2;
+	const auto bubbles = render();
+	assert(bubbles!=empty && render()==bubbles);
+	view.seconds += .28;
+	assert(render()!=bubbles);
+	Vision hidden;
+	hidden.Initialize(200);
+	view.sight = &hidden;
+	assert(render()==empty);
+	view.sight = nullptr;
+	job.blocker = Construction::Blocker::Funds;
+	assert(render()==empty);
+	m.projects.clear();
 
 	for (const auto kind : {Structure::Barracks,Structure::Garage})
 	{
@@ -6545,6 +6618,7 @@ bool YardCheck(Game& game, std::string_view name)
 	else if (name=="medic") Medic(game);
 	else if (name=="arcs") ArcFire(game);
 	else if (name=="effects") Effects(game);
+	else if (name=="pour") TowerQueue(game);
 	else if (name=="industry") IndustryEffects(game);
 	else if (name=="audio") Audio(game);
 	else return false;

@@ -155,8 +155,8 @@ static WorkSpots SiteStops(const Mission& m, const Construction& job, bool previ
 			}
 			result.spots[result.count++] = {at,extra};
 		}
-	// A dozer can spend half a minute on the same work face. Prefer
-	// another side over repeatedly backing out for arriving trucks.
+	// Keep the last stop out of the delivery lane so parked dozers
+	// do not force arriving trucks to back out.
 	if (result.count>1 && m.armies[job.side].depotsBuilt)
 		for (const auto& depot : m.buildings)
 		{
@@ -224,7 +224,7 @@ UnitMask Mission::BuildCrew(const Construction& job, std::optional<UnitMask> mas
 	return chosen;
 }
 
-bool Mission::ApproachSite(SquadMember& worker, const Construction& job, int id, int repair)
+bool Mission::ApproachSite(SquadMember& worker, Construction& job, int id, int repair)
 {
 	const auto start = worker.Position();
 	const auto spots = SiteStops(*this,job,false,&worker,repair);
@@ -236,6 +236,8 @@ bool Mission::ApproachSite(SquadMember& worker, const Construction& job, int id,
 		tank.roadVersion = 0;
 		return false;
 	}
+	tank.bladeCycle = 0;
+	job.assigned = true;
 	worker.work = id;
 	worker.order = {route->goal};
 	worker.order.repair = repair;
@@ -266,7 +268,7 @@ bool Mission::SendToRepair(SquadMember& worker, int index)
 	const auto& b = buildings[unsigned(index)];
 	const auto side = unsigned(worker.soldier->team);
 	if (b.side!=int(side) || !b.Ready() || b.health>=b.MaxHealth()) return false;
-	const Construction site{b.type,b.point,b.door ? b.facing : (b.facing+4-map.Facing(side,0))%4,0,1,side};
+	Construction site{b.type,b.point,b.door ? b.facing : (b.facing+4-map.Facing(side,0))%4,0,1,side};
 	return ApproachSite(worker,site,0,index);
 }
 
@@ -324,7 +326,7 @@ void Mission::Repair(SquadMember& worker)
 bool Mission::Assign(unsigned side, int id, UnitMask mask, bool append)
 {
 	const auto found = projects.find(id);
-	if (found==projects.end() || found->second.side!=side) return false;
+	if (found==projects.end() || found->second.side!=side || found->second.Started()) return false;
 	bool accepted = false;
 	for (auto bits=Builders(side,mask);bits;bits.DropFirst())
 	{
@@ -391,6 +393,7 @@ bool Mission::Build(const Construction& job, bool preview, std::optional<UnitMas
 
 void Mission::AdvanceQueue(SquadMember& worker)
 {
+	if (worker.tank) worker.tank->bladeCycle = 0;
 	worker.work = 0;
 	if (!worker.Alive()) { worker.buildQueue.clear(); return; }
 	worker.order = {worker.Position()};
@@ -399,7 +402,9 @@ void Mission::AdvanceQueue(SquadMember& worker)
 	{
 		const int id = worker.buildQueue.front();
 		worker.buildQueue.erase(worker.buildQueue.begin());
-		if (ApproachSite(worker,projects.at(id),id)) return;
+		auto& next = projects.at(id);
+		if (next.Started()) continue;
+		if (ApproachSite(worker,next,id)) return;
 		if (unsigned(worker.soldier->team)==Side()) Notify("No route   /   Site paused");
 	}
 }
@@ -414,8 +419,8 @@ void Mission::RemoveFoundation(int index)
 	RefreshRoutes();
 }
 
-// Search only at handoff. A dozer can help another crew or resume a paid
-// site with no crew. Break distance ties by project ID on every LAN peer.
+// Search only at handoff. Favor unattended plans and break distance
+// ties by project ID on every LAN peer.
 static void HelpNearby(Mission& mission, SquadMember& worker, unsigned side)
 {
 	constexpr float radius = 8*cellSize;
@@ -423,7 +428,7 @@ static void HelpNearby(Mission& mission, SquadMember& worker, unsigned side)
 	std::vector<std::pair<float,int>> nearby;
 	for (const auto& [id,job] : mission.projects)
 	{
-		if (job.side!=side) continue;
+		if (job.side!=side || job.Started() || job.assigned) continue;
 		const float distance = GroundDistance(start,job.point);
 		if (distance<=radius) nearby.emplace_back(distance,id);
 	}
@@ -446,28 +451,58 @@ void Mission::EndProject(int id, ProjectEnd reason)
 	}
 	else armies[job.side].spentEnergy += BlueprintFor(job.type).energy;
 	if (job.building>=0) RemoveFoundation(job.building);
-	// A teammate can finish a site before another crew even starts it.
-	for (unsigned i=job.side*teamSize;i<(job.side+1)*teamSize;++i)
+	if (!job.Started()) ReleaseBuilders(id,job.side,false);
+}
+
+void Mission::ReleaseBuilders(int id, unsigned side, bool lookNearby)
+{
+	// A teammate may have started the site while it was still in another
+	// dozer's queue. Never interrupt that dozer's current assignment.
+	for (auto& worker : std::span(roster).subspan(side*teamSize,teamSize))
 	{
-		auto& u = roster[i];
-		std::erase(u.buildQueue,id);
-		if (u.work!=id) continue;
-		AdvanceQueue(u);
-		if (reason==ProjectEnd::Completed && !u.work && u.Alive() && !u.pilot)
-			HelpNearby(*this,u,job.side);
+		std::erase(worker.buildQueue,id);
+		if (worker.work!=id) continue;
+		AdvanceQueue(worker);
+		if (lookNearby && !worker.work && worker.Alive() && !worker.pilot)
+			HelpNearby(*this,worker,side);
 	}
 }
 
-void Mission::NextSection(int id)
+void Mission::HandOffSite(int id)
 {
 	auto& job = projects.at(id);
+	job.setup = 0;
+	job.installer = -1;
+	job.assigned = false;
+	if (job.sections==1)
+	{
+		ReleaseBuilders(id,job.side,true);
+		return;
+	}
+
+	// A wall or wire drag keeps its order ID and remaining path. Give
+	// the poured cell its own target, clock and share of the reservation.
+	auto& site = projects[nextProject];
+	site.type = job.type;
+	site.side = job.side;
+	site.point = job.point;
+	site.turns = job.turns;
+	site.progress = job.progress;
+	site.building = job.building;
+	site.missing = job.missing;
+	site.wear = job.wear;
+	buildings[unsigned(site.building)].project = nextProject++;
+
 	job.point = map.yard.Surface(job.Section(map,1));
 	--job.sections;
-	job.progress = 0;
-	job.missing = job.wear = 0;
-	job.builders = 0;
-	for (auto& u : roster)
-		if (u.work==id && u.Alive() && !ApproachSite(u,job,id)) AdvanceQueue(u);
+	job.building = -1;
+	job.progress = job.missing = job.wear = 0;
+	job.blocker = Construction::Blocker::None;
+	for (auto& worker : std::span(roster).subspan(job.side*teamSize,teamSize))
+	{
+		if (worker.work!=id) continue;
+		if (!worker.Alive() || !ApproachSite(worker,job,id)) AdvanceQueue(worker);
+	}
 }
 
 // A truck that stops outside the footprint can still block the only way
@@ -591,7 +626,12 @@ void Mission::ClearFootprint(int id, Construction& job)
 		{
 			const auto& grid = vehicle ? tracks : map.navigation;
 			const auto pass = unit.RoutePass();
-			if (!grid.Blocked(unsigned(grid.Index(unit.order.yieldPoint)),pass)) continue;
+			// A wall run keeps the same ID as its footprint advances. A spot
+			// clear of the last section may be inside the next one. Include
+			// the metre within which a driver considers itself parked.
+			const auto stop = unit.order.yieldPoint;
+			if (!grid.Blocked(unsigned(grid.Index(stop)),pass) &&
+				(unit.order.clearing!=id || !Occupies(stop,vehicle,job.point,half+1))) continue;
 		}
 		if (const auto exit = StepAside(*this,unit,job))
 		{
@@ -611,56 +651,98 @@ void Mission::ClearFootprint(int id, Construction& job)
 	}
 }
 
-bool Construction::Advance(int& plastik, int reserve)
+void Construction::Advance(int& plastik, int reserve)
 {
-	// Each working dozer replaces one missing unit from the bank per tick.
-	// A paused job costs nothing. Never bill two dozers for the same chip.
+	// The initial price is prepaid. Replace at most one lost unit per tick,
+	// even if several dozers reached the site at the same time.
 	if (missing)
 	{
 		if (plastik<=reserve)
 		{
 			blocker = Blocker::Funds;
-			builders = 0;
-			return false;
+			return;
 		}
-		if (plastik-reserve<missing) builders = std::min(builders,unsigned(plastik-reserve));
-		const int replaced = std::min(missing,int(builders));
-		plastik -= replaced;
-		missing -= replaced;
+		--plastik;
+		--missing;
 	}
-	progress = std::min(Required(),progress+int(builders)*MaxHealth());
+	progress = std::min(Required(),progress+MaxHealth());
+}
+
+void Mission::GatherBuilders()
+{
+	// Sample arrivals before any handoff. Even two adjacent sites need
+	// separate visits, and a queued order cannot start twice on one tick.
+	bool pending = false;
+	for (auto& [id,job] : projects)
+	{
+		job.blocker = Construction::Blocker::None;
+		if (job.Started()) continue;
+		pending = true;
+		job.installer = -1;
+		job.assigned = false;
+	}
+	if (!pending) return;
+	for (unsigned i=0;i<roster.size();++i)
+	{
+		auto& u = roster[i];
+		if (!u.work || !u.Alive()) continue;
+		auto& job = projects.at(u.work);
+		job.assigned = true;
+		u.tank->bladeCycle = 0;
+		if (u.order.Yielding() || u.clinicGoal || u.pilot || job.installer>=0) continue;
+		if (tracks.Blocked(unsigned(tracks.Index(u.order.goal)),u.tank->RoutePass()))
+		{
+			if (!ApproachSite(u,job,u.work)) AdvanceQueue(u);
+		}
+		else if (GroundDistance(u.Position(),u.order.goal)<=1.1f)
+			job.installer = int(i);
+	}
+
+	// Take the same snapshot for traffic. An order picked up during a
+	// handoff must not displace units until the next tick, in either ID order.
+	for (auto& [id,job] : projects)
+		if (job.assigned && job.type!=Structure::Door) ClearFootprint(id,job);
+}
+
+bool Mission::PrepareSite(int id, Construction& job)
+{
+	if (job.installer<0 || job.blocker!=Construction::Blocker::None)
+	{
+		job.setup = 0;
+		return false;
+	}
+
+	// Keep the ghost passable until a dozer finishes its stroke.
+	// Interrupting setup preserves the reservation and its queue.
+	if (++job.setup<job.SetupTicks())
+	{
+		roster[unsigned(job.installer)].tank->bladeCycle = job.SetupFraction();
+		return false;
+	}
+	if (job.type==Structure::Door) return true;
+	if (FootprintError(int(job.side),job.point,job.type,&job))
+	{
+		job.setup = 0;
+		return false;
+	}
+	job.building = Place(job.side,job.type,job.point,job.turns);
+	buildings[unsigned(job.building)].project = id;
+	RefreshRoutes();
 	return true;
 }
 
 void Mission::Work()
 {
-	// Count arrivals before resolving any completions. Each dozer contributes
-	// exactly one tick, even if the next queued site is within reach.
-	for (auto& [id,job] : projects)
-	{
-		job.builders = 0;
-		job.assigned = false;
-		job.blocker = Construction::Blocker::None;
-	}
-	for (auto& u : roster)
-	{
-		if (!u.work || !u.Alive()) continue;
-		auto& job = projects.at(u.work);
-		job.assigned = true;
-		if (u.order.clearing || u.clinicGoal) continue;
-		if (tracks.Blocked(unsigned(tracks.Index(u.order.goal)),u.tank->RoutePass()))
-		{
-			if (!ApproachSite(u,job,u.work)) AdvanceQueue(u);
-		}
-		else if (GroundDistance(u.Position(),u.order.goal)<=1.1f) ++job.builders;
-	}
-	for (auto it=projects.begin();it!=projects.end();)
+	GatherBuilders();
+	// A freshly detached wall section has already received its first tick.
+	const int end = nextProject;
+	for (auto it=projects.begin();it!=projects.end() && it->first<end;)
 	{
 		auto& [id,job] = *it++;
-		if (job.type==Structure::Door)
+		const bool door = job.type==Structure::Door;
+		if (door)
 		{
-			// Keep the original walls live and damageable until the retrofit
-			// is fitted. Losing a required section cancels only the upgrade.
+			// A retrofit keeps the three original wall targets until it opens.
 			const auto& site = job.doorSite;
 			if (std::ranges::any_of(site.sections,[&](unsigned i) {
 				const auto& b = buildings[i];
@@ -671,42 +753,33 @@ void Mission::Work()
 				EndProject(id,ProjectEnd::Cancelled);
 				continue;
 			}
-			if (!job.builders || !job.Advance(armies[job.side].plastik) || job.progress<job.Required()) continue;
-			InstallDoor(site);
-			RefreshRoutes();
-			sounds.push_back({SoundEvent::Complete,job.point});
-			if (job.side==Side()) Notify("Door ready   /   Friendly access only");
-			EndProject(id,ProjectEnd::Completed);
-			continue;
 		}
-		if (!job.assigned) continue;
-		if (!job.progress) ClearFootprint(id,job);
-		if (job.blocker!=Construction::Blocker::None) job.builders = 0;
-		if (!job.builders) continue;
-		// Queued ghosts are reservations. Start blocking the footprint only
-		// when the first dozer pours plastik, after crossing units are clear.
-		if (!job.progress)
-		{
-			if (FootprintError(int(job.side),job.point,job.type,&job)) continue;
-			job.building = Place(job.side,job.type,job.point,job.turns);
-			buildings[unsigned(job.building)].project = id;
-			RefreshRoutes();
-		}
+
+		const bool starting = !job.Started();
+		if (starting && !PrepareSite(id,job)) continue;
 		const int reserve = job.type==Structure::Depot || Human(job.side) ? 0 : commanders[job.side].supplyReserve;
-		if (!job.Advance(armies[job.side].plastik,reserve)) continue;
-		buildings[unsigned(job.building)].health = job.Health();
-		if (job.progress<job.Required()) continue;
-		// Keep the same body and target index across completion.
-		buildings[unsigned(job.building)].installedEnergy = BlueprintFor(job.type).energy;
-		Activate(job.building);
-		job.building = -1;
-		if (job.sections>1)
+		job.Advance(armies[job.side].plastik,reserve);
+		if (!door) buildings[unsigned(job.building)].health = job.Health();
+		if (starting)
 		{
-			NextSection(id);
+			HandOffSite(id);
 			continue;
+		}
+		if (job.progress<job.Required()) continue;
+		if (door)
+		{
+			InstallDoor(job.doorSite);
+			RefreshRoutes();
+		}
+		else
+		{
+			// Keep the same body and target index across completion.
+			buildings[unsigned(job.building)].installedEnergy = BlueprintFor(job.type).energy;
+			Activate(job.building);
+			job.building = -1;
 		}
 		sounds.push_back({SoundEvent::Complete,job.point});
-		if (job.side==Side()) Notify("Construction complete");
+		if (job.side==Side()) Notify(door ? "Door ready   /   Friendly access only" : "Construction complete");
 		EndProject(id,ProjectEnd::Completed);
 	}
 }
@@ -839,13 +912,7 @@ void Mission::DamageBuilding(std::size_t index, int damage, std::optional<Vec3> 
 		// debris or production teardown for an unfinished foundation.
 		map.explosions.push_back({b.point,b.type==Structure::Wall ? 2.f : 3.f});
 		if (job.side==Side()) Notify("Construction site destroyed");
-		if (job.sections==1) EndProject(id,ProjectEnd::Destroyed);
-		else
-		{
-			RemoveFoundation(job.building);
-			job.building = -1;
-			NextSection(id);
-		}
+		EndProject(id,ProjectEnd::Destroyed);
 		return;
 	}
 	const int remaining = b.Salvage();

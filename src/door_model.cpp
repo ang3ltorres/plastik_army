@@ -46,7 +46,8 @@ void Map::DrawDoor(const DrawContext& context, Vec3 point, simplegl::Color tint,
 		clip.sample(clip.duration*key/Door::duration,moving);
 		pose = moving;
 	}
-	const auto root = Door::Frame(point,axis)*simplegl::scaling({Door::Stretch(axis),rise,1});
+	point.y -= (1-rise)*Door::height;
+	const auto root = Door::Frame(point,axis)*simplegl::scaling({Door::Stretch(axis),1,1});
 	context.renderer.draw_lit(structures[unsigned(Structure::Door)].mesh,root,context.view_projection,
 		context.eye,context.light,tint,true,context.fog,pose,ghost ? .375f : 0.f);
 }

@@ -415,7 +415,8 @@ static void defenses(Game& game)
 		assert(m.Build(0,site,type));
 		assert(m.armies[0].plastik==before-Cost(type));
 		worker.tank->patrol.position = worker.order.goal;
-		for (int tick=0;tick<60*BlueprintFor(type).seconds;++tick) m.Work();
+		const auto delay = int(m.projects.at(worker.work).SetupTicks())-1;
+		for (int tick=0;tick<delay+60*BlueprintFor(type).seconds;++tick) m.Work();
 		assert(!worker.work && m.buildings.back().type==type);
 		game.placement.reset();
 		const auto index = m.buildings.size()-1;
@@ -932,8 +933,8 @@ static void siege(Game& game)
 	m.UpdateVision();
 	assert(m.Build(0,site,Structure::Barracks,false,1ULL<<4));
 	builder.tank->patrol.position = builder.order.goal;
-	for (int i=0;i<225;++i) m.Work();
 	const int job = builder.work;
+	for (unsigned i=0;i<m.projects.at(job).SetupTicks()+224;++i) m.Work();
 	assert(m.projects.at(job).Health()==25);
 	builder.LeaveWork();
 	builder.tank->patrol.position = {62,0,-99};

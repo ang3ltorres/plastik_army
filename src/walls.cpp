@@ -237,7 +237,7 @@ void Map::DrawWall(const DrawContext& context, Vec3 point, simplegl::Color tint,
 		for (unsigned row=0;row<3;++row) pose[i].values[row] *= part.half_extent.x*2;
 	}
 	auto root = simplegl::translation(point);
-	root.values[5] = rise;
+	root.values[13] -= (1-rise)*WallLayout::height;
 	context.DrawMesh(WallModel(layout.count).mesh,root,tint,true,std::span(pose).first(layout.count),{},ghost ? .375f : 0.f);
 }
 

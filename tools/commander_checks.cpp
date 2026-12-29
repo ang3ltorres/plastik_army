@@ -136,11 +136,12 @@ static void Outpost(Game& game, bool wrecks, bool power = false)
 	const auto site = field+(hose ? Vec3{20,0,0} : Vec3{0,0,20});
 	assert(m.Build(1,site,Structure::Depot,false,~UnitMask{}));
 	rival.tank->patrol.position = rival.order.goal;
-	m.Work();
-	assert(m.projects.at(rival.work).progress);
+	const int rivalSite = rival.work;
+	for (unsigned t=0;t<m.projects.at(rivalSite).SetupTicks();++t) m.Work();
+	assert(!rival.work && m.projects.at(rivalSite).progress);
 	assert(!plan() && green.plastik==funds && m.projects.size()==1);
 	ledger.Check(m);
-	m.EndProject(rival.work,Mission::ProjectEnd::Cancelled);
+	m.EndProject(rivalSite,Mission::ProjectEnd::Cancelled);
 	// A live enemy gun on the site is also a reason to postpone spending.
 	const auto ambush = m.Ground(field+Vec3{0,0,-18},true);
 	auto& guard = PaidUnit(m,1,{VehicleKind::Tank},ambush);
@@ -518,10 +519,14 @@ static void DamagedDepot(Game& game)
 	assert(job.missing==125 && job.Health()==9);
 	m.KillSelected(0,UnitMask::One(3) | UnitMask::One(unsigned(&crew-m.roster.data())));
 	step();
-	m.armies[1].plastik += army.plastik-475;
-	army.plastik = 475; // One crew, one truck and exactly 125 for repairs.
+	// The foundation keeps rebuilding after the builder dies. The last
+	// savings must buy a truck, even if there is no money for a dozer.
+	const int savings = job.missing+fleet[unsigned(VehicleKind::Truck)].price;
+	m.armies[1].plastik += army.plastik-savings;
+	army.plastik = savings;
 	m.commanders[0].Update(m,0);
-	assert(army.plastik==275 && m.projects.contains(id));
+	assert(army.plastik==job.missing && m.projects.contains(id));
+	assert(army.Headquarters().queue.front().vehicle==VehicleKind::Truck);
 	while (!army.delivered && m.ticks<start+175*60) step();
 	assert(army.delivered && army.depotsBuilt==1 && !m.projects.contains(id));
 	assert(m.buildings[depot].delivered==army.delivered && army.plastik==army.delivered);
@@ -1366,7 +1371,7 @@ static void Recall(Game& game)
 	const auto muzzle = m.Ground(target+front*105)+Vec3{0,1.55f,0};
 	const auto ray = target-muzzle;
 	const Shot rocket{muzzle,ray*(1.f/std::sqrt(dot(ray,ray))),Team::Tan,false,Weapon::Bazooka};
-	bool recalled = false, resumed = false;
+	bool recalled = false, concurrent = false;
 	for (int t=0;t<90*60 && m.projects.contains(project);++t)
 	{
 		if (t%135==0 && t<=6*135) game.AddShot(rocket);
@@ -1375,12 +1380,12 @@ static void Recall(Game& game)
 		assert(!m.armies[0].eliminated);
 		if (crew.order.repair==int(hq))
 		{
-			assert(!crew.work && m.projects.contains(project));
+			assert(!crew.work);
 			recalled = true;
+			if (m.projects.contains(project) && m.projects.at(project).Started()) concurrent = true;
 		}
-		if (recalled && crew.work==project) resumed = true;
 	}
-	assert(recalled && resumed && std::ranges::any_of(m.buildings,[&](const auto& b) {
+	assert(recalled && concurrent && std::ranges::any_of(m.buildings,[&](const auto& b) {
 		return b.Ready() && b.point==site && b.type==Structure::Garage && b.side==0;
 	}));
 }

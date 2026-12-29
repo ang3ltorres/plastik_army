@@ -405,7 +405,10 @@ struct Construction
 	unsigned turns{};
 	int progress{};
 	unsigned sections = 1;
-	unsigned side{}, builders{};
+	unsigned side{}, setup{};
+	// Recomputed at the start of each work tick. Only the first dozer
+	// on a clear site operates the blade, regardless of the crew size.
+	int installer = -1;
 	int building = -1;
 	enum class Blocker { None, Ally, Manual, Enemy, Funds };
 	Blocker blocker{};
@@ -414,12 +417,15 @@ struct Construction
 	// section can lose material. Carry fractional damage across repairs.
 	int missing{}, wear{};
 	int Value() const { return Cost(type)*int(sections)-missing; }
-	bool Advance(int& plastik, int reserve = 0);
+	bool Started() const { return progress>0; }
+	unsigned SetupTicks() const { return type==Structure::Wall || type==Structure::WirePost ? 24u : 54u; }
+	float SetupFraction() const { return Started() ? 1.f : float(setup)/float(SetupTicks()); }
+	void Advance(int& plastik, int reserve = 0);
 	// A drag can change direction or reuse an anchor. Keep the original
 	// cells so resuming the job never re-rasterizes a shorter line.
 	std::vector<simplegl::Vec3> wallPath{};
 	DoorSite doorSite{};
-	// Fixed point keeps both a worker tick and one hit point exact, even
+	// Fixed point keeps both a construction tick and one hit point exact, even
 	// when construction time is not divisible by the building's HP.
 	int Duration() const { return BlueprintFor(type).seconds*int(simplegl::PhysicsWorld::ticks_per_second); }
 	int MaxHealth() const { return Building{point,int(side),type}.MaxHealth(); }
@@ -468,7 +474,12 @@ struct SquadMember
 	std::optional<simplegl::Vec3> ServiceGoal() const { return clinicGoal ? clinicGoal : ammoGoal; }
 	bool OutOfAmmo() const;
 	int refillUntil{}; // Local HUD feedback only.
-	void LeaveWork() { work = 0; buildQueue.clear(); }
+	void LeaveWork()
+	{
+		if (work && tank) tank->bladeCycle = 0;
+		work = 0;
+		buildQueue.clear();
+	}
 	bool enlisted{}, selected{};
 	unsigned Seat() const;
 	bool Passenger() const { return tank && tank->Seats() && tank->crew[0]!=this; }
@@ -588,9 +599,12 @@ struct Mission
 	enum class ProjectEnd { Completed, Cancelled, Destroyed };
 	void EndProject(int id, ProjectEnd reason);
 	void RemoveFoundation(int index);
-	void NextSection(int id);
+	void HandOffSite(int id);
+	void ReleaseBuilders(int id, unsigned side, bool lookNearby);
 	const char* InstantBuildError(const Construction& plan) const;
 	void ClearFootprint(int id, Construction& job);
+	void GatherBuilders();
+	bool PrepareSite(int id, Construction& job);
 	void Work();
 	int RepairBudget(const Building& site) const;
 	bool SendToRepair(SquadMember& worker, int index);
@@ -628,7 +642,7 @@ struct Mission
 	bool Build(int side, simplegl::Vec3 point, Structure type = Structure::Depot, bool preview = false,
 		std::optional<UnitMask> mask = {}, unsigned turns = 0, unsigned sections = 1, bool append = false);
 	bool Build(const Construction& job, bool preview, std::optional<UnitMask> mask = {}, bool append = false);
-	bool ApproachSite(SquadMember& worker, const Construction& job, int id, int repair = -1);
+	bool ApproachSite(SquadMember& worker, Construction& job, int id, int repair = -1);
 	static constexpr int clinicSeconds = 3;
 	void ServiceTents();
 	void SeekAmmo(SquadMember& member);

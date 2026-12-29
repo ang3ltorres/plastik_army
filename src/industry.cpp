@@ -6,6 +6,16 @@
 
 using namespace simplegl;
 
+Pour::Pour(float halfFootprint, float progress, float setup)
+{
+	// The pool expands on blade contact, then recedes around the base.
+	const float pour = std::clamp((setup-contact)/(1-contact),0.f,1.f);
+	const float spread = std::min(pour*pour*(3-2*pour),std::clamp((1-progress)*5,0.f,1.f));
+	radius = halfFootprint*1.32f*spread;
+	const float t = std::clamp(progress,0.f,1.f);
+	rise = t*t*(3-2*t);
+}
+
 // Translucent center, bright rim and a highlight in the upper left. Vertex
 // gradients keep both sizes of bubble in the same instanced draw.
 static MeshData Bubble()
@@ -226,12 +236,44 @@ struct WorkEffects
 		}
 	}
 
-	void Factory(const Building& b, const BuildingModel& model, MachineTime time, float phase)
+	static Color FoamColor(unsigned side)
 	{
-		auto color = TeamColor(Team(b.side));
+		const auto color = TeamColor(Team(side));
 		// The translucent rim catches more light than the opaque team paint.
 		const auto highlight = [](int value) { return std::uint8_t(std::min(255,36+value*5/4)); };
-		color = {highlight(color.r),highlight(color.g),highlight(color.b)};
+		return {highlight(color.r),highlight(color.g),highlight(color.b)};
+	}
+
+	void Site(const Construction& job, float height, float phase)
+	{
+		const float progress = job.Fraction();
+		const Pour pour(HalfFootprint(job.type),progress,job.SetupFraction());
+		const auto tint = FoamColor(job.side);
+		// Only bubbles born since contact can be visible. Fade them out
+		// with the pool, without storing an emitter for every project.
+		const float age = ((job.SetupFraction()-Pour::contact)*float(job.SetupTicks())+
+			progress*float(job.Duration()))/float(PhysicsWorld::ticks_per_second);
+		const float strength = std::clamp(std::min(age*3,(1-progress)*10),0.f,1.f);
+		const float ceiling = 2.6f+height*pour.rise;
+		const int count = 6+Cells(job.type)*4;
+		for (int i=0;i<count;++i)
+		{
+			const auto index = float(i);
+			const float rate = .45f+.07f*float(i%4);
+			const float t = Cycle(now*rate+phase+.618f*index);
+			if (t>age*rate) continue;
+			const float angle = index*2.4f+phase*6+.12f*std::sin(t*5+index);
+			const float distance = pour.radius*(.60f+.085f*float(i%5));
+			const Vec3 offset{distance*std::sin(angle),.12f+ceiling*t,distance*std::cos(angle)};
+			const float size = (i%4 ? .27f : .46f)*(.82f+.36f*t);
+			const float fade = std::min({1.f,t*7,(1-t)*6});
+			foam.Billboard(view,job.point+offset,size,Opacity(tint,.92f*strength*fade));
+		}
+	}
+
+	void Factory(const Building& b, const BuildingModel& model, MachineTime time, float phase)
+	{
+		const auto color = FoamColor(unsigned(b.side));
 		const auto point = [&](Vec3 local) {
 			return b.point+Front(b.facing+1)*local.x-Front(b.facing)*local.z+Vec3{0,local.y,0};
 		};
@@ -273,9 +315,24 @@ void Industry::Draw(const DrawContext& context, Mission& mission) const
 	{
 		const auto& unit = *body.actor;
 		const float phase = Cycle(float(++index)*.618f);
-		if (!unit.armor || !unit.Worker() || !visible(unit.patrol.position,12)) continue;
-		if (unit.Builder()) fx.Exhaust(unit,phase);
+		if (!unit.armor || (!unit.Worker() && !unit.Medic()) || !visible(unit.patrol.position,12)) continue;
+		if (unit.Medic())
+		{
+			if (unit.aidUntil>mission.ticks)
+			{
+				const float t = float(unit.aidUntil-mission.ticks)/35;
+				fx.light.Billboard(context,unit.aidPoint+Vec3{0,2-t,0},1.5f,Opacity({109,248,255},t));
+			}
+		}
+		else if (unit.Builder()) fx.Exhaust(unit,phase);
 		else fx.Truck(unit,map.yard,phase);
+	}
+	for (const auto& [id,job] : mission.projects)
+	{
+		if (!job.Started() && (mission.Observing() || job.side!=mission.Side())) continue;
+		if (job.SetupFraction()<=Pour::contact || job.blocker==Construction::Blocker::Funds || !visible(job.point,18)) continue;
+		const float height = job.type==Structure::Wall ? WallLayout::height : map.Model(job.type).RoofHeight();
+		fx.Site(job,height,Cycle(job.point.x*.161f+job.point.z*.133f));
 	}
 	for (std::size_t i=0;i<mission.buildings.size();++i)
 	{

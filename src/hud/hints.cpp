@@ -10,8 +10,9 @@ static const char* SiteStatus(const Construction& job)
 		case Construction::Blocker::Ally: return "Clearing site";
 		case Construction::Blocker::None: break;
 	}
-	if (!job.assigned) return "Paused";
-	return job.builders ? "Building" : "Driving";
+	if (job.Started()) return "Building";
+	if (job.setup) return "Preparing site";
+	return job.assigned ? "Driving" : "Needs dozer";
 }
 
 void CommandHud::DrawHint()
@@ -79,18 +80,17 @@ void CommandHud::DrawHint()
 	{
 		const auto& job = mission.projects.at(game.selectedProject);
 		std::snprintf(buf,sizeof buf,platform::mobile ?
-			"%s   %d%%   HP %d/%d   /   %u working   /   %d P   %d E" :
-			"%s   %d%%   HP %d/%d   /   %u working   /   Delete refunds %d P   %d E   /   Right click to assist",
-			SiteStatus(job),int(job.Fraction()*100),job.Health(),job.MaxHealth(),job.builders,job.Value(),BlueprintFor(job.type).energy);
+			"%s   %d%%   HP %d/%d   /   Refund %d P   %d E" :
+			"%s   %d%%   HP %d/%d   /   Delete refunds %d P   %d E",
+			SiteStatus(job),int(job.Fraction()*100),job.Health(),job.MaxHealth(),job.Value(),BlueprintFor(job.type).energy);
 		Tip(buf,gold);
 	}
 	else if (worker && !game.placement)
 	{
 		const auto& job = mission.projects.at(worker->work);
 		std::snprintf(buf,sizeof buf,platform::mobile ?
-			"%s    %d%%    HP %d/%d    /    %u working    /    %zu queued" :
-			"%s   %d%%   HP %d/%d   /   %u working   /   %zu queued   /   Shift queue   /   H stop",
-			SiteStatus(job),int(job.Fraction()*100),job.Health(),job.MaxHealth(),job.builders,worker->buildQueue.size());
+			"%s   /   %s   /   %zu queued" : "%s   /   %s   /   %zu queued   /   Shift queue   /   H stop",
+			SiteStatus(job),StructureName(job.type),worker->buildQueue.size());
 		Tip(buf,gold);
 	}
 	else if (!game.placement && mission.Builder(mission.Side()))

@@ -1820,12 +1820,14 @@ static void QueuedConstructionSave()
 	const auto first = order(Structure::Barracks,Action::Build);
 	const auto second = order(Structure::Tower,Action::QueueBuild);
 	assert(first && second && game->mission.Builder(0)->work==first);
-	until([&]{return game->mission.Builder(0)->work==second;});
+	// Save the second blade stroke while the first building rises.
+	until([&]{return game->mission.projects.at(second).setup==20;});
+	assert(game->mission.Builder(0)->work==second);
 	game->Submit({Action::Mark,1,-1,{},25,-18});
-	assert(game->mission.armies[0].HasBarracks() && game->Save());
+	assert(game->mission.projects.at(first).Started() && !game->mission.armies[0].HasBarracks() && game->Save());
 	const auto change = game->mission.ticks;
 	const auto finished = [&] {
-		return !game->mission.projects.contains(second) && std::ranges::any_of(game->mission.buildings,[](const auto& b) {
+		return game->mission.armies[0].HasBarracks() && !game->mission.projects.contains(second) && std::ranges::any_of(game->mission.buildings,[](const auto& b) {
 			return b.side==0 && b.type==Structure::Tower && b.Ready();
 		});
 	};
@@ -1840,6 +1842,8 @@ static void QueuedConstructionSave()
 	game = std::make_unique<Game>(lobby);
 	assert(game->Start(lobby.multiplayer.seed) && game->Restore());
 	assert(game->mission.ticks==change && game->mission.Builder(0)->work==second);
+	const auto& preparing = game->mission.projects.at(second);
+	assert(preparing.setup==20 && game->mission.Builder(0)->tank->bladeCycle==preparing.SetupFraction());
 	assert(game->mission.TeamMarker() && *game->mission.TeamMarker()==game->map.yard.Surface({25,0,-18}));
 	Press(*game,SDL_SCANCODE_ESCAPE);
 	until(finished);
