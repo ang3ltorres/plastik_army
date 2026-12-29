@@ -49,39 +49,46 @@ void GameSession::ResetLobby(bool rematch)
 
 bool GameSession::Choose()
 {
-	if (page==Page::Network && choice!=3 && !platform::LanAllowed())
+	const auto buttons = Buttons(page);
+	if (choice<0 || choice>=int(buttons.size())) return true;
+	const auto action = buttons[unsigned(choice)].action;
+	if (page==Page::Network && action!=MenuAction::Back && !platform::LanAllowed())
 	{
 		error = "Allow local network access to play on LAN";
-		return true;
-	}
-	if (choice==2 && (page==Page::Main || page==Page::Network))
-	{
-		error.clear();
-		browser.Open(save,page==Page::Main ? Files::Load : Files::Host);
-		return true;
-	}
-	if (page==Page::Main)
-	{
-		if (choice==3) return false;
-		Show(choice==0 ? Page::Briefing : Page::Network);
-		return true;
-	}
-	const bool join = page==Page::Network && choice==1;
-	if ((page==Page::Network && choice==3) || (page==Page::Join && choice==1))
-	{
-		Show(page==Page::Network ? Page::Main : Page::Network);
-		return true;
-	}
-	if (join && platform::needsAddress)
-	{
-		Show(Page::Join);
 		return true;
 	}
 
 	MultiplayerOptions options;
 	options.port = std::uint16_t(port);
-	if (join || page==Page::Join)
+	switch (action)
 	{
+	case MenuAction::Exit:
+		return false;
+	case MenuAction::Singleplayer:
+		Show(Page::Briefing);
+		return true;
+	case MenuAction::Multiplayer:
+		Show(Page::Network);
+		return true;
+	case MenuAction::Back:
+		Show(page==Page::Join ? Page::Network : Page::Main);
+		return true;
+	case MenuAction::Load:
+	case MenuAction::HostSave:
+		error.clear();
+		browser.Open(save,action==MenuAction::Load ? Files::Load : Files::Host);
+		return true;
+	case MenuAction::Host:
+		options.mode = Multiplayer::Mode::Host;
+		break;
+	case MenuAction::Join:
+		if (platform::needsAddress)
+		{
+			Show(Page::Join);
+			return true;
+		}
+		[[fallthrough]]; // Browser rooms use the relay on the current page.
+	case MenuAction::Connect:
 		if (!platform::ValidAddress(address))
 		{
 			error = "Enter a valid IPv4 address";
@@ -89,10 +96,7 @@ bool GameSession::Choose()
 		}
 		options.mode = Multiplayer::Mode::Join;
 		options.address = address;
-	}
-	else
-	{
-		options.mode = Multiplayer::Mode::Host;
+		break;
 	}
 	try
 	{

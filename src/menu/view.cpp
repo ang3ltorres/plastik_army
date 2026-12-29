@@ -96,7 +96,7 @@ void MenuView::Navigation() const
 {
 	const FrontPage nav(float(size.width)/scale);
 	const float left = nav.left;
-	const auto names = Buttons(session.page);
+	const auto buttons = Buttons(session.page);
 	const auto align = [&](const HudFont& font,float dx,float y,std::string_view name,Color tone) {
 		font.draw(renderer,name,{mid/scale+left+dx,top/scale+y},tone);
 	};
@@ -118,7 +118,7 @@ void MenuView::Navigation() const
 		}
 		align(label,2,206,session.page==Page::Network ? "MULTIPLAYER" : "CONQUEST     /     1 - 8 PLAYERS",muted);
 	}
-	for (int i=0;i<int(names.size());++i)
+	for (int i=0;i<int(buttons.size());++i)
 	{
 		const auto [x,y,bw,bh] = nav.Button(session.page,i);
 		const bool chosen = i==session.choice;
@@ -126,12 +126,12 @@ void MenuView::Navigation() const
 		if (session.page==Page::Join)
 		{
 			Plate(x,y,bw,bh,chosen);
-			Text(label,x+bw/2,y+14,names[unsigned(i)],tone);
+			Text(label,x+bw/2,y+14,buttons[unsigned(i)].label,tone);
 		}
 		else
 		{
 			Box(x,y,bw,bh,chosen ? gold : Color{29,46,40,235});
-			align(heading,22,y+9,names[unsigned(i)],tone);
+			align(heading,22,y+9,buttons[unsigned(i)].label,tone);
 			if (chosen) Text(heading,x+bw-27,y+9,">",tone);
 		}
 	}

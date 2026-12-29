@@ -16,14 +16,30 @@ inline float MenuScale(float width, float height)
 	return std::min(width/940.f,height/640.f);
 }
 
-inline std::span<const char* const> Buttons(Page page)
+// Keyboard focus and pointer hit testing use row indices. Each label carries
+// its own action, so changing the order cannot change what another row does.
+enum class MenuAction { Singleplayer, Multiplayer, Load, Exit, Host, Join, HostSave, Connect, Back };
+
+struct MenuButton
 {
-	static constexpr const char* main[]{"Singleplayer","Multiplayer","Load game","Exit"};
-	static constexpr const char* network[]{"Create LAN game","Join LAN game","Host saved game","Back"};
-	static constexpr const char* join[]{"Connect","Back"};
+	const char* label;
+	MenuAction action;
+};
+
+inline std::span<const MenuButton> Buttons(Page page)
+{
+	using enum MenuAction;
+	static constexpr MenuButton main[]{
+		{"Singleplayer",Singleplayer}, {"Multiplayer",Multiplayer}, {"Load game",Load}, {"Exit",Exit}
+	};
+	static constexpr MenuButton network[]{
+		{"Create LAN game",Host}, {"Join LAN game",Join}, {"Host saved game",HostSave}, {"Back",Back}
+	};
+	static constexpr MenuButton join[]{{"Connect",Connect}, {"Back",Back}};
+	if (page==Page::Main) return main;
 	if (page==Page::Network) return network;
 	if (page==Page::Join) return join;
-	return main;
+	return {};
 }
 
 inline constexpr std::string_view addressKeys = "123456789.0<";
