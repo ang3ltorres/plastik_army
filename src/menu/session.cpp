@@ -12,10 +12,7 @@ void GameSession::Show(Page next)
 	mapPicker = -1;
 	page = next;
 	redraw = true;
-	// The debug profile never supplies or overwrites a network save.
 	if (next==Page::Network) platform::RequestLanAccess();
-	if (next==Page::Network && save.debug) save = SaveSlot(false);
-	if (next==Page::Main && debugProfile!=save.debug) save = SaveSlot(debugProfile);
 	choice = 0;
 	colorPicker = -1;
 	error.clear();

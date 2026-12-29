@@ -3,9 +3,12 @@
 ## Start here
 
 Both repositories are on `perf/android`. The debug-signed APK is
-`build/android/plastik_army.apk`. The separately signed release installed
-on the POCO is `build/android/plastik_army-release.apk` (SHA-256 prefix
-`3e31f3b5d12531de`). Keep its package ID and signing key for updates.
+`build/android/plastik_army.apk`. The latest signed release is
+`build/android/plastik_army-release.apk` (SHA-256 prefix `f404c9f37705c02c`).
+The POCO last received the previous fullscreen fix (`3e31f3b5d12531de`).
+Use the same release package and signing key for updates.
+Singleplayer always exposes Debug. Test edited and spectator saves
+through Multiplayer → Host saved game whenever the save layout changes.
 The standard Android target builds the debug-signed app.
 Build with `cmake --build build --target android` and keep the existing
 local test key for updates. See the [Android checks](TESTING.md#android).
@@ -84,7 +87,7 @@ A historical 100-game Hose sample with the previous economy gave Blue 46 wins an
 
 ## Regression notes
 
-Run `teams`, `boarding` and `clinic` after changes to control, crews or tent timing. Use `./build/plastik_army --mute --debug` and F5 to watch AI crews. Test abandoning a loaded collector by a friendly gate and watch for a nearby Grunt taking over. Check that a player who boards first keeps the seat.
+Run `teams`, `boarding` and `clinic` after changes to control, crews or tent timing. Use `./build/plastik_army --mute` and F5 to watch AI crews. Test abandoning a loaded collector by a friendly gate and watch for a nearby Grunt taking over. Check that a player who boards first keeps the seat.
 
 Regenerate machinery and uniforms with the [local conversion instructions](TESTING.md#local-prototype-media) when the source art or rigs change. Update the tracked runtime GLBs and keep the generated previews in the build tree.
 
@@ -96,7 +99,7 @@ For changes to recovery routes, run `blackout`, `damageddepot`, `reserve`, `dual
 
 Profile the first tick of the [512-slot casualty workload](PERFORMANCE.md#test-range-with-128-slots-per-team-on-27-december-2026). Separate ragdoll creation from the first Jolt solve. Three repeat runs had exactly one over-budget tick each. Keep salvage accounting and explosive impulses intact.
 
-Start with [the Conquest benchmark](PERFORMANCE.md#conquest-on-24-december-2026) and [muted test commands](TESTING.md#cpu-and-gpu-stress-tests). Investigate the combat GPU time during bursts of explosions. Compare 240 frames with the same camera orbit. Check a 5× full match under --debug, including rapid Tab changes. Use the speed test and all five LAN cases after timing changes. Preserve fixed 60 Hz simulation and replay checksums. Skipping parked vehicle updates diverged at tick 8,576.
+Start with [the Conquest benchmark](PERFORMANCE.md#conquest-on-24-december-2026) and [muted test commands](TESTING.md#cpu-and-gpu-stress-tests). Investigate the combat GPU time during bursts of explosions. Compare 240 frames with the same camera orbit. Check a 5× full solo match, including rapid Tab changes. Use the speed test and all five LAN cases after timing changes. Preserve fixed 60 Hz simulation and replay checksums. Skipping parked vehicle updates diverged at tick 8,576.
 
 For commander access changes, run `encircled`, `diamond`, `blockade`, `breakout`, `shortcut`, `flanks` and `towercover`. Check Very hard deliveries at five minutes on fresh seeds and compare them with combat losses and travel time. Then test a second ring outside the first and a dozer trapped separately from its HQ. The current planner looks for one crossing between the base and the outside road. Nested enclosures and isolated outposts need separate evaluation. Compare hauler trip times after disrupting the crew halfway through construction.
 

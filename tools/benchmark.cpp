@@ -74,7 +74,6 @@ static void Populate(Game& game, std::string_view scene)
 	auto& mission = game.mission;
 	if (scene=="battle")
 	{
-		mission.debugMode = true; // The all-AI match uses the spectator's unobstructed view.
 		mission.participants = 0;
 		mission.difficulty = Difficulty::VeryHard;
 		game.strategy.center = {};
@@ -177,7 +176,7 @@ static void Populate(Game& game, std::string_view scene)
 			game.SelectGroup(7);
 		}
 		if (scene=="squads") game.touch.squads = true;
-		if (scene=="debug") mission.debugMode = game.debug.open = true;
+		if (scene=="debug") game.debug.open = true;
 		if (scene=="pause") game.pauseOpen = true;
 		if (scene=="fp" || scene=="truck")
 		{

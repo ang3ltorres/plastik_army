@@ -18,7 +18,7 @@ using simplegl::NextFrame;
 // resources, and each call returns to the platform before the next frame.
 struct PlastikArmy final : simplegl::Application
 {
-	PlastikArmy(bool mute, bool debug) : session({},mute,debug) {}
+	explicit PlastikArmy(bool mute) : session({},mute) {}
 
 	GameSession session;
 	std::unique_ptr<Game> game;
@@ -100,13 +100,12 @@ struct PlastikArmy final : simplegl::Application
 
 int main(int argc, char** argv)
 {
-	constexpr const char* usage = "Usage: plastik_army [--mute] [--debug]";
-	bool mute = false, debugMode = false;
+	constexpr const char* usage = "Usage: plastik_army [--mute]";
+	bool mute = false;
 	for (int i=1;i<argc;++i)
 	{
 		const std::string_view arg(argv[i]);
 		if (arg=="--mute") mute = true;
-		else if (arg=="--debug") debugMode = true;
 		else
 		{
 			const bool help = arg=="--help";
@@ -119,7 +118,7 @@ int main(int argc, char** argv)
 	{
 		SDL_SetHint(SDL_HINT_ORIENTATIONS,"LandscapeLeft LandscapeRight");
 		SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON,"1");
-		simplegl::run(std::make_unique<PlastikArmy>(mute,debugMode));
+		simplegl::run(std::make_unique<PlastikArmy>(mute));
 		return 0;
 	}
 	catch (const std::exception& error)

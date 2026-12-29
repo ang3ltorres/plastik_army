@@ -32,7 +32,7 @@ struct VolumeSettings
 // The lobby owns only 2D assets and an optional connection. Game loads the world.
 struct GameSession
 {
-	GameSession(const MultiplayerOptions& options, bool muted, bool sandbox = false);
+	GameSession(const MultiplayerOptions& options, bool muted);
 	bool LoadCheckpoint(unsigned index = 0);
 	bool HostCheckpoint(unsigned index);
 	bool Rehosting() const { return multiplayer.Online() && save.Snapshot(); }
@@ -62,7 +62,7 @@ struct GameSession
 	void DrawMenu(std::optional<unsigned> loaded = {});
 
 	Multiplayer multiplayer;
-	bool mute, debugProfile;
+	bool mute;
 	MatchSetup setup;
 	int colorPicker = -1, mapPicker = -1;
 	MatchSetup LobbySettings() const { return setup.ForMap(battlefields[unsigned(level)].padCount); }
@@ -140,7 +140,7 @@ public:
 
 	void MissionStep(float dt);
 	void AdvanceSimulation(double elapsed);
-	bool DebugAllowed() const { return mission.debugMode && !multiplayer.Online(); }
+	bool DebugAllowed() const { return !multiplayer.Online(); }
 	double GameSpeed() const { return DebugAllowed() ? DebugMenu::rates[debug.speed].factor : 1.; }
 	bool MissionEvent(const SDL_Event& event);
 	bool MissionKey(SDL_Scancode code, SDL_Keymod mods);

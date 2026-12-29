@@ -149,5 +149,26 @@ void CheckTouch(Game& game)
 	assert(!game.touch.Buttons() && !game.shotRequested);
 	finger.Tap({146,36});
 	assert(m.Strategic() && !game.touch.Buttons());
+	game.flight = {};
+	const Vec2 debugButton{game.Width()-55,28};
+	finger.Tap(debugButton);
+	assert(game.debug.open);
+	finger.Tap({100,155});
+	assert(game.debug.side==1);
+	const int bank = m.armies[1].plastik;
+	finger.Tap({66,477});
+	assert(m.armies[1].plastik==bank+500);
+	finger.Tap({center.x-200,600});
+	assert(!game.debug.open && m.Side()==1);
+	finger.Tap(debugButton);
+	finger.Tap({center.x-60,600});
+	assert(!game.debug.open && m.Observing());
+	finger.Tap(debugButton);
+	finger.Tap({center.x+205,600});
+	assert(!game.debug.open);
+	game.multiplayer.mode = Multiplayer::Mode::Join;
+	finger.Tap(debugButton);
+	assert(!game.debug.open);
+	game.multiplayer.mode = Multiplayer::Mode::Offline;
 	std::puts("Touch selection, order, box, pinch, possession, steering, firing and cancellation passed");
 }

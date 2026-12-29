@@ -1086,7 +1086,6 @@ static void SquadButtons(Game& game)
 	game.placement = Structure::Wall;
 	assert(!game.ShowGroups());
 	game.placement.reset();
-	m.debugMode = true;
 	m.SetParticipants(0);
 	assert(m.Observing() && !game.ShowGroups());
 }
@@ -1281,7 +1280,7 @@ static void ContactReports(Game& game)
 	assert(!alarm.call && !alarm.nextRadio);
 	const auto selection = game.Selection();
 	const auto hash = Multiplayer::Checksum(game);
-	key(SDL_SCANCODE_F2);
+	key(SDL_SCANCODE_F7);
 	assert(game.strategy.center.x==hurt.x && game.strategy.center.z==hurt.z);
 	assert(game.Selection()==selection && Multiplayer::Checksum(game)==hash);
 	assert(!game.AlertAt({game.Width()/2,72})); // already watching this exchange
@@ -1301,7 +1300,7 @@ static void ContactReports(Game& game)
 	alarm.cycleUntil = 0;
 	for (const auto& expected : {home,depot,truck,hurt+Vec3{0,0,10},home})
 	{
-		key(SDL_SCANCODE_F2);
+		key(SDL_SCANCODE_F7);
 		assert(game.strategy.center.x==expected.x && game.strategy.center.z==expected.z);
 	}
 	m.noticeTime = 0;
@@ -1339,7 +1338,6 @@ static void ContactReports(Game& game)
 	assert(count()==4 && std::ranges::none_of(alarm.reports,[](const auto& hit) { return hit.kind==Alarm::Squad; }));
 	m.ticks += Alarm::lifetime;
 	assert(!count() && !game.AlertAt(cursor));
-	m.debugMode = true;
 	alarm.cycleUntil = 0;
 	key(SDL_SCANCODE_F7);
 	assert(m.notice.find("8s ago")!=std::string::npos && m.Side()==0);
@@ -1868,7 +1866,7 @@ bool SaveCheck(std::string_view name)
 	std::vector<Debrief::Sample> history;
 	std::size_t count{};
 	{
-		GameSession lobby({},true,sandbox);
+		GameSession lobby({},true);
 		lobby.level = sandbox ? Battlefield::Range : Battlefield::Hose;
 		lobby.difficulty = Difficulty::Hard;
 		lobby.multiplayer.seed = 100;
@@ -2018,7 +2016,7 @@ bool SaveCheck(std::string_view name)
 		assert(state!=later);
 
 		// Physical truncation, a changed protocol, a bad payload and
-		// the other debug setting must all leave the live match alone.
+		// an invalid starting team must all leave the live match alone.
 		std::ifstream input(slot.path,std::ios::binary);
 		std::string bytes(size,' ');
 		assert(input.read(bytes.data(),std::streamsize(size)));
@@ -2041,10 +2039,8 @@ bool SaveCheck(std::string_view name)
 			assert(!game.disconnect && !slot.pending && Multiplayer::Checksum(game)==later);
 		}
 		replace(bytes);
-		SaveSlot wrong(!sandbox);
-		assert(wrong.path!=slot.path);
-		wrong.path = slot.path;
-		assert(!wrong.Read());
+		SaveSlot shared;
+		assert(shared.path==slot.path && shared.Read() && !shared.pending->info.legacyDebug);
 		Press(game,SDL_SCANCODE_F10);
 		assert(game.disconnect && slot.pending);
 		lobby.ResetLobby();
@@ -2052,7 +2048,7 @@ bool SaveCheck(std::string_view name)
 	}
 
 	{
-		GameSession lobby({},true,sandbox);
+		GameSession lobby({},true);
 		assert(!lobby.save.description.empty() && !lobby.save.pending);
 		SDL_Event key{};
 		key.type = SDL_EVENT_KEY_DOWN;

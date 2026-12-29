@@ -885,7 +885,6 @@ static void debugBuildings(Game& game)
 	auto& m = game.mission;
 	auto& team = m.armies[1];
 	team.plastik = 0;
-	game.mission.debugMode = true;
 	SDL_Event key{.type=SDL_EVENT_KEY_DOWN};
 	key.key.scancode = SDL_SCANCODE_F6;
 	game.multiplayer.mode = Multiplayer::Mode::Host;
@@ -1161,9 +1160,9 @@ static void speedControls(Game& game)
 		event.key.scancode = code;
 		game.MissionEvent(event);
 	};
+	assert(game.DebugAllowed() && game.GameSpeed()==1 && game.debug.speed==DebugMenu::normal);
 	key(SDL_SCANCODE_MINUS);
-	assert(game.GameSpeed()==1 && game.debug.speed==DebugMenu::normal);
-	game.mission.debugMode = true;
+	assert(game.GameSpeed()==.5);
 	key(SDL_SCANCODE_F6);
 	assert(game.debug.open);
 	// Keep half a tick in reserve so floating point roundoff at a tick
@@ -1201,7 +1200,7 @@ static void speedControls(Game& game)
 		assert(!game.debug.open && game.debug.speed==1 && game.GameSpeed()==1);
 	}
 	game.multiplayer.mode = Multiplayer::Mode::Offline;
-	game.mission.debugMode = false;
+	key(SDL_SCANCODE_EQUALS);
 	assert(game.GameSpeed()==1);
 	// Pausing partway between two ticks must keep the exact same pose.
 	const double remainder = game.accumulated;
@@ -1220,9 +1219,7 @@ static void debugControls(Game& game)
 	SDL_Event key{};
 	key.type = SDL_EVENT_KEY_DOWN;
 	key.key.scancode = SDL_SCANCODE_F6;
-	game.MissionEvent(key);
-	assert(!game.debug.open);
-	game.mission.debugMode = true;
+	assert(game.DebugAllowed() && !game.debug.open);
 	game.MissionEvent(key);
 	assert(game.debug.open);
 	game.Draw();
@@ -1284,7 +1281,7 @@ static void debugControls(Game& game)
 		}
 		game.ToggleControl();
 	}
-	std::puts("Opt-in debug menu, PLASTIK, deployment and chase cameras passed");
+	std::puts("Single-player debug menu, PLASTIK, deployment and chase cameras passed");
 }
 
 static void cameraControls(Game& game)

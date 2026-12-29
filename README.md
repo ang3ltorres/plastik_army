@@ -79,7 +79,7 @@ cmake --build build --target wasm
 python3 ../simplegl/tools/serve_web.py build/wasm/web
 ```
 
-Open [Plastik Army](http://127.0.0.1:8000/) or the [muted test version](http://127.0.0.1:8000/?mute). Choose a battlefield and press Start to download it. Use `?mute&debug` for the solo sandbox. Keep the same browser profile and origin to retain local saves.
+Open [Plastik Army](http://127.0.0.1:8000/) or the [muted test version](http://127.0.0.1:8000/?mute). Choose a battlefield and press Start to download it. Keep the same browser profile and origin to retain local saves.
 
 The local server requires Python 3.10+ and `websockets` 15. For a browser LAN match, bind the server to its LAN address with `--bind`, open that address on each device and select the same web room number. One player creates the lobby. Everyone else joins before the host presses Start. Browser rooms and Linux ENet lobbies are separate. See [browser testing](docs/TESTING.md#webassembly) for a singleplayer-only server and the automated checks.
 
@@ -91,9 +91,13 @@ After a match, press **1–3** and hover over the graph to compare army size and
 
 Press **Esc → Save game** in singleplayer or as the LAN host. Pick one of five numbered slots or use **F9** to replace the quick save. **L** opens the file list from the menus. In solo play, **F10** continues the quick save. Choose **Multiplayer → Host saved game** to replay from a saved position with different people, including armies previously run by AI. Guests need a matching build and assets. Only the host needs the file. [Save details](docs/GAME_DESIGN.md#saving-a-mission)
 
-For single-player debugging, launch `./build/plastik_army --debug`. Press **F1–F4** for lobby rows 1–4 (Green, Tan, Blue and Gray by default), **Shift+F1–F4** for rows 5–8 on larger fields, or **F5** to let the AI play all active teams. Switch back at any time while the chosen HQ is standing. In debug mode, **F7** cycles through recent attacks and **F8** toggles the minimap. Debug controls are disabled in Multiplayer.
+Singleplayer always includes **Debug**. In command view, tap the top-right **Debug** button or press **F6**. Pick a color to target an army. On Android, use **Take command** to play that team or **All AI** to spectate. You can also add resources, choose a speed, tap the ground to spawn units or buildings and drag to place walls.
 
-Press **F6** in command view and click a speed along the bottom of the panel. **−** and **+** (or **=**) step through 0.2×, 0.5×, 1×, 1.5×, 2×, 3× and 5×, including while possessing a unit. The HUD shows the active speed beside KOs. Each new game starts at 1×. LAN games always run at 1×.
+Solo and LAN share the same quick save and five numbered slots. **Multiplayer → Host saved game** can continue a solo match, including changes made with the debug tools. Reassign players before starting. LAN always uses 1× speed and disables debug controls. A LAN host can save again and continue in Singleplayer.
+
+Press **F1–F4** for lobby rows 1–4 (Green, Tan, Blue and Gray by default), **Shift+F1–F4** for rows 5–8 on larger fields, or **F5** to let the AI play all active teams. Switch back at any time while the chosen HQ is standing. In solo, **F7** cycles through recent attacks and **F8** toggles the minimap. Debug controls are disabled in Multiplayer.
+
+Press **F6** in command view and click a speed along the bottom of the panel. **−** and **+** (or **=**) step through 0.2×, 0.5×, 1×, 1.5×, 2×, 3× and 5×, including while possessing a unit. The HUD shows the active speed beside the unit count. Each new game starts at 1×. LAN games always run at 1×.
 
 ### Set up a match
 
@@ -107,7 +111,7 @@ A player alone on an army gets **Both** and can press **Tab** to switch control.
 
 Each army has 128 slots. Select up to 64 units at once. **Q** selects combat troops and cycles to the rest on a second press. **Ctrl-click** selects units of the same type on screen. Add **Shift** to extend the selection. **Ctrl+1** through **Ctrl+9** save a squad. Press the number to recall it or double-tap to frame it. Support vehicles keep working when you press **Q**.
 
-Click an **Under fire** location to visit it. Press **F2** to cycle through up to four recent attacks, including off-screen squad contacts. This keeps your current selection.
+Click an **Under fire** location to visit it. Press **F7** in solo or **F2** on LAN to cycle through up to four recent attacks, including off-screen squad contacts. This keeps your current selection.
 
 For a fighting advance press **F** and right-click a destination on the ground or minimap. The squad stops to engage and resumes the march when the way clears. A plain right-click keeps troops moving through a fight. **H** holds position. With bulldozers selected **F** toggles auto-repair.
 

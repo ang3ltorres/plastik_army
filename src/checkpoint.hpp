@@ -21,13 +21,14 @@ struct SaveInfo
 	static constexpr unsigned maxPacked = 8u<<20, maxRaw = 32u<<20;
 
 	unsigned magic = signature, version = revision, rules{}, size{}, rawSize{}, check{};
-	unsigned debug{}, level{}, difficulty{}, startingTeam{}, seed{}, tick{};
+	// Keep this word for checksums of existing version 1 snapshots. New saves write zero.
+	unsigned legacyDebug{}, level{}, difficulty{}, startingTeam{}, seed{}, tick{};
 	unsigned lan{}, participants{}, alive{};
 	PerArmy<unsigned> pads{};
 	PerArmy<int> plastik{}, energy{};
 	MatchSetup setup;
 
-	bool Valid(bool sandbox) const;
+	bool Valid() const;
 	bool Allows(const MatchSetup& lobby, unsigned players) const;
 	std::string Description() const;
 	bool Alive(unsigned side) const { return (alive & (1u<<side))!=0; }
@@ -48,13 +49,13 @@ struct Checkpoint
 struct SaveSlot
 {
 	static constexpr unsigned count = 6;
-	explicit SaveSlot(bool sandbox);
-	bool debug;
+	SaveSlot();
 	std::string path, description;
 	std::optional<Checkpoint> pending;
 	bool Snapshot() const { return pending && !pending->legacy; }
 	void Inspect();
 	std::string FileName(unsigned slot) const;
+	std::string ReadPath(unsigned slot) const;
 	std::optional<Checkpoint> Get(unsigned slot, bool headerOnly = false) const;
 	bool Write(Game& game, unsigned slot = 0);
 	bool Read(unsigned slot = 0);

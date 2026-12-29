@@ -5,7 +5,7 @@ using Gesture = TouchControls::Gesture;
 
 enum class TouchAction
 {
-	Menu, Order, Rotate, Cancel, Queue, Army, Squads, Stop, Control, Aim, Fire, Load, Hit, Up, Down,
+	Menu, CommandTeam, Observe, CloseDebug, Order, Rotate, Cancel, Queue, Army, Squads, Stop, Control, Aim, Fire, Load, Hit, Up, Down,
 	Board, Weapon, Paras, Glass, Bombs, Refund, Mine, Glue, Tacks
 };
 
@@ -17,6 +17,15 @@ static void Controls(Game& g, auto button)
 	auto& m = g.mission;
 	if (m.Strategic())
 	{
+		if (g.debug.open)
+		{
+			const float mid = width/2;
+			button(CommandTeam,"Take command",{mid-295,578,180,52});
+			button(Observe,"All AI",{mid-105,578,120,52});
+			if (g.debug.Building()) button(Rotate,"Rotate",{mid+25,578,120,52});
+			button(CloseDebug,"Close",{mid+155,578,140,52});
+			return;
+		}
 		const bool soldier = m.PlayerRole(m.localSlot)==Role::Soldier;
 		const bool builder = !m.Observing() && !soldier && g.factories.empty() && m.Builder(m.Side());
 		// Construction tools occupy the left edge. Put the touch actions on
@@ -98,6 +107,9 @@ bool TouchControls::PressButton(Game& g, Finger& finger)
 	finger.gesture = Gesture::Button;
 	switch (*hit)
 	{
+	case TouchAction::CommandTeam: g.SwitchTeam(g.debug.side); break;
+	case TouchAction::Observe: g.SwitchTeam(unsigned(g.mission.armies.size())); break;
+	case TouchAction::CloseDebug: g.MissionKey(SDL_SCANCODE_F6,SDL_KMOD_NONE); break;
 	case TouchAction::Menu: g.OpenPause(); break;
 	case TouchAction::Army: g.SelectGroup(0); break;
 	case TouchAction::Squads: squads = !squads; break;

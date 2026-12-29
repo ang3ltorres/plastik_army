@@ -1579,3 +1579,25 @@ also passed the Android 13 launch check. One cold launch after an
 in-place release update on the POCO rendered the menu at 2400 × 1080
 without resizing, a rejected buffer or a fence timeout. Repeated clean
 installs on the physical device remain unverified.
+
+## Shared Conquest saves and solo controls, 29 December 2026
+
+Singleplayer now enables Debug automatically. The command header opens
+the panel by mouse or touch. Android adds Take command, All AI, Rotate
+and Close. The desktop and web launchers no longer take a debug flag.
+Multiplayer keeps normal speed and excludes debug controls.
+
+All matches use one quick slot and five numbered slots. Version 1 keeps
+the original header layout and checksum. If a shared slot is empty, the
+reader also checks the former debug filename. A shared file takes priority
+when both exist. The old command journals still need one solo load and save
+to become self-contained snapshots.
+
+Verified the Linux controls, touch input, shared save browser and snapshot
+restoration. Five LAN exercises passed. A solo save with extra PLASTIK,
+5× speed and all teams controlled by AI resumed with four human seats.
+The host saved again, eight seats resumed and the result loaded back into
+solo. LAN peers agreed on checksums at 1×. The browser suite passed all
+maps, storage and two-player checks. On the Android 13 emulator the signed
+release opened the panel, granted PLASTIK, changed speed, switched armies
+and entered spectator mode. The physical phone was left on its prior build.

@@ -928,7 +928,7 @@ static void Chart(Game& game)
 	command({12,0,115});
 	assert(std::abs(m.armies[0].Site(Facility::HQ).rally.x-12)<=2);
 	SDL_Event key{.type=SDL_EVENT_KEY_DOWN};
-	key.key.scancode = SDL_SCANCODE_F4;
+	key.key.scancode = SDL_SCANCODE_F8;
 	game.MissionEvent(key);
 	assert(!game.ChartVisible());
 }
@@ -1408,9 +1408,7 @@ static void DebugTeams(Game& game)
 		event.key.scancode = code;
 		game.MissionEvent(event);
 	};
-	key(SDL_SCANCODE_F2);
-	assert(!m.Side() && m.participants==1);
-	m.debugMode = true;
+	assert(game.DebugAllowed() && !m.Side() && m.participants==1);
 	for (auto mode : {Multiplayer::Mode::Host,Multiplayer::Mode::Join})
 	{
 		game.multiplayer.mode = mode;
@@ -6183,7 +6181,7 @@ static void Audio(Game& game)
 	assert(priority.kind==Alarm::Home && priority.point==hq.point && !m.alarm.call);
 	SDL_Event key{};
 	key.type = SDL_EVENT_KEY_DOWN;
-	key.key.scancode = SDL_SCANCODE_F2;
+	key.key.scancode = SDL_SCANCODE_F7;
 	game.MissionEvent(key);
 	assert(game.strategy.center.x==hq.point.x && game.strategy.center.z==hq.point.z);
 	game.Draw();

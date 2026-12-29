@@ -16,14 +16,14 @@
 
 static constexpr double physics_step = 1.0 / simplegl::PhysicsWorld::ticks_per_second;
 
-GameSession::GameSession(const MultiplayerOptions& options, bool muted, bool sandbox) :
-	multiplayer(options), mute(muted), debugProfile(sandbox),
+GameSession::GameSession(const MultiplayerOptions& options, bool muted) :
+	multiplayer(options), mute(muted),
 	renderer({.title = "Plastik Army", .size = {960, 640}, .batch_capacity = 1024, .depth_buffer = true}),
 	window(SDL_GetWindowFromID(renderer.window_id())),
 	assets(platform::AssetRoot()),
 	skin(renderer,assets.menu),
 	label{assets.fonts,20},
-	heading{assets.fonts,29}, wordmark{assets.fonts,86,"army_rust.ttf"}, save(sandbox && !multiplayer.Online())
+	heading{assets.fonts,29}, wordmark{assets.fonts,86,"army_rust.ttf"}
 {
 	if (platform::mobile) SDL_SetWindowFullscreen(window,true);
 	if (multiplayer.Online()) page = Page::Briefing;
@@ -50,7 +50,6 @@ Game::Game(GameSession& host) :
 	ringSource = simplegl::load_gltf(beacon.c_str(),{.root_node="Ring"});
 	BakeConstructionIcons();
 	mission.difficulty = host.difficulty;
-	mission.debugMode = host.save.debug && !multiplayer.Online();
 	mission.localSlot = host.slot;
 	debug.side = mission.Side();
 	if (!mission.Strategic()) SyncControl();

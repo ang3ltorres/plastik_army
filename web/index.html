@@ -29,7 +29,7 @@
   }
   var Module = {
     canvas: document.getElementById('canvas'),
-    arguments: ['mute','debug'].filter(name => params.has(name)).map(name => '--' + name),
+    arguments: params.has('mute') ? ['--mute'] : [],
     showExit: stopGame,
     onAbort() { stopGame('The game could not start. Check WebGL 2 and the browser console.'); }
   };

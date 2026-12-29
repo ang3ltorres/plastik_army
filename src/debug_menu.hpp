@@ -36,6 +36,7 @@ struct DebugMenu
 		return {left+cell*float(i)+1,501,cell-2,27};
 	}
 
+	static float HeaderWidth(float screen) { return std::min(150.f,screen*.155f); }
 	static float TeamWidth(std::size_t count) { return width/float(count); }
 	bool open{};
 	Tab tab{};

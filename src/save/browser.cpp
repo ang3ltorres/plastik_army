@@ -23,7 +23,7 @@ void SaveBrowser::Open(const SaveSlot& profile, Mode action)
 		auto& row = rows[i];
 		row = {};
 		struct stat stamp{};
-		row.present = stat(profile.FileName(i).c_str(),&stamp)==0;
+		row.present = stat(profile.ReadPath(i).c_str(),&stamp)==0;
 		row.title = row.present ? "Unreadable save" : "Empty slot";
 		if (row.present)
 		{
@@ -133,7 +133,7 @@ void SaveBrowser::Draw(GameSession& session) const
 	session.skin.Panel(s,{mid-324,top+25,648,584});
 	const auto title = mode==Mode::Save ? "Save game" : mode==Mode::Host ? "Host saved game" : "Load game";
 	text(heading,0,37,title,gold);
-	text(label,0,75,session.save.debug ? "Debug missions" : "Conquest   /   Mission files",muted);
+	text(label,0,75,"Conquest   /   Mission files",muted);
 	for (unsigned i=0;i<rows.size();++i)
 	{
 		const float y = firstRow+step*float(i);

@@ -205,7 +205,6 @@ static void SharedSight(Game& game)
 	m.UpdateVision();
 	assert(m.mines.empty() && !m.Spotted(0,visitor) && !green.Visible(center));
 	// F5 observes the whole map without granting any commander extra sight.
-	m.debugMode = true;
 	m.participants = 0;
 	assert(!m.Viewer() && m.InView(away));
 	assert(!green.Visible(away) && !tan.Visible(home));

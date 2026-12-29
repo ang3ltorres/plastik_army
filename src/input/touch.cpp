@@ -98,9 +98,11 @@ void TouchControls::Drag(Game& g, Finger& finger, Vec2 previous, Uint64 now, boo
 			return;
 		}
 		if (g.ChartVisible() && g.minimap.Contains(finger.start)) finger.gesture = Gesture::Map;
-		else if (g.placement) finger.gesture = Gesture::Place;
+		else if (g.debug.open && g.debug.Contains(finger.start)) finger.gesture = Gesture::Button;
+		else if (g.placement || (g.debug.Building() && (g.debug.Card().type==Structure::Wall ||
+			g.debug.Card().type==Structure::WirePost))) finger.gesture = Gesture::Place;
 		else finger.gesture = now-finger.began>=300 ? Gesture::Box : Gesture::Pan;
-		const bool line = g.placement==Structure::Wall || g.placement==Structure::WirePost;
+		const bool line = g.debug.Building() || g.placement==Structure::Wall || g.placement==Structure::WirePost;
 		if (finger.gesture==Gesture::Box || (finger.gesture==Gesture::Place && line))
 			Pointer(g,finger.start,true);
 	}

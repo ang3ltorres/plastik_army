@@ -160,7 +160,6 @@ bool Checkpoint::Capture(Game& game)
 	const auto& m = game.mission;
 	info = {};
 	info.rules = Multiplayer::protocol;
-	info.debug = unsigned(game.DebugAllowed());
 	info.level = unsigned(game.session.level);
 	info.difficulty = unsigned(m.difficulty);
 	info.startingTeam = m.Side();
@@ -184,7 +183,7 @@ bool Checkpoint::Capture(Game& game)
 		packed = simplegl::compress_block(a.output);
 		info.size = unsigned(packed.size());
 		info.check = savegame::Check(info,packed);
-		return info.Valid(game.DebugAllowed());
+		return info.Valid();
 	}
 	catch (const std::exception& e)
 	{
@@ -200,7 +199,7 @@ bool Checkpoint::Verified() const
 
 bool Checkpoint::Restore(Game& game) const
 {
-	if (!info.Valid(game.DebugAllowed()) || !Verified()) return false;
+	if (!info.Valid() || !Verified()) return false;
 	try
 	{
 		std::vector<std::byte> raw(info.rawSize);

@@ -11,15 +11,15 @@
 
 static_assert(std::endian::native==std::endian::little && std::has_unique_object_representations_v<SaveInfo>);
 
-bool SaveInfo::Valid(bool sandbox) const
+bool SaveInfo::Valid() const
 {
 	if (magic!=signature || version!=revision || (rules!=Multiplayer::protocol && rules!=Multiplayer::markerProtocol && rules!=0x434e5163) ||
-		size==0 || size>maxPacked || !rawSize || rawSize>maxRaw || debug!=unsigned(sandbox) ||
+		size==0 || size>maxPacked || !rawSize || rawSize>maxRaw || legacyDebug>1 ||
 		level>=std::size(battlefields) || difficulty>=std::size(difficulties) || lan>1 ||
-		tick>1u<<30 || participants>=256 || (lan && (debug || !(participants&1u)))) return false;
+		tick>1u<<30 || participants>=256 || (lan && !(participants&1u))) return false;
 	const auto teams = battlefields[level].Teams();
 	if (startingTeam>=teams || !setup.Valid(teams) || (alive>>teams) || std::popcount(alive)<2 ||
-		(!lan && participants!=(1u<<startingTeam) && !(debug && !participants))) return false;
+		(!lan && participants && participants!=(1u<<startingTeam))) return false;
 	unsigned used = 0;
 	for (unsigned i=0;i<teams;++i)
 	{
@@ -32,7 +32,7 @@ bool SaveInfo::Valid(bool sandbox) const
 
 bool SaveInfo::Allows(const MatchSetup& lobby, unsigned players) const
 {
-	if (!Valid(false) || !lobby.Valid(battlefields[level].Teams()) ||
+	if (!Valid() || !lobby.Valid(battlefields[level].Teams()) ||
 		lobby.Active(players)!=alive || lobby.plastik!=setup.plastik || lobby.energy!=setup.energy) return false;
 	for (unsigned side=0;side<battlefields[level].Teams();++side)
 		if (lobby.starts[side]!=pads[side] || Alive(side)==(lobby.bots[side]==MatchSetup::closed)) return false;
@@ -49,11 +49,11 @@ std::string SaveInfo::Description() const
 	return caption;
 }
 
-SaveSlot::SaveSlot(bool sandbox) : debug(sandbox)
+SaveSlot::SaveSlot()
 {
 	if (char* root = SDL_GetPrefPath("PlastikArmy","Conquest"))
 	{
-		path = std::string(root)+(debug ? "debug.sav" : "quick.sav");
+		path = std::string(root)+"quick.sav";
 		SDL_free(root);
 		Inspect();
 	}
@@ -61,7 +61,7 @@ SaveSlot::SaveSlot(bool sandbox) : debug(sandbox)
 
 using File = std::unique_ptr<std::FILE,int (*)(std::FILE*)>;
 
-static bool Open(const std::string& path, bool debug, Checkpoint& save, bool headerOnly)
+static bool Open(const std::string& path, Checkpoint& save, bool headerOnly)
 {
 	File file(std::fopen(path.c_str(),"rb"),std::fclose);
 	auto& h = save.info;
@@ -70,7 +70,7 @@ static bool Open(const std::string& path, bool debug, Checkpoint& save, bool hea
 	{
 		if (h.magic!=0x53514150) return false;
 		save.legacy = std::make_shared<Journal>();
-		if (!Journal::Read(path,debug,*save.legacy,headerOnly)) return false;
+		if (!Journal::Read(path,*save.legacy,headerOnly)) return false;
 		const auto& old = save.legacy->info;
 		h = {};
 		h.level = old.level;
@@ -78,11 +78,11 @@ static bool Open(const std::string& path, bool debug, Checkpoint& save, bool hea
 		h.startingTeam = old.startingTeam;
 		h.seed = old.seed;
 		h.tick = old.tick;
-		h.debug = old.debug;
+		h.legacyDebug = old.debug;
 		h.setup = old.setup;
 		return true;
 	}
-	if (!h.Valid(debug) || std::fseek(file.get(),0,SEEK_END)!=0 ||
+	if (!h.Valid() || std::fseek(file.get(),0,SEEK_END)!=0 ||
 		std::ftell(file.get())!=long(sizeof h+h.size)) return false;
 	if (headerOnly) return true;
 	save.packed.resize(h.size);
@@ -94,14 +94,24 @@ std::string SaveSlot::FileName(unsigned slot) const
 {
 	if (slot>=count || path.empty()) return {};
 	if (!slot) return path;
-	const auto name = (debug ? "debug-" : "mission-")+std::to_string(slot)+".pasav";
+	const auto name = "mission-"+std::to_string(slot)+".pasav";
 	return (std::filesystem::path(path).parent_path()/name).string();
+}
+
+// Earlier solo builds used a second set of filenames. Read them only
+// when the shared slot is empty. All writes use the canonical name.
+std::string SaveSlot::ReadPath(unsigned slot) const
+{
+	const auto name = FileName(slot);
+	if (name.empty() || access(name.c_str(),F_OK)==0) return name;
+	const auto old = slot ? "debug-"+std::to_string(slot)+".pasav" : "debug.sav";
+	return (std::filesystem::path(path).parent_path()/old).string();
 }
 
 std::optional<Checkpoint> SaveSlot::Get(unsigned slot, bool headerOnly) const
 {
 	Checkpoint data;
-	if (!Open(FileName(slot),debug,data,headerOnly)) return {};
+	if (!Open(ReadPath(slot),data,headerOnly)) return {};
 	return data;
 }
 
@@ -122,7 +132,7 @@ bool SaveSlot::Write(Game& game, unsigned slot)
 {
 	const auto name = FileName(slot);
 	if (name.empty() || game.multiplayer.Client() || !game.multiplayer.started ||
-		game.restoring || game.mission.Finished() || game.DebugAllowed()!=debug) return false;
+		game.restoring || game.mission.Finished()) return false;
 	Checkpoint data;
 	if (!data.Capture(game)) return false;
 	// A failed or interrupted write must leave the previous slot usable.
@@ -149,7 +159,7 @@ bool GameSession::HostCheckpoint(unsigned index)
 {
 	if (multiplayer.Client() || launch || (!multiplayer.Online() && page!=Page::Network)) return false;
 	auto data = save.Get(index);
-	if (!data || data->legacy || data->info.debug)
+	if (!data || data->legacy)
 	{
 		error = data && data->legacy ? "Load in solo and save again first" : "No compatible save";
 		return false;
@@ -240,6 +250,7 @@ bool Game::Load(unsigned index)
 
 void Game::Grant(unsigned side, bool energy)
 {
+	if (!DebugAllowed()) return;
 	auto& army = mission.armies[side];
 	(energy ? army.energy : army.plastik) += 500;
 	mission.Notify(energy ? "Team supplied   /   +500 energy" : "Team supplied   /   +500 PLASTIK");
@@ -252,7 +263,7 @@ bool Game::Restore()
 	session.save.pending.reset();
 	const auto& h = data.info;
 	saveNotice = "Save does not match this build";
-	if (unsigned(DebugAllowed())!=h.debug || unsigned(session.level)!=h.level || multiplayer.seed!=h.seed)
+	if (unsigned(session.level)!=h.level || multiplayer.seed!=h.seed)
 		return false;
 	if (!multiplayer.Online() && !data.legacy)
 	{

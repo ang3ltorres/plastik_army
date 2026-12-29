@@ -30,9 +30,16 @@ static void WriteBattle()
 	ledger.Check(m);
 	assert(!m.Strategic() && !m.Finished());
 	game.Submit({Action::Mark,1,-1,{},-24,18});
+	// Solo tools change the shared world. LAN retains the bank but always
+	// resumes in real time with no debug commands.
+	assert(game.DebugAllowed());
+	game.Grant(0,false);
+	game.debug.speed = 6;
+	game.SwitchTeam(unsigned(m.armies.size()));
+	assert(m.Observing());
 	assert(game.Save(1));
 	const auto data = s.save.Get(1);
-	assert(data && !data->info.lan && data->info.size>28512 && data->info.alive==223);
+	assert(data && data->info.plastik[0]==m.armies[0].plastik && !data->info.lan && data->info.size>28512 && data->info.alive==223);
 	std::printf("Solo snapshot at %d, %u compressed bytes\n",m.ticks,data->info.size);
 }
 
@@ -43,6 +50,7 @@ static void ResumeSolo()
 	Game game(s);
 	assert(game.Start(s.multiplayer.seed) && game.Restore());
 	auto& m = game.mission;
+	assert(game.DebugAllowed());
 	assert(m.phase==Mission::Phase::Paused && m.pilots.size()==1 && m.Side()==7);
 	assert(m.ticks==soloTick+2*saveAfter);
 	assert(m.Strategic() && m.Human(7) && !m.Human(0));
@@ -152,6 +160,7 @@ static void Play(unsigned count, bool again, unsigned port)
 	while (lan.loading) { assert(game.PollLoading()); SDL_Delay(5); }
 	auto& m = game.mission;
 	assert(!s.save.pending && m.ticks==start && m.phase==Mission::Phase::Live);
+	assert(!game.DebugAllowed() && game.GameSpeed()==1 && game.debug.speed==DebugMenu::normal);
 	assert(m.participants==(1u<<count)-1 && m.pilots.size()==8);
 	// The original commander's mark follows the army, even on a new host.
 	assert(m.armies[0].marker==m.map.yard.Surface({-24,0,18}));

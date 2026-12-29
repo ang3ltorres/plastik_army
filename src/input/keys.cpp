@@ -26,6 +26,9 @@ bool Game::MissionKey(SDL_Scancode code, SDL_Keymod mods)
 		if (!m.Strategic()) { m.Notify("Tab to command, then F6"); return true; }
 		minimap.dragging = false;
 		debug.open = !debug.open;
+		touch.order = touch.queue = touch.squads = false;
+		groundOrder = Action::Move;
+		targetingCall = -1;
 		wallStart.reset();
 		rotation = 0;
 		placement.reset();

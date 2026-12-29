@@ -132,7 +132,7 @@ static_assert(sizeof(LegacyHeader)==1252);
 
 using File = std::unique_ptr<std::FILE,int (*)(std::FILE*)>;
 
-static bool ReadHeader(const File& file, bool debug, Header& h, unsigned* hash = nullptr)
+static bool ReadHeader(const File& file, Header& h, unsigned* hash = nullptr)
 {
 	if (!file || std::fseek(file.get(),0,SEEK_END)!=0) return false;
 	const auto size = std::ftell(file.get());
@@ -166,7 +166,7 @@ static bool ReadHeader(const File& file, bool debug, Header& h, unsigned* hash =
 	}
 	const auto& field = battlefields[h.level];
 	const auto& settings = h.setup;
-	return h.debug==unsigned(debug) &&
+	return h.debug<=1 &&
 		settings.Valid(field.padCount) && h.startingTeam<field.Teams() && h.difficulty<std::size(difficulties) &&
 		h.speed<std::size(DebugMenu::rates) && h.minimap<=1 &&
 		h.count<=maxEvents && h.sites<=WallGrid::maxWidth*WallGrid::maxWidth &&
@@ -177,12 +177,12 @@ static bool ReadHeader(const File& file, bool debug, Header& h, unsigned* hash =
 		std::size_t(size)==(legacy ? sizeof(LegacyHeader) : sizeof(Header))+sizeof(SoloEvent)*h.count+sizeof(unsigned)*h.sites;
 }
 
-bool Journal::Read(const std::string& path, bool debug, Journal& data, bool headerOnly)
+bool Journal::Read(const std::string& path, Journal& data, bool headerOnly)
 {
 	auto& h = data.info;
 	File file(std::fopen(path.c_str(),"rb"),std::fclose);
 	unsigned hash{};
-	if (!ReadHeader(file,debug,h,&hash)) return false;
+	if (!ReadHeader(file,h,&hash)) return false;
 	if (headerOnly) return true;
 	data.events.resize(h.count);
 	data.factories.resize(h.sites);
@@ -196,7 +196,7 @@ bool Journal::Read(const std::string& path, bool debug, Journal& data, bool head
 	unsigned previous = 0;
 	for (const auto& event : data.events)
 	{
-		if (event.tick<previous || event.tick>h.tick || !event.Valid(debug)) return false;
+		if (event.tick<previous || event.tick>h.tick || !event.Valid(h.debug!=0)) return false;
 		previous = event.tick;
 	}
 	return true;

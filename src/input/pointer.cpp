@@ -147,6 +147,12 @@ void CommandPointer::Handle() const
 	if (CameraGesture(!soldier && !spectator)) return;
 
 	g.mouse = Right() ? g.strategy.rightStart : cursor;
+	if (Left() && pressed && g.DebugAllowed() && cursor.y<57 &&
+		cursor.x>=g.Width()-DebugMenu::HeaderWidth(g.Width()))
+	{
+		g.MissionKey(SDL_SCANCODE_F6,SDL_KMOD_NONE);
+		return;
+	}
 	if (FinishLine()) return;
 	if (g.debug.open)
 	{

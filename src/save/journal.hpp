@@ -60,5 +60,5 @@ struct Journal
 	std::vector<unsigned> factories;
 
 	bool Replay(Game& game) const;
-	static bool Read(const std::string& path, bool debug, Journal& out, bool headerOnly);
+	static bool Read(const std::string& path, Journal& out, bool headerOnly);
 };

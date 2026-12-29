@@ -633,9 +633,8 @@ struct Mission
 	std::vector<std::unique_ptr<Player>> pilots;
 	unsigned localSlot{}, participants = 1;
 	Player& Local() const { return *pilots[localSlot]; }
-	bool debugMode{};
 	MatchSetup setup;
-	bool Observing() const { return debugMode && !participants; }
+	bool Observing() const { return pilots.size()==1 && !participants; }
 	void ConfigureTeams(Team startingTeam = Team::Green);
 	Role PlayerRole(unsigned slot) const;
 	void AssignSoldiers(bool opening = false);

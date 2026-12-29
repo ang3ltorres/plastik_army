@@ -27,6 +27,7 @@ void CommandHud::DrawTray()
 		std::snprintf(buf,sizeof buf,"%s   /   %s   /   %d PLASTIK   %d energy",teamNames[debug.side],name,
 			mission.armies[debug.side].plastik,mission.armies[debug.side].energy);
 		Title(mid,545,buf,hudTeams[debug.side]);
+		if (platform::mobile) return; // Touch actions fill the second row.
 		if (reason) Text(mid,579,reason,amber);
 		else if (debug.Building())
 			Text(mid,579,debug.Card().type==Structure::Wall ? "Drag in any direction   /   Start on a wall to extend" :

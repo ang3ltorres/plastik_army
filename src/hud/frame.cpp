@@ -27,7 +27,7 @@ void HudFrame::DrawHeader()
 	}
 	else
 	{
-		const float cap = std::min(150.f,width*.155f);
+		const float cap = DebugMenu::HeaderWidth(width);
 		skin.Panel(scale,{0,0,width,57});
 		Title(mid,9,buf,paper);
 		for (unsigned i=0;i<mission.armies.size();++i)
@@ -65,7 +65,7 @@ void HudFrame::DrawHeader()
 		if (mission.Observing())
 		{
 			Text(cap/2,4,"All AI",gold);
-			Text(cap/2,27,"F6 Debug");
+			Text(cap/2,27,"Spectator");
 		}
 		else
 		{
@@ -76,14 +76,15 @@ void HudFrame::DrawHeader()
 			std::snprintf(buf,sizeof buf,"%d",army.energy);
 			label.draw(renderer,buf,{41,27},energyColor);
 		}
-		const auto* mode = mission.Observing() ? "Spectator" : game.DebugAllowed() ? "F6 Debug" : "Command";
+		if (game.DebugAllowed()) skin.Plate(scale,{width-cap+2,2,cap-4,53},debug.open);
+		const auto* mode = debug.open ? "Close debug" : platform::mobile ? "Debug" : "F6 Debug";
 		const auto* seat = localRole==Role::Commander ? "Commander" : localRole==Role::Soldier ? "Soldier" : teamNames[mission.Side()];
-		Fitted(width-cap/2,3,cap-10,game.multiplayer.Online() ? seat : mode,mission.Observing() ? paper : hudTeams[mission.Side()]);
+		Fitted(width-cap/2,3,cap-10,game.multiplayer.Online() ? seat : mode,debug.open ? HudSkin::ink : mission.Observing() ? paper : hudTeams[mission.Side()]);
 		const auto* knockout = army.kills==1 ? "KO" : "KOs";
 		if (mission.Observing()) std::snprintf(buf,sizeof buf,"%s",DebugMenu::rates[debug.speed].label);
 		else if (game.DebugAllowed()) std::snprintf(buf,sizeof buf,"%d/%d   /   %s",army.strength,Mission::teamSize,DebugMenu::rates[debug.speed].label);
 		else std::snprintf(buf,sizeof buf,"%d/%d    %d %s",army.strength,Mission::teamSize,army.kills,knockout);
-		Fitted(width-cap/2,27,cap-10,buf,paper);
+		Fitted(width-cap/2,27,cap-10,buf,debug.open ? HudSkin::ink : paper);
 	}
 }
 
@@ -109,7 +110,7 @@ void HudFrame::DrawNotices()
 	if ((mission.Observing() || army.eliminated) && !debug.open && mission.phase==Phase::Live)
 	{
 		skin.Panel(scale,{0,536,debug.open ? width : tray,104});
-		Title(tray/2,548,mission.Observing() ? (mission.armies.size()>4 ?
+		Title(tray/2,548,mission.Observing() ? (platform::mobile ? "Debug   /   Pick a color and take command" : mission.armies.size()>4 ?
 			"F1 - F4  first four   /   Shift + F1 - F4  next four" : "AI controls all teams   /   F keys to join") : "HQ destroyed   /   Spectating",gold);
 		Text(tray/2,596,platform::mobile ? "Drag to pan    /    Pinch to zoom" : "Right drag to pan   /   Middle drag to orbit   /   Wheel to zoom");
 	}

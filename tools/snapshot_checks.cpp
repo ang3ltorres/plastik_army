@@ -12,7 +12,7 @@
 // commands or physics state from the process that wrote the file.
 void CheckSnapshot()
 {
-	GameSession session({},true,true);
+	GameSession session({},true);
 	session.level = Battlefield::Doubles;
 	session.difficulty = Difficulty::Hard;
 	session.setup.plastik = 5200;
@@ -33,7 +33,7 @@ void CheckSnapshot()
 	const auto before = Multiplayer::Checksum(*battle);
 	Checkpoint file;
 	assert(file.Capture(*battle) && file.Verified() && file.info.size<file.info.rawSize);
-	assert(file.info.tick==12000 && file.info.Valid(true) && !file.info.Valid(false));
+	assert(file.info.tick==12000 && file.info.Valid() && !file.info.legacyDebug && !file.info.participants);
 	battle.reset();
 
 	const auto resume = [&] {
@@ -107,7 +107,9 @@ static void ExerciseBrowser(GameSession& session)
 		Game game(session);
 		assert(game.Start(733));
 		auto& m = game.mission;
-		assert(m.Side()==7 && m.armies.size()==8);
+		assert(m.Side()==7 && m.armies.size()==8 && game.DebugAllowed());
+		game.Grant(7,false);
+		game.debug.speed = 5;
 		const auto play = [&](const SDL_Event& event) { assert(game.MissionEvent(event)); };
 		game.MissionStep(1.f/60);
 		game.OpenPause();
@@ -142,6 +144,7 @@ static void ExerciseBrowser(GameSession& session)
 		Game game(session);
 		assert(game.Start(session.multiplayer.seed) && game.Restore());
 		assert(game.pauseOpen && game.mission.ticks==2 && game.mission.Side()==7);
+		assert(game.GameSpeed()==3 && game.DebugAllowed());
 	}
 	session.ResetLobby();
 	session.Show(GameSession::Page::Main);
@@ -180,12 +183,16 @@ void CheckSaveMenu()
 		ExerciseBrowser(session);
 	}
 	{
-		GameSession session({},true,true);
-		assert(session.save.debug && !session.save.Get(5));
+		GameSession session({},true);
+		const auto slot = std::filesystem::path(session.save.FileName(5));
+		const auto old = slot.parent_path()/"debug-5.pasav";
+		assert(session.save.Get(5) && slot.filename()=="mission-5.pasav");
+		std::filesystem::rename(slot,old);
 		session.Show(GameSession::Page::Network);
-		assert(!session.save.debug && session.save.Get(5));
+		assert(session.save.Get(5) && session.save.ReadPath(5)==old);
+		std::filesystem::copy_file(old,slot);
 		session.Show(GameSession::Page::Main);
-		assert(session.save.debug && !session.save.Get(5));
+		assert(session.save.Get(5) && session.save.ReadPath(5)==slot);
 	}
 	std::filesystem::remove_all(folder);
 	std::puts("Save picker, slot 5, overwrites, rehosting and all eight solo choices passed");

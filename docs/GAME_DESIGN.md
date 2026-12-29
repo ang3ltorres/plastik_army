@@ -61,7 +61,7 @@ The radius is measured horizontally. Vehicle crews share the vehicle's sight. On
 
 Order a squad onto dark ground to scout it. Once you lose sight of a moving target your troops continue to the last destination. They need fresh contact to track it again. A new building needs sight of its center and corners. A paid project stays yours when the scout leaves.
 
-When a truck is selected, hollow pins on the minimap mark last-known sources beyond current sight. Gold marks PLASTIK and cyan marks energy. Right-click to investigate. A rival may have collected it in the meantime. Enemy HQs become shortcuts after discovery. Elimination is public. Defeated spectators and **F5** in solo debug mode can see the battlefield.
+When a truck is selected, hollow pins on the minimap mark last-known sources beyond current sight. Gold marks PLASTIK and cyan marks energy. Right-click to investigate. A rival may have collected it in the meantime. Enemy HQs become shortcuts after discovery. Elimination is public. Defeated spectators and **F5** in solo can see the battlefield.
 
 ## Strategy controls
 
@@ -75,8 +75,8 @@ Click an idle Grunt, Sarge or Scorch with their usual weapon to see them acknowl
 | Middle + right drag | Turn and travel at the same time |
 | Home, Space, M | Reset view, frame the selection, view map center |
 | Top team panels | Click to visit a known base or its ruins. Right-click to attack a visible HQ or move to its known position |
-| F2 or click an attack report | Visit one front. Tap F2 repeatedly to cycle through recent hits. Use F7 in debug mode. Return with Tab first if driving or fighting |
-| F4 | Toggle minimap. Click or drag to look, wheel to zoom, right-click to order |
+| F7 solo, F2 LAN or click an attack report | Visit one front. Tap repeatedly to cycle through recent hits. Return with Tab first if driving or fighting |
+| F8 solo, F4 LAN | Toggle minimap. Click or drag to look, wheel to zoom, right-click to order |
 | Left click or drag, Shift | Pick a unit or building. Shift-click toggles individual units or factories |
 | Ctrl + click, Ctrl + Shift + click | Select matching infantry roles, vehicles or factories on screen. Hold Shift to add to the current squad or factory selection |
 | Ctrl + N, V or Y | Select all completed barracks, garages or airfields respectively, including distant bases. Add Shift to combine lines |
@@ -104,7 +104,7 @@ Click an idle Grunt, Sarge or Scorch with their usual weapon to see them acknowl
 | F9, F10 | Quick save as a solo player or LAN host. F10 quick loads in solo. |
 | S, L in the Esc menu | Pick a save slot or load a mission. A host can save while the LAN game runs. |
 | F11 | Toggle fullscreen |
-| Esc, F5 | Esc opens or closes the menu. F5 resets from solo pause. LAN keeps running. Choose Disconnect to leave |
+| Esc | Esc opens or closes the menu. LAN keeps running. Choose Disconnect to leave |
 
 Sarge on a human team waits for your orders. Other infantry engage visible enemies on their own. Sarge returns 30 seconds after death if the home HQ is standing. If his usual spot is blocked, he uses a clear HQ exit or waits until one opens. A team can field **128 units** including queued units and a reserved slot for Sarge. An order or a control group can select up to **64 units**. When Q or a unit type key matches more, press the same key again for the rest. Shift-click preserves the other selected units when the squad is full.
 
@@ -118,7 +118,7 @@ For example, save your two starting soldiers as squad 3 with **Ctrl+3**. A tank 
 
 ### Attack reports
 
-The top row shows up to four fights. Click a location to jump straight there with your selection intact. **NW**, **E**, **Mid** and the other sectors refer to the fixed minimap even when the camera turns. **F2** visits urgent reports first. Tap again within 2.5 seconds to visit another front.
+The top row shows up to four fights. Click a location to jump straight there with your selection intact. **NW**, **E**, **Mid** and the other sectors refer to the fixed minimap even when the camera turns. Use **F7** in solo or **F2** on LAN to visit urgent reports first. Tap again within 2.5 seconds to visit another front.
 
 Minimap flashes last eight seconds after the last hit. You can recall reports for 45 seconds. Hits within 24 metres share one report. Damage to HQ, other structures, builders and trucks takes priority over ordinary squad combat. A squad fighting in view gets a minimap flash and no extra banner. Losing sight of the fight reveals nothing about the enemy.
 
@@ -150,7 +150,7 @@ Use **Multiplayer → Host saved game** for either a regular solo save or a LAN 
 
 **Resume game** closes the roster. Only the host needs the file. Former players release their units before the new roster takes over. Commanders start above their bases. Soldier seats take available infantry in order. Extra soldiers can use the strategic camera while waiting for new units. Resuming never grants free reinforcements. A LAN file can also continue in singleplayer with AI taking the other armies.
 
-During LAN play only the host can save. The battle continues while the menu is open. To load or change players, return to the lobby and host the desired save. Normal and `--debug` profiles are separate. Only regular saves are available on LAN. Use a matching game build and assets. Old local journals can be opened in singleplayer and saved again for multiplayer.
+During LAN play only the host can save. The battle continues while the menu is open. To load or change players, return to the lobby and host the desired save. Solo and LAN use the same slots and snapshot format, including worlds edited in solo. Use a matching game build and assets. Old local journals can be opened in singleplayer and saved again for multiplayer.
 
 ## Field kits
 
@@ -414,7 +414,7 @@ On every difficulty, a commander can prioritize building a field clinic after a 
 
 ### Debug menu
 
-Launch solo with `--debug`. **F1–F4** select the four lobby rows in order. **F5** returns all teams to AI control. Losing your HQ also switches to observation while the fight continues. Press a surviving team's key to take over. These shortcuts work during possession. Switching releases your unit and returns to command view. In debug mode **F7** locates an attack, **F8** toggles the map and **F5** also selects observation during pause.
+Solo always includes the debug panel. Tap **Debug** in the top-right of command view, pick a color and use **Take command** or **All AI**. **F1–F4** select the four lobby rows in order. **F5** returns all teams to AI control. Losing your HQ also switches to observation while the fight continues. Press a surviving team's key to take over. These shortcuts work during possession. Switching releases your unit and returns to command view. In solo **F7** locates an attack, **F8** toggles the map and **F5** also selects observation during pause.
 
 Press **F6** in command view. Choose a team, then **Troops**, **Fleet** or **Buildings**. Click a card and then click the map as often as needed. The two **+500** buttons add PLASTIK or energy to the selected team. Unit slots still apply and Sarge remains unique. Right click, Esc or F6 closes the menu.
 
