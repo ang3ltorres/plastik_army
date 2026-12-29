@@ -18,8 +18,8 @@ def positive(value):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("sim", "draw", "play", "startup"),
-                        help="fixed ticks, frozen simulation, one tick per frame, or first-use timings")
+    parser.add_argument("mode", choices=("sim", "draw", "play", "startup", "textures"),
+                        help="fixed ticks, frozen simulation, one tick per frame, first-use timings, or map texture sharing")
     parser.add_argument("scenes", nargs="+", choices=(*scenes, "all"))
     parser.add_argument("-n", "--count", type=positive, help="ticks or frames per scene")
     parser.add_argument("--width", type=positive, default=1920)
@@ -42,8 +42,10 @@ def main():
             parser.error("choose the Android --abi to install or pass --installed")
     elif args.abi or args.installed:
         parser.error("--abi and --installed require --android")
-    if args.mode == "startup" and (args.count or args.orbit):
-        parser.error("startup uses a fixed sequence without --count or --orbit")
+    if args.mode in ("startup", "textures") and (args.count or args.orbit):
+        parser.error(f"{args.mode} uses a fixed sequence without --count or --orbit")
+    if args.mode == "textures" and args.scenes != ["base"]:
+        parser.error("textures measures the selected map at load time, use textures base --map NAME")
     if max(args.width, args.height) > 16384:
         parser.error("resolution exceeds 16384 pixels")
     if args.mode != "sim" and (args.count or 0) > 10000:

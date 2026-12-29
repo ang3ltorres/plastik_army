@@ -482,6 +482,17 @@ static void Measure(int argc, char** argv)
 	if (argc>=9 && std::string_view(argv[8])=="hose") session.level = Battlefield::Hose;
 	if (argc>=9 && std::string_view(argv[8])=="range") session.level = Battlefield::Range;
 	if (argc>=9 && std::string_view(argv[8])=="doubles") session.level = Battlefield::Doubles;
+	if (std::string_view(argv[1])=="textures")
+	{
+		Prepare(session);
+		simplegl::Renderer3D scene(session.renderer);
+		const auto batch = scene.cache_textures();
+		Map world(scene,session.assets,session.level,seed,session.LobbySettings());
+		Report("textures %s  %zu uploads  %zu reused  %zu RGBA bytes saved before mipmaps\n",
+			battlefields[unsigned(session.level)].asset,batch.uploads(),batch.reused(),batch.bytes_saved());
+		if (glGetError()!=GL_NO_ERROR) throw std::runtime_error("GL error during texture upload");
+		return;
+	}
 	if (std::string_view(argv[1])=="startup")
 	{
 		Startup(session,loadStart,seed,argv[2]);

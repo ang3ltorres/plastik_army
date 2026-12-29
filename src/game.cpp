@@ -29,9 +29,17 @@ GameSession::GameSession(const MultiplayerOptions& options, bool muted, bool san
 	SDL_SetWindowRelativeMouseMode(window,false);
 }
 
+// Scope the image cache to loading a battlefield. Meshes keep the shared
+// GPU textures, while the compressed lookup keys can go before play starts.
+static Map LoadBattlefield(simplegl::Renderer3D& scene, const GameSession& host)
+{
+	const auto textures = scene.cache_textures();
+	return Map(scene,host.assets,host.level,host.multiplayer.seed,host.LobbySettings());
+}
+
 Game::Game(GameSession& host) :
 	session(host), multiplayer(host.multiplayer), renderer(host.renderer), scene(renderer),
-	map(scene,host.assets,host.level,multiplayer.seed,host.LobbySettings()),
+	map(LoadBattlefield(scene,host)),
 	minimap(renderer,scene,map.yard),
 	mission(map,multiplayer.Online() ? Multiplayer::capacity : 1,host.LobbySettings(),multiplayer.connected,host.startingTeam,host.save.Snapshot()),
 	label(host.label), hud_font(host.heading), small{host.assets.fonts,16}, window(host.window)
