@@ -96,12 +96,15 @@ static Vec3 DepotPad(const Map& map, unsigned side)
 }
 
 Mission::Mission(Map& world, unsigned count, const MatchSetup& settings, unsigned players, Team start) :
-	map(world), participants(players), setup(settings), tracks(map.navigation), routePreview(map.navigation)
+	map(world), drops(std::max(4u,map.yard.rules.padCount)), armies(map.starts.size()), vision(armies.size()),
+	roster(armies.size()*teamSize), participants(players), setup(settings), tracks(map.navigation),
+	routePreview(map.navigation), commanders(armies.size())
 {
 	PrepareRoads();
-	for (auto team : default_teams)
+	for (unsigned side=0;side<armies.size();++side)
 	{
-		auto& army = armies[unsigned(team)];
+		const auto team = Team(side);
+		auto& army = armies[side];
 		const bool human = count==1 ? team==start : (players&setup.Slots(unsigned(team)))!=0;
 		if (!human && setup.bots[unsigned(team)]==MatchSetup::closed)
 		{
@@ -113,11 +116,12 @@ Mission::Mission(Map& world, unsigned count, const MatchSetup& settings, unsigne
 		army.energy = setup.energy<0 ? map.yard.rules.energy : setup.energy;
 		Construct(unsigned(team),Structure::Depot,DepotPad(map,unsigned(team)));
 	}
-	for (auto team : default_teams) if (!armies[unsigned(team)].eliminated) Construct(unsigned(team),Structure::HQ,map.Headquarters(team));
+	for (unsigned side=0;side<armies.size();++side)
+		if (!armies[side].eliminated) Construct(side,Structure::HQ,map.Headquarters(Team(side)));
 	RefreshRoutes();
 	for (unsigned slot=0;slot<count;++slot)
 	{
-		pilots.push_back(std::make_unique<Player>(map.physics,Team(slot%4)));
+		pilots.push_back(std::make_unique<Player>(map.physics,Team(setup.teams[slot])));
 		pilots.back()->character.set_external_position({0,-120,0});
 	}
 	for (unsigned i = 0; i < roster.size(); ++i)
@@ -159,7 +163,11 @@ Mission::Mission(Map& world, unsigned count, const MatchSetup& settings, unsigne
 	}
 	ConfigureTeams(start);
 	AssignSoldiers(true);
-	for (auto& sight : vision) sight.Initialize(int(map.yard.extent));
+	for (auto& sight : vision)
+	{
+		sight.bases.resize(armies.size());
+		sight.Initialize(int(map.yard.extent));
+	}
 	UpdateVision();
 	noticeTime = 0;
 }
@@ -1524,7 +1532,7 @@ void Mission::Tick(float dt)
 		else if (const auto* spec = Defense(building.type); spec && ticks>=building.nextShot &&
 			(ticks+int(building.body))%spec->interval==0) Defend(building);
 	}
-	for (unsigned side = 0; side < 4; ++side)
+	for (unsigned side = 0; side < armies.size(); ++side)
 	{
 		auto& force = armies[side];
 		if (force.eliminated) continue;
@@ -1564,7 +1572,7 @@ void Mission::Tick(float dt)
 	if (!projects.empty()) Work();
 	Fuses();
 	if (ticks%12==0) RecruitDrivers();
-	std::array<UnitRates,4> rates;
+	PerArmy<UnitRates> rates;
 	for (unsigned side=0;side<armies.size();++side) rates[side] = armies[side].supplies.Rates(ticks);
 	for (auto& pilot : pilots) if (pilot->controlled>=0)
 	{

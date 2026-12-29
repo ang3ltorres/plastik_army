@@ -23,7 +23,7 @@ struct DebugMenu
 		{Structure::Door,"Door"}, {Structure::Radar,"Radar"}, {Structure::WirePost,"Wire post"}
 	};
 	static constexpr const char* tabs[]{"Troops","Fleet","Buildings"};
-	static constexpr float left = 16, width = 276, teamWidth = width/4, tabWidth = width/3;
+	static constexpr float left = 16, width = 276, tabWidth = width/3;
 	struct Rate { double factor; const char* label; };
 	static constexpr Rate rates[]{
 		{.2,"0.2x"},{.5,"0.5x"},{1,"1.0x"},{1.5,"1.5x"},{2,"2.0x"},{3,"3.0x"},{5,"5.0x"}
@@ -36,6 +36,7 @@ struct DebugMenu
 		return {left+cell*float(i)+1,501,cell-2,27};
 	}
 
+	static float TeamWidth(std::size_t count) { return width/float(count); }
 	bool open{};
 	Tab tab{};
 	unsigned side{}, index{};

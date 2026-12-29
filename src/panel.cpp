@@ -1034,7 +1034,7 @@ void Game::DrawPanel(const DrawContext& context)
 		}
 		const bool optic = UsingOptic();
 		const auto& matrix = context.view_projection.values;
-		for (unsigned i = 0; i < 4; ++i)
+		for (unsigned i = 0; i < m.armies.size(); ++i)
 		{
 			if (m.armies[i].eliminated || optic || (player.buttons&Player::Aim)) continue;
 			const auto point = map.Headquarters(Team(i))+Vec3{0,8,0};
@@ -1295,7 +1295,7 @@ void Game::DrawPanel(const DrawContext& context)
 				std::snprintf(buf,sizeof buf,"HQ Level %d",hq.level);
 				fitted(x,26,box.width-8,buf,paper);
 			}
-			else text(x,26,"Active",paper);
+			else fitted(x,26,box.width-8,"Active",paper);
 			continue;
 		}
 		const float hp = float(base.health)/float(base.MaxHealth());
@@ -1345,7 +1345,8 @@ void Game::DrawPanel(const DrawContext& context)
 	if ((m.Observing() || army.eliminated) && !debug.open && m.phase==Phase::Live)
 	{
 		skin.Panel(s,{0,536,debug.open ? width : tray,104});
-		title(tray/2,548,m.Observing() ? "AI controls all teams   /   F1 - F4 to join" : "HQ destroyed   /   Spectating",gold);
+		title(tray/2,548,m.Observing() ? (m.armies.size()>4 ?
+			"F1 - F4  first four   /   Shift + F1 - F4  next four" : "AI controls all teams   /   F keys to join") : "HQ destroyed   /   Spectating",gold);
 		text(tray/2,596,"Right drag to pan   /   Middle drag to orbit   /   Wheel to zoom");
 	}
 	if (DebugAllowed() && debug.open && m.phase==Phase::Live)
@@ -1354,11 +1355,12 @@ void Game::DrawPanel(const DrawContext& context)
 		constexpr Color idle{61,65,47}, active{90,102,49};
 		skin.Panel(s,{left,104,span,426});
 		title(center,108,teams[debug.side],colors[debug.side]);
-		for (unsigned side=0;side<4;++side)
+		const auto teamWidth = DebugMenu::TeamWidth(m.armies.size());
+		for (unsigned side=0;side<m.armies.size();++side)
 		{
-			const float x = left+4+DebugMenu::teamWidth*float(side);
-			rect(x,143,DebugMenu::teamWidth-8,22,m.armies[side].eliminated ? Color{55,56,56} : colors[side]);
-			if (side==debug.side) rect(x,168,DebugMenu::teamWidth-8,3,paper);
+			const float x = left+4+teamWidth*float(side);
+			rect(x,143,teamWidth-8,22,m.armies[side].eliminated ? Color{55,56,56} : colors[side]);
+			if (side==debug.side) rect(x,168,teamWidth-8,3,paper);
 		}
 		for (unsigned i=0;i<std::size(DebugMenu::tabs);++i)
 		{

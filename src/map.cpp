@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstdint>
 #include <random>
+#include <numeric>
 #include <stdexcept>
 #include <utility>
 
@@ -43,26 +44,36 @@ static simplegl::MeshData make_unit_cube()
 	return cube;
 }
 
+// Shuffle once, then swap each reserved pad into its army's slot. Every
+// map uses the same pad indices for the preview, AI, saves and simulation.
+void Map::ChooseStarts(unsigned seed, const MatchSetup& setup)
+{
+	std::mt19937 random(seed);
+	starts.resize(yard.rules.padCount);
+	std::iota(starts.begin(),starts.end(),0u);
+	std::shuffle(starts.begin(),starts.end(),random);
+	for (unsigned i=0;i<starts.size();++i)
+		if (setup.starts[i]!=MatchSetup::random)
+			std::swap(starts[i],*std::ranges::find(starts,setup.starts[i]));
+}
+
 Map::Map(simplegl::Renderer3D& renderer, const AssetPaths& assets, Battlefield level, unsigned seed, const MatchSetup& setup) :
 	ordnance(renderer,assets.models),
 	yard(renderer, simplegl::load_gltf_scene((assets.maps+battlefields[unsigned(level)].asset+".glb").c_str(),
 		{.load_normals=true,.load_textures=true}),level),
-	// Allow simultaneous ten-part ragdolls for all four armies plus buildings.
-	physics(8192u, yard.field.mesh()),
+	// Allow simultaneous ten-part ragdolls for all armies plus buildings.
+	physics(yard.rules.padCount>4 ? 16384u : 8192u, yard.field.mesh()),
 	navigation(yard.field, {-yard.extent,0,-yard.extent},int(yard.extent)+1,int(yard.extent)+1,2.f),
 	cube(renderer.create_mesh(make_unit_cube())),
 	soldier(renderer,assets.models),
 	tank(renderer, (assets.models + "tank.glb").c_str(),VehicleKind::Tank)
 {
-	if (level==Battlefield::Hill)
-		for (unsigned i=0;i<yard.homes.size();++i) yard.homes[i] = Front(Inward(i))*-130;
+	if (!setup.Valid(yard.rules.padCount)) throw std::runtime_error("Invalid map setup");
 	SetUniforms(setup.colors);
-	// Shuffle once, then swap fixed pads into place. Remaining starts are
-	// still random and no two armies can ever use the same pad.
-	std::shuffle(starts.begin(),starts.end(),std::mt19937(seed));
-	for (unsigned i=0;i<starts.size();++i)
-		if (setup.starts[i]!=MatchSetup::random)
-			std::swap(starts[i],*std::ranges::find(starts,setup.starts[i]));
+	ChooseStarts(seed,setup);
+	if (yard.rules.halfWidth<yard.rules.extent)
+		for (int i=0;i<navigation.width*navigation.height;++i)
+			if (!yard.Contains(navigation.Position(i),1)) navigation.blocked[unsigned(i)] = 1;
 	yard.LoadResources(renderer,assets,level);
 	yard.AddColliders(physics);
 	for (unsigned i=0;i<blobs.size();++i)

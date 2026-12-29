@@ -41,7 +41,7 @@ static BootCamp::Tip FactoryTip(const Game& game, BootCamp::Step step, const Pro
 		(game.ChartVisible() && game.minimap.Contains(center)) || game.GroupAt(center))
 	{
 		if (site.type==Facility::HQ)
-			return {step,"Return to base","Click your team on the top bar.",Game::HQBox(side,game.Width())};
+			return {step,"Return to base","Click your team on the top bar.",game.HQBox(side,game.Width())};
 		if (!game.ChartVisible()) return {step,"Find your barracks","Right drag to pan. Wheel to zoom."};
 		const auto p = game.minimap.Plot(site.point);
 		return {step,"Find your barracks","Click the mark on the minimap.",{p.x-11,p.y-11,22,22}};

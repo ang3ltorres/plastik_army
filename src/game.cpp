@@ -29,9 +29,9 @@ GameSession::GameSession(const MultiplayerOptions& options, bool muted, bool san
 
 Game::Game(GameSession& host) :
 	session(host), multiplayer(host.multiplayer), renderer(host.renderer), scene(renderer),
-	map(scene,host.assets,host.level,multiplayer.seed,host.setup),
+	map(scene,host.assets,host.level,multiplayer.seed,host.LobbySettings()),
 	minimap(renderer,scene,map.yard),
-	mission(map,multiplayer.Online() ? Multiplayer::capacity : 1,host.setup,multiplayer.connected,host.startingTeam),
+	mission(map,multiplayer.Online() ? Multiplayer::capacity : 1,host.LobbySettings(),multiplayer.connected,host.startingTeam),
 	label(host.label), hud_font(host.heading), small{host.assets.fonts,15,1,{},{}}, window(host.window)
 {
 	BakeConstructionIcons();

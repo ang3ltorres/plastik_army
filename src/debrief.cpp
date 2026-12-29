@@ -139,16 +139,19 @@ void Debrief::Draw(Game& game) const
 	{
 		const auto& army = m.armies[i];
 		const auto c = hudTeams[i];
-		const float y = 142+33*float(i);
+		const bool compact = m.armies.size()>4;
+		const float row = compact ? 20.f : 33.f;
+		const auto& face = compact ? small : label;
+		const float y = 142+row*float(i);
 		const bool mine = !m.Observing() && i==m.Side();
-		rect(-351,y,702,30,mine ? Color{49,70,75} : tile);
-		if (mine) rect(-351,y,4,30,gold);
-		text(label,x[0],y+4,teamNames[i],c);
-		text(small,x[1],y+6,army.eliminated ? Clock(lostAt[i]) : "Held",army.eliminated ? muted : c);
+		rect(-351,y,702,row-2,mine ? Color{49,70,75} : tile);
+		if (mine) rect(-351,y,4,row-2,gold);
+		text(face,x[0],y+(compact ? 0 : 4),teamNames[i],c);
+		text(small,x[1],y+(compact ? 0 : 6),army.eliminated ? Clock(lostAt[i]) : "Held",army.eliminated ? muted : c);
 		const std::array values{army.trained,army.kills,army.delivered,army.deliveredEnergy,army.recycled,army.supplies.collected};
-		for (unsigned k=0;k<values.size();++k) text(label,x[2+k],y+4,std::to_string(values[k]),paper);
+		for (unsigned k=0;k<values.size();++k) text(face,x[2+k],y+(compact ? 0 : 4),std::to_string(values[k]),paper);
 	}
-	text(small,0,276,"HQ shows time of loss   /   Resources delivered to depots   /   Recycled from wreckage",muted);
+	if (m.armies.size()<8) text(small,0,276,"HQ shows time of loss   /   Resources delivered to depots   /   Recycled from wreckage",muted);
 
 	static constexpr const char* plots[]{"1   Army size","2   PLASTIK bank","3   Energy bank"};
 	const auto first = game.multiplayer.Client() ? "Enter   /   Disconnect" :
@@ -207,7 +210,7 @@ void Debrief::Draw(Game& game) const
 		{
 			const bool out = lostAt[side] && sample.tick>=lostAt[side];
 			const auto amount = out ? "Out" : std::to_string(sample.values[metric][side]);
-			text(small,-111+float(side)*118,487,std::string(teamNames[side])+"   "+amount,hudTeams[side]);
+			text(small,-111+float(side%4)*118,487+18*float(side/4),std::string(teamNames[side])+"   "+amount,hudTeams[side]);
 		}
 	}
 }

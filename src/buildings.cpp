@@ -58,6 +58,10 @@ const char* Mission::FootprintError(int side, Vec3 point, Structure type,
 		if (terrainCells[cell] ||
 			std::abs(map.yard.Surface(at).y-p.y)>.85f) return "Terrain is too steep or blocked";
 	}
+	// A raised railway leaves a road under the deck, but no room for a factory.
+	for (const auto& box : map.yard.overhead)
+		if (std::abs(p.x-box.center.x)<radius+box.half.x && std::abs(p.z-box.center.z)<radius+box.half.z)
+			return "Not enough overhead clearance";
 	for (const auto& resource : map.yard.resources)
 	{
 		const auto& box = resource.shape;

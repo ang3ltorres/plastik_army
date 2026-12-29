@@ -1,5 +1,6 @@
 #pragma once
 
+#include "setup.hpp"
 #include <array>
 #include <vector>
 
@@ -15,12 +16,12 @@ struct Debrief
 	struct Sample
 	{
 		int tick;
-		std::array<std::array<int,4>,3> values;
+		std::array<PerArmy<int>,3> values;
 		bool operator==(const Sample&) const = default;
 	};
 	std::vector<Sample> samples;
 	int interval = 300; // Start at one sample per five seconds.
-	std::array<int,4> lostAt{};
+	PerArmy<int> lostAt{};
 	Metric metric = Strength;
 	int inspected = -1;
 	bool finalized{};

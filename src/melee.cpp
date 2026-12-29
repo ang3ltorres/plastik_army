@@ -153,7 +153,7 @@ static SquadMember::BreachPlan FindOpening(Mission& m, const SquadMember& member
 void Mission::AdvanceSwings()
 {
 	blows.clear();
-	if (!swinging[0] && !swinging[1] && !swinging[2] && !swinging[3]) return;
+	if (std::ranges::none_of(swinging,[](UnitMask mask) { return bool(mask); })) return;
 	Targets targets;
 	for (unsigned side=0;side<swinging.size();++side)
 		for (auto active=swinging[side];active;active.DropFirst())

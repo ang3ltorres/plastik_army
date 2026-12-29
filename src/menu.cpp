@@ -58,6 +58,7 @@ void GameSession::Show(Page next)
 {
 	if (page==Page::Join) SDL_StopTextInput(window);
 	if (next!=Page::Briefing) previews = {};
+	mapPicker = -1;
 	page = next;
 	choice = 0;
 	colorPicker = -1;
@@ -137,11 +138,24 @@ static_assert(std::size(armyPaints)==MatchSetup::paletteSize);
 // Reading order of the original nine lamps. Black is the empty socket.
 static constexpr unsigned lampsOrder[]{4,5,6,0,7,2,8,1,3};
 
+void GameSession::SelectMap(Battlefield field)
+{
+	level = field;
+	if (unsigned(startingTeam)>=battlefields[unsigned(level)].Teams()) startingTeam = Team::Green;
+	mapPicker = -1;
+	error.clear();
+}
+
+static simplegl::Rect MapCard(unsigned i)
+{
+	return {-446+224.f*float(i%4),58+166.f*float(i/4),218,159};
+}
+
 void GameSession::StartMatch()
 {
 	if (multiplayer.Client()) return;
 	if (!multiplayer.Online()) setup.teams[0] = unsigned(startingTeam);
-	if (std::popcount(setup.Active(multiplayer.connected))<2)
+	if (std::popcount(LobbySettings().Active(multiplayer.connected))<2)
 	{
 		error = "Enable an opponent first";
 		return;
@@ -154,7 +168,19 @@ static unsigned Cycle(unsigned value, int step, unsigned count)
 	return (value+(step>0 ? 1 : count-1))%count;
 }
 
-static void Assign(std::array<unsigned,4>& list, unsigned side, unsigned value, bool shared = false)
+// Keep every army visible, including the eight sockets on Doubles.
+// Use the same row spacing for mouse hits and the painted plates.
+struct LobbyRows
+{
+	explicit LobbyRows(unsigned count) :
+		army(count>4 ? 224.f/float(count) : 48.f),
+		heading(count>4 ? 319.f : 303.f),
+		seats(count>4 ? 350.f : 342.f),
+		player(count>4 ? 40.f : 42.f) {}
+	float army, heading, seats, player;
+};
+
+static void Assign(PerArmy<unsigned>& list, unsigned side, unsigned value, bool shared = false)
 {
 	if (!shared)
 		for (auto& entry : list)
@@ -168,6 +194,20 @@ void GameSession::SetupClick(float x, float y, int step)
 	error.clear();
 	const auto online = multiplayer.Online();
 	const auto players = multiplayer.connected;
+	const auto& field = battlefields[unsigned(level)];
+	const LobbyRows rows(field.Teams());
+	const auto settings = LobbySettings();
+	if (mapPicker>=0)
+	{
+		if (step<0 || y>=559) mapPicker = -1;
+		else for (unsigned i=0;i<std::size(battlefields);++i)
+		{
+			const auto card = MapCard(i);
+			if (x>=card.x && x<card.x+card.width && y>=card.y && y<card.y+card.height)
+				SelectMap(Battlefield(i));
+		}
+		return;
+	}
 	if (colorPicker>=0)
 	{
 		if (x>=-195 && x<195 && y>=200 && y<452)
@@ -181,7 +221,7 @@ void GameSession::SetupClick(float x, float y, int step)
 	if (x>=-446 && x< -176)
 	{
 		if (y>=63 && y<316)
-			level = Battlefield(Cycle(unsigned(level),x< -311 ? -1 : 1,std::size(battlefields)));
+			SelectMap(Battlefield(Cycle(unsigned(level),x< -311 ? -1 : 1,std::size(battlefields))));
 		if (y>=332 && y<477)
 		{
 			const unsigned row = unsigned((y-332)/49);
@@ -201,16 +241,20 @@ void GameSession::SetupClick(float x, float y, int step)
 		}
 		if (y>=480 && y<517) setup.energy = setup.plastik = -1;
 	}
-	if (x>=-150 && x<448 && y>=90 && y<282)
+	if (x>=-150 && x<448 && y>=90 && y<90+rows.army*float(field.Teams()))
 	{
-		const auto side = unsigned((y-90)/48);
+		const auto side = unsigned((y-90)/rows.army);
+		if (side>=field.Teams()) return;
 		if (x<29) colorPicker = int(side);
 		else if (x<194)
 		{
-			const auto pad = Cycle(setup.starts[side],step,5);
+			const unsigned current = settings.starts[side]==MatchSetup::random ? field.padCount : settings.starts[side];
+			const auto next = Cycle(current,step,field.padCount+1);
+			const auto pad = next==field.padCount ? MatchSetup::random : next;
+			setup.starts = settings.starts;
 			Assign(setup.starts,side,pad,pad==MatchSetup::random);
 		}
-		else if (online ? !(players&setup.Slots(side)) : side!=unsigned(startingTeam))
+		else if (online ? !(players&settings.Slots(side)) : side!=unsigned(startingTeam))
 		{
 			auto& bot = setup.bots[side];
 			if (x>=377 || bot==MatchSetup::closed)
@@ -218,11 +262,11 @@ void GameSession::SetupClick(float x, float y, int step)
 			else bot = Cycle(bot==MatchSetup::preset ? unsigned(difficulty) : bot,step,5);
 		}
 	}
-	if (x>=-150 && x<448 && y>=342 && y<510)
+	if (x>=-150 && x<448 && y>=rows.seats && y<rows.seats+4*rows.player)
 	{
 		if (!online)
 		{
-			if (y<391) startingTeam = Team(unsigned((x+150)/150));
+			if (y<391) startingTeam = Team(unsigned((x+150)*float(field.Teams())/600));
 			else if (y>=412 && y<461)
 			{
 				difficulty = Difficulty(unsigned((x+150)/120));
@@ -230,26 +274,30 @@ void GameSession::SetupClick(float x, float y, int step)
 			}
 			return;
 		}
-		const unsigned seat = unsigned((y-342)/42)+(x>=150 ? 4 : 0);
+		const unsigned seat = unsigned((y-rows.seats)/rows.player)+(x>=150 ? 4 : 0);
 		if (!(players&(1u<<seat))) return;
-		auto& team = setup.teams[seat];
+		const auto team = settings.teams[seat];
 		if (x-(seat>=4 ? 300 : 0)< -7)
 		{
-			const auto next = Cycle(team,step,4);
-			const auto current = setup.Leader(next,players);
+			const auto next = Cycle(team,step,field.Teams());
+			const auto current = settings.Leader(next,players);
 			setup.commanders[next] = current<8 ? current : seat;
-			team = next;
+			setup.teams[seat] = next;
 		}
 		else
 		{
 			// A role click promotes one soldier and demotes the old leader
 			// in the same snapshot. A lone player always gets both controls.
-			const auto others = (setup.Slots(team)&players)&~(1u<<seat);
-			if (others) setup.commanders[team] = setup.Leader(team,players)==seat ?
+			const auto others = (settings.Slots(team)&players)&~(1u<<seat);
+			if (others) setup.commanders[team] = settings.Leader(team,players)==seat ?
 				unsigned(std::countr_zero(others)) : seat;
 		}
 	}
-	if (x>=112 && x<448 && y>=567 && y<619) StartMatch();
+	if (y>=567 && y<619)
+	{
+		if (x>=-265 && x<100) mapPicker = int(level);
+		if (x>=112 && x<448) StartMatch();
+	}
 }
 
 // Mouse and keyboard change the same lobby settings. Clients only observe.
@@ -277,6 +325,18 @@ bool GameSession::MenuEvent(const SDL_Event& event)
 	if (event.type==SDL_EVENT_KEY_DOWN && !event.key.repeat)
 	{
 		const auto code = event.key.scancode;
+		if (mapPicker>=0 && code!=SDL_SCANCODE_F11)
+		{
+			constexpr int count = int(std::size(battlefields));
+			if (code==SDL_SCANCODE_ESCAPE) mapPicker = -1;
+			else if (code==SDL_SCANCODE_RETURN || code==SDL_SCANCODE_KP_ENTER) SelectMap(Battlefield(mapPicker));
+			else if (code==SDL_SCANCODE_LEFT) mapPicker = (mapPicker+count-1)%count;
+			else if (code==SDL_SCANCODE_RIGHT) mapPicker = (mapPicker+1)%count;
+			else if (code==SDL_SCANCODE_DOWN) mapPicker = mapPicker+4<count ? mapPicker+4 : mapPicker%4;
+			else if (code==SDL_SCANCODE_UP)
+				mapPicker = mapPicker>=4 ? mapPicker-4 : mapPicker+4*((count-mapPicker-1)/4);
+			return true;
+		}
 		if (code==SDL_SCANCODE_ESCAPE && colorPicker>=0) { colorPicker = -1; return true; }
 		if (code==SDL_SCANCODE_ESCAPE) return back();
 		if (solo && code==SDL_SCANCODE_F10) { LoadCheckpoint(); return true; }
@@ -296,12 +356,13 @@ bool GameSession::MenuEvent(const SDL_Event& event)
 		if (multiplayer.Client() || launch || colorPicker>=0) return true;
 		error.clear();
 		if (solo && code==SDL_SCANCODE_F12) training = !training;
-		if (solo && code>=SDL_SCANCODE_1 && code<=SDL_SCANCODE_4)
+		if (code==SDL_SCANCODE_M) mapPicker = int(level);
+		if (solo && code>=SDL_SCANCODE_1 && unsigned(code-SDL_SCANCODE_1)<battlefields[unsigned(level)].Teams())
 			startingTeam = Team(code-SDL_SCANCODE_1);
 		if (code==SDL_SCANCODE_UP || code==SDL_SCANCODE_DOWN)
 		{
 			const auto n = unsigned(std::size(battlefields));
-			level = Battlefield((unsigned(level)+(code==SDL_SCANCODE_DOWN ? 1 : n-1))%n);
+			SelectMap(Battlefield((unsigned(level)+(code==SDL_SCANCODE_DOWN ? 1 : n-1))%n));
 		}
 		if (code==SDL_SCANCODE_LEFT || code==SDL_SCANCODE_RIGHT)
 		{
@@ -340,7 +401,7 @@ bool GameSession::MenuEvent(const SDL_Event& event)
 			choice = row;
 			return Choose();
 		}
-		if (colorPicker<0 && y>=567 && y<619 && x>=-446 && x< -275) return back();
+		if (mapPicker<0 && colorPicker<0 && y>=567 && y<619 && x>=-446 && x< -275) return back();
 		SetupClick(x,y,event.button.button==SDL_BUTTON_LEFT ? 1 : -1);
 	}
 	return true;
@@ -372,7 +433,7 @@ void GameSession::DrawMenu(std::optional<unsigned> loaded)
 	const bool briefing = page==Page::Briefing && !loaded;
 	if (briefing)
 		for (unsigned i=0;i<previews.size();++i)
-			if (!previews[i])
+			if (!previews[i] && (mapPicker>=0 || i==unsigned(level)))
 				previews[i] = renderer.load_texture((assets.maps+battlefields[i].asset+".png").c_str(),
 					simplegl::Filter::linear);
 
@@ -476,7 +537,9 @@ void GameSession::DrawMenu(std::optional<unsigned> loaded)
 	const bool lan = multiplayer.Online();
 	const auto players = multiplayer.connected;
 	const auto& map = battlefields[unsigned(level)];
-	const auto paint = [&](unsigned side) -> const UniformColor& { return armyPaints[setup.colors[side]]; };
+	const LobbyRows rows(map.Teams());
+	const auto settings = LobbySettings();
+	const auto paint = [&](unsigned side) -> const UniformColor& { return armyPaints[settings.colors[side]]; };
 	const auto lamp = [&](float x, float y, float d, Color color) {
 		const simplegl::Rect dst{mid+(x-d/2)*s,top+(y-d/2)*s,d*s,d*s};
 		renderer.draw_region(sockets,{1,1,31,31},dst);
@@ -490,28 +553,42 @@ void GameSession::DrawMenu(std::optional<unsigned> loaded)
 		renderer.end();
 		return;
 	}
+	if (mapPicker>=0)
+	{
+		text(heading,0,14,"Select battlefield",gold);
+		for (unsigned i=0;i<std::size(battlefields);++i)
+		{
+			const auto card = MapCard(i);
+			const auto& f = battlefields[i];
+			const bool focus = int(i)==mapPicker;
+			plate(card.x,card.y,card.width,card.height,focus);
+			const float x = card.x+card.width/2;
+			renderer.draw(previews[i],{mid+(x-52)*s,top+(card.y+6)*s,104*s,104*s});
+			text(label,x,card.y+110,f.title,focus ? ink : gold);
+			text(label,x,card.y+132,std::to_string(f.Teams())+" armies",focus ? ink : paper);
+		}
+		text(label,0,565,battlefields[mapPicker].hint,paper);
+		text(label,0,593,"Arrow keys to browse   /   Enter select   /   Esc back",muted);
+		renderer.end();
+		return;
+	}
 	text(heading,-310,18,lan ? "LAN Conquest" : "Singleplayer",gold);
 	text(label,145,24,lan ? host ? "Host   /   "+HostAddress()+"   /   UDP "+std::to_string(port) :
 		"Joined   /   "+address+"   /   Seat "+std::to_string(slot+1) : "Conquest   /   Destroy every enemy HQ",paper);
 	plate(-447,60,272,257);
 	renderer.draw(previews[unsigned(level)],{mid-418*s,top+64*s,215*s,215*s});
-	// Preview coordinates only. The mission reads the authoritative pads
-	// from the yard at launch, without revealing the shuffled locations.
-	static constexpr simplegl::Vec2 markers[][4]{
-		{{0,70},{0,-70},{-70,0},{70,0}},
-		{{-65,61},{77,-59},{-66,-60},{78,60}},
-		{{-87,88},{87,-88},{-88,-87},{88,87}}
-	};
-	for (unsigned pad=0;pad<4;++pad)
+	// All pads are shown. Random assignments stay hidden until deployment.
+	const float units = 107.5f/float(map.extent);
+	for (unsigned pad=0;pad<map.padCount;++pad)
 	{
-		const auto [dx,dy] = markers[unsigned(level)][pad];
-		const auto x = -311+dx, y = 172+dy;
+		const float x = -311+float(map.pads[pad].x)*units;
+		const float y = 172+float(map.pads[pad].z)*units;
 		Color shade{255,247,215};
-		for (unsigned side=0;side<4;++side)
-			if (setup.starts[side]==pad)
+		for (unsigned side=0;side<map.Teams();++side)
+			if (settings.starts[side]==pad)
 			{
-				const bool human = lan ? (setup.Slots(side)&players)!=0 : side==unsigned(startingTeam);
-				shade = human || setup.bots[side]!=MatchSetup::closed ? paint(side).label : tile;
+				const bool human = lan ? (settings.Slots(side)&players)!=0 : side==unsigned(startingTeam);
+				shade = human || settings.bots[side]!=MatchSetup::closed ? paint(side).label : tile;
 			}
 		box(x-8,y-8,16,16,ink);
 		box(x-6,y-6,12,12,shade);
@@ -520,28 +597,33 @@ void GameSession::DrawMenu(std::optional<unsigned> loaded)
 	text(label,-62,61,"Color",gold);
 	text(label,111,61,"Start",gold);
 	text(label,320,61,"Controller",gold);
-	constexpr const char* cardinal[]{"South","North","West","East","Random"};
-	constexpr const char* corner[]{"SW","NE","NW","SE","Random"};
-	for (unsigned side=0;side<4;++side)
+	if (map.Teams()==2)
 	{
-		const float y = 90+float(side)*48;
+		text(label,148,204,"Two opposing armies",gold);
+		text(label,148,236,lan ? "All eight players can share these two teams" : map.hint,paper);
+	}
+	for (unsigned side=0;side<map.Teams();++side)
+	{
+		const float y = 90+float(side)*rows.army;
+		const float rowHeight = rows.army-(map.Teams()>4 ? 2.f : 5.f);
+		const float labelY = y+rowHeight/2-11;
 		const auto& color = paint(side);
-		const unsigned humans = lan ? unsigned(std::popcount(players&setup.Slots(side))) : unsigned(side==unsigned(startingTeam));
-		plate(-150,y,175,43);
-		lamp(-127,y+21,37,color.model);
-		text(label,-49,y+10,color.name,color.label);
-		plate(30,y,159,43);
-		text(label,110,y+10,(level==Battlefield::Hill ? cardinal : corner)[setup.starts[side]],paper);
-		const unsigned bot = setup.bots[side]==MatchSetup::preset ? unsigned(difficulty) : setup.bots[side];
+		const unsigned humans = lan ? unsigned(std::popcount(players&settings.Slots(side))) : unsigned(side==unsigned(startingTeam));
+		plate(-150,y,175,rowHeight);
+		lamp(-127,y+rowHeight/2,std::min(rowHeight-2,37.f),color.model);
+		text(label,-49,labelY,color.name,color.label);
+		plate(30,y,159,rowHeight);
+		text(label,110,labelY,settings.starts[side]==MatchSetup::random ? "Random" : map.pads[settings.starts[side]].name,paper);
+		const unsigned bot = settings.bots[side]==MatchSetup::preset ? unsigned(difficulty) : settings.bots[side];
 		const bool closed = bot==MatchSetup::closed;
-		plate(194,y,254,43);
+		plate(194,y,254,rowHeight);
 		if (humans)
-			text(label,321,y+10,lan ? std::to_string(humans)+(humans==1 ? " player" : " players") : "You",lime);
+			text(label,321,labelY,lan ? std::to_string(humans)+(humans==1 ? " player" : " players") : "You",lime);
 		else
 		{
-			text(label,285,y+10,closed ? "No army" : std::string("AI   /   ")+difficulties[bot],closed ? muted : paper);
-			box(377,y,4,43,ink);
-			text(label,414,y+10,closed ? "Off" : "On",closed ? muted : lime);
+			text(label,285,labelY,closed ? "No army" : std::string("AI   /   ")+difficulties[bot],closed ? muted : paper);
+			box(377,y,4,rowHeight,ink);
+			text(label,414,labelY,closed ? "Off" : "On",closed ? muted : lime);
 		}
 	}
 	auto setting = [&](float y, std::string value) {
@@ -554,9 +636,9 @@ void GameSession::DrawMenu(std::optional<unsigned> loaded)
 			text(label,-192,y+9,"+",gold);
 		}
 	};
-	setting(332,"Plastik   "+std::to_string(setup.plastik<0 ? map.plastik : setup.plastik));
-	setting(381,"Energy   "+std::to_string(setup.energy<0 ? map.energy : setup.energy));
-	if (lan) setting(430,"Players   "+std::to_string(std::popcount(players))+" / "+std::to_string(setup.limit));
+	setting(332,"Plastik   "+std::to_string(settings.plastik<0 ? map.plastik : settings.plastik));
+	setting(381,"Energy   "+std::to_string(settings.energy<0 ? map.energy : settings.energy));
+	if (lan) setting(430,"Players   "+std::to_string(std::popcount(players))+" / "+std::to_string(settings.limit));
 	else
 	{
 		plate(-446,430,270,43);
@@ -565,13 +647,13 @@ void GameSession::DrawMenu(std::optional<unsigned> loaded)
 	if (host) text(label,-311,488,"Reset resources",gold);
 	if (lan)
 	{
-		text(label,150,303,host ? "Click team or role to reassign" : "Roster   /   Host assigns seats",gold);
-		int vacancies = int(setup.limit)-std::popcount(players);
+		text(label,150,rows.heading,host ? "Click team or role to reassign" : "Roster   /   Host assigns seats",gold);
+		int vacancies = int(settings.limit)-std::popcount(players);
 		for (unsigned i=0;i<8;++i)
 		{
-			const float x = i<4 ? -150.f : 150.f, y = 342+42*float(i%4);
+			const float x = i<4 ? -150.f : 150.f, y = rows.seats+rows.player*float(i%4);
 			const bool taken = players&(1u<<i);
-			const auto side = setup.teams[i];
+			const auto side = settings.teams[i];
 			const auto& color = paint(side);
 			plate(x,y,294,38);
 			if (i==slot) box(x+3,y+5,3,28,lime);
@@ -583,20 +665,21 @@ void GameSession::DrawMenu(std::optional<unsigned> loaded)
 			}
 			text(label,x+96,y+8,color.name,color.label);
 			box(x+143,y+4,2,30,ink);
-			const bool alone = std::has_single_bit(players&setup.Slots(side));
-			const bool lead = setup.Leader(side,players)==i;
+			const bool alone = std::has_single_bit(players&settings.Slots(side));
+			const bool lead = settings.Leader(side,players)==i;
 			text(label,x+220,y+8,alone ? "Both" : lead ? "Commander" : "Soldier",lead ? gold : paper);
 		}
 	}
 	else
 	{
-		text(label,148,304,"Your army",gold);
-		for (unsigned i=0;i<4;++i)
+		text(label,148,rows.heading,"Your army",gold);
+		const auto width = 600.f/float(map.Teams());
+		for (unsigned i=0;i<map.Teams();++i)
 		{
-			const float x = -150+150*float(i);
+			const float x = -150+width*float(i);
 			const bool current = i==unsigned(startingTeam);
-			box(x,342,146,44,current ? paint(i).label : tile);
-			text(label,x+73,352,paint(i).name,current ? ink : paint(i).label);
+			box(x,rows.seats,width-4,44,current ? paint(i).label : tile);
+			text(label,x+width/2-2,rows.seats+10,paint(i).name,current ? ink : paint(i).label);
 		}
 		for (unsigned i=0;i<5;++i)
 		{
@@ -613,6 +696,8 @@ void GameSession::DrawMenu(std::optional<unsigned> loaded)
 	text(label,-360,581,lan ? "Leave" : "Back",paper);
 	if (host)
 	{
+		plate(-265,567,365,51);
+		text(label,-82,581,"M   /   Choose map",gold);
 		plate(112,567,336,51,true);
 		text(heading,280,575,"Start game",ink);
 	}
@@ -625,7 +710,7 @@ void GameSession::DrawMenu(std::optional<unsigned> loaded)
 		{
 			const float x = -130+130*float(i%3), y = 200+84*float(i/3);
 			const auto& color = armyPaints[lampsOrder[i]];
-			box(x-63,y,126,80,lampsOrder[i]==setup.colors[unsigned(colorPicker)] ? active : tile);
+			box(x-63,y,126,80,lampsOrder[i]==settings.colors[unsigned(colorPicker)] ? active : tile);
 			lamp(x,y+26,46,color.model);
 			text(label,x,y+51,color.name,color.label);
 		}

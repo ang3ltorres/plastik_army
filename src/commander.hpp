@@ -1,6 +1,7 @@
 #pragma once
 
 #include "unit_mask.hpp"
+#include "setup.hpp"
 
 #include <simplegl/math3d.hpp>
 #include <array>
@@ -53,7 +54,7 @@ struct Commander
 	// position. Only an observer can identify the firer and narrow it down.
 	struct Contact
 	{
-		static constexpr int unknown = 4;
+		static constexpr int unknown = maxArmies;
 		simplegl::Vec3 origin{}, impact{};
 		int enemy = -1, hits{}, last{}, seen{}, ready{}, until{}, next{};
 		enum class Source { Infantry, Vehicle, Aircraft, Emplacement };

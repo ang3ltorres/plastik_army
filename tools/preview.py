@@ -5,6 +5,8 @@ import struct
 import sys
 import zlib
 
+from battlefields import by_key
+
 
 def relief(scene):
     data = scene.read_bytes()
@@ -26,10 +28,16 @@ def relief(scene):
             raise ValueError('Expected packed terrain attributes')
         return item.iter_unpack(binary[start:start+a['count']*item.size])
 
-    # Only our playable 100 x 100 tiles. The scenery skirt is asymmetric.
-    bounds = [model['accessors'][p['attributes']['POSITION']] for p in mesh['primitives']]
-    pitch = (max(a['max'][0] for a in bounds)-min(a['min'][0] for a in bounds))/124
-    palette = {'grass': (111, 146, 67), 'road': (201, 162, 92), 'mud': (112, 85, 63)}
+    field = by_key[scene.stem]
+    pitch = 8 if field.key=='range' else 4
+    side = 2*field.extent//pitch
+    palette = {
+        'yard': {'grass': (111,146,67), 'road': (201,162,92), 'mud': (112,85,63)},
+        'attic': {'base': (76,111,42), 'dirt': (157,139,92), 'dirt2': (162,148,101),
+                  'hill': (158,151,131), 'hill2': (111,92,62), 'rock': (120,106,85), 'asphalt': (76,72,76)},
+        'sandbox': {'base': (233,196,124), 'impass': (180,135,84), 'road': (248,220,170)},
+        'kitchen': {'base': (115,112,109), 'bench': (83,127,142)},
+    }
     cells = {}
     for part in mesh['primitives']:
         vertices = list(attribute(part['attributes']['POSITION']))
@@ -37,7 +45,8 @@ def relief(scene):
         material = None
         if 'material' in part:
             name = model['materials'][part['material']]['name']
-            material = palette[name.split('-')[1]]
+            world, surface, *_ = name.split('-')
+            material = palette[world][surface]
         indices = attribute(part['indices'])
         # Each generator emits a pair of triangles per cell. Their winding
         # differs, so take the height of each corner in world coordinates.
@@ -45,8 +54,8 @@ def relief(scene):
             corners = {vertices[i]: colors[i] for i, in pair}
             x = min(v[0] for v in corners)
             z = min(v[2] for v in corners)
-            col, row = round(x/pitch)+50, round(z/pitch)+50
-            if not (0 <= col < 100 and 0 <= row < 100):
+            col, row = round(x/pitch)+side//2, round(z/pitch)+side//2
+            if not (0 <= col < side and 0 <= row < side):
                 continue
             h = {(a-x, b-z): y for a, y, b in corners}
             nw, ne, sw, se = h[0, 0], h[pitch, 0], h[0, pitch], h[pitch, pitch]
@@ -59,14 +68,18 @@ def relief(scene):
                 color = next(iter(corners.values()))[:3]
             if (nw+ne+sw+se)/4 <= water:
                 color, light = (53, 139, 174), 1
+            if field.width and abs(x+pitch/2)>field.width:
+                light *= .26
             cells[col, row] = bytes(min(255, round(channel*light)) for channel in color)
-    return cells
+    if len(cells)!=side*side:
+        raise ValueError(f'Incomplete playable grid in {scene}')
+    return cells,side
 
 
 def preview(source, output):
-    cells = relief(source)
-    rows = [b'\x00'+b''.join(cells[x, y]*2 for x in range(100)) for y in range(100)]
-    image = b''.join(row*2 for row in rows)
+    cells,side = relief(source)
+    samples = [(2*i+1)*side//400 for i in range(200)]
+    image = b''.join(b'\x00'+b''.join(cells[x,y] for x in samples) for y in samples)
 
     def chunk(kind, payload):
         return struct.pack('>I', len(payload)) + kind + payload + struct.pack('>I', zlib.crc32(kind+payload))

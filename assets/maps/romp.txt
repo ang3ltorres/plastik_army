@@ -1,0 +1,18 @@
+# Model X Z yaw kind amount
+dogbowl -130.0 -2.0 3.14159 plastik 5000
+dogbowl 2.0 -134.0 3.14159 plastik 5000
+dogbowl 134.0 -2.0 3.14159 plastik 5000
+dogbowl 2.0 130.0 3.14159 plastik 5000
+sandbucket_down -136.0 -140.0 3.14159 plastik 4000
+sandshovelshort -122.0 -152.0 3.14159 plastik 2000
+sandshovelshort 146.0 -140.0 3.14159 plastik 2000
+sandshovelshort 138.0 124.0 3.14159 plastik 2000
+sandshovelshort -122.0 132.0 3.14159 plastik 2000
+sandbucket_down 128.0 -144.0 3.14159 plastik 4000
+sandbucket_down 120.0 140.0 3.14159 plastik 4000
+sandbucket_down -140.0 140.0 3.14159 plastik 4000
+lamp 4.0 -0.0 0.0 energy 12000
+9volt_standing 90.0 -2.0 0.0 energy 4000
+9volt_standing 2.0 -82.0 0.0 energy 4000
+9volt_standing -86.0 -2.0 0.0 energy 4000
+9volt_standing -2.0 86.0 1.5708 energy 4000

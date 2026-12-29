@@ -188,7 +188,9 @@ static void ReviewRaid(const Mission& m, Commander& bot, unsigned side, const Ar
 static int FlankingRoad(Mission& m, unsigned side, unsigned start, const Commander::Rally& last)
 {
 	const auto home = m.map.Home(side), target = m.map.yard.homes[start];
-	if (last.start!=int(start) || (m.map.starts[side]^1u)!=start || m.vision[side].bases[start].health<=45) return -1;
+	const auto count = m.map.yard.rules.padCount;
+	const auto opposite = count==4 ? m.map.starts[side]^1u : (m.map.starts[side]+count/2)%count;
+	if (last.start!=int(start) || opposite!=start || m.vision[side].bases[start].health<=45) return -1;
 	const auto pass = Access(Team(side));
 	int road = -1, best = 10000;
 	for (unsigned i=0;i<m.armies.size();++i)

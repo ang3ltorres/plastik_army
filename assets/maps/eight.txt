@@ -1,0 +1,21 @@
+# Model X Z yaw kind amount
+sandbucket_down 88.0 148.0 0.0 plastik 4000
+sandbucket_side -104.0 -108.0 0.0 plastik 4000
+walkietalkie 50.0 158.0 0.0 energy 2000
+watch 70.0 -92.0 0.0 energy 800
+walkietalkie -18.0 18.0 1.5708 energy 2000
+walkietalkie 30.0 10.0 -1.5708 energy 2000
+watergun 30.0 -4.000015499999989 3.14159 plastik 6000
+watergun -26.0 32.0 0.0 plastik 6000
+watchdigital -76.0 130.0 3.14159 energy 800
+walkietalkie -82.0 -118.0 0.0 energy 2000
+zorgsit 86.0 -98.0 0.0 plastik 450
+zorgsit -54.0 138.0 0.0 plastik 450
+zorglie -82.0 82.0 0.0 plastik 450
+zorglie -110.0 -26.0 0.0 plastik 450
+zorgsit 90.0 26.0 0.0 plastik 450
+zorgside -150.0 -6.0 0.0 plastik 450
+watergun 186.0 -172.0 0.0 plastik 6000
+watergun -174.0 160.0 0.0 plastik 6000
+flashlight -146.0 194.0 0.0 energy 3000
+flashlight 154.0 -162.0 3.14159 energy 3000

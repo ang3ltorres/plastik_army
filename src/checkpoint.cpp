@@ -5,14 +5,15 @@
 #include <bit>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <memory>
 #include <unistd.h>
 
 using Header = Checkpoint::Header;
 static constexpr unsigned signature = 0x53514150; // PAQS
-static constexpr unsigned format = 5;
+static constexpr unsigned format = 6;
 static constexpr unsigned maxEvents = 1u<<20;
-static_assert(sizeof(Header)==sizeof(MatchSetup)+26*4+sizeof(UnitMask)+8*Mission::teamSize);
+static_assert(sizeof(Header)==sizeof(MatchSetup)+30*4+sizeof(UnitMask)+16*Mission::teamSize);
 static_assert(sizeof(SoloEvent)==44 && sizeof(Command)==sizeof(SandboxEdit));
 
 bool SoloEvent::Valid(bool debug) const
@@ -21,12 +22,12 @@ bool SoloEvent::Valid(bool debug) const
 	if (kind==Selection)
 	{
 		const auto selection = std::bit_cast<SoloSelection>(payload);
-		return selection.side<4 && selection.units.Count()<=Mission::squadLimit;
+		return selection.side<maxArmies && selection.units.Count()<=Mission::squadLimit;
 	}
 	if (!debug || kind!=Edit) return false;
 	const auto edit = std::bit_cast<SandboxEdit>(payload);
-	if (edit.kind==SandboxEdit::Team) return edit.side<=4;
-	if (edit.side>=4 || edit.turns>=4 || edit.drag>1 ||
+	if (edit.kind==SandboxEdit::Team) return edit.side<=maxArmies;
+	if (edit.side>=maxArmies || edit.turns>=4 || edit.drag>1 ||
 		!(std::abs(edit.x)<=Yard::maxExtent && std::abs(edit.z)<=Yard::maxExtent &&
 		  std::abs(edit.startX)<=Yard::maxExtent && std::abs(edit.startZ)<=Yard::maxExtent)) return false;
 	switch (edit.kind)
@@ -85,6 +86,7 @@ void SoloEvent::Apply(Game& game) const
 void Game::ApplyEdit(const SandboxEdit& edit)
 {
 	if (!restoring || !DebugAllowed()) return;
+	if (edit.kind!=SandboxEdit::Team && edit.side>=mission.armies.size()) return;
 	if (edit.kind==SandboxEdit::Team) { SwitchTeam(edit.side); return; }
 	if (edit.kind==SandboxEdit::Grant) { Grant(edit.side,edit.item!=0); return; }
 	// Re-enter the palette's ordinary validation and deployment path.
@@ -106,18 +108,56 @@ void Game::ApplyEdit(const SandboxEdit& edit)
 // Same-build Linux saves use the same padding-free command representation
 // as LAN. The file check catches accidental damage before any input runs.
 // The independent simulation check catches a mismatched world after replay.
-static unsigned FileCheck(Header header, std::span<const SoloEvent> events, std::span<const unsigned> factories)
+static unsigned Hash(std::span<const std::byte> bytes, unsigned sum = 2166136261u)
 {
-	header.check = 0;
-	unsigned sum = 2166136261u;
-	const auto add = [&](auto values) {
-		for (auto byte : std::as_bytes(values)) sum = (sum^unsigned(byte))*16777619u;
-	};
-	add(std::span(&header,1));
-	add(events);
-	add(factories);
+	for (auto byte : bytes) sum = (sum^unsigned(byte))*16777619u;
 	return sum;
 }
+
+static unsigned FileCheck(unsigned sum, std::span<const SoloEvent> events, std::span<const unsigned> factories)
+{
+	return Hash(std::as_bytes(factories),Hash(std::as_bytes(events),sum));
+}
+
+// The original journal ended with four sets of squad bindings and a
+// four-army lobby. Verify its bytes before expanding those arrays.
+struct LegacyHeader
+{
+	std::array<std::byte,offsetof(Header,savedGroups)> common;
+	std::array<unsigned,4> savedGroups;
+	std::array<std::uint16_t,4*Mission::teamSize> groups;
+	std::array<unsigned,4> colors, starts, bots;
+	std::array<unsigned,8> teams;
+	std::array<unsigned,4> commanders;
+	unsigned limit;
+	int plastik, energy;
+
+	void Expand(Header& h) const
+	{
+		std::ranges::copy(common,std::as_writable_bytes(std::span(&h,1)).begin());
+		std::ranges::copy(savedGroups,h.savedGroups.begin());
+		std::ranges::copy(groups,h.groups.begin());
+		auto& setup = h.setup;
+		std::ranges::copy(colors,setup.colors.begin());
+		std::ranges::copy(starts,setup.starts.begin());
+		std::ranges::copy(bots,setup.bots.begin());
+		std::ranges::copy(commanders,setup.commanders.begin());
+		std::ranges::replace(setup.starts,4u,MatchSetup::random);
+		setup.teams = teams;
+		setup.limit = limit;
+		setup.plastik = plastik;
+		setup.energy = energy;
+		// A saved uniform can use any lamp, even on a four-army map.
+		unsigned color = 0;
+		for (unsigned i=4;i<maxArmies;++i)
+		{
+			while (std::ranges::find(colors,color)!=colors.end()) ++color;
+			setup.colors[i] = color++;
+			setup.bots[i] = MatchSetup::closed;
+		}
+	}
+};
+static_assert(sizeof(LegacyHeader)==1252);
 
 static std::string Description(const Header& h)
 {
@@ -139,25 +179,49 @@ SaveSlot::SaveSlot(bool sandbox) : debug(sandbox)
 
 using File = std::unique_ptr<std::FILE,int (*)(std::FILE*)>;
 
-static bool ReadHeader(const File& file, bool debug, Header& h)
+static bool ReadHeader(const File& file, bool debug, Header& h, unsigned* hash = nullptr)
 {
 	if (!file || std::fseek(file.get(),0,SEEK_END)!=0) return false;
 	const auto size = std::ftell(file.get());
-	if (size<long(sizeof(Header)) || std::fseek(file.get(),0,SEEK_SET)!=0 ||
-		std::fread(&h,sizeof h,1,file.get())!=1) return false;
-	// Older journals use the same events. Restore still verifies the
-	// simulated state, which can differ after a death or aircraft order.
-	const bool compatible = h.rules==Multiplayer::protocol ||
-		(Multiplayer::protocol==0x434e5160 && h.rules>=0x434e515d && h.rules<=0x434e515f);
-	return h.magic==signature && h.version==format && compatible && h.debug==unsigned(debug) &&
-		h.setup.Valid() && h.startingTeam<teamNames.size() && h.level<std::size(battlefields) && h.difficulty<std::size(difficulties) &&
+	unsigned prefix[2];
+	if (size<long(sizeof(LegacyHeader)) || std::fseek(file.get(),0,SEEK_SET)!=0 ||
+		std::fread(prefix,sizeof prefix,1,file.get())!=1 || prefix[0]!=signature ||
+		std::fseek(file.get(),0,SEEK_SET)!=0) return false;
+	const bool legacy = prefix[1]==5;
+	if (legacy)
+	{
+		LegacyHeader old;
+		if (std::fread(&old,sizeof old,1,file.get())!=1) return false;
+		old.Expand(h);
+		if (h.rules<0x434e515d || h.rules>0x434e5160 || h.level>unsigned(Battlefield::Range)) return false;
+		if (hash)
+		{
+			std::fill_n(old.common.begin()+offsetof(Header,check),sizeof(unsigned),std::byte{});
+			*hash = Hash(std::as_bytes(std::span(&old,1)));
+		}
+	}
+	else
+	{
+		if (prefix[1]!=format || std::fread(&h,sizeof h,1,file.get())!=1 ||
+			h.rules!=Multiplayer::protocol || h.level>=std::size(battlefields)) return false;
+		if (hash)
+		{
+			auto copy = h;
+			copy.check = 0;
+			*hash = Hash(std::as_bytes(std::span(&copy,1)));
+		}
+	}
+	const auto& field = battlefields[h.level];
+	const auto& settings = h.setup;
+	return h.debug==unsigned(debug) &&
+		settings.Valid(field.padCount) && h.startingTeam<field.Teams() && h.difficulty<std::size(difficulties) &&
 		h.speed<std::size(DebugMenu::rates) && h.minimap<=1 &&
 		h.count<=maxEvents && h.sites<=WallGrid::maxWidth*WallGrid::maxWidth &&
 		h.tick<=60*60*60*8 && h.selected.Count()<=Mission::squadLimit &&
 		std::abs(h.x)<=Yard::maxExtent && std::abs(h.z)<=Yard::maxExtent &&
 		std::isfinite(h.yaw) && h.pitch>=StrategyCamera::minPitch && h.pitch<=1.47f &&
 		h.zoom>=1 && h.zoom<=4*Yard::maxExtent &&
-		std::size_t(size)==sizeof(Header)+sizeof(SoloEvent)*h.count+sizeof(unsigned)*h.sites;
+		std::size_t(size)==(legacy ? sizeof(LegacyHeader) : sizeof(Header))+sizeof(SoloEvent)*h.count+sizeof(unsigned)*h.sites;
 }
 
 void SaveSlot::Inspect()
@@ -173,12 +237,13 @@ bool SaveSlot::Read()
 	Checkpoint data;
 	auto& h = data.info;
 	File file(std::fopen(path.c_str(),"rb"),std::fclose);
-	if (!ReadHeader(file,debug,h)) return false;
+	unsigned hash{};
+	if (!ReadHeader(file,debug,h,&hash)) return false;
 	data.events.resize(h.count);
 	data.factories.resize(h.sites);
 	if ((h.count && std::fread(data.events.data(),sizeof(SoloEvent),h.count,file.get())!=h.count) ||
 		(h.sites && std::fread(data.factories.data(),sizeof(unsigned),h.sites,file.get())!=h.sites) ||
-		h.check!=FileCheck(h,data.events,data.factories)) return false;
+		h.check!=FileCheck(hash,data.events,data.factories)) return false;
 	for (const auto mask : h.savedGroups)
 		if (mask & ~numberedGroups) return false;
 	for (const auto mask : h.groups)
@@ -208,7 +273,7 @@ bool SaveSlot::Write(const Game& game)
 	for (unsigned i=0;i<m.roster.size();++i) h.groups[i] = std::uint16_t(m.roster[i].groups);
 	std::vector<unsigned> factories;
 	for (const auto* site : game.factories) factories.push_back(unsigned(site->building));
-	h.check = FileCheck(h,game.journal,factories);
+	h.check = FileCheck(Hash(std::as_bytes(std::span(&h,1))),game.journal,factories);
 
 	// Write beside the old save and replace it only after the complete
 	// file reaches disk. An interrupted save leaves the previous slot intact.
@@ -306,7 +371,7 @@ bool Game::Restore()
 		MissionStep(1.f/60);
 	}
 	restoring = false;
-	if (unsigned(mission.ticks)!=h.tick || cursor!=journal.size() || Multiplayer::Checksum(*this)!=h.state) return false;
+	if (unsigned(mission.ticks)!=h.tick || cursor!=journal.size() || Multiplayer::Checksum(*this,h.rules)!=h.state) return false;
 
 	// UI state is local, never part of the simulated command stream.
 	// Rebind building selections by stable ID after the replay.

@@ -48,7 +48,9 @@ struct GameSession
 	Multiplayer multiplayer;
 	bool mute;
 	MatchSetup setup;
-	int colorPicker = -1;
+	int colorPicker = -1, mapPicker = -1;
+	MatchSetup LobbySettings() const { return setup.ForMap(battlefields[unsigned(level)].padCount); }
+	void SelectMap(Battlefield field);
 	void StartMatch();
 	void SetupClick(float x, float y, int step);
 	simplegl::Texture backdrop, sockets, lamps;
@@ -77,7 +79,7 @@ public:
 	void PauseEvent(const SDL_Event& event);
 	void DrawPause();
 	Debrief debrief;
-	std::array<BootCamp,4> lessons;
+	PerArmy<BootCamp> lessons;
 	void LoadAudio(simplegl::AudioEngine& audio);
 	void ApplyVolume();
 	bool pauseOpen{}, blockFire{}, disconnect{}, exitRequested{};
@@ -144,7 +146,7 @@ public:
 	bool HasGunControl() const;
 	Shot VehicleRay() const;
 	int PickStock(simplegl::Vec2 cursor) const;
-	static simplegl::Rect HQBox(unsigned side, float width);
+	simplegl::Rect HQBox(unsigned side, float width) const;
 	void OrderAt(simplegl::Vec3 point, int focus = -1, int structure = -1, bool fromMap = false);
 	bool ChartVisible() const;
 	void ChartPan(simplegl::Vec2 p);

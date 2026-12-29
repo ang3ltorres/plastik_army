@@ -18,7 +18,7 @@ def link(source):
     includes = next(line.split("=", 1)[1] for line in flags if line.startswith("CXX_INCLUDES"))
     args[args.index("CMakeFiles/plastik_army.dir/src/main.cpp.o")] = str(root / f"tools/{source}.cpp")
     if source == "sim":
-        args[1:1] = [str(root / "tools" / name) for name in ("yard_checks.cpp", "commander_checks.cpp", "vision_checks.cpp", "melee_checks.cpp", "field_checks.cpp")]
+        args[1:1] = [str(root / "tools" / name) for name in ("map_checks.cpp", "yard_checks.cpp", "commander_checks.cpp", "vision_checks.cpp", "melee_checks.cpp", "field_checks.cpp")]
     elif source == "benchmark":
         args.append("-Wl,--wrap=SDL_CreateWindow,--wrap=SDL_GL_SwapWindow")
     args[args.index("-o") + 1] = output
@@ -29,7 +29,7 @@ def link(source):
 if __name__ == "__main__":
     binary = link("sim")
     if sys.argv[1:] == ["all"]:
-        modes = ("fog sight intel blindraid fogcombat fogdraw core starts camera controls debug teams boarding clinic speed lanmotion roles debugbuild colors crew shop manual sights missiles crossfire defenses tower siege arsenal "
+        modes = ("catalog fog sight intel blindraid fogcombat fogdraw core starts camera controls debug teams boarding clinic speed lanmotion roles debugbuild colors crew shop manual sights missiles crossfire defenses tower siege arsenal "
                  "formation traffic workertraffic pedestrians worksites squads drops kits kitsignals kitconvoy runners advance firelane waypoints flightplan ranks armoredcolumn muster producers squadbuttons reinforce alerts signals closein bootcamp debrief savegame colorsave sandboxsave savequeue limits destruction blast demolition full conquest draw hose range gnomes pursuit routes workerlanes workergap unitgaps truckqueue wallslots hairpin junction passing narrowcolumn minimap walls wires melee closecontrols meleesfx meleerigs knifeedge stepin layers pockets cutwire bashgate disengage brawl joins doors grid builders repair autobuild radar tents retreat ammo clearance factories groups exits foundations conservation clumps bounds salvage lines hauling extraction priority topup progression energy melt radio radioai radiobudget machinery passages lane ramps driving contacts depots spill "
                  "salvageai outpost salvagepost sealedstock twocrews recovery rescue blackout selloff damageddepot reserve dualloss lostroute lostconvoy lostcolumn lasttruck convoy breach rearm soldiers specialists scorch workshop dumdum mines traps medic care expansion perimeter flanks towercover wallpatterns encircled diamond blockade breakout shortcut raid repulse breakthrough siegeresponse bombard west east "
                  "ambush relocate ridgeline hulldown convoystray sandbags shelter recall reports overwatch fieldworks garrison interdict march breachhead siegecrew forwardbase scrapbase energybase guncover motors recoil arcs effects audio")

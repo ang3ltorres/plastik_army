@@ -41,6 +41,14 @@ Check the command HUD at 800 × 600, 960 × 640 and 1920 × 1080. Select a bulld
 
 Run `strace -f -e trace=openat -o build/menu-files.log ./build/plastik_army --mute`. Select Singleplayer. Choose a different map, change difficulty, resize the window and leave the menu open. In a second terminal, `grep /assets/ build/menu-files.log` should show only fonts and menu textures until the briefing opens. The briefing adds three 200 × 200 PNGs, about 35 KB together. Choosing a different card reuses them. Start A Hose Too Far. The first map open should be `hose.glb`, exactly once. Pause and select Disconnect. Returning to the briefing reloads the menu art and previews. Select King of the Hill and start to see one `hill.glb` open. Repeat with Test Range and verify one `range.glb` open. For LAN, trace the host and client separately. Both should wait for the host to confirm.
 
+## Multiplayer map catalog
+
+See [Maps](MAPS.md) for the local PC source, scope, adaptations and expected resource totals. Run the muted catalog check in a normal display session or under Xvfb.
+
+    xvfb-run -a python3 tools/check_mission.py catalog
+
+The exercise chooses every field through the picker, edits the last army, takes its captain, checks roads and loading bays for all sides, runs ten seconds of gameplay, recounts both resources and draws a frame. Use tools/check_economy.py with the locally extracted pack for the source comparison. The price audit supplies an airfield for helicopters while checking their Super garage requirement.
+
 ## Test Range and randomized starts
 
 CMake generates `build/assets/maps/range.glb` from `tools/range.py` using Python 3 with no extra packages. To export an editable copy, run `python3 tools/range.py assets/maps/range.glb`. The build uses the generator as its source. Start from Singleplayer or Create LAN game, select Test Range and press Enter. No debug option is required.

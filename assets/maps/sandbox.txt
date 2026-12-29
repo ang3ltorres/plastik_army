@@ -1,0 +1,25 @@
+# Model X Z yaw kind amount
+9volt -62.0 -72.0 0.0 energy 4000
+captdan_lie 148.0 -0.0 0.0 plastik 3000
+captdan_sit -124.0 4.0 0.0 plastik 3000
+megarobo 4.0 -138.0 0.0 plastik 5000
+sandbucket_down 104.0 -100.0 0.0 plastik 4000
+sandbucket_side -128.0 120.0 0.0 plastik 4000
+sandshovelshort -110.0 140.0 3.14159 plastik 2000
+sandshovelshort 114.0 -88.0 0.0 plastik 2000
+9volt_standing 66.0 -74.0 0.0 energy 4000
+solderingiron -182.0 -180.0 0.0 energy 2500
+solderingiron 172.0 178.0 1.5708 energy 2500
+remotecontrol 154.0 -158.0 0.0 energy 2500
+remotecontrol -166.0 182.0 0.0 energy 2500
+zorglie -2.0 -26.0 1.5708 plastik 450
+zorglie -2.0 6.0 0.0 plastik 450
+9volt_standing -58.0 82.0 0.0 energy 4000
+9volt_standing 74.0 58.0 0.0 energy 4000
+zorgside 14.0 -18.0 0.0 plastik 450
+zorgsit -18.0 -2.0 0.0 plastik 450
+zorgsit -14.0 -14.0 1.5708 plastik 450
+zorgside 14.0 2.0 0.0 plastik 450
+megarobo 10.0 144.0 -1.5708 plastik 5000
+watergun -114.0 -112.0 3.14159 plastik 6000
+watergun 112.0 114.0 -1.5708 plastik 6000

@@ -409,11 +409,14 @@ static bool Contains(simplegl::Rect box, Vec2 p)
 	return box.width>0 && p.x>=box.x && p.x<=box.x+box.width && p.y>=box.y && p.y<=box.y+box.height;
 }
 
-simplegl::Rect Game::HQBox(unsigned side, float width)
+simplegl::Rect Game::HQBox(unsigned side, float width) const
 {
-	const float offset = side<2 ? float(side)-2 : float(side)-1;
-	const float span = std::min(width*.12f,120.f);
-	return {width*(.5f+.14f*offset)-span/2,3,span,51};
+	const float half = float(mission.armies.size()/2);
+	const float step = std::min(width*.14f,width*.28f/half);
+	const float offset = float(side)-half+.5f;
+	const float x = width*(float(side)<half ? .43f : .57f)+offset*step;
+	const float span = std::min(step-5,120.f);
+	return {x-span/2,3,span,51};
 }
 
 Vec2 Game::SiteMarker(const Construction& job) const
@@ -576,7 +579,7 @@ void Game::DebugClick(bool pressed, bool right)
 	if (!debug.Contains(mouse)) return;
 	const float x = mouse.x-DebugMenu::left;
 	if (mouse.y>=142 && mouse.y<173)
-		debug.side = unsigned(x/DebugMenu::teamWidth);
+		debug.side = std::min(unsigned(x/DebugMenu::TeamWidth(mission.armies.size())),unsigned(mission.armies.size()-1));
 	else if (mouse.y>=176 && mouse.y<207)
 	{
 		debug.tab = DebugMenu::Tab(unsigned(x/DebugMenu::tabWidth));
@@ -782,7 +785,10 @@ bool Game::MissionEvent(const SDL_Event& event)
 	}
 	if (DebugAllowed() && !m.Finished() && code>=SDL_SCANCODE_F1 && code<=SDL_SCANCODE_F5)
 	{
-		const unsigned side = unsigned(code-SDL_SCANCODE_F1);
+		const bool all = code==SDL_SCANCODE_F5;
+		const unsigned side = all ? unsigned(m.armies.size()) :
+			unsigned(code-SDL_SCANCODE_F1)+(event.key.mod&SDL_KMOD_SHIFT ? 4u : 0u);
+		if (!all && side>=m.armies.size()) return true;
 		RecordEdit({SandboxEdit::Team,side});
 		SwitchTeam(side);
 		return true;

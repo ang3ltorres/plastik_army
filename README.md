@@ -1,6 +1,6 @@
 # Plastik Army
 
-A Linux RTS/FPS prototype set in a miniature backyard. Lead an army in **Conquest** on **King of the Hill**, **A Hose Too Far** or **Test Range**. Jump into a soldier or vehicle while your other orders keep running.
+A Linux RTS/FPS prototype set in a miniature backyard. Lead an army in **Conquest** on [ten multiplayer maps or Test Range](docs/MAPS.md). Jump into a soldier or vehicle while your other orders keep running.
 
 Open the [one-page command card](docs/COMMAND_CARD.html) in a browser to read or print the controls. See the [upgrade and price guide](docs/ECONOMY.md) and [how commanders plan a match](AI.md).
 
@@ -40,13 +40,13 @@ After a match, press **1–3** and hover over the graph to compare army size and
 
 In single player, **F9** saves and **F10** returns to that save. You can also click **Continue** on the home screen. A restored match opens paused. Long battles take time to replay. [Save details](docs/GAME_DESIGN.md#saving-a-mission)
 
-For single-player debugging, launch `./build/plastik_army --debug`. Press **F1–F4** for lobby rows 1–4 (Green, Tan, Blue and Gray by default) or **F5** to let the AI play all active teams. Switch back at any time while the chosen HQ is standing. In debug mode, **F7** cycles through recent attacks and **F8** toggles the minimap. Debug controls are disabled in Multiplayer.
+For single-player debugging, launch `./build/plastik_army --debug`. Press **F1–F4** for lobby rows 1–4 (Green, Tan, Blue and Gray by default), **Shift+F1–F4** for rows 5–8 on larger fields, or **F5** to let the AI play all active teams. Switch back at any time while the chosen HQ is standing. In debug mode, **F7** cycles through recent attacks and **F8** toggles the minimap. Debug controls are disabled in Multiplayer.
 
 Press **F6** in command view and click a speed along the bottom of the panel. **−** and **+** (or **=**) step through 0.2×, 0.5×, 1×, 1.5×, 2×, 3× and 5×, including while possessing a unit. The HUD shows the active speed beside KOs. Each new game starts at 1×. LAN games always run at 1×.
 
 ### Set up a match
 
-Choose **Singleplayer** or **Multiplayer → Create LAN game**. Click either half of the map to cycle through the three battlefields. Pick an army in solo play. Click any army’s lamp for the nine-color selector, click its start for a fixed or random location, and click each AI difficulty or On/Off switch. Right-click cycles backward. Occupied colors and fixed pads swap. The resource controls apply to all active armies. Keep at least two armies in play.
+Choose **Singleplayer** or **Multiplayer → Create LAN game**. Press **M** or click **Choose map** to see all eleven battlefields. Each starts with two, four, six or eight army slots. Pick an army in solo play. Click any army’s lamp for the nine-color selector, click its start for a fixed or random location, and click each AI difficulty or On/Off switch. Right-click cycles backward. Occupied colors and fixed pads swap. The resource controls apply to all active armies. Keep at least two armies in play.
 
 For LAN, the host chooses the player limit and waits in the lobby. Guests choose **Multiplayer → Join LAN game** and enter the host’s IPv4 address. Both use the same UDP port, initially 24680. Use **127.0.0.1** on one PC. The host clicks a connected player’s color to move them between teams and clicks a role to transfer command. **Start game** locks the roster. All peers need this build. Rejoining a live match is disabled.
 
@@ -68,7 +68,7 @@ Hold **Shift** and right-click more points on the battlefield or minimap to queu
 
 Press **Esc** during play to resume, adjust SFX and music, disconnect to the setup or multiplayer menu or exit. LAN matches keep running while this menu is open. Music starts at 0% in every match. Your SFX setting lasts until you quit.
 
-Use **↑ / ↓** to cycle maps and **← / →** for a common difficulty. **1–4** chooses the solo army by row. **Enter** starts the match. The menu loads fonts, artwork and small previews. World loading begins at Start. This version uses a new checkpoint format and cannot resume earlier saves.
+Use **↑ / ↓** to cycle maps and **← / →** for a common difficulty. **1–8** chooses the solo army by row. **Enter** starts the match. The menu loads fonts, artwork and small previews. World loading begins at Start. Older four-army journals are checked against their original simulation checksum.
 
 Test Range is a 992 × 992 m field with four times the playable space. Each corner base sits 16 m above the valley. Press **M** to center the camera. Select HQ and order a bulldozer. Your dump truck is already collecting PLASTIK. Select the dozer with **7**, then press **N** to build barracks.
 

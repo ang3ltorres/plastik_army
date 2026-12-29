@@ -122,9 +122,36 @@ foreach(config IN LISTS CMAKE_CONFIGURATION_TYPES CMAKE_BUILD_TYPE)
 endforeach()
 
 # Only reviewed runtime files belong in the build. Extraction is an offline step.
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+# The menu and terrain baker share one list of maps and starting pads.
+set(catalog "${CMAKE_CURRENT_SOURCE_DIR}/tools/battlefields.py")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${catalog}")
+execute_process(
+    COMMAND "${Python3_EXECUTABLE}" "${catalog}" --list
+    OUTPUT_VARIABLE multiplayer_maps OUTPUT_STRIP_TRAILING_WHITESPACE
+    COMMAND_ERROR_IS_FATAL ANY
+)
+set(map_assets maps/range.txt)
+foreach(field IN LISTS multiplayer_maps)
+    list(APPEND map_assets "maps/${field}.glb" "maps/${field}.txt")
+endforeach()
+add_custom_command(
+    OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/battlefields.hpp"
+    COMMAND Python3::Interpreter "${catalog}" "${CMAKE_CURRENT_BINARY_DIR}/battlefields.hpp"
+    DEPENDS "${catalog}"
+    COMMENT "Preparing battlefield catalog"
+    VERBATIM
+)
+target_sources(plastik_army PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/battlefields.hpp")
+target_include_directories(plastik_army PRIVATE "${CMAKE_CURRENT_BINARY_DIR}")
+
 set(models
     watergun.glb megarobo.glb walkietalkie.glb dogbowl.glb battery.glb
     watch.glb watchdigital.glb gnome.glb lamp.glb
+    9volt.glb 9volt_standing.glb blocko_building1.glb bonetrain.glb captdan_lie.glb captdan_sit.glb
+    chewtoy.glb controller.glb crates_group.glb dogbone.glb drum_group.glb flashlight.glb
+    jerrycans_group.glb measuringcups.glb peacepeachy.glb remotecontrol.glb sandbucket_down.glb
+    sandbucket_side.glb sandshovelshort.glb solderingiron.glb zorglie.glb zorgside.glb zorgsit.glb
     unit_radio.glb unit_paratroop.glb parachute.glb air_support.glb
     unit_grunt.glb unit_grenadier.glb unit_minesweeper.glb unit_bazooka.glb
     unit_machinegunner.glb unit_sniper.glb unit_mortar.glb unit_sarge.glb unit_scorch.glb
@@ -139,7 +166,7 @@ set(game_assets ${models}
     menu/if_background1.tga menu/if_interface_shell.tga menu/if_interfacealpha_shell.tga
     menu/if_interface_game.tga menu/if_interfacealpha_game.tga menu/if_interface_bkgnd.tga menu/if_game_portraits.tga
     menu/if_shell_bootcamp.tga menu/if_shell_multiplayer.tga menu/if_shell_quit.tga menu/if_cursors.tga
-    maps/hill.glb maps/hose.glb maps/hill.txt maps/hose.txt maps/range.txt
+    ${map_assets}
     fonts/army_rust.ttf fonts/comic.ttf
     music/attack.flac sound/sfx_gunshot.wav sound/sfx_019.wav)
 foreach(sound melee_swing melee_thud melee_clack melee_knock
@@ -155,7 +182,6 @@ foreach(variant 01 02 03)
     list(APPEND game_assets "sound/sfx_bullet_impact_${variant}.wav" "sound/sfx_armymen_hurt_${variant}.wav")
 endforeach()
 # The original test field is generated independently of the other maps.
-find_package(Python3 REQUIRED COMPONENTS Interpreter)
 set(runtime_assets "${game_runtime_dir}/assets")
 set(range_asset "${runtime_assets}/maps/range.glb")
 add_custom_command(
@@ -199,13 +225,13 @@ foreach(asset IN LISTS game_assets)
     list(APPEND staged_assets "${destination}")
 endforeach()
 # Tiny relief maps keep the briefing independent of world loading.
-foreach(field hill hose range)
+foreach(field range ${multiplayer_maps})
     set(scene "${runtime_assets}/maps/${field}.glb")
     set(preview "${runtime_assets}/maps/${field}.png")
     add_custom_command(
         OUTPUT "${preview}"
         COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/tools/preview.py" "${scene}" "${preview}"
-        DEPENDS tools/preview.py "${scene}"
+        DEPENDS tools/preview.py "${catalog}" "${scene}"
         COMMENT "Drawing ${field} briefing map"
         VERBATIM
     )

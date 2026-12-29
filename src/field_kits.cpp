@@ -16,6 +16,14 @@ static float Distance2(Vec3 a, Vec3 b)
 void Mission::DropPair(unsigned wave)
 {
 	auto starts = map.yard.homes;
+	// On duels use the two flanks as the other ends of the supply lanes.
+	if (map.yard.rules.Teams()==2)
+	{
+		starts.resize(4);
+		const auto flank = Front(map.Facing(0,1));
+		starts[2] = flank*float(std::min(map.yard.rules.halfWidth,map.yard.rules.extent)-10);
+		starts[3] = starts[2]*-1;
+	}
 	std::ranges::sort(starts,{},[](Vec3 p) { return std::atan2(p.z,p.x); });
 	constexpr float spread[]{.76f, .98f, .54f};
 	for (unsigned i=wave%2;i<starts.size();i+=2)
@@ -152,7 +160,7 @@ void Mission::UpdateDrops()
 			continue;
 		}
 		if (!drop.Available(ticks)) continue;
-		unsigned owner = 4;
+		unsigned owner = maxArmies;
 		drop.contested = false;
 		for (unsigned i=0;i<roster.size();++i)
 		{
@@ -163,7 +171,7 @@ void Mission::UpdateDrops()
 			const auto p = u.Position();
 			if (Distance2(p,drop.point)>FieldDrop::reach*FieldDrop::reach || std::abs(p.y-drop.point.y)>3) continue;
 			if (!map.navigation.ClearSegment(p,drop.point,Access(Team(side)))) continue;
-			if (owner!=4) { drop.contested = true; break; }
+			if (owner!=maxArmies) { drop.contested = true; break; }
 			owner = side;
 		}
 		if (!drop.contested && owner<armies.size()) Claim(drop,owner);

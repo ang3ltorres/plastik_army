@@ -100,7 +100,7 @@ struct LobbyState
 	MatchSetup setup;
 	unsigned level, difficulty, players, launch;
 };
-static_assert(sizeof(LobbyState)==31*4 && std::is_trivially_copyable_v<LobbyState>);
+static_assert(sizeof(LobbyState)==sizeof(MatchSetup)+4*4 && std::is_trivially_copyable_v<LobbyState>);
 
 void Multiplayer::Receive(GameSession& session, const Mission* mission, const Event& event)
 {
@@ -119,8 +119,9 @@ void Multiplayer::Receive(GameSession& session, const Mission* mission, const Ev
 			peer = {true};
 			connected |= 1u<<slot;
 			// Reused seats must not silently take back a promoted player's command.
-			const auto team = session.setup.teams[slot];
-			const auto previous = session.setup.Leader(team,connected & ~(1u<<slot));
+			const auto settings = session.LobbySettings();
+			const auto team = settings.teams[slot];
+			const auto previous = settings.Leader(team,connected & ~(1u<<slot));
 			session.setup.commanders[team] = previous<capacity ? previous : slot;
 			Send(*transport,unsigned(event.peer),Record{0,slot,{Action::Welcome,int(protocol),0,seed}});
 			std::fprintf(stderr,"LAN joined lobby slot %u\n",slot+1);
@@ -161,7 +162,8 @@ void Multiplayer::Receive(GameSession& session, const Mission* mission, const Ev
 	{
 		LobbyState lobby;
 		std::memcpy(&lobby,event.payload.data(),sizeof lobby);
-		if (!welcomed || session.launch || !lobby.setup.Valid() || lobby.level>=std::size(battlefields) ||
+		if (!welcomed || session.launch || lobby.level>=std::size(battlefields) ||
+			!lobby.setup.Valid(battlefields[lobby.level].padCount) ||
 			lobby.difficulty>=std::size(difficulties) || lobby.players>=256 || !(lobby.players&1) ||
 			!(lobby.players&(1u<<session.slot)) || unsigned(std::popcount(lobby.players))>lobby.setup.limit ||
 			lobby.launch>1 || (lobby.launch && std::popcount(lobby.setup.Active(lobby.players))<2))
@@ -228,7 +230,7 @@ void Multiplayer::Publish(const GameSession& session, unsigned cursorTick)
 		if (!peer.active) continue;
 		if (!peer.launched)
 		{
-			Send(*transport,i,LobbyState{session.setup,unsigned(session.level),unsigned(session.difficulty),
+			Send(*transport,i,LobbyState{session.LobbySettings(),unsigned(session.level),unsigned(session.difficulty),
 				connected,unsigned(session.launch)});
 			peer.launched = session.launch;
 			continue;
@@ -258,7 +260,7 @@ void Multiplayer::Publish(const GameSession& session, unsigned cursorTick)
 
 // Check simulation state periodically so incompatible physics builds fail
 // visibly instead of silently playing two different matches.
-unsigned Multiplayer::Checksum(const Game& game)
+unsigned Multiplayer::Checksum(const Game& game, unsigned rules)
 {
 	const auto& m = game.mission;
 	unsigned sum = 2166136261u;
@@ -269,7 +271,18 @@ unsigned Multiplayer::Checksum(const Game& game)
 	const auto mask = [&](UnitMask slots) { for (auto word : slots.words) add(word); };
 	add(m.participants);
 	add(unsigned(m.difficulty));
-	for (auto word : std::bit_cast<std::array<unsigned,27>>(m.setup)) add(word);
+	const auto& settings = m.setup;
+	if (rules<0x434e5161)
+	{
+		// Four-army journal format before the map catalog.
+		for (unsigned i=0;i<4;++i) add(settings.colors[i]);
+		for (unsigned i=0;i<4;++i) add(std::min(settings.starts[i],4u));
+		for (unsigned i=0;i<4;++i) add(settings.bots[i]);
+		for (auto team : settings.teams) add(team);
+		for (unsigned i=0;i<4;++i) add(settings.commanders[i]);
+		add(settings.limit); add(unsigned(settings.plastik)); add(unsigned(settings.energy));
+	}
+	else for (auto word : std::bit_cast<std::array<unsigned,sizeof(MatchSetup)/4>>(settings)) add(word);
 	add(unsigned(game.session.level));
 	for (auto start : game.map.starts) add(start);
 	// Fog is reconstructed during replay, never transmitted per frame.
@@ -318,7 +331,7 @@ unsigned Multiplayer::Checksum(const Game& game)
 		add(unsigned(bot.watch.holdUntil)); add(unsigned(bot.watch.coverUntil));
 		add(bot.watch.flank); add(bot.watch.air);
 		const auto& report = bot.contact;
-		add(unsigned(report.enemy));
+		add(rules<0x434e5161 && report.enemy==Commander::Contact::unknown ? 4u : unsigned(report.enemy));
 		if (report.enemy>=0)
 		{
 			point(report.origin); point(report.impact);
@@ -378,7 +391,7 @@ unsigned Multiplayer::Checksum(const Game& game)
 		point(job.point); add(unsigned(job.progress));
 		add(unsigned(job.missing)); add(unsigned(job.wear));
 	}
-	for (const auto active : m.swinging) mask(active);
+	for (unsigned side=0;side<m.armies.size();++side) mask(m.swinging[side]);
 	for (const auto& unit : m.roster)
 	{
 		add(unit.enlisted);
@@ -458,7 +471,7 @@ unsigned Multiplayer::Checksum(const Game& game)
 		if (b.type==Structure::Depot)
 		{
 			add(unsigned(b.delivered)); add(unsigned(b.deliveredEnergy));
-			for (const auto tick : b.lastDelivery) add(unsigned(tick));
+			for (unsigned side=0;side<m.armies.size();++side) add(unsigned(b.lastDelivery[side]));
 		}
 		if (b.type==Structure::Wall && b.health)
 		{

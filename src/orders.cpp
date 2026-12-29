@@ -16,12 +16,12 @@ bool Command::Valid() const
 	case Action::PrepareCall:
 	case Action::LaunchCall:
 	case Action::CancelCall:
-		return unsigned(arg)<std::size(radioPowers) && unsigned(target)<4*Mission::teamSize;
+		return unsigned(arg)<std::size(radioPowers) && unsigned(target)<maxArmies*Mission::teamSize;
 	case Action::Melt: return arg>=0;
 	case Action::FocusDefense: return arg>=0 && target>=-1;
 	case Action::Plant: return unsigned(arg)<std::size(traps);
 	case Action::AutoRepair: return arg==0 || arg==1;
-	case Action::Escort: return arg>=0 && arg<4*Mission::teamSize;
+	case Action::Escort: return unsigned(arg)<maxArmies*Mission::teamSize;
 	case Action::FactoryMask: return target>=0 && (arg==0 || arg==1) && bool(selection);
 	case Action::TrainEach:
 	case Action::Train:
@@ -38,11 +38,11 @@ bool Command::Valid() const
 	case Action::QueueBuild:
 	case Action::Build: return target>=0 && target<4 && arg>=0 && arg<int(Structure::HQ);
 	case Action::Equip: return arg>=0 && arg<int(std::size(arsenal));
-	case Action::Reinforce: return target!=-1 && unsigned(arg)<4*Mission::teamSize;
+	case Action::Reinforce: return target!=-1 && unsigned(arg)<maxArmies*Mission::teamSize;
 	case Action::AttackRally:
 	case Action::Rally: return target!=-1 && arg>=0 && arg<=int(Facility::HQ);
 	case Action::Signal:
-		return arg>=0 && arg<=int(FieldOrder::Hold) && unsigned(target)<4*Mission::teamSize &&
+		return arg>=0 && arg<=int(FieldOrder::Hold) && unsigned(target)<maxArmies*Mission::teamSize &&
 			selection && selection.Count()<=Mission::squadLimit;
 	case Action::Input: return arg>=0 && arg<1024 && std::abs(z)<=1.5f;
 	default: return action<=Action::Shoot;

@@ -158,12 +158,13 @@ static void teamColors(Game& game)
 	const auto size = game.renderer.framebuffer_size();
 	const float aspect = float(size.width)/float(size.height);
 	std::vector<Color> pixels(std::size_t(size.width)*size.height), reference;
-	// Keep the pose, camera and light fixed across all four armies. Only
+	// Keep the pose, camera and light fixed across all armies. Only
 	// paint should change. A correct silhouette alone can't catch lost decals.
 	enum class Finish { Team, Fixed, Mixed, Fizzo };
 	const auto check = [&](auto draw, Finish finish=Finish::Mixed) {
-		for (Team team : default_teams)
+		for (unsigned index=0;index<game.mission.armies.size();++index)
 		{
+			const auto team = Team(index);
 			game.renderer.begin({0,0,0});
 			draw(team);
 			game.renderer.read_pixels(pixels);
@@ -2408,21 +2409,24 @@ static void PrintArmy(const Mission& m, unsigned side, bool csv, std::vector<Dep
 		lines[0],upgrades[0],lines[1],upgrades[1],lines[2],busy,defenses,trucks,halftracks,robots,scorch,aircraft,walls,doors);
 }
 
+void CheckCatalog(GameSession& session);
+
 int main(int argc, char** argv)
 {
 	Battlefield level = Battlefield::Hill;
 	if (argc>=3 && std::string_view(argv[argc-2])=="--map")
 	{
 		const std::string_view name(argv[argc-1]);
-		if (name=="hose") level = Battlefield::Hose;
-		else if (name=="range") level = Battlefield::Range;
-		else if (name!="hill") return 2;
+		const auto field = std::ranges::find(battlefields,name,&MapInfo::asset);
+		if (field==std::end(battlefields)) return 2;
+		level = Battlefield(field-std::begin(battlefields));
 		argc -= 2;
 	}
 	if (argc>1 && SaveCheck(argv[1])) return 0;
 	GameSession session({},true);
 	session.level = level;
 	const std::string_view scenario = argc>1 ? argv[1] : "core";
+	if (scenario=="catalog") { CheckCatalog(session); return 0; }
 	if (scenario.starts_with("kit") || scenario=="runners" || scenario=="melee" || scenario=="stepin" || scenario=="layers" || scenario=="knifeedge" ||
 		scenario=="pockets" || scenario=="cutwire" || scenario=="bashgate" ||
 		scenario=="closecontrols" || scenario=="meleesfx" || scenario=="disengage" || scenario=="brawl" || scenario=="meleerigs" ||
@@ -2464,9 +2468,10 @@ int main(int argc, char** argv)
 		SDL_Event click{};
 		click.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
 		click.button.button = SDL_BUTTON_LEFT;
-		for (unsigned i : {2u,1u,0u})
+		for (unsigned i=unsigned(std::size(battlefields));i-- > 0;)
 		{
-			assert((session.previews[i].size()==simplegl::Size{200,200}));
+			session.DrawMenu();
+			assert((session.previews[unsigned(session.level)].size()==simplegl::Size{200,200}));
 			click.button.x = float(w)/2-395*scale;
 			click.button.y = float(h)/2-108*scale;
 			assert(session.MenuEvent(click) && unsigned(session.level)==i && !session.launch);

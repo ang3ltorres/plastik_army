@@ -6246,7 +6246,7 @@ static void Starts(Game& game)
 	auto& m = game.mission;
 	auto slots = map.starts;
 	std::ranges::sort(slots);
-	assert((slots==std::array<unsigned,4>{0,1,2,3}));
+	assert((slots==std::vector<unsigned>{0,1,2,3}));
 	constexpr int plastik[]{54600,46600,96600}, energy[]{19200,37200,36000};
 	const Plastik budget(m);
 	assert(budget.Total()==plastik[unsigned(game.session.level)] && budget.Energy()==energy[unsigned(game.session.level)]);

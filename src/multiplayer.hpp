@@ -56,8 +56,8 @@ struct Mission;
 struct Multiplayer
 {
 	static constexpr std::size_t capacity = 8;
-	static constexpr unsigned protocol = 0x434e5160;
-	static unsigned Checksum(const Game& game);
+	static constexpr unsigned protocol = 0x434e5162;
+	static unsigned Checksum(const Game& game, unsigned rules = protocol);
 	using Mode = MultiplayerOptions::Mode;
 	explicit Multiplayer(const MultiplayerOptions& options);
 	bool Online() const { return mode!=Mode::Offline; }

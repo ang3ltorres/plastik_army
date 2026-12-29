@@ -1,6 +1,6 @@
 # Conquest
 
-Two to four armies fight to keep the last HQ standing. Choose King of the Hill, A Hose Too Far or Test Range in the briefing. You can run production, manage supply routes and direct a combined push from the strategy view. Take a unit yourself for a difficult fight. The camera travels directly from your current view to the unit, lifting only to clear terrain. Your other units keep their orders and an exposed base can still fall.
+Two to eight armies fight to keep the last HQ standing. Choose one of the [eleven maps](MAPS.md) in the briefing. Every start gets an army row. You can run production, manage supply routes and direct a combined push from the strategy view. Take a unit yourself for a difficult fight. The camera travels directly from your current view to the unit, lifting only to clear terrain. Your other units keep their orders and an exposed base can still fall.
 
 ## The first match
 
@@ -10,7 +10,7 @@ Two to four armies fight to keep the last HQ standing. Choose King of the Hill, 
 4. Clear a supply route. Press **M** to center the camera. Send a unit ahead to scout. On Hill the four ramps lead to watches you can drain for energy and four garden gnomes that provide cover. On Hose watch the two creek crossings. Infantry can wade through the water. Ground vehicles need a dry route and buildings need dry foundations.
 5. After spotting a rival HQ, select troops and right-click its team on the top bar. Keep a scout nearby to maintain the attack. Cover your heavy weapons, destroy defensive guns and interrupt deliveries. In direct control the compass points to the nearest enemy HQ your army has discovered.
 6. The top bar shows elapsed time and which teams remain. Health bars appear only for damaged units, vehicles and buildings on your team. Your HQ percentage appears on the top bar while it needs repairs. Only your team sees its construction plans, progress bars and truck loads. Scouts can spot enemy construction once work begins. Each team has one 150 HP headquarters. Losing it eliminates that army and spills both bank balances. Keep yours standing and destroy all three enemy HQs to win. Simultaneous destruction of the last HQs is a draw.
-7. A solo match ends when you win or lose. After the battle, compare the four armies. HQ shows the time each base fell. PLASTIK and energy totals count deliveries and the recycling column counts PLASTIK recovered from wrecks. Press 1, 2 or 3 for army size, PLASTIK bank or energy bank. Move the pointer across the graph to inspect each sample. Enter starts a fresh match with the same settings and shuffled starts. Esc returns to the map selector. Eliminated LAN players can watch surviving teams, including when the host is eliminated.
+7. A solo match ends when you win or lose. After the battle, compare all armies. HQ shows the time each base fell. PLASTIK and energy totals count deliveries and the recycling column counts PLASTIK recovered from wrecks. Press 1, 2 or 3 for army size, PLASTIK bank or energy bank. Move the pointer across the graph to inspect each sample. Enter starts a fresh match with the same settings and shuffled starts. Esc returns to the map selector. Eliminated LAN players can watch surviving teams, including when the host is eliminated.
 
 ### Reading the command view
 
@@ -195,7 +195,7 @@ Select trucks with **8**. The order line connects each truck to the object or pi
 
 ## Construction
 
-All four teams can build on any accessible, clear ground within current team sight, even beside a rival base. Placing a site reserves its listed price. Protect the build to avoid paying for replacements. The guide around the preview shows four-metre cells. The entire footprint must fit on suitable terrain inside the map, clear of resources, other buildings and reserved construction sites.
+All teams can build on any accessible, clear ground within current team sight, even beside a rival base. Placing a site reserves its listed price. Protect the build to avoid paying for replacements. The guide around the preview shows four-metre cells. The entire footprint must fit on suitable terrain inside the map, clear of resources, other buildings and reserved construction sites.
 
 Select one or more bulldozers, choose a building and left-click to place it. **R** rotates the preview clockwise and **Shift + R** turns it back.
 

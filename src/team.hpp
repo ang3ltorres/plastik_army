@@ -1,5 +1,6 @@
 #pragma once
 
+#include "setup.hpp"
 #include <simplegl/simplegl.hpp>
 #include <array>
 
@@ -10,12 +11,10 @@ struct UnitRates
 	float move = 1, fire = 1;
 };
 
-enum class Team { Green, Tan, Blue, Gray };
+enum class Team { Green, Tan, Blue, Gray, Red, Yellow, Olive, Teal };
 // Bit zero is reserved for solid terrain on the navigation grid.
 constexpr unsigned Access(Team team) { return 2u<<unsigned(team); }
 // Indexed by team ID, in the same order on every peer.
-using BaseTeams = std::array<Team, 4>;
-inline constexpr BaseTeams default_teams{Team::Green, Team::Tan, Team::Blue, Team::Gray};
 inline constexpr simplegl::Color energyColor{96,228,255};
 struct UniformColor
 {
@@ -32,9 +31,9 @@ inline constexpr UniformColor armyPaints[]{
 
 // One world is rendered at a time. Apply the match palette before loading
 // its meshes. The menu reads the immutable swatches even after a rematch.
-inline std::array teamNames{"Green","Tan","Blue","Gray"};
-inline std::array<simplegl::Color,4> hudTeams{}, team_colors{};
-inline void SetUniforms(const std::array<unsigned,4>& colors)
+inline PerArmy<const char*> teamNames{};
+inline PerArmy<simplegl::Color> hudTeams{}, team_colors{};
+inline void SetUniforms(const PerArmy<unsigned>& colors)
 {
 	for (unsigned i=0;i<colors.size();++i)
 	{

@@ -24,7 +24,7 @@ enum class VehicleKind { Tank, Jeep, Huey, Plane, Bulldozer, Truck, Medic, Halft
 // models. A team pass can open a door but never override a size restriction.
 inline constexpr std::array groundVehicles{VehicleKind::Tank,VehicleKind::Jeep,VehicleKind::Bulldozer,
 	VehicleKind::Truck,VehicleKind::Medic,VehicleKind::Halftrack,VehicleKind::Dumdum};
-constexpr unsigned ChassisBit(VehicleKind kind) { return 1u<<(5+unsigned(kind)); }
+constexpr unsigned ChassisBit(VehicleKind kind) { return 1u<<(1+maxArmies+unsigned(kind)); }
 inline constexpr unsigned chassisBits = [] {
 	unsigned bits = 0;
 	for (auto kind : groundVehicles) bits |= ChassisBit(kind);
@@ -32,7 +32,7 @@ inline constexpr unsigned chassisBits = [] {
 }();
 // A road that needs alignment is for through traffic. Reserve open
 // ground for deployment, aircraft landings and shared formation slots.
-inline constexpr unsigned narrowRoad = 1u<<14;
+inline constexpr unsigned narrowRoad = ChassisBit(VehicleKind::Dumdum)<<1;
 constexpr unsigned VehicleAccess(Team team, VehicleKind kind)
 {
 	const auto bit = ChassisBit(kind);

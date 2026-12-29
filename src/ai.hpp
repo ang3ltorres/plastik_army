@@ -14,10 +14,10 @@ struct NavigationGrid
 	using Point = simplegl::Vec3;
 	NavigationGrid(const simplegl::HeightField& field, Point corner, int columns, int rows, float spacing);
 	using Distance = std::uint16_t;
-	using Mask = std::uint16_t;
+	using Mask = std::uint32_t;
 
 	void Block(Point center, Point half, float margin, Mask mask = 1);
-	// Bit zero always blocks movement. The next four bits restrict access
+	// Bit zero always blocks movement. The next eight bits restrict access
 	// by team. Higher bits block individual chassis sizes on vehicle roads.
 	unsigned passes{};
 	bool Blocked(unsigned cell, unsigned pass = 0) const { return blocked[cell] & ~pass; }

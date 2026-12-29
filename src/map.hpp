@@ -49,13 +49,12 @@ public:
 	std::vector<Marksman*> units;
 	// A start owns its position and orientation. Roster IDs, LAN slots and
 	// access permissions always use the team, regardless of its start.
-	std::array<unsigned,4> starts{0,1,2,3};
-	static constexpr unsigned Inward(unsigned start)
+	std::vector<unsigned> starts;
+	void ChooseStarts(unsigned seed, const MatchSetup& setup);
+	unsigned Facing(unsigned side, unsigned turns) const
 	{
-		constexpr unsigned inward[]{3,1,0,2};
-		return inward[start];
+		return (yard.rules.pads[starts[side]].facing+turns)%4;
 	}
-	unsigned Facing(unsigned side, unsigned turns) const { return (Inward(starts[side])+turns)%4; }
 	simplegl::Vec3 Home(unsigned side) const { return yard.homes[starts[side]]; }
 	void UpdateCollisions();
 

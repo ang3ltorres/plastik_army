@@ -125,7 +125,7 @@ struct Building
 	int delivered{}, deliveredEnergy{}; // Unloaded here, including partial loads.
 	// A raider must have witnessed a truck unloading. Returning to view
 	// never reveals whether a depot was busy while it was unobserved.
-	std::array<int,4> lastDelivery{};
+	PerArmy<int> lastDelivery{};
 	Obstacle footprint{}; // World-space platform, shared by navigation, Jolt and drivers.
 	std::array<Obstacle,3> DepotParts() const;
 	bool Ready() const { return health>0 && !project; }
@@ -303,7 +303,7 @@ struct TeamVision : Vision
 	// Remaining destinations for automatic scouts, independent of the terrain mask.
 	std::vector<simplegl::Vec3> scoutStops;
 	void Initialize(int halfWidth);
-	std::array<Base,4> bases{};
+	std::vector<Base> bases{};
 	std::vector<int> stock;
 	std::vector<Deposit> salvage, scratch;
 	void Observe(const Map& map);
@@ -512,7 +512,7 @@ struct Mission
 	void KillSelected(unsigned side, UnitMask mask);
 	std::vector<Building> buildings;
 	std::vector<Mine> mines;
-	std::array<FieldDrop,4> drops{};
+	std::vector<FieldDrop> drops;
 	void UpdateDrops();
 	const FieldDrop* DropAt(unsigned side, simplegl::Vec3 point, float radius = FieldDrop::reach) const;
 	void Claim(FieldDrop& drop, unsigned side);
@@ -589,8 +589,8 @@ struct Mission
 	int RepairBudget(const Building& site) const;
 	bool SendToRepair(SquadMember& worker, int index);
 	void Repair(SquadMember& worker);
-	std::array<Force,4> armies{};
-	std::array<TeamVision,4> vision;
+	std::vector<Force> armies;
+	std::vector<TeamVision> vision;
 	void UpdateVision();
 	std::optional<simplegl::Vec3> ScoutGoal(unsigned side, simplegl::Vec3 from, bool vehicle);
 	// The simulation always asks on behalf of the issuing team. Viewer()
@@ -611,7 +611,8 @@ struct Mission
 		return !viewer || viewer->bases[map.starts[team]].team==int(team);
 	}
 	bool InView(simplegl::Vec3 point) const { return !Viewer() || Viewer()->Visible(point); }
-	std::array<SquadMember,teamSize*4> roster{};
+	// Fixed at deployment. Seat and formation pointers must remain stable.
+	std::vector<SquadMember> roster;
 	bool Build(int side, simplegl::Vec3 point, Structure type = Structure::Depot, bool preview = false,
 		std::optional<UnitMask> mask = {}, unsigned turns = 0, unsigned sections = 1, bool append = false);
 	bool Build(const Construction& job, bool preview, std::optional<UnitMask> mask = {}, bool append = false);
@@ -646,12 +647,12 @@ struct Mission
 	NavigationGrid routePreview;
 	NavigationGrid& PreviewTracks();
 	Difficulty difficulty = Difficulty::Normal;
-	std::array<Commander,4> commanders{};
+	std::vector<Commander> commanders;
 	int ticks{};
 	float noticeTime{};
 	std::string notice;
 	Alarm alarm;
-	std::array<unsigned,4> savedGroups{};
+	PerArmy<unsigned> savedGroups{};
 	void Warn(unsigned side, Alarm::Kind kind, simplegl::Vec3 point);
 	void HitVehicle(Tank& vehicle, Team attacker, int damage);
 
@@ -675,7 +676,7 @@ struct Mission
 	struct Targets
 	{
 		struct Candidate { int index; simplegl::Vec3 chest; };
-		std::array<Candidate,3*teamSize> entries;
+		std::array<Candidate,(maxArmies-1)*teamSize> entries;
 		int side = -1;
 		unsigned count{};
 		std::span<const Candidate> For(const Mission& mission, int team);
@@ -689,7 +690,7 @@ struct Mission
 	};
 	std::vector<Blow> blows;
 	// Only soldiers winding up or recovering are visited between decisions.
-	std::array<UnitMask,4> swinging{};
+	PerArmy<UnitMask> swinging{};
 	bool BeginSwing(int index);
 	void AdvanceSwings();
 	bool CloseCombat(int index, Targets& targets);

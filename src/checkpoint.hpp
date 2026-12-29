@@ -23,7 +23,7 @@ struct SandboxEdit
 // its place when a marching neighbor asks to pass in a solo mission.
 struct SoloSelection
 {
-	unsigned side = 4;
+	unsigned side = maxArmies;
 	UnitMask units{};
 	unsigned reserved[4]{};
 };
@@ -52,8 +52,8 @@ struct Checkpoint
 		unsigned speed{}, minimap{};
 		int building = -1, project{};
 		UnitMask selected;
-		std::array<unsigned,4> savedGroups{};
-		std::array<std::uint16_t,4*UnitMask::capacity> groups{};
+		PerArmy<unsigned> savedGroups{};
+		std::array<std::uint16_t,maxArmies*UnitMask::capacity> groups{};
 		MatchSetup setup;
 	};
 	Header info;

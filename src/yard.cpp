@@ -27,21 +27,21 @@ static simplegl::MeshData& Geometry(GltfScene& scene, std::string_view name)
 	return scene.meshes.at(*root.mesh).data;
 }
 
-static simplegl::HeightField GroundField(const simplegl::MeshData& terrain)
+static simplegl::HeightField GroundField(const simplegl::MeshData& terrain, float step)
 {
 	// Texture seams duplicate vertices. All copies at a grid point must agree.
-	constexpr unsigned width = 125;
 	auto origin = terrain.bounds.min;
 	origin.y = 0;
-	const float step = (terrain.bounds.max.x-origin.x)/(width-1);
-	if (!(step>0) || terrain.bounds.max.z-origin.z!=step*(width-1))
+	const float cells = (terrain.bounds.max.x-origin.x)/step;
+	if (cells<2 || cells>1024 || std::floor(cells)!=cells || terrain.bounds.max.z-origin.z!=cells*step)
 		throw std::runtime_error("Expected a square terrain grid");
+	const unsigned width = unsigned(cells)+1;
 	std::vector<float> heights(width*width,std::numeric_limits<float>::quiet_NaN());
 	for (const auto& vertex : terrain.vertices)
 	{
 		const auto p = vertex.position-origin;
 		const float x = p.x/step, z = p.z/step;
-		if (x<0 || x>=width || z<0 || z>=width || x!=std::floor(x) || z!=std::floor(z))
+		if (x<0 || x>cells || z<0 || z>cells || x!=std::floor(x) || z!=std::floor(z))
 			throw std::runtime_error("Off-grid terrain vertex in map");
 		auto& y = heights[unsigned(z)*width+unsigned(x)];
 		if (std::isfinite(y) && y!=p.y) throw std::runtime_error("Conflicting terrain heights in map");
@@ -74,7 +74,7 @@ static simplegl::Mesh3D UploadStatic(simplegl::Renderer3D& renderer, simplegl::M
 
 Yard::Yard(simplegl::Renderer3D& renderer, GltfScene scene, Battlefield level) :
 	rules(battlefields[unsigned(level)]), extent(float(rules.extent)),
-	field(GroundField(Geometry(scene,"Terrain"))),
+	field(GroundField(Geometry(scene,"Terrain"),level==Battlefield::Range ? 8.f : 4.f)),
 	ground(UploadStatic(renderer,Geometry(scene,"Terrain"))),
 	props(UploadStatic(renderer,Geometry(scene,"Scenery")))
 {
@@ -82,28 +82,42 @@ Yard::Yard(simplegl::Renderer3D& renderer, GltfScene scene, Battlefield level) :
 	const auto& sceneryBounds = Geometry(scene,"Scenery").bounds;
 	lowest = std::min(terrain.min.y,sceneryBounds.min.y);
 	highest = std::max(terrain.max.y,sceneryBounds.max.y);
-	if (level==Battlefield::Hose) waterline = Layer(scene,"Waterline").transform.values[13];
-	if (level!=Battlefield::Hill)
+	const auto water = std::ranges::find(scene.roots,"Waterline",&GltfScene::Node::name);
+	if (water!=scene.roots.end()) waterline = water->transform.values[13];
+	// Every exported home must agree with the lobby and height field.
+	auto& spawns = Layer(scene,"Spawns").children;
+	if (spawns.size()!=rules.padCount) throw std::runtime_error("Wrong map start count");
+	std::ranges::sort(spawns,{},&GltfScene::Node::name);
+	for (unsigned i=0;i<rules.padCount;++i)
 	{
-		auto& spawns = Layer(scene,"Spawns").children;
-		if (spawns.size()!=homes.size()) throw std::runtime_error("Expected four map starts");
-		std::ranges::sort(spawns,{},&GltfScene::Node::name);
-		for (unsigned i=0;i<homes.size();++i)
+		const auto& m = spawns[i].transform.values;
+		const auto pad = rules.pads[i];
+		if (m[12]!=float(pad.x) || m[14]!=float(pad.z) || std::abs(m[13]-field.height(m[12],m[14]))>.01f)
+			throw std::runtime_error("Map start disagrees with briefing or ground");
+		homes[i] = Surface({m[12],0,m[14]});
+		// Hill's original Front * -130 supplied negative zeros, which
+		// affect atan2 during a replay on a principal axis.
+		if (level==Battlefield::Hill)
 		{
-			const auto& m = spawns[i].transform.values;
-			homes[i] = Surface({m[12],0,m[14]});
+			if (!pad.x) homes[i].x = -0.f;
+			if (!pad.z) homes[i].z = -0.f;
+			homes[i].y = -0.f;
 		}
 	}
 	// Collision markers are unit boxes scaled to their half-extents.
 	// Project all three axes so a rotated marker still yields a valid AABB.
-	const auto& markers = Layer(scene,"Collision").children;
-	scenery.reserve(markers.size());
-	for (const auto& box : markers)
-	{
-		const auto& m = box.transform.values;
-		const auto half = [&](unsigned i) { return std::abs(m[i])+std::abs(m[i+4])+std::abs(m[i+8]); };
-		scenery.push_back({{m[12],m[13],m[14]},{half(0),half(1),half(2)}});
-	}
+	const auto boxes = [](const auto& markers, std::vector<Obstacle>& result) {
+		result.reserve(markers.size());
+		for (const auto& box : markers)
+		{
+			const auto& m = box.transform.values;
+			const auto half = [&](unsigned i) { return std::abs(m[i])+std::abs(m[i+4])+std::abs(m[i+8]); };
+			result.push_back({{m[12],m[13],m[14]},{half(0),half(1),half(2)}});
+		}
+	};
+	boxes(Layer(scene,"Collision").children,scenery);
+	const auto raised = std::ranges::find(scene.roots,"Overhead",&GltfScene::Node::name);
+	if (raised!=scene.roots.end()) boxes(raised->children,overhead);
 }
 
 // The gnome's overhanging arms and tapered hat leave a lot of air in a
@@ -143,10 +157,23 @@ void Yard::AddColliders(simplegl::PhysicsWorld& physics)
 		p.y = bottom+r.y;
 		(void)physics.add_kinematic_box(p,r);
 	}
-	for (float end : {-extent,extent})
+	for (const auto& box : overhead)
+		(void)physics.add_kinematic_box(box.center,box.half);
+	// Keep the old bounds on flat boards. Tall scenery above the playable
+	// floor needn't enlarge the four Jolt proxies.
+	float low = -15, high = 25;
+	for (float x=-extent;x<=extent;x+=4)
+		for (float sign : {-1.f,1.f})
+			for (float y : {field.height(sign*float(rules.halfWidth),x),field.height(x,sign*extent)})
+			{
+				low = std::min(low,y-8);
+				high = std::max(high,y+12);
+			}
+	const float height = (high+low)/2, half = (high-low)/2;
+	for (float sign : {-1.f,1.f})
 	{
-		(void)physics.add_kinematic_box({end,5,0},{1,20,extent});
-		(void)physics.add_kinematic_box({0,5,end},{extent,20,1});
+		(void)physics.add_kinematic_box({sign*float(rules.halfWidth),height,0},{1,half,extent});
+		(void)physics.add_kinematic_box({0,height,sign*extent},{extent,half,1});
 	}
 }
 

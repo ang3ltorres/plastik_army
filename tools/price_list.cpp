@@ -22,6 +22,9 @@ static void Gates(Predicate available)
 				set(Facility::HQ,hq);
 				set(Facility::Barracks,barracks);
 				set(Facility::Garage,garage);
+				// Helicopters retain the Super garage prerequisite. Their
+				// actual production line in Conquest is the airfield.
+				set(Facility::Airfield,1);
 				std::putchar(available(army) ? '1' : '0');
 			}
 	std::putchar('\n');

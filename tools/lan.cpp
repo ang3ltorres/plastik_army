@@ -283,7 +283,7 @@ static void CrewCommands(Game& game)
 		assert(m.participants==255 && m.Side()==0 && m.armies[3].eliminated);
 		assert(m.armies[0].plastik==3750 && m.armies[0].energy==1200);
 		assert(m.Skill(1)==Difficulty::VeryEasy && m.Skill(2)==Difficulty::Hard);
-		assert(m.map.starts==m.setup.starts && std::string(teamNames[0])=="Purple");
+		assert(std::ranges::equal(m.map.starts,std::span(m.setup.starts).first(m.map.starts.size())) && std::string(teamNames[0])=="Purple");
 		for (unsigned i=0;i<8;++i)
 		{
 			assert(m.PlayerRole(i)==(i==7 ? Role::Commander : Role::Soldier));
@@ -533,9 +533,9 @@ int main(int argc,char** argv)
 			auto& settings = session.setup;
 			settings.teams.fill(0);
 			settings.commanders[0] = 7;
-			settings.colors = {8,4,5,7};
-			settings.starts = {0,1,3,2};
-			settings.bots = {2,0,3,MatchSetup::closed};
+			settings.colors = {8,4,5,7,0,1,2,3};
+			settings.starts = {0,1,3,2,4,5,6,7};
+			settings.bots[1] = 0; settings.bots[2] = 3; settings.bots[3] = MatchSetup::closed; settings.bots[0] = 2;
 			settings.plastik = 3750;
 			settings.energy = 1200;
 		}

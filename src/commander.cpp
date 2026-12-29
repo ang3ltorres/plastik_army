@@ -17,6 +17,9 @@ static_assert(std::size(plans)==std::size(difficulties));
 unsigned Commander::OpeningTarget(const Mission& m, unsigned side) const
 {
 	// Raid a neighbouring start, even when the opposing colors move.
+	const auto count = m.map.yard.rules.padCount;
+	if (count!=4) // Larger fields list their pads clockwise.
+		return (m.map.starts[side]+(((doctrine+side)&1) ? 1 : count-1))%count;
 	constexpr unsigned clockwise[]{3,2,0,1};
 	return clockwise[m.map.starts[side]]^((doctrine+side)&1);
 }

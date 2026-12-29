@@ -14,9 +14,9 @@ Vec3 Map::Headquarters(Team team) const
 
 void Map::Deploy()
 {
-	for (auto team : default_teams)
+	for (unsigned index=0;index<starts.size();++index)
 	{
-		const auto index = unsigned(team);
+		const auto team = Team(index);
 		const auto forward = Front(Facing(index,0)), right = Front(Facing(index,1));
 		const auto home = Home(index);
 		for (int i = 0; i < teamSize; ++i)

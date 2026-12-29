@@ -1,0 +1,7 @@
+# Model X Z yaw kind amount
+watergun -36.0 118.0 1.5708 plastik 6000
+watergun -44.0 -130.0 1.5708 plastik 6000
+9volt 54.0 -16.0 3.14159 energy 4000
+measuringcups -52.0 -12.0 0.0 plastik 4000
+battery 4.0 58.0 1.5708 energy 1000
+battery 4.0 -90.0 -1.5708 energy 1000

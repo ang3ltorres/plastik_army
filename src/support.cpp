@@ -174,7 +174,7 @@ void Mission::ServiceTents()
 	constexpr int interval = clinicSeconds*simplegl::PhysicsWorld::ticks_per_second;
 	const bool healing = ticks%interval==0;
 	struct Coverage { bool clinic{}, ammo{}; };
-	std::array<Coverage,std::tuple_size_v<decltype(roster)>> coverage{};
+	std::array<Coverage,maxArmies*teamSize> coverage{};
 	for (const auto& tent : buildings)
 	{
 		const bool ammo = tent.type==Structure::AmmoTent;

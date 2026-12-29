@@ -268,7 +268,7 @@ static Pickup RecoverSalvage(Mission& m, Tank& truck, Pickup local)
 		const auto delta = d.origin-m.map.yard.homes[base];
 		return delta.x*delta.x+delta.z*delta.z<=radius*radius;
 	};
-	std::array<int,4> available{};
+	PerArmy<int> available{};
 	for (unsigned base=0;base<m.armies.size();++base)
 	{
 		if (!m.vision[side].bases[base].Vacant()) continue;

@@ -50,7 +50,7 @@ struct CornerSpace
 
 // Temporary flag in the flood scratch mask. The flood queue maps cells
 // to probes until OpenLanes takes it back for the original turning masks.
-static constexpr unsigned bendCell = 1u<<15;
+static constexpr unsigned bendCell = narrowRoad<<1;
 static std::vector<CornerSpace> MarkBends(Mission& mission)
 {
 	auto& grid = mission.tracks;
