@@ -45,13 +45,13 @@ void CommandHud::DrawTray()
 		skin.Plate(scale,{8,576,tray-16,56});
 		Title(tray/2,584,target ? "Possess" : platform::mobile ? "Double tap a unit" : "Double click a unit",target ? lime : gold);
 	}
-	else if (!game.factories.empty()) game.DrawProduction(ProductionMenu(game.factories));
+	else if (!game.factories.empty()) DrawProduction(ProductionMenu(game.factories));
 	else if (const int id = game.SelectedOperator(); id>=0)
 		DrawSupport(id);
 	else
 	{
 		DrawHint();
-		if (tools) game.DrawConstruction(hoveredTool);
+		if (tools) DrawConstruction();
 		else DrawTactics();
 	}
 }
@@ -96,29 +96,42 @@ void CommandHud::DrawSupport(int id)
 
 void CommandHud::DrawTactics()
 {
+	using Tactic = Game::Tactic;
 	const auto cards = game.Tactics();
 	const int count = int(cards.size());
-	const int highlighted = PickAction(count,mouse,width);
-	for (int i=0;i<count;++i)
+	const int highlighted = platform::mobile ? -1 : PickAction(count,mouse,width);
+	const auto saved = mission.savedGroups[mission.Side()];
+	constexpr int badges[]{2,1,13,6,10,3,8};
+	struct CardLayout { simplegl::Rect box; bool lit; float pad; };
+	std::array<CardLayout,std::size(badges)> layout;
+	for (unsigned i=0;i<cards.size();++i)
 	{
-		const auto [x,y,w,h] = ActionBox(count,i,width);
-		const auto& card = cards[unsigned(i)];
-		const bool armed = (card.tactic==Game::Tactic::Advance && game.groundOrder==Action::AttackMove) ||
-			(card.tactic==Game::Tactic::Patrol && game.groundOrder==Action::Patrol);
-		const bool lit = (!platform::mobile && highlighted==i) || armed;
+		const auto& card = cards[i];
+		const bool armed = (card.tactic==Tactic::Advance && game.groundOrder==Action::AttackMove) ||
+			(card.tactic==Tactic::Patrol && game.groundOrder==Action::Patrol);
+		const auto box = ActionBox(count,int(i),width);
+		const auto [x,y,w,h] = box;
+		const bool lit = highlighted==int(i) || armed;
+		layout[i] = {box,lit,w>=small.Width(card.title)+58 ? 35.f : 0};
 		skin.Plate(scale,{x+3,y+4,w-6,h-8},lit);
-		const auto saved = mission.savedGroups[mission.Side()];
-		const bool shortcut = !platform::mobile && !(card.tactic==Game::Tactic::Builders && (saved & GroupBit(7))) &&
-			!(card.tactic==Game::Tactic::Trucks && (saved & GroupBit(8)));
-		constexpr int badges[]{2,1,13,6,10,3,8};
-		const int n = badges[unsigned(card.tactic)];
-		const float pad = w>=small.Width(card.title)+58 ? 35.f : 0;
-		if (pad>0)
-			renderer.draw_region(skin.commands,{32*float(n%4),32*float(n/4),32,32},
-				{(x+11)*scale,(y+19)*scale,32*scale,32*scale});
-		const auto middle = x+(w+pad)/2;
-		Fitted(middle,shortcut ? y+10 : y+22,w-pad-16,card.title,lit ? ink : paper);
+	}
+	for (unsigned i=0;i<cards.size();++i)
+	{
+		if (layout[i].pad==0) continue;
+		const auto& box = layout[i].box;
+		const int n = badges[unsigned(cards[i].tactic)];
+		renderer.draw_region(skin.commands,{32*float(n%4),32*float(n/4),32,32},
+			{(box.x+11)*scale,(box.y+19)*scale,32*scale,32*scale});
+	}
+	for (unsigned i=0;i<cards.size();++i)
+	{
+		const auto& card = cards[i];
+		const auto& [box,lit,pad] = layout[i];
+		const bool shortcut = !platform::mobile && !(card.tactic==Tactic::Builders && (saved & GroupBit(7))) &&
+			!(card.tactic==Tactic::Trucks && (saved & GroupBit(8)));
+		const float middle = box.x+(box.width+pad)/2;
+		Fitted(middle,shortcut ? box.y+10 : box.y+22,box.width-pad-16,card.title,lit ? ink : paper);
 		if (shortcut)
-			small.draw(renderer,card.key,{middle-small.Width(card.key)/2,y+37},lit ? ink : HudSkin::muted);
+			small.draw(renderer,card.key,{middle-small.Width(card.key)/2,box.y+37},lit ? ink : HudSkin::muted);
 	}
 }

@@ -142,12 +142,32 @@ static void Populate(Game& game, std::string_view scene)
 		}
 		return;
 	}
-	if (scene=="base" || scene=="close" || scene=="fp" || scene=="factory" ||
+	if (scene=="base" || scene=="close" || scene=="fp" || scene=="factory" || scene=="production" ||
 		scene=="tools" || scene=="debug" || scene=="truck" || scene=="squads" || scene=="pause")
 	{
 		game.strategy.center = game.map.Home(0)+Front(game.map.Facing(0,0))*8;
 		if (scene=="close") game.strategy.targetZoom = game.strategy.zoom = 70;
 		if (scene=="factory") game.SelectProducers(Facility::HQ,false);
+		if (scene=="production")
+		{
+			// Exercise both rows, progress bars and queue counts in a mixed selection.
+			mission.Construct(0,Structure::Barracks,{-14,0,0});
+			mission.Construct(0,Structure::Garage,{0,0,0});
+			mission.Construct(0,Structure::Airfield,{14,0,0});
+			for (auto& site : mission.armies[0].sites)
+			{
+				if (!site.built) continue;
+				site.level = site.type==Facility::HQ ? 3 : 2;
+				const auto order = site.type==Facility::HQ ? Recruitment{VehicleKind::Bulldozer} :
+					site.type==Facility::Garage ? Recruitment{VehicleKind::Tank} :
+					site.type==Facility::Airfield ? Recruitment{VehicleKind::Huey} : Recruitment{};
+				site.queue.assign(3,order);
+				site.production = .6f*float(order.Seconds());
+				game.factories.push_back(&site);
+			}
+			if (ProductionMenu(game.factories).count<=11)
+				throw std::runtime_error("benchmark mixed selection missing second row");
+		}
 		if (scene=="tools")
 		{
 			const auto at = game.map.yard.Surface(game.strategy.center);

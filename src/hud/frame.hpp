@@ -55,6 +55,7 @@ struct HudFrame
 	void DrawNotices();
 	void DrawDebug();
 	void DrawDirect();
+	void DrawDirectStatus();
 	void DrawBearings(bool optic);
 	void DrawArc();
 	void DrawReticle(bool optic);

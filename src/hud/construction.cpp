@@ -1,4 +1,4 @@
-#include "common.hpp"
+#include "command.hpp"
 #include "portraits.hpp"
 
 // The PC sheet has no portraits for our additional buildings. Render
@@ -29,52 +29,62 @@ void Game::BakeConstructionIcons()
 	}
 }
 
-void Game::DrawConstruction(int hovered)
+void CommandHud::DrawConstruction()
 {
-	const float s = label.scale;
-	const auto& army = mission.armies[mission.Side()];
-	const auto& skin = session.skin;
-	const auto repair = SelectedRepairMode();
-	const float width = Width();
-	const auto middle = [&](float x,float y,std::string_view line,Color color) {
-		label.draw(renderer,line,{x-label.Width(line)/2,y},color);
+	using RepairMode = Game::RepairMode;
+	const auto mode = game.SelectedRepairMode();
+	struct Caption
+	{
+		std::string_view text;
+		Vec2 at;
+		float span;
+		Color color;
 	};
-	const bool placing = placement!=Placement::None;
+	// The menu contains at most one caption per tool and one extra portrait
+	// for the selected bulldozer. Keep the layers on the stack each frame.
+	std::array<HudSkin::Picture,std::size(buildMenu)+1> pictures;
+	std::array<Caption,std::size(buildMenu)> captions;
+	std::size_t count = 0;
 	for (int i=0;i<int(std::size(buildMenu));++i)
 	{
 		const auto& card = buildMenu[i];
 		const auto [x,y,w,h] = BuildBox(i,width);
+		const bool hovered = hoveredTool==i;
 		if (!card.type && card.action!=repairButton)
 		{
-			skin.Plate(s,{x,y,w,h},hovered==i);
-			middle(x+w/2,y+21,platform::mobile ? "Drive" : card.label,hovered==i ? ink : lime);
+			skin.Plate(scale,{x,y,w,h},hovered);
+			Text(x+w/2,y+21,platform::mobile ? "Drive" : card.label,hovered ? ink : lime);
 			continue;
 		}
 		const float center = x+w/2;
-		bool active = repair==RepairMode::On, blocked = false;
-		std::string_view caption = active ? "F Auto" : repair==RepairMode::Mixed ? "F Mixed" : "F Off";
+		bool active = mode==RepairMode::On, blocked = false;
+		std::string_view caption = active ? "F Auto" : mode==RepairMode::Mixed ? "F Mixed" : "F Off";
 		int icon = 21;
 		const simplegl::Texture* image = nullptr;
 		if (card.type)
 		{
 			const auto type = *card.type;
 			const auto price = BlueprintFor(type);
-			active = placing && PlacementType()==type;
+			active = game.placement!=Game::Placement::None && game.PlacementType()==type;
 			blocked = army.Requirement(type) || army.plastik<price.plastik || army.energy<price.energy;
 			caption = card.label;
 			icon = Portrait(type);
-			if (const auto& custom = constructionIcons[unsigned(type)]) image = &custom.texture();
+			if (const auto& custom = game.constructionIcons[unsigned(type)]) image = &custom.texture();
 		}
-		skin.Portrait(s,icon,{center-23,y,46,46},hovered==i || active,blocked,image);
+		pictures[count] = {icon,{center-23,y,46,46},hovered || active,blocked,image};
 		if (platform::mobile) caption.remove_prefix(caption.starts_with("Ctrl ") ? 7 : 2);
 		const float span = small.Width(caption);
-		renderer.fill_rect({(center-span/2-3)*s,(y+43)*s,(span+6)*s,18*s},ink);
-		small.draw(renderer,caption,{center-span/2,y+43},hovered==i ? gold : active ? lime : blocked ? amber : paper);
+		captions[count++] = {caption,{center-span/2,y+43},span,hovered ? gold : active ? lime : blocked ? amber : paper};
 	}
-	skin.Portrait(s,24,{10,567,63,63});
+	pictures[count] = {24,{10,567,63,63}};
+	skin.Portraits(scale,std::span(pictures).first(count+1));
+	const auto labels = std::span(captions).first(count);
+	for (const auto& item : labels) Rect(item.at.x-3,item.at.y,item.span+6,18,ink);
+	for (const auto& item : labels) small.draw(renderer,item.text,item.at,item.color);
+
 	if (platform::mobile) return;
-	const auto center = (width-chartSpace-104)/2;
-	middle(center,572,"Bulldozer",gold);
-	middle(center,600,repair==RepairMode::On ? "F   Auto repair on" :
-		repair==RepairMode::Off ? "F   Auto repair off" : "F   Auto repair mixed",paper);
+	const float center = (tray-104)/2;
+	Text(center,572,"Bulldozer",gold);
+	Text(center,600,mode==RepairMode::On ? "F   Auto repair on" :
+		mode==RepairMode::Off ? "F   Auto repair off" : "F   Auto repair mixed",paper);
 }

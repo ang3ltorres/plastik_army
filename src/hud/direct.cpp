@@ -1,34 +1,26 @@
 #include "frame.hpp"
 #include "portraits.hpp"
 
-void Game::DrawDirectStatus()
+void HudFrame::DrawDirectStatus()
 {
-	const auto& m = mission;
-	const auto& player = m.Local();
-	const auto* defense = m.LocalDefense();
-	const auto& army = m.armies[m.Side()];
-	const auto& skin = session.skin;
-	const auto s = label.scale;
-	const float width = Width();
-	const auto seat = vehicle ? m.roster[unsigned(player.controlled)].Seat() : 0u;
+	const auto* vehicle = game.vehicle;
+	const auto* defense = mission.LocalDefense();
+	const auto seat = vehicle ? mission.roster[unsigned(player.controlled)].Seat() : 0u;
 	const bool split = vehicle && vehicle->crew[1] && vehicle->crew[1]->pilot;
 	const int hp = defense ? defense->health : vehicle ? vehicle->armor : player.health;
 	const int maximum = defense ? defense->MaxHealth() : vehicle ? vehicle->spec.armor : player.MaxHealth();
 	const auto name = defense ? Defense(defense->type)->name : vehicle ? vehicle->spec.name : Spec(player.rank).name;
 	const int face = defense ? Portrait(defense->type) : vehicle ? Portrait(vehicle->kind) : Portrait(player.rank);
-	const auto bar = [&](float x,float y,float length,Color color) {
-		if (length>0) renderer.fill_rect({x*s,y*s,length*s,3*s},color);
-	};
 	const float left = std::max(202.f,label.Width(name)+98.f);
-	skin.Panel(s,{12,560,left,68});
-	skin.Portrait(s,face,{20,568,52,52});
-	label.draw(renderer,name,{83,565},hudTeams[m.Side()]);
+	skin.Panel(scale,{12,560,left,68});
+	skin.Portrait(scale,face,{20,568,52,52});
+	label.draw(renderer,name,{83,565},hudTeams[mission.Side()]);
 	char text[96];
 	std::snprintf(text,sizeof text,"%d / %d HP",hp,maximum);
 	small.draw(renderer,text,{83,589},paper);
 	const float health = std::clamp(float(hp)/float(maximum),0.f,1.f);
-	bar(83,615,left-85,HudSkin::tile);
-	bar(83,615,(left-85)*health,health<.3f ? amber : lime);
+	Rect(83,615,left-85,3,HudSkin::tile);
+	Rect(83,615,(left-85)*health,3,health<.3f ? amber : lime);
 
 	const char* title = nullptr;
 	const char* hint = nullptr;
@@ -38,7 +30,7 @@ void Game::DrawDirectStatus()
 	if (defense)
 	{
 		title = "Emplacement";
-		std::snprintf(text,sizeof text,"%s",m.ticks<defense->nextShot ? "Cycling" : "Ready");
+		std::snprintf(text,sizeof text,"%s",mission.ticks<defense->nextShot ? "Cycling" : "Ready");
 	}
 	else if (vehicle && vehicle->Collector())
 	{
@@ -55,7 +47,7 @@ void Game::DrawDirectStatus()
 	else if (vehicle && vehicle->Medic())
 	{
 		title = "Repair units";
-		std::snprintf(text,sizeof text,"%s",vehicle->aidUntil>m.ticks ? "Repairing" : "Range   15 m");
+		std::snprintf(text,sizeof text,"%s",vehicle->aidUntil>mission.ticks ? "Repairing" : "Range   15 m");
 	}
 	else if (vehicle && vehicle->Robot())
 	{
@@ -66,7 +58,7 @@ void Game::DrawDirectStatus()
 	else if (vehicle && vehicle->Builder())
 	{
 		title = "Construction";
-		std::snprintf(text,sizeof text,"%s",m.PlayerRole(m.localSlot)==Role::Soldier ? "Commander assigns work" :
+		std::snprintf(text,sizeof text,"%s",localRole==Role::Soldier ? "Commander assigns work" :
 			platform::mobile ? "RTS to build" : "Tab to build");
 	}
 	else if (!vehicle && player.rank==Rank::Radio)
@@ -74,8 +66,8 @@ void Game::DrawDirectStatus()
 		const auto* call = army.PendingCall(player.controlled);
 		title = call ? Spec(call->power).name : "Support";
 		if (!call) std::snprintf(text,sizeof text,"%s",platform::mobile ? "Tap a request" : "1 Paras   2 Glass   3 Bombs");
-		else if (call->ready<=m.ticks) std::snprintf(text,sizeof text,"Ready    /    Fire to target");
-		else std::snprintf(text,sizeof text,"Ready in %ds",(call->ready-m.ticks+59)/60);
+		else if (call->ready<=mission.ticks) std::snprintf(text,sizeof text,"Ready    /    Fire to target");
+		else std::snprintf(text,sizeof text,"Ready in %ds",(call->ready-mission.ticks+59)/60);
 	}
 	else if (!vehicle && player.rank==Rank::Sweeper)
 	{
@@ -95,16 +87,17 @@ void Game::DrawDirectStatus()
 		if (capacity<=0) std::snprintf(text,sizeof text,"Melee");
 		else std::snprintf(text,sizeof text,"%d / %d    %d mags%s",rounds,capacity,magazines,reloading ? "    Reloading" : "");
 	}
-	const float right = std::max({206.f,32+label.Width(title),32+small.Width(text)});
-	skin.Panel(s,{width-12-right,560,right,68});
-	label.draw(renderer,title,{width-28-label.Width(title),566},paper);
-	small.draw(renderer,text,{width-28-small.Width(text),594},warning ? amber : gold);
+	const float titleWidth = label.Width(title), textWidth = small.Width(text);
+	const float right = std::max({206.f,32+titleWidth,32+textWidth});
+	skin.Panel(scale,{width-12-right,560,right,68});
+	label.draw(renderer,title,{width-28-titleWidth,566},paper);
+	small.draw(renderer,text,{width-28-textWidth,594},warning ? amber : gold);
 	if (vehicle && vehicle->Armed())
 	{
 		const auto* role = !split && !riding ? "Drive + gun" : seat==0 ? "Driver" : seat==1 ? "Gunner" :
 			seat==2 ? "Left door" : "Right door";
 		const float n = small.Width(role);
-		skin.Panel(s,{width-44-n,530,n+32,27});
+		skin.Panel(scale,{width-44-n,530,n+32,27});
 		small.draw(renderer,role,{width-28-n,533},paper);
 	}
 	if (!platform::mobile)
@@ -118,7 +111,7 @@ void Game::DrawDirectStatus()
 		const float n = small.Width(hint);
 		if (n+64<width-2*std::max(left,right))
 		{
-			skin.Panel(s,{(width-n)/2-14,596,n+28,32});
+			skin.Panel(scale,{(width-n)/2-14,596,n+28,32});
 			small.draw(renderer,hint,{(width-n)/2,601},paper);
 		}
 	}
@@ -126,7 +119,7 @@ void Game::DrawDirectStatus()
 	if (!defense && glue.ticks)
 	{
 		std::snprintf(text,sizeof text,"Glue   %ds",(glue.ticks+59)/60);
-		skin.Panel(s,{width/2-72,458,144,31});
+		skin.Panel(scale,{width/2-72,458,144,31});
 		label.draw(renderer,text,{(width-label.Width(text))/2,461},amber);
 	}
 }
@@ -145,7 +138,7 @@ void HudFrame::DrawDirect()
 		DrawArc();
 	DrawReticle(optic);
 	if (!mission.LocalDefense() && localRole!=Role::Soldier) game.DrawFieldOrders(context);
-	game.DrawDirectStatus();
+	DrawDirectStatus();
 }
 
 // Bearings, the predicted arc and the chase-camera reticle all use

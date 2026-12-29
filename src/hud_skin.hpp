@@ -1,6 +1,7 @@
 #pragma once
 
 #include <simplegl/simplegl.hpp>
+#include <span>
 #include <string>
 
 // Shared by the shell, pause menu and command HUD. All destinations use
@@ -19,6 +20,18 @@ struct HudSkin
 	void Plate(float scale, simplegl::Rect box, bool lit = false) const;
 	void Panel(float scale, simplegl::Rect box) const;
 	void Icon(float scale, simplegl::Rect source, simplegl::Rect box) const;
-	void Portrait(float scale, int index, simplegl::Rect box, bool lit = false, bool disabled = false,
-		const simplegl::Texture* custom = nullptr) const;
+	struct Picture
+	{
+		int index;
+		simplegl::Rect box;
+		bool lit{}, disabled{};
+		const simplegl::Texture* custom{};
+	};
+	// For non-overlapping cards. Draw each layer from its atlas as a single batch.
+	void Portraits(float scale, std::span<const Picture> cards) const;
+	void Portrait(float scale, int index, simplegl::Rect box, bool lit = false, bool disabled = false) const
+	{
+		const Picture picture{index,box,lit,disabled};
+		Portraits(scale,{&picture,1});
+	}
 };

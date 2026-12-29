@@ -148,7 +148,6 @@ public:
 	const FieldDrop* PickKit(simplegl::Vec2 cursor) const;
 	void KitBadge(Kit kind, simplegl::Vec2 at, float size);
 	void DrawSupplies();
-	void DrawDirectStatus();
 	void DrawAlerts();
 	[[nodiscard]] std::optional<int> AlertAt(simplegl::Vec2 p) const;
 	void LocateAttack(int slot = -1);
@@ -194,8 +193,6 @@ public:
 	void ExecuteProduction(unsigned slot, Command command);
 	void BakeConstructionIcons();
 	std::array<simplegl::RenderTexture,unsigned(Structure::HQ)+1> constructionIcons;
-	void DrawConstruction(int hovered);
-	void DrawProduction(const ProductionMenu& menu);
 	bool SelectFactories(bool box, SDL_Keymod mods);
 	bool Selected(const ProductionSite& site) const;
 	void ClearBuildingSelection(bool keepFactories = false);

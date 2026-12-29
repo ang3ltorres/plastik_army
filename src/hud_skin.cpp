@@ -30,14 +30,23 @@ void HudSkin::Icon(float scale, Rect source, Rect box) const
 	renderer.draw_region(badges,source,Pixels(scale,box));
 }
 
-void HudSkin::Portrait(float scale, int index, Rect box, bool lit, bool disabled, const simplegl::Texture* custom) const
+void HudSkin::Portraits(float scale, std::span<const Picture> cards) const
 {
-	Icon(scale,{0,52,47,47},box);
-	const float pad = box.width*.065f;
-	const auto face = Pixels(scale,{box.x+pad,box.y+pad,box.width-2*pad,box.height-2*pad});
-	// Sample inside the portrait to avoid bleeding from adjacent cards.
-	const Color tint = disabled ? Color{160,85,73} : Color{};
-	if (custom) renderer.draw(*custom,face,{.tint=tint});
-	else renderer.draw_region(portraits,{42*float(index%6)+.5f,42*float(index/6)+.5f,41,41},face,{.tint=tint});
-	if (lit) Icon(scale,{47,52,47,47},box);
+	for (const auto& card : cards) Icon(scale,{0,52,47,47},card.box);
+	const auto face = [scale](Rect box) {
+		const float pad = box.width*.065f;
+		return Pixels(scale,{box.x+pad,box.y+pad,box.width-2*pad,box.height-2*pad});
+	};
+	const auto tint = [](const Picture& card) { return card.disabled ? Color{160,85,73} : Color{}; };
+	for (const auto& card : cards)
+	{
+		if (card.custom) continue;
+		// Stay half a texel inside the portrait to avoid bleeding from adjacent cards.
+		const Rect source{42*float(card.index%6)+.5f,42*float(card.index/6)+.5f,41,41};
+		renderer.draw_region(portraits,source,face(card.box),{.tint=tint(card)});
+	}
+	for (const auto& card : cards)
+		if (card.custom) renderer.draw(*card.custom,face(card.box),{.tint=tint(card)});
+	for (const auto& card : cards)
+		if (card.lit) Icon(scale,{47,52,47,47},card.box);
 }

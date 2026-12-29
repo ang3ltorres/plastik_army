@@ -34,6 +34,8 @@ struct CommandHud : HudFrame
 	void DrawMelt();
 	void DrawSupport(int id);
 	void DrawTactics();
+	void DrawConstruction();
+	void DrawProduction(const ProductionMenu& menu);
 	void DrawHint();
 	void SelectionHint();
 	void PlacementHint();

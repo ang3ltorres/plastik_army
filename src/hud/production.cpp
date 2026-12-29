@@ -1,4 +1,4 @@
-#include "common.hpp"
+#include "command.hpp"
 #include "portraits.hpp"
 
 // Teach the counters while the player weighs cost against queue time.
@@ -15,17 +15,9 @@ static const char* RoleHint(Recruitment order)
 	return order.vehicle ? vehicles[unsigned(*order.vehicle)] : troops[unsigned(order.rank)];
 }
 
-void Game::DrawProduction(const ProductionMenu& menu)
+void CommandHud::DrawProduction(const ProductionMenu& menu)
 {
-	const auto& army = mission.armies[mission.Side()];
-	const float screen = Width(), width = screen-chartSpace, scale = label.scale;
-	const int hover = platform::mobile ? -1 : menu.Pick(mouse,screen);
-	const auto rect = [&](float x,float y,float w,float h,Color color) {
-		renderer.fill_rect({x*scale,y*scale,w*scale,h*scale},color);
-	};
-	const auto center = [&](float x,float y,std::string_view line,Color color) {
-		label.draw(renderer,line,{x-label.Width(line)/2,y},color);
-	};
+	const int hover = platform::mobile ? -1 : menu.Pick(mouse,width);
 	char buf[160];
 	if (hover>=0)
 	{
@@ -39,17 +31,17 @@ void Game::DrawProduction(const ProductionMenu& menu)
 			RoleHint(order);
 		std::snprintf(buf,sizeof buf,"%s   %d PLASTIK   %d energy   %ds   /   %s   /   %u eligible   %u active   %u queued",
 			order.Name(),order.Cost(),order.Energy(),order.Seconds(),detail,lock ? 0u : card.eligible,card.active,card.queued);
-		if (label.Width(buf)>width-8)
+		if (label.Width(buf)>tray-8)
 			std::snprintf(buf,sizeof buf,"%s   %d P   %d E   %ds   /   %s   /   %u queued",
 				order.Name(),order.Cost(),order.Energy(),order.Seconds(),detail,card.queued);
 	}
 	else if (platform::mobile)
 		std::snprintf(buf,sizeof buf,"%u queued    /    Tap to produce    /    Hold to cancel or set rally",menu.queued);
-	else if (groundOrder==Action::AttackMove)
+	else if (game.groundOrder==Action::AttackMove)
 		std::snprintf(buf,sizeof buf,"Attack rally   /   Right click ground   /   Esc to cancel");
-	else if (factories.size()==1)
+	else if (game.factories.size()==1)
 	{
-		const auto& site = *factories.front();
+		const auto& site = *game.factories.front();
 		const auto* name = site.Name();
 		if (!site.queue.empty())
 			std::snprintf(buf,sizeof buf,"%s   /   %s   %.1fs   /   %zu queued   /   Right click card to cancel",
@@ -79,36 +71,53 @@ void Game::DrawProduction(const ProductionMenu& menu)
 		std::snprintf(buf,sizeof buf,"%s   /   %u busy   /   %u queued   /   Right click rally or reinforce",
 			summary.c_str(),menu.active,menu.queued);
 	}
-	if (label.Width(buf)<=width-8) center(width/2,539,buf,gold);
-	else small.draw(renderer,buf,{(width-small.Width(buf))*.5f,542},gold);
+	if (label.Width(buf)<=tray-8) Text(tray/2,539,buf,gold);
+	else small.draw(renderer,buf,{(tray-small.Width(buf))*.5f,542},gold);
 
-	const bool room = army.HasSlot();
-	for (int i=0;i<menu.count;++i)
+	// Cards never overlap. Paint all plates and portraits before adding
+	// labels and progress bars so adjacent cards share texture uploads.
+	struct Layout
 	{
-		const auto& card = menu.cards[unsigned(i)];
+		simplegl::Rect cell;
+		bool full, locked;
+		bool Details() const { return cell.width>160 && cell.height>60; }
+		bool Captioned() const { return !Details() && cell.height>60; }
+	};
+	std::array<Layout,ProductionMenu::capacity> layout;
+	std::array<HudSkin::Picture,ProductionMenu::capacity> pictures;
+	const bool room = army.HasSlot();
+	const auto count = unsigned(menu.count);
+	for (unsigned i=0;i<count;++i)
+	{
+		const auto& card = menu.cards[i];
 		const auto& order = card.order;
-		const auto [x,y,w,h] = menu.Box(i,screen);
-		const bool full = !order.upgrade && !room;
-		const auto* lock = army.Requirement(order);
-		const bool disabled = lock || full || !card.eligible || army.plastik<order.Cost() || army.energy<order.Energy();
-		const bool details = w>160 && h>60;
-		const bool captioned = !details && h>60;
-		const float size = std::min(w-4,captioned ? h-20 : h-4);
-		const float left = details ? x+3 : x+(w-size)/2;
-		if (details) session.skin.Plate(scale,{x+1,y+1,w-2,h-3});
-		session.skin.Portrait(scale,Portrait(order),{left,y+1,size,size},hover==i,disabled);
-		if (details)
+		auto& item = layout[i];
+		item = {menu.Box(int(i),width),!order.upgrade && !room,army.Requirement(order)!=nullptr};
+		const auto [x,y,w,h] = item.cell;
+		const bool disabled = item.locked || item.full || !card.eligible ||
+			army.plastik<order.Cost() || army.energy<order.Energy();
+		const float size = std::min(w-4,item.Captioned() ? h-20 : h-4);
+		const float left = item.Details() ? x+3 : x+(w-size)/2;
+		if (item.Details()) skin.Plate(scale,{x+1,y+1,w-2,h-3});
+		pictures[i] = {Portrait(order),{left,y+1,size,size},hover==int(i),disabled};
+	}
+	skin.Portraits(scale,std::span(pictures).first(count));
+	for (unsigned i=0;i<count;++i)
+	{
+		const auto& card = menu.cards[i];
+		const auto& order = card.order;
+		const auto& item = layout[i];
+		const auto [x,y,w,h] = item.cell;
+		const float left = pictures[i].box.x, size = pictures[i].box.width;
+		const bool disabled = pictures[i].disabled;
+		if (item.Details())
 		{
 			const float middle = (left+size+x+w)/2;
-			const auto caption = [&](std::string_view name,float top,Color color) {
-				if (label.Width(name)<=w-size-14) center(middle,top,name,color);
-				else small.draw(renderer,name,{middle-small.Width(name)/2,top+2},color);
-			};
-			caption(order.Name(),y+10,paper);
+			Fitted(middle,y+10,w-size-14,order.Name(),paper);
 			std::snprintf(buf,sizeof buf,"%dP  %dE",order.Cost(),order.Energy());
-			caption(lock ? "Locked" : full ? "Full" : buf,y+37,disabled ? amber : gold);
+			Fitted(middle,y+37,w-size-14,item.locked ? "Locked" : item.full ? "Full" : buf,disabled ? amber : gold);
 		}
-		if (captioned)
+		if (item.Captioned())
 		{
 			const auto name = order.Name();
 			const float span = small.Width(name);
@@ -118,13 +127,13 @@ void Game::DrawProduction(const ProductionMenu& menu)
 		{
 			std::snprintf(buf,sizeof buf,"%u",card.queued);
 			const float number = small.Width(buf);
-			rect(left+size-number-7,y+2,number+6,18,ink);
+			Rect(left+size-number-7,y+2,number+6,18,ink);
 			small.draw(renderer,buf,{left+size-number-4,y+2},lime);
 		}
 		if (card.active)
 		{
-			rect(left,y+size-3,size,5,ink);
-			rect(left+1,y+size-2,(size-2)*card.progress,3,lime);
+			Rect(left,y+size-3,size,5,ink);
+			Rect(left+1,y+size-2,(size-2)*card.progress,3,lime);
 		}
 	}
 }
