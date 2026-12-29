@@ -176,15 +176,17 @@ simplegl::Mat4 Tank::Tilt(float interpolation) const
 	return pose;
 }
 
+void Tank::MountSuspension()
+{
+	const bool heavy = kind==VehicleKind::Tank;
+	const float mass = heavy ? 1800.f : kind==VehicleKind::Jeep ? 650.f : 1100.f;
+	mount = std::make_unique<Suspension>(physics,parts.half_extent,mass,heavy ? 2.7f : 3.6f);
+}
+
 void Tank::Impulse(simplegl::Vec3 impulse, simplegl::Vec3 contact)
 {
 	if (!armor || kind==VehicleKind::Plane) return;
-	const bool heavy = kind==VehicleKind::Tank;
-	if (!mount)
-	{
-		const float mass = heavy ? 1800.f : kind==VehicleKind::Jeep ? 650.f : 1100.f;
-		mount = std::make_unique<Suspension>(physics,parts.half_extent,mass,heavy ? 2.7f : 3.6f);
-	}
+	if (!mount) MountSuspension();
 	// Convert a world-space push and moment arm into the moving hull frame.
 	// A broadside rotates around the tracks, a straight shot pitches the nose.
 	const float c = -std::cos(patrol.heading), s = -std::sin(patrol.heading);

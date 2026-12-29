@@ -95,34 +95,26 @@ static Vec3 DepotPad(const Map& map, unsigned side)
 	return pad;
 }
 
-Mission::Mission(Map& world, unsigned count, const MatchSetup& settings, unsigned players, Team start) :
+Mission::Mission(Map& world, unsigned count, const MatchSetup& settings, unsigned players, Team start, bool resume) :
 	map(world), drops(std::max(4u,map.yard.rules.padCount)), armies(map.starts.size()), vision(armies.size()),
 	roster(armies.size()*teamSize), participants(players), setup(settings), tracks(map.navigation),
 	routePreview(map.navigation), commanders(armies.size())
 {
 	PrepareRoads();
-	for (unsigned side=0;side<armies.size();++side)
+	if (!resume) DeployBases(count,players,start);
+	CreatePilots(count);
+	ConfigureTeams(start);
+	for (auto& sight : vision)
 	{
-		const auto team = Team(side);
-		auto& army = armies[side];
-		const bool human = count==1 ? team==start : (players&setup.Slots(unsigned(team)))!=0;
-		if (!human && setup.bots[unsigned(team)]==MatchSetup::closed)
-		{
-			army.eliminated = true;
-			army.strength = army.plastik = army.energy = 0;
-			continue;
-		}
-		army.plastik = setup.plastik<0 ? map.yard.rules.plastik : setup.plastik;
-		army.energy = setup.energy<0 ? map.yard.rules.energy : setup.energy;
-		Construct(unsigned(team),Structure::Depot,DepotPad(map,unsigned(team)));
+		sight.bases.resize(armies.size());
+		sight.Initialize(int(map.yard.extent));
 	}
-	for (unsigned side=0;side<armies.size();++side)
-		if (!armies[side].eliminated) Construct(side,Structure::HQ,map.Headquarters(Team(side)));
-	RefreshRoutes();
-	for (unsigned slot=0;slot<count;++slot)
+	if (resume)
 	{
-		pilots.push_back(std::make_unique<Player>(map.physics,Team(setup.teams[slot])));
-		pilots.back()->character.set_external_position({0,-120,0});
+		// Loading provides every soldier, vehicle and structure. Running the
+		// opening economy here would issue free crews and duplicate bodies.
+		for (unsigned i=0;i<roster.size();++i) roster[i].soldier = map.units[i];
+		return;
 	}
 	for (unsigned i = 0; i < roster.size(); ++i)
 	{
@@ -161,15 +153,40 @@ Mission::Mission(Map& world, unsigned count, const MatchSetup& settings, unsigne
 			Deploy(side,{.rank=Rank::Grunt},point,point);
 		}
 	}
-	ConfigureTeams(start);
 	AssignSoldiers(true);
-	for (auto& sight : vision)
-	{
-		sight.bases.resize(armies.size());
-		sight.Initialize(int(map.yard.extent));
-	}
 	UpdateVision();
 	noticeTime = 0;
+}
+
+void Mission::DeployBases(unsigned count, unsigned players, Team start)
+{
+	for (unsigned side=0;side<armies.size();++side)
+	{
+		const auto team = Team(side);
+		auto& army = armies[side];
+		const bool human = count==1 ? team==start : (players&setup.Slots(unsigned(team)))!=0;
+		if (!human && setup.bots[unsigned(team)]==MatchSetup::closed)
+		{
+			army.eliminated = true;
+			army.strength = army.plastik = army.energy = 0;
+			continue;
+		}
+		army.plastik = setup.plastik<0 ? map.yard.rules.plastik : setup.plastik;
+		army.energy = setup.energy<0 ? map.yard.rules.energy : setup.energy;
+		Construct(unsigned(team),Structure::Depot,DepotPad(map,unsigned(team)));
+	}
+	for (unsigned side=0;side<armies.size();++side)
+		if (!armies[side].eliminated) Construct(side,Structure::HQ,map.Headquarters(Team(side)));
+	RefreshRoutes();
+}
+
+void Mission::CreatePilots(unsigned count)
+{
+	for (unsigned slot=unsigned(pilots.size());slot<count;++slot)
+	{
+		pilots.push_back(std::make_unique<Player>(map.physics,Team(setup.teams[slot])));
+		pilots.back()->character.set_external_position({0,-120,0});
+	}
 }
 
 void Mission::ConfigureTeams(Team startingTeam)

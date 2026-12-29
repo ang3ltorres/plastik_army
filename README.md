@@ -38,7 +38,7 @@ For a guided opening, turn on **Boot camp tips** in the solo briefing or press *
 
 After a match, press **1–3** and hover over the graph to compare army size and both resource banks. In solo play **Enter** starts a rematch with the same settings and reshuffles random starts and **Esc** returns to the briefing.
 
-In single player, **F9** saves and **F10** returns to that save. You can also click **Continue** on the home screen. A restored match opens paused. Long battles take time to replay. [Save details](docs/GAME_DESIGN.md#saving-a-mission)
+In single player, **F9** saves and **F10** returns to that save. You can also click **Continue** on the home screen. A restored match opens paused. New saves capture the live world and resume directly at the saved tick. [Save details](docs/GAME_DESIGN.md#saving-a-mission)
 
 For single-player debugging, launch `./build/plastik_army --debug`. Press **F1–F4** for lobby rows 1–4 (Green, Tan, Blue and Gray by default), **Shift+F1–F4** for rows 5–8 on larger fields, or **F5** to let the AI play all active teams. Switch back at any time while the chosen HQ is standing. In debug mode, **F7** cycles through recent attacks and **F8** toggles the minimap. Debug controls are disabled in Multiplayer.
 

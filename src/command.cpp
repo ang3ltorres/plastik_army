@@ -282,9 +282,6 @@ void Game::DebugSpawn(Vec3 point)
 	{
 		const auto plan = PlacementPlan(point);
 		if (const auto* reason = m.InstantBuildError(plan)) { m.Notify(reason); return; }
-		const auto end = wallStart ? Snap(point,plan.type) : plan.point;
-		const auto start = wallStart.value_or(end);
-		RecordEdit({SandboxEdit::Building,plan.side,debug.index,rotation,unsigned(bool(wallStart)),end.x,end.z,start.x,start.z});
 		for (unsigned i=0;i<plan.sections;++i)
 			m.Construct(plan.side,plan.type,plan.Section(map,i),plan.turns);
 		if (debug.Card().upgraded)
@@ -306,7 +303,6 @@ void Game::DebugSpawn(Vec3 point)
 		m.Notify("Choose clear ground");
 		return;
 	}
-	RecordEdit({order.vehicle ? SandboxEdit::Vehicle : SandboxEdit::Soldier,debug.side,debug.index,0,0,at.x,at.z});
 	m.Deploy(debug.side,order,at,at);
 }
 
@@ -728,7 +724,6 @@ void Game::SwitchTeam(unsigned side)
 	auto& player = m.Local();
 	m.Release(player);
 	const auto previous = m.Side();
-	lastSelection = {};
 	for (auto& member : m.roster) member.selected = false;
 	SyncControl();
 	flight = {};
@@ -789,7 +784,6 @@ bool Game::MissionEvent(const SDL_Event& event)
 		const unsigned side = all ? unsigned(m.armies.size()) :
 			unsigned(code-SDL_SCANCODE_F1)+(event.key.mod&SDL_KMOD_SHIFT ? 4u : 0u);
 		if (!all && side>=m.armies.size()) return true;
-		RecordEdit({SandboxEdit::Team,side});
 		SwitchTeam(side);
 		return true;
 	}
@@ -1415,7 +1409,6 @@ bool Game::MissionEvent(const SDL_Event& event)
 
 void Game::MissionStep(float dt)
 {
-	RecordSelection();
 	auto& m = mission;
 	auto& player = m.Local();
 	const bool direct = !m.Strategic();

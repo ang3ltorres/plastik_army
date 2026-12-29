@@ -744,13 +744,23 @@ int Mission::Place(unsigned side, Structure type, Vec3 p, unsigned turns)
 {
 	auto& building = buildings.emplace_back(p,int(side),type,map.Facing(side,turns));
 	building.health = building.MaxHealth();
+	if (type==Structure::Wall) walls.Add(p,side);
+	AddBuildingCollider(building);
+	return int(buildings.size())-1;
+}
+
+// Register geometry independently of payment, construction and activation.
+// A restored site already owns its production queues and wall connections.
+void Mission::AddBuildingCollider(Building& building)
+{
+	const auto p = building.point;
+	const auto type = building.type;
 	const float h = building.Height()/2;
 	if (type==Structure::Wall)
 	{
-		walls.Add(p,side);
 		building.body = map.physics.add_kinematic_box(p,{WallLayout::halfWidth,h,WallLayout::halfWidth});
-		UpdateWall(building);
-		return int(buildings.size())-1;
+		UpdateWall(building,true);
+		return;
 	}
 	const auto& platform = map.structures[unsigned(type)].platform;
 	const auto center = (platform.min+platform.max)*.5f;
@@ -766,7 +776,6 @@ int Mission::Place(unsigned side, Structure type, Vec3 p, unsigned turns)
 		map.physics.set_kinematic_boxes(building.body,parts);
 	}
 	else building.body = map.physics.add_kinematic_box(building.footprint.center,building.footprint.half);
-	return int(buildings.size())-1;
 }
 
 void Mission::Activate(int index)

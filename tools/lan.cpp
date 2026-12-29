@@ -715,6 +715,6 @@ int main(int argc,char** argv)
 			lan.Poll(game.session,&m);
 			SDL_Delay(3);
 		}
-	assert(game.journal.empty());
+	assert(!session.save.pending);
 	std::printf("slot %u passed %d ticks\n",m.localSlot+1,m.ticks);
 }

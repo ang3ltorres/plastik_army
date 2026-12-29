@@ -127,7 +127,7 @@ Shift on a construction site still adds work. Active builders and automatic haul
 
 Press **F9** to replace your one quick save. **F10** leaves the current run and loads that slot. The **Continue** card on the home screen shows the saved battlefield, difficulty and match time. You can press **Esc** during reconstruction to go back to the map selector. The save remains intact. The restored mission opens paused, including when you were driving or fighting in first person.
 
-Normal and `--debug` sessions have separate slots. LAN games run continuously and have no save controls. Use the same game build and assets for loading. A save replays your inputs from the start, so a long battle takes longer to load. The progress bar tracks simulated time.
+Normal and `--debug` sessions have separate slots. Use the same game build and assets for loading. New saves restore the battlefield directly. Old local journals still use a progress bar while reconstructing the match.
 
 ## Field kits
 

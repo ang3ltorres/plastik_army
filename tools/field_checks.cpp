@@ -1785,6 +1785,8 @@ bool SaveCheck(std::string_view name)
 		return true;
 	}
 	unsigned state{}, later{}, tick{};
+	int bank{}, energy{};
+	std::size_t structures{}, fleetSize{};
 	std::vector<Debrief::Sample> history;
 	std::size_t count{};
 	{
@@ -1829,6 +1831,11 @@ bool SaveCheck(std::string_view name)
 		Game game(lobby);
 		assert(game.Start(100));
 		auto& m = game.mission;
+		if (start==Team::Blue)
+		{
+			assert(m.armies[2].plastik==2250 && m.armies[2].energy==900);
+			assert(m.buildings.size()==6 && m.map.tanks.size()==3);
+		}
 		assert(m.Local().team==start && m.Human(unsigned(start)) && m.participants==1u<<unsigned(start));
 		assert(game.Selection().Count()==2 && m.roster[unsigned(game.First()+1)].selected);
 		assert(game.debug.side==unsigned(start));
@@ -1867,9 +1874,9 @@ bool SaveCheck(std::string_view name)
 			game.debug.tab = DebugMenu::Tab::Troops;
 			game.debug.index = 0;
 			game.DebugSpawn({-20,0,120});
-			assert(std::ranges::count(game.journal,SoloEvent::Edit,&SoloEvent::kind)==10);
+			assert(!m.doors.empty() && !m.wires.empty());
 			// Keep a selected ally in the lane. If selection changes are
-			// missing during replay it will take a four-second detour.
+			// missing on restore it will take a four-second detour.
 			game.DebugSpawn({30,0,100});
 			game.DebugSpawn({32,0,100});
 			const unsigned start = unsigned(game.First());
@@ -1915,14 +1922,18 @@ bool SaveCheck(std::string_view name)
 		game.strategy.center = {25,0,-26};
 		game.strategy.Orbit(.25f,.05f);
 		tick = unsigned(m.ticks);
-		count = game.journal.size();
 		state = Multiplayer::Checksum(game);
 		history = game.debrief.samples;
 		Press(game,SDL_SCANCODE_F9);
 		assert(game.saveNotice=="Mission saved" && !slot.description.empty());
-		assert(slot.Read() && slot.pending->events.size()==count);
+		bank = m.armies[m.Side()].plastik;
+		energy = m.armies[m.Side()].energy;
+		structures = m.buildings.size();
+		fleetSize = m.map.tanks.size();
+		assert(slot.Read() && slot.Snapshot() && slot.pending->Verified());
+		count = slot.pending->packed.size();
 		const auto size = std::filesystem::file_size(slot.path);
-		assert(size==sizeof(Checkpoint::Header)+sizeof(SoloEvent)*count);
+		assert(size==sizeof(SaveInfo)+count && count<slot.pending->info.rawSize);
 		slot.pending.reset();
 		Advance(game,300);
 		later = Multiplayer::Checksum(game);
@@ -1942,9 +1953,9 @@ bool SaveCheck(std::string_view name)
 		auto damaged = bytes;
 		damaged.back() ^= 1;
 		auto old = bytes;
-		old[offsetof(Checkpoint::Header,rules)] ^= 1;
+		old[offsetof(SaveInfo,rules)] ^= 1;
 		auto badTeam = bytes;
-		badTeam[offsetof(Checkpoint::Header,startingTeam)] = 4;
+		badTeam[offsetof(SaveInfo,startingTeam)] = 4;
 		for (const auto& bad : {old,badTeam,damaged,bytes.substr(0,size-1),bytes.substr(0,12)})
 		{
 			replace(bad);
@@ -1972,19 +1983,20 @@ bool SaveCheck(std::string_view name)
 		assert(lobby.Menu() && lobby.multiplayer.seed==100 && lobby.difficulty==Difficulty::Hard);
 		Game game(lobby);
 		auto& m = game.mission;
-		assert(lobby.startingTeam==start && m.Local().team==start);
+		assert(lobby.startingTeam==(sandbox ? Team::Tan : start) && m.Local().team==lobby.startingTeam);
+		assert(m.buildings.empty() && m.map.tanks.empty());
+		assert(game.Start(100) && game.Restore());
 		if (start==Team::Blue)
 		{
 			assert(m.map.starts[2]==0 && std::string(teamNames[2])=="Purple");
-			assert(m.armies[2].plastik==2250 && m.armies[2].energy==900);
 			assert(m.Skill(0)==Difficulty::Normal && m.Skill(1)==Difficulty::Hard);
 			assert(m.armies[3].eliminated && !m.armies[3].strength && !m.armies[3].plastik);
-			assert(m.buildings.size()==6 && m.map.tanks.size()==3);
 		}
-		assert(game.Start(100) && game.Restore());
+		assert(m.armies[m.Side()].plastik==bank && m.armies[m.Side()].energy==energy);
+		assert(m.buildings.size()==structures && m.map.tanks.size()==fleetSize);
 		assert(m.Local().team==(sandbox ? Team::Tan : start));
 		assert(!lobby.save.pending && game.pauseOpen && unsigned(m.ticks)==tick);
-		assert(Multiplayer::Checksum(game)==state && game.journal.size()==count);
+		assert(Multiplayer::Checksum(game)==state);
 		assert(game.debrief.samples==history);
 		assert(m.Local().controlled==game.First() && m.Local().trigger);
 		assert(m.roster[unsigned(game.First()+1)].order.escort==game.First());
@@ -2000,7 +2012,7 @@ bool SaveCheck(std::string_view name)
 		game.factories.push_back(&m.armies[m.Side()].Headquarters());
 		Press(game,SDL_SCANCODE_ESCAPE);
 		assert(game.pauseOpen && game.Save());
-		assert(lobby.save.Read() && lobby.save.pending->factories.size()==1);
+		assert(lobby.save.Read() && lobby.save.Snapshot());
 		lobby.ResetLobby();
 		assert(lobby.Menu());
 		{
@@ -2022,6 +2034,6 @@ bool SaveCheck(std::string_view name)
 		assert(!lobby.launch && lobby.save.Read());
 	}
 	std::filesystem::remove_all(folder);
-	std::printf("Restored %zu orders at tick %u and matched the following 300 ticks.\n",count,tick);
+	std::printf("Restored %zu compressed bytes at tick %u and matched the following 300 ticks.\n",count,tick);
 	return true;
 }

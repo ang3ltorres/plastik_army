@@ -89,11 +89,7 @@ void Game::Submit(Command command)
 	if (!command.Valid()) return;
 	Acknowledge(command);
 	if (multiplayer.Online()) multiplayer.Submit(command);
-	else
-	{
-		Record({unsigned(mission.ticks),SoloEvent::Order,std::bit_cast<std::array<unsigned,9>>(command)});
-		Execute(0,command);
-	}
+	else Execute(0,command);
 }
 
 static void StrategicOrder(Game& game, int side, Command command)

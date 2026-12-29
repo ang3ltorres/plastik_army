@@ -536,6 +536,8 @@ struct Mission
 		std::span<const std::size_t> groundSource = {});
 	std::vector<NavigationGrid::Mask> terrainCells, vehicleCells;
 	DrivingGrid driving{map.yard.extent};
+	void AddBuildingCollider(Building& building);
+	void AddDoorCollider(Building& center);
 	int Place(unsigned side, Structure type, simplegl::Vec3 point, unsigned turns);
 	void Activate(int index);
 	void Construct(unsigned side, Structure type, simplegl::Vec3 point, unsigned turns = 0);
@@ -568,7 +570,7 @@ struct Mission
 	void UpdateDoors();
 	void RouteDoor(const Building& building);
 	WallGrid PlannedWalls() const;
-	void UpdateWall(Building& wall);
+	void UpdateWall(Building& wall, bool force = false);
 	std::vector<WireLink> wires;
 	void RefreshWire();
 	Construction PlanWire(unsigned side, simplegl::Vec3 start, simplegl::Vec3 end) const;
@@ -656,7 +658,9 @@ struct Mission
 	void Warn(unsigned side, Alarm::Kind kind, simplegl::Vec3 point);
 	void HitVehicle(Tank& vehicle, Team attacker, int damage);
 
-	explicit Mission(Map& world, unsigned count, const MatchSetup& settings = {}, unsigned players = 1, Team start = Team::Green);
+	explicit Mission(Map& world, unsigned count, const MatchSetup& settings = {}, unsigned players = 1, Team start = Team::Green, bool resume = false);
+	void CreatePilots(unsigned count);
+	void DeployBases(unsigned count, unsigned players, Team start);
 	void Tick(float dt);
 	Pickup Stock(int id) const;
 	Pickup KnownStock(unsigned side, int id) const;

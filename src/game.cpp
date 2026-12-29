@@ -31,7 +31,7 @@ Game::Game(GameSession& host) :
 	session(host), multiplayer(host.multiplayer), renderer(host.renderer), scene(renderer),
 	map(scene,host.assets,host.level,multiplayer.seed,host.LobbySettings()),
 	minimap(renderer,scene,map.yard),
-	mission(map,multiplayer.Online() ? Multiplayer::capacity : 1,host.LobbySettings(),multiplayer.connected,host.startingTeam),
+	mission(map,multiplayer.Online() ? Multiplayer::capacity : 1,host.LobbySettings(),multiplayer.connected,host.startingTeam,host.save.Snapshot()),
 	label(host.label), hud_font(host.heading), small{host.assets.fonts,15,1,{},{}}, window(host.window)
 {
 	BakeConstructionIcons();
@@ -40,12 +40,12 @@ Game::Game(GameSession& host) :
 	mission.localSlot = host.slot;
 	debug.side = mission.Side();
 	if (!mission.Strategic()) SyncControl();
-	if ((host.slot || mission.Side()) && mission.Strategic())
+	if (!host.save.Snapshot() && (host.slot || mission.Side()) && mission.Strategic())
 	{
 		for (auto& unit : mission.roster) unit.selected = false;
 		SelectGroup(1);
 	}
-	debrief.Record(mission);
+	if (!host.save.Snapshot()) debrief.Record(mission);
 	strategy.extent = map.yard.extent;
 	strategy.field = &map.yard.field;
 	// Empty voice pools make Play a no-op. Never open a device on test runs.

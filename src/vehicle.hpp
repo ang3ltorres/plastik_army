@@ -110,6 +110,7 @@ public:
 	};
 	// A parked or cruising vehicle has no dynamic body. The first kick wakes it.
 	std::unique_ptr<Suspension> mount;
+	void MountSuspension();
 	void Impulse(simplegl::Vec3 impulse, simplegl::Vec3 contact);
 	[[nodiscard]] simplegl::Mat4 Hull(float interpolation) const;
 	VehicleKind kind;

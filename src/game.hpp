@@ -21,6 +21,8 @@
 #include <array>
 #include <optional>
 
+struct SandboxEdit;
+
 struct VolumeSettings
 {
 	int sfx = 100, music = 0;
@@ -104,12 +106,7 @@ public:
 	bool Start(unsigned seed);
 	bool Replaying() const { return restoring; }
 	bool restoring{};
-	std::vector<SoloEvent> journal;
-	SoloSelection lastSelection;
 	UnitMask Selection() const;
-	void RecordSelection();
-	void Record(SoloEvent event);
-	void RecordEdit(SandboxEdit edit);
 	void ApplyEdit(const SandboxEdit& edit);
 	void Grant(unsigned side, bool energy);
 	bool Save();

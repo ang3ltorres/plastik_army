@@ -17,6 +17,11 @@ add_executable(plastik_army
     src/main.cpp
     src/game.cpp
     src/checkpoint.cpp
+    src/save/journal.cpp
+    src/save/snapshot.cpp
+    src/save/actors.cpp
+    src/save/structures.cpp
+    src/save/battle.cpp
     src/menu.cpp
     src/boot_camp.cpp
     src/hud_font.cpp
@@ -79,7 +84,7 @@ add_executable(plastik_army
     src/support.cpp
     src/multiplayer.cpp
 )
-target_link_libraries(plastik_army PRIVATE simplegl::three_d simplegl::audio simplegl::text simplegl::network)
+target_link_libraries(plastik_army PRIVATE simplegl::three_d simplegl::audio simplegl::text simplegl::network simplegl::compression)
 plastik_army_configure(plastik_army)
 
 # Spend code size only on frequently sampled simulation and rendering loops.

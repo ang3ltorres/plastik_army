@@ -1,75 +1,57 @@
 #pragma once
+
 #include "setup.hpp"
 
-#include "multiplayer.hpp"
-
+#include <cstddef>
+#include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
 class Game;
+struct Journal;
 
-// Debug changes stay local. They are never valid LAN commands. Store the
-// resolved cell or unit position so replay needs no cursor or open palette.
-struct SandboxEdit
+// Fixed-width little-endian directory shared with the LAN briefing.
+// Inspect it without loading the map or decompressing the world.
+struct SaveInfo
 {
-	enum Kind : unsigned { Team, Grant, Soldier, Vehicle, Building };
-	Kind kind;
-	unsigned side{}, item{}, turns{}, drag{};
-	float x{}, z{}, startX{}, startZ{};
+	static constexpr unsigned signature = 0x56415350; // PSAV
+	static constexpr unsigned revision = 1;
+	static constexpr unsigned maxPacked = 8u<<20, maxRaw = 32u<<20;
+
+	unsigned magic = signature, version = revision, rules{}, size{}, rawSize{}, check{};
+	unsigned debug{}, level{}, difficulty{}, startingTeam{}, seed{}, tick{};
+	unsigned lan{}, participants{}, alive{};
+	PerArmy<unsigned> pads{};
+	PerArmy<int> plastik{}, energy{};
+	MatchSetup setup;
+
+	bool Valid(bool sandbox) const;
+	std::string Description() const;
+	bool Alive(unsigned side) const { return (alive & (1u<<side))!=0; }
+	bool operator==(const SaveInfo&) const = default;
 };
+static_assert(sizeof(SaveInfo)==(15+3*maxArmies)*4+sizeof(MatchSetup));
 
-// Selection matters even without an order. An idle selected ally keeps
-// its place when a marching neighbor asks to pass in a solo mission.
-struct SoloSelection
-{
-	unsigned side = maxArmies;
-	UnitMask units{};
-	unsigned reserved[4]{};
-};
-
-struct SoloEvent
-{
-	enum Kind : unsigned { Order, Edit, Selection };
-	unsigned tick{};
-	Kind kind{};
-	std::array<unsigned,9> payload;
-
-	[[nodiscard]] bool Valid(bool debug) const;
-	void Apply(Game& game) const;
-};
-
-// A save contains the map seed and local orders. The ordinary 60 Hz mission
-// reconstructs entities, physics, fog and in-flight projectiles together.
 struct Checkpoint
 {
-	struct Header
-	{
-		unsigned magic{}, version{}, rules{}, debug{};
-		unsigned level{}, difficulty{}, startingTeam{}, seed{}, tick{};
-		unsigned count{}, sites{}, state{}, check{};
-		float x{}, z{}, yaw{}, pitch{}, zoom{};
-		unsigned speed{}, minimap{};
-		int building = -1, project{};
-		UnitMask selected;
-		PerArmy<unsigned> savedGroups{};
-		std::array<std::uint16_t,maxArmies*UnitMask::capacity> groups{};
-		MatchSetup setup;
-	};
-	Header info;
-	std::vector<SoloEvent> events;
-	std::vector<unsigned> factories;
+	SaveInfo info;
+	std::vector<std::byte> packed;
+	std::shared_ptr<Journal> legacy;
+	bool Capture(Game& game);
+	bool Verified() const;
+	bool Restore(Game& game) const;
 };
 
-// The lobby reads the header only. Load the order history on request and
-// validate it before leaving a live game.
 struct SaveSlot
 {
 	explicit SaveSlot(bool sandbox);
 	bool debug;
 	std::string path, description;
 	std::optional<Checkpoint> pending;
+	bool Snapshot() const { return pending && !pending->legacy; }
 	void Inspect();
-	bool Write(const Game& game);
+	bool Write(Game& game);
 	bool Read();
 };

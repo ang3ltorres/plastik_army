@@ -117,7 +117,7 @@ simplegl::Mat4 WallLayout::Stretch(unsigned part) const
 	return simplegl::scaling({parts[part].half_extent.x*2,1,1});
 }
 
-void Mission::UpdateWall(Building& wall)
+void Mission::UpdateWall(Building& wall, bool force)
 {
 	auto shape = walls.Shape(wall.point,wall.facing);
 	// Keep the first section pointing along its run while the next
@@ -136,7 +136,7 @@ void Mission::UpdateWall(Building& wall)
 			}
 		}
 	}
-	if (shape==wall.wall) return;
+	if (!force && shape==wall.wall) return;
 	const WallLayout layout(map.yard,wall.point,shape);
 	map.physics.set_kinematic_boxes(wall.body,std::span(layout.parts).first(layout.count));
 	wall.wall = shape;

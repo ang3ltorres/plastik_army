@@ -108,11 +108,17 @@ void Mission::InstallDoor(const DoorSite& site)
 	center.health = value;
 	auto& door = doors[index];
 	center.door = &door;
+	AddDoorCollider(center);
+}
+
+void Mission::AddDoorCollider(Building& center)
+{
+	auto& door = *center.door;
 	const auto p = center.point;
-	const float stretch = Door::Stretch(site.axis);
-	const float angle = -float(site.axis)*std::numbers::pi_v<float>*.25f;
+	const float stretch = Door::Stretch(center.facing);
+	const float angle = -float(center.facing)*std::numbers::pi_v<float>*.25f;
 	center.body = map.physics.add_kinematic_box(p,{1,1,1});
-	door.SetPassage(map.physics,center.body,site.axis);
+	door.SetPassage(map.physics,center.body,center.facing);
 	map.physics.set_kinematic_pose(center.body,p,angle);
 	// A hostile infantryman cannot follow a friendly tank through an open
 	// gate. Only the visible posts and panels stop bullets.
