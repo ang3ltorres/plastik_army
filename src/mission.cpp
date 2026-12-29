@@ -200,19 +200,28 @@ bool Mission::CanReplace(const Player& player) const
 
 void Mission::LoseControl(Player& player, Vec3 point)
 {
+	// Infantry, gun emplacements and vehicle optics use first person.
+	// Use replicated input so every peer makes the same decision.
+	const auto* vehicle = player.controlled<0 ? nullptr : roster[unsigned(player.controlled)].tank;
+	const bool firstPerson = !vehicle || (vehicle->Armed() && (player.buttons&Player::Aim));
 	Release(player);
-	if (pilots.size()>1) player.redeployFrom = point;
+	if (firstPerson) player.redeployFrom = point;
+	else
+		for (unsigned slot=0;slot<pilots.size();++slot)
+			if (pilots[slot].get()==&player && PlayerRole(slot)==Role::Soldier)
+				player.redeployFrom = point;
 }
 
 void Mission::AssignSoldiers(bool opening)
 {
-	if (pilots.size()==1) return;
 	for (unsigned slot=0;slot<pilots.size();++slot)
 	{
 		auto& player = *pilots[slot];
 		if (!opening && !player.redeployFrom) continue;
-		const auto side = setup.teams[slot];
-		if (!(participants&(1u<<slot)) || player.InControl() || armies[side].eliminated || PlayerRole(slot)!=Role::Soldier)
+		const bool soldier = PlayerRole(slot)==Role::Soldier;
+		const auto side = unsigned(player.team);
+		const bool connected = pilots.size()==1 ? Human(side) : (participants&(1u<<slot))!=0;
+		if (!connected || player.InControl() || armies[side].eliminated || (opening && !soldier))
 		{
 			player.redeployFrom.reset();
 			continue;
@@ -238,6 +247,9 @@ void Mission::AssignSoldiers(bool opening)
 			if (distance<best) { best = distance; next = int(i); }
 		}
 		if (next>=0) Take(player,next);
+		// A commander without a replacement can keep managing the army.
+		// Do not pull them out of RTS when a factory finishes later.
+		else if (!soldier) player.redeployFrom.reset();
 	}
 }
 
@@ -418,7 +430,7 @@ void Mission::Release(Player& player, bool replacing)
 	Transfer(player,unit,player.character.feet());
 	// Map::Step creates ragdolls after automatic possession. Leave the fall
 	// with this body so the next unit cannot change its rank or salvage.
-	if (pilots.size()>1 && player.fallen)
+	if (player.fallen)
 	{
 		unit.fallen = player.fallen;
 		unit.lastHit = player.lastHit;

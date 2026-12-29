@@ -153,7 +153,7 @@ A lone player can possess units and command. When sharing a team, only the comma
 
 Press **Tab** to return to the RTS camera. Soldiers can pan, orbit and zoom, select one friendly unit or armed defense, focus with **Space**, and press **Tab** to possess it. Double-clicking takes control directly. The commander can take over an occupied unit, vehicle seat or defense. The previous player returns to the RTS camera and chooses another unit.
 
-When a soldier loses their unit or gun emplacement, the camera flies straight to the closest available friendly infantryman or vehicle. Short hops take less time. The search skips occupied units, passengers and units in a building. If no one is available, the player waits in the RTS view until a teammate becomes available. Commanders return to the RTS view on death.
+When you die in first person, the camera flies straight to the closest available friendly infantryman or vehicle. This works for commanders and soldiers in solo and LAN play, including through vehicle sights and fixed guns. Short hops take less time. The search skips occupied units, passengers and units in a building. If no one is available, soldiers wait for reinforcements and commanders resume giving orders. Losing a vehicle in third person also returns commanders to RTS. Soldiers get the automatic transfer in either view.
 
 When the commander leaves, the first remaining seat takes over. One surviving human regains both roles. The AI inherits an abandoned army while the host stays connected.
 

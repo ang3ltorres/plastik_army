@@ -1447,7 +1447,7 @@ void Game::MissionStep(float dt)
 	// Resolve every casualty before binding the camera. A replacement on
 	// this tick must fly straight from the old view without releasing the mouse.
 	const bool released = m.Strategic() && (direct || vehicle);
-	if (!m.Finished() && multiplayer.Online()) m.AssignSoldiers();
+	if (!m.Finished()) m.AssignSoldiers();
 	if (released || (!direct && !m.Strategic())) SyncControl();
 	if (released && m.Strategic())
 	{

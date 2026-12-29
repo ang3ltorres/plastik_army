@@ -1365,3 +1365,11 @@ Passed lanmotion, speed, core, crew, camera and controls in Debug. All five Rele
 Enabled commander possession and takeover of controlled units and defenses. A soldier can browse the RTS map without issuing orders. Only death triggers automatic selection of the closest available unit. If none is free, the search resumes when one becomes available. Kept the fallen body’s rank and salvage across a same-tick handoff. Camera travel now scales with distance and tracks the new target from the last view. Protocol `0x434e515e` includes control assignments and pending deaths in LAN checksums.
 
 Both GCC builds passed. Ran the muted roles, camera, controls, lanmotion, crew, core, signals, tower, savegame and conservation cases. Inspected software-rendered frames of the picker, the handoff and the new unit. All five Release loopback exercises passed, including eight seats sharing one army, helicopter takeover, promotion, casualty replacement and complete Hill and Hose matches. No physical second PC was used.
+
+## 2026-12-28 — Commander transfers after first-person deaths
+
+Solo and LAN commanders now fly to the nearest free friendly unit after losing a soldier, a fixed gun or a vehicle while using its sight. An automatic transfer skips all human-controlled units. A commander who loses a vehicle in chase view or has no free replacement returns to RTS. Manual Tab still releases control. Protocol `0x434e515f` keeps these decisions consistent. Earlier format 5 saves can fail the state check if a first-person death changes their replay.
+
+The eight-seat LAN test killed the promoted commander with an occupied soldier 1 m away and an available reinforcement 3 m away. Every remaining peer chose the reinforcement and kept the other pilot. The solo fixture initially assumed a moving grunt was closest. Measured distances were 4 m to Sarge and 7.6 m to the grunt. The fixture now verifies proximity before checking the camera handoff.
+
+Both GCC builds, all five muted loopback exercises and the core, limits, crew, roles, manual, full, camera, lanmotion, lane, workshop, signals, teams, savegame and conservation checks passed. The solo handoff rendered under Xvfb.

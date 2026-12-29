@@ -93,10 +93,27 @@ static void checks(Game& game)
 	assert(other.character.feet()!=start);
 	game.ToggleControl();
 	assert(unit.Active() && unit.rounds==8 && unit.health==3 && m.Strategic());
-	m.Take(m.Local(),1);
+	game.ToggleControl(1);
+	auto& flight = game.flight;
+	flight.Update(2,game.strategy,1,game.Camera(1));
+	const auto previousEye = flight.View(game.strategy).eye;
+	// The second grunt advanced while we were shooting. Sarge is closer.
+	const auto distance = [&](int i) {
+		const auto delta = m.Position(i)-m.Position(1);
+		return dot(delta,delta);
+	};
+	assert(distance(0)<distance(2) && distance(0)<distance(3));
 	for (int i=0;i<4;++i) game.mission.Local().Hit();
 	game.MissionStep(1.f/60);
-	assert(m.Strategic() && !unit.Active());
+	assert(!unit.Active() && m.Local().controlled==0);
+	flight.Update(0,game.strategy,m.Local().controlled,game.Camera(1));
+	assert(flight.View(game.strategy).eye==previousEye);
+	flight.Update(flight.duration/2,game.strategy,m.Local().controlled,game.Camera(1));
+	assert(flight.Active() && flight.Blend()==1);
+	game.Draw();
+	game.ToggleControl();
+	flight.Update(1,game.strategy,-1,{});
+	assert(m.Strategic() && !m.Local().redeployFrom);
 	m.Recruit(0);
 	assert(!m.armies[0].sites[0].production);
 	m.Construct(0,Structure::Barracks,{-10,0,118});
@@ -675,11 +692,19 @@ static void sharedSeats(Game& game)
 		assert(rig.shells==rig.spec.capacity-2);
 		game.Execute(0,{Action::Board});
 		assert(rig.crew[1]->pilot==&driver);
+		// The commander stays in the fight through a first-person sight,
+		// while destruction in chase view still returns to the RTS camera.
+		const bool optic = kind==VehicleKind::Tank;
+		driver.buttons = optic ? Player::Aim : 0u;
+		assert(game.UsingOptic()==optic);
 		rig.attacker = Team::Tan;
 		rig.Damage(100);
 		const int kills = m.armies[1].kills;
 		game.MissionStep(1.f/60);
-		assert(driver.controlled<0 && gunner.controlled<0 && m.armies[1].kills==kills+1);
+		assert(driver.InControl()==optic && gunner.InControl() && m.armies[1].kills==kills+1);
+		assert(driver.controlled!=gunner.controlled);
+		if (optic) game.ToggleControl();
+		m.Release(gunner);
 		// Train a fresh passenger for the next independent fixture.
 		assert(!m.roster[1].enlisted && !m.roster[4].enlisted);
 		m.Deploy(0,{},start,start);

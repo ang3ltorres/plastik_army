@@ -368,6 +368,23 @@ static void CrewCommands(Game& game)
 		m.pilots[6]->Kill();
 	}
 	if (m.ticks==970) assert(m.pilots[6]->controlled==8);
+	if (m.ticks==1000)
+	{
+		// A commander can take over manually, but a death must leave
+		// the nearer occupied body alone and choose the next free one.
+		const auto at = m.pilots[0]->character.feet();
+		m.pilots[6]->character.respawn(at+simplegl::Vec3{1,0,0});
+		const auto free = at+simplegl::Vec3{3,0,0};
+		assert(m.Deploy(0,{},free,free)==&m.roster[7]);
+		m.pilots[0]->Kill();
+	}
+	if (m.ticks==1010)
+	{
+		assert(m.PlayerRole(0)==Role::Commander && m.pilots[0]->controlled==7);
+		assert(m.pilots[6]->controlled==8);
+		if (slot==0) game.Submit({Action::Release});
+	}
+	if (m.ticks==1100) assert(!m.pilots[0]->InControl());
 }
 
 // A long-range attack must provoke the same response on both peers.

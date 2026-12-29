@@ -50,7 +50,7 @@ Choose **Singleplayer** or **Multiplayer → Create LAN game**. Click either hal
 
 For LAN, the host chooses the player limit and waits in the lobby. Guests choose **Multiplayer → Join LAN game** and enter the host’s IPv4 address. Both use the same UDP port, initially 24680. Use **127.0.0.1** on one PC. The host clicks a connected player’s color to move them between teams and clicks a role to transfer command. **Start game** locks the roster. All peers need this build. Rejoining a live match is disabled.
 
-A player alone on an army gets **Both** and can press **Tab** to switch control. Shared armies have one commander and up to seven soldiers, with eight humans total. Everyone can press **Tab** to open the RTS camera and double-click a friendly unit to possess it. Only the commander can give orders or take over another player's unit. A displaced soldier gets the RTS camera. A soldier who dies automatically switches to the closest free friendly unit. Use **E** to board vehicles. If a guest commander leaves, a remaining teammate takes command. Closing the host ends the session.
+A player alone on an army gets **Both** and can press **Tab** to switch control. Shared armies have one commander and up to seven soldiers, with eight humans total. Everyone can press **Tab** to open the RTS camera and double-click a friendly unit to possess it. Only the commander can give orders or take over another player's unit. A displaced soldier gets the RTS camera. First-person deaths automatically switch soldiers and commanders to the closest free friendly unit, including in solo play. Use **E** to board vehicles. If a guest commander leaves, a remaining teammate takes command. Closing the host ends the session.
 
 ### In the field
 
