@@ -1,5 +1,6 @@
 #include "game.hpp"
 #include "commander_plan.hpp"
+#include "hud/command.hpp"
 #include "spotter.hpp"
 
 #include <algorithm>
@@ -675,6 +676,72 @@ static void FogDraw(Game& game)
 	assert(drawn([&] { wreck.Draw(m.map,context); }));
 }
 
+// Render the site layer alone. A visible model under the pointer must
+// only have a name and outline while that exact site is selected.
+static void BuildingLabels(Game& game)
+{
+	auto& m = game.mission;
+	game.ClearSelection();
+	game.strategy.center = game.map.yard.Surface({-30,0,68});
+	game.strategy.zoom = game.strategy.targetZoom = 45;
+	game.mouse = game.Project(game.strategy.center);
+	game.Draw(); // Prepare the fonts at the current framebuffer size.
+	const auto size = game.renderer.framebuffer_size();
+	std::vector<Color> pixels(std::size_t(size.width)*size.height);
+	const DrawContext context{game.scene,{}, {},{},1,{}};
+	const auto check = [&](simplegl::Rect tag, bool selected) {
+		game.renderer.begin({0,0,0});
+		CommandHud(HudFrame{game,context}).DrawSites();
+		game.renderer.read_pixels(pixels);
+		game.renderer.end();
+		assert(tag.width>0 && tag.y>=57 && tag.y+tag.height<=game.FieldBottom());
+		const float scale = game.label.scale;
+		int letters = 0;
+		for (int y=int(tag.y*scale);y<int((tag.y+tag.height)*scale);++y)
+			for (int x=int(tag.x*scale);x<int((tag.x+tag.width)*scale);++x)
+			{
+				const auto c = pixels[std::size_t(y)*size.width+x];
+				letters += c.r==gold.r && c.g==gold.g && c.b==gold.b;
+			}
+		assert((letters>8)==selected);
+		assert(selected==std::ranges::any_of(pixels,[](Color c) {
+			return c.r==lime.r && c.g==lime.g && c.b==lime.b;
+		}));
+	};
+
+	// One fixed location keeps the same camera and pointer for all models.
+	const auto id = m.buildings.size();
+	auto& b = m.buildings.emplace_back(Building{game.strategy.center,0,Structure::Depot});
+	for (unsigned i=0;i<=unsigned(Structure::HQ);++i)
+	{
+		b.type = Structure(i);
+		b.health = b.MaxHealth();
+		auto* site = b.Production() ? &m.armies[0].Site(SiteType(b.type)) : nullptr;
+		if (site)
+		{
+			site->built = true;
+			site->point = b.point;
+			site->building = id;
+		}
+		const auto tag = game.BuildingLabel(game.BuildingBox(b,site),StructureName(b.type));
+		check(tag,false);
+		if (site) game.factories = {site};
+		else game.selectedBuilding = id;
+		check(tag,true);
+		game.ClearBuildingSelection();
+		check(tag,false);
+		if (site) site->built = false;
+	}
+	m.buildings.pop_back();
+	const Construction job{Structure::Barracks,game.strategy.center};
+	m.projects.emplace(1,job);
+	const auto tag = game.BuildingLabel(game.BuildingBox({job.point,0,job.type}),StructureName(job.type));
+	game.selectedProject = 1;
+	check(tag,true);
+	game.ClearBuildingSelection();
+	check(tag,false);
+}
+
 bool VisionCheck(Game& game, std::string_view name)
 {
 	if (name=="fog") FogGrid(game);
@@ -683,6 +750,7 @@ bool VisionCheck(Game& game, std::string_view name)
 	else if (name=="blindraid") BlindRaid(game);
 	else if (name=="fogcombat") FogCombat(game);
 	else if (name=="fogdraw") FogDraw(game);
+	else if (name=="labels") BuildingLabels(game);
 	else return false;
 	std::printf("%s passed\n",name.data());
 	return true;

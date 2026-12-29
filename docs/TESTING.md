@@ -80,18 +80,20 @@ or GPU fence timeout can indicate a problem even if the menu appears.
 
 Run it at 16:9, a wide phone resolution such as 2400 × 1080 and a tall
 tablet size. In a window narrower than the 940 × 640 layout the surface is
-centered with space above and below. Tapping Possess, Menu and Resume
-should still hit the visible buttons. On wide screens Start can overlap the Possess card in the next frame. Check that the
-mission opens in command view and that one Android Back action pauses it.
-The test also covers Home from three screens, the same process surviving,
-possession, returning to command and disconnecting. Each idle check reads
+centered with space above and below. Check that a game starts in command
+view and Back opens pause. The exercise selects HQ, checks its name,
+clears selection and verifies that the name disappears. It also cancels
+Delete, opens the order cards with a stationary hold, closes them with
+Back and double-taps a soldier to possess. After returning to command, it
+sends troops to the space formerly occupied by the desktop command bar.
+It tests Home from three screens, the same process surviving, and
+disconnecting. Each idle check reads
 the SDL thread's user and kernel ticks over two seconds, allowing 60 ms for
 scheduling noise. This measures game-thread activity only. The optional
 capture directory includes the unexpected frame if screen detection times out.
 
-The muted `touch` simulation case checks the SDL event handoff directly,
-then covers selection, orders, dragging a box, pinching, steering, firing
-and cancellation. It can run on Linux without an Android emulator.
+On Linux, use the muted `touch`, `roles` and `labels` cases below to test
+the commands and rendered selections without an Android emulator.
 
 ### Live Android frame timing
 
@@ -292,12 +294,14 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | blindraid | Change an unobserved HQ and spawn a hidden jeep. Compare the chosen start, selected slots and individual orders. Scout the HQ and repeat before and after a hidden repair |
 | fogcombat | Exercise shared spotters, long shots, turrets, anonymous reports from two launch distances, launch-time witnesses, Dumdum fuses and a live 188 m shot through both edges of a scout’s vision |
 | fogdraw | Compare pixel readback with and without ground culling. Check picks, minimap orders, infantry, jeeps, barracks, six weapon effects, blasts and separated wreck islands |
+| labels | Read back the site HUD over every building type and a construction site. Check the outline and gold text on selection and their absence after clearing it |
+| touch | Check tap movement, hold timing, Attack move, Patrol, Hold, cancellation, Delete confirmation, pinch, pan, box selection, HQ production, depot interaction, possession, firing and Android menu handoff |
 | core, camera, controls, debug, colors | Mission loop, low orbit, sky drags, direct possession paths from low and overhead views, a solo commander’s continuous flight on death, construction and queue clicks, refunds, rendering and team paint |
 | teams | Switch teams during possession, hand all four to the AI, lose an HQ, rejoin and verify host and guest restrictions |
 | boarding | Approach an empty jeep from ten cells with an AI commander active. Check distance, rank, control, occupancy, allegiance, remote vehicles and aircraft |
 | clinic | Check infantry health and vehicle armor on ticks 179, 180, 359 and 360 |
 | lanmotion | Drive a second-seat soldier with pairs of confirmed ticks at 30 Hz. Change frame rates from 120 to 30 to 60 to 120 Hz. Check walking speed, the last confirmed pose during a stall, recovery and the catch-up cap. |
-| roles | Render the soldier picker, reject unauthorized orders, transfer infantry and defenses, check the nearest death handoff, fallen rank and salvage, vehicle loss and waiting for an available unit |
+| roles | Render the soldier picker, double-tap to possess, reject unauthorized touch and keyboard orders, transfer infantry and defenses, check the nearest death handoff, fallen rank and salvage, vehicle loss and waiting for an available unit |
 | speed | All seven F6 speeds over 60 input frames each, pausing between ticks, shortcut limits, possession, HUD rendering, normal mode and the host and join restrictions |
 | crew, shop, manual, sights, defenses, arsenal | Deployment, boarding, sight alignment, automatic and manual defenses, weapons and flight |
 | savequeue | Train a bulldozer, save as work shifts from barracks to tower, reload and compare the finished tower, completion time, resource totals and mission checksum |

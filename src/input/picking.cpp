@@ -178,12 +178,18 @@ std::optional<std::size_t> Game::PickBuilding(Vec2 cursor, bool enemy) const
 
 simplegl::Rect Game::BuildingLabel(simplegl::Rect box, std::string_view name) const
 {
-	if (box.width==0) return {};
+	const float right = Width();
+	if (box.width==0 || box.x+box.width<=0 || box.x>=right || box.y+box.height<=57) return {};
+	const float bottom = FieldBottom();
+	if (box.y>=bottom) return {};
 	// Picking may run before the first frame bakes the font atlas.
 	const float textWidth = label.face ? label.Width(name) : 10*float(name.size());
 	const float width = std::max(64.f,textWidth+22);
-	const float y = box.y<94 && box.y+box.height<506 ? box.y+box.height+4 : box.y-36;
-	return {box.x+(box.width-width)*.5f,y,width,24};
+	// Keep the name on the field even when the roof is behind the top
+	// strip or the camera cuts through one side of the selection.
+	const float x = std::clamp(box.x+(box.width-width)*.5f,4.f,std::max(4.f,right-width-4));
+	const float y = box.y<97 && box.y+box.height<=bottom-32 ? box.y+box.height+4 : box.y-36;
+	return {x,std::clamp(y,61.f,bottom-28),width,24};
 }
 
 const ProductionSite* Game::PickSite(Vec2 cursor) const

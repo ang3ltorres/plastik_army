@@ -1653,3 +1653,12 @@ LAN exercises and the solo and LAN resume sequence passed. The browser
 loaded all eleven maps, restored a save and exchanged commands between
 a host and a guest. The APK in Downloads uses the existing release key
 and passes signature and 16 KiB alignment checks.
+
+## 2026-12-29 — Selected building labels at the viewport edges
+
+Kept selected labels inside the field as a roof crosses the top or side
+of the view. The new muted `labels` check reads the actual HUD pixels
+for all 14 structure types and a pending barracks. It verifies both the
+outline and the text. Android checks also select HQ and then clear it.
+All 44 distinct targeted mission cases passed, including production,
+construction, multi-selection, LAN roles, demolition and team switching.

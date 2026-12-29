@@ -6,6 +6,7 @@ void CommandHud::DrawSites()
 		if (box.width==0) return;
 		Outline(box.x,box.y,box.width,box.height,lime);
 		const auto tag = game.BuildingLabel(box,name);
+		if (tag.width==0) return;
 		Rect(tag.x,tag.y,tag.width,tag.height,ink);
 		Text(tag.x+tag.width*.5f,tag.y+1,name,gold);
 	};
