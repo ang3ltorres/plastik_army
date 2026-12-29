@@ -1419,3 +1419,11 @@ Confirmed both the normal and LAN paths using the UI. The default Debug executab
 Ran all 206 mission exercises, all five standard LAN cases, the solo-to-LAN-to-LAN-to-solo test and the price and map audit. Rechecked twelve journal fixtures and eight simplegl tests. The extended full-roster exercise passed on all eleven maps. On Doubles and Take the 8-Train the last of 1,024 soldiers was possessable, and a second snapshot restored 1,024 simultaneous wrecks with both ledgers intact. The Hill fixture retains its previous layout for performance comparisons.
 
 Two fresh restores stayed in sync for 180 ticks at each of 97 save points across the eleven maps. An additional loopback stress run placed 1,024 active ragdolls in one 1,298,636-byte save, transferred it to four players, saved again and resumed with eight. These results use CPU rendering on one Linux machine. Physical networking and dedicated GPU performance remain unmeasured.
+
+## 2026-12-28 · Commander team markers
+
+Added one persistent team marker per army. In command view use Alt-click or Ctrl+G over the ground or minimap. G marks through the sight during possession and Backspace removes it. Reused squad targeting, team colors and the host command stream. Protocol `0x434e5164` adds the marker to checksums and saves. The previous snapshot format remains readable.
+
+Created the two-part GLB with the Test Range mesh writer. A close-range first-person capture caught the terrain ring painting over the rifle. Moved the indicator before the weapon pass and checked the corrected view, a slope, overhead fog and the turn cue under Xvfb. The cached ring follows terrain and the billboard moves through 60 to 120 logical pixels at normal framing.
+
+Built Debug and Release with GCC. Passed marker, roles, signals, minimap, controls, fogdraw, savegame, savequeue and snapshot. All five muted LAN exercises passed on loopback, including a remote commander and seven soldiers. A marked Doubles save went from solo to four participants to eight and back to solo, with team visibility checked after reassigning seats. Physical LAN and hardware GPU testing remain open.

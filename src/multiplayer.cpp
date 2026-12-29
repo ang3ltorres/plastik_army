@@ -455,6 +455,11 @@ unsigned Multiplayer::Checksum(const Game& game, unsigned rules)
 	}
 	for (const auto& army : m.armies)
 	{
+		if (rules>=markerProtocol)
+		{
+			add(army.marker.has_value());
+			if (army.marker) point(*army.marker);
+		}
 		const auto& kits = army.supplies;
 		add(unsigned(kits.speedUntil)); add(unsigned(kits.rapidUntil)); add(unsigned(kits.lastClaim));
 		add(unsigned(kits.collected)); add(unsigned(kits.runner)); add(unsigned(kits.destination)); add(unsigned(kits.deadline));
@@ -658,7 +663,7 @@ void Multiplayer::Step(Game& game)
 			m.SetParticipants(cmd.selection.words[0]);
 			if (direct && m.Strategic()) game.SyncControl();
 		}
-		else if (item.slot==m.localSlot) game.Execute(item.slot,cmd);
+		else if (item.slot==m.localSlot || cmd.action==Action::Mark) game.Execute(item.slot,cmd);
 		else
 		{
 			// A remote order must not replace this commander's feedback.

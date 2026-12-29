@@ -113,6 +113,8 @@ public:
 	void Signal(FieldOrder order);
 	std::optional<Command> SignalOrder(unsigned slot, const Command& signal);
 	void DrawFieldOrders(const DrawContext& context);
+	void PlaceMarker();
+	void DrawMarker(const DrawContext& context, const PlayerView& view);
 	simplegl::Vec3 advancePoint{};
 	int advanceUntil{};
 	bool Start(unsigned seed);
@@ -259,6 +261,9 @@ public:
 	std::vector<MeshGroup> unitGroups, wallGroups;
 	Minimap minimap;
 	FogLayer fogLayer;
+	simplegl::Mesh3D markerArrow, markerRing;
+	simplegl::MeshData ringSource;
+	std::optional<simplegl::Vec3> ringCenter;
 	Mission mission;
 	HudFont& label;
 	HudFont& hud_font;

@@ -322,6 +322,12 @@ The driver also controls the gun when alone in a tank, jeep, Half-track, plane o
 
 Autonomous Grunts look for empty friendly vehicles within ten building cells (40 m). They walk to the vehicle and take the driver seat. A held position, a supply trip or direct control takes priority. A Grunt following your explicit movement order can board when already within reach. Specialists and Sarge keep their roles.
 
+### Team marker
+
+Each commander has one shared waypoint for human teammates. **Alt + left click** or **Ctrl+G** marks the ground under the cursor in strategy view, including the minimap. In direct control **G** uses the squad sight, including vehicle guns. Aim at visible ground or a target within 140 m. A missed shot at the sky leaves the current point alone. **Backspace** clears it. A new point replaces the old one.
+
+The pulsing minimap pin and bobbing arrow remain visible through fog. The ground ring follows the slope. A soldier facing away gets a turn cue and distance. Soldiers can see the same position while choosing a unit or switching seats. Marks belong to armies across saves and commander transfers. They grant no vision and change no orders.
+
 ### Leading from the field
 
 Press **1** in command view to choose the starting pair, **C** to take Sarge and **Q** to call them over. Point down a road and press **F** to send them in first. Use **H** to cover a crossing or **Q** again to bring them back. Your squad keeps these orders when you return to command.

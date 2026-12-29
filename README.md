@@ -62,6 +62,8 @@ For a fighting advance press **F** and right-click a destination on the ground o
 
 Keep your camera at the front and use **Ctrl+N** for all barracks, **Ctrl+V** for garages or **Ctrl+Y** for airfields. Hold **Shift** to combine them. **Ctrl+H** selects your HQ and takes you home.
 
+**Mark a position for teammates** with **Alt + left click** or **Ctrl+G** over the terrain or minimap. In direct control aim and press **G**. **Backspace** clears the marker. Only the commander or a solo player can change it. The arrow, ground ring and minimap pulse follow your team color. Marking a position leaves orders and fog unchanged.
+
 Lead the squad yourself with **C** for Sarge or **Tab** for a selected unit. In direct control, **Q** calls your squad over, **F** sends them toward the crosshair, **H** holds position and **Alt+1–9** recalls a different squad. [Field orders](docs/GAME_DESIGN.md#leading-from-the-field) work on foot and in vehicles.
 
 Hold **Shift** and right-click more points on the battlefield or minimap to queue up to eight additional stops. Press **F** before a Shift-right-click to add a fighting advance. Green markers mean movement and orange markers mean attack-move. A new plain order replaces the route.

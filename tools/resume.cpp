@@ -28,6 +28,7 @@ static void WriteBattle()
 	for (int i=0;i<soloTick;++i) game.MissionStep(1.f/60);
 	ledger.Check(m);
 	assert(!m.Strategic() && !m.Finished());
+	game.Submit({Action::Mark,1,-1,{},-24,18});
 	assert(game.Save(1));
 	const auto data = s.save.Get(1);
 	assert(data && !data->info.lan && data->info.size>28512 && data->info.alive==223);
@@ -44,6 +45,7 @@ static void ResumeSolo()
 	assert(m.phase==Mission::Phase::Paused && m.pilots.size()==1 && m.Side()==7);
 	assert(m.ticks==soloTick+2*saveAfter);
 	assert(m.Strategic() && m.Human(7) && !m.Human(0));
+	assert(!m.TeamMarker() && m.armies[0].marker);
 	Plastik ledger(m);
 	m.phase = Mission::Phase::Live;
 	for (int i=0;i<300;++i) game.MissionStep(1.f/60);
@@ -144,6 +146,9 @@ static void Play(unsigned count, bool again, unsigned port)
 	auto& m = game.mission;
 	assert(!s.save.pending && m.ticks==start && m.phase==Mission::Phase::Live);
 	assert(m.participants==(1u<<count)-1 && m.pilots.size()==8);
+	// The original commander's mark follows the army, even on a new host.
+	assert(m.armies[0].marker==m.map.yard.Surface({-24,0,18}));
+	assert(bool(m.TeamMarker())==(m.Side()==0));
 	assert(m.PlayerRole(0)==Role::Soldier && m.PlayerRole(1)==Role::Commander);
 	assert(m.pilots[0]->InControl() && !m.pilots[1]->InControl());
 	for (unsigned i=0;i<m.armies.size();++i)

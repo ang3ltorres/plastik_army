@@ -299,6 +299,7 @@ static void CrewCommands(Game& game)
 	{
 		if (slot==7)
 		{
+			game.Submit({Action::Mark,1,-1,{},47,-34});
 			game.Submit({Action::Train,int(VehicleKind::Bulldozer),int(m.armies[0].Headquarters().building)});
 		}
 		else
@@ -312,13 +313,23 @@ static void CrewCommands(Game& game)
 	if (m.ticks==100)
 	{
 		assert(m.pilots[7]->controlled==7 && !m.pilots[6]->InControl());
+		assert(m.TeamMarker() && *m.TeamMarker()==m.map.yard.Surface({47,0,-34}));
 		if (slot==6) game.Submit({Action::Take,7});
+		else if (slot==7) game.Submit({Action::Mark,1,-1,{},-13,21}); // In first person.
 	}
 	if (m.ticks==180)
 	{
 		assert(m.pilots[7]->controlled==7 && !m.pilots[6]->InControl());
+		assert(m.TeamMarker() && *m.TeamMarker()==m.map.yard.Surface({-13,0,21}));
 		if (slot==7) game.Submit({Action::Release});
+		else lan.Submit({Action::Mark,0}); // Bypass the UI to exercise remote authority.
 	}
+	if (m.ticks==260)
+	{
+		assert(m.TeamMarker() && *m.TeamMarker()==m.map.yard.Surface({-13,0,21}));
+		if (slot==7) game.Submit({Action::Mark,0});
+	}
+	if (m.ticks==350) assert(!m.TeamMarker());
 	if (slot==6 && m.ticks==270) game.Submit({Action::Take,7});
 	if (slot==5 && m.ticks==310) game.Submit({Action::Release});
 	if (m.ticks==410)

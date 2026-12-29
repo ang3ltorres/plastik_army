@@ -843,7 +843,8 @@ void Game::DrawPanel(const DrawContext& context)
 			else if (driver!=units.end() && onChart && !dragging)
 				tip("Right click to collect   /   Gold PLASTIK   /   Cyan energy   /   Hollow pins are last sightings",gold);
 			else if (!dragging && (minimap.dragging || onChart))
-				tip(DebugAllowed() ? "Map   /   Drag to look   /   Right click order   /   F8 hide" : "Map   /   Drag to look   /   Right click order   /   Gold PLASTIK   /   Cyan energy   /   F4 hide",gold);
+				tip(DebugAllowed() ? "Drag to look   /   Right click order   /   Ctrl G mark   /   F8 hide" :
+					"Drag to look   /   Right click order   /   Ctrl G mark   /   F4 hide",gold);
 			else if (placing && !preview)
 				tip("Scout the whole footprint first   /   Right click to cancel",gold);
 			else if (wounded && !preview)

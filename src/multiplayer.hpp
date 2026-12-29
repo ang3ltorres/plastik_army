@@ -28,7 +28,7 @@ enum class Action : std::uint32_t
 	Move, AttackMove, QueueMove, QueueAttackMove, Patrol, Hold, Delete, Demolish, Melt, AutoRepair, Haul, Plant, Escort, FactoryMask, Train, TrainEach, Cancel,
 	Reinforce, AttackRally, Rally, Build, Wall, Wire,
 	QueueBuild, QueueWall, QueueWire, Assist, QueueAssist, CancelSite, FocusDefense, PrepareCall, LaunchCall, CancelCall,
-	Take, TakeDefense, Release, Board, Equip, Jump, Crouch, Prone, Reload, Input, Melee, Shoot, Signal,
+	Take, TakeDefense, Release, Board, Equip, Jump, Crouch, Prone, Reload, Input, Melee, Shoot, Signal, Mark,
 	// Client finished loading. Never recorded in the simulation history.
 	Ready,
 	// Host-only messages.
@@ -57,7 +57,8 @@ struct Mission;
 struct Multiplayer
 {
 	static constexpr std::size_t capacity = 8;
-	static constexpr unsigned protocol = 0x434e5163;
+	static constexpr unsigned markerProtocol = 0x434e5164;
+	static constexpr unsigned protocol = markerProtocol;
 	static unsigned Checksum(const Game& game, unsigned rules = protocol);
 	using Mode = MultiplayerOptions::Mode;
 	explicit Multiplayer(const MultiplayerOptions& options);

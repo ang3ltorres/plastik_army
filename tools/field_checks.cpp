@@ -1548,12 +1548,79 @@ static void Results(Game& game)
 		session.startingTeam==team && !session.multiplayer.started);
 }
 
-static void Press(Game& game, SDL_Scancode key)
+static void Press(Game& game, SDL_Scancode key, SDL_Keymod mods = SDL_KMOD_NONE)
 {
 	SDL_Event event{};
 	event.type = SDL_EVENT_KEY_DOWN;
 	event.key.scancode = key;
+	event.key.mod = mods;
 	assert(game.MissionEvent(event));
+}
+
+static void Marker(Game& game)
+{
+	auto& m = game.mission;
+	const auto& yard = game.map.yard;
+	const auto selection = game.Selection();
+	assert(!m.TeamMarker());
+	const auto before = Multiplayer::Checksum(game);
+	game.strategy.center = yard.Surface({0,0,0});
+	game.strategy.zoom = 100;
+	game.strategy.Clamp();
+	game.mouse = {game.Width()/2,320};
+	Press(game,SDL_SCANCODE_G,SDL_KMOD_CTRL);
+	assert(m.TeamMarker() && *m.TeamMarker()==yard.Surface(*m.TeamMarker()));
+	assert(std::abs(m.TeamMarker()->x)<.1f && std::abs(m.TeamMarker()->z)<.1f);
+	assert(!m.InView(*m.TeamMarker()) && game.Selection()==selection);
+	assert(before!=Multiplayer::Checksum(game));
+	game.Draw();
+	assert(game.ringCenter==m.armies[0].marker);
+
+	int width,height;
+	SDL_GetWindowSize(game.window,&width,&height);
+	SDL_Event click{};
+	click.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+	click.button.button = SDL_BUTTON_LEFT;
+	click.button.x = float(width)*.55f;
+	click.button.y = float(height)*.5f;
+	SDL_SetModState(SDL_KMOD_LALT);
+	assert(game.MissionEvent(click));
+	click.type = SDL_EVENT_MOUSE_BUTTON_UP;
+	game.MissionEvent(click);
+	SDL_SetModState(SDL_KMOD_NONE);
+	assert(m.TeamMarker()->x>1 && !game.dragging && game.Selection()==selection);
+
+	const auto target = game.map.Home(1);
+	game.mouse = game.minimap.Plot(target);
+	Press(game,SDL_SCANCODE_G,SDL_KMOD_CTRL);
+	const auto point = *m.TeamMarker();
+	assert(std::hypot(point.x-target.x,point.z-target.z)<.01f);
+	assert(point==yard.Surface(point));
+	game.Execute(0,{Action::Mark,1,-1,{},yard.extent+1,0});
+	assert(*m.TeamMarker()==point);
+	assert((!Command{Action::Mark,2}.Valid()));
+	assert((!Command{Action::Mark,1,-1,1}.Valid()));
+	assert((!Command{Action::Mark,1,-1,{},NAN,0}.Valid()));
+	m.Local().team = Team::Tan;
+	assert(!m.TeamMarker());
+	m.Local().team = Team::Green;
+	Press(game,SDL_SCANCODE_BACKSPACE);
+	assert(!m.TeamMarker() && before==Multiplayer::Checksum(game));
+
+	Stand(m,0,{0,0,96});
+	m.UpdateVision();
+	game.ToggleControl(0);
+	game.flight = {};
+	game.lookYaw = 0;
+	game.lookPitch = -.15f;
+	Press(game,SDL_SCANCODE_G);
+	assert(m.TeamMarker() && m.TeamMarker()->z<96 && m.TeamMarker()->z>70);
+	game.Draw();
+	assert(game.ringCenter==m.armies[0].marker);
+	game.lookYaw = 3.14f;
+	game.Draw();
+	Press(game,SDL_SCANCODE_BACKSPACE);
+	assert(!m.TeamMarker());
 }
 
 static void GuidedOpening(Game& game)
@@ -1698,6 +1765,7 @@ bool FieldCheck(Game& game, std::string_view name)
 	else if (name=="reinforce") Reinforcements(game);
 	else if (name=="alerts") ContactReports(game);
 	else if (name=="signals") DirectOrders(game);
+	else if (name=="marker") Marker(game);
 	else if (name=="bootcamp") GuidedOpening(game);
 	else if (name=="debrief") Results(game);
 	else if (name=="armoredcolumn") ArmoredColumn(game);
@@ -1752,6 +1820,7 @@ static void QueuedConstructionSave()
 	const auto second = order(Structure::Tower,Action::QueueBuild);
 	assert(first && second && game->mission.Builder(0)->work==first);
 	until([&]{return game->mission.Builder(0)->work==second;});
+	game->Submit({Action::Mark,1,-1,{},25,-18});
 	assert(game->mission.armies[0].HasBarracks() && game->Save());
 	const auto change = game->mission.ticks;
 	const auto finished = [&] {
@@ -1770,6 +1839,7 @@ static void QueuedConstructionSave()
 	game = std::make_unique<Game>(lobby);
 	assert(game->Start(lobby.multiplayer.seed) && game->Restore());
 	assert(game->mission.ticks==change && game->mission.Builder(0)->work==second);
+	assert(game->mission.TeamMarker() && *game->mission.TeamMarker()==game->map.yard.Surface({25,0,-18}));
 	Press(*game,SDL_SCANCODE_ESCAPE);
 	until(finished);
 	assert(game->mission.ticks==completion && Multiplayer::Checksum(*game)==expected);

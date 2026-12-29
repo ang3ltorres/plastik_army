@@ -44,6 +44,7 @@ bool Command::Valid(std::size_t armies) const
 	case Action::Reinforce: return target!=-1 && unsigned(arg)<rosterSize;
 	case Action::AttackRally:
 	case Action::Rally: return target!=-1 && arg>=0 && arg<=int(Facility::HQ);
+	case Action::Mark: return (arg==0 || arg==1) && target==-1 && !selection;
 	case Action::Signal:
 		return arg>=0 && arg<=int(FieldOrder::Hold) && unsigned(target)<rosterSize &&
 			selection && selection.Count()<=Mission::squadLimit;
@@ -199,6 +200,21 @@ void Game::Execute(unsigned slot, Command command)
 	auto& player = *m.pilots[slot];
 	const unsigned side = unsigned(player.team);
 	if (m.armies[side].eliminated) return;
+	if (command.action==Action::Mark)
+	{
+		// Never accept a client-supplied team, altitude or unit order.
+		const simplegl::Vec3 at{command.x,0,command.z};
+		if (!command.Valid(m.armies.size()) || !map.yard.Contains(at)) return;
+		auto& marker = m.armies[side].marker;
+		if (command.arg) marker = map.yard.Surface(at);
+		else marker.reset();
+		if (side==m.Side())
+		{
+			if (!marker) m.Notify("Marker cleared");
+			else m.Notify(local ? "Team marker   /   Backspace clears" : "Commander marked a position");
+		}
+		return;
+	}
 	if (command.action==Action::PrepareCall || command.action==Action::LaunchCall || command.action==Action::CancelCall)
 	{
 		const int id = command.target;

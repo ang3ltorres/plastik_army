@@ -137,6 +137,16 @@ static void World(Archive& a, Game& g, const SaveInfo& info)
 		}
 	}
 	LocalView(a,g);
+	// Earlier snapshots end after LocalView. Markers belong to the army
+	// even if a different player takes command on a LAN continuation.
+	if (info.rules>=Multiplayer::markerProtocol)
+		for (auto& army : m.armies)
+		{
+			a(army.marker);
+			if (!army.marker) continue;
+			Require(map.yard.Contains(*army.marker));
+			if (a.reading) army.marker = map.yard.Surface(*army.marker);
+		}
 	if (a.reading)
 	{
 		Require(a.input.empty());

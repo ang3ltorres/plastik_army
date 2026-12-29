@@ -318,6 +318,7 @@ struct TentField
 
 struct Force
 {
+	std::optional<simplegl::Vec3> marker;
 	FieldSupplies supplies;
 	// Slot zero is infantry. Allocate each destination field only when
 	// the first unit of that class needs a tent on the current map.
@@ -611,6 +612,12 @@ struct Mission
 	{
 		const auto* viewer = Viewer();
 		return !viewer || viewer->bases[map.starts[team]].team==int(team);
+	}
+	const simplegl::Vec3* TeamMarker() const
+	{
+		if (Observing() || armies[Side()].eliminated) return nullptr;
+		const auto& mark = armies[Side()].marker;
+		return mark ? &*mark : nullptr;
 	}
 	bool InView(simplegl::Vec3 point) const { return !Viewer() || Viewer()->Visible(point); }
 	// Fixed at deployment. Seat and formation pointers must remain stable.

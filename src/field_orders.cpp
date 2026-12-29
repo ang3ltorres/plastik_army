@@ -83,6 +83,20 @@ static std::optional<Vec3> Crosshair(Game& game)
 	return Mark(m,sight,markRange);
 }
 
+void Game::PlaceMarker()
+{
+	std::optional<Vec3> point;
+	if (!mission.Strategic()) point = Crosshair(*this);
+	else if (ChartVisible() && minimap.Contains(mouse)) point = minimap.World(mouse);
+	else if (mouse.y>=57 && mouse.y<536) point = Unproject(mouse);
+	if (!point || !map.yard.Contains(*point))
+	{
+		mission.Notify(mission.Strategic() ? "Point inside the map" : "Aim at visible ground or a target");
+		return;
+	}
+	Submit({Action::Mark,1,-1,{},point->x,point->z});
+}
+
 void Game::Signal(FieldOrder order)
 {
 	const auto members = FieldSquad();

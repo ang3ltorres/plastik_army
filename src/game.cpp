@@ -34,6 +34,9 @@ Game::Game(GameSession& host) :
 	mission(map,multiplayer.Online() ? Multiplayer::capacity : 1,host.LobbySettings(),multiplayer.connected,host.startingTeam,host.save.Snapshot()),
 	label(host.label), hud_font(host.heading), small{host.assets.fonts,15,1,{},{}}, window(host.window)
 {
+	const auto beacon = host.assets.models+"marker.glb";
+	markerArrow = scene.create_mesh(simplegl::load_gltf(beacon.c_str(),{.root_node="Arrow"}));
+	ringSource = simplegl::load_gltf(beacon.c_str(),{.root_node="Ring"});
 	BakeConstructionIcons();
 	mission.difficulty = host.difficulty;
 	mission.debugMode = host.save.debug && !multiplayer.Online();
@@ -358,6 +361,7 @@ void Game::Draw()
 	}
 	DrawMission(context);
 	shot_effects.Draw(context,map.ordnance);
+	if (!results && !flying) DrawMarker(context,view);
 	if (!flying && player.controlled>=0 && !vehicle && player.health)
 	{
 		const auto forward = simplegl::Vec3{std::sin(lookYaw),0,-std::cos(lookYaw)};

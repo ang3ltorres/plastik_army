@@ -861,6 +861,15 @@ bool Game::MissionEvent(const SDL_Event& event)
 		!(debug.open && debug.Building() && code==SDL_SCANCODE_R)) return true;
 	if (browsing && key && code!=SDL_SCANCODE_TAB && code!=SDL_SCANCODE_C &&
 		code!=SDL_SCANCODE_SPACE && code!=SDL_SCANCODE_HOME && code!=SDL_SCANCODE_M) return true;
+	// G alone builds a depot in RTS. In the field keep Ctrl free for landing.
+	const bool mark = code==SDL_SCANCODE_G && (!m.Strategic() || (event.key.mod & SDL_KMOD_CTRL));
+	if ((mark || code==SDL_SCANCODE_BACKSPACE) && !debug.open && !flight.Active())
+	{
+		if (soldier) m.Notify("Only the commander can mark");
+		else if (mark) PlaceMarker();
+		else if (m.TeamMarker()) Submit({Action::Mark,0});
+		return true;
+	}
 	if (code==SDL_SCANCODE_X && !debug.open && !flight.Active())
 	{
 		const auto kind = (event.key.mod & SDL_KMOD_CTRL) ? Trap::Tacks :
@@ -1058,6 +1067,13 @@ bool Game::MissionEvent(const SDL_Event& event)
 		return true;
 	}
 	const bool press = click && !dragging && strategy.drag==Drag::None && !strategy.rightDown;
+	if (press && !soldier && !spectating && !debug.open && !flight.Active() &&
+		event.button.button==SDL_BUTTON_LEFT && (mods & SDL_KMOD_ALT))
+	{
+		mouse = cursor;
+		PlaceMarker();
+		return true;
+	}
 	if (press && (event.button.button==SDL_BUTTON_LEFT || event.button.button==SDL_BUTTON_RIGHT))
 	{
 		if (const auto number = GroupAt(cursor))

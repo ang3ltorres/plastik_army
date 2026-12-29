@@ -199,5 +199,17 @@ void Game::DrawMinimap(bool collecting, std::optional<Vec3> radar, const Order* 
 		renderer.fill_rect({a.x*s,a.y*s,std::hypot(dx,dy)*s,s},{251,251,219,210},{.rotation=std::atan2(dy,dx)});
 		a = b;
 	}
+	if (const auto* mark = mission.TeamMarker())
+	{
+		const auto p = plot(*mark);
+		const auto color = hudTeams[mission.Side()];
+		const float r = 5+float(mission.ticks%60)/12;
+		marker(*mark,2.5f,color);
+		for (float sign : {-1.f,1.f})
+		{
+			rect(p.x-1,p.y+sign*r-2,2,4,color);
+			rect(p.x+sign*r-2,p.y-1,4,2,color);
+		}
+	}
 	renderer.set_clip({});
 }

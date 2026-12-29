@@ -341,9 +341,13 @@ The legacy reader in `src/save/journal.cpp` replays local version 5 and 6 journa
 
 ## LAN
 
+`Action::Mark` carries an XZ position or a clear request through the existing command stream. The issuing seat determines role and team at execution. Each peer samples the same terrain, includes the optional position in the army checksum and saves it in the snapshot tail. Previous `0x434e5163` snapshots load with empty markers. All peers simulate every army. Only the local side supplies marker graphics and notifications.
+
+`marker.glb` has separate Arrow and Ring roots. The ring projects onto the height field once per new location. The camera-facing arrow uses the projected anchor and the interpolated mission clock so its motion remains visible from overhead. Neither mesh enters the physics, pathfinding or visibility systems.
+
 The client paces committed ticks using local elapsed time. It interpolates the scene between the last two physics poses and freezes at the newest confirmed pose if the network stalls. A small backlog drains at up to 5% above real time. A backlog exceeding five ticks after the current frame triggers quicker catch-up, still capped at 120 steps per frame. Mouse look stays local. Clients flush control packets before drawing to avoid waiting for another frame.
 
-The host accepts up to seven guests over simplegl’s ENet transport while the lobby is open. Protocol `0x434e5163` assigns a seat on Welcome. A 520-byte lobby message carries the effective setup, map, difficulty, occupancy, seed, launch flag and optional save directory. The final message freezes the roster. New joins are refused during loading and play.
+The host accepts up to seven guests over simplegl’s ENet transport while the lobby is open. Protocol `0x434e5164` assigns a seat on Welcome. A 520-byte lobby message carries the effective setup, map, difficulty, occupancy, seed, launch flag and optional save directory. The final message freezes the roster. New joins are refused during loading and play.
 
 For a saved lobby, lock the resolved start pads, banks and surviving sides while permitting new controllers, commander elections, difficulties and colors. The host sends the LZ4 data once, on the ordered channel in windows of 24 packets. Each has a checked offset and at most 1,188 payload bytes. Guests request each following window. This stays below simplegl’s 64 KiB receive budget. After verification, the guest reconstructs the map, returns former pilots to their bodies, assigns the new seats, and sends Ready. A soldier seat without a viable unit waits for a recruit. No extra economy, soldiers or replacement HQs are issued. Singleplayer can load LAN saves too.
 
