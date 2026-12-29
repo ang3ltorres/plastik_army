@@ -1474,11 +1474,14 @@ static void Results(Game& game)
 	m.participants = 1;
 	Advance(game,615);
 	assert(report.samples.size()==3 && report.samples.back().tick==600);
+	// Leave one survivor so this tick really ends the match, even when
+	// the local player can spectate after losing an army.
+	m.DamageBuilding(m.armies[2].Headquarters().building,999);
+	m.DamageBuilding(m.armies[3].Headquarters().building,999);
 	m.DamageBuilding(m.armies[0].Headquarters().building,999);
 	game.MissionStep(1.f/60);
 	assert(m.phase==Mission::Phase::Defeat && report.lostAt[0]==616 && report.samples.back().tick==616);
 	assert(report.samples.back().values[Debrief::Strength][0]==0);
-	// The expansion exercise deliberately continues after the local defeat.
 	// Neither repeated frames nor new ticks can resample the final result.
 	const auto frozen = report.samples;
 	for (int i=0;i<3600;++i)

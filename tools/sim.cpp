@@ -381,7 +381,10 @@ static void demolition(Game& game)
 	assert(pieces.transform(0,1).values[13]<.5f);
 	assert(pieces.transform(1,1).values[13]>3.f);
 	game.MissionStep(1.f/60);
-	assert(m.phase==Mission::Phase::Defeat && force.eliminated && !force.strength);
+	// Deleting our HQ eliminates this army. The remaining three still
+	// fight, and solo control switches to spectator immediately.
+	assert(m.phase==Mission::Phase::Live && m.Observing() && force.eliminated && !force.strength);
+	assert(game.factories.empty() && !game.selectedBuilding);
 	for (int i=0;i<Remains::freeze;++i) game.map.Step(game.mission.pilots);
 	for (const auto& effect : game.map.remains) assert(!effect.bodies);
 	game.Draw();

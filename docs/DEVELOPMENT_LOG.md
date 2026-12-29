@@ -1619,3 +1619,11 @@ defenses, walls, doors and construction sites. The HUD and debug palette
 share the structure names. Checked every non-production building type
 with the pointer over it before, during and after selection. The name's
 click target disappeared with the label on every pass.
+
+## 2026-12-29 — HQ deletion checks
+
+The mobile Delete work exposed two stale assumptions from before Debug
+became available in every solo match. Deleting HQ removes the army and
+enters spectator mode if several rivals survive. The debrief opens after
+the final result. Updated the demolition and debrief fixtures to exercise
+both transitions. Both passed along with Conquest victory and draw.
