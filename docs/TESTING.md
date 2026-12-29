@@ -37,7 +37,7 @@ The default directory is `build`. Check that the reported GPU name matches your 
 
 ## Check deferred loading
 
-Run `strace -f -e trace=openat -o build/menu-files.log ./build/plastik_army --mute`. Select Singleplayer. Choose a different map, change difficulty, resize the window and leave the menu open. In a second terminal, `grep /assets/ build/menu-files.log` should show only fonts until the briefing opens. The briefing adds three 200 × 200 PNGs, about 35 KB together. Choosing a different card reuses them. Start A Hose Too Far. The first map open should be `hose.glb`, exactly once. Pause and select Disconnect. Returning to the briefing should load only the previews again. Select King of the Hill and start to see one `hill.glb` open. Repeat with Test Range and verify one `range.glb` open. For LAN, trace the host and client separately. Both should wait for the host to confirm.
+Run `strace -f -e trace=openat -o build/menu-files.log ./build/plastik_army --mute`. Select Singleplayer. Choose a different map, change difficulty, resize the window and leave the menu open. In a second terminal, `grep /assets/ build/menu-files.log` should show only fonts and menu textures until the briefing opens. The briefing adds three 200 × 200 PNGs, about 35 KB together. Choosing a different card reuses them. Start A Hose Too Far. The first map open should be `hose.glb`, exactly once. Pause and select Disconnect. Returning to the briefing reloads the menu art and previews. Select King of the Hill and start to see one `hill.glb` open. Repeat with Test Range and verify one `range.glb` open. For LAN, trace the host and client separately. Both should wait for the host to confirm.
 
 ## Test Range and randomized starts
 
@@ -299,10 +299,10 @@ For a seed-dependent failure, repeat a single check with e.g. `xvfb-run -a ./bui
 
 Launch two copies with `./build/plastik_army --mute` using matching builds and assets. Open Multiplayer on both. Use Left/Right or the port buttons to select the same free UDP port on both copies. The default is 24680.
 
-1. Choose Create LAN game on the host. For two crews of four choose Create co-op game instead.
+1. Choose Create LAN game on the host. Set the limit to two. Check that a third process is refused.
 2. Choose Join LAN game on the client. Enter the host’s LAN IPv4 address or 127.0.0.1 on the same PC. Select Connect.
-3. Check the player count before the host starts. The host selects the map and difficulty. Normal games assign up to eight players across four teams in round-robin order.
-4. Check handoffs and a late join. Press Esc on one peer and verify that the other keeps playing. Disconnect should return to map selection. Back returns to the main menu.
+3. Assign both seats to one army. Transfer command by clicking its role. Verify both screens agree on the slots, bot levels, starts, colors and resources. Start from the host.
+4. Verify Tab is locked on both seats. Leave from the client and check that the host regains both controls. Try to join mid-match and confirm rejection. Escape opens the pause panel while other players continue.
 5. Test an invalid address, an unused port and an occupied host port. Each should allow another attempt. Test Exit from the home and pause menus.
 
 ```sh
@@ -315,11 +315,11 @@ PLASTIK_TEST_RANGE=1 SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_lan.py
 
 The Test Range LAN exercise also fills a remote commander’s roster and issues an order across slots 31, 32, 63, 64, 95, 96 and 127. Every peer checks the affected slots and untouched neighbors. A second remote commander trains a dozer and builds a radar. Each peer verifies one completed radar and its matching team sight source. The same commander deploys thumbtacks and connects two wire posts. Gray cancels a magnifying glass, launches a drop, lands all five Paratroopers and spends exactly 200 energy.
 
-The first two checks each run eight independent muted processes on loopback using protocol `0x434e515c`. Each team queues a diagonal wall, upgrades it to a door and checks the surviving doors after the first army loses its HQ. The 9,901-tick match verifies that teammates can change Auto-Repair without dropping a build queue. It includes possession and squad follow/hold orders, order ownership, cancellation, competing requests, combat, shared dozer sites, simulated fire against four unfinished barracks, enemy cancellation rejection, queued wall refunds, automatic completion of an unqueued wall after the Green barracks, a teammate training from the second barracks, a shared ground rally across two barracks and HQ, separate escort and attack flags on the two lines, rapid grouped orders and cancellation, defense control and elimination of the host team. An opposing commander also tries to sell Tan’s factory, then both owners try to sell it in the same window. Only one refund can succeed. The 7,201-tick crew test covers Scorch, a pair of dueling pillboxes, a Half-track and a Dumdum. It uses two helicopters with four occupants each. It rejects a duplicate Super garage upgrade and an early Dumdum order while accepting the following Half-track. It verifies that both factions also route a wounded soldier into clinic range and restore full HP. It checks that both teams combine piles worth 12 and 138 into one load, with cargo checks at 12, 83 and 150. It also covers crew and helicopter refills, an empty infantryman running to a tent on each side, and door grunts firing rifles after requesting bazookas. Test physical machines independently. Late join cost grows with the length of command history.
+The default test runs four solo commanders through 9,901 ticks of construction, production, possession, doors and elimination. CREW runs eight processes on one team with two distinct bots and one disabled army. The remote commander trains a dozer. Soldiers try forbidden commands, board a four-seat helicopter, fire and change seats. At tick 900 the commander leaves and the host inherits command. Use matching protocol `0x434e515d`.
 
-The Test Range check runs eight peers for 3,601 ticks with shuffled starts. A remote commander possesses Tan’s captain, taps V, uses the held button, then returns to command. Each peer checks the four points of damage to Green’s captain. It verifies that commands reach the right army beyond the old boundary and that every truck delivers.
+The Test Range check runs four peers for 3,601 ticks with shuffled starts. A remote commander possesses Tan’s captain, taps V, uses the held button, then returns to command. Each peer checks the four points of damage to Green’s captain. It verifies that commands reach the right army beyond the old boundary and that every truck delivers.
 
-The two AI checks start two muted peers with two Hard opponents, once on each original map. The host takes Sarge and fires a sniper rifle at Blue HQ from over 100 m. Every peer must observe Blue assigning guards, acquiring the shooter and wounding him. A third player joins Blue after 7,200 ticks, catches up from the lobby seed and takes Sarge. Disconnecting at tick 9,001 must release the soldier and restart the commander. Both original peers continue to the last surviving HQ with checksum comparisons every two seconds and an independent PLASTIK and energy recount on every tick. Winner, elapsed ticks and AI forward deliveries must match on both peers. Allow extra time on a Debug build.
+The AI checks start two muted peers with two Hard opponents, once on each original map. A long-range attack triggers a response. After two minutes a third process must be refused before Welcome. The original pair compare victory, tick count and forward income while checking resource conservation.
 
 ## Marching columns
 
@@ -363,7 +363,7 @@ For a manual traffic check, park a tank between two towers 32 m apart on Test Ra
 
 Use `savequeue` to check the handoff between paid construction orders. It starts with Green on Hill at seed 41 and uses the real solo controls to commission a dozer and two projects. The first completed barracks must hand the worker to a waiting guard tower. Check that the loaded mission starts on that tick, that a finished tower exists at the same time in both runs and that the simulation checksum still matches. The test recounts both resources on every simulated step.
 
-Run `savegame`, `colorsave` and `sandboxsave` via the [simulation harness](#simulation). They start as Green, Blue and Gray, visit every briefing color key and redirect SDL preferences to temporary directories. They compare the report samples after restoration and exercise a live shot at the save tick, possession, groups, a second save after continuing, factory selection, truncated and damaged data, a changed protocol and cross-mode rejection. The sandbox also switches teams, grants resources and deploys troops, a Jeep, a Super Barracks, a wall, a door and a wire run. An idle blocker holds its lane while selected and yields after deselection, including on replay.
+Run `savegame`, `colorsave` and `sandboxsave` via the [simulation harness](#simulation). The color exercise changes the third row to Purple, fixes a pad, disables Gray and sets custom banks and difficulty. The three exercises start in rows one, three and four, visit every briefing color key and redirect SDL preferences to temporary directories. They compare the report samples after restoration and exercise a live shot at the save tick, possession, groups, a second save after continuing, factory selection, truncated and damaged data, a changed protocol and cross-mode rejection. The sandbox also switches teams, grants resources and deploys troops, a Jeep, a Super Barracks, a wall, a door and a wire run. An idle blocker holds its lane while selected and yields after deselection, including on replay.
 
 Use `XDG_DATA_HOME="$(mktemp -d)" ./build/plastik_army --mute` for a disposable profile. Press C, move, save with F9 and return with Tab. Open Esc and click Load. Resume with Esc and verify the first-person view. Save from the pause panel, disconnect and click Continue. For a long match, cancel during the load bar and retry. The normal path is `$XDG_DATA_HOME/PlastikArmy/Conquest/quick.sav` with a fallback under `~/.local/share`. The debug profile uses `debug.sav`. Never use a player's real slot for automated testing.
 
@@ -399,7 +399,7 @@ For a progression playthrough follow [the opening guide](ECONOMY.md). Verify the
 
 ## Local prototype media
 
-Keep the [five runtime folders](../README.md#launch) under `assets/` or your chosen `PLASTIK_ASSET_DIR`. The following steps are for offline conversion only. Keep `assets/ripp/` separate from runtime media and out of the build. Runtime files are tracked in Git. Source archives, ROMs and extraction directories stay local. The local GOG Army Men RTS 2.0.0.2 game files were unpacked with innoextract under `assets/ripp/army_men_rts/app`. Python 3, NumPy and Pillow run the offline tools. Treat the supplied `extracted/` tree as read-only. The following Bash commands put output in a separate local directory. Review existing edits and back them up before replacing any deployed media.
+Keep the [six runtime folders](../README.md#launch) under `assets/` or your chosen `PLASTIK_ASSET_DIR`. The following steps are for offline conversion only. Keep `assets/ripp/` separate from runtime media and out of the build. Runtime files are tracked in Git. Source archives, ROMs and extraction directories stay local. The local GOG Army Men RTS 2.0.0.2 game files were unpacked with innoextract under `assets/ripp/army_men_rts/app`. Python 3, NumPy and Pillow run the offline tools. Treat the supplied `extracted/` tree as read-only. The following Bash commands put output in a separate local directory. Review existing edits and back them up before replacing any deployed media.
 
 ```sh
 root="$PWD/assets/ripp/army_men_rts"
@@ -467,3 +467,7 @@ PLASTIK_BUILD_DIR="$PWD/build/construction-checks/release" LP_NUM_THREADS=1 \
   xvfb-run -a python3 tools/check_commanders.py --levels 0 1 2 3 4 \
   --seeds 123 333 731 2468 1979 --jobs 5 --out build/commanders.csv
 ```
+
+### Lobby art
+
+The three files under `assets/menu/` are unchanged runtime copies from the user-supplied Army Men RTS PC extraction, `client/p/shell.x/`. The menu crops `if_background1.tga` below the original title and uses the socket and grayscale lamp from `if_interface_shell.tga` and `if_interfacealpha_shell.tga`. The [multiplayer color reference](https://armymen.com.ar/wp-content/uploads/2023/10/RTS-Colors.jpg) shows nine colors. The empty black socket indicates a selection. The tint values are tuned for this renderer. Keep the extraction workspace untracked and verify rights before redistributing media.

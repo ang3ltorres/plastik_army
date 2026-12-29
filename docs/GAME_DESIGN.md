@@ -1,11 +1,11 @@
 # Conquest
 
-Four armies fight to keep the last HQ standing. Choose King of the Hill, A Hose Too Far or Test Range in the briefing. You can run production, manage supply routes and direct a combined push from the strategy view. Take a unit yourself for a difficult fight. The camera travels directly from your current view to the unit, lifting only to clear terrain. Your other units keep their orders and an exposed base can still fall.
+Two to four armies fight to keep the last HQ standing. Choose King of the Hill, A Hose Too Far or Test Range in the briefing. You can run production, manage supply routes and direct a combined push from the strategy view. Take a unit yourself for a difficult fight. The camera travels directly from your current view to the unit, lifting only to clear terrain. Your other units keep their orders and an exposed base can still fall.
 
 ## The first match
 
-1. Select Singleplayer or host from Multiplayer. Click a map and difficulty or use Up/Down for the map and Left/Right for difficulty. In single player choose your color by clicking Green, Tan, Blue or Gray or pressing 1 through 4. Enter starts the match. All four starting corners still shuffle. The LAN host chooses the map and difficulty, and the lobby assigns colors. The minimap keeps north at the top.
-2. Each army starts with 2,000 PLASTIK, a home HQ, a resource depot, Sarge, two Grunts and a crewed dump truck. Hill and Test Range give you 1,000 energy. Hose gives you 800. The truck starts looking for supplies immediately. Train a bulldozer at HQ for 200 PLASTIK. A second truck costs 150.
+1. Choose Singleplayer or create a LAN lobby under Multiplayer. Set the map, colors, starting pads, resources and opponents. Choose your army in solo or assign the connected seats in LAN. Start when everyone is present. The minimap keeps north at the top.
+2. By default each army starts with 2,000 PLASTIK, a home HQ, a resource depot, Sarge, two Grunts and a crewed dump truck. Hill and Test Range give you 1,000 energy. Hose gives you 800. The truck starts looking for supplies immediately. Train a bulldozer at HQ for 200 PLASTIK. A second truck costs 150.
 3. Press **7** for your bulldozer, then **N** to place a barracks. When it opens, train troops there and order the first HQ upgrade. At level 2 you can place a garage for tanks, Minelayers, Half-tracks and Medics. Keep a clear lane for the trucks and a free factory exit.
 4. Clear a supply route. Press **M** to center the camera. Send a unit ahead to scout. On Hill the four ramps lead to watches you can drain for energy and four garden gnomes that provide cover. On Hose watch the two creek crossings. Infantry can wade through the water. Ground vehicles need a dry route and buildings need dry foundations.
 5. After spotting a rival HQ, select troops and right-click its team on the top bar. Keep a scout nearby to maintain the attack. Cover your heavy weapons, destroy defensive guns and interrupt deliveries. In direct control the compass points to the nearest enemy HQ your army has discovered.
@@ -14,7 +14,7 @@ Four armies fight to keep the last HQ standing. Choose King of the Hill, A Hose 
 
 ### Boot camp
 
-Click **Boot camp tips** in a solo briefing or use **F12** there or during a mission. The six steps cover ordering a bulldozer, building a barracks, fielding a new soldier, upgrading HQ, sending a fighting advance and leading the squad yourself. Gold corners point out real actions. If the barracks is out of view, click the marked spot on the minimap. The prompt gets out of the way of the pointer and hides while aiming.
+Click **Field coach** in a solo briefing or use **F12** there or during a mission. The six steps cover ordering a bulldozer, building a barracks, fielding a new soldier, upgrading HQ, sending a fighting advance and leading the squad yourself. Gold corners point out real actions. If the barracks is out of view, click the marked spot on the minimap. The prompt gets out of the way of the pointer and hides while aiming.
 
 Try **1** for the starting squad so new Grunts can stay near the base. If you have rebound 1 or lost that squad, the prompt falls back to **Q**. Once you have led a squad, the remaining HQ upgrade time is a chance to fortify the road home. Select the bulldozer with **7** and press **I** for a guard tower. It costs 200 PLASTIK. This is optional. Reserving a nearby tower clears the reminder.
 
@@ -121,7 +121,7 @@ Shift on a construction site still adds work. Active builders and automatic haul
 
 ## Saving a mission
 
-Press **F9** to replace your one quick save. **F10** leaves the current run and loads that slot. The **Continue** card on the home screen and solo map selector shows the saved battlefield, difficulty and match time. You can press **Esc** during reconstruction to go back to the map selector. The save remains intact. The restored mission opens paused, including when you were driving or fighting in first person.
+Press **F9** to replace your one quick save. **F10** leaves the current run and loads that slot. The **Continue** card on the home screen shows the saved battlefield, difficulty and match time. You can press **Esc** during reconstruction to go back to the map selector. The save remains intact. The restored mission opens paused, including when you were driving or fighting in first person.
 
 Normal and `--debug` sessions have separate slots. LAN games run continuously and have no save controls. Use the same game build and assets for loading. A save replays your inputs from the start, so a long battle takes longer to load. The progress bar tracks simulated time.
 
@@ -143,7 +143,13 @@ The bonus travels with your team when you switch between command and direct cont
 
 Gold **P** pays for material. Cyan **E** powers advanced equipment. Each team has a bank for each resource. Orders reserve their whole cost immediately. A completed vehicle, building or strike spends its energy. Its material remains recoverable. Cancel an unfinished order to recover both reservations, less any PLASTIK lost to damage. The [economy guide](ECONOMY.md) gives the exact cost and time of each purchase.
 
-Each match randomly assigns Green, Tan, Blue and Gray to four distinct starts. The same assignment holds for the whole match, including late LAN joins. Your team color and F1–F4 debug controls stay the same.
+Each army has an independent color and home. Choose Green, Tan, Blue, Gray, Red, Yellow, Olive, Teal or Purple. Clicking an occupied color swaps the two uniforms. The same rule applies to fixed locations. Random rows draw from the remaining pads when play starts. Hill uses compass directions and the other maps use corners.
+
+### Shared armies
+
+The host assigns up to eight people across four rows. Each unoccupied row can have an independent bot from Very Easy to Very Hard, or be turned off. An occupied row always belongs to its human players. Everyone sees the roster before launch. The player limit counts people including the host. The host can start with open seats and those seats close immediately.
+
+A lone player can possess units and command. When sharing a team, only the commander issues orders, manages production and spends the army’s resources on construction. Soldiers start with Sarge followed by available infantry in seat order. Additional starting Grunts cover field seats beyond the initial three. A casualty transfers to another available infantryman or waits for reinforcements. Soldiers can board vehicles. When the commander leaves, the first remaining seat takes over. One surviving human regains both roles. The AI inherits an abandoned army while the host stays connected.
 
 **Test Range** has one base on a level plateau in each corner. Each plateau rises 16 m above the open center. Build on the summit or expand into the valley. A toy robot and a studded brick start on each plateau. The others require traveling down the slopes. Its 992 × 992 m terrain contains an 800 × 800 m playable square. Both areas are four times those of the original maps. The open field has 40 m checkers, dashed axes and a center square. Each quadrant has the same six toys. Find a race car, a die, a token stack and a handheld game in the valley. Each quadrant has 21,000 PLASTIK and 8,000 energy. The battery-powered robot and handheld supply energy. Use **M** and zoom out to follow your scouts down from the plateau.
 
@@ -369,7 +375,7 @@ On every difficulty, a commander can prioritize building a field clinic after a 
 
 ### Debug menu
 
-Launch solo with `--debug`. **F1** takes Green, **F2** Tan, **F3** Blue and **F4** Gray. **F5** returns all teams to AI control. Losing your HQ also switches to observation while the fight continues. Press a surviving team's key to take over. These shortcuts work during possession. Switching releases your unit and returns to command view. In debug mode **F7** locates an attack, **F8** toggles the map and **F5** also selects observation during pause.
+Launch solo with `--debug`. **F1–F4** select the four lobby rows in order. **F5** returns all teams to AI control. Losing your HQ also switches to observation while the fight continues. Press a surviving team's key to take over. These shortcuts work during possession. Switching releases your unit and returns to command view. In debug mode **F7** locates an attack, **F8** toggles the map and **F5** also selects observation during pause.
 
 Press **F6** in command view. Choose a team, then **Troops**, **Fleet** or **Buildings**. Click a card and then click the map as often as needed. The two **+500** buttons add PLASTIK or energy to the selected team. Unit slots still apply and Sarge remains unique. Right click, Esc or F6 closes the menu.
 

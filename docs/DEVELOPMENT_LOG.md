@@ -1343,3 +1343,11 @@ The first runtime asset commit uses Git LFS for 71 GLB files, 44 WAVs, two fonts
 ## 2026-12-28 · Music starts at zero
 
 The first match and each rematch start at 0% music. The SFX slider still carries over. The muted audio and debrief checks passed, including an offline mix at the initial gain and a rematch after adjusting both sliders.
+
+## 2026-12-28 — Conquest setup and LAN roles
+
+Solo and LAN now share a nine-color picker, per-army spawn pads and bot controls, starting banks and map previews. The PC shell textures are staged through LFS. Match creation uses protocol `0x434e515d` and solo save format 5. Earlier saves cannot be loaded. Team IDs and access bits stay fixed when uniforms change. Disabled rows have no army, bank, buildings or truck.
+
+Ran muted GCC Debug and Release builds with SDL X11 and Xvfb. The rendered checks covered changing the home color, fixed start, resources, closing an army, a two-seat cap refusing a third game, swapping host and guest roles and regaining possession when a teammate left. The first two-window capture targeted the same window twice. Matching both PID and title isolated the two clients. A second pass caught the old possession and field order hints in locked seats and removed them.
+
+All five loopback exercises passed. Four separate commanders completed 9,901 ticks and Test Range completed 3,601. Seven soldiers and one remote commander shared a team, four boarded one helicopter and the host was promoted after the commander left at tick 900. Hill and Hose rejected a third player mid-match and finished in 71,786 and 39,911 ticks respectively. Solo checks included starts, recoloring, all nine lamp choices, invalid opponent count, checkpoint replay including a customized third army, debug saves, crew and team handoffs, core controls, briefing, debrief, energy and conservation. Default Hill retained 54,600 PLASTIK and 19,200 energy at tick 8,539. Physical LAN and hardware GPU testing remain open.
