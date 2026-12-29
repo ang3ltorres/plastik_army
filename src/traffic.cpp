@@ -24,18 +24,34 @@ bool Mission::ClearLane(int index, Vec3 travel)
 	const float remaining = Range(from,mover.ServiceGoal().value_or(mover.order.goal));
 	const Vec3 forward{travel.x/length,0,travel.z/length};
 	const Vec3 side{-forward.z,0,forward.x};
+	// An ally only yields within a metre of its own goal. Reject distant
+	// goals before fetching feet from Jolt. Length + half width + 1 is a
+	// conservative bound on either world axis, even on a diagonal.
+	const float footLength = mover.tank ? 10.f : 2.f;
+	const float footWidth = mover.tank ? 3.f : .85f;
+	const float vehicleLength = worker ? std::min(22.f,length+3.f) : 10.f;
+	constexpr float vehicleWidth = 6.f;
 	const int first = index/teamSize*teamSize;
-	for (int i = first; i < first+teamSize; ++i)
+	const bool skipCaptain = !mover.tank && Captain(first);
+	for (int i = first+int(skipCaptain); i < first+teamSize; ++i)
 	{
 		auto& ally = roster[unsigned(i)];
 		auto& order = ally.order;
+		const bool passing = worker && ally.tank;
+		if (order.yieldUntil && !passing) continue;
+		const float lookAhead = ally.tank ? vehicleLength : footLength;
+		const float halfWidth = ally.tank ? vehicleWidth : footWidth;
+		if (!order.yieldUntil)
+		{
+			const float reach = lookAhead+halfWidth+1;
+			if (std::abs(order.goal.x-from.x)>reach || std::abs(order.goal.z-from.z)>reach) continue;
+		}
+		if (i==index || ally.pilot || (pilots.size()==1 && ally.selected) ||
+			ally.work || order.repair>=0 || order.patrol || order.clearing) continue;
+		if (!ally.Alive() || ally.Passenger() || ally.soldier->facility>=0) continue;
 		// A parked aircraft must wait for a flight order. Otherwise a
 		// passenger walking up to board can make it take off to yield.
 		if (ally.tank && (ally.tank->Airborne() || (ally.tank->Collector() && ally.tank->haul.automatic))) continue;
-		if (ally.Passenger() || ally.work || ally.order.repair>=0 || (Captain(i) && !mover.tank) || i == index || ally.pilot || !ally.Alive() || (pilots.size()==1 && ally.selected) ||
-			order.patrol || order.clearing || ally.soldier->facility>=0) continue;
-		const bool passing = worker && ally.tank;
-		if (order.yieldUntil && !passing) continue;
 		const auto at = ally.Position();
 		const auto delta = at-from;
 		const float ahead = simplegl::dot(delta,forward);
@@ -51,9 +67,8 @@ bool Mission::ClearLane(int index, Vec3 travel)
 				clearAhead = false;
 			continue;
 		}
-		const float lookAhead = passing ? std::min(22.f,length+3.f) : large ? 10.f : 2.f;
 		if (ahead <= 0 || ahead > lookAhead || ahead > remaining + (large ? 5.5f : 0.6f) ||
-			std::abs(across) > (ally.tank ? 6.f : mover.tank ? 3.f : 0.85f) || Range(at,order.goal) > 1.f) continue;
+			std::abs(across)>halfWidth || Range(at,order.goal) > 1.f) continue;
 
 		// Test the oriented hull, so troops walking alongside it leave it alone.
 		if (ally.tank)
