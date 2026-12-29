@@ -3,8 +3,11 @@
 #include <simplegl/gltf_scene.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
+#include <numeric>
+#include <span>
 #include <stdexcept>
 #include <string_view>
 #include <utility>
@@ -51,13 +54,74 @@ static simplegl::HeightField GroundField(const simplegl::MeshData& terrain, floa
 	return simplegl::HeightField(origin,width,width,step,std::move(heights));
 }
 
+// Keep nearby triangles next to one another in the index buffer. Interleave
+// four bits from each coordinate (Morton order on a 16 by 16 grid).
+static unsigned TileBits(float coordinate)
+{
+	const auto cell = unsigned(std::clamp(coordinate,0.f,15.f));
+	const auto pairs = (cell | (cell<<2)) & 0x33u;
+	return (pairs | (pairs<<1)) & 0x55u;
+}
+
+static void ClusterStatic(simplegl::MeshData& model, simplegl::MeshDrawRange range,
+	std::vector<simplegl::MeshDrawRange>& ranges)
+{
+	const auto low = model.bounds.min;
+	const auto size = model.bounds.max-low;
+	const float sx = size.x>0 ? 16.f/size.x : 0;
+	const float sz = size.z>0 ? 16.f/size.z : 0;
+	auto indices = std::span(model.indices).subspan(range.first_index,range.index_count);
+
+	// Stable counting sort within one material. The temporary storage lasts
+	// only until upload and leaves vertices, normals and the height field alone.
+	std::array<std::size_t,256> offsets{};
+	std::vector<std::uint8_t> tiles;
+	tiles.reserve(indices.size()/3);
+	for (std::size_t i=0;i<indices.size();i+=3)
+	{
+		const auto center = (model.vertices[indices[i]].position + model.vertices[indices[i+1]].position
+			+ model.vertices[indices[i+2]].position)*(1.f/3);
+		const auto tile = TileBits((center.x-low.x)*sx) | (TileBits((center.z-low.z)*sz)<<1);
+		tiles.push_back(std::uint8_t(tile));
+		offsets[tile] += 3;
+	}
+	std::exclusive_scan(offsets.begin(),offsets.end(),offsets.begin(),std::size_t{0});
+	std::vector<std::uint32_t> sorted(indices.size());
+	const auto* face = indices.data();
+	for (auto tile : tiles)
+	{
+		std::copy_n(face,3,sorted.data()+offsets[tile]);
+		offsets[tile] += 3;
+		face += 3;
+	}
+	std::ranges::copy(sorted,indices.begin());
+
+	// Each cursor now marks the end of a tile. Join small neighbors so
+	// skipping offscreen tiles doesn't fragment a wide view into tiny draws.
+	std::size_t first = 0;
+	for (auto end : offsets)
+	{
+		if (end==first || (end<indices.size() && end-first<192*3)) continue;
+		range.index_count = end-first;
+		ranges.push_back(range);
+		range.first_index += range.index_count;
+		first = end;
+	}
+}
+
 static simplegl::Mesh3D UploadStatic(simplegl::Renderer3D& renderer, simplegl::MeshData& model)
 {
-	// Keep spatial culling on large material batches without reordering cutouts.
 	constexpr std::size_t chunk = 256*3;
 	std::vector<simplegl::MeshDrawRange> ranges;
 	for (auto range : model.draw_ranges)
 	{
+		// Small materials already have good locality. Blended triangles
+		// must retain the author's order regardless of mesh size.
+		if (!range.alpha_blend && range.index_count>32*chunk)
+		{
+			ClusterStatic(model,range,ranges);
+			continue;
+		}
 		while (range.index_count>chunk)
 		{
 			auto part = range;

@@ -42,6 +42,21 @@ The table measures mean draw-thread CPU time in milliseconds through simplegl `3
 
 On Linux a separate count of GL calls in a frozen fleet frame showed 87 → 26 program binds, 792 → 355 scalar and small-vector uniform updates and 23,469 → 19,563 pose vectors. Ten matched pre/post frames per platform were pixel-identical after packing transforms and retaining lighting state. Alternating four runs per build on the desktop GPU put the fleet at 0.754 → 0.733 ms and first person at 0.133 → 0.135 ms. Treat these as small differences. The larger gains come from submitting less work to the driver.
 
+### Moving battles and visibility
+
+Across three 240-frame `play fleet --orbit` runs per build, the median of mean draw-thread times dropped from 5.09 ms to 3.64 ms. Grouping all pieces of each medic, collection and construction beam cut the average number of submissions from 411.5 to 276.1. Grouping broken wheels, turrets and structures reduced that to 197.5. Drawing solid projectiles together before smoke reduced it to 185.1. All runs averaged 324,401 triangles per frame and ended at checksum `cd7d9470`. Eight Android and desktop comparison frames matched exactly. This comparison ends at `eb5b3a4`, before spatial sorting.
+
+For terrain and scenery, keeping every small material in grid tiles caused extra submissions on Doubles. Restricting spatial sorting to batches above 8,192 triangles retained its existing counts. Each large opaque material uses a stable sort into a 16 × 16 grid. Adjacent small tiles share a bounding box. A single 210-frame Hill orbit on the emulator gave the following results.
+
+| Frozen scene | Calls before → after | Triangles before → after |
+| --- | ---: | ---: |
+| Base | 111.8 → 87.6 | 70,439 → 60,941 |
+| First person | 92 → 59 | 44,722 → 31,796 |
+| Close | 101 → 73 | 40,123 → 29,943 |
+| Truck | 100 → 76 | 52,517 → 40,511 |
+
+These are workload reductions. First-person CPU time was essentially unchanged (1.02 → 1.04 ms). On Test Range, the same first-person view gained four calls while dropping from 8,256 to 3,258 triangles. First deployment also pays for sorting. Paired screenshots matched across 13 views on each platform and 99 additional Linux captures covering all 11 maps, three seeds and three cameras.
+
 ## Worker routing · 28 December 2026
 
 `workers` sends 64 bulldozers to a changing formation on the opposite side of the map. The destination changes every 30 ticks. On Test Range the fixture also builds a 408 m sandbag barrier with both ends open. The worker decisions are staggered over six ticks. Each of the 60 orders in a 1,800-tick run forces the formation to reconsider the route.
