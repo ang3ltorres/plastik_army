@@ -12,6 +12,7 @@
 #include <cstdlib>
 
 void ClickBlueprint(Game& game, Structure type);
+void CheckTouch(Game& game);
 bool YardCheck(Game& game, std::string_view name);
 bool FieldCheck(Game& game, std::string_view name);
 bool SaveCheck(std::string_view name);
@@ -2558,6 +2559,7 @@ int main(int argc, char** argv)
 		checks(game);
 		return 0;
 	}
+	if (scenario=="touch") { CheckTouch(game); return 0; }
 	if (VisionCheck(game,argv[1]) || YardCheck(game,argv[1]) ||
 		MeleeCheck(game,argv[1]) || FieldCheck(game,argv[1]) || CommanderCheck(game,argv[1])) return 0;
 	if (std::string_view(argv[1])=="tower") { tower(game); return 0; }
