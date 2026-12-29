@@ -7,6 +7,7 @@
 #include <GLES2/gl2ext.h>
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
+#include <sys/resource.h>
 
 #include <algorithm>
 #include <cmath>
@@ -81,7 +82,7 @@ static void Populate(Game& game, std::string_view scene)
 		return;
 	}
 	// Keep the commanders from spending or moving the fixture armies.
-	mission.participants = 15;
+	mission.participants = (1u<<mission.armies.size())-1;
 	for (auto& tank : game.map.tanks) tank.actor->haul.automatic = false;
 	game.strategy.center = {};
 	game.strategy.targetZoom = game.strategy.zoom = 300;
@@ -108,11 +109,11 @@ static void Populate(Game& game, std::string_view scene)
 	}
 	if (scene=="melee")
 	{
-		// Test Range has an open center. Put the four full rosters in
-		// 248 facing pairs, cycling through every rank except Sarge.
+		// Test Range has an open center. Split full rosters into
+		// facing pairs, cycling through every rank except Sarge.
 		constexpr int pairs = Mission::teamSize-4;
 		game.strategy.targetZoom = game.strategy.zoom = 112;
-		for (unsigned side=0;side<4;++side)
+		for (unsigned side=0;side<game.mission.armies.size();++side)
 		for (int i=0;i<pairs;++i)
 		{
 			const int id = int(side/2)*pairs+i;
@@ -185,7 +186,7 @@ static void Populate(Game& game, std::string_view scene)
 		}
 		return;
 	}
-	for (unsigned side=0;side<4;++side)
+	for (unsigned side=0;side<game.mission.armies.size();++side)
 	{
 		const auto home = game.map.Home(side);
 		const auto forward = Front(game.map.Facing(side,0)), right = Front(game.map.Facing(side,1));
@@ -277,7 +278,7 @@ static void Tick(Game& game, std::string_view scene)
 		UnitMask squads[2];
 		for (unsigned i=0,n=0;i<Mission::teamSize;++i)
 			if (i!=3) squads[n++/Mission::squadLimit].Add(i);
-		for (unsigned side=0;side<4;++side)
+		for (unsigned side=0;side<game.mission.armies.size();++side)
 		{
 			const auto forward = Front(game.map.Facing(side,0)), right = Front(game.map.Facing(side,1));
 			const auto at = game.map.Home(side)+forward*(reverse ? 20.f : 36.f)+right*(reverse ? -47.f : 20.f);
@@ -407,6 +408,14 @@ static void Prepare(const GameSession& session)
 		throw std::runtime_error("benchmark map unavailable");
 }
 
+// Both benchmark platforms report the lifetime process high-water mark
+// in KiB. Record preparation separately from game and graphics allocations.
+static long PeakKiB()
+{
+	rusage usage{};
+	return getrusage(RUSAGE_SELF,&usage)==0 ? usage.ru_maxrss : -1;
+}
+
 // Drain each stage so first-use costs don't migrate into the next one.
 static void Startup(GameSession& session, double loadStart, unsigned seed, std::string_view scene)
 {
@@ -427,9 +436,11 @@ static void Startup(GameSession& session, double loadStart, unsigned seed, std::
 	frame("First briefing",menu);
 	frame("Repeat briefing",menu);
 	session.previews = {};
+	const long menuPeak = PeakKiB();
 	const double start = Milliseconds(CLOCK_MONOTONIC);
 	Prepare(session);
 	const double prepared = Milliseconds(CLOCK_MONOTONIC);
+	const long assetsPeak = PeakKiB();
 	session.multiplayer.seed = seed;
 	Game game(session);
 	game.frame_start = 1000000000;
@@ -445,6 +456,7 @@ static void Startup(GameSession& session, double loadStart, unsigned seed, std::
 	frame("Repeat scene",draw);
 	Tick(game,scene);
 	frame("After one tick",draw);
+	Report("  Peak RSS KiB     menu %ld  assets %ld  scene %ld\n",menuPeak,assetsPeak,PeakKiB());
 	if (glGetError()!=GL_NO_ERROR) throw std::runtime_error("GL error at startup");
 }
 
@@ -479,9 +491,12 @@ static void Measure(int argc, char** argv)
 	const auto seed = unsigned(std::atoi(argv[6]));
 	const double loadStart = Milliseconds(CLOCK_MONOTONIC);
 	GameSession session({},true);
-	if (argc>=9 && std::string_view(argv[8])=="hose") session.level = Battlefield::Hose;
-	if (argc>=9 && std::string_view(argv[8])=="range") session.level = Battlefield::Range;
-	if (argc>=9 && std::string_view(argv[8])=="doubles") session.level = Battlefield::Doubles;
+	if (argc>=9)
+	{
+		const auto map = std::ranges::find(battlefields,std::string_view(argv[8]),&MapInfo::asset);
+		if (map==std::end(battlefields)) throw std::runtime_error("unknown benchmark map");
+		session.level = Battlefield(map-std::begin(battlefields));
+	}
 	if (std::string_view(argv[1])=="textures")
 	{
 		Prepare(session);

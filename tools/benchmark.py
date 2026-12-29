@@ -2,6 +2,7 @@
 import argparse
 from pathlib import Path
 import subprocess
+from battlefields import by_key
 from check_mission import build, link
 
 scenes = ("base", "close", "fp", "truck", "factory", "production", "tools", "squads", "debug", "pause",
@@ -24,7 +25,7 @@ def main():
     parser.add_argument("-n", "--count", type=positive, help="ticks or frames per scene")
     parser.add_argument("--width", type=positive, default=1920)
     parser.add_argument("--height", type=positive, default=1080)
-    parser.add_argument("--map", choices=("hill","hose","range","doubles"), default="hill")
+    parser.add_argument("--map", choices=by_key, default="hill")
     parser.add_argument("--seed", type=positive, default=123)
     parser.add_argument("--orbit", action="store_true", help="one full strategic camera turn")
     parser.add_argument("--capture", type=Path, metavar="DIR", help="save each final draw or play frame as a BMP")

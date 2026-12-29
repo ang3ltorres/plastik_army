@@ -99,6 +99,8 @@ python3 tools/benchmark.py --android emulator-5554 --installed play fleet combat
 python3 tools/benchmark.py --android emulator-5554 --installed sim full redirect battle
 ```
 
+Use `--map` with any key from `tools/battlefields.py`, for example `startup base --map hose`. The three RSS values are process high-water marks in KiB taken after the menu, after preparing assets and after the first mission tick. The values overlap and must not be added. To measure extraction on a disposable emulator, clear only the separate test package with `adb -s emulator-5554 shell pm clear com.plastikarmy.benchmark` and launch the installed benchmark again. Repeat without clearing it to measure a warm start.
+
 Use `--abi arm64-v8a` on an ARM emulator. Use `--abi` again after rebuilding or changing the harness. `--installed` reuses the last benchmark APK. The unstripped symbols for simpleperf stay in `build/android/<abi>/benchmark/libmain.so`. To remove the test app, run `adb -s emulator-5554 uninstall com.plastikarmy.benchmark`.
 
 Android uses its actual surface size. Both drivers skip presentation and mute the mixer. Optional BMP captures of the last draw or play frame happen **after** timing. Inspect them to check the working set. Zoom and fort now follow the starting pad, observers reveal the explosions and wall preview, and the AI battle uses the spectator view. Compare like fixtures and seeds. Emulator CPU and graphics translation times depend on the host. A missing or disjoint GPU timer is reported explicitly.

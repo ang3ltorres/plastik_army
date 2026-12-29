@@ -2,6 +2,8 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
+#include <array>
 #include <atomic>
 #include <filesystem>
 #include <fstream>
@@ -25,17 +27,38 @@ static fs::path cache;
 static std::vector<Entry> files;
 static std::atomic_bool lanAllowed{true};
 
+// Keep peak scratch space independent of the largest map. APK entries can
+// be compressed, so SDL may have to inflate the source as it reads.
+static bool CopyAsset(const Entry& entry, const fs::path& pending)
+{
+	std::unique_ptr<SDL_IOStream,decltype(&SDL_CloseIO)> source(
+		SDL_IOFromFile(entry.path.c_str(),"rb"),SDL_CloseIO);
+	if (!source || SDL_GetIOSize(source.get())!=static_cast<Sint64>(entry.size)) return false;
+
+	std::ofstream output(pending,std::ios::binary);
+	std::array<char,64*1024> buffer;
+	for (auto left = entry.size; left>0;)
+	{
+		const auto count = SDL_ReadIO(source.get(),buffer.data(),std::min(left,buffer.size()));
+		if (!count || !output.write(buffer.data(),static_cast<std::streamsize>(count))) return false;
+		left -= count;
+	}
+	output.close();
+	return !output.fail();
+}
+
 static void Extract(const Entry& entry)
 {
 	const auto path = cache / entry.path;
 	std::error_code error;
 	if (fs::file_size(path,error)==entry.size && !error) return;
 	fs::create_directories(path.parent_path());
-	std::size_t size{};
-	std::unique_ptr<void,decltype(&SDL_free)> data(SDL_LoadFile(entry.path.c_str(),&size),SDL_free);
 	const auto pending = path.string()+".tmp";
-	if (!data || size!=entry.size || !SDL_SaveFile(pending.c_str(),data.get(),size))
-		throw std::runtime_error("Cannot unpack "+entry.path+": "+SDL_GetError());
+	if (!CopyAsset(entry,pending))
+	{
+		fs::remove(pending,error);
+		throw std::runtime_error("Cannot unpack "+entry.path);
+	}
 	fs::rename(pending,path);
 }
 

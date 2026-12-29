@@ -12,6 +12,8 @@ An Android 17 x86_64 emulator used KVM and host graphics (Radeon RX 5500 XT) at 
 
 The median of three launches with assets already prepared fell from 829 ms to 326 ms on Hill with four armies, and from 1,331 ms to 375 ms on Doubles with eight. Reserve bodies used to overlap while Jolt registered the next soldier. Parking each one immediately cut setup to 366 and 413 ms, respectively. Sharing identical textures during world construction gave the remaining reduction. Hill avoided 75 uploads, or 5.50 MiB of decoded base-level pixels. Doubles avoided 81 uploads, or 5.87 MiB. These byte counts exclude mipmaps, driver overhead and the temporary lookup table.
 
+Cold extraction of A Hose Too Far now uses a 64 KiB buffer. Across five paired stages in fresh benchmark processes per build, the median increase in peak RSS between the briefing and the end of unpacking was 16.46 → 3.56 MiB. Median extraction time was 79.7 → 78.0 ms. The full scene still peaked near 202 MiB. The cache is checked before allocating the buffer, so subsequent deployments skip copying intact files.
+
 Mean wall time per tick for seed 123 in milliseconds, from the baseline at game `e80a116` and simplegl `4613978` through game `1b756f6` and simplegl `f2a49aa`. The harness adds checksum reporting. Use its default counts for each workload.
 
 | Scene | Ticks | Before | After |
