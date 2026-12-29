@@ -1,6 +1,9 @@
 #include "game.hpp"
 #include "plastik.hpp"
 
+#include <SDL3/SDL.h>
+#include <filesystem>
+#include <cstdlib>
 #include <cassert>
 #include <cstdio>
 
@@ -52,4 +55,137 @@ void CheckSnapshot()
 	}
 	std::printf("Eight armies resumed twice for 600 matching ticks, %u / %u bytes\n",
 		file.info.size,file.info.rawSize);
+}
+
+static SDL_Event Key(SDL_Scancode key)
+{
+	SDL_Event event{};
+	event.type = SDL_EVENT_KEY_DOWN;
+	event.key.scancode = key;
+	return event;
+}
+
+// Exercise the same scaled controls as real clicks at two window sizes.
+// The menu uses a letterboxed 940 x 640 layout. The HUD uses the full height.
+static SDL_Event Click(GameSession& session, float x, float y, bool hud = false)
+{
+	int w,h;
+	assert(SDL_GetWindowSize(session.window,&w,&h));
+	const auto scale = hud ? h/640.f : std::min(w/940.f,h/640.f);
+	SDL_Event event{};
+	event.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+	event.button.x = w*.5f+x*scale;
+	event.button.y = h*.5f+(y-320)*scale;
+	event.button.button = SDL_BUTTON_LEFT;
+	return event;
+}
+
+static void ExerciseBrowser(GameSession& session)
+{
+	using Mode = SaveBrowser::Mode;
+	auto& browser = session.browser;
+	const auto menu = [&](const SDL_Event& event) { assert(session.MenuEvent(event)); };
+	menu(Click(session,0,480));
+	assert(browser.mode==Mode::Load && !browser.rows[0].present);
+	menu(Key(SDL_SCANCODE_RETURN));
+	assert(browser.Visible() && !session.launch);
+	menu(Key(SDL_SCANCODE_ESCAPE));
+	assert(!browser.Visible());
+	menu(Click(session,0,200));
+	assert(session.page==GameSession::Page::Briefing);
+	session.SelectMap(Battlefield::Doubles);
+	session.multiplayer.seed = 733;
+	for (unsigned side=0;side<8;++side)
+	{
+		menu(Click(session,-115+75.f*float(side),392));
+		assert(unsigned(session.startingTeam)==side);
+	}
+	menu(Click(session,250,588));
+	assert(session.launch && session.Menu());
+	{
+		Game game(session);
+		assert(game.Start(733));
+		auto& m = game.mission;
+		assert(m.Side()==7 && m.armies.size()==8);
+		const auto play = [&](const SDL_Event& event) { assert(game.MissionEvent(event)); };
+		game.MissionStep(1.f/60);
+		game.OpenPause();
+		play(Click(session,-90,490,true));
+		assert(browser.mode==Mode::Save && browser.selected==1);
+		game.Draw();
+		play(Click(session,0,464,true));
+		assert(browser.selected==5);
+		play(Click(session,0,565,true));
+		assert(game.pauseOpen && !browser.Visible() && session.save.Get(5)->info.tick==1);
+		assert(!session.save.Get(0));
+		play(Key(SDL_SCANCODE_ESCAPE));
+		game.MissionStep(1.f/60);
+		game.OpenPause();
+		play(Key(SDL_SCANCODE_S));
+		play(Key(SDL_SCANCODE_5));
+		play(Key(SDL_SCANCODE_RETURN));
+		assert(browser.confirm && session.save.Get(5)->info.tick==1);
+		play(Key(SDL_SCANCODE_ESCAPE));
+		assert(!browser.confirm && browser.Visible());
+		play(Key(SDL_SCANCODE_RETURN));
+		play(Key(SDL_SCANCODE_RETURN));
+		assert(!browser.Visible() && session.save.Get(5)->info.tick==2);
+		play(Click(session,90,490,true));
+		assert(browser.mode==Mode::Load && browser.selected==5);
+		play(Key(SDL_SCANCODE_RETURN));
+		assert(game.disconnect && session.save.pending && !browser.Visible());
+	}
+	session.ResetLobby();
+	assert(session.Menu());
+	{
+		Game game(session);
+		assert(game.Start(session.multiplayer.seed) && game.Restore());
+		assert(game.pauseOpen && game.mission.ticks==2 && game.mission.Side()==7);
+	}
+	session.ResetLobby();
+	session.Show(GameSession::Page::Main);
+	assert(SDL_SetWindowSize(session.window,1344,756));
+	SDL_SyncWindow(session.window);
+	menu(Click(session,0,270));
+	assert(session.page==GameSession::Page::Network);
+	session.port = 0;
+	menu(Click(session,0,480));
+	assert(browser.mode==Mode::Host);
+	session.DrawMenu();
+	menu(Click(session,-100,464));
+	menu(Click(session,0,560));
+	assert(session.Rehosting() && !session.launch && !browser.Visible());
+	session.DrawMenu();
+	menu(Click(session,-178,591));
+	assert(!session.Rehosting() && session.multiplayer.Online());
+	session.SelectMap(Battlefield::Bench);
+	menu(Click(session,-360,591));
+	assert(session.page==GameSession::Page::Network && session.startingTeam==Team::Green);
+	menu(Key(SDL_SCANCODE_ESCAPE));
+	assert(session.page==GameSession::Page::Main);
+	menu(Key(SDL_SCANCODE_L));
+	assert(browser.mode==Mode::Load && browser.selected==5);
+	menu(Key(SDL_SCANCODE_RETURN));
+	assert(session.launch && session.save.pending->info.tick==2);
+}
+
+void CheckSaveMenu()
+{
+	char folder[] = "/tmp/plastik-files-XXXXXX";
+	assert(mkdtemp(folder));
+	assert(SDL_setenv_unsafe("XDG_DATA_HOME",folder,1)==0);
+	{
+		GameSession session({},true);
+		ExerciseBrowser(session);
+	}
+	{
+		GameSession session({},true,true);
+		assert(session.save.debug && !session.save.Get(5));
+		session.Show(GameSession::Page::Network);
+		assert(!session.save.debug && session.save.Get(5));
+		session.Show(GameSession::Page::Main);
+		assert(session.save.debug && !session.save.Get(5));
+	}
+	std::filesystem::remove_all(folder);
+	std::puts("Save picker, slot 5, overwrites, rehosting and all eight solo choices passed");
 }

@@ -27,7 +27,6 @@ static void WriteBattle()
 	m.Take(m.Local(),0);
 	for (int i=0;i<soloTick;++i) game.MissionStep(1.f/60);
 	ledger.Check(m);
-	std::fprintf(stderr,"Starting side %u active %d controlled %d finished %d\n",m.Side(),!m.armies[m.Side()].eliminated,m.Local().controlled,m.Finished());
 	assert(!m.Strategic() && !m.Finished());
 	assert(game.Save(1));
 	const auto data = s.save.Get(1);
@@ -68,14 +67,24 @@ static void SetUp(GameSession& s, unsigned count, bool again)
 	}
 	const auto seed = lan.seed;
 	const auto original = s.setup;
+	const auto key = [&](SDL_Scancode code) {
+		SDL_Event event{};
+		event.type = SDL_EVENT_KEY_DOWN;
+		event.key.scancode = code;
+		assert(s.MenuEvent(event));
+	};
 	const auto select = [&] {
-		assert(s.HostCheckpoint(again ? 0 : 1));
+		key(SDL_SCANCODE_L);
+		assert(s.browser.mode==SaveBrowser::Mode::Host);
+		key(again ? SDL_SCANCODE_Q : SDL_SCANCODE_1);
+		key(SDL_SCANCODE_RETURN);
+		assert(!s.browser.Visible());
 		assert(!s.launch && s.Rehosting() && s.level==Battlefield::Doubles);
 		assert(!s.HostCheckpoint(5) && s.Rehosting());
 		lan.Publish(s);
 	};
 	select();
-	s.FreshMatch();
+	s.SetupClick(-200,590,1);
 	assert(!s.Rehosting() && s.setup==original && lan.seed==seed);
 	lan.Publish(s);
 	select();
@@ -163,7 +172,23 @@ static void Play(unsigned count, bool again, unsigned port)
 				assert(game.MissionEvent(key));
 				auto saved = s.save.Get(0);
 				assert(saved && saved->info.tick==unsigned(m.ticks) && saved->info.lan==1);
-				assert(game.Save(2));
+				game.OpenPause();
+				const auto press = [&](SDL_Scancode code) {
+					key.key.scancode = code;
+					assert(game.MissionEvent(key));
+				};
+				press(SDL_SCANCODE_S);
+				assert(s.browser.mode==SaveBrowser::Mode::Save && m.phase==Mission::Phase::Live);
+				press(SDL_SCANCODE_2);
+				press(SDL_SCANCODE_RETURN);
+				if (again)
+				{
+					assert(s.browser.confirm);
+					press(SDL_SCANCODE_RETURN);
+				}
+				assert(!s.browser.Visible() && s.save.Get(2)->info.tick==unsigned(m.ticks));
+				press(SDL_SCANCODE_ESCAPE);
+				assert(!game.pauseOpen);
 			}
 		}
 		lan.Step(game);

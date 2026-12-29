@@ -18,6 +18,7 @@ add_executable(plastik_army
     src/game.cpp
     src/checkpoint.cpp
     src/save/journal.cpp
+    src/save/browser.cpp
     src/save/snapshot.cpp
     src/save/actors.cpp
     src/save/structures.cpp

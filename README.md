@@ -38,7 +38,7 @@ For a guided opening, turn on **Boot camp tips** in the solo briefing or press *
 
 After a match, press **1–3** and hover over the graph to compare army size and both resource banks. In solo play **Enter** starts a rematch with the same settings and reshuffles random starts and **Esc** returns to the briefing.
 
-In single player, **F9** saves and **F10** returns to that save. You can also click **Continue** on the home screen. A restored match opens paused. New saves capture the live world and resume directly at the saved tick. [Save details](docs/GAME_DESIGN.md#saving-a-mission)
+Press **Esc → Save game** in singleplayer or as the LAN host. Pick one of five numbered slots or use **F9** to replace the quick save. **L** opens the file list from the menus. In solo play, **F10** continues the quick save. Choose **Multiplayer → Host saved game** to replay from a saved position with different people, including armies previously run by AI. Guests need a matching build and assets. Only the host needs the file. [Save details](docs/GAME_DESIGN.md#saving-a-mission)
 
 For single-player debugging, launch `./build/plastik_army --debug`. Press **F1–F4** for lobby rows 1–4 (Green, Tan, Blue and Gray by default), **Shift+F1–F4** for rows 5–8 on larger fields, or **F5** to let the AI play all active teams. Switch back at any time while the chosen HQ is standing. In debug mode, **F7** cycles through recent attacks and **F8** toggles the minimap. Debug controls are disabled in Multiplayer.
 
@@ -46,7 +46,7 @@ Press **F6** in command view and click a speed along the bottom of the panel. **
 
 ### Set up a match
 
-Choose **Singleplayer** or **Multiplayer → Create LAN game**. Press **M** or click **Choose map** to see all eleven battlefields. Each starts with two, four, six or eight army slots. Pick an army in solo play. Click any army’s lamp for the nine-color selector, click its start for a fixed or random location, and click each AI difficulty or On/Off switch. Right-click cycles backward. Occupied colors and fixed pads swap. The resource controls apply to all active armies. Keep at least two armies in play.
+Choose **Singleplayer** or **Multiplayer → Create LAN game**. Press **M** or click **Map** to see all eleven battlefields. Each starts with two, four, six or eight army slots. Pick an army in solo play. Click any army’s lamp for the nine-color selector, click its start for a fixed or random location, and click each AI difficulty or On/Off switch. Right-click cycles backward. Occupied colors and fixed pads swap. The resource controls apply to all active armies. Keep at least two armies in play.
 
 For LAN, the host chooses the player limit and waits in the lobby. Guests choose **Multiplayer → Join LAN game** and enter the host’s IPv4 address. Both use the same UDP port, initially 24680. Use **127.0.0.1** on one PC. The host clicks a connected player’s color to move them between teams and clicks a role to transfer command. **Start game** locks the roster. All peers need this build. Rejoining a live match is disabled.
 

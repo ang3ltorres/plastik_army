@@ -778,6 +778,11 @@ bool Game::MissionEvent(const SDL_Event& event)
 		}
 		return true;
 	}
+	if (pauseOpen && session.browser.Visible())
+	{
+		session.browser.Event(session,event,this);
+		return true;
+	}
 	if (DebugAllowed() && !m.Finished() && code>=SDL_SCANCODE_F1 && code<=SDL_SCANCODE_F5)
 	{
 		const bool all = code==SDL_SCANCODE_F5;

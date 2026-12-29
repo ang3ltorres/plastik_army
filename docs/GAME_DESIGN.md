@@ -83,7 +83,8 @@ Click an idle Grunt, Sarge or Scorch with their usual weapon to see them acknowl
 | Double click, Tab, C | Possess clicked unit or defense, toggle direct control, take Sarge |
 | Shift + Delete or double-click Melt | Recycle one clear building for half its remaining value. The other half of its PLASTIK stays on the ground. HQ stays protected. |
 | Delete / Supr | Destroy selected units or a single building. Select one building before demolition. Demolishing home HQ eliminates your team |
-| F9, F10 | Save and load a solo match from either camera or the pause menu |
+| F9, F10 | Quick save as a solo player or LAN host. F10 quick loads in solo. |
+| S, L in the Esc menu | Pick a save slot or load a mission. A host can save while the LAN game runs. |
 | F11 | Toggle fullscreen |
 | Esc, F5 | Esc opens or closes the menu. F5 resets from solo pause. LAN keeps running. Choose Disconnect to leave |
 
@@ -125,9 +126,13 @@ Shift on a construction site still adds work. Active builders and automatic haul
 
 ## Saving a mission
 
-Press **F9** to replace your one quick save. **F10** leaves the current run and loads that slot. The **Continue** card on the home screen shows the saved battlefield, difficulty and match time. You can press **Esc** during reconstruction to go back to the map selector. The save remains intact. The restored mission opens paused, including when you were driving or fighting in first person.
+Open **Esc → Save game** and choose one of five numbered slots. Select a file with the mouse or arrow keys, then press Enter or the gold button. Replacing an occupied slot requires confirmation. **F9** writes directly to Quick. **F10** and **Continue** open the quick save in singleplayer. **Load game** opens the complete list. A solo restore opens paused. Continuing a solo file preserves your current camera and unit.
 
-Normal and `--debug` sessions have separate slots. Use the same game build and assets for loading. New saves restore the battlefield directly. Old local journals still use a progress bar while reconstructing the match.
+Use **Multiplayer → Host saved game** for either a regular solo save or a LAN save. **L** opens the picker from a lobby. The map, actual starting locations, surviving armies, buildings, units, banks and orders come from the file. The color lamps and bot difficulty controls still work. Assign joined players to surviving teams and change their roles as in a new lobby. An empty army gets an AI commander. An eliminated army stays out. **New game** returns to a fresh setup without disconnecting guests.
+
+**Resume game** closes the roster. Only the host needs the file. Former players release their units before the new roster takes over. Commanders start above their bases. Soldier seats take available infantry in order. Extra soldiers can use the strategic camera while waiting for new units. Resuming never grants free reinforcements. A LAN file can also continue in singleplayer with AI taking the other armies.
+
+During LAN play only the host can save. The battle continues while the menu is open. To load or change players, return to the lobby and host the desired save. Normal and `--debug` profiles are separate. Only regular saves are available on LAN. Use a matching game build and assets. Old local journals can be opened in singleplayer and saved again for multiplayer.
 
 ## Field kits
 

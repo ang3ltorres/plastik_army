@@ -1407,3 +1407,9 @@ On loopback, four participants loaded tick 6,313, then eight loaded the next fil
 ## 2026-12-28 · Map-specific command bounds
 
 Running the full mission checks exposed two tests that treated the end of a four-army roster as the limit for all network commands. Check both the protocol ceiling and the selected battlefield on submission and receipt. Verify the last valid and first invalid reinforcement, possession, escort and radio targets across the entire catalog. Reinforcement and radio cases passed.
+
+## 2026-12-28 · Save picker and eight-army briefing
+
+Added Quick and five numbered mission files per profile, with timestamps and overwrite confirmation. The home, solo, network and pause screens share the picker. Saved lobbies show current banks, clock, actual pad assignments and a roster separate from army rows. Guests only see host selections. A family of click checks caught an overlap between the resource controls and New game and an invalid eighth solo choice on return from a duel.
+
+Confirmed both the normal and LAN paths using the UI. The default Debug executable, driven by X11 events under Xvfb, reproduced the reported Doubles screen at 960 by 640 with SSE, ENE and NNW fixed. Chose Teal, deployed all eight armies, saved slot 5 from pause, hosted that file, quick-saved midmatch and exited through the pause panel. The separate profile test repeated both launches and live saves with four and eight players. No test wrote to the player profile.

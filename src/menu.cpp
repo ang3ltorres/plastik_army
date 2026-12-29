@@ -9,6 +9,7 @@
 #include <net/if.h>
 #include <span>
 #include <cmath>
+#include <cstdio>
 #include <string>
 
 using simplegl::Color;
@@ -27,11 +28,12 @@ static constexpr float saveRow = 473, saveHeight = 40;
 static constexpr float continueRow = 418;
 
 using Page = GameSession::Page;
+using Files = SaveBrowser::Mode;
 
 static std::span<const char* const> Buttons(Page page)
 {
-	static constexpr const char* main[]{"Singleplayer","Multiplayer","Exit"};
-	static constexpr const char* network[]{"Create LAN game","Join LAN game","Back"};
+	static constexpr const char* main[]{"Singleplayer","Multiplayer","Exit","Load game"};
+	static constexpr const char* network[]{"Create LAN game","Join LAN game","Back","Host saved game"};
 	static constexpr const char* join[]{"Connect","Back"};
 	if (page==Page::Network) return network;
 	if (page==Page::Join) return join;
@@ -40,6 +42,7 @@ static std::span<const char* const> Buttons(Page page)
 
 static simplegl::Rect MenuButton(Page page, int index)
 {
+	if (index==3) return {-buttonWidth/2,463,buttonWidth,46};
 	if (page==Page::Join) return {-buttonWidth/2,firstRow+spacing*float(index+2),buttonWidth,buttonHeight};
 	return {-buttonWidth/2,166+81*float(index),buttonWidth,72};
 }
@@ -56,6 +59,7 @@ static int MenuChoice(Page page, float x, float y)
 
 void GameSession::Show(Page next)
 {
+	browser.Close();
 	if (page==Page::Join) SDL_StopTextInput(window);
 	if (next!=Page::Briefing) previews = {};
 	mapPicker = -1;
@@ -81,6 +85,7 @@ void GameSession::ResetLobby(bool rematch)
 		setup = {};
 		save.pending.reset();
 		fresh.reset();
+		if (unsigned(startingTeam)>=battlefields[unsigned(level)].Teams()) startingTeam = Team::Green;
 	}
 	slot = 0;
 	joinDeadline = 0;
@@ -95,6 +100,12 @@ void GameSession::ResetLobby(bool rematch)
 
 bool GameSession::Choose()
 {
+	if (choice==3 && (page==Page::Main || page==Page::Network))
+	{
+		error.clear();
+		browser.Open(save,page==Page::Main ? Files::Load : Files::Host);
+		return true;
+	}
 	if (page==Page::Main)
 	{
 		if (choice==2) return false;
@@ -232,10 +243,10 @@ void GameSession::SetupClick(float x, float y, int step)
 		colorPicker = -1;
 		return;
 	}
-	if (x>=-446 && x< -176)
+	if (x>=-446 && x< -176 && y>=63 && y<517)
 	{
 		if (Rehosting() && (y<430 || y>=477)) return;
-		if (y>=63 && y<316)
+		if (y<316)
 			SelectMap(Battlefield(Cycle(unsigned(level),x< -311 ? -1 : 1,std::size(battlefields))));
 		if (y>=332 && y<477)
 		{
@@ -282,7 +293,7 @@ void GameSession::SetupClick(float x, float y, int step)
 	{
 		if (!online)
 		{
-			if (y<391) startingTeam = Team(unsigned((x+150)*float(field.Teams())/600));
+			if (y<rows.seats+44) startingTeam = Team(unsigned((x+150)*float(field.Teams())/600));
 			else if (y>=412 && y<461)
 			{
 				difficulty = Difficulty(unsigned((x+150)/120));
@@ -312,7 +323,12 @@ void GameSession::SetupClick(float x, float y, int step)
 	}
 	if (y>=567 && y<619)
 	{
-		if (x>=-265 && x<100 && !Rehosting()) mapPicker = int(level);
+		if (x>=-265 && x< -85)
+		{
+			if (Rehosting()) FreshMatch();
+			else mapPicker = int(level);
+		}
+		if (x>=-80 && x<100) browser.Open(save,online ? Files::Host : Files::Load);
 		if (x>=112 && x<448) StartMatch();
 	}
 }
@@ -321,6 +337,11 @@ void GameSession::SetupClick(float x, float y, int step)
 bool GameSession::MenuEvent(const SDL_Event& event)
 {
 	if (event.type==SDL_EVENT_QUIT || event.type==SDL_EVENT_WINDOW_CLOSE_REQUESTED) return false;
+	if (browser.Visible() && !(event.type==SDL_EVENT_KEY_DOWN && event.key.scancode==SDL_SCANCODE_F11))
+	{
+		browser.Event(*this,event);
+		return true;
+	}
 	const bool solo = !multiplayer.Online() && (page==Page::Main || page==Page::Briefing);
 	const auto changePort = [&](int step) {
 		port = std::clamp(port+step,1024,65535);
@@ -357,6 +378,12 @@ bool GameSession::MenuEvent(const SDL_Event& event)
 		if (code==SDL_SCANCODE_ESCAPE && colorPicker>=0) { colorPicker = -1; return true; }
 		if (code==SDL_SCANCODE_ESCAPE) return back();
 		if (solo && code==SDL_SCANCODE_F10) { LoadCheckpoint(); return true; }
+		if (code==SDL_SCANCODE_L && page!=Page::Join && !multiplayer.Client() && !launch && colorPicker<0)
+		{
+			error.clear();
+			browser.Open(save,solo ? Files::Load : Files::Host);
+			return true;
+		}
 		if (code==SDL_SCANCODE_F11)
 			SDL_SetWindowFullscreen(window,!(SDL_GetWindowFlags(window)&SDL_WINDOW_FULLSCREEN));
 		if (page!=Page::Briefing)
@@ -476,7 +503,7 @@ void GameSession::DrawMenu(std::optional<unsigned> loaded)
 	renderer.fill_rect({0,0,w,h},{14,19,6,100});
 	const float panel = briefing ? 5.f : 66.f;
 	const float half = briefing ? 460.f : 312.f;
-	const float bottom = briefing ? 631.f : 506.f;
+	const float bottom = briefing ? 631.f : 555.f;
 	const auto plate = [&](float x,float y,float width,float height,bool lit=false) {
 		skin.Plate(s,{mid/s+x,top/s+y,width,height},lit);
 	};
@@ -485,9 +512,15 @@ void GameSession::DrawMenu(std::optional<unsigned> loaded)
 		for (float x : {-255.f,175.f})
 			renderer.draw_region(skin.metal,{1,137,56,17},{mid+x*s,top+94*s,80*s,24*s});
 	if (!briefing) text(heading,0,89,"PLASTIK ARMY",gold);
-	if (launch && !loaded)
+	if (browser.Visible())
 	{
-		text(heading,0,235,"Deploying armies",paper);
+		browser.Draw(*this);
+		renderer.end();
+		return;
+	}
+	if ((launch || multiplayer.receiving) && !loaded)
+	{
+		text(heading,0,235,multiplayer.receiving ? "Receiving mission" : Rehosting() ? "Restoring mission" : "Deploying armies",paper);
 		text(label,0,291,battlefields[unsigned(level)].title,gold);
 		renderer.end();
 		return;
@@ -496,7 +529,7 @@ void GameSession::DrawMenu(std::optional<unsigned> loaded)
 	{
 		const float progress = loadingTicks ? float(*loaded)/float(loadingTicks) : 1.f;
 		text(heading,0,192,"Restoring mission",paper);
-		text(label,0,250,save.description,muted);
+		text(label,0,250,save.pending ? save.pending->info.Description() : save.description,muted);
 		box(-230,301,460,18,tile);
 		if (progress>0) box(-230,301,460*progress,18,lime);
 		text(label,0,336,std::to_string(int(progress*100))+"%",gold);
@@ -530,7 +563,8 @@ void GameSession::DrawMenu(std::optional<unsigned> loaded)
 		{
 			const auto [x,y,bw,bh] = MenuButton(page,i);
 			plate(x,y,bw,bh,i==choice);
-			if (page!=Page::Join)
+			if (i==3) text(label,0,y+11,std::string("L   /   ")+names[3],i==choice ? ink : gold);
+			else if (page!=Page::Join)
 			{
 				auto& badge = medals[unsigned(i)];
 				if (!badge) badge = renderer.load_texture((assets.menu+art[i]).c_str(),simplegl::Filter::linear);
@@ -544,14 +578,15 @@ void GameSession::DrawMenu(std::optional<unsigned> loaded)
 			plate(-135,410,270,42);
 			text(label,0,419,"<   UDP port "+std::to_string(port)+"   >",gold);
 		}
-		if (!error.empty()) text(label,0,469,error,gold);
+		if (!error.empty()) text(label,0,519,error,gold);
 		else if (page==Page::Main && save.description.empty())
-			text(label,0,442,"Select an operation",muted);
+			text(label,0,425,"Select an operation",muted);
 		renderer.end();
 		return;
 	}
 	const bool host = !multiplayer.Client();
 	const bool lan = multiplayer.Online();
+	const auto* saved = Rehosting() ? &save.pending->info : nullptr;
 	const auto players = multiplayer.connected;
 	const auto& map = battlefields[unsigned(level)];
 	const LobbyRows rows(map.Teams());
@@ -589,7 +624,7 @@ void GameSession::DrawMenu(std::optional<unsigned> loaded)
 		renderer.end();
 		return;
 	}
-	text(heading,-310,18,lan ? "LAN Conquest" : "Singleplayer",gold);
+	text(heading,-310,18,saved ? "Resume LAN" : lan ? "LAN Conquest" : "Singleplayer",gold);
 	text(label,145,24,lan ? host ? "Host   /   "+HostAddress()+"   /   UDP "+std::to_string(port) :
 		"Joined   /   "+address+"   /   Seat "+std::to_string(slot+1) : "Conquest   /   Destroy every enemy HQ",paper);
 	plate(-447,60,272,257);
@@ -610,9 +645,9 @@ void GameSession::DrawMenu(std::optional<unsigned> loaded)
 		box(x-8,y-8,16,16,ink);
 		box(x-6,y-6,12,12,shade);
 	}
-	text(label,-311,286,host ? "<   "+std::string(map.title)+"   >" : map.title,gold);
+	text(label,-311,286,host && !saved ? "<   "+std::string(map.title)+"   >" : map.title,gold);
 	text(label,-62,61,"Color",gold);
-	text(label,111,61,"Start",gold);
+	text(label,111,61,saved ? "Plastik / Energy" : "Start",gold);
 	text(label,320,61,"Controller",gold);
 	if (map.Teams()==2)
 	{
@@ -630,12 +665,19 @@ void GameSession::DrawMenu(std::optional<unsigned> loaded)
 		lamp(-127,y+rowHeight/2,std::min(rowHeight-2,37.f),color.model);
 		text(label,-49,labelY,color.name,color.label);
 		plate(30,y,159,rowHeight);
-		text(label,110,labelY,settings.starts[side]==MatchSetup::random ? "Random" : map.pads[settings.starts[side]].name,paper);
+		if (saved)
+		{
+			if (saved->Alive(side))
+				text(label,110,labelY,std::to_string(saved->plastik[side])+" / "+std::to_string(saved->energy[side]),paper);
+			else text(label,110,labelY,"-",muted);
+		}
+		else text(label,110,labelY,settings.starts[side]==MatchSetup::random ? "Random" : map.pads[settings.starts[side]].name,paper);
 		const unsigned bot = settings.bots[side]==MatchSetup::preset ? unsigned(difficulty) : settings.bots[side];
 		const bool closed = bot==MatchSetup::closed;
 		plate(194,y,254,rowHeight);
 		if (humans)
 			text(label,321,labelY,lan ? std::to_string(humans)+(humans==1 ? " player" : " players") : "You",lime);
+		else if (saved) text(label,321,labelY,closed ? "Out" : std::string("AI   /   ")+difficulties[bot],closed ? muted : paper);
 		else
 		{
 			text(label,285,labelY,closed ? "No army" : std::string("AI   /   ")+difficulties[bot],closed ? muted : paper);
@@ -653,15 +695,26 @@ void GameSession::DrawMenu(std::optional<unsigned> loaded)
 			text(label,-192,y+9,"+",gold);
 		}
 	};
-	setting(332,"Plastik   "+std::to_string(settings.plastik<0 ? map.plastik : settings.plastik));
-	setting(381,"Energy   "+std::to_string(settings.energy<0 ? map.energy : settings.energy));
+	if (saved)
+	{
+		char stamp[64];
+		std::snprintf(stamp,sizeof stamp,"Saved at   %u:%02u",saved->tick/3600,saved->tick/60%60);
+		plate(-446,332,270,91);
+		text(label,-311,346,stamp,gold);
+		text(label,-311,381,std::to_string(std::popcount(saved->alive))+" armies still fighting",paper);
+	}
+	else
+	{
+		setting(332,"Plastik   "+std::to_string(settings.plastik<0 ? map.plastik : settings.plastik));
+		setting(381,"Energy   "+std::to_string(settings.energy<0 ? map.energy : settings.energy));
+	}
 	if (lan) setting(430,"Players   "+std::to_string(std::popcount(players))+" / "+std::to_string(settings.limit));
 	else
 	{
 		plate(-446,430,270,43);
 		text(label,-311,440,training ? "Field coach   /   On" : "Field coach   /   Off",training ? lime : muted);
 	}
-	if (host) text(label,-311,488,"Reset resources",gold);
+	if (host && !saved) text(label,-311,488,"Reset resources",gold);
 	if (lan)
 	{
 		text(label,150,rows.heading,host ? "Click team or role to reassign" : "Roster   /   Host assigns seats",gold);
@@ -713,10 +766,12 @@ void GameSession::DrawMenu(std::optional<unsigned> loaded)
 	text(label,-360,581,lan ? "Leave" : "Back",paper);
 	if (host)
 	{
-		plate(-265,567,365,51);
-		text(label,-82,581,"M   /   Choose map",gold);
+		plate(-265,567,180,51);
+		text(label,-175,581,saved ? "New game" : "M   /   Map",gold);
+		plate(-80,567,180,51);
+		text(label,10,581,saved ? "L   /   Change save" : "L   /   Load game",gold);
 		plate(112,567,336,51,true);
-		text(heading,280,575,"Start game",ink);
+		text(heading,280,575,saved ? "Resume game" : "Start game",ink);
 	}
 	if (colorPicker>=0)
 	{
@@ -851,6 +906,8 @@ void Game::PauseEvent(const SDL_Event& event)
 			return;
 		}
 		if (event.key.repeat) return;
+		if (key==SDL_SCANCODE_S && !multiplayer.Client()) session.browser.Open(session.save,Files::Save);
+		if (key==SDL_SCANCODE_L && !multiplayer.Online()) session.browser.Open(session.save,Files::Load);
 		if (key==SDL_SCANCODE_UP) pauseRow = (pauseRow+4)%5;
 		if (key==SDL_SCANCODE_DOWN) pauseRow = (pauseRow+1)%5;
 		if (key==SDL_SCANCODE_ESCAPE) pauseRow = 0;
@@ -865,10 +922,9 @@ void Game::PauseEvent(const SDL_Event& event)
 		if (!SDL_GetWindowSize(window,&w,&h) || w<=0 || h<=0) return;
 		const float x = ((click ? event.button.x : event.motion.x)/float(w)-.5f)*Width();
 		const float y = (click ? event.button.y : event.motion.y)*640/float(h);
-		if (click && !multiplayer.Online() && std::abs(x)<buttonWidth/2 && y>=saveRow && y<saveRow+saveHeight)
+		if (click && !multiplayer.Client() && std::abs(x)<buttonWidth/2 && y>=saveRow && y<saveRow+saveHeight)
 		{
-			if (x<0) Save();
-			else Load();
+			session.browser.Open(session.save,multiplayer.Online() || x<0 ? Files::Save : Files::Load);
 			return;
 		}
 		const int row = ButtonAt(x,y,5);
@@ -900,7 +956,12 @@ void Game::DrawPause()
 		font.draw(renderer,str,{mid+x-font.Width(str)/2,y},c);
 	};
 	box(-mid,0,2*mid,640,{9,15,24,175});
-	session.skin.Panel(s,{mid-220,105,440,multiplayer.Online() ? 378.f : 456.f});
+	if (session.browser.Visible())
+	{
+		session.browser.Draw(session);
+		return;
+	}
+	session.skin.Panel(s,{mid-220,105,440,multiplayer.Client() ? 378.f : 456.f});
 	text(hud_font,0,125,multiplayer.Online() ? "LAN   /   MATCH LIVE" : "PAUSED",gold);
 	constexpr const char* names[]{"Resume","SFX","Music","Disconnect","Exit"};
 	for (int i=0;i<5;++i)
@@ -921,14 +982,19 @@ void Game::DrawPause()
 		box(trackLeft+filled-3,y+13,6,22,paper);
 		text(label,154,y+13,std::to_string(value)+"%",gold);
 	}
-	if (!multiplayer.Online())
+	if (!multiplayer.Client())
 	{
-		for (float sign : {-1.f,1.f})
+		if (multiplayer.Online())
+		{
+			session.skin.Plate(s,{mid-195,saveRow,390,saveHeight});
+			text(label,0,saveRow+9,"S   /   Save game",paper);
+		}
+		else for (float sign : {-1.f,1.f})
 		{
 			session.skin.Plate(s,{mid+sign*98-97,saveRow,194,saveHeight});
-			text(label,sign*98,saveRow+9,sign<0 ? "F9   /   Save" : "F10   /   Load",paper);
+			text(label,sign*98,saveRow+9,sign<0 ? "S   /   Save game" : "L   /   Load game",paper);
 		}
-		const auto& slot = session.save.description;
-		text(label,0,saveRow+52,!saveNotice.empty() ? saveNotice : slot.empty() ? "No saved mission" : slot,gold);
+		const auto* hint = multiplayer.Online() ? "F9   /   Quick save" : "F9   Quick save     /     F10   Quick load";
+		text(label,0,saveRow+52,saveNotice.empty() ? hint : saveNotice,gold);
 	}
 }

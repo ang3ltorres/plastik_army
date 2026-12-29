@@ -16,6 +16,7 @@ bool YardCheck(Game& game, std::string_view name);
 bool FieldCheck(Game& game, std::string_view name);
 bool SaveCheck(std::string_view name);
 void CheckSnapshot();
+void CheckSaveMenu();
 bool MeleeCheck(Game& game, std::string_view name);
 bool CommanderCheck(Game& game, std::string_view name);
 bool VisionCheck(Game& game, std::string_view name);
@@ -2424,6 +2425,7 @@ int main(int argc, char** argv)
 		argc -= 2;
 	}
 	if (argc>1 && std::string_view(argv[1])=="snapshot") { CheckSnapshot(); return 0; }
+	if (argc>1 && std::string_view(argv[1])=="savebrowser") { CheckSaveMenu(); return 0; }
 	if (argc>1 && SaveCheck(argv[1])) return 0;
 	GameSession session({},true);
 	session.level = level;

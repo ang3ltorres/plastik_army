@@ -219,7 +219,7 @@ bool Game::Save(unsigned index)
 {
 	if (multiplayer.Client() || mission.Finished() || restoring) return false;
 	const bool saved = session.save.Write(*this,index);
-	saveNotice = saved ? "Mission saved" : "Unable to save";
+	saveNotice = !saved ? "Unable to save" : index ? "Saved to slot "+std::to_string(index) : "Mission saved";
 	mission.Notify(saveNotice);
 	return saved;
 }

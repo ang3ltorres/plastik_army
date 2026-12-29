@@ -4,7 +4,7 @@
 #include "assets.hpp"
 #include "boot_camp.hpp"
 #include "camera.hpp"
-#include "checkpoint.hpp"
+#include "save/browser.hpp"
 #include "debug_menu.hpp"
 #include "debrief.hpp"
 #include "map.hpp"
@@ -81,6 +81,7 @@ struct GameSession
 	HudFont label, heading;
 	std::array<simplegl::Texture,std::size(battlefields)> previews;
 	SaveSlot save;
+	SaveBrowser browser;
 };
 
 class Game
