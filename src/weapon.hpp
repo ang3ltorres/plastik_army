@@ -20,6 +20,7 @@ struct WeaponSpec
 	int capacity;
 	bool automatic;
 	float interval, speed, range, gravity{}, radius{};
+	constexpr bool FiresInArc() const { return gravity!=0; }
 };
 
 inline constexpr WeaponSpec arsenal[]{

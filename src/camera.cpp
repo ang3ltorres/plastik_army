@@ -74,13 +74,13 @@ float StrategyCamera::Depth(Vec3 point) const
 float StrategyCamera::Scale(Vec3 point) const
 {
 	const auto depth = Depth(point);
-	return depth>=1 ? focal/depth : 0;
+	return depth>=minDepth ? focal/depth : 0;
 }
 
 Vec2 StrategyCamera::Project(Vec3 point, float width) const
 {
 	const float scale = Scale(point);
-	if (!scale) return {-100000,-100000};
+	if (scale==0) return {-100000,-100000};
 	const auto delta = point-center;
 	return {width*.5f+simplegl::dot(delta,right)*scale,320-simplegl::dot(delta,up)*scale};
 }

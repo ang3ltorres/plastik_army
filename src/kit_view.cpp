@@ -157,7 +157,7 @@ const FieldDrop* Game::PickKit(Vec2 cursor) const
 	{
 		if (!drop.Present(mission.ticks) || !mission.InView(drop.point)) continue;
 		const float scale = strategy.Scale(Marker(drop));
-		if (!scale) continue;
+		if (scale==0) continue;
 		const auto p = Project(Marker(drop));
 		if (std::max(std::abs(cursor.x-p.x),std::abs(cursor.y-p.y))<=std::max(11.f,1.35f*scale)) return &drop;
 	}
@@ -225,7 +225,7 @@ void Game::DrawSupplies()
 	{
 		if (!drop.Present(m.ticks) || !m.InView(drop.point)) continue;
 		const auto scale = strategy.Scale(Marker(drop));
-		if (!scale) continue;
+		if (scale==0) continue;
 		const auto p = Project(Marker(drop));
 		if (p.x<0 || p.x>Width() || p.y<69 || p.y>524 || (ChartVisible() && minimap.Contains(p))) continue;
 		if (scale<8) KitBadge(drop.kind,p,20);

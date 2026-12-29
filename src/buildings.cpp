@@ -138,7 +138,7 @@ static WorkSpots SiteStops(const Mission& m, const Construction& job, bool previ
 			const auto at = tracks.Position(cell);
 			if (tracks.Blocked(unsigned(cell),pass) || Range(at,job.point)<reach-1.5f) continue;
 			if (preview) { result.spots[result.count++] = {at}; return result; }
-			float extra = offset ? tracks.step : 0;
+			float extra = offset!=0 ? tracks.step : 0;
 			if (exposed && clue.InFiringLane(at)) extra += 60;
 			if (gun && dot(at-gun->point,Front(gun->facing))>0 &&
 				std::abs(dot(at-gun->point,Front(gun->facing+1)))<5) extra += 12;

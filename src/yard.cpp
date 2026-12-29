@@ -182,7 +182,7 @@ static bool ClipTerrain(simplegl::Rect& area, const DrawContext& context, float 
 	// Far outside sight even very broad material batches may
 	// overlap the view. Reject the whole visible area if even an aircraft
 	// or a high projectile over it would be off screen.
-	if (!area.width) return false;
+	if (area.width==0) return false;
 	const float right = area.x+area.width, bottom = area.y+area.height;
 	for (const auto& [n,offset] : context.bounds.planes)
 	{

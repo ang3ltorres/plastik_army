@@ -294,7 +294,7 @@ void Game::DrawRoute(const Order& order, bool chart)
 	for (unsigned i=0;i<count;++i)
 	{
 		const auto goal = i ? order.waypoints[i-1].goal : order.goal;
-		if (!chart && !strategy.Scale(goal)) continue;
+		if (!chart && !strategy.CanProject(goal)) continue;
 		const auto point = chart ? minimap.Plot(goal) : strategy.Project(goal,width);
 		const bool attack = i ? order.waypoints[i-1].attackMove : order.attackMove;
 		const auto color = attack ? amber : lime;
@@ -390,7 +390,7 @@ static const Order* DrawOrders(Game& game, std::span<const SquadMember> units, f
 		if (!order.waypoints.empty() && (!route || route->waypoints.size()<order.waypoints.size()))
 			route = &order;
 		const auto start = unit.Position(), destination = game.OrderTarget(unit);
-		if (!camera.Scale(start) || !camera.Scale(destination)) continue;
+		if (!camera.CanProject(start) || !camera.CanProject(destination)) continue;
 		const auto p = camera.Project(start,width), goal = camera.Project(destination,width);
 		const float dx = goal.x-p.x, dy = goal.y-p.y;
 		if (dx*dx+dy*dy<=144) continue;
@@ -564,7 +564,7 @@ void Game::DrawPanel(const DrawContext& context)
 		const auto worker = std::ranges::find_if(units,[](const auto& u){ return u.selected && u.work; });
 		for (const auto& [id,job] : m.projects)
 		{
-			if (m.Observing() || job.side!=m.Side() || !strategy.Scale(job.point)) continue;
+			if (m.Observing() || job.side!=m.Side() || !strategy.CanProject(job.point)) continue;
 			const auto p = SiteMarker(job);
 			rect(p.x-24,p.y,48,7,ink);
 			rect(p.x-23,p.y+1,46*job.Fraction(),5,colors[job.side]);
@@ -578,7 +578,7 @@ void Game::DrawPanel(const DrawContext& context)
 		{
 			const auto number = [&](int id, unsigned position) {
 				const auto& job = m.projects.at(id);
-				if (!strategy.Scale(job.point)) return;
+				if (!strategy.CanProject(job.point)) return;
 				const auto p = SiteMarker(job);
 				std::snprintf(buf,sizeof buf,"%u",position);
 				const auto w = label.Width(buf)+8;
@@ -592,7 +592,7 @@ void Game::DrawPanel(const DrawContext& context)
 		{
 			if (!b.Ready() || !showHealth(b.side,b.health,b.MaxHealth())) continue;
 			const auto box = BuildingBox(b);
-			if (!box.width) continue;
+			if (box.width==0) continue;
 			const float w = std::max(24.f,box.width);
 			const float x = box.x+(box.width-w)*.5f;
 			rect(x,box.y-8,w,4,ink);
@@ -604,12 +604,12 @@ void Game::DrawPanel(const DrawContext& context)
 		{
 			const auto& building = m.buildings[*marked];
 			const auto box = BuildingBox(building);
-			if (box.width) outline(box.x,box.y,box.width,box.height,selectedBuilding ? lime : gold);
+			if (box.width!=0) outline(box.x,box.y,box.width,box.height,selectedBuilding ? lime : gold);
 			if (selectedBuilding && building.fireTarget>=0)
 			{
 				const auto& target = m.buildings[unsigned(building.fireTarget)];
 				const auto hit = BuildingBox(target);
-				if (target.health && hit.width && context.Seen(target.point)) outline(hit.x,hit.y,hit.width,hit.height,{255,90,58});
+				if (target.health && hit.width!=0 && context.Seen(target.point)) outline(hit.x,hit.y,hit.width,hit.height,{255,90,58});
 			}
 		}
 		DrawRallies(false);
@@ -618,7 +618,7 @@ void Game::DrawPanel(const DrawContext& context)
 		{
 			if (m.Observing() || !site.built) continue;
 			const auto box = BuildingBox(m.buildings[site.building],&site);
-			if (!box.width) continue;
+			if (box.width==0) continue;
 			const bool active = Selected(site);
 			outline(box.x,box.y,box.width,box.height,active ? lime : Color{230,230,190,120});
 			if (!site.queue.empty())
@@ -679,7 +679,7 @@ void Game::DrawPanel(const DrawContext& context)
 			const auto position = u.Position();
 			const auto p = strategy.Project(position,width);
 			const float scale = strategy.Scale(position);
-			if (!scale) { if (u.selected) ++selected; continue; }
+			if (scale==0) { if (u.selected) ++selected; continue; }
 			const float r = u.tank ? std::max(9.f,u.tank->spec.clearance*scale) : std::max(6.f,.75f*scale);
 			if (u.pilot) text(p.x,p.y-34,"FPS",color);
 			if (collector)
@@ -805,7 +805,7 @@ void Game::DrawPanel(const DrawContext& context)
 				const Color color = current ? lime : blocked ? Color{170,176,177} : paper;
 				constexpr int support[]{11,7,10};
 				const float inset = w>180 ? 48.f : 0.f;
-				if (inset) skin.Portrait(s,support[i],{x+6,y+11,46,46},hover,blocked && !current);
+				if (inset!=0) skin.Portrait(s,support[i],{x+6,y+11,46,46},hover,blocked && !current);
 				fitted(x+(w+inset)/2,y+11,w-inset-8,spec.name,color);
 				if (current && ready) std::snprintf(buf,sizeof buf,"Ready   /   Aim");
 				else if (current) std::snprintf(buf,sizeof buf,"Ready in %ds",(call->ready-m.ticks+59)/60);
@@ -1011,7 +1011,7 @@ void Game::DrawPanel(const DrawContext& context)
 					const auto* hint = armed ? "Pick target" : card.hint;
 					// Use the order badges only when both lines still fit.
 					const float pad = std::max(small.Width(caption),small.Width(hint))+50<=w ? 38.f : 0.f;
-					if (pad)
+					if (pad!=0)
 					{
 						constexpr int badges[]{2,1,13,6,10,3,8};
 						const int n = badges[unsigned(card.tactic)];
@@ -1082,7 +1082,7 @@ void Game::DrawPanel(const DrawContext& context)
 				text(mid,525,buf,colors[unsigned(nearest)]);
 			}
 		}
-		if (!vehicle && !player.defense && !player.swing.Busy() && Spec(player.equipped_weapon).gravity && (player.buttons&Player::Aim))
+		if (!vehicle && !player.defense && !player.swing.Busy() && Spec(player.equipped_weapon).FiresInArc() && (player.buttons&Player::Aim))
 		{
 			const auto target = player.ArcTarget(m);
 			const auto eye = player.View(1).eye;
@@ -1265,7 +1265,7 @@ void Game::DrawPanel(const DrawContext& context)
 			player.rank==Rank::Radio ? "1 Paras   2 Glass   3 Bombs   0 Cancel   V melee   Tab command" :
 			player.rank==Rank::Sweeper ? "Detect 21 m   Disarm 7 m   Left or V melee   Tab command" :
 			player.MeleePrimary() ? "Left or hold V melee   Shift run   E board   Tab command" :
-			Spec(player.equipped_weapon).gravity ? "Right aim   Left launch   V melee   R reload   Tab command" :
+			Spec(player.equipped_weapon).FiresInArc() ? "Right aim   Left launch   V melee   R reload   Tab command" :
 			player.rank==Rank::Sarge ? "1-9 weapons   V melee   Shift run   R reload   E board   Tab command" :
 			"Shift run   V melee   R reload   Right aim   E board   Tab command",paper);
 	}
@@ -1423,7 +1423,7 @@ void Game::DrawRallies(bool onChart)
 	for (const auto* site : factories)
 	{
 		const auto point = RallyPoint(*site);
-		if (!onChart && !strategy.Scale(point)) continue;
+		if (!onChart && !strategy.CanProject(point)) continue;
 		auto mark = onChart ? minimap.Plot(point) : Project(point);
 		const bool mobile = site->rallyLeader>=0;
 		const Color color = mobile ? energyColor : site->attackRally ? amber : gold;
@@ -1434,7 +1434,7 @@ void Game::DrawRallies(bool onChart)
 			const float size = leader.tank ? leader.tank->spec.clearance : 1.8f;
 			mark.y -= std::max(10.f,size*strategy.Scale(point))+8;
 		}
-		if (onChart || strategy.Scale(site->point))
+		if (onChart || strategy.CanProject(site->point))
 		{
 			const auto base = onChart ? minimap.Plot(site->point) : Project(site->point);
 			const Vec2 delta{mark.x-base.x,mark.y-base.y};

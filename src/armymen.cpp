@@ -522,7 +522,7 @@ std::optional<Shot> ArmyMen::Launch(simplegl::Vec3 eye, simplegl::Vec3 aim, bool
 	auto direction = delta*(1.f/std::max(length(delta),0.001f))
 		+ right*(radius*std::cos(angle)) + up*(radius*std::sin(angle) + recoil*0.044f);
 	const auto& spec = Spec(equipped_weapon);
-	if (spec.gravity && solveArc)
+	if (spec.FiresInArc() && solveArc)
 	{
 		// Select the low grenade arc or high mortar arc. Don't spend a shell
 		// when the target is beyond the ballistic envelope on an uphill slope.
@@ -536,7 +536,7 @@ std::optional<Shot> ArmyMen::Launch(simplegl::Vec3 eye, simplegl::Vec3 aim, bool
 		direction = {delta.x*scale,std::sin(pitch),delta.z*scale};
 	}
 	auto launch = direction*(1.f/length(direction));
-	if (spec.gravity && !solveArc)
+	if (spec.FiresInArc() && !solveArc)
 	{
 		// Add elevation to the sight line, retaining vertical aiming control.
 		const float pitch = std::clamp(std::asin(std::clamp(launch.y,-1.f,1.f)) +

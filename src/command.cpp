@@ -101,7 +101,7 @@ int Game::PickStock(Vec2 cursor) const
 	float best = 1e6f;
 	const auto test = [&](int id,Vec3 center,float size) {
 		const auto scale = strategy.Scale(center);
-		if (!scale) return;
+		if (scale==0) return;
 		const auto p = Project(center);
 		const float d = std::hypot(p.x-cursor.x,p.y-cursor.y);
 		if (d<best && d<std::max(12.f,size*scale)) { found = id; best = d; }
@@ -392,7 +392,7 @@ simplegl::Rect Game::BuildingBox(const Building& b, const ProductionSite* site) 
 	for (float x : {-r,r}) for (float z : {-depth,depth}) for (float y : {0.f,height})
 	{
 		const auto p = b.point+Vec3{x*axis.x-z*axis.z,y,x*axis.z+z*axis.x};
-		if (strategy.Depth(p)<1) return {};
+		if (!strategy.CanProject(p)) return {};
 		const auto screen = strategy.Project(p,width);
 		low = {std::min(low.x,screen.x),std::min(low.y,screen.y)};
 		high = {std::max(high.x,screen.x),std::max(high.y,screen.y)};
@@ -429,7 +429,7 @@ int Game::PickProject(Vec2 cursor) const
 	// A tall roof can project beyond the ground footprint when orbiting.
 	for (const auto& [id,job] : mission.projects)
 	{
-		if (job.side!=mission.Side() || !strategy.Scale(job.point)) continue;
+		if (job.side!=mission.Side() || !strategy.CanProject(job.point)) continue;
 		const auto p = SiteMarker(job);
 		if (Contains({p.x-24,p.y-2,48,11},cursor) ||
 			Contains(BuildingBox({job.point,int(job.side),job.type,job.turns}),cursor)) return id;
@@ -477,7 +477,7 @@ bool Game::ShowSiteLabel(const ProductionSite& site) const
 
 simplegl::Rect Game::SiteLabel(const ProductionSite& site, simplegl::Rect box) const
 {
-	if (!box.width) return {};
+	if (box.width==0) return {};
 	const float shift = strategy.zoom<100 ? 0.f : site.type==Facility::HQ ? -42.f : 50.f;
 	// Picking is valid before the first frame has baked its font atlas.
 	// Fixed label widths also keep the hit area stable as DPI changes.

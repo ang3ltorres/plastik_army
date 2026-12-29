@@ -71,7 +71,7 @@ static std::optional<Vec3> Crosshair(Game& game)
 	}
 	const auto view = game.Camera(1);
 	auto ray = view.direction;
-	if (view.horizontalShift)
+	if (view.horizontalShift!=0)
 	{
 		// Compensate for the off-center chase lens on an aircraft.
 		const auto side = simplegl::cross(ray,{0,1,0});

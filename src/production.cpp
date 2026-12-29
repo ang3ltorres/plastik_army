@@ -104,7 +104,7 @@ bool Game::SelectFactories(bool box, SDL_Keymod mods)
 	}
 	for (const auto& site : mission.armies[mission.Side()].sites)
 	{
-		if (!site.built || !strategy.Scale(site.point)) continue;
+		if (!site.built || !strategy.CanProject(site.point)) continue;
 		const auto p = Project(site.point);
 		if ((p.x-mouse.x)*(p.x-dragStart.x)>0 || (p.y-mouse.y)*(p.y-dragStart.y)>0) continue;
 		if (!shift || !Selected(site)) factories.push_back(&site);

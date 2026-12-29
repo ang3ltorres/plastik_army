@@ -54,14 +54,15 @@ struct FreeSlots
 
 	Vec3 Find(Vec3 ideal, float size, float limit, unsigned access, std::span<const FormationSlot> used)
 	{
-		if (limit)
+		const bool airborne = limit!=0;
+		if (airborne)
 		{
 			ideal.x = std::clamp(ideal.x,-limit,limit);
 			ideal.z = std::clamp(ideal.z,-limit,limit);
 		}
 		if (radius!=size || flightLimit!=limit || pass!=access)
 		{
-			const auto near = limit ? grid.Position(grid.Index(ideal)) : grid.NearestOpen(ideal,access);
+			const auto near = airborne ? grid.Position(grid.Index(ideal)) : grid.NearestOpen(ideal,access);
 			if (std::ranges::none_of(used,[&](const FormationSlot& other) {
 				const float x = near.x-other.goal.x, z = near.z-other.goal.z;
 				const float apart = size+other.radius;
@@ -72,7 +73,7 @@ struct FreeSlots
 			flightLimit = limit;
 			pass = access;
 			reserved = 0;
-			if (!limit) grid.visited = grid.blocked;
+			if (!airborne) grid.visited = grid.blocked;
 			else
 			{
 				// Aircraft cross the river but turn inside the map rim.

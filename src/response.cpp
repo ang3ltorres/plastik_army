@@ -35,7 +35,7 @@ static float CounterRange(const SquadMember& member, const Commander::Contact& c
 		return Spec(Weapon::Auto).range;
 	}
 	const auto weapon = ResponseWeapon(member,clue);
-	return Spec(weapon).gravity || weapon==Weapon::Flame ? Spec(member.Actor().rank).reach : Spec(weapon).range;
+	return Spec(weapon).FiresInArc() || weapon==Weapon::Flame ? Spec(member.Actor().rank).reach : Spec(weapon).range;
 }
 
 // Consult damage delivered by the simulation, never the local radio alarm.
@@ -109,7 +109,7 @@ void Mission::ReportFire(const Shot& shot, Vec3 point, unsigned units, unsigned 
 		clue.last = ticks;
 		clue.source = observed ? platform : shot.shell ? Source::Vehicle :
 			shot.weapon==Weapon::Missile ? Source::Aircraft : Source::Infantry;
-		clue.directLine = direct && building && !clue.Air() && !Spec(shot.weapon).gravity;
+		clue.directLine = direct && building && !clue.Air() && !Spec(shot.weapon).FiresInArc();
 		clue.until = ticks+(clue.Air() ? 8 : 25)*60;
 		clue.home |= local;
 		clue.building |= building;
@@ -241,7 +241,7 @@ void Commander::Respond(Mission& m, unsigned side)
 		if (!u.Alive() || u.pilot || u.Passenger() || u.soldier->facility>=0 || u.ServiceGoal() || u.boardGoal ||
 			u.order.clearing || u.OutOfAmmo() || (raid.units & bit)) continue;
 		if (u.tank ? !u.tank->Armed() : Spec(u.Actor().rank).weapon==Weapon::None) continue;
-		if (clue.Air() && !u.tank && (Spec(u.Actor().equipped_weapon).gravity || u.Actor().equipped_weapon==Weapon::Flame)) continue;
+		if (clue.Air() && !u.tank && (Spec(u.Actor().equipped_weapon).FiresInArc() || u.Actor().equipped_weapon==Weapon::Flame)) continue;
 		const auto at = u.Position();
 		const float distance = GroundDistance(at,clue.origin);
 		const bool assigned = clue.units.Contains(unsigned(i));

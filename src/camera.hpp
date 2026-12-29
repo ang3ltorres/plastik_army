@@ -35,7 +35,9 @@ struct StrategyCamera
 
 	PlayerView View() const;
 	simplegl::Mat4 Projection(float width) const;
+	static constexpr float minDepth = 1.f;
 	float Depth(Vec3 point) const;
+	bool CanProject(Vec3 point) const { return Depth(point)>=minDepth; }
 	float Scale(Vec3 point) const;
 	Vec2 Project(Vec3 point, float width) const;
 	Vec3 Ray(Vec2 offset) const { return direction*focal+right*offset.x-up*offset.y; }

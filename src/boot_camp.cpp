@@ -37,7 +37,7 @@ static BootCamp::Tip FactoryTip(const Game& game, BootCamp::Step step, const Pro
 	const auto box = FactoryTarget(game,site,order);
 	if (game.Selected(site)) return {step,action,detail,box};
 	const simplegl::Vec2 center{box.x+box.width/2,box.y+box.height/2};
-	if (!box.width || center.x<0 || center.x>game.Width() || center.y<57 || center.y>536 ||
+	if (box.width==0 || center.x<0 || center.x>game.Width() || center.y<57 || center.y>536 ||
 		(game.ChartVisible() && game.minimap.Contains(center)) || game.GroupAt(center))
 	{
 		if (site.type==Facility::HQ)

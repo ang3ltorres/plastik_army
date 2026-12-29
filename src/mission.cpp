@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <limits>
 #include <numbers>
 #include <stdexcept>
@@ -1289,7 +1290,7 @@ void Mission::Act(int index, Targets& targets)
 			order.approach = -1;
 		}
 	}
-	const bool canEngage = !service && reach && (advance || !Captain(index) || order.focus>=0 || firing);
+	const bool canEngage = !service && reach!=0 && (advance || !Captain(index) || order.focus>=0 || firing);
 	if (canEngage && !firing && !focused && !spotted && (advance || !Captain(index)))
 	{
 		// A raiding mortar carries five bombs. Save those for designated
@@ -1751,7 +1752,7 @@ SquadMember* Mission::Deploy(unsigned side, Recruitment order, Vec3 point, Vec3 
 	auto& force = armies[side];
 	if (force.eliminated) return nullptr;
 	// Slot zero belongs to Sarge, even during his recovery countdown.
-	auto first = roster.begin()+side*teamSize;
+	auto first = roster.begin()+std::ptrdiff_t(side)*teamSize;
 	auto free = std::find_if(first+1,first+teamSize,[](const auto& u){ return !u.enlisted; });
 	if (free==first+teamSize) return nullptr;
 	auto& member = *free;

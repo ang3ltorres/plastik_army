@@ -401,7 +401,7 @@ static bool FitChassis(const Mission& mission, const Tank& tank, const Chassis& 
 		}
 		for (const auto& box : props) CheckBox(hit,hull,next,box);
 		EachVehicle(mission.driving,mission.map,tank,next,[&](const Tank& other){ CheckVehicle(hit,hull,next,other); });
-		if (!hit.depth) break;
+		if (hit.depth==0) break;
 		if (pass==3) return false;
 		// In a wedge, resolving the second contact straight along its
 		// normal can undo the first. Slide along the first face, limiting
@@ -492,7 +492,7 @@ void DrivingGrid::Drive(const Mission& mission, Tank& tank, unsigned keys, float
 	const bool aloft = tank.Airborne() && path.position.y-map.yard.Surface(path.position).y>=8;
 	if (tank.kind == VehicleKind::Plane && aloft)
 		throttle = throttle < 0 ? .25f : throttle > 0 ? 1.f : .55f;
-	if (!steering && !throttle) return;
+	if (steering==0 && throttle==0) return;
 	const float heading = std::remainder(path.heading+steering*path.turn_speed*seconds,2*std::numbers::pi_v<float>);
 	const Vec3 axis{std::sin(heading),0,std::cos(heading)};
 	auto next = path.position+axis*(throttle*path.speed*seconds);
@@ -507,7 +507,7 @@ void DrivingGrid::Drive(const Mission& mission, Tank& tank, unsigned keys, float
 	const auto nearby = Nearby(next);
 	const auto& boxes = props[Tile(next.z)*width+Tile(next.x)];
 	if (!FitChassis(mission,tank,hull,nearby,boxes,next)) return;
-	if (!steering && std::abs(next.x-path.position.x)+std::abs(next.z-path.position.z)<.00002f) return;
+	if (steering==0 && std::abs(next.x-path.position.x)+std::abs(next.z-path.position.z)<.00002f) return;
 	next = map.yard.Surface(next);
 	for (auto index : nearby)
 		if (mission.buildings[index].type==Structure::Depot) RideDeck(mission.buildings[index],next);
@@ -516,7 +516,7 @@ void DrivingGrid::Drive(const Mission& mission, Tank& tank, unsigned keys, float
 	// have already been checked against the entire oriented chassis.
 	for (float end : {-1.f,1.f})
 	{
-		if (!steering && throttle*end<0) continue;
+		if (steering==0 && throttle*end<0) continue;
 		for (float edge : {-1.f,0.f,1.f})
 		{
 			const auto probe = next+hull.offset+axis*(end*hull.half.z)+hull.right*(edge*hull.half.x);

@@ -13,12 +13,12 @@ float Shot::Range(float extent) const
 	// Clip once at launch. A near-vertical shot also leaves the playable
 	// volume, even if it would never cross a side of the yard.
 	const auto exit = [extent](float start, float axis) {
-		if (!axis) return std::numeric_limits<float>::infinity();
+		if (axis==0) return std::numeric_limits<float>::infinity();
 		return (std::copysign(extent,axis)-start)/axis;
 	};
 	const float edge = std::min(exit(origin.x,direction.x),exit(origin.z,direction.z));
 	const auto& spec = Spec(weapon);
-	if (!spec.gravity) return std::min(edge,exit(origin.y,direction.y));
+	if (!spec.FiresInArc()) return std::min(edge,exit(origin.y,direction.y));
 	// A lob comes back down. The positive root is its time to the bottom
 	// of the world, expressed as travel at the original muzzle speed.
 	const float vy = spec.speed*direction.y;
@@ -194,7 +194,7 @@ void ShotEffects::Update(Mission& mission, float seconds)
 		const bool hurt = target!=nullptr;
 		// A manual explosive still detonates at its sight limit. Crossing
 		// the yard boundary silently retires a miss, without a phantom hit.
-		if (!hit && radius && !projectile.CrossesYard() && projectile.remaining<=distance) hit = 1.f;
+		if (!hit && radius!=0 && !projectile.CrossesYard() && projectile.remaining<=distance) hit = 1.f;
 		if (hit)
 		{
 			const auto damage = DamageFor(projectile);
@@ -227,13 +227,13 @@ void ShotEffects::Update(Mission& mission, float seconds)
 			const bool flame = projectile.weapon==Weapon::Flame;
 			const float blast = flame ? 0.f : radius;
 			const auto point = projectile.position - projectile.direction*.08f;
-			if ((body && !target) || blast)
+			if ((body && !target) || blast!=0)
 				sites = mission.Strike(projectile.team,target ? std::nullopt : body,point,damage.building,blast);
-			if (radius)
+			if (radius!=0)
 				units |= mission.Splash(projectile.team,point,radius,damage.splash,damage.armorSplash);
 			if (units || sites) mission.ReportFire(projectile,point,units,sites);
 			projectile.remaining = 0.0f;
-			if (blast) Explode({point,blast});
+			if (blast!=0) Explode({point,blast});
 			else
 			{
 				flashes[nextFlash] = {point,.095f,flame ? radius*.34f : .29f};

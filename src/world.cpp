@@ -65,7 +65,7 @@ void DrawContext::DrawMesh(const simplegl::Mesh3D& mesh, const simplegl::Mat4& t
 	simplegl::Color tint, bool cull_back_faces, std::span<const simplegl::Mat4> pose,
 	simplegl::Vec2 offset, float dissolve) const
 {
-	if (!groups || dissolve)
+	if (!groups || dissolve!=0)
 	{
 		renderer.draw_lit(mesh,transform,view_projection,eye,light,tint,cull_back_faces,fog,pose,dissolve,offset);
 		return;

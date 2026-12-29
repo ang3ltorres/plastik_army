@@ -404,7 +404,7 @@ struct Column
 
 	float Throttle(const SquadMember& member) const
 	{
-		if (!middle || !member.tank || member.tank->Airborne()) return 1;
+		if (middle==0 || !member.tank || member.tank->Airborne()) return 1;
 		// A small lead lets armor screen the march. Ease off as the gap
 		// grows, preserving steering, gunnery and the ability to catch up.
 		const float lead = middle-GroundDistance(member.Position(),goal);
