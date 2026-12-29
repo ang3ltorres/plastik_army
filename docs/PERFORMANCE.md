@@ -59,6 +59,32 @@ These are workload reductions. First-person CPU time was essentially unchanged (
 
 Visibility uses the same four-word interval for consecutive rows of a sight circle with equal half-width. It also writes the center row once. A 401 × 401 grid with 128 sources at 65 m and ten moving per update took 25.89 → 18.32 µs per team on the x86_64 emulator. `Vision::Resolve` went from 6.12% to 3.97% of CPU samples during repeated group redirects. A temporary differential test compared 257,752 updates under ASan and UBSan, including corners, word boundaries, 22 grid sizes and radii 0 through 100. The bitmaps, revisions and draw bounds all matched.
 
+### Live Android sessions
+
+The [live profiler](TESTING.md#live-android-frame-timing) reads actual presentation
+timestamps and the SDL game thread's CPU ticks. Both emulators ran at 1120 × 640
+with host graphics and muted sound. The Android 17 device ran native x86_64.
+The Android 16 device ran the ARM64 build through translation on x86_64.
+The two architectures had different roles and cameras, so compare a device
+against the same role in another run.
+
+| Match and role | Sample | FPS | SDL CPU ms/frame | p99 frame interval |
+| --- | ---: | ---: | ---: | ---: |
+| Test Range, x86_64 commander and host | 100.53 s | 60.0 | 2.30 | 16.97 ms |
+| Test Range, ARM64 soldier | 100.34 s | 60.0 | 3.26 | 17.13 ms |
+| Doubles, ARM64 host | 150.32 s | 59.97 | 8.68 | 17.1 ms |
+| Doubles, x86_64 guest | 150.95 s | 60.00 | 3.49 | 17.2 ms |
+
+Test Range used the final signed build. Both players joined Green, trained a
+bulldozer, transferred possession of Sarge and used the rifle, pistol and
+bulldozer. The two-seat match had three AI opponents. The Doubles run used
+the same native gameplay code before the tablet sizing fix. It resumed at
+2:13 with a Linux guest, live production queues and eight armies. The
+Android host became a spectator after its HQ fell. A separate 180-second
+sample that included a stationary results screen was excluded from the
+gameplay averages. The idle check recorded zero game-thread ticks over two
+seconds on the results screen, main menu and solo pause panel.
+
 ## Worker routing · 28 December 2026
 
 `workers` sends 64 bulldozers to a changing formation on the opposite side of the map. The destination changes every 30 ticks. On Test Range the fixture also builds a 408 m sandbag barrier with both ends open. The worker decisions are staggered over six ticks. Each of the 60 orders in a 1,800-tick run forces the formation to reconsider the route.

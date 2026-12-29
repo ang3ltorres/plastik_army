@@ -1495,3 +1495,63 @@ Both emulators saved and restored a solo match. The phone test verified
 a USB installation and update on Android 13 ARM64 by checking the installed
 APK against the signed package. On-device gameplay and physical Wi-Fi
 performance remain separate checks.
+
+## 2026-12-29 · Android performance and controls
+
+Profiled a muted game on Android 17 x86_64 with KVM and host graphics.
+Started from game `e80a116` and simplegl `4613978`. Added an isolated
+Android benchmark package and fixed presentation fixtures that could
+hide the subject behind fog. The [measurements](PERFORMANCE.md#android-emulator--29-december-2026)
+include workloads, baselines, limitations and cases where CPU time barely changed.
+
+Registering many reserve soldiers at the same point dominated deployment.
+Park each one immediately and reuse duplicate textures during map setup.
+The median warm eight-army Doubles launch fell from 1,331 ms to 375 ms.
+Android now streams packaged files into its private cache in 64 KiB blocks.
+The cold extraction test on Hose used 3.56 MiB of additional peak memory
+instead of 16.46 MiB. The peak for the fully loaded world barely changed.
+
+Jolt virtual characters query a spatial index in the original contact
+order. Stationary characters on terrain check for nearby movers before
+reusing contacts. The game skips distant traffic candidates and reuses
+equal rows when stamping sight circles. Nine simulation workloads retained
+their checksums on each platform. The moving fleet view averaged 185.1
+draws after batching beams, wreckage and rounds. Lighting state reuse,
+packed bone transforms and draw batching also cut work on the command tray
+and placement previews. Dense opaque scenery now has tighter culling bounds.
+
+Split the command HUD, input, navigation menus and mission into focused
+source files. Keep one logical pointer path for taps and clicks, one
+button layout for drawing and hit testing, and one ordered simulation
+tick across platforms. See the [file guide](ARCHITECTURE.md#from-input-to-a-frame).
+
+Caught two touch problems in the signed APK. Start could pass the same
+press to Possess, and a physical Back press could pause and resume at once.
+Added regression checks for both. Pinching now ignores a third finger
+and a canceled touch stops firing. Live resizing also exposed overlapping
+controls in a portrait tablet window. Centering the SDL surface and
+limiting its height keeps drawing and picking together.
+
+The final APK passed signature and alignment checks and the Android
+controls suite at 1120 × 640, 2400 × 1080, 1280 × 1024 and 1080 × 2400.
+The emulators reported zero SDL game-thread ticks during two-second
+menu and pause samples. A separate three-contact gesture test on both
+emulators pinched across the Menu button, preserved the selection and
+checked movement, firing, cancellation and the next tap.
+
+Linux passed all 208 mission scenarios, five LAN exercises and eight-seat
+save transfer. All eight native and four WebAssembly library tests passed.
+Chrome exercised eleven maps, possession, resize, persistent saves and a
+two-browser match. A Linux host and two Android clients tested shared
+control, a team marker and a saved match with a former AI team. The
+remaining soldier gained command after the commander disconnected.
+An Android ARM64 host also saved and resumed an eight-army Doubles match
+with a Linux guest and an Android x86_64 guest. The Linux guest used
+loopback UDP translation for the emulator. LAN protocol `0x434e5165`
+and the save format are unchanged. The physical phone was left alone.
+
+The final Test Range run used an Android host and an Android guest on
+the same army. Both averaged 60.0 presented frames per second over
+100 seconds. The guest disconnected normally at tick 6,731.
+See [live timing](PERFORMANCE.md#live-android-sessions) for the two
+different workloads and the distinction between host CPU and GPU timing.

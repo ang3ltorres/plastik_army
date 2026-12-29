@@ -12,6 +12,22 @@ Two to eight armies fight to keep the last HQ standing. Choose one of the [eleve
 6. The top bar shows elapsed time and which teams remain. Health bars appear only for damaged units, vehicles and buildings on your team. Your HQ percentage appears on the top bar while it needs repairs. Only your team sees its construction plans, progress bars and truck loads. Scouts can spot enemy construction once work begins. Each team has one 150 HP headquarters. Losing it eliminates that army and spills both bank balances. Keep yours standing and destroy all three enemy HQs to win. Simultaneous destruction of the last HQs is a draw.
 7. A solo match ends when you win or lose. After the battle, compare all armies. HQ shows the time each base fell. PLASTIK and energy totals count deliveries and the recycling column counts PLASTIK recovered from wrecks. Press 1, 2 or 3 for army size, PLASTIK bank or energy bank. Move the pointer across the graph to inspect each sample. Enter starts a fresh match with the same settings and shuffled starts. Esc returns to the map selector. Eliminated LAN players can watch surviving teams, including when the host is eliminated.
 
+### Touch controls
+
+Drag to pan. Hold for a moment before dragging to draw a selection box.
+Spread or pinch two fingers to zoom and twist them to orbit. An extra
+finger resting on the screen during a pinch leaves your selection alone.
+Tap **Order** and a destination, or hold on the destination. Double-tap
+a friendly unit to possess it. Use **RTS** to return to command view.
+
+While possessing infantry, move with your left thumb. Drag on the right
+to look. Sliding on **Fire** lets you track a moving target while firing.
+**Aim** toggles sights. Android Back opens the pause panel. In LAN the
+battle continues while the panel is open.
+
+Landscape gives the most room for controls. When the window is tall,
+the battlefield and controls stay together in a centered landscape area.
+
 ### Reading the command view
 
 Keep the terrain and troops clear. The upper strip shows the two balances, the timer and each army. The bottom row changes with the selection. Gold highlights the main action, and the left tool column appears for construction. Reserve the stencil lettering for the title and use mixed-case labels for controls. On a phone, tap **Squads** to reveal the numbers. A hold assigns the selected units or restores the default group when nothing is selected.

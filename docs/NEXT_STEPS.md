@@ -2,12 +2,22 @@
 
 ## Start here
 
-Use both `perf/android` checkouts and run the [Android checks](TESTING.md#android).
-The earlier `feat/android` build was installed on an Android 13 ARM64 phone.
-The current performance work uses emulators only. See [measurements](PERFORMANCE.md#android-emulator--29-december-2026). Next play a physical phone against a Linux
-desktop over Wi-Fi in both hosting directions. Test touch gestures, display
-cutouts, sustained frame pacing and switching apps during a solo match.
-Keep the local signing key for upgrades. See [the USB update command](../README.md#play-on-android).
+Both repositories are on `perf/android`. The signed APK is
+`build/android/plastik_army.apk`. Its runtime sources are game `76dc8ef`
+and simplegl `3d5bcd2`. Later changes add verification and documentation.
+Build with `cmake --build build --target android` and keep the existing
+local test key for updates. See the [Android checks](TESTING.md#android).
+
+Keep testing on emulators unless the owner opts in to using a phone.
+The Android 13 phone previously received the earlier `feat/android` build.
+The [current results](PERFORMANCE.md#android-emulator--29-december-2026)
+measure emulators with host graphics. Next compare the same live sequence
+on a physical device with GPU timing, thermal data and battery use. Try a
+busy late fight on Doubles, an eight-army lobby and the 72-section wall
+preview. Test display cutouts and tablet window changes. Check both Wi-Fi
+hosting directions when a physical LAN is available. The Linux guest
+used a local UDP relay to account for emulator NAT in the virtual test.
+See the [USB update command](../README.md#play-on-android).
 
 For the browser target, use these same checkouts and follow [the browser checks](TESTING.md#webassembly). Rebuild with `cmake --build build --target wasm`. Repeat `tools/check_web.cjs` after changing loading, input, saves, rendering or networking. The local runs used Chrome with software WebGL 2 and a loopback relay. Next test two physical machines on a trusted LAN with hardware rendering, high-DPI scaling and mouse capture, then compare frame pacing on Test Range. Include a slow connection in the side-by-side check of the desktop and browser loading screens. Use `?mute` for game tests.
 
@@ -17,7 +27,7 @@ Use the matching game branch and simplegl `83fa5f0` or newer. Run `savebrowser`,
 
 For HUD work, see the [testing guide](TESTING.md). Verify the right-side map, construction portraits and command tray on physical high-DPI displays. Software-rendered checks cover 4:3, 3:2 and 16:9.
 
-Test protocol `0x434e5164` across two Linux machines on a real LAN. Loopback and software rendering are covered. Repeat the `roles` checks with real latency, including a commander taking over a moving vehicle, then two soldiers dying close together. Watch camera continuity and input during the transfers. Repeat the second-seat soldier walk across F11 on a hardware display with foreground and background host windows. Compare with the lanmotion test. Check the IP shown on hosts with VPNs, confirm the loading wait on slower clients and try switching command before Start. Re-run the [LAN suite](TESTING.md#lan) after changes. Check the eighth seat on Doubles and Take the 8-Train as well as the older four-army saves.
+Test protocol `0x434e5165` across two Linux machines on a real LAN. Loopback and software rendering are covered. Repeat the `roles` checks with real latency, including a commander taking over a moving vehicle, then two soldiers dying close together. Watch camera continuity and input during the transfers. Repeat the second-seat soldier walk across F11 on a hardware display with foreground and background host windows. Compare with the lanmotion test. Check the IP shown on hosts with VPNs, confirm the loading wait on slower clients and try switching command before Start. Re-run the [LAN suite](TESTING.md#lan) after changes. Check the eighth seat on Doubles and Take the 8-Train as well as the older four-army saves.
 
 Start with the [worker route checks](TESTING.md#worker-routes). The south Hill check uses the intact robot, the real opening depot and a reconstructed sandbag enclosure. The west Hill depot in the earlier screenshot fixture is at its former location after the nearby toy has been collected. On a fresh match the west and east depots move forward to clear their toys. Use a new match or a quick save from the matching rules build. Older checkpoints require their original executable.
 
@@ -32,7 +42,7 @@ Use matching revisions of Plastik Army and simplegl. The current game requires s
 1. Follow [the muted GCC build instructions](TESTING.md) and use the [updated runtime models and maps](TESTING.md#local-prototype-media). Use the eleven infantry GLBs with 26 melee clips and the four new `rts_melee_*.wav` files along with the three HQ variants and typed layouts. `python3 tools/check_economy.py` compares the compiled game to the private PC configuration. Check the [order and price guide](ECONOMY.md) before changing balance.
 2. On Hose try a solo match on Normal. Start with a bulldozer, finish a barracks, upgrade HQ, build a garage and upgrade HQ again. Scout both fords. Watch a truck switch between an energy lamp and a water gun mid-load. Compare the ramp choice with and without a wall. Test the visibility of last-known resource pins when the scout leaves.
 3. Hire a Radio Operator. Prepare a drop in command view, aim from first person, and check the landing on a busy shoreline. Repeat with a narrow target in partial fog. Use Ctrl+L to protect a remote depot, then try to infiltrate beside the tower. Review the range of the 200 P / 150 E radar at HQ 2. Test energy income and troop survival with and without coverage.
-4. Re-run the [full mission checks](TESTING.md#simulation) and the [five LAN exercises and save transfer](TESTING.md#lan) on matching builds with protocol `0x434e5164`. The current tests use software rendering and ENet loopback. Check on two real machines, including a late join with a pending drop, simultaneous refunds on an upgraded factory, one disconnect and a replayed takeover of an AI team.
+4. Re-run the [full mission checks](TESTING.md#simulation) and the [five LAN exercises and save transfer](TESTING.md#lan) on matching builds with protocol `0x434e5165`. The current tests use software rendering and ENet loopback. Check on two real machines, including a late join with a pending drop, simultaneous refunds on an upgraded factory, one disconnect and a replayed takeover of an AI team.
 5. Compare commanders with `tools/check_commanders.py`. Use `--map hose` for creek crossings. Use Hill with `--setbacks` for seven recovery scenarios per difficulty. Record both cargo totals, tech levels and support use as well as the outcome. The nine final trial matches give a small sample. On Test Range try more seeds and track whether supporting a drop delays reinforcements on long supply routes.
 
 Try [Boot camp](GAME_DESIGN.md#boot-camp) with a first-time player. Check how quickly they locate HQ, rotate the barracks entrance and understand Q switching from selection to follow in first person. Try letting them find the minimap hint without prompting.
