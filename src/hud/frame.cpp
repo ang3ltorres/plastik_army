@@ -107,12 +107,12 @@ void HudFrame::DrawNotices()
 	if (game.session.training && !game.multiplayer.Online() && !mission.Observing() && !army.eliminated &&
 		!debug.open && !game.pauseOpen && mission.phase==Phase::Live && !game.IsAiming())
 		game.lessons[mission.Side()].Draw(game);
-	if ((mission.Observing() || army.eliminated) && !debug.open && mission.phase==Phase::Live)
+	if (!platform::mobile && (mission.Observing() || army.eliminated) && !debug.open && mission.phase==Phase::Live)
 	{
 		skin.Panel(scale,{0,536,debug.open ? width : tray,104});
-		Title(tray/2,548,mission.Observing() ? (platform::mobile ? "Debug   /   Pick a color and take command" : mission.armies.size()>4 ?
+		Title(tray/2,548,mission.Observing() ? (mission.armies.size()>4 ?
 			"F1 - F4  first four   /   Shift + F1 - F4  next four" : "AI controls all teams   /   F keys to join") : "HQ destroyed   /   Spectating",gold);
-		Text(tray/2,596,platform::mobile ? "Drag to pan    /    Pinch to zoom" : "Right drag to pan   /   Middle drag to orbit   /   Wheel to zoom");
+		Text(tray/2,596,"Right drag to pan   /   Middle drag to orbit   /   Wheel to zoom");
 	}
 }
 

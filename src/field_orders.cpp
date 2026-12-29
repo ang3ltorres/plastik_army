@@ -89,7 +89,7 @@ void Game::PlaceMarker()
 	std::optional<Vec3> point;
 	if (!mission.Strategic()) point = Crosshair(*this);
 	else if (ChartVisible() && minimap.Contains(mouse)) point = minimap.World(mouse);
-	else if (mouse.y>=57 && mouse.y<536) point = Unproject(mouse);
+	else if (mouse.y>=57 && mouse.y<FieldBottom()) point = Unproject(mouse);
 	if (!point || !map.yard.Contains(*point))
 	{
 		mission.Notify(mission.Strategic() ? "Point inside the map" : "Aim at visible ground or a target");

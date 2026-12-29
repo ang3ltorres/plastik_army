@@ -1627,3 +1627,29 @@ became available in every solo match. Deleting HQ removes the army and
 enters spectator mode if several rivals survive. The debrief opens after
 the final result. Updated the demolition and debrief fixtures to exercise
 both transitions. Both passed along with Conquest victory and draw.
+
+## 2026-12-29 — Android battlefield controls
+
+A short tap selects a friendly unit or gives an order at the destination.
+Holding for 400 ms opens contextual orders at a marked point. The target
+stays fixed until the choice is made. A drag can become a box selection
+and a second finger takes over for camera gestures. A double tap must
+hit the same unit. Unselect preserves orders. Delete confirms its target
+and cancels if the original selection changes.
+
+The ordinary tactics row now leaves space for the field on Android. The
+minimap, pointer handling and overlays share that edge. Factories, builders,
+radio operators and Debug keep their tools. Updated the mobile field coach.
+
+The signed release passed muted checks on Android 13 at 2400 × 1080 and
+1280 × 720 and Android 16 using translated ARM64 at 1120 × 640 and
+1080 × 810. Reviewed movement, possession, a depot occupied by a
+truck, HQ selection, order cards and Delete. Checked Home and Back. The
+main menu and pause checks each recorded zero SDL-thread CPU ticks over
+two seconds. The physical phone was left alone.
+
+GCC, both Android ABIs and WebAssembly built successfully. All five native
+LAN exercises and the solo and LAN resume sequence passed. The browser
+loaded all eleven maps, restored a save and exchanged commands between
+a host and a guest. The APK in Downloads uses the existing release key
+and passes signature and 16 KiB alignment checks.

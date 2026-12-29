@@ -190,8 +190,9 @@ void Game::DrawMinimap(bool collecting, std::optional<Vec3> radar, const Order* 
 		}
 	}
 	// Show the visible ground, including the perspective widening at the far edge.
+	const float bottom = FieldBottom();
 	const Vec2 corners[]{plot(Unproject({0,57})),plot(Unproject({Width(),57})),
-		plot(Unproject({Width(),536})),plot(Unproject({0,536}))};
+		plot(Unproject({Width(),bottom})),plot(Unproject({0,bottom}))};
 	Vec2 a = corners[3];
 	for (auto b : corners)
 	{

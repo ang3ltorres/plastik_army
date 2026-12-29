@@ -7,7 +7,7 @@ void CommandPointer::Browse() const
 	if (!pressed || !Left()) return;
 	auto& g = game;
 	auto& m = g.mission;
-	if (g.mouse.y>=536)
+	if (g.mouse.y>=g.FieldBottom(mobile))
 	{
 		if (g.mouse.y>=576 && (g.Selection() || g.selectedBuilding)) g.ToggleControl();
 		return;
@@ -83,6 +83,8 @@ void CommandPointer::Select() const
 		m.noticeTime = 0;
 		return;
 	}
+
+	if (id>=0 && !shift) return g.SelectUnit(id);
 
 	// Resolve Shift removals before adding newcomers. A full squad keeps
 	// its members even when a lower roster slot gets clicked.

@@ -64,7 +64,7 @@ int Game::SelectedOperator() const
 static bool OnField(const Game& game, Vec3 point, float width)
 {
 	const auto p = game.strategy.Project(point,width);
-	return p.x>=0 && p.x<width && p.y>=57 && p.y<536 &&
+	return p.x>=0 && p.x<width && p.y>=57 && p.y<game.FieldBottom() &&
 		!(game.ChartVisible() && game.minimap.Contains(p)) && !game.GroupAt(p);
 }
 
@@ -185,7 +185,7 @@ void Game::SyncControl()
 
 std::optional<MeltOffer> Game::SelectedMelt()
 {
-	if (dragging || debug.open || placement || mission.Observing()) return {};
+	if (dragging || debug.open || placement || mission.Observing() || mission.PlayerRole(mission.localSlot)==Role::Soldier) return {};
 	if (factories.size()==1) return mission.MeltValue(mission.Side(),factories.front()->building);
 	if (selectedBuilding) return mission.MeltValue(mission.Side(),*selectedBuilding);
 	return {};
@@ -208,4 +208,34 @@ void Game::ClearBuildingSelection(bool keepFactories)
 	selectedProject = 0;
 	if (!keepFactories) factories.clear();
 	selectedBuilding.reset();
+}
+
+void Game::ClearSelection()
+{
+	ClearBuildingSelection();
+	placement.reset();
+	wallStart.reset();
+	minimap.dragging = dragging = false;
+	recalledGroup = 0;
+	for (auto& unit : std::span(mission.roster).subspan(unsigned(First()),Mission::teamSize))
+		unit.selected = false;
+}
+
+void Game::SelectUnit(int id)
+{
+	strategy.Stop();
+	ClearSelection();
+	auto& unit = mission.roster[unsigned(id)];
+	unit.selected = true;
+	if (!unit.tank && !unit.pilot) unit.soldier->Respond(double(mission.ticks)/60);
+}
+
+// Use the same field edge for rendering, picking and the minimap frustum.
+// Ordinary touch orders need no permanent row of keyboard shortcuts.
+float Game::FieldBottom(bool mobile) const
+{
+	if (!mobile || debug.open) return 536;
+	if (mission.Observing() || mission.armies[mission.Side()].eliminated ||
+		mission.PlayerRole(mission.localSlot)==Role::Soldier) return 640;
+	return !factories.empty() || mission.Builders(mission.Side(),{}) || SelectedOperator()>=0 ? 536 : 640;
 }

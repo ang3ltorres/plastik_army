@@ -58,17 +58,23 @@ create a LAN game, then enter the host's IPv4 address on the other device.
 Use the same UDP port on both screens and allow local network access when
 prompted. Wait for everyone to appear before starting. Web rooms stay separate.
 
-Tap to select, drag to pan, hold and drag to select a group, or pinch to zoom.
-Tap Order and a destination, or hold on a target. Double-tap a friendly unit
-to take control. Drag on the left to move, on the right to look and use the
-on-screen action buttons. RTS returns to command mode. Back opens the pause menu.
+Tap a unit to select it. Tap the ground to move, an enemy to attack or
+a resource to send a dump truck. Hold a destination for 0.4 seconds,
+lift your finger and choose **Attack move**, **Patrol** or **Hold**.
+Tap outside the choices or use Back to cancel. **Unselect** clears the
+selection and leaves existing orders intact. **Delete** asks for confirmation.
+
+Drag to pan, hold and drag to select a group, or pinch to zoom.
+Double-tap the same friendly unit to take control. Drag on the left to
+move and on the right to look. Tap **RTS** to return to command mode.
+Back opens the pause menu when no other menu or tool is active.
 
 **Squads** above the minimap opens the group numbers. Tap a number to
 select that squad. Hold a number to assign your selection, or hold it
 with no selection to restore the automatic group. With a bulldozer selected,
 choose a building on the left, use **Rotate** or **Queue** if needed, then
-drag to position it and release to build. **Stop** interrupts the bulldozer
-and leaves unfinished work in place.
+drag to position it and release to build. To interrupt construction,
+hold on the ground and choose **Hold**. The unfinished site stays in place.
 
 ### Play in a browser
 

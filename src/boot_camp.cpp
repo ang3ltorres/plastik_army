@@ -7,6 +7,10 @@
 
 using simplegl::Color;
 using simplegl::Rect;
+using platform::mobile;
+
+static const char* const panTip = mobile ? "Drag to pan. Pinch to zoom." : "Right drag to pan. Wheel to zoom.";
+static const char* const haulTip = mobile ? "Tap a truck, then a resource." : "8 selects trucks. J starts hauling.";
 
 static Rect BuildTarget(const Game& game, Structure type)
 {
@@ -33,18 +37,18 @@ static BootCamp::Tip FactoryTip(const Game& game, BootCamp::Step step, const Pro
 {
 	const auto side = game.mission.Side();
 	if (game.mission.armies[side].plastik<order.Cost())
-		return {step,"Gather more PLASTIK","8 selects trucks. J starts hauling."};
+		return {step,"Gather more PLASTIK",haulTip};
 	const auto box = FactoryTarget(game,site,order);
 	if (game.Selected(site)) return {step,action,detail,box};
 	const simplegl::Vec2 center{box.x+box.width/2,box.y+box.height/2};
-	if (box.width==0 || center.x<0 || center.x>game.Width() || center.y<57 || center.y>536 ||
+	if (box.width==0 || center.x<0 || center.x>game.Width() || center.y<57 || center.y>game.FieldBottom() ||
 		(game.ChartVisible() && game.minimap.Contains(center)) || game.GroupAt(center))
 	{
 		if (site.type==Facility::HQ)
-			return {step,"Return to base","Click your team on the top bar.",game.HQBox(side,game.Width())};
-		if (!game.ChartVisible()) return {step,"Find your barracks","Right drag to pan. Wheel to zoom."};
+			return {step,"Return to base",mobile ? "Tap your team on the top bar." : "Click your team on the top bar.",game.HQBox(side,game.Width())};
+		if (!game.ChartVisible()) return {step,"Find your barracks",panTip};
 		const auto p = game.minimap.Plot(site.point);
-		return {step,"Find your barracks","Click the mark on the minimap.",{p.x-11,p.y-11,22,22}};
+		return {step,"Find your barracks",mobile ? "Drag to the minimap mark." : "Click the mark on the minimap.",{p.x-11,p.y-11,22,22}};
 	}
 	return {step,site.type==Facility::HQ ? "Select your HQ" : "Select your barracks",action,box};
 }
@@ -59,6 +63,7 @@ BootCamp::Tip BootCamp::Next(const Game& game) const
 	if (finished>=0) return done;
 	if (!m.Strategic())
 	{
+		if (mobile) return {Lead,"Lead from the field","Tap RTS to return to command."};
 		if (led) return {Lead,"Tab   /   Back to command","Your escort keeps its orders."};
 		if (!game.FieldSquad()) return {Lead,"Tab   /   Pick your squad","Q selects troops. C takes Sarge."};
 		return {Lead,"Q   /   Call your squad","WASD to move. Left click to fire."};
@@ -66,10 +71,10 @@ BootCamp::Tip BootCamp::Next(const Game& game) const
 	if (game.placement)
 	{
 		if (game.placement==Structure::Barracks)
-			return {Barracks,"Place the barracks","R turns the exit. Click green cells."};
+			return {Barracks,"Place the barracks",mobile ? "Rotate the exit. Tap green cells." : "R turns the exit. Click green cells."};
 		if (game.placement==Structure::Tower)
 			return {Lead,"Cover the approach","Place the tower just ahead of HQ."};
-		return {Barracks,"Placing a building","Right click to leave placement."};
+		return {Barracks,"Placing a building",mobile ? "Tap Cancel to stop placing." : "Right click to leave placement."};
 	}
 
 	const auto units = std::span(m.roster).subspan(side*Mission::teamSize,Mission::teamSize);
@@ -78,7 +83,7 @@ BootCamp::Tip BootCamp::Next(const Game& game) const
 		if (!army.builders)
 		{
 			if (std::ranges::any_of(hq.queue,[](auto order){return order.vehicle==VehicleKind::Bulldozer;}))
-				return {Dozer,"Bulldozer on order","Right drag to pan. Wheel to zoom."};
+				return {Dozer,"Bulldozer on order",panTip};
 			return FactoryTip(game,Dozer,hq,{VehicleKind::Bulldozer},"Order a bulldozer","Your truck already gathers supplies.");
 		}
 		for (const auto& [id,site] : m.projects)
@@ -87,10 +92,10 @@ BootCamp::Tip BootCamp::Next(const Game& game) const
 			if (!site.assigned)
 			{
 				const auto p = game.SiteMarker(site);
-				return {Barracks,"Resume construction","Select a dozer. Right click the site.",{p.x-25,p.y-2,50,11}};
+				return {Barracks,"Resume construction",mobile ? "Tap a dozer, then the site." : "Select a dozer. Right click the site.",{p.x-25,p.y-2,50,11}};
 			}
 			if (site.blocker==Construction::Blocker::Funds)
-				return {Barracks,"Replace lost PLASTIK","8 selects trucks. J starts hauling."};
+				return {Barracks,"Replace lost PLASTIK",haulTip};
 			if (site.blocker==Construction::Blocker::Enemy)
 				return {Barracks,"Enemies on site","Send troops to defend the dozer."};
 			if (site.blocker!=Construction::Blocker::None)
@@ -104,14 +109,14 @@ BootCamp::Tip BootCamp::Next(const Game& game) const
 				if (!u.Alive() || !u.tank || !u.tank->Builder() || u.soldier->facility>=0) continue;
 				const auto p = game.Project(u.Position());
 				const bool custom = m.savedGroups[side]&GroupBit(7);
-				return {Barracks,custom ? "Select your dozer" : "7   /   Select the dozer",
-					"N opens the barracks blueprint.",{p.x-15,p.y-17,30,30}};
+				return {Barracks,mobile || custom ? "Select your dozer" : "7   /   Select the dozer",
+					mobile ? "Then tap Barracks on the left." : "N opens the barracks blueprint.",{p.x-15,p.y-17,30,30}};
 			}
 			return {Barracks,"Dozer leaving HQ","Keep the factory exit clear."};
 		}
 		if (army.plastik<Cost(Structure::Barracks))
-			return {Barracks,"Need more PLASTIK","8 selects trucks. J starts hauling."};
-		return {Barracks,"N   /   Build a barracks","Leave room for soldiers to exit.",
+			return {Barracks,"Need more PLASTIK",haulTip};
+		return {Barracks,mobile ? "Tap Barracks" : "N   /   Build a barracks","Leave room for soldiers to exit.",
 			BuildTarget(game,Structure::Barracks)};
 	}
 
@@ -128,10 +133,10 @@ BootCamp::Tip BootCamp::Next(const Game& game) const
 			if (!site.built || site.type!=Facility::Barracks) continue;
 			if (std::ranges::any_of(site.queue,[](auto order){return !order.upgrade;}) ||
 				m.buildings[site.building].passage.slot>=0)
-				return {Recruit,"Training infantry","Right click ground to set a rally."};
+				return {Recruit,"Training infantry",mobile ? "Tap ground to set a rally." : "Right click ground to set a rally."};
 			if (!producer || game.Selected(site)) producer = &site;
 		}
-		return FactoryTip(game,Recruit,*producer,{},"R   /   Train a Grunt","The exit leads to the rally flag.");
+		return FactoryTip(game,Recruit,*producer,{},mobile ? "Tap Grunt to train" : "R   /   Train a Grunt","The exit leads to the rally flag.");
 	}
 	// Send the starting squad out while new recruits protect the base.
 	if (hq.level==1 && !hq.Upgrading())
@@ -145,17 +150,19 @@ BootCamp::Tip BootCamp::Next(const Game& game) const
 		if (!(m.savedGroups[side] & GroupBit(1)) && std::ranges::any_of(units,[](const auto& u) {
 			return u.Alive() && (u.groups & GroupBit(1)) && !u.Passenger() && u.soldier->facility<0;
 		}))
-			return {advanced ? Lead : Advance,"1   /   Select first squad","Leave new recruits to guard HQ."};
-		return {advanced ? Lead : Advance,"Q   /   Select combat troops","Workers stay on their jobs."};
+			return {advanced ? Lead : Advance,mobile ? "Tap Squads, then 1" : "1   /   Select first squad","Leave new recruits to guard HQ."};
+		return {advanced ? Lead : Advance,mobile ? "Tap Army" : "Q   /   Select combat troops","Workers stay on their jobs."};
 	}
 	if (!advanced)
 	{
+		if (mobile) return {Advance,"Hold a destination","Choose Attack move to fight en route."};
 		if (game.groundOrder==Action::AttackMove)
 			return {Advance,"Right click ahead","Troops stop to fight on the way."};
 		return {Advance,"F   /   Attack move","Send the squad beyond your sight."};
 	}
 	if (!led)
 	{
+		if (mobile) return {Lead,"Lead a soldier","Double-tap a friendly soldier."};
 		if (!m.roster[side*Mission::teamSize].Alive())
 			return {Lead,"Tab   /   Lead a soldier","Sarge is recovering at HQ."};
 		return {Lead,"C   /   Take Sarge","Call your troops from the field."};
@@ -176,7 +183,8 @@ BootCamp::Tip BootCamp::Next(const Game& game) const
 		}))
 	{
 		if (m.Builders(side,{}))
-			return {Lead,"I   /   Guard tower","Cover the road to your HQ.",BuildTarget(game,Structure::Tower)};
+			return {Lead,mobile ? "Tap Tower" : "I   /   Guard tower","Cover the road to your HQ.",BuildTarget(game,Structure::Tower)};
+		if (mobile) return {Lead,"Protect your HQ","Select a dozer, then tap Tower."};
 		const auto* hint = m.savedGroups[side] & GroupBit(7) ? "Select a dozer. I builds a tower." :
 			"Press 7 then I for a guard tower.";
 		return {Lead,"Protect your HQ",hint};
@@ -188,6 +196,9 @@ void BootCamp::Draw(Game& game)
 {
 	const int now = game.mission.ticks;
 	if (finished>=0 && now-finished>=8*60) return;
+	// The touch lesson ends with direct control. The keyboard lesson
+	// also asks the player to signal a follow order from the field.
+	if (mobile && game.mission.Local().controlled>=0) led = true;
 	const auto tip = Next(game);
 	if (tip.step==Complete && finished<0) finished = now;
 	const float scale = game.label.scale;
@@ -216,7 +227,7 @@ void BootCamp::Draw(Game& game)
 		rect(x+float(i)*cell,y,cell-1,3,i<tip.step ? lime : i==tip.step ? gold : dim);
 	constexpr auto hide = "F12   Hide";
 	game.small.draw(game.renderer,"Boot camp",{x+9,y+6},gold);
-	game.small.draw(game.renderer,hide,{x+w-9-game.small.Width(hide),y+6},dim);
+	if (!mobile) game.small.draw(game.renderer,hide,{x+w-9-game.small.Width(hide),y+6},dim);
 	game.label.draw(game.renderer,tip.action,{x+9,y+25},tip.step==Complete ? lime : paper);
 	game.small.draw(game.renderer,tip.detail,{x+9,y+51},paper);
 }

@@ -26,7 +26,7 @@ bool Game::MissionKey(SDL_Scancode code, SDL_Keymod mods)
 		if (!m.Strategic()) { m.Notify("Tab to command, then F6"); return true; }
 		minimap.dragging = false;
 		debug.open = !debug.open;
-		touch.order = touch.queue = touch.squads = false;
+		touch = {};
 		groundOrder = Action::Move;
 		targetingCall = -1;
 		wallStart.reset();
@@ -38,6 +38,7 @@ bool Game::MissionKey(SDL_Scancode code, SDL_Keymod mods)
 	}
 	if (code==SDL_SCANCODE_ESCAPE)
 	{
+		if (touch.ClosePopup()) return true;
 		if (debug.open) { debug.open = false; wallStart.reset(); }
 		else if (groundOrder!=Action::Move) groundOrder = Action::Move;
 		else if (targetingCall>=0) targetingCall = -1;
@@ -147,19 +148,7 @@ void Game::StrategyKey(SDL_Scancode code, SDL_Keymod mods)
 	case SDL_SCANCODE_DELETE:
 		if (placement || dragging) break;
 		if (mods & SDL_KMOD_SHIFT) { RequestMelt(); break; }
-		if (selectedProject)
-		{
-			Submit({Action::CancelSite,selectedProject});
-			ClearBuildingSelection();
-		}
-		else if (factories.size()>1) m.Notify("Select one building to demolish");
-		else if (!factories.empty() || selectedBuilding)
-		{
-			const auto index = !factories.empty() ? factories.front()->building : *selectedBuilding;
-			Submit({Action::Demolish,int(index)});
-			ClearBuildingSelection();
-		}
-		else Submit({Action::Delete});
+		DeleteSelection();
 		break;
 	case SDL_SCANCODE_F2:
 	case SDL_SCANCODE_F7:
@@ -220,4 +209,21 @@ void Game::StrategyKey(SDL_Scancode code, SDL_Keymod mods)
 	case SDL_SCANCODE_H: ChooseTactic(Tactic::Hold); break;
 	default: break;
 	}
+}
+
+void Game::DeleteSelection()
+{
+	if (selectedProject)
+	{
+		Submit({Action::CancelSite,selectedProject});
+		ClearBuildingSelection();
+	}
+	else if (factories.size()>1) mission.Notify("Select one building to demolish");
+	else if (!factories.empty() || selectedBuilding)
+	{
+		const auto index = !factories.empty() ? factories.front()->building : *selectedBuilding;
+		Submit({Action::Demolish,int(index)});
+		ClearBuildingSelection();
+	}
+	else Submit({Action::Delete});
 }

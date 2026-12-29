@@ -18,6 +18,8 @@ from PIL import Image
 PACKAGE = "com.plastikarmy.game"
 GOLD = (255, 202, 80)
 TILE = (38, 55, 49)
+PAPER = (248, 246, 228)
+LIME = (165, 231, 127)
 
 
 class Emulator:
@@ -62,6 +64,20 @@ class Emulator:
 
     def tap(self, x, y):
         self.shell("input", "tap", *map(str, self.point(x, y)))
+
+    def hold(self, x, y):
+        point = list(map(str, self.point(x, y)))
+        self.shell("input", "swipe", *point, *point, "550")
+
+    def double_tap(self, x, y):
+        # Send both taps over a single adb connection.
+        command = "input tap %d %d" % self.point(x, y)
+        self.shell(command + " && " + command)
+
+    def contains_text(self, image, x, y, w, h, ink):
+        region = image.crop((*self.point(x, y), *self.point(x + w, y + h)))
+        colors = region.getcolors(region.width * region.height)
+        return any(n >= 5 and color == ink for n, color in colors)
 
     def menu_left(self):
         return -min(self.width / self.scale * .405, 575)
@@ -192,17 +208,23 @@ class Emulator:
         def paused(image):
             return self.color(image, -144, 202, GOLD) and self.color(image, 144, 202, GOLD)
 
+        left = -self.width / self.scale / 2
+
         def playing(image):
-            return self.color(image, 0, 582, TILE) and not paused(image)
+            return not paused(image) and self.contains_text(image, left + 20, 75, 86, 32, PAPER)
+
+        def selected(image):
+            return self.contains_text(image, left + 16, 134, 100, 32, LIME)
+
+        def hq_label(image):
+            return self.contains_text(image, 35, 315, 46, 64, GOLD)
 
         def possessed(image):
-            # The gold Fire label only appears after the camera reaches the unit.
-            x = self.width / self.scale / 2 - 75
-            region = image.crop((*self.point(x - 28, 393), *self.point(x + 28, 431)))
-            colors = region.getcolors(region.width * region.height)
-            return not paused(image) and any(n >= 5 and color == GOLD for n, color in colors)
+            return not paused(image) and self.contains_text(image, -left - 103, 393, 56, 38, GOLD)
 
         self.wait_for("playing", playing)
+        if self.color(self.screenshot(), 0, 582, TILE):
+            raise SystemExit("The desktop command tray is covering the battlefield")
         start = self.thread_ticks()
         sleep(1)
         if self.thread_ticks() == start:
@@ -213,23 +235,44 @@ class Emulator:
         self.check_idle("Pause screen")
         self.tap(0, 202)
         self.wait_for("resumed", playing)
-        # The fourth of the five starting cards is Possess. On a wide
-        # phone its footprint can overlap the briefing's Start button.
-        width = self.width / self.scale
-        self.tap(6 + .7 * (width - 188) - width / 2, 600)
+        self.tap(left + 65, 151)
+        self.wait_for("unselected", lambda image: playing(image) and not selected(image))
+        # The starting camera faces down the home lane from every spawn.
+        self.tap(58, 425)
+        self.wait_for("hq", lambda image: selected(image) and hq_label(image))
+        self.tap(left + 65, 151)
+        self.wait_for("hq-cleared", lambda image: not selected(image) and not hq_label(image))
+        self.tap(52, 293)
+        self.wait_for("selected", selected)
+        self.tap(left + 165, 151)
+        self.wait_for("confirm-delete", lambda image: self.color(image, 25, 333, (144, 50, 35)))
+        self.tap(-90, 346)
+        self.wait_for("cancelled", lambda image: playing(image) and selected(image))
+        self.hold(0, 400)
+        self.wait_for("orders", lambda image: self.color(image, 0, 400, GOLD) and
+                      all(self.color(image, x, 286, TILE) for x in (-160, -44, 72)))
+        self.shell("input", "keyevent", "KEYCODE_BACK")
+        self.wait_for("dismissed", lambda image: playing(image) and not self.color(image, 0, 400, GOLD))
+        self.double_tap(52, 293)
         self.wait_for("possessed", possessed)
         self.restore("auto-paused", paused)
         self.tap(0, 202)
         self.wait_for("direct-restored", possessed)
-        self.tap(143 - width / 2, 38)
+        self.tap(left + 143, 38)
         self.wait_for("command", playing)
+        # The old Possess card consumed this area. A tap must give a
+        # movement order and leave the game in strategic view.
+        self.tap(left + 158, 92)
+        self.tap(96, 600)
+        self.wait_for("move", lambda image: playing(image) and selected(image) and
+                      self.contains_text(image, -87, 62, 174, 28, GOLD))
         self.shell("input", "keyevent", "KEYCODE_BACK")
         self.wait_for("paused-again", paused)
         self.tap(0, 376)
         self.wait_for("disconnected", lambda image: self.color(image, 400, 592, GOLD))
         self.tap(-360, 592)
         self.wait_for("back", self.menu_ready)
-        print("Menu, deployment, pause, Home, possession, resume and disconnect passed")
+        print("Menu, deployment, touch orders, deletion guard, possession, Home, resume and disconnect passed")
 
 
 if __name__ == "__main__":

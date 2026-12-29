@@ -31,7 +31,7 @@ void CommandHud::DrawHint()
 			price.plastik,price.energy,touch.queue ? "Queue on" : "Tap Queue to repeat");
 		Tip(buf,gold);
 	}
-	else if (platform::mobile && onChart) Tip("Drag the map to look    /    Hold to order",gold);
+	else if (platform::mobile && onChart) Tip("Drag the map to look    /    Tap to order",gold);
 	else if (const auto* blueprint = hovered>=0 ? buildMenu[hovered].Blueprint() : nullptr)
 	{
 		const auto hoverType = *blueprint;
@@ -66,7 +66,7 @@ void CommandHud::DrawHint()
 		Tip(buf,gold);
 	}
 	else if (single && !preview && single->tank && single->tank->Medic())
-		Tip(platform::mobile ? "Medic jeep    /    Hold an ally to follow and repair" :
+		Tip(platform::mobile ? "Medic jeep    /    Hold an ally and choose Escort" :
 			"Medic jeep   /   Unit repair within 15 m   /   Right click ally to follow",gold);
 	else if (collector && !game.placement && selected==1)
 		CollectorHint();
@@ -110,7 +110,7 @@ void CommandHud::CollectorHint()
 		v.haul.returning && !army.depotsBuilt ? "Need depot" :
 		v.haul.returning ? "Returning" :
 		v.haul.progress ? "Loading" : v.haul.source ? "Collecting" : v.haul.escort ? "Need escort" : "Searching";
-	std::snprintf(buf,sizeof buf,platform::mobile ? "%s    %d/%d %s    /    Hold a resource to collect it" :
+	std::snprintf(buf,sizeof buf,platform::mobile ? "%s    %d/%d %s    /    Tap a resource to collect it" :
 		"%s   %d/%d %s   /   Right click resource   /   J auto   /   H stop",
 		status,v.cargo,Tank::capacity,v.cargo ? ResourceName(v.cargoKind) : "cargo");
 	Tip(buf,gold);
@@ -177,7 +177,7 @@ void CommandHud::BuildingHint(const Building& b)
 	if (const auto* gun = Defense(b.type))
 	{
 		const auto* order = b.fireTarget>=0 ? "Focused" : platform::mobile ?
-			"Hold on an enemy building" : "Right click enemy building";
+			"Tap an enemy building" : "Right click enemy building";
 		std::snprintf(buf,sizeof buf,"%s   /   %s   /   %.0f m   /   %d HP   /   %s",gun->name,
 			b.type==Structure::Turret ? "Air first" : "Ground first",double(gun->range),b.health,
 			b.gunner ? "Occupied" : order);
@@ -217,17 +217,6 @@ void CommandHud::BuildingHint(const Building& b)
 void CommandHud::SelectionHint()
 {
 	char buf[128];
-	if (platform::mobile)
-	{
-		if (touch.order || game.groundOrder!=Action::Move) Tip("Tap a destination or target",game.groundOrder==Action::Move ? paper : gold);
-		else if (selected)
-		{
-			std::snprintf(buf,sizeof buf,"%d selected    /    Hold to order    /    Double tap to possess",selected);
-			Tip(buf,paper);
-		}
-		else Tip("Drag to pan    /    Hold and drag to select    /    Pinch to zoom",paper);
-		return;
-	}
 	if (game.groundOrder==Action::AttackMove)
 		return Tip("Attack move   /   Right click destination   /   Shift queue   /   Esc cancel",gold);
 	if (game.groundOrder==Action::Patrol)

@@ -83,11 +83,12 @@ void CommandHud::DrawResources()
 {
 	char buf[128];
 	const float zoom = game.strategy.zoom;
+	const float bottom = game.FieldBottom()-6;
 	const int stock = game.PickStock(mouse);
 	const auto marker = [&](int id,Vec3 center,int amount,ResourceKind kind) {
 		if (!context.Seen(center)) return;
 		const auto p = game.Project(center);
-		if (p.x<0 || p.x>width || p.y<65 || p.y>530) return;
+		if (p.x<0 || p.x>width || p.y<65 || p.y>bottom) return;
 		const bool hover = stock==id;
 		if (!collector && !hover && (zoom>180 || id<0)) return;
 		const auto tint = kind==ResourceKind::Energy ? energyColor : id>0 ? gold : lime;

@@ -44,7 +44,7 @@ void Game::StrategyMouse(const SDL_Event& event)
 			strategy.Wheel(steps,{});
 			return;
 		}
-		strategy.Wheel(steps,mouse.y>=57 && mouse.y<536 ? Vec2{mouse.x-Width()/2,mouse.y-320} : Vec2{});
+		strategy.Wheel(steps,mouse.y>=57 && mouse.y<FieldBottom() ? Vec2{mouse.x-Width()/2,mouse.y-320} : Vec2{});
 		return;
 	}
 	if (!click && event.type != SDL_EVENT_MOUSE_BUTTON_UP) return;

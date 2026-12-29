@@ -93,7 +93,7 @@ struct AlertRow
 			{
 				if (!m.Strategic()) continue;
 				const auto p = game.Project(hit.point);
-				if (p.x>0 && p.x<width && p.y>57 && p.y<536) continue;
+				if (p.x>0 && p.x<width && p.y>57 && p.y<game.FieldBottom()) continue;
 			}
 			slots[unsigned(count++)] = id;
 		}

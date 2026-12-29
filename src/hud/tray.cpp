@@ -19,6 +19,7 @@ void CommandHud::DrawMelt()
 
 void CommandHud::DrawTray()
 {
+	if (game.FieldBottom()==640) return;
 	char buf[128];
 	skin.Panel(scale,{0,536,debug.open ? width : tray,104});
 	if (debug.open)
@@ -44,7 +45,7 @@ void CommandHud::DrawTray()
 		Text(tray/2,546,mission.Local().redeployFrom ? "Waiting for reinforcements" :
 			"Select a friendly unit or defense",paper);
 		skin.Plate(scale,{8,576,tray-16,56});
-		Title(tray/2,584,target ? "Possess" : platform::mobile ? "Double tap a unit" : "Double click a unit",target ? lime : gold);
+		Title(tray/2,584,target ? "Possess" : "Double click a unit",target ? lime : gold);
 	}
 	else if (!game.factories.empty()) DrawProduction(ProductionMenu(game.factories));
 	else if (const int id = game.SelectedOperator(); id>=0)
@@ -77,7 +78,7 @@ void CommandHud::DrawSupport(int id)
 		if (hover || (current && ready)) Rect(x+8,y+2,w-16,3,hover ? gold : lime);
 		if (i==3)
 		{
-			Text(x+w/2,y+11,"Tab    Possess");
+			Text(x+w/2,y+11,platform::mobile ? "Possess" : "Tab    Possess");
 			Text(x+w/2,y+39,"Aim on foot",lime);
 			continue;
 		}

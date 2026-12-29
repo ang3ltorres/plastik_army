@@ -212,6 +212,8 @@ bool Game::Update()
 	const bool focused = !pauseOpen && (flags & SDL_WINDOW_INPUT_FOCUS);
 	const bool capture = !platform::mobile && focused && (!mission.Strategic() || strategy.drag==StrategyCamera::Drag::Orbit) && !Replaying();
 	if (SDL_GetWindowRelativeMouseMode(window)!=capture) SDL_SetWindowRelativeMouseMode(window,capture);
+	if (platform::mobile && focused && !Replaying() && mission.Strategic() && !flight.Active())
+		touch.Update(*this,now/1'000'000);
 	if (!mission.Strategic() && !Replaying()) ReadInput(focused);
 	else if (focused && !Replaying() && !flight.Active()) UpdateCamera(float(elapsed));
 

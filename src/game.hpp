@@ -11,6 +11,7 @@
 #include "minimap.hpp"
 #include "mission.hpp"
 #include "production.hpp"
+#include "platform.hpp"
 #include "sfx.hpp"
 #include "input/touch.hpp"
 #include "multiplayer.hpp"
@@ -201,6 +202,10 @@ public:
 	bool SelectFactories(bool box, SDL_Keymod mods);
 	bool Selected(const ProductionSite& site) const;
 	void ClearBuildingSelection(bool keepFactories = false);
+	void ClearSelection();
+	void SelectUnit(int id);
+	void DeleteSelection();
+	[[nodiscard]] float FieldBottom(bool mobile = platform::mobile) const;
 	[[nodiscard]] std::optional<MeltOffer> SelectedMelt();
 	[[nodiscard]] simplegl::Rect MeltButton() const { return {Width()-212,323,206,50}; }
 	void RequestMelt();
@@ -209,7 +214,7 @@ public:
 	[[nodiscard]] simplegl::Vec3 OrderTarget(const SquadMember& unit) const;
 	[[nodiscard]] simplegl::Vec2 Project(simplegl::Vec3 p) const;
 	[[nodiscard]] simplegl::Vec3 Unproject(simplegl::Vec2 p) const;
-	[[nodiscard]] int Pick(simplegl::Vec2 p, int side) const;
+	[[nodiscard]] int Pick(simplegl::Vec2 p, int side, float minimum = 12.f) const;
 	[[nodiscard]] float Width() const;
 	void FocusSelection();
 	void UpdateCamera(float dt);

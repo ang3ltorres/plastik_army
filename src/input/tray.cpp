@@ -64,7 +64,11 @@ bool CommandPointer::Tray() const
 	}
 	// The hint strip consumes taps. Build cards can extend up the left
 	// edge of the field, outside the main command tray.
-	if (mouse.y>=536 && mouse.y<565) return true;
+	if (mouse.y>=536)
+	{
+		if (mouse.y<g.FieldBottom(mobile)) return false;
+		if (mouse.y<565) return true;
+	}
 	const bool builder = g.factories.empty() && m.Builder(m.Side());
 	const int tool = builder ? PickBuild(mouse,g.Width()) : -1;
 	if (mouse.y<565 && tool<0) return false;

@@ -4,7 +4,8 @@
 
 Both repositories are on `perf/android`. The debug-signed APK is
 `build/android/plastik_army.apk`. The latest signed release is
-`build/android/plastik_army-release.apk` (SHA-256 prefix `f404c9f37705c02c`).
+`build/android/plastik_army-release.apk` (SHA-256 prefix `d5cf2de1d1e40355`).
+The same signed release is in `~/Downloads/plastik_army-release.apk`.
 The POCO last received the previous fullscreen fix (`3e31f3b5d12531de`).
 Use the same release package and signing key for updates.
 Singleplayer always exposes Debug. Test edited and spectator saves
@@ -14,7 +15,12 @@ Build with `cmake --build build --target android` and keep the existing
 local test key for updates. See the [Android checks](TESTING.md#android).
 
 Keep testing on emulators unless the owner opts in to using a phone.
-Keep Android 13 in the startup checks. The updated release reached the
+For HUD work, start with the muted `labels`, `touch` and `roles` cases.
+On the next phone playtest, check the 400 ms order menu, close targets,
+box selection and reaching Unselect with one hand. Check a depot while
+a truck is unloading. The selected structure should keep its name until
+the selection changes. The release has only been tested on emulators.
+Keep Android 13 in the startup checks. The earlier fullscreen fix reached the
 menu on the physical phone once after an in-place update. Test fresh
 installs on disposable emulators. Avoid running old builds on this phone
 because a rejected startup buffer preceded a system freeze.

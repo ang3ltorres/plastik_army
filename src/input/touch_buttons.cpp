@@ -1,11 +1,13 @@
 #include "common.hpp"
 
+#include <cstdio>
+
 using simplegl::Rect;
 using Gesture = TouchControls::Gesture;
 
 enum class TouchAction
 {
-	Menu, CommandTeam, Observe, CloseDebug, Order, Rotate, Cancel, Queue, Army, Squads, Stop, Control, Aim, Fire, Load, Hit, Up, Down,
+	Menu, CommandTeam, Observe, CloseDebug, Clear, Delete, Rotate, Cancel, Queue, Army, Squads, Control, Aim, Fire, Load, Hit, Up, Down,
 	Board, Weapon, Paras, Glass, Bombs, Refund, Mine, Glue, Tacks
 };
 
@@ -32,22 +34,29 @@ static void Controls(Game& g, auto button)
 		// the bulldozer tray instead, leaving the entire grid accessible.
 		const float top = builder ? 572.f : 66.f;
 		const float left = builder ? 84.f : 10.f;
-		button(Menu,"Menu",Rect{left,top,86,52});
-		if (m.Observing() || soldier || m.armies[m.Side()].eliminated) return;
+		button(Menu,"Menu",Rect{left,top,110,52});
+		if (m.Observing() || m.armies[m.Side()].eliminated) return;
 		if (g.placement)
 		{
-			button(Rotate,"Rotate",Rect{left+92,top,88,52});
-			button(Queue,"Queue",Rect{left+186,top,86,52});
-			button(Cancel,"Cancel",Rect{left+278,top,88,52});
+			button(Rotate,"Rotate",Rect{left+116,top,88,52});
+			button(Queue,"Queue",Rect{left+210,top,86,52});
+			button(Cancel,"Cancel",Rect{left+302,top,88,52});
+			return;
 		}
-		else
+		if (!soldier) button(Army,"Army",Rect{left+116,top,86,52});
+		const int selected = g.Selection().Count();
+		if (selected || g.selectedBuilding || g.selectedProject || !g.factories.empty())
 		{
-			button(Order,"Order",Rect{left+92,top,88,52});
-			button(Army,"Army",Rect{left+186,top,86,52});
-			if (builder) button(Stop,"Stop",Rect{left+278,top,88,52});
-			if (g.ShowGroups())
-				button(Squads,g.touch.squads ? "Close squads" : "Squads",{g.minimap.Left(),Minimap::top-62,Minimap::size,52});
+			const float x = builder ? left+216 : left;
+			const float y = builder ? top : top+58;
+			char caption[24] = "Unselect";
+			if (selected>1) std::snprintf(caption,sizeof caption,"Unselect  %d",selected);
+			button(Clear,caption,Rect{x,y,110,52});
+			if (!soldier && g.factories.size()<=1 && g.targetingCall<0)
+				button(Delete,"Delete",Rect{x+116,y,86,52});
 		}
+		if (g.ShowGroups())
+			button(Squads,g.touch.squads ? "Close squads" : "Squads",{g.minimap.Left(),Minimap::top-62,Minimap::size,52});
 		return;
 	}
 
@@ -113,17 +122,20 @@ bool TouchControls::PressButton(Game& g, Finger& finger)
 	case TouchAction::Menu: g.OpenPause(); break;
 	case TouchAction::Army: g.SelectGroup(0); break;
 	case TouchAction::Squads: squads = !squads; break;
-	case TouchAction::Stop: g.ChooseTactic(Game::Tactic::Hold); break;
-	case TouchAction::Order:
-		order = !order;
-		g.groundOrder = Action::Move;
+	case TouchAction::Clear:
+		squads = queue = false;
+		g.ClearSelection();
+		break;
+	case TouchAction::Delete:
+		squads = false;
+		popup = {Menu::Delete,CurrentSelection(g),p,{}};
 		break;
 	case TouchAction::Queue: queue = !queue; break;
 	case TouchAction::Rotate: g.rotation = (g.rotation+1)%4; break;
 	case TouchAction::Cancel:
 		g.placement.reset();
 		g.wallStart.reset();
-		order = queue = false;
+		queue = false;
 		break;
 	case TouchAction::Control: g.ToggleControl(); break;
 	case TouchAction::Aim: aim = !aim; break;
@@ -184,7 +196,7 @@ void TouchControls::Draw(Game& g) const
 	const auto s = g.label.scale;
 	Controls(g,[&](TouchAction action,std::string_view label,Rect r) {
 		const bool fire = action==TouchAction::Fire;
-		const bool lit = (action==TouchAction::Aim && aim) || (action==TouchAction::Order && order) ||
+		const bool lit = (action==TouchAction::Aim && aim) ||
 			(action==TouchAction::Queue && queue) || (action==TouchAction::Squads && squads) ||
 			(fire && (Buttons()&Player::Fire));
 		if (fire)
@@ -193,12 +205,18 @@ void TouchControls::Draw(Game& g) const
 			Pad(g,at,55,{255,210,109,220});
 			if (!lit) Pad(g,at,51,{25,34,26,227});
 		}
-		else g.renderer.fill_rect({r.x*s,r.y*s,r.width*s,r.height*s},lit ? HudSkin::gold : simplegl::Color{21,39,33,213});
+		else
+		{
+			const auto fill = action==TouchAction::Delete ? simplegl::Color{93,39,32,224} : simplegl::Color{21,39,33,220};
+			g.renderer.fill_rect({r.x*s,r.y*s,r.width*s,r.height*s},lit ? HudSkin::gold : fill);
+		}
 		const auto& font = fire ? g.hud_font : g.label;
 		const Vec2 at{r.x+(r.width-font.Width(label))/2,r.y+(r.height-font.line_height())/2};
-		font.draw(g.renderer,label,at,lit ? HudSkin::ink : fire ? HudSkin::gold : HudSkin::paper);
+		font.draw(g.renderer,label,at,lit ? HudSkin::ink : fire ? HudSkin::gold :
+			action==TouchAction::Clear ? HudSkin::lime : HudSkin::paper);
 	});
-	if (g.mission.Strategic() || g.mission.Local().defense) return;
+	if (g.mission.Strategic()) return DrawPopup(g);
+	if (g.mission.Local().defense) return;
 	Vec2 center{116,420}, knob = center;
 	for (const auto& t : fingers)
 		if (t.id && t.gesture==Gesture::Move)

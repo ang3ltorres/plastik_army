@@ -17,8 +17,27 @@ Two to eight armies fight to keep the last HQ standing. Choose one of the [eleve
 Drag to pan. Hold for a moment before dragging to draw a selection box.
 Spread or pinch two fingers to zoom and twist them to orbit. An extra
 finger resting on the screen during a pinch leaves your selection alone.
-Tap **Order** and a destination, or hold on the destination. Double-tap
-a friendly unit to possess it. Use **RTS** to return to command view.
+Tap a friendly unit or building to select it. Double-tap the same unit or
+armed defense to possess it. Use **RTS** to return to command view.
+LAN soldiers can select and possess without issuing orders or deleting units.
+
+With troops selected, tap terrain to move or a visible enemy to attack.
+The space at the bottom of the screen also accepts orders. Tap a resource
+with trucks selected, or a depot to unload. Tap an unfinished site with
+a bulldozer selected to help build. Tap terrain with factories selected
+to set their rally point. Drag the minimap to move the camera. A tap there
+issues a destination when you have an order to give, or pans otherwise.
+
+Hold still for 0.4 seconds to mark a destination with a gold cross.
+Lift and tap **Attack move**, **Patrol** or **Hold**. With a truck you
+can choose **Auto haul**. Hold an unselected ally for **Escort**. A
+selected gun emplacement offers **Auto fire**. Tap elsewhere or use Back
+to dismiss. Hold a production card to cancel one queued item.
+
+**Unselect** keeps orders running. **Delete** asks before removing units,
+demolishing a single building or cancelling a construction site. Destroying
+your own HQ eliminates your army. Double-tap **Melt** to recycle eligible
+buildings instead.
 
 While possessing infantry, move with your left thumb. Drag on the right
 to look. Sliding on **Fire** lets you track a moving target while firing.
@@ -41,6 +60,8 @@ The green beads at the upper left show PLASTIK and the lightning bolt shows ener
 ### Boot camp
 
 Click **Field coach** in a solo briefing or use **F12** there or during a mission. The six steps cover ordering a bulldozer, building a barracks, fielding a new soldier, upgrading HQ, sending a fighting advance and leading the squad yourself. Gold corners point out real actions. If the barracks is out of view, click the marked spot on the minimap. The prompt gets out of the way of the pointer and hides while aiming.
+
+On Android, follow the touch prompts. Hold a destination to choose **Attack move**. Double-tap a soldier to complete the leadership step.
 
 Try **1** for the starting squad so new Grunts can stay near the base. If you have rebound 1 or lost that squad, the prompt falls back to **Q**. Once you have led a squad, the remaining HQ upgrade time is a chance to fortify the road home. Select the bulldozer with **7** and press **I** for a guard tower. It costs 200 PLASTIK. This is optional. Reserving a nearby tower clears the reminder.
 

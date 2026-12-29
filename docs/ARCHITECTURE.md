@@ -25,6 +25,20 @@ No extra framebuffer, scaling pass or manual touch offset is needed.
 
 CMake composes implementations of `src/platform.hpp`. Linux reads staged files. Android's SDL activity loads libmain and shares the Linux native renderer and IP transport. `cmake/Android.cmake` packages the staging allowlist, the matching SDL Java sources and both native libraries per ABI. `src/platform/android.cpp` extracts menu files and previews into a versioned private cache. It defers the world, models and sound until deployment. On a cache miss it streams 64 KiB at a time to a temporary file, then renames the file after a successful close. Saves live outside this cache. `src/input/touch.cpp` recognizes taps, drags and pinch gestures. `src/input/touch_buttons.cpp` uses one layout for drawing and hit testing, then dispatches the action after the hit is resolved. Mobile taps share the logical command path with mouse clicks. SDL can send a synthetic mouse press before the corresponding finger event. `GameSession::PollEvent` remembers when the menu accepted that press. It consumes the matching finger-down even if Start or Resume has already switched to the world. Otherwise a single tap can also activate the HUD button under it. The activity routes [system Back](https://developer.android.com/guide/navigation/custom-back/predictive-back-gesture) to Escape.
 
+`TouchControls::Update` checks SDL elapsed time for a stationary press.
+The 400 ms delay stays constant at every simulation speed. The menu in
+`src/input/touch_menu.cpp` captures the world destination and current
+selection. Changing teams, losing a unit or replacing the selection
+invalidates the menu. Touch and desktop actions go through the same game
+commands. Gesture state and confirmation prompts stay local to the device.
+
+`Game::FieldBottom` shares the visible field boundary between drawing,
+picking and the minimap camera indicator. Android reclaims the desktop
+tactics row. Production, construction, radio and Debug retain their tools.
+`CommandHud::DrawSites` uses the same label bounds as picking. Only selected
+sites have an interactive name. Production progress and damage bars have
+independent visibility rules.
+
 Native peers share explicit shuffle and random sampling code, Jolt-backed trigonometry and disabled multiply-add contraction. The host sends final salvage locations at the end of the ragdoll phase. Visual physics can vary slightly without changing where a truck navigates. During loading the native transport allows a longer response interval. Host and client restore normal ENet timeouts on Ready and the first advancing clock respectively.
 
  The browser uses the page's room relay and asks the loader to prepare the selected map. `cmake/Web.cmake` derives the browser manifest from the regular asset staging list. `web/loader.js.in` downloads files into the virtual filesystem, mounts IndexedDB at the SDL preference root and returns control to the frame loop during downloads. Switching maps releases the previous terrain files. The canvas owns the menu, deployment and restore screens on both platforms. The HTML fallback replaces it only on exit or a fatal error. The same `Game`, checkpoint reader and fixed-tick mission use those files on both targets.

@@ -36,7 +36,7 @@ void CommandHud::DrawProduction(const ProductionMenu& menu)
 				order.Name(),order.Cost(),order.Energy(),order.Seconds(),detail,card.queued);
 	}
 	else if (platform::mobile)
-		std::snprintf(buf,sizeof buf,"%u queued    /    Tap to produce    /    Hold to cancel or set rally",menu.queued);
+		std::snprintf(buf,sizeof buf,"%u queued    /    Tap a card to train    /    Hold to cancel    /    Tap ground to set rally",menu.queued);
 	else if (game.groundOrder==Action::AttackMove)
 		std::snprintf(buf,sizeof buf,"Attack rally   /   Right click ground   /   Esc to cancel");
 	else if (game.factories.size()==1)

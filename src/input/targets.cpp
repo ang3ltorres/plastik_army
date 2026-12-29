@@ -131,7 +131,7 @@ void CommandPointer::Order() const
 		const int ally = g.Pick(mouse,0);
 		if (ally>=0 && !m.roster[unsigned(ally)].selected) return g.Submit({Action::Escort,ally});
 	}
-	if (const int enemy = g.Pick(mouse,1); enemy>=0)
+	if (const int enemy = g.Pick(mouse,1,mobile ? 18.f : 12.f); enemy>=0)
 		return g.OrderAt(m.roster[unsigned(enemy)].Position(),enemy);
 	if (move)
 	{

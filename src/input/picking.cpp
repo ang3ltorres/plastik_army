@@ -17,7 +17,7 @@ Vec3 Game::Unproject(Vec2 p) const
 	return strategy.Ground({p.x-Width()/2,p.y-320});
 }
 
-int Game::Pick(Vec2 p, int side) const
+int Game::Pick(Vec2 p, int side, float minimum) const
 {
 	int picked = -1;
 	float best = 1;
@@ -30,7 +30,7 @@ int Game::Pick(Vec2 p, int side) const
 		if (side && !mission.InView(point)) continue;
 		const auto pos = Project(point);
 		const auto scale = strategy.Scale(point);
-		const float d = std::hypot(p.x-pos.x,p.y-pos.y+4)/std::max(12.f,(member.tank ? member.tank->spec.clearance : 1.2f)*scale);
+		const float d = std::hypot(p.x-pos.x,p.y-pos.y+4)/std::max(minimum,(member.tank ? member.tank->spec.clearance : 1.2f)*scale);
 		if (d < best) { picked = i; best = d; }
 	}
 	return picked;

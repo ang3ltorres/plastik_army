@@ -12,6 +12,7 @@ struct CommandPointer
 	bool pressed;
 	unsigned clicks;
 	SDL_Keymod mods;
+	bool mobile = platform::mobile;
 
 	bool Left() const { return button==SDL_BUTTON_LEFT; }
 	bool Right() const { return button==SDL_BUTTON_RIGHT; }

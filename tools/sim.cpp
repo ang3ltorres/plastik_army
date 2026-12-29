@@ -13,6 +13,7 @@
 
 void ClickBlueprint(Game& game, Structure type);
 void CheckTouch(Game& game);
+void CheckTouchSoldier(Game& game);
 bool YardCheck(Game& game, std::string_view name);
 bool FieldCheck(Game& game, std::string_view name);
 bool SaveCheck(std::string_view name);
@@ -1081,7 +1082,8 @@ static void soldierRoles(GameSession& session)
 	step();
 	assert(m.roster[1].Alive());
 	game.Draw();
-	tab();
+	CheckTouchSoldier(game);
+	step();
 	assert(player.controlled==1);
 	camera(2);
 	const int rounds = player.rounds;
