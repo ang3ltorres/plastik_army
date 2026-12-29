@@ -80,7 +80,7 @@ void Game::GroupShortcut(unsigned key, SDL_Keymod mods, bool right)
 }
 
 // Nine buttons share the minimap's width and logical pixel grid.
-static constexpr float left = Minimap::left-4, top = Minimap::top-80;
+static constexpr float top = Minimap::top-84;
 static constexpr float column = (Minimap::size+10)/3, row = 24;
 
 bool Game::ShowGroups() const
@@ -91,6 +91,7 @@ bool Game::ShowGroups() const
 
 unsigned Game::GroupAt(Vec2 p) const
 {
+	const float left = minimap.Left()-4;
 	if (p.x<left || p.x>=left+3*column-2 || p.y<top || p.y>=top+3*row-2 || !ShowGroups()) return 0;
 	return 1+unsigned((p.x-left)/column)+3*unsigned((p.y-top)/row);
 }
@@ -100,8 +101,9 @@ void Game::DrawGroups()
 	const auto side = mission.Side();
 	const auto color = hudTeams[side];
 	const auto manual = mission.savedGroups[side];
+	const float left = minimap.Left()-4;
 	const auto hover = GroupAt(mouse);
-	constexpr Color ink{17,30,38}, gold{255,197,80}, paper{248,242,211}, dim{142,160,165};
+	constexpr Color ink{31,34,22}, gold{255,197,80}, paper{248,242,211}, dim{142,160,165};
 	const auto scale = label.scale;
 	const auto rect = [&](float x, float y, float w, float h, Color tint) {
 		renderer.fill_rect({x*scale,y*scale,w*scale,h*scale},tint);
@@ -125,8 +127,8 @@ void Game::DrawGroups()
 		const auto [count,selected] = groups[unsigned(std::countr_zero(bit))];
 		const float x = left+column*float((key-1)%3), y = top+row*float((key-1)/3);
 		const bool active = count && count==selected;
-		rect(x,y,column-2,row-2,hover==key ? Color{66,89,99} : count ? Color{32,51,61} : ink);
-		rect(x,y,18,row-2,active ? color : Color{10,22,29});
+		rect(x,y,column-2,row-2,hover==key ? Color{105,99,56} : count ? Color{60,66,43} : ink);
+		rect(x,y,18,row-2,active ? color : Color{23,25,13});
 		text[0] = char('0'+key);
 		text[1] = 0;
 		small.draw(renderer,text,{x+9-small.Width(text)/2,y+2},active ? ink : manual & bit ? gold : count ? color : dim);
@@ -142,7 +144,8 @@ void Game::DrawGroups()
 	std::snprintf(text,sizeof text,"%u   %s   /   Shift to add   /   Right click to center",hover,saved ? "Saved squad" : names[hover-1]);
 	const auto hint = saved ? "Ctrl click to replace   /   Ctrl right click to reset" : "Ctrl click to save selection";
 	const float w = std::max(small.Width(text),small.Width(hint))+16;
-	rect(left,top-48,w,44,ink);
-	small.draw(renderer,text,{left+8,top-46},paper);
-	small.draw(renderer,hint,{left+8,top-26},gold);
+	const float tooltip = Width()-w-8;
+	rect(tooltip,top-48,w,44,ink);
+	small.draw(renderer,text,{tooltip+8,top-46},paper);
+	small.draw(renderer,hint,{tooltip+8,top-26},gold);
 }

@@ -19,6 +19,7 @@ GameSession::GameSession(const MultiplayerOptions& options, bool muted, bool san
 	renderer({.title = "Plastik Army", .size = {960, 640}, .batch_capacity = 1024, .depth_buffer = true}),
 	window(SDL_GetWindowFromID(renderer.window_id())),
 	assets(std::string(SDL_GetBasePath())+"assets/"),
+	skin(renderer,assets.menu),
 	label{assets.fonts,19,1,{},{}},
 	heading{assets.fonts,28,1,{},{}}, save(sandbox)
 {
@@ -33,6 +34,7 @@ Game::Game(GameSession& host) :
 	mission(map,multiplayer.Online() ? Multiplayer::capacity : 1,host.setup,multiplayer.connected,host.startingTeam),
 	label(host.label), hud_font(host.heading), small{host.assets.fonts,15,1,{},{}}, window(host.window)
 {
+	BakeConstructionIcons();
 	mission.difficulty = host.difficulty;
 	mission.debugMode = host.save.debug && !multiplayer.Online();
 	mission.localSlot = host.slot;

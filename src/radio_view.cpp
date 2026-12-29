@@ -32,7 +32,7 @@ void Game::DrawCalls(const DrawContext& context)
 		context.DrawMesh(map.ring,translation(point+Vec3{0,.18f,0})*scaling({scale,1,scale}),color,false);
 	};
 	// Preview the actual strip of impacts. Do not probe heights in the fog.
-	if (targetingCall>=0 && mouse.y>=57 && mouse.y<536 && !(ChartVisible() && Minimap::Contains(mouse)))
+	if (targetingCall>=0 && mouse.y>=57 && mouse.y<536 && !(ChartVisible() && minimap.Contains(mouse)))
 	{
 		const auto p = Unproject(mouse);
 		const auto* pending = m.armies[m.Side()].PendingCall(targetingCall);

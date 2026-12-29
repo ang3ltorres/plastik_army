@@ -1019,7 +1019,7 @@ static void SquadButtons(Game& game)
 	const auto initial = game.Selection();
 	assert(initial.Count()==2 && game.ShowGroups());
 	const auto click = [&](unsigned key, SDL_Keymod mods = SDL_KMOD_NONE, bool right = false) {
-		const simplegl::Vec2 at{30+54*float((key-1)%3),302+24*float((key-1)/3)};
+		const simplegl::Vec2 at{game.minimap.Left()+18+54*float((key-1)%3),Minimap::top-74+24*float((key-1)/3)};
 		assert(game.GroupAt(at)==key);
 		int w,h;
 		SDL_GetWindowSize(game.window,&w,&h);
@@ -1081,7 +1081,7 @@ static void SquadButtons(Game& game)
 	assert(game.Selection().Count()==Mission::squadLimit && (game.Selection() & truck));
 	game.Draw();
 	game.minimap.enabled = false;
-	assert(!game.GroupAt({30,302}));
+	assert(!game.GroupAt({game.minimap.Left()+18,Minimap::top-74}));
 	game.minimap.enabled = true;
 	game.placement = Game::Placement::Wall;
 	assert(!game.ShowGroups());

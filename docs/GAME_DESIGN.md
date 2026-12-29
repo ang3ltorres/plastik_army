@@ -12,6 +12,10 @@ Two to four armies fight to keep the last HQ standing. Choose King of the Hill, 
 6. The top bar shows elapsed time and which teams remain. Health bars appear only for damaged units, vehicles and buildings on your team. Your HQ percentage appears on the top bar while it needs repairs. Only your team sees its construction plans, progress bars and truck loads. Scouts can spot enemy construction once work begins. Each team has one 150 HP headquarters. Losing it eliminates that army and spills both bank balances. Keep yours standing and destroy all three enemy HQs to win. Simultaneous destruction of the last HQs is a draw.
 7. A solo match ends when you win or lose. After the battle, compare the four armies. HQ shows the time each base fell. PLASTIK and energy totals count deliveries and the recycling column counts PLASTIK recovered from wrecks. Press 1, 2 or 3 for army size, PLASTIK bank or energy bank. Move the pointer across the graph to inspect each sample. Enter starts a fresh match with the same settings and shuffled starts. Esc returns to the map selector. Eliminated LAN players can watch surviving teams, including when the host is eliminated.
 
+### Reading the command view
+
+The green beads at the upper left show PLASTIK and the lightning bolt shows energy. Drag the minimap at the lower right to move the camera. Squad buttons sit above it. Select a bulldozer for construction tools on the left. A red portrait indicates a missing requirement or insufficient funds. Hover for the price and required upgrade. Select a factory to see unit portraits along the bottom. A number shows the queued count and a green line shows production progress.
+
 ### Boot camp
 
 Click **Field coach** in a solo briefing or use **F12** there or during a mission. The six steps cover ordering a bulldozer, building a barracks, fielding a new soldier, upgrading HQ, sending a fighting advance and leading the squad yourself. Gold corners point out real actions. If the barracks is out of view, click the marked spot on the minimap. The prompt gets out of the way of the pointer and hides while aiming.

@@ -1459,21 +1459,25 @@ static void barracksControls(Game& game)
 	assert(game.factories.front()==&green.Site(Facility::HQ) && game.ActionCount()==3);
 	game.MissionEvent(r);
 	assert(green.plastik==2000);
-	click({game.Width()/4,600});
+	const auto card = [&](int index) {
+		const auto area = ProductionMenu(game.factories).Box(index,game.Width());
+		return simplegl::Vec2{area.x+area.width/2,area.y+area.height/2};
+	};
+	click(card(0));
 	auto& hq = green.Site(Facility::HQ);
 	assert(green.plastik==1800 && hq.production==20);
 	FastProduce(m,0,2);
-	click({game.Width()/2,600});
-	click({game.Width()/4,600});
+	click(card(1));
+	click(card(0));
 	assert(hq.queue.size()==3 && green.plastik==1450);
-	click({game.Width()/4,600},SDL_BUTTON_RIGHT);
+	click(card(0),SDL_BUTTON_RIGHT);
 	assert(hq.queue.size()==2 && hq.production==18 && green.plastik==1650);
-	click({game.Width()/4,600},SDL_BUTTON_RIGHT);
+	click(card(0),SDL_BUTTON_RIGHT);
 	assert(hq.queue.size()==1 && hq.production==20 && green.plastik==1850);
-	click({game.Width()/2,600},SDL_BUTTON_RIGHT);
-	click({game.Width()/2,600},SDL_BUTTON_RIGHT);
+	click(card(1),SDL_BUTTON_RIGHT);
+	click(card(1),SDL_BUTTON_RIGHT);
 	assert(hq.queue.empty() && !hq.production && green.plastik==2000 && game.factories.front()==&green.Site(Facility::HQ));
-	click({game.Width()/4,600});
+	click(card(0));
 	for (int t=0;t<1320;++t) game.MissionStep(1.f/60);
 	game.SelectGroup(7);
 	auto& dozer = m.roster[4];
@@ -1529,14 +1533,14 @@ static void barracksControls(Game& game)
 	click(game.Project(rally),SDL_BUTTON_RIGHT);
 	game.Train({VehicleKind::Plane});
 	assert(!barracks.production);
-	click({game.Width()*7/8,600});
+	click(card(3));
 	assert(!barracks.Upgrading());
 	assert(m.Train(0,hq,Recruitment::HQ(2)));
 	FastProduce(m,0,40);
 	const int budget = green.plastik;
-	click({game.Width()*7/8,600});
+	click(card(3));
 	assert(barracks.Upgrading() && green.plastik==budget-400);
-	click({game.Width()*7/8,600},SDL_BUTTON_RIGHT);
+	click(card(3),SDL_BUTTON_RIGHT);
 	assert(!barracks.Upgrading() && green.plastik==budget);
 	assert((!Command{Action::Cancel,Recruitment::radioCode-1,0}.Valid()));
 	assert((!Command{Action::Cancel,int(std::size(fleet)),0}.Valid()));
@@ -1550,6 +1554,8 @@ static void barracksControls(Game& game)
 
 	game.SelectGroup(7);
 	green.plastik=500;
+	// Keep the site on the field after placing it brings back the squad buttons.
+	game.strategy.center = {17,0,119};
 	game.CommandAction(6);
 	game.MissionEvent(r);
 	click(game.Project({30,0,130}));

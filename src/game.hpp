@@ -16,6 +16,7 @@
 
 #include <simplegl/audio.hpp>
 #include "hud_font.hpp"
+#include "hud_skin.hpp"
 
 #include <array>
 #include <optional>
@@ -51,6 +52,7 @@ struct GameSession
 	void StartMatch();
 	void SetupClick(float x, float y, int step);
 	simplegl::Texture backdrop, sockets, lamps;
+	std::array<simplegl::Texture,3> medals;
 	unsigned slot{};
 	bool launch{}, training{};
 	VolumeSettings volume;
@@ -60,6 +62,7 @@ struct GameSession
 	simplegl::Renderer renderer;
 	SDL_Window* window;
 	const AssetPaths assets;
+	HudSkin skin;
 	HudFont label, heading;
 	std::array<simplegl::Texture,std::size(battlefields)> previews;
 	SaveSlot save;
@@ -171,12 +174,15 @@ public:
 	[[nodiscard]] simplegl::Vec3 RallyPoint(const ProductionSite& site) const;
 	void DrawRallies(bool onChart);
 	void ExecuteProduction(unsigned slot, Command command);
+	void BakeConstructionIcons();
+	std::array<simplegl::RenderTexture,unsigned(Structure::HQ)+1> constructionIcons;
+	void DrawConstruction(int hovered);
 	void DrawProduction(const ProductionMenu& menu);
 	bool SelectFactories(bool box, SDL_Keymod mods);
 	bool Selected(const ProductionSite& site) const;
 	void ClearBuildingSelection(bool keepFactories = false);
 	[[nodiscard]] std::optional<MeltOffer> SelectedMelt();
-	[[nodiscard]] simplegl::Rect MeltButton() const { return {Width()-212,482,206,50}; }
+	[[nodiscard]] simplegl::Rect MeltButton() const { return {Width()-212,323,206,50}; }
 	void RequestMelt();
 	std::optional<std::size_t> PickBuilding(simplegl::Vec2 cursor, bool enemy = false) const;
 	const ProductionSite* PickSite(simplegl::Vec2 cursor) const;

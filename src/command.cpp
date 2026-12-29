@@ -207,7 +207,7 @@ static bool OnField(const Game& game, Vec3 point, float width)
 {
 	const auto p = game.strategy.Project(point,width);
 	return p.x>=0 && p.x<width && p.y>=57 && p.y<536 &&
-		!(game.ChartVisible() && Minimap::Contains(p)) && !game.GroupAt(p);
+		!(game.ChartVisible() && game.minimap.Contains(p)) && !game.GroupAt(p);
 }
 
 void Game::SelectProducers(Facility type, bool extend, const ProductionSite* clicked)
@@ -1039,7 +1039,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 		mouse = {event.wheel.mouse_x*Width()/float(w),event.wheel.mouse_y*640/float(h)};
 		const float steps = event.wheel.direction==SDL_MOUSEWHEEL_FLIPPED ? -event.wheel.y : event.wheel.y;
 		if (GroupAt(mouse)) return true;
-		if (ChartVisible() && Minimap::Contains(mouse))
+		if (ChartVisible() && minimap.Contains(mouse))
 		{
 			ChartPan(mouse);
 			strategy.Wheel(steps,{});
@@ -1073,7 +1073,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 			LocateAttack(*slot);
 			return true;
 		}
-	if (press && ChartVisible() && Minimap::Contains(cursor))
+	if (press && ChartVisible() && minimap.Contains(cursor))
 	{
 		mouse = cursor;
 		if (event.button.button==SDL_BUTTON_LEFT)
@@ -1131,7 +1131,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 		}
 		if (!click && event.button.button==SDL_BUTTON_LEFT)
 		{
-			if (mouse.y>=57 && mouse.y<536)
+			if (mouse.y>=57 && mouse.y<536 && PickBuild(mouse,Width())<0 && !(ChartVisible() && minimap.Contains(mouse)))
 			{
 				const auto start = *wallStart;
 				const auto end = Snap(Unproject(mouse),PlacementType());
@@ -1220,7 +1220,9 @@ bool Game::MissionEvent(const SDL_Event& event)
 		return true;
 	}
 	if (activate && mouse.y>=536 && mouse.y<565) return true;
-	if (activate && mouse.y >= 565)
+	const bool tools = activate && factories.empty() && m.Builder(m.Side());
+	const int tool = tools ? PickBuild(mouse,Width()) : -1;
+	if (activate && (mouse.y>=565 || tool>=0))
 	{
 		if (!factories.empty())
 		{
@@ -1251,7 +1253,7 @@ bool Game::MissionEvent(const SDL_Event& event)
 		}
 		if (right) { ClearBuildingSelection(); placement = Placement::None; return true; }
 		const int count = ActionCount();
-		const int button = PickAction(count,mouse,Width());
+		const int button = tools ? tool : PickAction(count,mouse,Width());
 		if (button<0 || button>=count) return true;
 		if (event.button.button!=SDL_BUTTON_LEFT) return true;
 		if (m.Builder(m.Side()))

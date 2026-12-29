@@ -939,7 +939,7 @@ void ClickBlueprint(Game& game, Structure type)
 {
 	const auto* card = std::ranges::find(buildMenu,type,&BuildCard::type);
 	assert(card!=std::end(buildMenu));
-	const auto box = ActionBox(game.ActionCount(),int(card-buildMenu),game.Width());
+	const auto box = BuildBox(int(card-buildMenu),game.Width());
 	int w,h;
 	SDL_GetWindowSize(game.window,&w,&h);
 	SDL_Event click{};
@@ -2075,7 +2075,7 @@ static void AutoRepair(Game& game)
 	game.Execute(0,{Action::AutoRepair,1,-1,1u<<4});
 	assert(game.SelectedRepairMode()==Game::RepairMode::Mixed);
 	const auto* card = std::ranges::find(buildMenu,repairButton,&BuildCard::action);
-	const auto box = ActionBox(game.ActionCount(),int(card-buildMenu),game.Width());
+	const auto box = BuildBox(int(card-buildMenu),game.Width());
 	int w,h;
 	SDL_GetWindowSize(game.window,&w,&h);
 	SDL_Event click{};
@@ -6300,7 +6300,7 @@ static void TestRange(Game& game)
 		const auto front = Front(map.Facing(side,0));
 		assert(m.CanBuild(int(side),home+front*36,Structure::Barracks));
 		const auto chart = game.minimap.Plot(home);
-		assert(Minimap::Contains(chart));
+		assert(game.minimap.Contains(chart));
 		game.ChartPan(chart);
 		assert(GroundDistance(game.strategy.center,home)<.001f);
 		const auto truck = m.Position(int(side)*Mission::teamSize+3);

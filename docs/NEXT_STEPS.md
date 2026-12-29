@@ -2,6 +2,8 @@
 
 ## Start here
 
+For HUD work, see the [testing guide](TESTING.md). Verify the right-side map, construction portraits and command tray on physical high-DPI displays. Software-rendered checks cover 4:3, 3:2 and 16:9.
+
 Test protocol `0x434e515f` across two Linux machines on a real LAN. Loopback and software rendering are covered. Repeat the `roles` checks with real latency, including a commander taking over a moving vehicle, then two soldiers dying close together. Watch camera continuity and input during the transfers. Repeat the second-seat soldier walk across F11 on a hardware display with foreground and background host windows. Compare with the lanmotion test. Check the IP shown on hosts with VPNs, confirm the loading wait on slower clients and try switching command before Start. Re-run the [LAN suite](TESTING.md#lan) after changes. Format 5 saves require the updated match setup.
 
 Start with the [worker route checks](TESTING.md#worker-routes). The south Hill check uses the intact robot, the real opening depot and a reconstructed sandbag enclosure. The west Hill depot in the earlier screenshot fixture is at its former location after the nearby toy has been collected. On a fresh match the west and east depots move forward to clear their toys. Use a new match or a quick save from the matching rules build. Older checkpoints require their original executable.

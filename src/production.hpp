@@ -2,7 +2,10 @@
 
 #include "mission.hpp"
 
-// Construction and production share card geometry for both drawing and picking.
+// The chart and squad controls occupy the right side of the command tray.
+inline constexpr float chartSpace = 176;
+simplegl::Rect BuildBox(int index, float width);
+int PickBuild(simplegl::Vec2 cursor, float width);
 simplegl::Rect ActionBox(int count, int index, float width);
 int PickAction(int count, simplegl::Vec2 cursor, float width);
 

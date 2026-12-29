@@ -24,7 +24,7 @@ static float MenuScale(float width, float height)
 
 static constexpr float saveRow = 473, saveHeight = 40;
 
-static constexpr float continueRow = 380;
+static constexpr float continueRow = 418;
 
 using Page = GameSession::Page;
 
@@ -36,6 +36,22 @@ static std::span<const char* const> Buttons(Page page)
 	if (page==Page::Network) return network;
 	if (page==Page::Join) return join;
 	return main;
+}
+
+static simplegl::Rect MenuButton(Page page, int index)
+{
+	if (page==Page::Join) return {-buttonWidth/2,firstRow+spacing*float(index+2),buttonWidth,buttonHeight};
+	return {-buttonWidth/2,166+81*float(index),buttonWidth,72};
+}
+
+static int MenuChoice(Page page, float x, float y)
+{
+	for (int i=0;i<int(Buttons(page).size());++i)
+	{
+		const auto box = MenuButton(page,i);
+		if (x>=box.x && x<box.x+box.width && y>=box.y && y<box.y+box.height) return i;
+	}
+	return -1;
 }
 
 void GameSession::Show(Page next)
@@ -295,13 +311,21 @@ bool GameSession::MenuEvent(const SDL_Event& event)
 		}
 		if (code==SDL_SCANCODE_RETURN || code==SDL_SCANCODE_KP_ENTER) StartMatch();
 	}
-	if (!launch && event.type==SDL_EVENT_MOUSE_BUTTON_DOWN && (event.button.button==SDL_BUTTON_LEFT || (page==Page::Briefing && event.button.button==SDL_BUTTON_RIGHT)))
+	const bool hover = event.type==SDL_EVENT_MOUSE_MOTION && page!=Page::Briefing;
+	const bool click = event.type==SDL_EVENT_MOUSE_BUTTON_DOWN &&
+		(event.button.button==SDL_BUTTON_LEFT || (page==Page::Briefing && event.button.button==SDL_BUTTON_RIGHT));
+	if (!launch && (hover || click))
 	{
 		int w,h;
 		if (!SDL_GetWindowSize(window,&w,&h) || w<=0 || h<=0) return true;
 		const float scale = MenuScale(float(w),float(h));
-		const float x = (event.button.x-float(w)/2)/scale;
-		const float y = (event.button.y-float(h)/2)/scale+320;
+		const float x = ((hover ? event.motion.x : event.button.x)-float(w)/2)/scale;
+		const float y = ((hover ? event.motion.y : event.button.y)-float(h)/2)/scale+320;
+		if (hover)
+		{
+			if (const int row = MenuChoice(page,x,y); row>=0) choice = row;
+			return true;
+		}
 		if (page==Page::Main && !save.description.empty() && std::abs(x)<265 && y>=continueRow && y<continueRow+40)
 		{
 			LoadCheckpoint();
@@ -311,7 +335,7 @@ bool GameSession::MenuEvent(const SDL_Event& event)
 		{
 			if (page==Page::Network && y>=410 && y<452 && std::abs(x)<135)
 				changePort(x<0 ? -1 : 1);
-			const int row = ButtonAt(x,y-(page==Page::Join ? spacing*2 : 0),int(Buttons(page).size()));
+			const int row = MenuChoice(page,x,y);
 			if (row<0) return true;
 			choice = row;
 			return Choose();
@@ -375,9 +399,13 @@ void GameSession::DrawMenu(std::optional<unsigned> loaded)
 	const float panel = briefing ? 5.f : 66.f;
 	const float half = briefing ? 460.f : 312.f;
 	const float bottom = briefing ? 631.f : 506.f;
-	box(-half,panel,half*2,bottom-panel,{140,133,100});
-	box(-half+3,panel+3,half*2-6,bottom-panel-6,{26,30,20,250});
-	box(-half+3,panel+3,half*2-6,3,gold);
+	const auto plate = [&](float x,float y,float width,float height,bool lit=false) {
+		skin.Plate(s,{mid/s+x,top/s+y,width,height},lit);
+	};
+	skin.Panel(s,{mid/s-half,top/s+panel,half*2,bottom-panel});
+	if (!briefing)
+		for (float x : {-255.f,175.f})
+			renderer.draw_region(skin.metal,{1,137,56,17},{mid+x*s,top+94*s,80*s,24*s});
 	if (!briefing) text(heading,0,89,"PLASTIK ARMY",gold);
 	if (launch && !loaded)
 	{
@@ -414,24 +442,33 @@ void GameSession::DrawMenu(std::optional<unsigned> loaded)
 		if (page==Page::Join)
 		{
 			text(label,0,145,"Host IPv4 address",paper);
-			box(-buttonWidth/2,firstRow,buttonWidth,buttonHeight,tile);
+			plate(-buttonWidth/2,firstRow,buttonWidth,buttonHeight);
 			text(label,0,firstRow+13,address.empty() ? "Type IP here" : address,address.empty() ? muted : gold);
 		}
-		int index = 0;
-		for (auto name : Buttons(page))
+		if (page==Page::Main) text(label,0,126,"Conquest   /   1 - 8 players",muted);
+		static constexpr const char* art[]{"if_shell_bootcamp.tga","if_shell_multiplayer.tga","if_shell_quit.tga"};
+		const auto names = Buttons(page);
+		for (int i=0;i<int(names.size());++i)
 		{
-			const float y = firstRow+spacing*float(index+(page==Page::Join ? 2 : 0));
-			box(-buttonWidth/2,y,buttonWidth,buttonHeight,index==choice ? lime : tile);
-			text(label,0,y+13,name,index==choice ? ink : paper);
-			++index;
+			const auto [x,y,bw,bh] = MenuButton(page,i);
+			plate(x,y,bw,bh,i==choice);
+			if (page!=Page::Join)
+			{
+				auto& badge = medals[unsigned(i)];
+				if (!badge) badge = renderer.load_texture((assets.menu+art[i]).c_str(),simplegl::Filter::linear);
+				renderer.draw_region(badge,{24,24,80,80},{mid+(x+12)*s,top+(y+6)*s,60*s,60*s});
+				text(heading,21,y+18,names[unsigned(i)],i==choice ? ink : paper);
+			}
+			else text(label,0,y+13,names[unsigned(i)],i==choice ? ink : paper);
 		}
 		if (page==Page::Network)
 		{
-			box(-135,410,270,42,tile);
+			plate(-135,410,270,42);
 			text(label,0,419,"<   UDP port "+std::to_string(port)+"   >",gold);
 		}
-		if (!error.empty()) text(label,0,465,error,gold);
-		else if (page==Page::Main) text(label,0,455,"Conquest   /   1 - 8 players",muted);
+		if (!error.empty()) text(label,0,469,error,gold);
+		else if (page==Page::Main && save.description.empty())
+			text(label,0,442,"Select an operation",muted);
 		renderer.end();
 		return;
 	}
@@ -456,7 +493,7 @@ void GameSession::DrawMenu(std::optional<unsigned> loaded)
 	text(heading,-310,18,lan ? "LAN Conquest" : "Singleplayer",gold);
 	text(label,145,24,lan ? host ? "Host   /   "+HostAddress()+"   /   UDP "+std::to_string(port) :
 		"Joined   /   "+address+"   /   Seat "+std::to_string(slot+1) : "Conquest   /   Destroy every enemy HQ",paper);
-	box(-447,60,272,257,tile);
+	plate(-447,60,272,257);
 	renderer.draw(previews[unsigned(level)],{mid-418*s,top+64*s,215*s,215*s});
 	// Preview coordinates only. The mission reads the authoritative pads
 	// from the yard at launch, without revealing the shuffled locations.
@@ -490,14 +527,14 @@ void GameSession::DrawMenu(std::optional<unsigned> loaded)
 		const float y = 90+float(side)*48;
 		const auto& color = paint(side);
 		const unsigned humans = lan ? unsigned(std::popcount(players&setup.Slots(side))) : unsigned(side==unsigned(startingTeam));
-		box(-150,y,175,43,humans ? active : tile);
+		plate(-150,y,175,43);
 		lamp(-127,y+21,37,color.model);
 		text(label,-49,y+10,color.name,color.label);
-		box(30,y,159,43,tile);
+		plate(30,y,159,43);
 		text(label,110,y+10,(level==Battlefield::Hill ? cardinal : corner)[setup.starts[side]],paper);
 		const unsigned bot = setup.bots[side]==MatchSetup::preset ? unsigned(difficulty) : setup.bots[side];
 		const bool closed = bot==MatchSetup::closed;
-		box(194,y,254,43,humans ? active : tile);
+		plate(194,y,254,43);
 		if (humans)
 			text(label,321,y+10,lan ? std::to_string(humans)+(humans==1 ? " player" : " players") : "You",lime);
 		else
@@ -508,7 +545,8 @@ void GameSession::DrawMenu(std::optional<unsigned> loaded)
 		}
 	}
 	auto setting = [&](float y, std::string value) {
-		box(-446,y,270,43,tile);
+		plate(-446,y,270,43);
+		if (y<430) skin.Icon(s,{y==332 ? 47.f : 21.f,26,26,26},{mid/s-411,top/s+y+9,24,24});
 		text(label,-311,y+10,value,paper);
 		if (host)
 		{
@@ -521,7 +559,7 @@ void GameSession::DrawMenu(std::optional<unsigned> loaded)
 	if (lan) setting(430,"Players   "+std::to_string(std::popcount(players))+" / "+std::to_string(setup.limit));
 	else
 	{
-		box(-446,430,270,43,tile);
+		plate(-446,430,270,43);
 		text(label,-311,440,training ? "Field coach   /   On" : "Field coach   /   Off",training ? lime : muted);
 	}
 	if (host) text(label,-311,488,"Reset resources",gold);
@@ -535,7 +573,8 @@ void GameSession::DrawMenu(std::optional<unsigned> loaded)
 			const bool taken = players&(1u<<i);
 			const auto side = setup.teams[i];
 			const auto& color = paint(side);
-			box(x,y,294,38,i==slot ? active : tile);
+			plate(x,y,294,38);
+			if (i==slot) box(x+3,y+5,3,28,lime);
 			text(label,x+26,y+8,i==slot ? "You" : std::to_string(i+1),i==slot ? lime : muted);
 			if (!taken)
 			{
@@ -562,7 +601,7 @@ void GameSession::DrawMenu(std::optional<unsigned> loaded)
 		for (unsigned i=0;i<5;++i)
 		{
 			const float x = -150+120*float(i);
-			box(x,412,116,43,tile);
+			plate(x,412,116,43);
 			text(label,x+58,422,difficulties[i],paper);
 		}
 		text(label,148,472,"Set all active bots",muted);
@@ -570,18 +609,17 @@ void GameSession::DrawMenu(std::optional<unsigned> loaded)
 	text(label,0,528,!error.empty() ? error : !host ? "Waiting for the host to start" : lan ?
 		"Everyone can possess   /   Only commanders issue orders" :
 		"Click a value to change it   /   Right click to cycle back   /   F10 continue",error.empty() ? muted : gold);
-	box(-446,567,171,51,tile);
+	plate(-446,567,171,51);
 	text(label,-360,581,lan ? "Leave" : "Back",paper);
 	if (host)
 	{
-		box(112,567,336,51,gold);
+		plate(112,567,336,51,true);
 		text(heading,280,575,"Start game",ink);
 	}
 	if (colorPicker>=0)
 	{
 		box(-460,9,920,620,{0,0,0,167});
-		box(-219,144,438,349,gold);
-		box(-216,147,432,343,ink);
+		skin.Panel(s,{mid/s-219,top/s+144,438,349});
 		text(heading,0,154,"Choose color",gold);
 		for (unsigned i=0;i<9;++i)
 		{
@@ -619,7 +657,9 @@ bool GameSession::Menu()
 		SDL_Event event;
 		while (!launch && renderer.poll_event(event))
 		{
+			const int previousChoice = choice;
 			if (!MenuEvent(event)) return false;
+			if (choice!=previousChoice) redraw = true;
 			if ((event.type>=SDL_EVENT_WINDOW_FIRST && event.type<=SDL_EVENT_WINDOW_LAST) ||
 				event.type==SDL_EVENT_MOUSE_BUTTON_DOWN || event.type==SDL_EVENT_KEY_DOWN ||
 				event.type==SDL_EVENT_TEXT_INPUT) redraw = true;
@@ -654,6 +694,7 @@ bool GameSession::Menu()
 	backdrop = {};
 	sockets = {};
 	lamps = {};
+	medals = {};
 	return true;
 }
 
@@ -747,15 +788,14 @@ void Game::DrawPause()
 		font.draw(renderer,str,{mid+x-font.Width(str)/2,y},c);
 	};
 	box(-mid,0,2*mid,640,{9,15,24,175});
-	box(-220,105,440,multiplayer.Online() ? 378.f : 456.f,ink);
-	box(-220,105,440,4,gold);
+	session.skin.Panel(s,{mid-220,105,440,multiplayer.Online() ? 378.f : 456.f});
 	text(hud_font,0,125,multiplayer.Online() ? "LAN   /   MATCH LIVE" : "PAUSED",gold);
 	constexpr const char* names[]{"Resume","SFX","Music","Disconnect","Exit"};
 	for (int i=0;i<5;++i)
 	{
 		const float y = firstRow+spacing*float(i);
-		box(-buttonWidth/2,y,buttonWidth,buttonHeight,i==pauseRow ? Color{56,82,89} : Color{35,56,65});
-		if (i==pauseRow) box(-buttonWidth/2,y,4,buttonHeight,gold);
+		session.skin.Plate(s,{mid-buttonWidth/2,y,buttonWidth,buttonHeight});
+		if (i==pauseRow) box(-buttonWidth/2+4,y+5,4,buttonHeight-10,gold);
 		if (i!=1 && i!=2)
 		{
 			text(label,0,y+13,names[i],i==0 ? lime : i==4 ? Color{255,145,100} : paper);
@@ -773,7 +813,7 @@ void Game::DrawPause()
 	{
 		for (float sign : {-1.f,1.f})
 		{
-			box(sign*98-97,saveRow,194,saveHeight,{35,56,65});
+			session.skin.Plate(s,{mid+sign*98-97,saveRow,194,saveHeight});
 			text(label,sign*98,saveRow+9,sign<0 ? "F9   /   Save" : "F10   /   Load",paper);
 		}
 		const auto& slot = session.save.description;

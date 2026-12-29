@@ -1373,3 +1373,9 @@ Solo and LAN commanders now fly to the nearest free friendly unit after losing a
 The eight-seat LAN test killed the promoted commander with an occupied soldier 1 m away and an available reinforcement 3 m away. Every remaining peer chose the reinforcement and kept the other pilot. The solo fixture initially assumed a moving grunt was closest. Measured distances were 4 m to Sarge and 7.6 m to the grunt. The fixture now verifies proximity before checking the camera handoff.
 
 Both GCC builds, all five muted loopback exercises and the core, limits, crew, roles, manual, full, camera, lanmotion, lane, workshop, signals, teams, savegame and conservation checks passed. The solo handoff rendered under Xvfb.
+
+## 2026-12-28 — Field interface
+
+Compared the supplied PC manual and HUD configuration with the command screen. Adapted the original medallions, order badges, portraits, panel artwork and counters. Moved construction tools to the left and the map to the lower right. Generated additional portraits from six in-game models. Replaced hard-coded test click positions with card geometry and moved the mock garage clear of the squad controls.
+
+GCC built the game. All 33 selected muted checks passed, including controls, groups, minimap, bootcamp and roles. Four loopback clients completed 9,901 ticks together including the host. Checked Xvfb captures at 800 × 600, 960 × 640 and 1920 × 1080. Clicked through LAN hosting and joining screens, opened solo setup, started, paused and exited the actual executable. A file trace showed no GLB opens before Start.

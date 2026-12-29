@@ -219,7 +219,7 @@ void Game::DrawSupplies()
 	}
 	if (!m.Strategic()) return;
 	const bool hover = !dragging && placement==Placement::None && !debug.open &&
-		!pauseOpen && mouse.y>=57 && mouse.y<536 && !(ChartVisible() && Minimap::Contains(mouse));
+		!pauseOpen && mouse.y>=57 && mouse.y<536 && !(ChartVisible() && minimap.Contains(mouse));
 	const auto* selected = hover ? PickKit(mouse) : nullptr;
 	for (const auto& drop : m.drops)
 	{
@@ -227,7 +227,7 @@ void Game::DrawSupplies()
 		const auto scale = strategy.Scale(Marker(drop));
 		if (!scale) continue;
 		const auto p = Project(Marker(drop));
-		if (p.x<0 || p.x>Width() || p.y<69 || p.y>524 || (ChartVisible() && Minimap::Contains(p))) continue;
+		if (p.x<0 || p.x>Width() || p.y<69 || p.y>524 || (ChartVisible() && minimap.Contains(p))) continue;
 		if (scale<8) KitBadge(drop.kind,p,20);
 		if (&drop!=selected && !drop.contested) continue;
 		const auto& info = Spec(drop.kind);

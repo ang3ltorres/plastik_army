@@ -49,13 +49,30 @@ ProductionMenu::ProductionMenu(std::span<const ProductionSite* const> sites)
 	if (buildings[unsigned(Facility::Garage)]) add({.upgrade=true,.upgradeSite=Facility::Garage});
 }
 
+simplegl::Rect BuildBox(int index, float width)
+{
+	// Two banks of seven construction tools. Driving stays on the tray.
+	if (!buildMenu[index].type && buildMenu[index].action!=repairButton) return {width-chartSpace-178,566,170,66};
+	return {6+73*float(index/7),96+62*float(index%7),73,62};
+}
+
+int PickBuild(simplegl::Vec2 cursor, float width)
+{
+	for (int i=0;i<int(std::size(buildMenu));++i)
+	{
+		const auto box = BuildBox(i,width);
+		if (cursor.x>=box.x && cursor.x<box.x+box.width && cursor.y>=box.y && cursor.y<box.y+box.height) return i;
+	}
+	return -1;
+}
+
 simplegl::Rect ActionBox(int count, int index, float width)
 {
-	const int columns = count>7 ? (count+1)/2 : count;
-	const float height = count>7 ? 35.f : 70.f;
+	const int columns = count>11 ? (count+1)/2 : count;
+	const float height = count>11 ? 35.f : 70.f;
 	const int row = index/columns;
-	const float cell = width/float(row ? count-columns : columns);
-	return {cell*float(index%columns),565+height*float(row),cell,height};
+	const float cell = (width-chartSpace-12)/float(row ? count-columns : columns);
+	return {6+cell*float(index%columns),565+height*float(row),cell,height};
 }
 
 int PickAction(int count, simplegl::Vec2 cursor, float width)

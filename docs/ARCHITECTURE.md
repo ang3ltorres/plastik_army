@@ -63,7 +63,7 @@ A casualty releases possession and invalidates follow and focus orders before a 
 
 ## Runtime media
 
-`GameSession` constructs `AssetPaths` from SDL’s executable directory once. Only the fonts load in the menu. Starting a match loads terrain and placement data from `maps/` and model geometry from `models/`. `Game::LoadAudio` reads voices and effects from `sound/` and streams the soundtrack from `music/`. Muted sessions skip audio setup. Tests can call the same loader with an offline mixer.
+`GameSession` constructs `AssetPaths` from SDL’s executable directory once. The home screen loads fonts and 2D artwork. `HudSkin` slices the metal button in nine pieces so the corners keep their proportions at every width. During mission setup `Game::BakeConstructionIcons` draws the six additional structure portraits once into 64 × 64 render textures. The original portrait sheet covers the other buildings. `BuildBox` and `ActionBox` define construction and production hit areas for drawing, input and the field coach. The minimap computes its right anchor from the current framebuffer. Starting a match loads terrain and placement data from `maps/` and model geometry from `models/`. `Game::LoadAudio` reads voices and effects from `sound/` and streams the soundtrack from `music/`. Muted sessions skip audio setup. Tests can call the same loader with an offline mixer.
 
 CMake stages the [six runtime folders](../README.md#launch) from `PLASTIK_ASSET_DIR` and the original Test Range generators. The build has no dependency on extracted archives.
 

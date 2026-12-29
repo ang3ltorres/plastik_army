@@ -10,7 +10,7 @@ using simplegl::Vec2;
 using simplegl::Vec3;
 
 Minimap::Minimap(simplegl::Renderer& renderer, simplegl::Renderer3D& scene, const Yard& yard) :
-	scale(size/(2*yard.extent)), terrain(renderer.create_render_texture({320,320},{simplegl::Filter::linear,true}))
+	scale(size/(2*yard.extent)), display(renderer), terrain(renderer.create_render_texture({320,320},{simplegl::Filter::linear,true}))
 {
 	// Bake stationary geometry once. Map +X to the right and +Z down,
 	// with closer depth for higher ground and the tops of props.
@@ -105,7 +105,7 @@ void Game::ChartOrder(Vec2 cursor)
 
 void Game::DrawMinimap(bool collecting, std::optional<Vec3> radar, const Order* route)
 {
-	constexpr auto x = Minimap::left, y = Minimap::top, d = Minimap::size;
+	const auto x = minimap.Left(), y = Minimap::top, d = Minimap::size;
 	const auto plot = [&](Vec3 point) { return minimap.Plot(point); };
 	constexpr Color base{11,25,32}, gold{255,196,61}, white{246,245,224};
 	const float s = label.scale;
@@ -117,8 +117,9 @@ void Game::DrawMinimap(bool collecting, std::optional<Vec3> radar, const Order* 
 		rect(p.x-radius-1,p.y-radius-1,radius*2+2,radius*2+2,base);
 		rect(p.x-radius,p.y-radius,radius*2,radius*2,tint);
 	};
+	session.skin.Plate(s,{x-9,y-9,d+18,d+18});
 	rect(x-4,y-4,d+8,d+8,base);
-	rect(x-4,y-4,d+8,2,Minimap::Contains(mouse) || minimap.dragging ? gold : hudTeams[mission.Side()]);
+	rect(x-4,y-4,d+8,2,minimap.Contains(mouse) || minimap.dragging ? gold : hudTeams[mission.Side()]);
 	renderer.draw(minimap.terrain.texture(),{x*s,y*s,d*s,d*s},{.tint={169,192,185}});
 	const auto* sight = mission.Viewer();
 	if (sight)

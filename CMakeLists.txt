@@ -20,6 +20,7 @@ add_executable(plastik_army
     src/menu.cpp
     src/boot_camp.cpp
     src/hud_font.cpp
+    src/hud_skin.cpp
     src/sfx.cpp
     src/crew.cpp
     src/driving.cpp
@@ -136,6 +137,8 @@ set(models
 list(TRANSFORM models PREPEND "models/")
 set(game_assets ${models}
     menu/if_background1.tga menu/if_interface_shell.tga menu/if_interfacealpha_shell.tga
+    menu/if_interface_game.tga menu/if_interfacealpha_game.tga menu/if_interface_bkgnd.tga menu/if_game_portraits.tga
+    menu/if_shell_bootcamp.tga menu/if_shell_multiplayer.tga menu/if_shell_quit.tga menu/if_cursors.tga
     maps/hill.glb maps/hose.glb maps/hill.txt maps/hose.txt maps/range.txt
     fonts/army_rust.ttf fonts/comic.ttf
     music/attack.flac sound/sfx_gunshot.wav sound/sfx_019.wav)

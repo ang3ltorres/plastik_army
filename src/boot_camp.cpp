@@ -11,7 +11,7 @@ using simplegl::Rect;
 static Rect BuildTarget(const Game& game, Structure type)
 {
 	const auto card = std::ranges::find(buildMenu,type,&BuildCard::type);
-	return ActionBox(int(std::size(buildMenu)),int(card-std::begin(buildMenu)),game.Width());
+	return BuildBox(int(card-std::begin(buildMenu)),game.Width());
 }
 
 // Use the actual card geometry, even for mixed factory selections. If the
@@ -38,7 +38,7 @@ static BootCamp::Tip FactoryTip(const Game& game, BootCamp::Step step, const Pro
 	if (game.Selected(site)) return {step,action,detail,box};
 	const simplegl::Vec2 center{box.x+box.width/2,box.y+box.height/2};
 	if (!box.width || center.x<0 || center.x>game.Width() || center.y<57 || center.y>536 ||
-		(game.ChartVisible() && Minimap::Contains(center)) || game.GroupAt(center))
+		(game.ChartVisible() && game.minimap.Contains(center)) || game.GroupAt(center))
 	{
 		if (site.type==Facility::HQ)
 			return {step,"Return to base","Click your team on the top bar.",Game::HQBox(side,game.Width())};
