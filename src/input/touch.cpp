@@ -185,7 +185,7 @@ bool TouchControls::Event(Game& g, const SDL_Event& event)
 	if (g.flight.Active() || cancel)
 	{
 		*this = {};
-		g.dragging = g.minimap.dragging = false;
+		g.dragging = g.minimap.dragging = g.shotRequested = false;
 		g.wallStart.reset();
 		return true;
 	}
@@ -198,6 +198,15 @@ bool TouchControls::Event(Game& g, const SDL_Event& event)
 	if (down)
 	{
 		t = {f.fingerID,Gesture::Tap,p,p,now};
+		// Once two fingers own the camera, ignore stray contacts until
+		// release. In particular, a resting thumb is not an order.
+		if (std::ranges::any_of(fingers,[](const Finger& other) {
+			return other.id && other.gesture==Gesture::Pinch;
+		}))
+		{
+			t.gesture = Gesture::Button;
+			return true;
+		}
 		Controls(g,[&](TouchAction action, const char*, Rect r) {
 			if (p.x>=r.x && p.x<r.x+r.width && p.y>=r.y && p.y<r.y+r.height) Press(g,t,action);
 		});

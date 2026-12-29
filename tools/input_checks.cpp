@@ -77,6 +77,10 @@ void CheckTouch(Game& game)
 	finger.Send(SDL_EVENT_FINGER_DOWN,1,start);
 	finger.Send(SDL_EVENT_FINGER_DOWN,2,end);
 	finger.Send(SDL_EVENT_FINGER_MOTION,2,{end.x+45,end.y});
+	// A third contact during the pinch must not be read as a command.
+	finger.Send(SDL_EVENT_FINGER_DOWN,3,{center.x-95,center.y+10});
+	finger.Send(SDL_EVENT_FINGER_UP,3,{center.x-95,center.y+10},460);
+	assert(soldier.order.goal==goal);
 	finger.Send(SDL_EVENT_FINGER_UP,2,end);
 	finger.Send(SDL_EVENT_FINGER_UP,1,start);
 	assert(game.strategy.targetZoom<before && soldier.order.goal==goal && game.Selection()==UnitMask(2));
@@ -102,8 +106,17 @@ void CheckTouch(Game& game)
 	assert(game.lookYaw!=yaw && game.shotRequested);
 	finger.Send(SDL_EVENT_FINGER_UP,2,{game.Width()-55,425});
 	assert(!(game.touch.Buttons()&Player::Fire) && (game.touch.Buttons()&Player::ForwardKey));
-	finger.Send(SDL_EVENT_FINGER_CANCELED,1,{110,330});
-	assert(!game.touch.Buttons());
+	// A normal tap must reach the next game tick even after release.
+	assert(game.shotRequested);
+	game.shotRequested = false;
+	finger.Send(SDL_EVENT_FINGER_DOWN,2,{game.Width()-80,410});
+	assert(game.shotRequested);
+	finger.Send(SDL_EVENT_FINGER_CANCELED,2,{game.Width()-80,410});
+	assert(!game.touch.Buttons() && !game.shotRequested);
+	// Android may still send the remaining finger-up events after cancellation.
+	finger.Send(SDL_EVENT_FINGER_UP,1,{110,330});
+	finger.Send(SDL_EVENT_FINGER_UP,2,{game.Width()-80,410});
+	assert(!game.touch.Buttons() && !game.shotRequested);
 	finger.Tap({146,36});
 	assert(m.Strategic() && !game.touch.Buttons());
 	std::puts("Touch selection, order, box, pinch, possession, steering, firing and cancellation passed");
