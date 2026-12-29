@@ -3266,7 +3266,8 @@ static void Radio(Game& game)
 	assert(hq.Offers(radio) && !hq.Offers({.rank=Rank::Paratrooper}));
 	assert(Recruitment::Decode(radio.Code()).rank==Rank::Radio && radio.Cost()==400 && radio.Seconds()==60);
 	assert(!(Command{Action::PrepareCall,3,0}).Valid());
-	assert(!(Command{Action::LaunchCall,0,4*Mission::teamSize}).Valid());
+	assert(!(Command{Action::LaunchCall,0,int(m.roster.size())}).Valid(m.armies.size()));
+	assert((Command{Action::LaunchCall,0,int(m.roster.size())-1}).Valid(m.armies.size()));
 	game.factories = {&hq};
 	army.plastik = 5000;
 	army.energy = 2000;

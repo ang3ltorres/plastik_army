@@ -222,7 +222,7 @@ void Multiplayer::Receive(GameSession& session, const Mission* mission, const Ev
 			// Selection pages accompany the order and do not spend another
 			// action. Poll still bounds the total packets processed per frame.
 			if (command.action!=Action::FactoryMask) ++peer.requests;
-			if (command.Valid()) pending.push_back({0,slot,command});
+			if (command.Valid(battlefields[unsigned(session.level)].Teams())) pending.push_back({0,slot,command});
 		}
 		return;
 	}
@@ -296,7 +296,7 @@ void Multiplayer::Receive(GameSession& session, const Mission* mission, const Ev
 			continue;
 		}
 		if (item.tick<through || (!history.empty() && item.tick<history.back().tick) ||
-			(!cmd.Valid() && cmd.action!=Action::Participants && cmd.action!=Action::Check))
+			(!cmd.Valid(battlefields[unsigned(session.level)].Teams()) && cmd.action!=Action::Participants && cmd.action!=Action::Check))
 			throw std::runtime_error("Invalid LAN command stream");
 		history.push_back(item);
 	}

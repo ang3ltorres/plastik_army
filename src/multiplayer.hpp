@@ -1,6 +1,7 @@
 #pragma once
 
 #include "unit_mask.hpp"
+#include "setup.hpp"
 
 #include <simplegl/network.hpp>
 
@@ -40,7 +41,7 @@ struct Command
 	int arg = -1, target = -1;
 	UnitMask selection{};
 	float x{}, z{};
-	bool Valid() const;
+	bool Valid(std::size_t armies = maxArmies) const;
 };
 
 struct Record

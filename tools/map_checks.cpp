@@ -87,6 +87,14 @@ void CheckCatalog(GameSession& session)
 		assert(m.Side()==count-1 && map.starts.back()==count-1);
 		assert(std::set<unsigned>(map.starts.begin(),map.starts.end()).size()==count);
 		assert(m.armies.size()==count && m.roster.size()==count*Mission::teamSize);
+		const int limit = int(m.roster.size());
+		for (const auto action : {Action::Reinforce,Action::Escort,Action::Take})
+		{
+			assert((Command{action,limit-1,0}.Valid(count)));
+			assert((!Command{action,limit,0}.Valid(count)));
+		}
+		assert((Command{Action::LaunchCall,0,limit-1}.Valid(count)));
+		assert((!Command{Action::LaunchCall,0,limit}.Valid(count)));
 		assert(m.buildings.size()==2*count && map.tanks.size()==count);
 		for (unsigned side=0;side<count;++side)
 		{

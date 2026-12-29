@@ -1403,3 +1403,7 @@ Verified the quick, custom-color, sandbox and paid queue exercises, the eleven-m
 Added reliable, bounded file transfer on lobby launch. The host alone can save a live match. The roster can change before the next launch without moving the saved bases or restarting the economy. The first test left the previous solo army unattended for over three minutes. Taking the fixture earlier kept the captain in first person so the round trip tests returning a possessed body.
 
 On loopback, four participants loaded tick 6,313, then eight loaded the next file at 6,564 with a new commander. The final state matched in each group after 480 ticks and the host could continue the latter match in solo. Every process used a separate temporary profile. All five existing LAN checks also passed, including two full AI conquests.
+
+## 2026-12-28 · Map-specific command bounds
+
+Running the full mission checks exposed two tests that treated the end of a four-army roster as the limit for all network commands. Check both the protocol ceiling and the selected battlefield on submission and receipt. Verify the last valid and first invalid reinforcement, possession, escort and radio targets across the entire catalog. Reinforcement and radio cases passed.

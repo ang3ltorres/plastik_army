@@ -1116,7 +1116,15 @@ static void Reinforcements(Game& game)
 	assert(hq.rally==flag && left.rally==flag && right.rally==flag);
 	game.FactoryOrder(Action::Reinforce,tanStart);
 	assert(left.rallyLeader<0 && right.rallyLeader<0);
-	assert((!Command{Action::Reinforce,int(m.roster.size()),0}.Valid()));
+	// The wire format fits eight armies. A well-formed index from a
+	// larger map is still ineligible on this field.
+	constexpr int capacity = int(maxArmies)*Mission::teamSize;
+	assert((Command{Action::Reinforce,capacity-1,0}.Valid()));
+	assert((!Command{Action::Reinforce,capacity,0}.Valid()));
+	assert((!Command{Action::Reinforce,int(m.roster.size()),0}.Valid(m.armies.size())));
+	assert(!m.CanLead(0,int(m.roster.size())));
+	game.FactoryOrder(Action::Reinforce,int(m.roster.size()));
+	assert(left.rallyLeader<0 && right.rallyLeader<0);
 
 	// A mixed workshop selection can share a ground flag without
 	// diverting trucks and bulldozers when a commander calls for backup.

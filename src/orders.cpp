@@ -4,8 +4,10 @@
 #include <bit>
 #include <cmath>
 
-bool Command::Valid() const
+bool Command::Valid(std::size_t armies) const
 {
+	if (!armies || armies>maxArmies) return false;
+	const auto rosterSize = armies*Mission::teamSize;
 	if (action<Action::Take && action!=Action::FactoryMask && selection.Count()>UnitMask::squadLimit) return false;
 	if (!std::isfinite(x) || !std::isfinite(z) || std::abs(x)>512 || std::abs(z)>512) return false;
 	switch (action)
@@ -16,12 +18,13 @@ bool Command::Valid() const
 	case Action::PrepareCall:
 	case Action::LaunchCall:
 	case Action::CancelCall:
-		return unsigned(arg)<std::size(radioPowers) && unsigned(target)<maxArmies*Mission::teamSize;
+		return unsigned(arg)<std::size(radioPowers) && unsigned(target)<rosterSize;
 	case Action::Melt: return arg>=0;
 	case Action::FocusDefense: return arg>=0 && target>=-1;
 	case Action::Plant: return unsigned(arg)<std::size(traps);
 	case Action::AutoRepair: return arg==0 || arg==1;
-	case Action::Escort: return unsigned(arg)<maxArmies*Mission::teamSize;
+	case Action::Take:
+	case Action::Escort: return unsigned(arg)<rosterSize;
 	case Action::FactoryMask: return target>=0 && (arg==0 || arg==1) && bool(selection);
 	case Action::TrainEach:
 	case Action::Train:
@@ -38,11 +41,11 @@ bool Command::Valid() const
 	case Action::QueueBuild:
 	case Action::Build: return target>=0 && target<4 && arg>=0 && arg<int(Structure::HQ);
 	case Action::Equip: return arg>=0 && arg<int(std::size(arsenal));
-	case Action::Reinforce: return target!=-1 && unsigned(arg)<maxArmies*Mission::teamSize;
+	case Action::Reinforce: return target!=-1 && unsigned(arg)<rosterSize;
 	case Action::AttackRally:
 	case Action::Rally: return target!=-1 && arg>=0 && arg<=int(Facility::HQ);
 	case Action::Signal:
-		return arg>=0 && arg<=int(FieldOrder::Hold) && unsigned(target)<maxArmies*Mission::teamSize &&
+		return arg>=0 && arg<=int(FieldOrder::Hold) && unsigned(target)<rosterSize &&
 			selection && selection.Count()<=Mission::squadLimit;
 	case Action::Input: return arg>=0 && arg<1024 && std::abs(z)<=1.5f;
 	default: return action<=Action::Shoot;
@@ -86,7 +89,7 @@ void Game::Submit(Command command)
 	}
 	if (command.action<Action::Take && command.action!=Action::FactoryMask)
 		command.selection |= Selection();
-	if (!command.Valid()) return;
+	if (!command.Valid(mission.armies.size())) return;
 	Acknowledge(command);
 	if (multiplayer.Online()) multiplayer.Submit(command);
 	else Execute(0,command);
