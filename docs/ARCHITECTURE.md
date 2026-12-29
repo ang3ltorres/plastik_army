@@ -100,6 +100,12 @@ A casualty releases possession and invalidates follow and focus orders before a 
 
 CMake stages the [six runtime folders](../README.md#launch) from `PLASTIK_ASSET_DIR`. The build has no dependency on extracted archives.
 
+### Vehicle attachments
+
+Each vehicle GLB has an `equipment` root. Its children use the model's bind space, where +Z points toward the rear. Move the empty nodes in a glTF editor to place `Nitro.L`, `Nitro.R`, `Exhaust`, `Intake` or `GunPivot`. The loader reads their translations once per model. The moving effects use the same interpolated hull as the visible mesh.
+
+`HullTop` and `HullBottom` limit a chassis vertically. The Jeep's open frame leaves a clear shot over the seat and Dumdum's collision reaches the ground. Axis-aligned `Body.*` boxes replace the single solid hull when present. Translation gives each center and positive scale gives its half-extents. `Rotor` covers the propeller sweep. Leave the static mesh nodes at identity when exporting. The separate `vehicle` root contains the skin and animation. The offline recipe is `vehicle_equipment` in `tools/rts_assets.py`.
+
 ## Yard, navigation and orders
 
 The [catalog](MAPS.md) supplies terrain settings, starting positions and map names for ten imported multiplayer fields. All scenes share four common roots. `simplegl::load_gltf_scene` retains the hierarchy, world transforms and shared meshes in one parse. `Yard` uploads them and releases the import data before creating the Jolt world.

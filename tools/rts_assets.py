@@ -159,7 +159,7 @@ class Mesh:
                 tri.reverse()
             self.parts[part][texture].extend(tri)
 
-    def save(self, path, scale=1, cutouts=False, rig=None, translucent=False, blended=(), layout=None):
+    def save(self, path, scale=1, cutouts=False, rig=None, translucent=False, blended=(), layout=None, vehicle_parts=False):
         blob = bytearray()
         doc = dict(asset={'version':'2.0'}, scene=0, scenes=[dict(nodes=list(range(len(self.parts))))],
                    nodes=[], meshes=[], accessors=[], bufferViews=[], images=[], materials=[], textures=[])
@@ -223,11 +223,58 @@ class Mesh:
             rig.write_skeleton(doc,accessor,scale)
         if layout:
             layout(doc)
+        if vehicle_parts:
+            vehicle_equipment(doc, path.stem)
         doc['buffers'] = [dict(byteLength=len(blob))]
         header = json.dumps(doc,separators=(',',':')).encode()
         header += b' '*(-len(header)%4)
         path.write_bytes(struct.pack('<4s4I',b'glTF',2,28+len(header)+len(blob),len(header),0x4e4f534a)
                          +header+struct.pack('<I4s',len(blob),b'BIN\0')+blob)
+
+
+def vehicle_equipment(doc, name):
+    """Static meshes and editable sockets share one root, separate from the skin."""
+    nodes = doc['nodes']
+    roots = doc['scenes'][0]['nodes']
+    parts = [i for i in roots if nodes[i]['name'] != 'vehicle']
+    roots[:] = [i for i in roots if i not in parts] + [len(nodes)]
+    nodes.append(dict(name='equipment', children=parts))
+
+    def marker(label, point, half=None):
+        parts.append(len(nodes))
+        node = dict(name=label, translation=list(point))
+        if half:
+            node['scale'] = list(half)
+        nodes.append(node)
+
+    # In model space +Z points aft. Keep the outlets on the fixed chassis,
+    # clear of moving wheels, blades, beds and the turret.
+    outlets = {
+        'tank': (1.31,1.26,3.98), 'jeep': (.62,.86,1.89),
+        'bulldozer': (.74,1.46,2.25), 'dumptruck': (.92,1.53,2.45),
+        'medic': (.62,1.28,2.25), 'halftrack': (.90,1.27,3.01),
+        'dumdum': (.39,1.36,1.20),
+    }
+    if name in outlets:
+        x,y,z = outlets[name]
+        marker('Nitro.L', (-x,y,z))
+        marker('Nitro.R', ( x,y,z))
+    if name == 'bulldozer':
+        marker('Exhaust', (-.17,3.46,-.32))
+    elif name == 'dumptruck':
+        marker('Intake', (-.05,4.38,-1.8))
+    elif name == 'huey':
+        marker('GunPivot', (0,.46,-2.94))
+    elif name == 'jeep':
+        marker('HullTop', (0,2,0))  # Open windscreen above the seat back.
+    elif name == 'dumdum':
+        marker('HullBottom', (0,0,0))  # Extend the hips to the boots.
+    elif name == 'plane':
+        # Leave air between wings and tail. The rotating prop uses its swept disk.
+        marker('Body.Fuselage', (0,1.523,-.003), (.54,.905,4.655))
+        marker('Body.Wing', (0,1.17,-1.32), (4.648,.16,1.2))
+        marker('Body.Tail', (0,1.51,3.954), (1.757,.144,.53))
+        marker('Rotor', (0,1.52,-4.123), (1.425,1.425,.117))
 
 
 def vehicle(mesh, path, source, action, bones, *, offset=(0,0,0), units=1, scale=1):
@@ -255,7 +302,7 @@ def vehicle(mesh, path, source, action, bones, *, offset=(0,0,0), units=1, scale
             rows = joined.parts['body'][texture]
             rows.extend((*p[:8],i,0,0,0,1,0,0,0,p[8]) for p in corners)
     joined.parts.update(mesh.parts)
-    joined.save(path,scale=scale,rig=rig)
+    joined.save(path,scale=scale,rig=rig,vehicle_parts=True)
 
 
 def export_upgrades(art, output):
@@ -410,7 +457,7 @@ def fighter(source, output):
             u = .14+span*u
             return np.cos(angle)*u-np.sin(angle)*w,np.sin(angle)*u+np.cos(angle)*w,12.38+d
         part(61,blade,'turret')
-    mesh.save(output/'plane.glb')
+    mesh.save(output/'plane.glb',vehicle_parts=True)
 
 
 def export_helicopter(heli, output):

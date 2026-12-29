@@ -130,6 +130,7 @@ target_sources(plastik_army PRIVATE
     src/armymen.cpp
     src/first_person.cpp
     src/vehicle.cpp
+    src/vehicle_model.cpp
     src/weapon.cpp
     src/effects.cpp
     src/industry.cpp

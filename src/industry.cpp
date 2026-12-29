@@ -129,12 +129,11 @@ struct WorkEffects
 	void Nitro(const Tank& unit, float phase)
 	{
 		const auto hull = unit.Hull(view.interpolation);
-		const auto half = unit.parts.half_extent;
 		const float clock = now*28+phase*17;
 		const float length = 1.8f+.09f*unit.drive.speed;
-		for (float side : {-1.f,1.f})
+		for (const auto vent : unit.parts.nitro)
 		{
-			const Vec3 vent{side*half.x*.57f,half.y*.87f,unit.parts.bounds[0].max.z-.12f};
+			const float side = std::copysign(1.f,vent.x);
 			auto start = TransformPoint(hull,vent);
 			if (!view.Seen(start)) continue;
 			const float flicker = clock+side*2;
@@ -202,7 +201,7 @@ struct WorkEffects
 
 	void Exhaust(const Tank& dozer, float phase)
 	{
-		const auto vent = TransformPoint(dozer.Hull(view.interpolation),{-.17f,3.46f,-.32f});
+		const auto vent = TransformPoint(dozer.Hull(view.interpolation),dozer.parts.exhaust);
 		const auto velocity = (dozer.patrol.position-dozer.patrol.previous)*60;
 		for (int i=0;i<5;++i)
 		{
@@ -220,7 +219,7 @@ struct WorkEffects
 		const bool loading = h.progress>0 && !h.returning && view.Seen(h.beam);
 		const bool draining = h.returning && h.progress>=Passage::suctionStart && h.progress<Passage::suctionEnd;
 		const auto hull = truck.Hull(view.interpolation);
-		const auto joint = TransformPoint(hull,{-.05f,4.38f,-1.8f});
+		const auto joint = TransformPoint(hull,truck.parts.intake);
 		Vec3 target = h.beam;
 		bool energy = truck.cargoKind==ResourceKind::Energy;
 		if (loading && h.source>0 && unsigned(h.source)<=yard.resources.size())

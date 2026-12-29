@@ -5224,6 +5224,14 @@ static void DemolitionRobot(Game& game)
 static void VehicleMotion(Game& game)
 {
 	auto& m = game.mission;
+	for (auto kind : groundVehicles)
+	{
+		const auto& rig = kind==VehicleKind::Tank ? m.map.tank : *m.map.models[unsigned(kind)-1];
+		const auto& [left,right] = rig.nitro;
+		assert(left.x<0 && right.x>0 && left.y>0 && left.z>0);
+		assert(left.z==right.z && left.y==right.y && left.x==-right.x);
+		assert(left.z<=rig.chassis.max.z+.1f && left.z>=rig.chassis.max.z-.25f);
+	}
 	const auto breakApart = [&](const Tank& v) {
 		const auto live = v.PartTransforms(1);
 		m.map.Wreck(v);
@@ -5316,6 +5324,7 @@ static void VehicleMotion(Game& game)
 	// keep turning between them, including when its angle wraps.
 	const auto runway = pad+Vec3{17,6,0};
 	auto& plane = *m.Deploy(0,{VehicleKind::Plane},runway,runway)->tank;
+	assert(plane.parts.bodyParts.size()==3);
 	auto previous = plane.PartTransforms(1)[1];
 	for (int tick=0;tick<30;++tick)
 	{

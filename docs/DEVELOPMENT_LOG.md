@@ -1737,3 +1737,9 @@ On King of the Hill the terrain originally ended inside the white trim and a dow
 A changed route exposed a flaw in the western flanking test. The column chose a safe entry then took a shortcut through the defended center. It now uses the entry until the majority reaches the outskirts. The recoil check parks the tank on the ramp and the other vehicles clear of the drop.
 
 All 213 muted GCC missions passed. Five LAN exercises and LAN-to-solo save transfer passed, including a remote driver using analog steering and nitro.
+
+## 2026-12-29 — Vehicle GLB equipment
+
+Grouped static parts and attachment points in the nine vehicle models. Booster outlets, the dozer exhaust, truck intake, helicopter gun mount, Jeep and Dumdum height limits, and the fighter's three hull boxes and prop sweep now live in the GLBs. The static scene loader reads them together. The conversion retained each binary mesh, texture and animation buffer byte for byte. No new runtime files or engine dependencies.
+
+Compared the loaded bounds for all nine vehicles to the original dimensions at millimeter precision. All eleven focused vehicle checks passed, including shooting between the tail and wing, and the muted Jeep chase view shows both jets leaving the rear bumper.

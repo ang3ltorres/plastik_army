@@ -93,42 +93,18 @@ Map::Map(simplegl::Renderer3D& renderer, const AssetPaths& assets, Battlefield l
 	}
 	LoadSupport(renderer,assets.models);
 	LoadKits(renderer);
-	auto& jeep = models[0].emplace(renderer,(assets.models+"jeep.glb").c_str(),VehicleKind::Jeep);
-	const auto helicopter = assets.models+"huey.glb";
-	auto& huey = models[1].emplace(renderer,helicopter.c_str(),VehicleKind::Huey);
-	auto gun = simplegl::load_gltf(helicopter.c_str(),{.load_normals=true,.load_textures=true,.root_node="gun"});
-	huey.chinGun = CreateTeamMesh(renderer,gun);
-	// The original turret and cannon nodes are the two rotors. Keep
-	// their bounds for collision and use the nose socket for aiming.
-	huey.turret_pivot = {0,.46f,-2.94f};
-	huey.cannon_rest = simplegl::translation(huey.turret_pivot);
-	huey.cannon_pivot = {};
-	huey.muzzle = {0,0,gun.bounds.min.z};
-	auto& plane = models[2].emplace(renderer,(assets.models+"plane.glb").c_str(),VehicleKind::Plane);
-	// The blade pointing along +X gives the full swept radius. A static
-	// bounding box around the three blades would be offset from the hub.
-	plane.turret_center.x = 0;
-	plane.turret_half_extent.x = plane.turret_half_extent.y = plane.bounds[1].max.x;
-	models[3].emplace(renderer,(assets.models+"bulldozer.glb").c_str(),VehicleKind::Bulldozer);
-	models[4].emplace(renderer,(assets.models+"dumptruck.glb").c_str(),VehicleKind::Truck);
-	models[5].emplace(renderer,(assets.models+"medic.glb").c_str(),VehicleKind::Medic);
-	models[6].emplace(renderer,(assets.models+"halftrack.glb").c_str(),VehicleKind::Halftrack);
-	auto& robot = models[7].emplace(renderer,(assets.models+"dumdum.glb").c_str(),VehicleKind::Dumdum);
+	// The tank is shared with the preloaded base model. All other vehicle
+	// GLBs supply their own optional equipment and collision markers.
+	constexpr const char* vehicles[]{"jeep","huey","plane","bulldozer","dumptruck","medic","halftrack","dumdum"};
+	static_assert(std::size(vehicles)+1==std::size(fleet));
+	for (unsigned i=0;i<std::size(vehicles);++i)
+		models[i].emplace(renderer,(assets.models+vehicles[i]+".glb").c_str(),VehicleKind(i+1));
 	for (auto kind : groundVehicles)
 	{
 		const auto& model = kind==VehicleKind::Tank ? tank : *models[unsigned(kind)-1];
 		turningRadius[unsigned(kind)] = model.TurnRadius();
 		halfWidth[unsigned(kind)] = std::max(-model.chassis.min.x,model.chassis.max.x);
 	}
-	// Its hull begins at the hips. Include the boots in the collision volume.
-	const float leg = robot.bounds[0].min.y*.5f;
-	robot.hull_center.y -= leg;
-	robot.half_extent.y += leg;
-	// The open windshield frame isn't a solid roof. End the hull box at
-	// the seat back so depressed shots can pass over the hood.
-	const float trim = (jeep.hull_center.y+jeep.half_extent.y-2.f)*.5f;
-	jeep.hull_center.y -= trim;
-	jeep.half_extent.y -= trim;
 	const auto load = [&](Structure type, const char* file) {
 		structures[unsigned(type)].Load(renderer,assets.models+file,type);
 	};

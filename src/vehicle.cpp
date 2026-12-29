@@ -4,127 +4,13 @@
 
 #include <cmath>
 #include <algorithm>
-#include <numeric>
 #include <numbers>
-#include <stdexcept>
 
 static constexpr float full_turn = 2.0f * std::numbers::pi_v<float>;
 
 Vehicle::Vehicle(simplegl::Vec3 position, float speed, float turn_speed) :
 	patrol(position, speed, turn_speed)
 {
-}
-
-void TankModel::LoadRig(simplegl::Renderer3D& renderer, const char* path, VehicleKind kind)
-{
-	auto rig = simplegl::load_animated_gltf(path,true,"vehicle");
-	const auto expected = kind==VehicleKind::Dumdum ? Palette{}.size() : bounds.size();
-	const auto* action = kind==VehicleKind::Huey ? "default" :
-		kind==VehicleKind::Tank || kind==VehicleKind::Halftrack ? "fire" : "move";
-	if (rig.clips.size()!=1 || rig.joints.size()!=expected || rig.clips.front().name!=action)
-		throw std::runtime_error(std::string("Unexpected vehicle rig in ")+path);
-	motion = std::move(rig.clips.front());
-	base = CreateTeamMesh(renderer,rig.mesh);
-	// Keep the existing physical partitions. The extra robot joints belong
-	// to its body, so swinging arms do not need individual Jolt objects.
-	for (auto& box : bounds) box = {rig.mesh.bounds.max,rig.mesh.bounds.min};
-	for (unsigned i=0;i<rig.mesh.vertices.size();++i)
-	{
-		const unsigned joint = rig.mesh.skin[i].joints[0];
-		auto& [a,b] = bounds[joint<3 ? joint : 0];
-		const auto p = rig.mesh.vertices[i].position;
-		a = {std::min(p.x,a.x),std::min(p.y,a.y),std::min(p.z,a.z)};
-		b = {std::max(p.x,b.x),std::max(p.y,b.y),std::max(p.z,b.z)};
-	}
-	for (const auto& box : bounds)
-		if (box.min.x>box.max.x) throw std::runtime_error(std::string("Missing vehicle section in ")+path);
-}
-
-TankModel::TankModel(simplegl::Renderer3D& renderer, const char* path, VehicleKind kind)
-{
-	if (kind!=VehicleKind::Plane) LoadRig(renderer,path,kind);
-	else
-	{
-		// The fighter is reconstructed from static wreckage.
-		constexpr auto paint = Paint::GreenCanvas;
-		auto data = simplegl::load_gltf(path,{.load_normals=true,.load_textures=true,.root_node="base"});
-		base = CreateTeamMesh(renderer,data,paint);
-		auto ring = simplegl::load_gltf(path,{.load_normals=true,.load_textures=true,.root_node="turret"});
-		auto gun = simplegl::load_gltf(path,{.load_normals=true,.load_textures=true,.root_node="cannon"});
-		bounds = {data.bounds,ring.bounds,gun.bounds};
-		turret = CreateTeamMesh(renderer,ring,paint);
-		cannon = CreateTeamMesh(renderer,gun,paint);
-	}
-	if (kind!=VehicleKind::Plane && kind!=VehicleKind::Huey && kind!=VehicleKind::Dumdum)
-	{
-		const bool belt = kind==VehicleKind::Tank || kind==VehicleKind::Bulldozer;
-		auto gear = simplegl::load_gltf(path,{.load_normals=true,.load_textures=true,.root_node=belt ? "tracks" : "wheels"});
-		if (belt) tracks = CreateTeamMesh(renderer,gear);
-		else
-		{
-			// Both axles share one draw and one set of materials. Classify
-			// the four disconnected tyres once in the model's bind space.
-			std::array<simplegl::Bounds3D,4> tires;
-			for (auto& tire : tires) tire = {gear.bounds.max,gear.bounds.min};
-			gear.skin.reserve(gear.vertices.size());
-			for (auto& vertex : gear.vertices)
-			{
-				auto p = vertex.position;
-				const auto joint = std::uint8_t((p.x>0 ? 1 : 0) + (p.z>0 ? 2 : 0));
-				auto& [a,b] = tires[joint];
-				a = {std::min(p.x,a.x),std::min(p.y,a.y),std::min(p.z,a.z)};
-				b = {std::max(p.x,b.x),std::max(p.y,b.y),std::max(p.z,b.z)};
-				gear.skin.push_back({{joint},{1}});
-			}
-			for (unsigned i=0;i<hub.size();++i)
-				hub[i] = (tires[i].min+tires[i].max)*.5f;
-			wheelRadius = (tires[0].max.y-tires[0].min.y)*.5f;
-			wheels = CreateTeamMesh(renderer,gear);
-			if (kind==VehicleKind::Halftrack)
-			{
-				auto belts = simplegl::load_gltf(path,{.load_normals=true,.load_textures=true,.root_node="tracks"});
-				tracks = CreateTeamMesh(renderer,belts);
-			}
-			if (kind==VehicleKind::Truck)
-				load = renderer.create_mesh(simplegl::load_gltf(path,{.load_normals=true,.load_textures=true,.root_node="cargo"}));
-		}
-		auto& [a,b] = bounds[0];
-		const auto [p,q] = gear.bounds;
-		a = {std::min(p.x,a.x),std::min(p.y,a.y),std::min(p.z,a.z)};
-		b = {std::max(q.x,b.x),std::max(q.y,b.y),std::max(q.z,b.z)};
-	}
-	// A rotating gun may overhang a wall. Include fixed equipment such as
-	// the bulldozer blade and the truck bed in the driving footprint.
-	chassis = bounds[0];
-	if (kind==VehicleKind::Bulldozer || kind==VehicleKind::Truck || kind==VehicleKind::Medic)
-		for (const auto& part : bounds)
-		{
-			chassis.min.x = std::min(chassis.min.x,part.min.x);
-			chassis.max.x = std::max(chassis.max.x,part.max.x);
-			chassis.min.z = std::min(chassis.min.z,part.min.z);
-			chassis.max.z = std::max(chassis.max.z,part.max.z);
-		}
-	half_extent = (bounds[0].max - bounds[0].min) * (scale * 0.5f);
-	hull_center = (bounds[0].min + bounds[0].max) * (scale * 0.5f);
-	// The rendered hull turns 180 degrees to face patrol forward.
-	hull_center.x = -hull_center.x;
-	hull_center.z = -hull_center.z;
-
-	// All sections now share the hull's bind space.
-	const auto& ring = bounds[1];
-	turret_pivot = {std::midpoint(ring.min.x, ring.max.x), ring.min.y, std::midpoint(ring.min.z, ring.max.z)};
-	turret_half_extent = (ring.max - ring.min) * (scale * 0.5f);
-	turret_center = {-turret_pivot.x * scale, turret_pivot.y * scale + turret_half_extent.y, -turret_pivot.z * scale};
-	const auto& barrel = bounds[2];
-	cannon_pivot = {std::midpoint(barrel.min.x, barrel.max.x), std::midpoint(barrel.min.y, barrel.max.y),
-		barrel.max.z};
-	muzzle = {cannon_pivot.x, cannon_pivot.y, barrel.min.z};
-}
-
-float TankModel::TurnRadius() const
-{
-	// The pivot can be off-center. Use the farthest corner at any heading.
-	return sim::hypot(std::max(-chassis.min.x,chassis.max.x),std::max(-chassis.min.z,chassis.max.z));
 }
 
 Tank::Tank(simplegl::PhysicsWorld& world, const simplegl::HeightField& field, const TankModel& model, simplegl::Vec3 position, VehicleKind type) :

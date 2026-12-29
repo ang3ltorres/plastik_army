@@ -48,11 +48,15 @@ struct TankModel
 	using Palette = std::array<simplegl::Mat4,6>;
 	simplegl::AnimationClip motion;
 	void LoadRig(simplegl::Renderer3D& renderer, const char* path, VehicleKind kind);
+	void LoadWheels(simplegl::Renderer3D& renderer, simplegl::MeshData& gear);
 	static constexpr float scale = 1.0f;
 	simplegl::Vec3 hull_center;
 	simplegl::Vec3 half_extent;
 	simplegl::Vec3 turret_center;
 	simplegl::Vec3 turret_half_extent;
+	std::vector<simplegl::ColliderBox> bodyParts;
+	std::array<simplegl::Vec3,2> nitro{};
+	simplegl::Vec3 exhaust{}, intake{};
 	simplegl::Mesh3D base;
 	simplegl::Mesh3D turret;
 	simplegl::Mesh3D cannon, chinGun, wheels, tracks, load;
