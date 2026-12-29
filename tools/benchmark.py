@@ -4,7 +4,8 @@ from pathlib import Path
 import subprocess
 from check_mission import build, link
 
-scenes = ("base", "close", "fp", "full", "zoom", "orders", "redirect", "combat", "melee", "loss", "fleet",
+scenes = ("base", "close", "fp", "truck", "factory", "tools", "squads", "debug", "pause",
+          "full", "zoom", "orders", "redirect", "combat", "melee", "loss", "fleet",
           "workers", "walls", "fort", "blueprint", "bursts", "battle")
 
 

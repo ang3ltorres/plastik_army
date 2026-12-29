@@ -142,13 +142,25 @@ static void Populate(Game& game, std::string_view scene)
 		}
 		return;
 	}
-	if (scene=="base" || scene=="close" || scene=="fp")
+	if (scene=="base" || scene=="close" || scene=="fp" || scene=="factory" ||
+		scene=="tools" || scene=="debug" || scene=="truck" || scene=="squads" || scene=="pause")
 	{
 		game.strategy.center = game.map.Home(0)+Front(game.map.Facing(0,0))*8;
 		if (scene=="close") game.strategy.targetZoom = game.strategy.zoom = 70;
-		if (scene=="fp")
+		if (scene=="factory") game.SelectProducers(Facility::HQ,false);
+		if (scene=="tools")
 		{
-			game.Execute(0,{Action::Take,0});
+			const auto at = game.map.yard.Surface(game.strategy.center);
+			if (!mission.Deploy(0,{VehicleKind::Bulldozer},at,at))
+				throw std::runtime_error("benchmark builder deployment failed");
+			game.SelectGroup(7);
+		}
+		if (scene=="squads") game.touch.squads = true;
+		if (scene=="debug") mission.debugMode = game.debug.open = true;
+		if (scene=="pause") game.pauseOpen = true;
+		if (scene=="fp" || scene=="truck")
+		{
+			game.Execute(0,{Action::Take,scene=="truck" ? 3 : 0});
 			game.flight.progress = 1;
 		}
 		return;
