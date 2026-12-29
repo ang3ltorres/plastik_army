@@ -138,6 +138,7 @@ Set `PLASTIK_BUILD_DIR` to another configured and built directory to test it. Ru
 | teams | Switch teams during possession, hand all four to the AI, lose an HQ, rejoin and verify host and guest restrictions |
 | boarding | Approach an empty jeep from ten cells with an AI commander active. Check distance, rank, control, occupancy, allegiance, remote vehicles and aircraft |
 | clinic | Check infantry health and vehicle armor on ticks 179, 180, 359 and 360 |
+| lanmotion | Drive a second-seat soldier with pairs of confirmed ticks at 30 Hz. Change frame rates from 120 to 30 to 60 to 120 Hz. Check walking speed, the last confirmed pose during a stall, recovery and the catch-up cap. |
 | speed | All seven F6 speeds over 60 input frames each, pausing between ticks, shortcut limits, possession, HUD rendering, normal mode and the host and join restrictions |
 | crew, shop, manual, sights, defenses, arsenal | Deployment, boarding, sight alignment, automatic and manual defenses, weapons and flight |
 | savequeue | Train a bulldozer, save as work shifts from barracks to tower, reload and compare the finished tower, completion time, resource totals and mission checksum |
@@ -296,6 +297,8 @@ xvfb-run -a sh -ec '
 For a seed-dependent failure, repeat a single check with e.g. `xvfb-run -a ./build/mission_check blindraid 2 123 --map hose`. The first number is the difficulty from 0 to 4. For `sight`, `intel`, `blindraid` and `fogdraw`, an explicit seed also shuffles team starts. With no seed these tests use the canonical layout. A hidden HQ changing from full health to 1 HP should have no effect until Green discovers it. Healing the HQ in fog should preserve the stale decision until the next visit. In `fogdraw`, an overhead close-up of an uncharted base must submit zero yard triangles and match the reference rendering exactly.
 
 ## LAN
+
+For fullscreen movement, put the guest and host on one army. Leave the host in command, hold W on the guest across F11, strafe and switch back. Check for repeated poses and sudden double steps, including with different display refresh rates. Run `SDL_VIDEO_DRIVER=x11 xvfb-run -a python3 tools/check_mission.py lanmotion` for a repeatable synthetic timing test.
 
 Launch two copies with `./build/plastik_army --mute` using matching builds and assets. Open Multiplayer on both. Use Left/Right or the port buttons to select the same free UDP port on both copies. The default is 24680.
 

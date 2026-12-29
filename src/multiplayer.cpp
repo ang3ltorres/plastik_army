@@ -215,7 +215,13 @@ void Multiplayer::Poll(GameSession& session, const Mission* mission)
 
 void Multiplayer::Publish(const GameSession& session, unsigned cursorTick)
 {
-	if (!transport || Client()) return;
+	if (!transport) return;
+	if (Client())
+	{
+		// Send this frame's controls before rendering and waiting for vsync.
+		transport->flush();
+		return;
+	}
 	for (unsigned i=0;i<peers.size();++i)
 	{
 		auto& peer = peers[i];

@@ -338,6 +338,8 @@ A matching seed rebuilds the map, then `Game::Restore` replays actions and the f
 
 ## LAN
 
+The client paces committed ticks using local elapsed time. It interpolates the scene between the last two physics poses and freezes at the newest confirmed pose if the network stalls. A small backlog drains at up to 5% above real time. A backlog exceeding five ticks after the current frame triggers quicker catch-up, still capped at 120 steps per frame. Mouse look stays local. Clients flush control packets before drawing to avoid waiting for another frame.
+
 The host accepts up to seven guests over simplegl’s ENet transport while the lobby is open. A reliable Welcome assigns the seat and seed. A validated 124-byte lobby message carries `MatchSetup`, map, default difficulty, occupancy and launch. The final message freezes the roster before either side loads a world. The host refuses new peers during loading and play. Initial clients send Ready after loading. Tick zero waits up to 15 seconds. Existing clients can catch up from the reliable stream. Once queued for every recipient, consumed records can be discarded.
 
 Army IDs remain 0–3. The renderer installs the four chosen swatches once per world. `Mission::Skill` resolves the per-army difficulty. `PlayerRole` derives command rights from the preferred seat and current participants. `Game::Submit` and `Game::Execute` both enforce them. A Participants record applies disconnects on a common tick and releases abandoned bodies before any promotion. The host still owns the session if another player commands its army.

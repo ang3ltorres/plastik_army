@@ -952,6 +952,56 @@ static void debugBuildings(Game& game)
 	std::puts("Free construction, rotation, upgraded sites, walls and offline restrictions passed");
 }
 
+// Drive a real second-seat soldier from a scripted host clock. Keeping
+// delivery independent of the display reproduces packet bursts reliably.
+static void soldierMotion(GameSession& session)
+{
+	auto& lan = session.multiplayer;
+	lan.mode = Multiplayer::Mode::Join;
+	lan.connected = 3;
+	session.slot = 1;
+	session.setup.teams[1] = 0;
+	Game game(session);
+	auto& m = game.mission;
+	m.phase = Mission::Phase::Live;
+	assert(m.PlayerRole(m.localSlot)==Role::Soldier && !m.Strategic());
+	lan.history.push_back({0,1,{Action::Input,Player::ForwardKey,-1,{},0,0}});
+	const auto feet = [&] { return game.Camera(float(game.accumulated*60)).feet; };
+
+	// Host delivers pairs at 30 Hz. Switch from high refresh to a slower
+	// fullscreen frame rate and back without ever stepping past the host.
+	for (const int hz : {120,30,60,120})
+	{
+		for (int frame=0;frame<hz;++frame)
+		{
+			if (frame%(hz/30)==0) lan.through += 2;
+			const auto before = feet();
+			game.AdvanceSimulation(1./hz);
+			assert(unsigned(m.ticks)<=lan.through && game.accumulated>=0 && game.accumulated<=1./60);
+			if (m.ticks<10) continue;
+			const float speed = (before.z-feet().z)*float(hz);
+			assert(speed>2.2f && speed<2.6f);
+		}
+	}
+	// If packets stop, freeze at the last confirmed pose. Resume from
+	// there without integrating the paused wall time as extra movement.
+	game.AdvanceSimulation(.1);
+	assert(unsigned(m.ticks)==lan.through);
+	const auto last = feet();
+	for (int i=0;i<20;++i) game.AdvanceSimulation(.1);
+	assert(feet()==last);
+	lan.through += 2;
+	game.AdvanceSimulation(1./120);
+	assert(last.z-feet().z>.018f && last.z-feet().z<.022f);
+	lan.through += 150;
+	const int previous = m.ticks;
+	game.AdvanceSimulation(.1);
+	assert(m.ticks==previous+120);
+	game.AdvanceSimulation(1./60);
+	assert(unsigned(m.ticks)<=lan.through && lan.through-unsigned(m.ticks)<=2);
+	std::puts("LAN soldier camera, burst pacing, stalls and bounded catch-up passed");
+}
+
 static void speedControls(Game& game)
 {
 	const auto key = [&](SDL_Scancode code) {
@@ -2282,6 +2332,7 @@ int main(int argc, char** argv)
 	const bool visionSeed = argc>=4 && (scenario=="sight" || scenario=="intel" ||
 		scenario=="blindraid" || scenario=="fogdraw");
 	session.multiplayer.seed = scenario=="battle" || scenario=="starts" || scenario=="range" || visionSeed ? seed : 6;
+	if (scenario=="lanmotion") { soldierMotion(session); return 0; }
 	Game game(session);
 	assert(!game.music && !game.battlefield.enabled && game.impacts[0].clear.empty());
 	auto& m = game.mission;

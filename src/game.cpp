@@ -198,14 +198,26 @@ void Game::AdvanceSimulation(double elapsed)
 	// still get serviced when a loading client falls behind.
 	accumulated += elapsed*GameSpeed();
 	const bool client = multiplayer.Client();
-	for (int steps=0;steps<120 && !mission.Finished();++steps)
+	if (client)
 	{
-		if (client ? unsigned(mission.ticks)>=multiplayer.through : accumulated<physics_step) break;
+		// Pace movement by local frame time. The host sets the last safe
+		// tick. Keep up to one extra step of interpolation so a stalled
+		// connection stops exactly at the last confirmed pose.
+		const double available = (double(multiplayer.through)-mission.ticks)*physics_step;
+		accumulated = std::min(accumulated,available+physics_step);
+		// Let ordinary packet jitter settle into a small cushion. Trim a
+		// longer queue gradually, or catch up promptly after a long stall.
+		const double excess = available-accumulated-physics_step;
+		if (excess>0)
+			accumulated += excess>4*physics_step ? excess : std::min(excess,elapsed*.05);
+	}
+	for (int steps=0;steps<120 && accumulated>=physics_step && !mission.Finished();++steps)
+	{
+		if (client && unsigned(mission.ticks)>=multiplayer.through) break;
 		multiplayer.Step(*this);
 		MissionStep(float(physics_step));
-		if (!client) accumulated -= physics_step;
+		accumulated -= physics_step;
 	}
-	if (client) accumulated = physics_step;
 }
 
 void Game::ReadInput(bool focused)
