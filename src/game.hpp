@@ -55,7 +55,8 @@ struct GameSession
 	void ResetLobby(bool rematch = false);
 	void Show(Page next);
 	bool Choose();
-	bool PollEvent(SDL_Event& event);
+	bool menuFingerPending{};
+	bool PollEvent(SDL_Event& event, bool inWorld = false);
 	bool MenuFrame();
 	bool MenuEvent(const SDL_Event& event);
 	void DrawMenu(std::optional<unsigned> loaded = {});

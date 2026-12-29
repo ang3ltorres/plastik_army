@@ -38,7 +38,7 @@ bool GameSession::MenuEvent(const SDL_Event& event)
 	}
 	if (event.type==SDL_EVENT_KEY_DOWN && !event.key.repeat)
 	{
-		const auto code = event.key.scancode==SDL_SCANCODE_AC_BACK ? SDL_SCANCODE_ESCAPE : event.key.scancode;
+		const auto code = event.key.scancode;
 		if (mapPicker>=0 && code!=SDL_SCANCODE_F11)
 		{
 			constexpr int count = int(std::size(battlefields));

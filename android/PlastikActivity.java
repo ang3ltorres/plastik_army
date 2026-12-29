@@ -7,15 +7,15 @@ import android.window.OnBackInvokedDispatcher;
 import org.libsdl.app.SDLActivity;
 
 public final class PlastikActivity extends SDLActivity {
-    // On recent Android versions system back gestures bypass SDL's key handler.
-    // Send the same Escape that closes a desktop dialog or pauses a match.
+    // Gestures may bypass SDL. A physical Back key can also reach both
+    // paths. Use the same key so SDL treats the second down as a repeat.
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                 OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> {
-                    onNativeKeyDown(KeyEvent.KEYCODE_ESCAPE);
-                    onNativeKeyUp(KeyEvent.KEYCODE_ESCAPE);
+                    onNativeKeyDown(KeyEvent.KEYCODE_BACK);
+                    onNativeKeyUp(KeyEvent.KEYCODE_BACK);
                 });
         }
     }

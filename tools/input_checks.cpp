@@ -37,8 +37,38 @@ struct Fingers
 	}
 };
 
+// SDL puts the menu click and its underlying finger in the same queue.
+// Start or Resume can enter play after reading just the first event.
+static void CheckMenuHandoff(GameSession& session)
+{
+	SDL_Event event{};
+	while (session.PollEvent(event)) {}
+	SDL_Event click{}, finger{}, key{};
+	click.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
+	click.button.which = SDL_TOUCH_MOUSEID;
+	click.button.button = SDL_BUTTON_LEFT;
+	finger.type = SDL_EVENT_FINGER_DOWN;
+	finger.tfinger.fingerID = 1;
+	key.type = SDL_EVENT_KEY_DOWN;
+	key.key.scancode = SDL_SCANCODE_AC_BACK;
+	assert(SDL_PushEvent(&click) && SDL_PushEvent(&finger));
+	finger.tfinger.fingerID = 2;
+	assert(SDL_PushEvent(&finger) && SDL_PushEvent(&key));
+
+	assert(session.PollEvent(event) && event.type==SDL_EVENT_MOUSE_BUTTON_DOWN);
+	assert(session.PollEvent(event,true) && event.type==SDL_EVENT_FINGER_DOWN && event.tfinger.fingerID==2);
+	assert(session.PollEvent(event,true) && event.type==SDL_EVENT_KEY_DOWN && event.key.scancode==SDL_SCANCODE_ESCAPE);
+
+	// A press that starts during play must reach the multi-touch handler.
+	while (session.PollEvent(event,true)) {}
+	assert(SDL_PushEvent(&click) && SDL_PushEvent(&finger));
+	assert(session.PollEvent(event,true) && event.type==SDL_EVENT_MOUSE_BUTTON_DOWN);
+	assert(session.PollEvent(event,true) && event.type==SDL_EVENT_FINGER_DOWN);
+}
+
 void CheckTouch(Game& game)
 {
+	CheckMenuHandoff(game.session);
 	auto& m = game.mission;
 	auto& soldier = m.roster[1];
 	const auto post = game.map.yard.Surface({-32,0,73});

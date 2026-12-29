@@ -12,6 +12,7 @@
 #include <cstdio>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 static constexpr double physics_step = 1.0 / simplegl::PhysicsWorld::ticks_per_second;
 
@@ -103,21 +104,35 @@ void Game::Look(float dx, float dy)
 	lookPitch = std::clamp(lookPitch-dy*speed,low,high);
 }
 
-bool GameSession::PollEvent(SDL_Event& event)
+bool GameSession::PollEvent(SDL_Event& event, bool inWorld)
 {
-	if (!renderer.poll_event(event)) return false;
-	if (event.type==SDL_EVENT_WINDOW_RESTORED || event.type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED)
-		presentAgain = true;
-	return true;
+	while (renderer.poll_event(event))
+	{
+		// SDL queues the first finger's synthetic mouse down before the
+		// real touch. Start and Resume can switch screens between them.
+		// A tap handled by the menu must never press the HUD underneath.
+		if (event.type==SDL_EVENT_MOUSE_BUTTON_DOWN && event.button.which==SDL_TOUCH_MOUSEID)
+			menuFingerPending = !inWorld;
+		if (event.type==SDL_EVENT_FINGER_DOWN && std::exchange(menuFingerPending,false))
+			continue;
+		if (event.type==SDL_EVENT_WINDOW_FOCUS_LOST || event.type==SDL_EVENT_FINGER_CANCELED ||
+			(event.type==SDL_EVENT_MOUSE_BUTTON_UP && event.button.which==SDL_TOUCH_MOUSEID))
+			menuFingerPending = false;
+
+		if (event.type==SDL_EVENT_KEY_DOWN && event.key.scancode==SDL_SCANCODE_AC_BACK)
+			event.key.scancode = SDL_SCANCODE_ESCAPE;
+		if (event.type==SDL_EVENT_WINDOW_RESTORED || event.type==SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED)
+			presentAgain = true;
+		return true;
+	}
+	return false;
 }
 
 bool Game::PollEvents()
 {
 	SDL_Event event;
-	while (session.PollEvent(event))
+	while (session.PollEvent(event,!pauseOpen && !mission.Finished()))
 	{
-		if (event.type==SDL_EVENT_KEY_DOWN && event.key.scancode==SDL_SCANCODE_AC_BACK)
-			event.key.scancode = SDL_SCANCODE_ESCAPE;
 		if (Replaying() && event.type!=SDL_EVENT_QUIT && event.type!=SDL_EVENT_WINDOW_CLOSE_REQUESTED &&
 			!(event.type==SDL_EVENT_KEY_DOWN && event.key.scancode==SDL_SCANCODE_ESCAPE)) continue;
 		if (event.type==SDL_EVENT_WINDOW_FOCUS_LOST) touch = {};
