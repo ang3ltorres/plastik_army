@@ -135,6 +135,7 @@ set(models
     ordnance.glb mine.glb gluemine.glb tackmine.glb salvage.glb)
 list(TRANSFORM models PREPEND "models/")
 set(game_assets ${models}
+    menu/if_background1.tga menu/if_interface_shell.tga menu/if_interfacealpha_shell.tga
     maps/hill.glb maps/hose.glb maps/hill.txt maps/hose.txt maps/range.txt
     fonts/army_rust.ttf fonts/comic.ttf
     music/attack.flac sound/sfx_gunshot.wav sound/sfx_019.wav)
