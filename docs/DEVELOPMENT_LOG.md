@@ -1681,3 +1681,23 @@ Built Linux, WebAssembly and both signed Android ABIs. Five loopback LAN
 exercises, save transfer, the browser map suite and a browser host and
 guest passed. The Android package passed signature and alignment checks.
 This balance pass did not use a physical device.
+
+## 2026-12-29 — Tank shell range and drop
+
+Player-fired tank shells detonate on contact or after 100 m of travel
+at muzzle speed. The 80 m/s launch and 9.81 m/s² gravity produce 7.66 m
+of drop in 1.25 seconds for a level shot in clear air. The guard tower
+retains its independent 320 m manual range. AI gunners compensate for
+drop, normally acquire at 56 m and can return reported fire at 100 m.
+Their stray shells keep falling until contact or the yard boundary.
+
+The optic, chase dot and field marks follow the arc without revealing
+hidden hits. Rendered pixel checks found the dot at the projected
+contact in two optic directions and at 12 and 74 m in chase view.
+Moved the Hill and Hose counterfire fixtures within the new reach.
+Both demonstrated a hit on the HQ and return fire damaging the tank.
+
+All 27 targeted mission runs, five LAN loopback exercises, save transfer
+and browser tests passed. Rebuilt Linux, WebAssembly and signed Android
+arm64-v8a and x86_64. Verified APK signing and alignment without deploying
+to a phone. LAN peers need matching protocol 0x434e5167.

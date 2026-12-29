@@ -1144,19 +1144,19 @@ static void HullDown(Game& game)
 	m.participants = 13;
 	m.ticks = 44*60;
 	const auto hill = game.session.level==Battlefield::Hill;
-	const auto launch = m.Ground(hill ? Vec3{32,0,-6} : Vec3{28,0,-34},true);
+	const auto hq = m.armies[1].Headquarters().building;
+	const auto target = m.buildings[hq].point+Vec3{0,2.3f,0};
+	const auto launch = m.Ground(hill ? Vec3{10,0,-46} : Vec3{62,0,-62},true);
 	auto& crew = PaidUnit(m,0,{VehicleKind::Tank},launch);
 	game.ToggleControl(int(&crew-m.roster.data()));
 	auto& player = m.Local();
 	auto& tank = *crew.tank;
 	assert(game.vehicle==&tank);
-	const auto hq = m.armies[1].Headquarters().building;
-	const auto target = m.buildings[hq].point+Vec3{0,2.3f,0};
-	assert(GroundDistance(launch,target)>130);
+	assert(GroundDistance(launch,target)>90 && GroundDistance(launch,target)<Shot::shellRange);
 	// A forward picket buys enough time for a rocket to fly back. The
 	// attacker still starts well beyond the patrol's sight on either map.
 	auto& picket = m.roster[Mission::teamSize+1];
-	const auto post = m.Ground(launch+(target-launch)*(95.f/GroundDistance(launch,target)));
+	const auto post = m.Ground(launch+(target-launch)*(74.f/GroundDistance(launch,target)));
 	picket.Actor().character.respawn(post);
 	picket.order = {post};
 	m.UpdateVision();
@@ -1167,7 +1167,8 @@ static void HullDown(Game& game)
 	{
 		const auto d = target-tank.Shell().origin;
 		player.yaw = std::atan2(d.x,-d.z);
-		player.pitch = std::atan2(d.y,std::hypot(d.x,d.z))-.0008f;
+		const float time = std::hypot(d.x,d.z)/Shot::cannon.speed;
+		player.pitch = std::atan2(d.y+.5f*Shot::cannon.gravity*time*time,std::hypot(d.x,d.z));
 		player.buttons = Player::Aim;
 		if (i>12) player.buttons |= Player::Fire;
 		game.MissionStep(1.f/60);

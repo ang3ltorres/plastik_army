@@ -600,18 +600,23 @@ static void vehicleSights(Game& game)
 			const auto shot = rig.AimCannon(yaw,altitude ? -.32f : .04f,true,false);
 			const auto view = game.Camera(1);
 			assert(shot && view.eye==shot->origin && view.direction==shot->direction);
-			game.Draw();
 
 			// A real contact beyond our own hull must project onto the dot.
 			const auto target = view.eye+view.direction*8.f;
 			const auto box = game.map.physics.add_kinematic_box(target,{.45f,.45f,.45f});
+			m.UpdateVision();
+			const auto predicted = game.VehicleRay().AimPoint(m);
+			game.Draw();
 			ShotEffects test;
 			test.Add(*shot);
 			for (int i=0;i<16 && test.impacts.empty();++i) test.Update(m,1.f/60);
 			assert(test.impacts.size()==1);
 			const auto delta = test.impacts[0].position-view.eye;
 			const auto offset = simplegl::cross(delta,view.direction);
-			assert(simplegl::dot(offset,offset)<.00001f && simplegl::dot(delta,view.direction)>7);
+			const auto error = test.impacts[0].position-predicted;
+			assert(simplegl::dot(error,error)<.000025f && simplegl::dot(delta,view.direction)>7);
+			if (kind==VehicleKind::Tank) assert(simplegl::dot(offset,offset)>.001f);
+			else assert(simplegl::dot(offset,offset)<.00001f);
 			game.map.physics.remove_kinematic_box(box);
 		}
 		m.Local().buttons = 0;
@@ -657,10 +662,12 @@ static void vehicleSights(Game& game)
 		{
 			rig.cooldown = 0;
 			game.lookYaw = 1.5707963f;
-			game.lookPitch = altitude ? -std::atan(altitude/74.f) : -.01f;
+			game.lookPitch = kind==VehicleKind::Tank ? .07f : altitude ? -std::atan(altitude/74.f) : -.01f;
 			const auto shot = rig.AimCannon(1.5707963f,game.lookPitch,true,false);
 			assert(shot);
-			const auto target = shot->origin+shot->direction*distance;
+			auto target = shot->origin+shot->direction*distance;
+			const float seconds = distance/80.f;
+			if (shot->shell) target.y -= .5f*9.81f*seconds*seconds;
 			const auto box = game.map.physics.add_kinematic_box(target,{.5f,.5f,.5f});
 			Spotter scout(m,0,target+simplegl::Vec3{0,0,15});
 			const auto predicted = game.VehicleRay().AimPoint(m);
@@ -799,6 +806,15 @@ static void tower(Game& game)
 		m.UpdateVision();
 		m.Act(id);
 		assert(m.map.shots.size()==unsigned(tankFires));
+		if (tankFires)
+		{
+			ShotEffects reply;
+			const auto hp = b.health;
+			assert(m.map.shots.front().CrossesYard());
+			reply.Add(m.map.shots.front());
+			for (int t=0;t<60 && reply.impacts.empty();++t) reply.Update(m,1.f/60);
+			assert(b.health<hp);
+		}
 		m.map.shots.clear();
 		m.Defend(b);
 		assert(m.map.shots.size()==unsigned(towerFires));
@@ -813,7 +829,24 @@ static void tower(Game& game)
 	duel(60,true,false);
 	duel(58,true,false);
 	duel(56,true,true);
-	assert(b.Sight(0,0).Range()==tank.Shell().Range()+20);
+	assert(b.Sight(0,0).Range()==320 && tank.Shell().Range()==100);
+
+	// Fire high enough that only the direct-control fuse can stop this round.
+	auto shell = tank.Shell();
+	shell.origin = {-50,50,90};
+	shell.direction = {1,0,0};
+	ShotEffects flight;
+	flight.Add(shell);
+	shell.control = Shot::Control::Autonomous;
+	flight.Add(shell);
+	for (int t=0;t<74;++t) flight.Update(m,1.f/60);
+	assert(flight.projectiles.size()==2 && flight.impacts.empty());
+	flight.Update(m,1.f/60);
+	assert(flight.impacts.size()==1 && flight.projectiles.size()==1);
+	const auto hit = flight.impacts.front().position;
+	assert(std::abs(hit.x-50)<.001f && std::abs(hit.y-(50-.5f*9.81f*1.25f*1.25f))<.001f);
+	flight.Update(m,1.f/60);
+	assert(flight.projectiles.front().position.x>50 && flight.projectiles.front().position.y<hit.y);
 	std::puts("Guard tower fires first at 60, tank answers at 56, manual reach advantage passed");
 }
 

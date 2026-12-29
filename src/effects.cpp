@@ -231,7 +231,7 @@ void ShotEffects::Draw(const DrawContext& context, const Ordnance& art) const
 				{
 					const float lag = (missile ? .009f : .018f)*float(i);
 					if (p.age<lag) break;
-					const float gap = (rocket ? .4f : .24f)*scale + Spec(p.weapon).speed*lag;
+					const float gap = (rocket ? .4f : .24f)*scale + p.Ballistics().speed*lag;
 					puff(point-p.direction*gap+Vec3{0,lag*3,0},scale*(.22f+lag*4),
 						Opacity({219,199,159},.68f-lag*5));
 				}

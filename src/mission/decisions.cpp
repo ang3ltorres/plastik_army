@@ -274,15 +274,28 @@ struct TargetSearch
 			aim = Intercept(*movingTarget,aim);
 			best = sim::hypot(aim.x,aim.z);
 		}
-		const float heading = sim::atan2(aim.x,aim.z);
 		if (tank)
 		{
-			const auto elevation = sim::atan2(aim.y+(tank->kind == VehicleKind::Tank ? .6f : 0.f),best);
-			if (auto shot = tank->AimCannon(heading,elevation,true,false)) mission.map.QueueAutonomousShot(*shot,best);
+			float horizontal = best;
+			if (tank->kind==VehicleKind::Tank)
+			{
+				// Aim from the rotating gun pivot. Gravity starts at the muzzle,
+				// so only the distance beyond the barrel contributes to drop.
+				const auto& rig = tank->parts;
+				const auto pivot = tank->patrol.position+Vec3{-sim::sin(tank->patrol.heading)*rig.turret_pivot.z,
+					rig.cannon_pivot.y,-sim::cos(tank->patrol.heading)*rig.turret_pivot.z};
+				aim = eye+aim-pivot;
+				horizontal = std::max(.1f,sim::hypot(aim.x,aim.z)+rig.cannon_pivot.z-rig.turret_pivot.z);
+				const float barrel = rig.cannon_pivot.z-rig.muzzle.z;
+				const float flight = std::max(0.f,sim::hypot(horizontal,aim.y)-barrel)/Shot::cannon.speed;
+				aim.y += .5f*Shot::cannon.gravity*flight*flight;
+			}
+			const float elevation = sim::atan2(aim.y,horizontal);
+			if (auto shot = tank->AimCannon(sim::atan2(aim.x,aim.z),elevation,true,false)) mission.map.QueueAutonomousShot(*shot,best);
 		}
 		else
 		{
-			unit.brain.facing = heading;
+			unit.brain.facing = sim::atan2(aim.x,aim.z);
 			unit.brain.turning = true;
 			unit.brain.aiming = true;
 			if (unit.brain.cooldown > 0) return;

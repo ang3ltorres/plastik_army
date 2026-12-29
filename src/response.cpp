@@ -29,9 +29,7 @@ static float CounterRange(const SquadMember& member, const Commander::Contact& c
 {
 	if (auto* tank = member.tank)
 	{
-		// A reported cannon can be answered at the same range as a
-		// possessed tank. Keep small, moving targets much closer.
-		if (tank->kind==VehicleKind::Tank) return clue.Armored() ? Shot::shellRange : 125;
+		if (tank->kind==VehicleKind::Tank) return Shot::shellRange;
 		if (tank->kind==VehicleKind::Plane) return planeMissile.range;
 		return Spec(Weapon::Auto).range;
 	}

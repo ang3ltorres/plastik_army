@@ -65,7 +65,8 @@ struct Shot
 	// Acquisition and direct-control limits are independent of flight
 	// after an autonomous gunner has picked a target.
 	static constexpr float vehicleReach = 56.f, towerReach = vehicleReach+4.f;
-	static constexpr float shellRange = 300.f, towerRange = shellRange+20.f;
+	static constexpr float shellRange = 100.f, towerRange = 320.f;
+	static constexpr WeaponSpec cannon{"Tank cannon",12,true,1.2f,80,shellRange,9.81f,4.2f};
 	simplegl::Vec3 origin{};
 	simplegl::Vec3 direction{};
 	Team team = Team::Green;
@@ -79,6 +80,7 @@ struct Shot
 
 	// Scorch sprays a short jet of burning fuel.
 	[[nodiscard]] bool CrossesYard() const { return control==Control::Autonomous && weapon!=Weapon::Flame; }
+	[[nodiscard]] const WeaponSpec& Ballistics() const { return shell ? cannon : Spec(weapon); }
 	[[nodiscard]] float Range(float extent = 200) const;
 	[[nodiscard]] std::optional<simplegl::Vec3> SightHit(Mission& mission, float distance) const;
 	[[nodiscard]] simplegl::Vec3 AimPoint(Mission& mission) const;

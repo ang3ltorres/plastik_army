@@ -8,7 +8,7 @@
 
 float Shot::Range(float extent) const
 {
-	if (!CrossesYard()) return tower ? towerRange : shell ? shellRange : Spec(weapon).range;
+	if (!CrossesYard()) return tower ? towerRange : Ballistics().range;
 
 	// Clip once at launch. A near-vertical shot also leaves the playable
 	// volume, even if it would never cross a side of the yard.
@@ -17,7 +17,7 @@ float Shot::Range(float extent) const
 		return (std::copysign(extent,axis)-start)/axis;
 	};
 	const float edge = std::min(exit(origin.x,direction.x),exit(origin.z,direction.z));
-	const auto& spec = Spec(weapon);
+	const auto& spec = Ballistics();
 	if (!spec.FiresInArc()) return std::min(edge,exit(origin.y,direction.y));
 	// A lob comes back down. The positive root is its time to the bottom
 	// of the world, expressed as travel at the original muzzle speed.
@@ -71,24 +71,6 @@ struct ShotTargets
 	}
 };
 
-// A squad order needs a real, visible surface. Shots can still fly
-// through fog, but neither the reticle nor orders reveal a hidden enemy.
-std::optional<simplegl::Vec3> Shot::SightHit(Mission& mission, float distance) const
-{
-	const auto ray = direction*distance;
-	const auto hit = ShotTargets(mission).Trace(*this,origin,ray);
-	if (!hit) return {};
-	const auto point = origin+ray*(*hit);
-	if (mission.vision[unsigned(team)].Visible(point)) return point;
-	return {};
-}
-
-simplegl::Vec3 Shot::AimPoint(Mission& mission) const
-{
-	const float distance = Range(mission.map.yard.extent);
-	return SightHit(mission,distance).value_or(origin+direction*distance);
-}
-
 // Integrate displacement exactly over the segment and update the tangent.
 // Distance here measures time at the original muzzle speed.
 static simplegl::Vec3 Travel(const WeaponSpec& spec, simplegl::Vec3& direction, float distance)
@@ -99,9 +81,42 @@ static simplegl::Vec3 Travel(const WeaponSpec& spec, simplegl::Vec3& direction, 
 	return step;
 }
 
+// Only a visible impact can guide the gunner or receive a squad order.
+// Cache the targets once. Cannon previews use three ticks per sweep,
+// keeping the arc within 4 mm of the shell while limiting ray casts.
+std::optional<simplegl::Vec3> Shot::SightHit(Mission& mission, float distance) const
+{
+	const ShotTargets targets(mission);
+	const auto& spec = Ballistics();
+	const float stride = shell ? spec.speed*.05f : distance;
+	auto point = origin, tangent = direction;
+	while (distance>0)
+	{
+		const float length = std::min(stride,distance);
+		const auto step = shell ? Travel(spec,tangent,length) : tangent*length;
+		if (const auto hit = targets.Trace(*this,point,step))
+		{
+			point = point+step*(*hit);
+			if (mission.vision[unsigned(team)].Visible(point)) return point;
+			return {};
+		}
+		point = point+step;
+		distance -= length;
+	}
+	return {};
+}
+
+simplegl::Vec3 Shot::AimPoint(Mission& mission) const
+{
+	const float distance = Range(mission.map.yard.extent);
+	if (const auto hit = SightHit(mission,distance)) return *hit;
+	auto tangent = direction;
+	return origin+(shell ? Travel(cannon,tangent,distance) : direction*distance);
+}
+
 Trajectory::Trajectory(Mission& mission, const Shot& shot)
 {
-	const auto& spec = Spec(shot.weapon);
+	const auto& spec = shot.Ballistics();
 	auto direction = shot.direction, point = shot.origin;
 	float left = shot.Range(mission.map.yard.extent);
 	const ShotTargets targets(mission);
@@ -183,8 +198,8 @@ void ShotEffects::Update(Mission& mission, float seconds)
 			projectile.remaining = 0;
 			continue;
 		}
-		const auto& spec = Spec(projectile.weapon);
-		const float radius = projectile.shell ? 4.2f : spec.radius;
+		const auto& spec = projectile.Ballistics();
+		const float radius = spec.radius;
 		const float distance = std::min(spec.speed * seconds, projectile.remaining);
 		const auto step = Travel(spec,projectile.direction,distance);
 		// Sweep only this tick's travel so thin walls still stop the projectile.

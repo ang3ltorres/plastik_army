@@ -249,10 +249,11 @@ void HudFrame::DrawArc()
 
 void HudFrame::DrawReticle(bool optic)
 {
-	// A chase camera sits above the bore. Project its actual line of fire.
+	// The chase camera sits above the bore. Tank rounds also fall below
+	// the bore in the optic, so place the aiming dot at the predicted hit.
 	const auto* defense = mission.LocalDefense();
 	float x=mid, y=320;
-	if (game.vehicle && game.HasGunControl() && !optic)
+	if (game.vehicle && game.HasGunControl() && (!optic || game.vehicle->kind==VehicleKind::Tank))
 	{
 		const auto target = game.VehicleRay().AimPoint(mission);
 		// Never pin the dot to a different point when the shot leaves the view.
@@ -287,13 +288,13 @@ void HudFrame::DrawReticle(bool optic)
 		{
 			for (float sign : {-1.f,1.f})
 			{
-				Rect(mid+sign*42-25,319,50,2,shadow);
-				Rect(mid+sign*42-24,319.5f,48,1,sight);
-				Rect(mid-1,320+sign*29-12,2,24,shadow);
-				Rect(mid-.5f,320+sign*29-11,1,22,sight);
+				Rect(x+sign*42-25,y-1,50,2,shadow);
+				Rect(x+sign*42-24,y-.5f,48,1,sight);
+				Rect(x-1,y+sign*29-12,2,24,shadow);
+				Rect(x-.5f,y+sign*29-11,1,22,sight);
 			}
-			Rect(mid-3,317,6,6,ink);
-			Rect(mid-1.5f,318.5f,3,3,gold);
+			Rect(x-3,y-3,6,6,ink);
+			Rect(x-1.5f,y-1.5f,3,3,gold);
 		}
 	}
 	else if (!game.vehicle || (game.HasGunControl() && x>=4 && x<=width-4 && y>=62 && y<=565))

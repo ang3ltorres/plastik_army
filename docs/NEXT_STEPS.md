@@ -4,11 +4,11 @@
 
 Both repositories are on `perf/android`. The debug-signed APK is
 `build/android/plastik_army.apk`. The latest signed release is
-`build/android/plastik_army-release.apk` (SHA-256 prefix `f2a756625a280f57`).
+`build/android/plastik_army-release.apk` (SHA-256 prefix `424edc7394c00f5f`).
 The same signed release is in `~/Downloads/plastik_army-release.apk`.
 The POCO last received the previous fullscreen fix (`3e31f3b5d12531de`).
 Use the same release package and signing key for updates.
-Use matching builds for the new AA ballistics. Check a moving aircraft
+Use matching builds for tank and AA ballistics. Check the tank optic and chase dot against a scouted target at 90 m. Check a moving aircraft
 near the 72 m boundary when testing across Android and Linux.
 Singleplayer always exposes Debug. Test edited and spectator saves
 through Multiplayer → Host saved game whenever the save layout changes.
@@ -43,7 +43,7 @@ Use the matching game branch and simplegl `83fa5f0` or newer. Run `savebrowser`,
 
 For HUD work, see the [testing guide](TESTING.md). Verify the right-side map, construction portraits and command tray on physical high-DPI displays. Software-rendered checks cover 4:3, 3:2 and 16:9.
 
-Test protocol `0x434e5166` across two Linux machines on a real LAN. Loopback and software rendering are covered. Repeat the `roles` checks with real latency, including a commander taking over a moving vehicle, then two soldiers dying close together. Watch camera continuity and input during the transfers. Repeat the second-seat soldier walk across F11 on a hardware display with foreground and background host windows. Compare with the lanmotion test. Check the IP shown on hosts with VPNs, confirm the loading wait on slower clients and try switching command before Start. Re-run the [LAN suite](TESTING.md#lan) after changes. Check the eighth seat on Doubles and Take the 8-Train as well as the older four-army saves.
+Test protocol `0x434e5167` across two Linux machines on a real LAN. Loopback and software rendering are covered. Repeat the `roles` checks with real latency, including a commander taking over a moving vehicle, then two soldiers dying close together. Watch camera continuity and input during the transfers. Repeat the second-seat soldier walk across F11 on a hardware display with foreground and background host windows. Compare with the lanmotion test. Check the IP shown on hosts with VPNs, confirm the loading wait on slower clients and try switching command before Start. Re-run the [LAN suite](TESTING.md#lan) after changes. Check the eighth seat on Doubles and Take the 8-Train as well as the older four-army saves.
 
 Start with the [worker route checks](TESTING.md#worker-routes). The south Hill check uses the intact robot, the real opening depot and a reconstructed sandbag enclosure. The west Hill depot in the earlier screenshot fixture is at its former location after the nearby toy has been collected. On a fresh match the west and east depots move forward to clear their toys. Use a new match or a quick save from the matching rules build. Older checkpoints require their original executable.
 
@@ -58,7 +58,7 @@ Use matching revisions of Plastik Army and simplegl. The current game requires s
 1. Follow [the muted GCC build instructions](TESTING.md) and use the [updated runtime models and maps](TESTING.md#local-prototype-media). Use the eleven infantry GLBs with 26 melee clips and the four new `rts_melee_*.wav` files along with the three HQ variants and typed layouts. `python3 tools/check_economy.py` compares the compiled game to the private PC configuration. Check the [order and price guide](ECONOMY.md) before changing balance.
 2. On Hose try a solo match on Normal. Start with a bulldozer, finish a barracks, upgrade HQ, build a garage and upgrade HQ again. Scout both fords. Watch a truck switch between an energy lamp and a water gun mid-load. Compare the ramp choice with and without a wall. Test the visibility of last-known resource pins when the scout leaves.
 3. Hire a Radio Operator. Prepare a drop in command view, aim from first person, and check the landing on a busy shoreline. Repeat with a narrow target in partial fog. Use Ctrl+L to protect a remote depot, then try to infiltrate beside the tower. Review the range of the 200 P / 150 E radar at HQ 2. Test energy income and troop survival with and without coverage.
-4. Re-run the [full mission checks](TESTING.md#simulation) and the [five LAN exercises and save transfer](TESTING.md#lan) on matching builds with protocol `0x434e5166`. The current tests use software rendering and ENet loopback. Check on two real machines, including a late join with a pending drop, simultaneous refunds on an upgraded factory, one disconnect and a replayed takeover of an AI team.
+4. Re-run the [full mission checks](TESTING.md#simulation) and the [five LAN exercises and save transfer](TESTING.md#lan) on matching builds with protocol `0x434e5167`. The current tests use software rendering and ENet loopback. Check on two real machines, including a late join with a pending drop, simultaneous refunds on an upgraded factory, one disconnect and a replayed takeover of an AI team.
 5. Compare commanders with `tools/check_commanders.py`. Use `--map hose` for creek crossings. Use Hill with `--setbacks` for seven recovery scenarios per difficulty. Record both cargo totals, tech levels and support use as well as the outcome. The nine final trial matches give a small sample. On Test Range try more seeds and track whether supporting a drop delays reinforcements on long supply routes.
 
 Try [Boot camp](GAME_DESIGN.md#boot-camp) with a first-time player. Check how quickly they locate HQ, rotate the barracks entrance and understand Q switching from selection to follow in first person. Try letting them find the minimap hint without prompting.
@@ -89,7 +89,7 @@ For a four-AI comparison, use Test Range on Normal. The ten paired seeds are 123
 
 ## Counterfire and expansion
 
-Run `crossfire`, `convoystray`, `reports`, `ambush`, `relocate`, `ridgeline`, `hulldown`, `overwatch`, `shelter`, `sandbags` and `recall` on Hill and Hose. Follow with `forwardbase`, `scrapbase`, `energybase`, `wallpatterns` and `guncover`. For manual balance checks, try a tank on a ridge 180–225 m out against a fresh base and then an established one. Check whether the defender still has anti-armor weapons and a clear shot. Try changing firing lanes after a wall goes up. Verify the collector can still reach the depot from either end.
+Run `crossfire`, `convoystray`, `reports`, `ambush`, `relocate`, `ridgeline`, `hulldown`, `overwatch`, `shelter`, `sandbags` and `recall` on Hill and Hose. Follow with `forwardbase`, `scrapbase`, `energybase`, `wallpatterns` and `guncover`. For manual balance checks, try a tank on a ridge 90–95 m out against a fresh base and then an established one. Check whether the defender still has anti-armor weapons and a clear shot. Try changing firing lanes after a wall goes up. Verify the collector can still reach the depot from either end.
 
 A historical 100-game Hose sample with the previous economy gave Blue 46 wins and a median first forward delivery at 156 seconds. Green, Tan and Gray received theirs at 203, 224 and 215 seconds respectively. Check starting haul distances and ford access across fresh seeds before changing costs or AI rules. The association alone does not establish a cause.
 

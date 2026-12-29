@@ -79,7 +79,7 @@ struct VehicleSpec
 };
 inline constexpr VehicleSpec fleet[]{
 	// Speed, altitude, armor, magazine, cadence, PLASTIK, energy, seconds, clearance, sight.
-	{"Tank",       12, 0,20,12,1.2f, 200,250,50,6,65},
+	{"Tank",       12, 0,20,Shot::cannon.capacity,Shot::cannon.interval,200,250,50,6,65},
 	{"Jeep",       20, 0, 9,50,.13f, 100,100,30,3,65},
 	{"Helicopter", 24,12,12,48,.17f, 150,250,40,8,65},
 	{"Plane",      38,18,10,planeMissile.capacity,planeMissile.interval,200,300,50,6,81},

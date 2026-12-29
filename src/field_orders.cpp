@@ -51,6 +51,7 @@ UnitMask Game::FieldSquad() const
 // Only squad marks need the terrain fallback. Keep weapon traces unchanged.
 static std::optional<Vec3> Mark(Mission& m, const Shot& sight, float distance)
 {
+	if (sight.shell) return sight.SightHit(m,distance);
 	const auto ray = sight.direction*distance;
 	const auto terrain = m.map.yard.field.cast_ray(sight.origin,ray);
 	if (!terrain) return sight.SightHit(m,distance);
