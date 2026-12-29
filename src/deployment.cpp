@@ -15,15 +15,23 @@ Vec3 Map::Headquarters(Team team) const
 
 void Map::Deploy()
 {
+	units.reserve(starts.size()*teamSize);
+	entities.reserve(starts.size()*teamSize);
 	for (unsigned index=0;index<starts.size();++index)
 	{
 		const auto team = Team(index);
 		const auto forward = Front(Facing(index,0)), right = Front(Facing(index,1));
 		const auto home = Home(index);
-		for (int i = 0; i < teamSize; ++i)
+		std::array<Vec3,initialInfantry> line;
+		for (unsigned i=0;i<line.size();++i)
+			line[i] = yard.Surface(home+forward*12+right*(4+4*float(i)))+Vec3{0,.05f,0};
+
+		for (unsigned i=0;i<teamSize;++i)
 		{
-			const auto spawn = yard.Surface(home+forward*12+right*(4+4*float(i%3)))+Vec3{0,.05f,0};
-			auto unit = std::make_unique<Marksman>(physics,soldier,team,spawn);
+			auto unit = std::make_unique<Marksman>(physics,soldier,team,line[i%line.size()]);
+			// Every slot needs a stable character ID for LAN and saves. Park
+			// reserves immediately so Jolt never sees a pile of 128 soldiers.
+			if (i>=initialInfantry) unit->Park();
 			units.push_back(unit.get());
 			entities.push_back(std::move(unit));
 		}

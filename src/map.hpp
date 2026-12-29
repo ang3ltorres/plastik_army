@@ -33,6 +33,7 @@ public:
 	void Draw(DrawContext context);
 
 	static constexpr int teamSize = UnitMask::capacity;
+	static constexpr int initialInfantry = 3; // Sarge and two grunts.
 	void Deploy();
 	simplegl::Vec3 Headquarters(Team team) const;
 	Tank& SpawnVehicle(Team team, VehicleKind kind, simplegl::Vec3 start);

@@ -31,12 +31,6 @@ Vec3 Mission::Position(int i) const
 	return roster[unsigned(i)].Position();
 }
 
-static void Park(Marksman& unit)
-{
-	unit.parked = true;
-	unit.character.set_external_position(unit.spawn-Vec3{0,100,0});
-}
-
 unsigned SquadMember::Seat() const
 {
 	if (!tank || tank->Remote()) return 0;
@@ -73,7 +67,7 @@ void Mission::SetCrew(SquadMember& member, Tank* tank)
 	if (unsigned(seat-tank->crew.begin())>=tank->Seats()) throw std::logic_error("Vehicle crew overflow");
 	*seat = &member;
 	tank->ArrangeCrew();
-	Park(*member.soldier);
+	member.soldier->Park();
 }
 
 // Two of Hill's toys occupy the default depot pad. Slide the pad toward
@@ -125,7 +119,7 @@ Mission::Mission(Map& world, unsigned count, const MatchSetup& settings, unsigne
 		const unsigned side = i/teamSize, slot = i%teamSize;
 		member.soldier = &unit;
 		member.enlisted = int(slot) < armies[side].strength;
-		if (!member.enlisted) Park(unit);
+		if (!member.enlisted && !unit.parked) unit.Park();
 		unit.pace = .45f;
 		unit.rank = slot==0 ? Rank::Sarge : Rank::Grunt;
 		unit.material = member.enlisted ? Spec(unit.rank).price : 0;
@@ -148,10 +142,10 @@ Mission::Mission(Map& world, unsigned count, const MatchSetup& settings, unsigne
 		// Three infantry already exist. Issue a grunt for every additional
 		// field player once, never manufacture replacement lives on death.
 		const int soldiers = std::popcount(players&setup.Slots(side))-1;
-		for (int i=3;i<soldiers;++i)
+		for (int i=Map::initialInfantry;i<soldiers;++i)
 		{
 			const auto point = Ground(map.Home(side)+Front(map.Facing(side,0))*9+
-				Front(map.Facing(side,1))*(float(i-3)*2-3),false,Access(Team(side)));
+				Front(map.Facing(side,1))*(float(i-Map::initialInfantry)*2-3),false,Access(Team(side)));
 			Deploy(side,{.rank=Rank::Grunt},point,point);
 		}
 	}
@@ -391,7 +385,7 @@ void Mission::Take(Player& player, int index)
 	auto& unit = *member.soldier;
 	const auto point = member.Position();
 	member.StopRepair();
-	Park(unit);
+	unit.Park();
 	member.LeaveWork();
 	member.ammoGoal.reset();
 	member.clinicGoal.reset();
@@ -471,7 +465,7 @@ void Mission::Release(Player& player, bool replacing)
 	unit.brain = {};
 	if (member.tank)
 	{
-		Park(unit);
+		unit.Park();
 		if (!replacing && member.tank->armor) member.tank->ArrangeCrew();
 		if (member.tank->Collector() && unit.facility<0) member.tank->haul = {.returning=member.tank->cargo==Tank::capacity};
 		if (!member.Passenger()) member.tank->patrol.target = point;
@@ -1731,7 +1725,7 @@ void Mission::Casualty(unsigned id)
 	if (unit.rank==Rank::Sarge && force.Site(Facility::HQ).built) force.sargeWait = 30.f;
 	unit.health = 0;
 	unit.brain = {};
-	Park(unit);
+	unit.Park();
 	// A recruit can take this slot before the next production tick.
 	for (auto& site : force.sites)
 		if (site.rallyLeader==int(id)) site.rallyLeader = -1;
@@ -1771,7 +1765,7 @@ SquadMember* Mission::Deploy(unsigned side, Recruitment order, Vec3 point, Vec3 
 		const auto kind = *order.vehicle;
 		auto& vehicle = map.SpawnVehicle(Team(side),kind,point);
 		// Remote vehicles use a roster slot for orders, without a dismountable driver.
-		if (vehicle.Remote()) { member.tank = &vehicle; Park(unit); }
+		if (vehicle.Remote()) { member.tank = &vehicle; unit.Park(); }
 		else SetCrew(member,&vehicle);
 		group = vehicle.Medic() ? 9 : vehicle.Collector() ? 8 :
 			kind==VehicleKind::Halftrack || vehicle.Robot() ? 4 : 3+unsigned(kind);

@@ -659,6 +659,12 @@ Marksman::Marksman(simplegl::PhysicsWorld& world, const SoldierModel& soldier, T
 	animation.phase_offset = std::abs(position.x * 0.31 + position.z * 0.17);
 }
 
+void Marksman::Park()
+{
+	parked = true;
+	character.set_external_position(spawn-simplegl::Vec3{0,100,0});
+}
+
 bool Marksman::Active() const
 {
 	return !parked && health>0;

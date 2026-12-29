@@ -429,12 +429,14 @@ static void Startup(GameSession& session, double loadStart, unsigned seed, std::
 	session.previews = {};
 	const double start = Milliseconds(CLOCK_MONOTONIC);
 	Prepare(session);
+	const double prepared = Milliseconds(CLOCK_MONOTONIC);
 	session.multiplayer.seed = seed;
 	Game game(session);
 	game.frame_start = 1000000000;
 	game.Start(seed);
 	glFinish();
-	Report("  Mission setup    wall %7.3f ms\n",Milliseconds(CLOCK_MONOTONIC)-start);
+	Report("  Mission setup    wall %7.3f ms  including %.3f ms preparing assets, %zu roster slots\n",
+		Milliseconds(CLOCK_MONOTONIC)-start,prepared-start,game.mission.roster.size());
 	Populate(game,scene);
 	game.accumulated = 1./simplegl::PhysicsWorld::ticks_per_second;
 	glFinish();
@@ -479,6 +481,7 @@ static void Measure(int argc, char** argv)
 	GameSession session({},true);
 	if (argc>=9 && std::string_view(argv[8])=="hose") session.level = Battlefield::Hose;
 	if (argc>=9 && std::string_view(argv[8])=="range") session.level = Battlefield::Range;
+	if (argc>=9 && std::string_view(argv[8])=="doubles") session.level = Battlefield::Doubles;
 	if (std::string_view(argv[1])=="startup")
 	{
 		Startup(session,loadStart,seed,argv[2]);

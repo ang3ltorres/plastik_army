@@ -329,7 +329,7 @@ struct Force
 	int trained{}, mineAlert{};
 	unsigned deployments{}; // Varies the exit lane, including free and debug units.
 	float sargeWait{};
-	int strength = 3, depotsBuilt{}, purchases{}, builders{};
+	int strength = Map::initialInfantry, depotsBuilt{}, purchases{}, builders{};
 	// Keep references stable as more factories open. Vacant slots are reused
 	// for the same type. Only the building ID travels in a command.
 	std::deque<ProductionSite> sites{{Facility::Barracks},{Facility::Garage},{Facility::Airfield},{Facility::HQ}};

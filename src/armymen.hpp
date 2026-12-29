@@ -253,6 +253,7 @@ public:
 	Agent brain;
 	int facility = -1; // Owns movement while being released or unloaded.
 	bool parked{}; // Reserve, crew member or currently under direct control.
+	void Park();
 	float heading{};
 	[[nodiscard]] bool Active() const;
 	void Kill() override;
