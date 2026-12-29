@@ -23,18 +23,24 @@ static void Flow(const DrawContext& context, const simplegl::Mesh3D& cube,
 	auto r = cross(axis,{0,1,0});
 	r = dot(r,r)<.001f ? Vec3{1,0,0} : r*(1/std::sqrt(dot(r,r)));
 	const auto up = cross(r,axis)*(1/length);
+	// A whole beam shares one opaque mesh. Keep its segments in order
+	// and submit them together, before the next translucent effect.
+	constexpr int steps = 7;
+	constexpr float droplets[]{0.f,.33f,.67f};
+	std::array<UnlitInstance,1+2*steps+std::size(droplets)> pieces;
+	auto piece = pieces.begin();
 	const auto ray = [&](Vec3 a, Vec3 b, float width, Color tint) {
 		const auto x = r*width, y = b-a, z = up*width;
 		const Mat4 model{{x.x,x.y,x.z,0,y.x,y.y,y.z,0,z.x,z.y,z.z,0,a.x,a.y,a.z,1}};
-		context.renderer.draw(cube,context.view_projection*model,tint);
+		*piece++ = {context.view_projection*model,tint};
 	};
 	ray(start,end,.11f,{255,250,197});
 	for (float sign : {-1.f,1.f})
 	{
 		auto at = start;
-		for (int i=1;i<=7;++i)
+		for (int i=1;i<=steps;++i)
 		{
-			const float t = float(i)/7;
+			const float t = float(i)/steps;
 			const float spin = 8*t-time*9;
 			const float spread = .45f*std::sin(t*3.1415926f)*sign;
 			const auto next = start+axis*t+(r*std::cos(spin)+up*std::sin(spin))*spread;
@@ -42,12 +48,13 @@ static void Flow(const DrawContext& context, const simplegl::Mesh3D& cube,
 			at = next;
 		}
 	}
-	for (float offset : {0.f,.33f,.67f})
+	for (float offset : droplets)
 	{
 		const float t = std::fmod(time*1.5f+offset,1.f);
 		const auto p = start+axis*t;
 		ray(p-axis*(.18f/length),p+axis*(.18f/length),.35f,{255,212,65});
 	}
+	context.renderer.draw_instances(cube,pieces);
 }
 
 // Pour the same puddle in reverse on a sale. The short visual tail has
