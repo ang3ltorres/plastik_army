@@ -23,8 +23,8 @@ LAN soldiers can select and possess without issuing orders or deleting units.
 
 With troops selected, tap terrain to move or a visible enemy to attack.
 The space at the bottom of the screen also accepts orders. Tap a resource
-with trucks selected, or a depot to unload. Tap an unfinished site with
-a bulldozer selected to help build. Tap terrain with factories selected
+with trucks selected, or a depot to unload. Tap a paid ghost with
+a bulldozer selected to start it. Tap terrain with factories selected
 to set their rally point. Drag the minimap to move the camera. A tap there
 issues a destination when you have an order to give, or pans otherwise.
 
@@ -165,7 +165,7 @@ Send a squad to the near bank, Shift-right-click the crossing and use F then Shi
 
 Infantry and vehicles choose routes for their own size. A jeep can take a gap that forces a tank to go around. Drivers line up for narrow openings and start turning as the bumper reaches the next lane. A driver who cannot turn in place can reverse out first. Soldiers can step around a parked vehicle, even when the other team owns it. When you return to command view, the unit stays where you left it until a new order or an automatic job takes over. An idle friendly guard can pull aside and return to its post after the worker passes. The line on the ground marks the order destination. The vehicle steers around obstacles along the way.
 
-Shift on a construction site still adds work. Active builders and automatic haulers keep working when a group queues ground stops. Give those units a normal move first to take them off duty. Patrol, escort and direct focus are separate orders.
+Shift + right-click on a paid ghost adds it to the dozer’s queue. Active builders and automatic haulers keep working when a group queues ground stops. Give those units a normal move first to take them off duty. Patrol, escort and direct focus are separate orders.
 
 ## Saving a mission
 
@@ -221,7 +221,7 @@ The collectible objects on every map are finite. Broken soldiers, vehicles, buil
 
 Hits on foundations and finished buildings throw team-colored clumps from the impact. They tumble and bounce before trucks can pick them up. Small hits may throw a fleck before enough damage has accumulated to release a whole unit of plastik. A completed depot that loses 9 of its 36 HP releases 125 of its original 500 PLASTIK. Destroying it then leaves 375 in the wreck.
 
-Only a completed friendly resource depot can accept cargo. Select it to see both amounts received. PLASTIK uses green loading and gold unloading rays. Energy uses a cyan load and rays in both directions. If your last depot falls, loaded trucks outside the building keep their cargo and wait for a reachable replacement. Keep 500 PLASTIK and a bulldozer available to rebuild.
+Only a completed friendly resource depot can accept cargo. Select it to see both amounts received. Look for a gold stream of PLASTIK or blue electrical arcs for energy. If your last depot falls, loaded trucks outside the building keep their cargo and wait for a reachable replacement. Keep 500 PLASTIK and a bulldozer available to rebuild.
 
 Leave room at both ends of the striped platform. A loaded truck compares the drive to each entrance, including the last stretch to the nozzle. On King of the Hill the west and east starting depots sit farther forward so the nearby toys leave both ramps clear. The truck lines up under the suction head, tips its bed and drives down the far ramp. Opposing arrivals wait for the crossing to clear. With one open end they back out. When driving, stop at either open ramp or on the lane beneath the nozzle to let the depot take over. The whole crossing takes 5.3 seconds. The bank receives the load when the pump finishes, before the truck leaves.
 
@@ -250,14 +250,15 @@ All teams can build on any accessible, clear ground within current team sight, e
 Select one or more bulldozers, choose a building and left-click to place it. **R** rotates the preview clockwise and **Shift + R** turns it back.
 
 - **Clear the site.** You can place a ghost over units. Friendly troops and vehicles move aside when a dozer starts the assignment. A queued order waits its turn. Construction stays at 0% until the footprint is empty. Move possessed units and driverless vehicles yourself. An enemy on the site keeps its orders and can delay your build until it moves or dies.
-- **Build together.** Each selected dozer looks for a reachable side of the site. If a wall goes up en route, it can switch sides to avoid a long detour. Their order lines meet at the current building or wall section. Each one that arrives adds its full build speed. The team pays once when placing the site. The building rises from a pool of plastik as work progresses.
-- **Protect construction.** The first pour of plastik creates the finished building’s full hitbox. A depot at 50% has 18 of its 36 HP. Losing 9 HP sends it back to 25%. That damage knocks 125 PLASTIK into collectible clumps around the site. An active dozer spends from your bank to replace the lost material. Small hits accumulate. A paused site costs nothing until workers return. When replacement funds run out, the crew waits for more plastik and resumes automatically. Even a paused site can be attacked. Right-click an enemy site to focus fire. At zero health the site is lost without a refund and its dozers move on to queued jobs. A wall loses only the section hit.
+- **Start a building.** Each dozer looks for a reachable side of the site and can switch sides if the route closes. Once a dozer arrives, the first one lifts its blade and presses it down. Watch the gold setup bar and the pool spreading under the ghost. The stroke takes 0.9 seconds for a building or door and 0.4 seconds for a wall section or wire post.
+- **Move on.** On the first pour the dozer leaves for its next job. The roof emerges first and the building rises at full scale. Bubbles in the team color drift up as the pool recedes. Several buildings can grow at once. Sending more dozers to an active site cannot speed it up.
+- **Protect construction.** The first pour creates the full hitbox. A depot at 50% has 18 of its 36 HP. Losing 9 HP sends it back to 25% and scatters 125 PLASTIK in collectible clumps. The site draws replacement material from your bank as it rebuilds. If funds run out it waits for a delivery, then continues automatically. Enemies can still hit it while it waits. At zero health the site is lost without a refund. Each poured wall section takes damage independently.
 - **Queue sites.** Hold **Shift** while placing each building or releasing a wall drag. Choose another building with a hotkey or card as needed. Right-click to close the preview. The numbered markers show the first selected working dozer's route. Each dozer keeps its own queue.
-- **Automatic help.** When a dozer finishes its last queued job, it heads to the nearest reachable friendly site within eight cells (32 m). It can pick up a paused foundation, start a paid ghost or join another crew. Each completion triggers another search. A wall drag counts as one project. If there is no nearby work, the dozer parks.
+- **Automatic help.** After starting its last queued site, a dozer looks for the closest unassigned, reachable friendly ghost within eight cells (32 m). A wall or wire line keeps the dozer until it has visited each section. If there is no nearby work, it parks.
 - **Auto-Repair.** Every bulldozer starts with this on. Press **7** to select the crew, then **F** or click **Repair**. A mixed group switches on together. Idle bulldozers drive to the closest reachable damaged friendly building within eight cells (32 m). Each dozer on site restores four HP per second. The order line points to the target and the HUD shows the remaining cost. A move, patrol, build order or direct control takes priority. **H** holds position until another order or **F**.
 - **Repair cost.** Dozers pay for the material restored, one HP at a time. Replacing 9 of a depot’s 36 HP costs 125 PLASTIK. Fractional damage carries over. If the next HP is unaffordable the crew waits for a delivery. AI crews normally keep at least 150 PLASTIK for a truck, or 500 for a depot when all are gone.
-- **Interrupt and resume.** Moving, pressing **H**, taking control or losing a dozer clears its assignments. Paid sites keep their footprints and progress. Right-click an unfinished site with dozers selected to resume or help. **Shift + right-click** adds it after existing jobs. For a wall, click any unfinished section.
-- **Cancel.** Left-click the unfinished site and press **Delete / Supr** to refund only its remaining reservation. Completed wall sections stay built. Demolishing a nearby building leaves your other projects intact. Unstarted ghosts are passable.
+- **Interrupt and resume.** Moving, pressing **H**, taking control or losing a dozer clears that dozer’s assignments. Any paid site it has yet to start stays on the map. Right-click the ghost with a dozer selected to retry the stroke. **Shift + right-click** adds it after existing jobs. A poured site keeps building even if the last dozer dies.
+- **Cancel.** Select an unfinished site and press **Delete / Supr** to refund its remaining reservation. Cancelling a wall or wire route returns the cost of its unstarted sections. Already poured sections keep building and can be cancelled separately.
 
 | Key | Building | Cells | P | E | First available |
 | --- | --- | --- | ---: | ---: | --- |
@@ -275,7 +276,7 @@ Select one or more bulldozers, choose a building and left-click to place it. **R
 | V | Garage | 3 × 3 | 400 | 0 | HQ 2 |
 | Y | Airfield | 4 × 4 | 350 | 150 | HQ 3 |
 
-A radar tower takes one bulldozer twenty seconds of uninterrupted work. While placing or selecting it, the cyan circle on the minimap shows its coverage. The tower shares live sight in every direction with the whole team. The dish rotation is cosmetic. Weapons retain their own range limits and enemy mines still require a sweeper. A damaged tower works at full range until it falls. You lose sight of any ground that no other observer covers.
+A radar tower takes twenty seconds to rise after the dozer prepares it. While placing or selecting it, the cyan circle on the minimap shows its coverage. The tower shares live sight in every direction with the whole team. The dish rotation is cosmetic. Weapons retain their own range limits and enemy mines still require a sweeper. A damaged tower works at full range until it falls. You lose sight of any ground that no other observer covers.
 
 Automatic defenses need no soldier. AA guns prioritize aircraft within a 72 m horizontal radius. Their rounds travel at 120 m/s. Direct control reaches 120 m, so a scout can help aim beyond the battery’s own 81 m sight. Guard towers and pillboxes engage ground units first. With no eligible unit in view, all three fire on the nearest visible enemy building in range, including active foundations. Select a gun and right-click an enemy building on the battlefield or minimap to focus on it. A red outline marks the target. While cover blocks it, the gun engages other threats. Press **H** or click **Auto fire** to clear the order. You can possess them with Tab or double click and shoot manually. Their normal cooldowns still apply. A manually controlled guard tower can shoot up to 320 m. Cover still stops shots. Destroyed buildings lose their collision and services immediately. Any team can reuse the freed cells.
 
@@ -285,7 +286,7 @@ Use **7** to select your bulldozers. Drag with **L** to build a five-layer sandb
 
 **Ctrl+L** drags a lighter fence between posts up to four cells apart. Friendly guard towers can anchor a span. Shoot a post or strike it at close range to open a gap. Friendly ground units pass through the strands. Enemy vehicles and infantry must detour. Aircraft and bullets cross freely.
 
-Press **B** and point at the middle of three finished, aligned sections of your wall. Both arrows show the travel axis. The door follows the wall automatically, including on diagonals. Corners and junctions must remain intact. One dozer needs five seconds on site. The old wall keeps blocking during the work. If a required section falls, the crew cancels the job and refunds the 50 PLASTIK upgrade.
+Press **B** and point at the middle of three finished, aligned sections of your wall. Both arrows show the travel axis. The door follows the wall automatically, including on diagonals. Corners and junctions must remain intact. The dozer starts the five-second retrofit and moves on. The old wall blocks the lane until the door is ready. If a required section falls, the upgrade cancels and returns its 50 PLASTIK.
 
 Only the owning team can cross. An approaching soldier or ground vehicle triggers the door from either side. The lane clears on the first tick, while the panels slide for 0.6 seconds. A straight door opens 8.8 m wide. It stays open for another 0.9 seconds once the lane clears. Bullets can pass through an open lane in either direction. The posts always stop shots. At full strength the door has 125 HP and holds 125 PLASTIK including the three wall sections. Destroying it frees all three cells.
 

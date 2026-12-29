@@ -42,7 +42,9 @@ The four garden gnomes are solid scenery in the original Hill map. Trucks ignore
 
 ## Technology and prices
 
-Prices, production times and original prerequisites come from the supplied PC edition's `base.x/objects/army/configs/obj_army_*.cfg`. Times are simulation seconds for a single production line or a single bulldozer in position. Travel, loading and factory exit time are additional.
+Prices, production times and original prerequisites come from the supplied PC edition's `base.x/objects/army/configs/obj_army_*.cfg`. Times are simulation seconds for one production line or one building after the first pour. Allow for travel and a single setup stroke of 0.9 seconds per structure or 0.4 seconds per wall section or wire post. Each site finishes independently. Loading and factory exit time are additional.
+
+A damaged foundation automatically replaces up to one lost PLASTIK per simulation tick from the team bank. It waits when the next payment is unavailable. Extra dozers have no effect on that rate. Completed buildings still need a dozer to repair them.
 
 | Requirement | Structure or local upgrade | P | E | Seconds |
 | --- | --- | ---: | ---: | ---: |

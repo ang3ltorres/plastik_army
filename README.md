@@ -73,8 +73,10 @@ Back opens the pause menu when no other menu or tool is active.
 select that squad. Hold a number to assign your selection, or hold it
 with no selection to restore the automatic group. With a bulldozer selected,
 choose a building on the left, use **Rotate** or **Queue** if needed, then
-drag to position it and release to build. To interrupt construction,
-hold on the ground and choose **Hold**. The unfinished site stays in place.
+drag to position it and release to place the order. The dozer presses
+its blade down and leaves a bubbling pool. The building finishes on its own.
+To stop the dozer before it pours, hold on the ground and choose **Hold**.
+Tap the paid ghost with a dozer selected to send it back.
 
 ### Play in a browser
 
@@ -135,7 +137,9 @@ Use **↑ / ↓** to cycle maps and **← / →** for a common difficulty. **1�
 
 Test Range is a 992 × 992 m field with four times the playable space. Each corner base sits 16 m above the valley. Press **M** to center the camera. Select HQ and order a bulldozer. Your dump truck is already collecting PLASTIK. Select the dozer with **7**, then press **N** to build barracks.
 
-Select multiple bulldozers to build faster. Hold **Shift** while placing buildings to queue them, then right-click to leave placement. Redirecting a dozer preserves the site. Right-click the site with dozers selected to resume or assist. Damage knocks collectible PLASTIK off a site. Working dozers spend from the bank to replace it. Select the site and press **Delete** to refund the material still reserved.
+Hold **Shift** to queue several buildings. Right-click to leave placement. The first bulldozer on a clear site lifts and presses its blade, then moves on. Each building rises from a bubbling PLASTIK pool while the dozer visits the next site. Send separate dozers to start distant sites in parallel.
+
+Redirect a dozer before the pour and the paid ghost stays put. Right-click it with a dozer selected to resume. After the pour, even losing the dozer leaves construction running. Damage knocks collectible PLASTIK off the site. The site draws replacements from the team bank and waits if funds run out. Select it and press **Delete** to refund the material still reserved.
 
 Double-click **Melt** or press **Shift+Delete** to recycle one unoccupied building. The button previews the immediate refund. Ordinary **Delete** still demolishes the building.
 
