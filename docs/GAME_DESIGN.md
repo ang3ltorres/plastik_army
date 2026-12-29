@@ -294,7 +294,7 @@ Commanders shield guard towers with angled walls. Vehicles keep lanes through th
 
 ## Field support
 
-Select a bulldozer and press **E** for the small tent with brass markings or **T** for the large tent with white crosses. Both have an 11 m radius. E still boards or leaves a vehicle during direct control. The gold ring covers friendly troops, armed vehicles, crews and aircraft overhead. Clinics serve troops and vehicles near the ground. Only finished structures provide service. Overlapping zones never double the refill rate.
+Select a bulldozer and press **E** for the small tent with brass markings or **T** for the large tent with white crosses. Both have a 12 m radius, including the edge of the ring. E still boards or leaves a vehicle during direct control. The gold ring covers friendly troops, armed vehicles, crews and aircraft overhead. Clinics serve troops and vehicles near the ground. Only finished structures provide service. Overlapping zones never double the refill rate.
 
 Autonomous units seek a clinic below 20% health or armor, or at their last hit point. A grunt runs at 1 of 4 HP. A tank keeps fighting at 4 of 20 armor and retreats at 3. The cyan line shows where the unit is going. Infantry sprint and aircraft land. A directly controlled unit stays under your control.
 

@@ -18,7 +18,7 @@ bool SquadMember::OutOfAmmo() const
 template<class Visit>
 static void VisitTentCells(const Mission& mission, int side, Structure type, const NavigationGrid& grid, unsigned pass, Visit visit)
 {
-	constexpr float radius = ringRadius-1.f;
+	constexpr float radius = Mission::tentRadius-1.f;
 	const Vec3 span{radius,0,radius};
 	for (const auto& tent : mission.buildings)
 	{
@@ -188,7 +188,7 @@ void Mission::ServiceTents()
 			if ((ammo ? area.ammo : area.clinic) || !member.Alive()) continue;
 			const auto point = member.Position();
 			const auto d = point-tent.point;
-			if (d.x*d.x+d.z*d.z>ringRadius*ringRadius) continue;
+			if (d.x*d.x+d.z*d.z>tentRadius*tentRadius) continue;
 			if (ammo) area.ammo = true;
 			else if (!member.Passenger() && point.y-map.yard.Surface(point).y<=4) area.clinic = true;
 		}

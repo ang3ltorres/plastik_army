@@ -807,7 +807,7 @@ static void Fighter(Game& game)
 
 	// A service flight can turn toward the closest cell from any heading.
 	// Even a cell on the outside edge has to put the plane in the ring.
-	const Vec3 pad{24,0,98}, clinic{32,0,104};
+	const Vec3 pad{24,0,98}, clinic{24+Mission::tentRadius-1,0,98};
 	for (float distance : {3.f,24.f,58.f})
 		for (int i=0;i<16;++i)
 		{
@@ -819,7 +819,7 @@ static void Fighter(Game& game)
 			for (int tick=0;tick<1200 && path.position.y>0;++tick)
 				plane.Approach(pad,1.f/60,0,false,true);
 			assert(GroundDistance(path.position,pad)<1 && path.position.y==0);
-			assert(GroundDistance(path.position,clinic)<=ringRadius);
+			assert(GroundDistance(path.position,clinic)<=Mission::tentRadius);
 		}
 }
 

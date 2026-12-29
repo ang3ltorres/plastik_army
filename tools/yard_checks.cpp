@@ -1635,7 +1635,7 @@ static void Tents(Game& game)
 	m.Construct(0,Structure::AmmoTent,site+Vec3{-4,0,0});
 	auto& friendUnit = m.roster[1].Actor();
 	auto& enemy = m.roster[Mission::teamSize+1].Actor();
-	friendUnit.character.respawn(site+Vec3{0,0,11.5f});
+	friendUnit.character.respawn(site+Vec3{0,0,Mission::tentRadius+.5f});
 	enemy.character.respawn(site+Vec3{0,0,-6});
 	enemy.magazines = friendUnit.magazines = 0;
 	sarge.character.respawn(site+Vec3{0,0,5});
@@ -1650,6 +1650,22 @@ static void Tents(Game& game)
 	assert(sarge.inventory[unsigned(Weapon::Mortar)].magazines==1);
 	assert(!friendUnit.magazines && !enemy.magazines);
 	assert(m.sounds.size()==1 && m.sounds.front().type==Mission::SoundEvent::Refill);
+
+	// The last metre belongs to both tents. The exact edge counts.
+	m.ticks = 720;
+	for (float distance : {11.5f,12.f,12.01f})
+	{
+		const bool inside = distance<=12.f;
+		friendUnit.character.respawn(site+Vec3{0,0,distance});
+		friendUnit.magazines = 0;
+		friendUnit.health = 2;
+		m.ServiceTents();
+		assert(friendUnit.magazines==int(inside) && friendUnit.health==2);
+
+		friendUnit.character.respawn(clinic+Vec3{distance,0,0});
+		m.ServiceTents();
+		assert(friendUnit.health==2+int(inside));
+	}
 
 	// Active pilots and their vehicles use the same team coverage.
 	m.Take(m.Local(),0);
@@ -1681,7 +1697,7 @@ static void Retreat(Game& game)
 	m.participants = 15;
 	for (auto& v : m.map.tanks) v.actor->haul.automatic = false;
 	const Vec3 post{0,0,100}, near{-20,0,104}, far{32,0,104};
-	const auto inside = [](Vec3 a, Vec3 b) { return std::hypot(a.x-b.x,a.z-b.z)<=ringRadius; };
+	const auto inside = [](Vec3 a, Vec3 b) { return std::hypot(a.x-b.x,a.z-b.z)<=Mission::tentRadius; };
 	auto& runner = m.roster[1];
 	auto& grunt = runner.Actor();
 	grunt.character.respawn(post);
@@ -1780,7 +1796,7 @@ static void AmmoRuns(Game& game)
 	auto& m = game.mission;
 	m.roster[3].tank->haul.automatic = false;
 	const Vec3 post{0,0,100}, near{-22,0,106}, far{30,0,106};
-	const auto inside = [](Vec3 a, Vec3 b) { return std::hypot(a.x-b.x,a.z-b.z)<=ringRadius; };
+	const auto inside = [](Vec3 a, Vec3 b) { return std::hypot(a.x-b.x,a.z-b.z)<=Mission::tentRadius; };
 	auto& runner = m.roster[1];
 	auto& grunt = runner.Actor();
 	grunt.character.respawn(post);

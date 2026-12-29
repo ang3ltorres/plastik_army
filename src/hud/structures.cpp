@@ -6,8 +6,12 @@ static void DrawBuilding(const DrawContext& context, const Map& map, Structure t
 {
 	map.Model(type,time.hqLevel).Draw(context,p,tint,facing,ghost,gun,1,time);
 	if (type==Structure::Clinic || type==Structure::AmmoTent)
-		context.renderer.draw_lit(map.ring,simplegl::translation(p),context.view_projection,context.eye,
+	{
+		constexpr float scale = Mission::tentRadius/ringRadius;
+		const auto ring = simplegl::translation(p)*simplegl::scaling({scale,1,scale});
+		context.renderer.draw_lit(map.ring,ring,context.view_projection,context.eye,
 			context.light,type==Structure::AmmoTent && !ghost ? gold : tint,true,context.fog,{},ghost ? .375f : 0.f);
+	}
 }
 
 // Pour the same puddle in reverse on a sale. The short visual tail has

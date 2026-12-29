@@ -1751,3 +1751,11 @@ Shared the plane controller between direct control and AI. At full throttle the 
 At corners a first version failed to allow for the second boundary. Comparing the left and right turning circles fixed all 80 runs across the ten fields. A separate regression showed that an aircraft could land 1.64 m before its clinic spot, outside the healing radius. Matching the navigation margin restored treatment and the previous order. Added 48 approaches from different distances and headings to the fighter check.
 
 All 216 muted mission cases passed. The attack scenarios recorded 17 hits across nine passes on a stationary building and three hits on a moving truck. Save, restore and LAN exercises include a moving aircraft. Use protocol `0x434e516b` for this change.
+
+## 2026-12-29 — Twelve-metre field support
+
+Increased the medical and ammo tent radii from 11 m to 12 m. A shared gameplay value drives the service test, AI destinations, preview, finished rings and selection hints. The generic mesh still draws other types of range indicators at their original sizes. The clinic interval remains three seconds and the ammo interval remains half a second. LAN protocol `0x434e516c` includes this change.
+
+Both tents served troops at 11.5 and 12 m and excluded them at 12.01 m. Inspected the rendered circles and supply hint. All 216 gameplay cases passed, along with 15 focused checks against the optimized Linux executable's objects.
+
+The new coverage changed the outcome of the Hill LAN scenario. With default resources the match ended on tick 26,713. Two trucks had been dispatched to the new outpost and had yet to unload. The Hill logistics test now grants the cost of one depot at setup, 2,500 PLASTIK total per team. Kept the normal game settings and all delivery, response, victory and conservation assertions. The two peers agreed on 10,405 forward PLASTIK on Hill and 3,450 on Hose.

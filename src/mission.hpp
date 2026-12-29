@@ -643,6 +643,7 @@ struct Mission
 		std::optional<UnitMask> mask = {}, unsigned turns = 0, unsigned sections = 1, bool append = false);
 	bool Build(const Construction& job, bool preview, std::optional<UnitMask> mask = {}, bool append = false);
 	bool ApproachSite(SquadMember& worker, Construction& job, int id, int repair = -1);
+	static constexpr float tentRadius = 12.f;
 	static constexpr int clinicSeconds = 3;
 	void ServiceTents();
 	void SeekAmmo(SquadMember& member);

@@ -200,10 +200,14 @@ void CommandHud::BuildingHint(const Building& b)
 		Tip(buf,gold);
 	}
 	else if (b.type==Structure::AmmoTent)
-		Tip("Ammo tent   /   1 spare magazine every 0.5s   /   Friendly units inside the gold ring",gold);
+	{
+		std::snprintf(buf,sizeof buf,"Ammo tent   /   %.0f m radius   /   1 spare magazine every 0.5s",Mission::tentRadius);
+		Tip(buf,gold);
+	}
 	else if (b.type==Structure::Clinic)
 	{
-		std::snprintf(buf,sizeof buf,"Field clinic   /   Repairs and resupplies nearby units every %ds",Mission::clinicSeconds);
+		std::snprintf(buf,sizeof buf,"Field clinic   /   %.0f m radius   /   Repairs and resupplies every %ds",
+			Mission::tentRadius,Mission::clinicSeconds);
 		Tip(buf,gold);
 	}
 	else

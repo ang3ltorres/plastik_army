@@ -542,6 +542,9 @@ int main(int argc,char** argv)
 			SDL_Delay(10);
 		}
 		if (ai) session.difficulty = Difficulty::Hard;
+		// Fund one extra depot in the Hill logistics drill. A normal start
+		// can end in conquest with the first remote trucks still en route.
+		if (ai && !hose) session.setup.plastik = 2500;
 		if (crew)
 		{
 			auto& settings = session.setup;
