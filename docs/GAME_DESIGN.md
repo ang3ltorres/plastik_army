@@ -280,7 +280,7 @@ If the front exit is blocked, infantry and vehicles try nearby lanes on all four
 
 - **HQ 1** trains bulldozers and trucks. Build a barracks for Grunts, Grenadiers and mine sweepers. This unlocks the 400 P HQ upgrade.
 - **HQ 2** adds garages, AA guns, pillboxes, radar and the 400 P Super barracks upgrade. Super barracks train Bazooka men, machine gunners, mortar men, Snipers and Scorch. Build a garage for tanks, Minelayers, Half-tracks and Medic jeeps. With a barracks and a garage standing, pay 600 P at HQ to reach the final tier.
-- **HQ 3** adds Radio Operators, airfields and the 400 P Super garage upgrade. A Super garage builds helicopters and Dumdums. Airfields build planes and can launch helicopters while a Super garage is operational.
+- **HQ 3** adds Radio Operators, airfields and the 400 P Super garage upgrade. A Super garage builds Dumdums. Select an airfield to order planes and helicopters. New helicopter orders require a working Super garage.
 
 Every Super factory keeps its original production choices. Its neighbors need their own upgrades. A paid order can finish or be cancelled even if another required facility falls. See [training prices and times](ECONOMY.md#technology-and-prices).
 

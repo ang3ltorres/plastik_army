@@ -146,9 +146,9 @@ static bool ReadHeader(const File& file, bool debug, Header& h)
 	if (size<long(sizeof(Header)) || std::fseek(file.get(),0,SEEK_SET)!=0 ||
 		std::fread(&h,sizeof h,1,file.get())!=1) return false;
 	// Older journals use the same events. Restore still verifies the
-	// simulated state, which can differ after a first-person death.
+	// simulated state, which can differ after a death or aircraft order.
 	const bool compatible = h.rules==Multiplayer::protocol ||
-		(Multiplayer::protocol==0x434e515f && (h.rules==0x434e515d || h.rules==0x434e515e));
+		(Multiplayer::protocol==0x434e5160 && h.rules>=0x434e515d && h.rules<=0x434e515f);
 	return h.magic==signature && h.version==format && compatible && h.debug==unsigned(debug) &&
 		h.setup.Valid() && h.startingTeam<teamNames.size() && h.level<std::size(battlefields) && h.difficulty<std::size(difficulties) &&
 		h.speed<std::size(DebugMenu::rates) && h.minimap<=1 &&

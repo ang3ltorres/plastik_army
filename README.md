@@ -76,7 +76,7 @@ Select multiple bulldozers to build faster. Hold **Shift** while placing buildin
 
 Double-click **Melt** or press **Shift+Delete** to recycle one unoccupied building. The button previews the immediate refund. Ordinary **Delete** still demolishes the building.
 
-Finish a barracks and upgrade HQ to level 2. This opens garages, AA guns, pillboxes, radar and the Super barracks upgrade. With a barracks and garage, upgrade HQ to level 3 for Super garages, airfields and Radio Operators. Super garages train helicopters and Dumdums. Shift-click several factories to share a rally or split production.
+Finish a barracks and upgrade HQ to level 2. This opens garages, AA guns, pillboxes, radar and the Super barracks upgrade. With a barracks and garage, upgrade HQ to level 3 for Super garages, airfields and Radio Operators. Super garages train Dumdums and unlock helicopter production at airfields. Select an airfield to train aircraft. Shift-click several factories to share a rally or split production.
 
 With a barracks, garage or airfield selected, **right-click a friendly unit** to send new recruits to escort it. Try reinforcing Sarge while you lead from first person. **Right-click ground** to set a fixed flag, or press **F** first for an attack-move rally. All three work on the minimap. [Rally flags](docs/GAME_DESIGN.md#rally-flags) explains the colors.
 

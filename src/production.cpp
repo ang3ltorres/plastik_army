@@ -38,7 +38,7 @@ ProductionMenu::ProductionMenu(std::span<const ProductionSite* const> sites)
 	for (auto kind : {VehicleKind::Tank,VehicleKind::Jeep,VehicleKind::Medic,VehicleKind::Halftrack,
 		VehicleKind::Dumdum,VehicleKind::Huey,
 		VehicleKind::Plane,VehicleKind::Bulldozer,VehicleKind::Truck})
-		if (buildings[unsigned(Factory(kind))] || (kind==VehicleKind::Huey && buildings[unsigned(Facility::Airfield)]))
+		if (buildings[unsigned(Factory(kind))])
 			add({kind});
 	if (buildings[unsigned(Facility::HQ)])
 	{

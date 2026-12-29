@@ -1489,7 +1489,7 @@ void Game::DrawProduction(const ProductionMenu& menu)
 		const char* detail = lock ? lock :
 			order.hqLevel==2 ? "Garage, AA, pillbox, radar and Super barracks" :
 			order.hqLevel==3 ? "Super garage, airfield and Radio Operator" :
-			order.upgrade ? (order.Site()==Facility::Garage ? "Dumdum and helicopter" : "Unlocks specialist infantry") :
+			order.upgrade ? (order.Site()==Facility::Garage ? "Dumdum and airfield helicopter" : "Unlocks specialist infantry") :
 			RoleHint(order);
 		std::snprintf(buf,sizeof buf,"%s   %d PLASTIK   %d energy   %ds   /   %s   /   %u eligible   %u active   %u queued",
 			order.Name(),order.Cost(),order.Energy(),order.Seconds(),detail,lock ? 0u : card.eligible,card.active,card.queued);

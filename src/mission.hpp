@@ -21,7 +21,7 @@ inline constexpr const char* siteNames[]{"Barracks","Garage","Airfield","HQ"};
 inline constexpr Facility Factory(VehicleKind kind)
 {
 	if (kind==VehicleKind::Bulldozer || kind==VehicleKind::Truck) return Facility::HQ;
-	return kind==VehicleKind::Plane ? Facility::Airfield : Facility::Garage;
+	return kind==VehicleKind::Plane || kind==VehicleKind::Huey ? Facility::Airfield : Facility::Garage;
 }
 // PC skirmish prices are per order. The map sets the starting banks.
 // Additional buildings use the same gates as their nearest counterpart.
@@ -247,19 +247,17 @@ struct ProductionSite
 		if (!Upgraded()) return 0;
 		return Recruitment{.upgrade=true}.Cost()+(level==3 ? Recruitment::HQ(3).Cost() : 0);
 	}
-	// Only this factory's completed upgrade unlocks its specialist line.
-	// An airfield can also launch choppers if a Super garage is operational.
+	// Each unit has one production facility. Cross-building technology
+	// requirements (like the helicopter unlock) live in Force::Requirement.
 	bool Offers(Recruitment order) const
 	{
-		if (!built) return false;
-		if (type==Facility::Airfield && order.vehicle==VehicleKind::Huey) return true;
-		if (type!=order.Site()) return false;
+		if (!built || type!=order.Site()) return false;
 		if (order.upgrade)
 		{
 			if (type==Facility::HQ) return level<3 && order.hqLevel==level+1;
 			return !Upgraded() && (type==Facility::Barracks || type==Facility::Garage);
 		}
-		if (order.vehicle) return Upgraded() || (*order.vehicle!=VehicleKind::Dumdum && *order.vehicle!=VehicleKind::Huey);
+		if (order.vehicle) return *order.vehicle!=VehicleKind::Dumdum || Upgraded();
 		if (type==Facility::HQ) return level==3 && order.rank==Rank::Radio;
 		return type==Facility::Barracks && order.rank<Rank::Sarge && (order.rank<Rank::Bazooka || Upgraded());
 	}

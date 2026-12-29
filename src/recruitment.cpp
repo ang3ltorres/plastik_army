@@ -152,8 +152,6 @@ void TrainForces(Mission& m, Commander& bot, unsigned side, const Strategy& plan
 				if (report.air>report.guns/2) continue;
 				kind = cycle%2 && force.SuperGarage() ? VehicleKind::Huey : VehicleKind::Plane;
 			}
-			else if (site.Upgraded() && !report.air && report.guns && force.energy>=fleet[unsigned(VehicleKind::Huey)].energy)
-				kind = VehicleKind::Huey;
 			else if (!report.halftracks && (report.flanks[0].air || report.flanks[1].air || cycle%4==2))
 				kind = VehicleKind::Halftrack;
 			else if (site.Upgraded() && !report.robots && (attacking || bot.raid.units || report.invaders>=3) && report.guns>=1)

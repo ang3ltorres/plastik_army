@@ -751,7 +751,7 @@ void Mission::Deliver(unsigned side, ProductionSite& site, float dt)
 		if (side==Side()) Notify(order.hqLevel==2 ? "Super HQ   /   Garage, AA, pillbox, radar and Super barracks unlocked" :
 			order.hqLevel==3 ? "HQ 3   /   Radio operator, Super garage and airfield unlocked" :
 			site.type==Facility::Garage ?
-			"Super garage ready   /   Dumdum and helicopters unlocked" :
+			"Super garage ready   /   Dumdum here   /   Helicopters at airfields" :
 			"Super barracks ready   /   Specialists unlocked");
 	}
 	else if (buildings[site.building].passage.slot>=0) { site.production = .1f; return; }

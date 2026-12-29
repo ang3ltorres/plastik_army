@@ -2264,6 +2264,7 @@ static void Clearance(Game& game)
 	assert(!m.Purchase(0,VehicleKind::Huey,{-38,0,108}));
 	army.Site(Facility::Garage).level = 2;
 	assert(m.Purchase(0,VehicleKind::Huey,{-38,0,108}));
+	assert(airfield.queue.size()==1 && army.Site(Facility::Garage).queue.empty());
 	FastProduce(m,0,40);
 	assert(m.roster[6].tank && m.roster[6].Position()!=airfield.yard);
 
@@ -3224,7 +3225,8 @@ static void Progression(Game& game)
 	assert(m.Train(0,garage,motor) && !m.Train(0,garage,heli));
 	m.Deliver(0,garage,40);
 	inspect(garage);
-	assert(army.SuperGarage() && m.Train(0,garage,heli) && army.Cancel(garage,heli));
+	assert(army.SuperGarage() && !m.Train(0,garage,heli));
+	assert(!m.Purchase(0,VehicleKind::Huey,garage.rally,true));
 	m.RefreshRoutes();
 	ledger.Check(m);
 	// A fifth tank must be refused even with plenty of PLASTIK. Cancelling
@@ -3239,7 +3241,7 @@ static void Progression(Game& game)
 	m.Deliver(0,garage,50);
 	assert(army.energy==750 && army.spentEnergy==250 && army.trained==1);
 	ledger.Check(m);
-	assert(m.Train(0,garage,heli));
+	assert(m.Train(0,garage,tank));
 	m.DamageBuilding(garage.building,1000);
 	assert(!army.SuperGarage() && army.energy==750 && army.spentEnergy==250);
 	ledger.Check(m);
@@ -4934,7 +4936,18 @@ static void Workshop(Game& game)
 	assert(m.Purchase(0,VehicleKind::Dumdum,garage.rally,true));
 	assert(!m.Train(0,barracks,specialist) && m.Train(0,strip,heli));
 	assert(army.Cancel(strip,heli));
+	// Neither garage accepts aircraft, even if a LAN peer targets it
+	// directly. A grouped order trains exactly once per airfield.
+	assert(heli.Site()==Facility::Airfield && !basic.Offers(heli) && !garage.Offers(heli));
+	assert(!m.Train(0,garage,heli));
+	game.Submit({Action::Train,heli.Code(),int(garage.building)});
+	assert(garage.queue.empty());
+	const ProductionMenu garageOnly(game.factories);
+	for (int i=0;i<garageOnly.count;++i) assert(garageOnly.cards[unsigned(i)].order.Code()!=heli.Code());
 	game.factories = {&basic,&garage,&barracks,&strip};
+	game.Train(heli,true);
+	assert(strip.queue.size()==1 && strip.queue.front().Code()==heli.Code());
+	assert(basic.queue.empty() && garage.queue.empty() && army.Cancel(strip,heli));
 	game.Train(bot,true);
 	assert(garage.queue.size()==1 && basic.queue.empty());
 	assert(m.Train(0,basic,half));

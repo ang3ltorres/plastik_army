@@ -1379,3 +1379,9 @@ Both GCC builds, all five muted loopback exercises and the core, limits, crew, r
 Compared the supplied PC manual and HUD configuration with the command screen. Adapted the original medallions, order badges, portraits, panel artwork and counters. Moved construction tools to the left and the map to the lower right. Generated additional portraits from six in-game models. Replaced hard-coded test click positions with card geometry and moved the mock garage clear of the squad controls.
 
 GCC built the game. All 33 selected muted checks passed, including controls, groups, minimap, bootcamp and roles. Four loopback clients completed 9,901 ticks together including the host. Checked Xvfb captures at 800 × 600, 960 × 640 and 1920 × 1080. Clicked through LAN hosting and joining screens, opened solo setup, started, paused and exited the actual executable. A file trace showed no GLB opens before Start.
+
+## 2026-12-28 — Airfield production
+
+Both aircraft use the airfield. The Super garage still unlocks helicopters and produces Dumdums. Removed the garage-specific AI aircraft order and the second production path. The menu, grouped training, direct purchases and command validation share the same factory rule. LAN protocol is now `0x434e5160`. Earlier journals with the same event layout must pass replay verification.
+
+An initial incremental test link retained the old inline factory rules. Rebuilt the checks against the updated header. The vehicle shop check also expected the helicopter to share the tank pad. It now checks the helicopter and plane together at the airfield and the tank and jeep together at the garage. All 21 targeted scenarios passed after the corrections, including resource conservation and mixed production. Verified the two menus by rendering and ordering a helicopter. The five loopback exercises passed, including full AI matches on Hill and Hose.

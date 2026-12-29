@@ -76,9 +76,10 @@ Prices, production times and original prerequisites come from the supplied PC ed
 | Garage | Half-track | 100 | 150 | 40 |
 | Garage | Tank | 200 | 250 | 50 |
 | Super garage | Dumdum | 50 | 150 | 15 |
-| Super garage | Helicopter | 150 | 250 | 40 |
+| Airfield | Helicopter | 150 | 250 | 40 |
+| Airfield | Plane | 200 | 300 | 50 |
 
-Super factories keep their basic production lines. Helicopters can also launch from an airfield with an operational Super garage.
+Super factories keep their basic production lines. Helicopters require an operational Super garage to start production. All aircraft launch from airfields.
 
 ## Barbed wire
 

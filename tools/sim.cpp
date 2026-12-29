@@ -1637,10 +1637,12 @@ static void vehicleShop(Game& game)
 		assert(member.Alive() && member.tank && member.tank->crew[0]==&member);
 		assert(member.tank->kind==VehicleKind(type));
 		const auto& pad = force.Site(Factory(VehicleKind(type)));
-		if (type==0 || type==3) assert(member.Position()==pad.yard);
+		// Tank then jeep share the garage. Helicopter then plane share the airfield.
+		const unsigned firstSlot = pad.type==Facility::Airfield ? 6u : 4u;
+		if (4+type==firstSlot) assert(member.Position()==pad.yard);
 		else
 		{
-			const auto& first = m.roster[4];
+			const auto& first = m.roster[firstSlot];
 			const auto d = member.Position()-first.Position();
 			assert(first.Position()==pad.yard);
 			assert(std::hypot(d.x,d.z)>=first.tank->spec.clearance+member.tank->spec.clearance);
